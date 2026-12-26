@@ -118,6 +118,33 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await expect(open).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(replayText.error, { exact: true })).toHaveCount(0);
   await expect(page.getByText(replayText.empty, { exact: true })).toHaveCount(0);
+  const overview = page.locator('[data-made]');
+  await expect(overview).toBeVisible();
+  const panel = page.locator('[data-session-panel]');
+  const lastSession = overview.locator('button[aria-pressed]').last();
+  await lastSession.click();
+  await expect(panel.locator('[data-work-scroll]')).toContainText(later.trim());
+  await page.reload();
+  await lastSession.click();
+  await expect(panel.locator('[data-work-scroll]')).toContainText(later.trim(), { timeout: 30_000 });
+  await overview.getByRole('radio', { name: 'Sesije' }).press('ArrowRight');
+  await expect(overview.getByRole('radio', { name: 'Tjedni' })).toBeChecked();
+  await overview.getByRole('radio', { name: 'Tjedni' }).press('ArrowLeft');
+  await expect(page.locator('[data-moment="suggestion"]')).toBeVisible();
+  await page.locator('html').evaluate(root => root.setAttribute('data-theme', 'dark'));
+  await expect(page.locator('[data-shell]')).toHaveCSS('background-color', 'rgb(25, 26, 26)');
+  await expect(overview).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  if (process.env.REPLAY_SHOTS) {
+    await page.mouse.move(0, 0);
+    await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
+    await page.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + '/' + role + '.png' });
+  }
+  await panel.getByRole('tab', { name: /^Promjene/ }).click();
+  await expect(panel.getByText('Vrsta dokaza: opaženo.', { exact: true }).first()).toBeVisible();
+  if (process.env.REPLAY_SHOTS) {
+    await panel.screenshot({ path: process.env.REPLAY_SHOTS + '/' + role + '-changes.png' });
+  }
+  await panel.getByRole('tab', { name: 'Tekst', exact: true }).click();
   await open.click();
   const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
   await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible();
@@ -128,10 +155,10 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await expect(rows).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(player).toBeHidden();
-  // The timeline stands on the page, in its own fold. It starts with the session overview; its existing
-  // display-level control opens the annotated rail without changing the replay or its underlying evidence.
+  // Opening the timeline now exposes the annotated rail and its legend directly.
+  await page.locator('[data-replay-story] > summary').click();
   await page.getByRole('heading', { name: trackMessages.timeline, exact: true }).click();
-  await page.getByRole('combobox', { name: 'Razina prikaza', exact: true }).selectOption({ label: 'Oznake i legenda' });
+  await expect(page.getByRole('group', { name: railMessages.legendLabel, exact: true })).toBeVisible();
 
   // The legend seeks the annotated event through the same controls for both roles. The picker
   // also works when adjacent marks have been packed together on a narrow rail.
@@ -200,6 +227,19 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     await signInUnenrolledStudent(student);
     const workPath = await enrolFirstCourseAndStartWork(student, code, assignmentId);
     await dismissGuide(student);
+
+    await test.step('Prazan rad ima papir i pregled bez sesija', async () => {
+      const blank = await studentContext.newPage();
+      await blank.goto(`${workPath}/reprodukcija`);
+      const empty = blank.locator('[data-empty-replay]');
+      await expect(empty.locator('article.sheet')).toBeVisible({ timeout: 30_000 });
+      await expect(empty.locator('[data-session-panel] [data-node-id]')).toHaveCount(0);
+      await expect(empty.locator('input[type=range], [data-moment]')).toHaveCount(0);
+      if (process.env.REPLAY_SHOTS) {
+        await blank.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + '/empty.png' });
+      }
+      await blank.close();
+    });
 
     const original = await test.step('Student zapisuje početnu v4 verziju i dobiva potvrdu spremanja', async () => {
       await editorOf(student).click();
@@ -386,21 +426,16 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       await expect(editorOf(student)).toBeEditable({ timeout: 30_000 });
       await dismissGuide(student);
       await expect(editorOf(student)).toHaveText(replacement);
-      for (const selector of ['details[data-rail-group="history"]', 'details[data-rail-section="history"]']) {
-        const disclosure = student.locator(selector);
-        if (await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').click();
-      }
-      const restore = student.getByRole('region', { name: 'Vrati raniju verziju', exact: true });
-      const versions = restore.getByRole('combobox', { name: 'Verzija koju vraćate', exact: true });
-      await expect(versions).toBeVisible();
-      await versions.selectOption(String(original.revision), { timeout: 15_000 });
-      await restore.getByRole('button', { name: 'Vrati ovu verziju', exact: true }).click();
-      const confirmation = restore.getByRole('alertdialog', { name: 'Vratiti ovu verziju?', exact: true });
-      await expect(confirmation).toBeVisible();
+      await student.locator('[data-rail-open="history"]').click();
+      const history = student.getByRole('dialog', { name: 'Povijest rada', exact: true });
+      await expect(history).toBeVisible();
+      await history.getByRole('button').filter({ has: student.getByText(`Verzija ${original.revision}`, { exact: true }) }).click({ timeout: 15_000 });
+      const restore = student.getByRole('dialog').getByRole('button', { name: 'Vrati ovu verziju', exact: true });
+      await expect(restore).toBeEnabled();
       const [response, annotation] = await Promise.all([
         waitForCommit(student, before, documentId),
         student.waitForResponse((response) => isPost(response, `/api/v1/works/${encodeURIComponent(documentId)}/restores`), { timeout: 30_000 }),
-        confirmation.getByRole('button', { name: 'Da, vrati', exact: true }).click(),
+        restore.click(),
       ]);
       const result = await committed(response);
       expect(result.revision).toBe(accepted.revision + 1);
@@ -415,6 +450,8 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       expect(await annotation.json()).toEqual({ outcome: expect.stringMatching(/^(recorded|already_recorded)$/), revision: result.revision });
       await saved(student);
       await expect(student.locator(`[data-restored-from="${original.revision}"][data-confirmed="true"]`)).toBeVisible();
+      await student.keyboard.press('Escape');
+      await expect(student.getByRole('dialog')).toHaveCount(0);
       await expect(editorOf(student)).toHaveText(before);
       return result;
     });

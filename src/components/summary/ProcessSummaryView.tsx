@@ -9,6 +9,7 @@ import { zagrebEpochMs } from "../../lib/i18n/zagreb";
 
 import styles from "./ProcessSummaryView.module.css";
 import { overviewHr as overview } from "./ProcessSummaryView.messages.hr";
+import { ProcessPerspective } from "./ProcessPerspective";
 import { zagrebParts } from "./zagreb-time";
 
 const t = messagesHr.summary;
@@ -161,8 +162,8 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
       "header",
       { className: styles.head },
       h("h2", { className: styles.title }, t.title),
-      h("p", { className: styles.note }, t.sameForEveryone),
     ),
+    h(ProcessPerspective, { captions: overview.summaryCaptions }, t.sameForEveryone),
     part(
       "work-period",
       overview.workPeriod.heading,

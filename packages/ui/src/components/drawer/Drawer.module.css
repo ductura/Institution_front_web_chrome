@@ -113,3 +113,11 @@
     @starting-style { opacity: 0; }
   }
 }
+
+/* CRNI-DIJALOZI: over the dark editor every window is opaque and near black, never grey glass. */
+:global(:root[data-editor-look]:not([data-theme="light"])) .drawer:not(.inline) {
+  background: var(--menu-ground);
+  box-shadow: var(--menu-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

@@ -21,6 +21,10 @@ const NUMBER = /^-?\d{1,15}([.,]\d{1,10})?$/;
 
 export const emptyField = (q: Question): string | readonly string[] => (q.kind === "multiple" ? [] : "");
 
+/** Whether the student has put anything in the field. */
+export const answered = (field: string | readonly string[] | undefined): boolean =>
+  field !== undefined && (typeof field === "string" ? field.trim() !== "" : field.length > 0);
+
 /** The integers a scale offers, from its minimum to its maximum. */
 export function scaleValues(q: Question): readonly number[] {
   if (q.scale === null) return [];
@@ -71,4 +75,12 @@ export function buildSheet(questions: readonly Question[], fields: Fields): Buil
     if (r.value !== null) answers.push({ questionId: q.id, value: r.value });
   }
   return answers.length === 0 ? { ok: false, error: "none" } : { ok: true, answers };
+}
+
+/** STE-UPI-1: an answer as the student reads it before sending: option labels, never codes. */
+export function shownAnswer(q: Question, value: Value): string {
+  const label = (code: string) => q.options?.find((o) => o.code === code)?.label ?? code;
+  if (Array.isArray(value)) return value.map(label).join(", ");
+  if (q.kind === "single") return label(String(value));
+  return q.kind === "number" ? String(value).replace(".", ",") : String(value);
 }

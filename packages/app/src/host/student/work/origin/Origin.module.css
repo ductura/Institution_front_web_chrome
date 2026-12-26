@@ -1,0 +1,33 @@
+/* How the text came into the work: one strip with its named parts, and the text on paper with the same marks. */
+.composition{display:grid;gap:12px;margin-top:20px}
+.strip{display:flex;gap:2px;height:26px;margin-top:4px;border-radius:5px;overflow:hidden}
+.strip>span{flex:1 1 0;min-width:3px;background:var(--mark)}
+.strip,.kinds,.paper{--mark:color-mix(in srgb,var(--ink) 34%,transparent)}
+:is(.strip,.kinds,.paper) [data-origin=assistant_inserted]{--mark:var(--c1)}
+:is(.strip,.kinds,.paper) [data-origin=assistant_match]{--mark:var(--c5)}
+:is(.strip,.kinds,.paper) [data-origin=imported_file]{--mark:var(--c4)}
+:is(.strip,.kinds,.paper) [data-origin=pasted_known]{--mark:var(--c2)}
+:is(.strip,.kinds,.paper) [data-origin=pasted_unknown]{--mark:var(--c3)}
+:is(.strip,.kinds,.paper) [data-origin=unknown_input]{--mark:var(--c6)}
+.composition .kinds{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:14px;font-variant-numeric:tabular-nums}
+.kinds>li{display:flex;align-items:baseline;gap:9px}
+.kinds>li::before{content:"";flex:none;width:10px;height:10px;border-radius:2px;background:var(--mark)}
+.unknown{display:flex;flex-wrap:wrap;gap:2px 12px}
+
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px 44px;align-items:start;margin-top:28px;padding-top:22px;border-top:1px solid var(--line)}
+.main{display:grid;gap:24px}
+/* The sections under the paper: a heading and its rows, no card around them. */
+.main>section{display:grid;gap:10px}
+.main>section+section{padding-top:22px;border-top:1px solid var(--line)}
+.main>section>h2{font:500 19px/1.25 var(--head);letter-spacing:-.01em}
+.evidence>div{display:grid;gap:26px}
+.evidence section{display:grid;gap:10px}
+.text{display:grid;gap:6px}
+.main .paper{max-height:620px;margin-top:8px;overflow:auto}
+.paper :is(p,h3)+:is(p,h3){margin-top:12px}
+.paper [data-origin]{border-bottom:2px solid var(--mark);background:color-mix(in srgb,var(--mark) 14%,transparent)}
+.paper small{color:var(--ink-2);font:12px/1 var(--ff-ui)}
+
+@media(max-width:899.98px){
+.desk{grid-template-columns:minmax(0,1fr)}
+}

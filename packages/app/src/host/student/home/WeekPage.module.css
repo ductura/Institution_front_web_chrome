@@ -1,140 +1,135 @@
-/* FUN-MOJ-TJEDAN: the week by day. Calm rows on the shared tokens; today is told by a word and a heavier name, never a stripe. */
-.wrap { width: 100%; max-width: 1052px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; }
-.hero { display: grid; justify-items: start; gap: 6px; }
-.hero h1 { margin: 0; font: var(--fw-heading, 450) 54px/58px var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
-.lead { margin: 0; color: var(--ink-3); font-size: 15px; }
-.state { display: grid; gap: 12px; }
-.desk { display: grid; gap: 16px; min-width: 0; }
-/* DIZ-POPISI-KONTROLE: the view switch on the left, "Prikaži dovršeno" on the right, one row while it fits. */
-.controls { justify-content: space-between; align-items: center; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.weekTitle { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; color: var(--ink); }
-.nav { display: flex; flex-wrap: nowrap; gap: 8px; }
-.navBtn { min-block-size: 36px; padding: 0 12px; white-space: nowrap; border: 1px solid var(--line-2); border-radius: 8px; background: none; color: var(--ink-2); font: 500 13px/1.2 var(--ff-ui); cursor: pointer; }
-.navBtn:not(:disabled):hover { color: var(--ink); background: var(--hover); }
-.navBtn:disabled { opacity: 0.5; cursor: default; }
-.navBtn:focus-visible, .stepLabel input:focus-visible, .taskLink:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
-/* Match the task filter before and after SegmentedControl measures the sliding pad. */
-.controls > [role="group"][data-slide] > span[aria-hidden="true"],
-.controls > [role="group"]:not([data-slide]) > button[aria-pressed="true"] { background: #e7e7e5; }
-.controls > [role="group"] > button[aria-pressed="true"] { color: #20201f; }
-@media (forced-colors: active) {
-  .controls > [role="group"] > button[aria-pressed="true"] { text-decoration: underline; }
+/* FUN-MOJ-TJEDAN: seven day columns on one line, or a list of days where they do not fit. Colours come from look/look.module.css. */
+.nav { display: flex; flex: none; gap: 6px; }
+.nav button:first-child, .nav button:last-child { width: 44px; padding: 0; }
+.nav button:disabled { opacity: .55; cursor: default; }
+.bar { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 14px; border-bottom: 1px solid var(--line); }
+.bar > :first-child { margin-bottom: -1px; }
+.tools { display: flex; align-items: center; gap: 22px; }
+.near { display: flex; gap: 6px; }
+.near button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ink-3); font-size: 14px; }
+.near button:hover { color: var(--ink); }
+.near b { margin-left: 2px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Days proposed for writing: one strip over the week, and a dashed line on each of the days until they are in the plan. */
+.proposal { display: grid; gap: 10px 26px; align-items: center; margin-top: 14px; padding: 14px 0; }
+.proposal:not(.leftover) { grid-template-columns: minmax(220px, 1.2fr) minmax(0, 2fr) auto; border-block: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
+.proposal h2 { color: var(--accent); font: 600 13px/1.4 var(--ff-ui); letter-spacing: 0; }
+.proposal p { margin-top: 2px; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.proposal ol { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 0; list-style: none; }
+.proposal li { display: grid; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.proposal li b { color: var(--ink); font-weight: 600; }
+.proposalEnd { display: flex; flex-wrap: wrap; gap: 8px; }
+.leftover { grid-template-columns: minmax(0, 1fr) auto; border-block: 1px solid var(--line); }
+.leftover ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 4px 20px; padding: 0; list-style: none; }
+.leftover li { align-content: start; }
+.leftover li > span { margin-top: -10px; padding-left: 26px; line-height: 1.35; }
+.proposalDone { margin-top: 12px; color: var(--ink-3); font-size: 13.5px; }
+.proposed { padding: 8px 10px; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 8px; font-size: 13px; line-height: 1.4; }
+.proposed :is(span, small) { display: block; color: var(--ink-3); font-size: 13px; }
+
+/* The list of days: the date on the left, what stands on it on the right. An empty day is one short line. */
+.week, .agenda { container-type: inline-size; }
+.day { position: relative; display: grid; grid-template: auto 1fr / 88px minmax(0, 1fr); gap: 0 12px; padding: 14px 0; border-bottom: 1px solid var(--line); scroll-margin-block: 5rem 1rem; }
+.day[data-empty] { display: flex; align-items: center; min-height: 48px; padding: 2px 0; }
+.head { display: flex; flex-direction: column; align-items: flex-start; font: 400 13px/1.35 var(--ff-ui); letter-spacing: 0; color: var(--ink-3); }
+.head b { font: 500 28px/1.1 var(--serif); color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+.head .today { color: var(--accent); font-weight: 600; }
+.day[data-empty] .head { flex: 1; flex-direction: row; align-items: baseline; gap: 8px; }
+.day[data-empty] .head b { order: -1; min-width: 34px; font-size: 20px; }
+.line { display: none; }
+.content { grid-area: 1 / 2 / 3; display: grid; align-content: start; gap: 12px; }
+.content > ul { display: grid; gap: 12px; }
+.none { color: var(--ink-3); font-size: 13px; }
+.fullEmpty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* A deadline: a small sheet with the ribbon of its course and a folded corner. */
+.sheet { --ink: var(--paper-ink); --ink-3: var(--paper-2); position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 96px; padding: 16px 16px 12px 40px; border-radius: 2px; background: linear-gradient(225deg, transparent 9px, var(--paper) 9.5px); color: var(--ink); overflow-wrap: anywhere; hyphens: auto; filter: drop-shadow(0 1px 2px #0003) drop-shadow(0 8px 12px #0003); }
+.sheet:hover { transform: translateY(-2px); }
+.sheet::before { content: ""; position: absolute; left: 14px; top: -3px; width: 13px; height: 28px; background: var(--c); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+.sheet::after { content: ""; position: absolute; right: 0; top: 0; width: 13px; height: 13px; background: linear-gradient(45deg, var(--mini-fold) 50%, transparent 51%); border-bottom-left-radius: 2px; }
+.title { font: 600 14.5px/1.35 var(--serif); color: var(--ink); text-decoration: none; }
+.title::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.mark { align-self: flex-start; padding: 0 5px; background: #f3deb4; color: var(--paper-ink); font-size: 12.5px; }
+.when { display: flex; flex-direction: column; gap: 1px; margin-top: auto; padding-top: 6px; font-size: 13px; line-height: 1.35; }
+.when [data-state="sent"] { color: #355b81; font-weight: 600; }
+.when [data-state="passed"] { font-weight: 600; }
+
+/* A planned step and, in line with its text, the task it belongs to. */
+.of { display: flex; flex-wrap: wrap; gap: 0 14px; padding-left: 30px; color: var(--ink-3); font-size: 13px; }
+.of > :first-child { flex: 1 1 170px; }
+.of > .instructions { flex: 1 1 100%; }
+.task { position: relative; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-left: -15px; padding-left: 15px; color: inherit; line-height: 1.4; text-decoration: none; }
+.task::before { content: ""; position: absolute; left: 0; top: 5px; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+.task:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
+.of .mark { display: inline-block; }
+.of .when { padding-top: 0; }
+.under { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.instructions { white-space: pre-line; overflow-wrap: break-word; color: var(--ink); line-height: 1.5; }
+.instructions p + p { margin-top: 4px; color: var(--ink-3); }
+
+.add { display: inline-flex; align-items: center; justify-self: start; align-self: start; gap: 6px; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 13px; }
+.add:not(:hover) { color: var(--ink-3); }
+.add svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.form { --field: var(--lift); --radius-control: 10px; display: grid; gap: 10px; }
+.formEnd { display: flex; flex-wrap: wrap; gap: 8px; }
+.quiet { color: var(--ink-3); font-size: 13px; }
+.jump { padding-top: 16px; }
+.after { margin-top: 26px; }
+.after ul { display: grid; gap: 2px 14px; align-items: start; }
+.signIn { padding-top: 12px; }
+
+/* Seven columns standing on one line. The day whose instructions or form is open takes more of the width. */
+@container (min-width: 860px) {
+  .days { display: flex; }
+  .day, .day[data-empty] { flex: 1 1 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 428px; padding: 0; border: 0; }
+  .day:has([aria-expanded="true"], form) { flex-grow: 2.4; }
+  .day .head, .day[data-empty] .head { flex: none; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 8px; padding: 18px 10px 8px; }
+  .day .head b, .day[data-empty] .head b { order: 0; grid-area: 2 / 1; min-width: 0; font-size: 34px; }
+  .day[data-when="past"] .head b { color: var(--ink-3); }
+  .head .today { grid-area: 1 / 2; justify-self: end; }
+  .line { position: relative; display: block; height: 1px; background: color-mix(in srgb, var(--ink-3) 40%, transparent); }
+  .day[data-when="past"] .line, .line i { background: var(--accent); }
+  .line i { position: absolute; left: 0; top: 0; height: 1px; }
+  .line i::after { content: ""; position: absolute; right: -4px; top: -3.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  /* The hairline between two days starts under the line they stand on. */
+  .day + .day::before { content: ""; position: absolute; left: 0; top: 90px; bottom: 0; width: 1px; background: var(--line); }
+  .content { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px 10px 8px; }
+  .shortEmpty { display: none; }
+  .sheet { min-height: 158px; padding: 40px 12px 12px; }
+  .sheet::before { left: 12px; }
+  .title { font-size: 14px; }
+  .add { padding: 0 10px; }
+  .after ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* The days are calm rows: name and date on the left, deadlines and steps on the right. Words never break in the middle. */
-.days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border-block-start: 1px solid var(--calm-line, var(--rule-2)); }
-.day { display: grid; align-content: start; gap: 6px 20px; min-width: 0; padding: 16px 4px; border-block-end: 1px solid var(--calm-line, var(--rule-2)); }
-.dayHead { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font: 500 15px/1.3 var(--ff-ui); color: var(--ink); }
-.dayDate { color: var(--ink-3); font-size: 13px; font-weight: 450; }
-.day[data-today] .dayName { font-weight: 700; }
-.todayWord { font: 600 12px/1.3 var(--ff-ui); color: var(--ink); }
-.content { display: grid; gap: 10px; min-width: 0; }
-.day[data-empty] { padding-block: 10px; }
-.none { margin: 0; color: var(--ink-3); font-size: 13px; }
-.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.item { display: grid; gap: 2px; min-width: 0; }
-.course { color: var(--ink-3); font-size: 12px; overflow-wrap: break-word; }
-.taskLink { color: var(--ink); font: 550 14px/1.35 var(--ff-ui); overflow-wrap: break-word; }
-.meta { color: var(--ink-2); font-size: 13px; }
-.stepLabel { display: flex; align-items: center; gap: 10px; min-block-size: 32px; font: 450 14px/1.4 var(--ff-ui); color: var(--ink); cursor: pointer; overflow-wrap: break-word; }
-.stepLabel input { inline-size: 18px; block-size: 18px; flex: none; margin: 0; accent-color: var(--ink-2); }
-.stepLabel[data-done] span { color: var(--ink-3); text-decoration: line-through; }
-@media (min-width: 641px) { .day { grid-template-columns: 170px minmax(0, 1fr); align-items: start; } .dayHead { display: grid; gap: 2px; } }
-@media (max-width: 640px) { .hero h1 { font-size: 38px; line-height: 42px; } }
-
-:global(html[data-look]) .wrap { max-width: 950px; grid-template-columns: minmax(0,1fr); }
-:global(html[data-look]) .hero h1 { font: var(--fw-heading, 480) calc(clamp(1.875rem,4vw,3rem) * var(--appearance-zoom,1))/1.16 var(--ff-display); letter-spacing: -.03em; }
-.desk { grid-template-columns: minmax(0,1fr); }
-.desk .jump { justify-self: start; max-inline-size: 100%; min-block-size: 44px; white-space: normal; }
-
-.context { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
-.context .meta a { display: inline-flex; min-block-size: 28px; align-items: center; }
-.meta, .when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
-.when:empty { display: none; }
-.instructionsToggle { background: none; border: 0; padding: 0; min-inline-size: 44px; min-block-size: 28px; font: inherit; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
-.instructionsToggle:focus-visible, .meta a:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
-.instructions { white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
-.instructions p { margin: 6px 0; }
-/* Keep touch targets when a phone is rotated and on tablets with a wider viewport. */
+@media (max-width: 899.98px) {
+  .proposal:not(.leftover) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640.98px) {
+  .leftover { grid-template-columns: minmax(0, 1fr); }
+  .proposalEnd > :first-child { flex: 1; }
+  .bar { margin-top: 6px; }
+  .bar > :first-child { flex: 1 1 100%; }
+  .tools { flex: 1 1 100%; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); }
+  .near button:first-child { padding-left: 10px; }
+  .nav { flex: 1 1 100%; }
+  .nav button:nth-child(2) { flex: 1; }
+}
+/* A finger gets 44 px also on a rotated phone and a tablet. */
 @media (max-width: 768px), (pointer: coarse) {
-  .controls > [role="group"] > button, .stepLabel { min-block-size: 44px; }
-  .navBtn { min-inline-size: 44px; min-block-size: 44px; }
-  .context .taskLink, .context .meta a, .instructionsToggle { display: flex; align-items: center; min-block-size: 44px; }
+  .under a, .under button { min-width: 44px; min-height: 44px; }
+  .task { padding-block: 12px; margin-block: -6px -10px; }
+  .task::before { top: 17px; }
 }
-@media (max-width: 640px) {
-  .navBtn { padding-inline: 8px; }
-  .meta { gap: 0 16px; }
-  .when { flex-basis: 100%; }
-}
-
-.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-.activity .navBtn { min-block-size: 44px; padding: 6px; white-space: normal; }
-.activity .navBtn span { display: inline-block; margin-inline-start: 6px; white-space: nowrap; font-weight: 600; }
-.activity .navBtn[aria-disabled=true] { opacity: .55; cursor: default; background: none; }
-
-.agenda { scroll-margin-block-start: 5rem; }
-.instructionsToggle { display: inline-flex; align-items: center; gap: 7px; text-underline-offset: .22em; }
-.instructionsToggle::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-inline-end: 1.5px solid currentColor;
-  border-block-end: 1.5px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-}
-.instructionsToggle[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
+.agenda .day { border-bottom: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .instructionsToggle::after {
-    transition: transform var(--motion-feedback) var(--motion-ease);
-  }
-}
-@media (max-width: 640px) {
-  .wrap { gap: 14px; }
-  .desk { gap: 10px; }
-  .nav { gap: 4px; }
-  .day { padding: 12px 0; gap: 8px; }
-  .dayHead { align-items: baseline; font-size: 16px; }
-  .dayName { font-weight: 600; }
-  .context { row-gap: 0; }
-  .context .taskLink { font-size: 15px; text-underline-offset: .22em; }
-  .when { flex-basis: auto; font-variant-numeric: tabular-nums; }
-  .context .meta { gap: 0 12px; }
-  .instructionsToggle { margin-inline-start: auto; }
-  .instructionsToggle[aria-expanded=true] { color: var(--ink); font-weight: 600; }
-  .instructions p:first-child { margin-block-start: 0; color: var(--ink); }
-  .instructions p + p { font-size: 13px; }
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .sheet { transition: transform var(--motion-feedback) var(--motion-ease); }
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .day { transition: flex-grow var(--motion-feedback) var(--motion-ease); }
 }
 
-.near { display: flex; align-items: center; gap: 4px; }
-.near .navBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-block-size: 44px;
-}
-.near .navBtn [aria-hidden] {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--gold);
-}
-.day { scroll-margin-block: 5rem 1rem; }
-.dayHead:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
-.shortEmpty { display: none; }
-@media (max-width: 640px) {
-  .bar > .near, .bar .monthNav { width: 100%; }
-  .near { flex: 1 1 auto; }
-  .near .navBtn { flex: 1 1 0; padding-inline: 3px; white-space: normal; }
-  .weekTitle { flex-basis: 100%; }
-  .bar > .nav { width: 100%; justify-content: space-between; }
-  .days:not(.agenda) .day[data-empty] {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    min-block-size: 44px;
-    gap: 4px 8px;
-  }
-  .days:not(.agenda) .fullEmpty { display: none; }
-  .days:not(.agenda) .shortEmpty { display: inline; }
-}
+/* STE-TJE-2: under a step its handle and "Prebaci"; the day a step is dragged over is lit. */
+.move { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding-left: 0; }
+.grip { display: grid; place-items: center; width: 30px; height: 34px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: grab; touch-action: none; }
+.grip svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.day[data-over] { background: var(--picked); }
+.tools { flex-wrap: wrap; }
+@media (max-width: 640px) { .grip { width: 44px; height: 44px; } }

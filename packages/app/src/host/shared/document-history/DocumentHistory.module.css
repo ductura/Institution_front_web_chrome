@@ -1,0 +1,5 @@
+.list { list-style: none; margin: 0; padding: 0; }
+
+/* What the file says about itself, under its row and in line with the row's text. */
+.claims { padding: 8px 6px 13px 39px; border-bottom: 1px solid var(--line); color: var(--sub); font-size: 13.68px; line-height: 1.52; }
+.claims p { margin: 0; }

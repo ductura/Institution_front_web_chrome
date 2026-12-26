@@ -72,6 +72,9 @@ export function captionPlace(editor: Editor, pos: number, field: CaptionField): 
   return drawn(field) ?? drawn("title") ?? block;
 }
 
+/** The session has ended and the sheet was emptied for the next person: no word of this work may be shown any more. */
+export const isSheetCleared = (editor: Editor): boolean => !editor.isDestroyed && !editor.isEditable && editor.isEmpty;
+
 /** Writes the changed fields as one undo step; false when the block is gone or the document refuses the text. */
 export function saveCaption(editor: Editor, block: { pos: number; node: PmNode }, values: CaptionValues): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;

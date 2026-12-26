@@ -22,6 +22,8 @@ const LEGEND_NAME: Record<RailMarkKind, string> = { paste: r.legendPaste, delete
 const DOT: Record<RailMarkKind, string> = { paste: styles.paste!, delete: styles.delete!, replace: styles.replace!, restore: styles.restore!, suggestion: styles.suggestion!, studio: styles.studio! };
 const SHORT_BELOW_PX = 56;
 const TRACK_H = 32;
+const TAP_MS = 400;
+const TAP_SLOP = 7;
 const clamp = (x: number, low: number, high: number): number => Math.max(low, Math.min(x, high));
 
 /** The label of one mark: by its change and its characters only. */
@@ -48,6 +50,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
   const [opened, setOpened] = useState<number | null>(null);
   const [legend, setLegend] = useState<RailMarkKind | null>(null);
   const drag = useRef<{ id: number; x: number; moved: boolean; tag: Element } | null>(null);
+  const touch = useRef<{ id: number; x: number; y: number; start: number; tag: Element | null; moved: boolean } | null>(null);
   const after = useRef<Element | null>(null);
   const dragging = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -141,18 +144,59 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
 
   const seekPlace = (j: number) => { const to = steps[j]; if (to !== undefined) onSeek(to); };
 
+  // The native range can seek on touchstart, before a tap can be distinguished from a preview.
+  // Leave keyboard, mouse and assistive input on the native control.
+  useEffect(() => {
+    const range = barRef.current?.querySelector("input");
+    const preventSeek = (ev: TouchEvent) => ev.preventDefault();
+    range?.addEventListener("touchstart", preventSeek, { passive: false });
+    return () => range?.removeEventListener("touchstart", preventSeek);
+  }, [steps.length]);
+
+  const previewTarget = (tag: Element | null, x: number) => {
+    const pack = tag && packs[Number(tag.getAttribute("data-pack"))];
+    if (pack) previewAt(steps.indexOf(pack.entries[0]!.index), pack);
+    else previewAt(placeAt(x));
+  };
+
   const onPointerDown = (ev: ReactPointerEvent<HTMLDivElement>) => {
     if (!ev.isPrimary || ev.button !== 0) return;
     after.current = null;
     const tag = (ev.target as Element).closest("[data-pack]");
+    if (ev.pointerType === "touch") {
+      ev.preventDefault();
+      touch.current = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, start: ev.timeStamp, tag, moved: false };
+      setOpened(null);
+      setLegend(null);
+      previewTarget(tag, ev.clientX);
+      return;
+    }
     if (tag === null) { dragging.current = true; return; }
     drag.current = { id: ev.pointerId, x: ev.clientX, moved: false, tag };
     try { tag.setPointerCapture(ev.pointerId); } catch { /* a pointer that is gone */ }
   };
+  const onPointerUp = (ev: ReactPointerEvent<HTMLDivElement>) => {
+    const t = touch.current;
+    if (!t || t.id !== ev.pointerId) return;
+    touch.current = null;
+    setPreview(null);
+    const tap = !t.moved && ev.timeStamp - t.start < TAP_MS && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < TAP_SLOP;
+    // A short tap on a mark still goes through its accessible button's click.
+    if (!tap) after.current = t.tag;
+    else if (!t.tag) seekPlace(placeAt(t.x));
+  };
   const onPointerMove = (ev: ReactPointerEvent<HTMLDivElement>) => {
+    if (ev.pointerType === "touch") {
+      const t = touch.current;
+      if (!t || t.id !== ev.pointerId) return;
+      if (!t.moved && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < TAP_SLOP) return;
+      t.moved = true;
+      previewAt(placeAt(ev.clientX));
+      return;
+    }
     const d = drag.current;
     if (d !== null && d.id === ev.pointerId) {
-      if (!d.moved && Math.abs(ev.clientX - d.x) < (ev.pointerType === "touch" ? 7 : 4)) return;
+      if (!d.moved && Math.abs(ev.clientX - d.x) < 4) return;
       d.moved = true;
       dragging.current = true;
       setOpened(null);
@@ -161,18 +205,14 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
       previewAt(j);
       return;
     }
-    if (ev.pointerType === "touch" && !dragging.current) return;
-    if (opened !== null) return;
-    const tag = (ev.target as Element).closest("[data-pack]");
-    if (tag !== null) {
-      const pack = packs[Number((tag as HTMLElement).dataset.pack)];
-      if (pack !== undefined) { const j = steps.indexOf(pack.entries[0]!.index); previewAt(j, pack); return; }
-    }
-    previewAt(placeAt(ev.clientX));
+    if (opened === null && !touch.current) previewTarget((ev.target as Element).closest("[data-pack]"), ev.clientX);
   };
 
   useEffect(() => {
     const end = (ev: PointerEvent) => {
+      if (touch.current && touch.current.id !== ev.pointerId) return;
+      if (touch.current) after.current = touch.current.tag;
+      touch.current = null;
       const d = drag.current;
       if (d !== null && d.id === ev.pointerId) {
         if (d.moved && ev.type === "pointerup") after.current = d.tag;
@@ -235,7 +275,14 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
             })}
           </div>
           <div ref={barRef} className={styles.rail} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
-            onPointerLeave={() => { if (!dragging.current) setPreview(null); }}
+            onPointerUp={onPointerUp}
+            onLostPointerCapture={(ev) => {
+              if (touch.current?.id !== ev.pointerId) return;
+              after.current = touch.current.tag;
+              touch.current = null;
+              setPreview(null);
+            }}
+            onPointerLeave={() => { if (!dragging.current && !touch.current) setPreview(null); }}
             onClickCapture={(ev) => {
               if (after.current !== null && ev.detail > 0 && after.current.contains(ev.target as Node)) { ev.stopPropagation(); ev.preventDefault(); }
               after.current = null;

@@ -1,0 +1,119 @@
+/* The submission's own page: it stands outside the shell, so it draws its ground, its bar and its width.
+   Type, paper, buttons and colours are the look's (../../look/look.module.css). */
+.flow{min-height:100dvh;background:var(--ground);overflow-wrap:anywhere;--btn-radius:10px}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:0 18px;min-height:52px;padding:4px max(24px,calc(50% - 560px));border-bottom:1px solid var(--line);background:var(--ground)}
+.bar a{flex:none;min-height:44px;margin:0}
+.path{min-width:0;margin:0 0 0 auto;color:var(--ink-3);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.path b{font-weight:500}
+.path b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:2px;background:var(--c)}
+.page{scroll-margin-top:64px;display:grid;gap:34px;align-content:start;grid-template-columns:minmax(0,1fr);width:min(1144px,100%);min-width:0;margin:0 auto;padding:10px 0 72px;outline:0}
+
+/* The five steps: one line with a numbered point for each; what is behind is filled quietly, the current one is clear. */
+.steps{display:flex;align-items:stretch;margin-bottom:10px!important}
+.steps li{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding-right:44px;color:var(--ink-3);font-size:13.5px;white-space:pre}
+.steps li:not(:last-child)::after{content:"";position:absolute;right:12px;top:50%;width:20px;height:1px;background:var(--ink-3);opacity:.45}
+.steps span{display:grid;place-items:center;flex:none;width:22px;height:22px;border:1px solid color-mix(in srgb,var(--ink-3) 60%,transparent);border-radius:50%;font:500 12.5px/1 var(--serif);font-variant-numeric:lining-nums}
+.steps li[data-done] span{border-color:transparent;background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink-2)}
+.steps li[aria-current]{color:var(--ink);font-weight:600}
+.steps li[aria-current] span{border-color:transparent;background:var(--ink);color:var(--ground);font-weight:600}
+.tag{flex:none;padding:4px 11px;border:1px solid var(--line);border-radius:999px;color:var(--ink-2);font-size:13px;line-height:1.4}
+
+/* What a step says alone, and the parts under a step. */
+.lone{display:grid;gap:14px;justify-items:start;max-width:600px;margin-top:22px;font-size:15px;line-height:1.6}
+.part{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);scroll-margin-top:70px}
+.part::before{content:"";height:1px;background:var(--line)}
+.partHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.part h2,.twin h2{font:500 22px/1.25 var(--head);letter-spacing:-.015em}
+.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 44px;align-items:start}
+.checks{padding:0 12px}
+.twin>:only-child{grid-column:1/-1}
+.whole{display:grid;gap:34px;grid-template-columns:minmax(0,1fr)}
+.anchor{display:grid;gap:34px;grid-template-columns:minmax(0,1fr);scroll-margin-top:70px;outline:0}
+
+/* The step's two sides. */
+.duo{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:32px 44px;align-items:start;margin-top:20px}
+.left{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.side{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);font-size:14px;line-height:1.55}
+.block{display:grid;gap:8px;justify-items:start}
+.block>*{max-width:100%}
+.side>*+.block{padding-top:18px;border-top:1px solid var(--line)}
+.block h2{font:500 18px/1.3 var(--head);letter-spacing:-.01em}
+.block h2 small{margin-left:6px;color:var(--ink-3);font:400 13px/1.4 var(--ff-ui);letter-spacing:0}
+.fine{color:var(--ink-3);font-size:13px;line-height:1.5}
+.facts{font-size:14.5px}
+.facts dd{font-variant-numeric:tabular-nums}
+.lines{width:100%}
+.lines li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;padding:8px 0;border-top:1px solid var(--line)}
+.lines li:first-child{border-top:0}
+.lines li>span{flex:1 1 200px}
+.lines small{color:var(--ink-3);font-size:13px}
+.lines small[data-on]{color:var(--ink);font-weight:500}
+.lines li>div{display:flex;flex-wrap:wrap;gap:0 22px}
+.revised{margin:0 12px;padding-top:18px;border-top:1px solid var(--line)}
+.revised:empty{display:none}
+.confirm{width:100%;font-size:15px}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;width:100%;margin-top:4px}
+.foot>a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:550;text-decoration:none}
+.foot>a svg{color:var(--accent)}
+.foot>a:hover{text-decoration:underline;text-underline-offset:.25em}
+.chat{display:grid;gap:12px}
+.form:empty{display:none}
+.form{scroll-margin-top:70px;outline:0}
+.form section{display:grid;gap:14px;justify-items:start;padding-top:18px;border-top:1px solid var(--line);font-size:14px}
+.form section>*{max-width:100%}
+.form h4{margin:0;font:500 18px/1.3 var(--head);letter-spacing:-.01em}
+.form :is(h5,legend){margin:0;padding:0;font:600 14.5px/1.5 var(--ff-ui);letter-spacing:0}
+.form fieldset{width:100%;margin:0;padding:0 0 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.form :is(ol,li){display:grid;gap:12px}
+.form ol:empty{display:none}
+.form li+li{padding-top:14px;border-top:1px solid var(--line)}
+.form fieldset>*+*{margin-top:10px}
+.form fieldset button{margin-right:8px}
+
+/* The time left: one large figure. */
+.countdown{color:var(--ink-2);font-size:15px}
+.countdown>span{display:block;color:var(--ink-3);font-size:13px}
+.countdown b{font:500 64px/1 var(--serif);letter-spacing:-.045em;color:var(--ink);font-variant-numeric:lining-nums tabular-nums}
+.countdown strong{margin-left:4px;color:var(--ink);font:500 24px/1 var(--serif);letter-spacing:-.015em}
+
+/* Paper: the document of a step (the declaration, the receipt), and the work itself. Its page is upright. */
+.sheet,.work{border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade);--focus-ring:#355b81;--ink:var(--paper-ink);--ink-2:var(--paper-2);--ink-3:var(--paper-2);--sheet:var(--paper);--rule-2:var(--paper-rule)}
+.sheet{display:flex;flex-direction:column;gap:14px;min-height:560px;padding:44px 52px 40px;font:14.5px/1.65 var(--serif)}
+.sheet h2{font:500 25px/1.25 var(--serif);letter-spacing:-.02em;text-wrap:balance}
+.sheet h3{font:600 15px/1.5 var(--serif);letter-spacing:0}
+.sheet h3 small{margin-left:5px;color:var(--paper-2);font-weight:400;font-size:13px}
+.declared{display:grid;margin:0;grid-template-columns:minmax(110px,auto) minmax(0,1fr);gap:0;border-top:1px solid var(--paper-rule)}
+.declared dt{padding:11px 24px 7px 0;border-bottom:1px solid var(--paper-rule)}
+.declared dd{padding:8px 0;border-bottom:1px solid var(--paper-rule)}
+.sheet dt{color:var(--paper-2);font:13px/1.4 var(--ff-ui)}
+.sheet dd{margin:0;font-variant-numeric:lining-nums tabular-nums}
+.fineprint{color:var(--paper-2);font:13px/1.45 var(--ff-ui)}
+.signed{align-self:end;margin-top:auto!important;padding-top:8px!important;border-top:1px solid var(--paper-ink);font-size:14px}
+.work{position:relative;min-height:520px;max-height:620px;overflow:hidden;padding:48px 60px 84px;font:13.5px/1.72 var(--serif);hyphens:auto}
+.work::after{content:"";position:absolute;inset:auto 0 0;height:80px;background:linear-gradient(transparent,var(--paper) 85%)}
+.work>span{display:block}
+.workCourse{color:var(--paper-2);font-size:13px;text-align:center}
+.workTitle{margin:4px 0 30px;font-size:21px;line-height:1.3;font-weight:500;text-align:center;text-wrap:balance;hyphens:none}
+.work [data-kind="p"]{margin-bottom:2px;text-indent:1.6em;text-align:justify}
+.work [data-kind="h"]{margin:14px 0 6px;font-weight:600;font-size:15.5px;hyphens:none}
+
+@media(max-width:1191.98px){.page{padding-inline:12px}}
+@media(max-width:899.98px){
+.duo,.twin{grid-template-columns:minmax(0,1fr)}
+.duo[data-work] .left{order:2}
+.sheet{min-height:0}
+.work{min-height:0;max-height:420px}
+}
+@media(max-width:640.98px){
+.revised{margin:0}.checks{padding:0}
+.bar{padding-inline:16px}
+.page{padding:6px 16px 56px;gap:30px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.steps li{flex-direction:column;gap:5px;padding:6px 1px;font-size:12px;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:anywhere}
+.steps li:not(:last-child)::after{left:calc(50% + 16px);right:auto;top:17px;width:calc(100% - 32px)}
+.sheet{padding:28px 22px 26px}
+.work{padding:32px 28px 84px}
+.foot{flex-wrap:nowrap}
+.foot button{flex:1 1 0}
+.countdown b{font-size:56px}
+}

@@ -20,7 +20,7 @@ export const statementMessages = {
   attachSent: "Ispis je poslan na poslužitelj. Priložit će se izjavi kad je spremite ili potvrdite.",
   readOnly: "Rad je predan. Izjava i prilog su samo za čitanje.",
   loading: "Učitavam izjavu.",
-  unavailable: "Izjavu nije bilo moguće učitati. Pokušaj ponovno.",
+  unavailable: "Izjavu nije bilo moguće učitati.",
   retry: "Pokušaj ponovno",
   failed: "Izjavu nije bilo moguće spremiti. Pokušaj ponovno.",
   rejected: "Poslužitelj nije prihvatio izjavu.",

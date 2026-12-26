@@ -1,7 +1,8 @@
 /** WEB-LEKTA-DOCX: the text of Lekta's whole report of a .docx, computed in this browser. */
 export const izvjestajMessages = {
   title: "Lektin izvještaj o radu",
-  lead: "Učitajte svoj rad (.docx) i dobit ćete cijeli Lektin izvještaj: ocjenu usklađenosti, kategorije i svaki nalaz, prema pravilima izabranog fakulteta. Rad se čita samo u ovom pregledniku: datoteka se ne šalje na poslužitelj (osim ako sami odaberete „Nastavi pisati u Ducturi”) i ne ostaje zapisana kad zatvorite stranicu. Izvještaj je informativan.",
+  lead: "Učitajte svoj rad (.docx) i dobit ćete cijeli Lektin izvještaj: ocjenu usklađenosti, kategorije i svaki nalaz, prema pravilima izabranog fakulteta.",
+  privacy: "Rad se čita samo u ovom pregledniku: datoteka se ne šalje na poslužitelj (osim ako sami odaberete „Nastavi pisati u Ducturi”) i ne ostaje zapisana kad zatvorite stranicu. Izvještaj je informativan.",
   back: "Natrag na Lektine alate",
   toolsLink: "Lektin izvještaj o radu (.docx)",
   profile: {
@@ -37,6 +38,8 @@ export const izvjestajMessages = {
   },
   result: {
     heading: "Izvještaj",
+    savePdf: "Preuzmi kao PDF",
+    savePdfHint: "U prozoru za ispis odaberite „Spremi kao PDF”.",
     forFile: "Datoteka {name}, pravila: {profile}.",
     score: "Ocjena usklađenosti",
     scoreValue: "{score} od 100",
@@ -53,10 +56,11 @@ export const izvjestajMessages = {
     severities: { error: "Greške", warning: "Upozorenja", info: "Napomene" },
     where: "Mjesto: {where}",
     checksHeading: "Sve provjere",
-    checkLine: "{title}: {status}, {earned} od {max}",
-    checkLineUnscored: "{title}: {status}",
+    checkColumns: { title: "Provjera", status: "Stanje", points: "Bodovi" },
+    checkPoints: "{earned} od {max}",
+    checkUnscored: "bez bodova",
     status: { pass: "u redu", warn: "upozorenje", fail: "nije u redu", informational: "informativno", unmeasurable: "nije moguće utvrditi" },
     more: "Prikazano prvih {shown} od {total}.",
   },
-  note: "Izvještaj je informativan i nije službena ocjena rada. Pravila su Lektina tumačenje dokumenata fakulteta; u slučaju razlike vrijedi ono što propisuje fakultet ili vaš mentor. Izvještaj ne ulazi u ocjenu i nastavnik ga ne vidi.",
+  note: "Izvještaj je informativan i nije službena ocjena rada. Pravila su Lektina tumačenje dokumenata fakulteta; u slučaju razlike vrijedi ono što propisuje fakultet ili Vaš mentor. Izvještaj ne ulazi u ocjenu i nastavnik ga ne vidi.",
 } as const;

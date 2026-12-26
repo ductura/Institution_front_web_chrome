@@ -3,7 +3,7 @@ import { replayBlocks } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
 import { canonicalToTiptapV4 } from "@/editor";
 import { chapterDifferences, START } from "./chapter-differences";
-import { comparePages } from "./comparison";
+import { comparePages } from "../../shared/work-paper/comparison";
 
 const block = (id: string, text: string, type: "paragraph" | "heading" = "paragraph", marks: string[] = []) =>
   ({ id, type, ...(type === "heading" ? { level: 1 } : {}), children: [{ type: "text", text, marks }] }) as unknown as DocumentNodeV3;
@@ -78,4 +78,22 @@ it("says that a formula differs instead of counting its notation", () => {
   expect(compare(formula("a+b"), formula("a+b+c"))[0]).toMatchObject({ added: 0, removed: 0, changed: true, formula: true, unmarked: false });
   expect(compare(inline("x"), inline("y"))[0]).toMatchObject({ changed: true, formula: true });
   expect(compare(formula("a+b"), formula("a+b"))[0]).toMatchObject({ changed: false, formula: false });
+});
+
+it("pairs changed standalone formulas by unique id across the whole work, never position", () => {
+  const formula = (id: string, tex: string) => rich({ type: "formula", id, tex })[0]!;
+  const a = formula(ID.formula, "a"), b = formula(ID.text, "b");
+  const x = formula(ID.formula, "x"), y = formula(ID.text, "y");
+  expect(compare([a, b], [y, x])[0]?.formulas).toEqual([
+    { id: ID.text, first: "b", second: "y", sameChapter: true },
+    { id: ID.formula, first: "a", second: "x", sameChapter: true },
+  ]);
+  const heading = block("h", "Kraj", "heading");
+  for (const [first, second] of [
+    [[a], [a]], [[a], [b]], [[a], []], [[], [b]],
+    [[a, heading, a], [x]], [[a], [x, heading, block(ID.formula, "Isto")]],
+  ] as const) {
+    expect(compare([...first], [...second]).flatMap(c => c.formulas)).toEqual([]);
+  }
+  expect(compare([a, heading], [heading, x])[1]?.formulas[0]?.sameChapter).toBe(false);
 });

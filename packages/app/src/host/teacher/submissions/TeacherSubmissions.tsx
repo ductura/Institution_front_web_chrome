@@ -1,14 +1,14 @@
 "use client";
 
 import { FocusList } from "../../shared/Grouped";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card, PageState, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import type {
   SubmittedRow, TeacherSubmissionsPort, VersionRead,
 } from "../../../../../../src/client/teacher-submissions.ts";
 import {
-  answeredPanel, canOpen, canRetry, documentBlocks, failureMessage, forAssignment, isOpening, lateTag, openLabel, submittedAt, timeLine,
+  answeredPanel, canOpen, canRetry, documentBlocks, failureMessage, forAssignment, isOpening, lateTag, openLabel, submittedAt,
   type ListState, type VersionPanel,
 } from "./model";
 import { submissionsMessages as text } from "./messages.hr";
@@ -51,6 +51,8 @@ type TeacherSubmissionsProps = {
   objava?: ObjavaPort;
   /** DOD-E5: reads the citation style kept at the submission of a work; without it the default style is used. */
   workStyle?: WorkStylePort;
+  /** false: the page shows the withdrawal switch itself, in its side column. */
+  withdrawalSwitch?: boolean;
 };
 
 export default function TeacherSubmissions(props: TeacherSubmissionsProps) {
@@ -59,7 +61,7 @@ export default function TeacherSubmissions(props: TeacherSubmissionsProps) {
 }
 
 function SubmissionsForAssignment(
-  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava, workStyle }: TeacherSubmissionsProps,
+  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava, workStyle, withdrawalSwitch = true }: TeacherSubmissionsProps,
 ) {
   const region = useRegion("hr");
   const [list, setList] = useState<(NonNullable<ListState> & { refresh?: "pending" | "failed" }) | null>(null);
@@ -132,7 +134,7 @@ function SubmissionsForAssignment(
   return (
     <>
     <Card level={2} title={text.title}>
-      {history !== undefined && <WithdrawalSwitch call={history} assignmentId={assignmentId} onSignedOut={onSignedOut} />}
+      {history !== undefined && withdrawalSwitch && <WithdrawalSwitch call={history} assignmentId={assignmentId} onSignedOut={onSignedOut} />}
       {read === null ? <p role="status">{text.loading}</p>
         : read.rows.length === 0 ? <p className="meta">{text.empty}</p>
           : (
@@ -144,7 +146,7 @@ function SubmissionsForAssignment(
               onRefreshList={refreshList} listBlocked={list?.refresh !== undefined}>{publishBar}</SkupnoBar>}
             {skupno === undefined && publishBar}
             </div>
-            {publishBar !== null && read.rows.some((row) => publishedOf(row) === null) && <p className="meta" data-testid="objava-napomena">{objavaMessages.stateNote}</p>}
+            {publishBar !== null && (selection.size > 0 || dates.size > 0) && read.rows.some((row) => publishedOf(row) === null) && <p className="meta" data-testid="objava-napomena">{objavaMessages.stateNote}</p>}
             {list?.refresh === undefined && <FocusList key={assignmentId} items={read.rows}>{visible=>
             <div className={styles.list}><TaskCardList label={text.caption}>
               {visible.map((row) => (
@@ -183,30 +185,62 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
 }) {
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
+  // One action stands in the row: the work, or the version when the server names no work. The rest is under "⋯".
+  const version = canOpen(row)
+    ? <Button tone="secondary" busy={opening} aria-label={openLabel(student)} aria-describedby={id} onClick={onOpen}>{text.open}</Button>
+    : null;
+  const history = onHistory === undefined ? null
+    : <Button tone="quiet" aria-label={historyMountText.openFor(student)} onClick={onHistory}>{historyMountText.open}</Button>;
   return (
     <TaskCard as="li" marks={{ "data-submission-row": "" }} title={student} metaId={id}
       meta={<>
-        <span>{`${text.revision} ${row.revision}`}</span>
-        <span>{timeLine(row)}</span>
+        {row.revision > 1 ? <span>{`${text.revision} ${row.revision}`}</span> : null}
+        <span>{row.requestedMinute === null ? text.timeHidden : submittedAt(row.requestedMinute)}</span>
         {late === null ? null : <span data-tone="late">{late}</span>}
         {state === null ? null : <span data-testid="objava-state">{`${objavaMessages.stateLabel}: ${state}`}</span>}
         {canOpen(row) ? null : <span>{text.pending}</span>}
       </>}
-      action={workHref === undefined && !canOpen(row) ? undefined : (
+      action={workHref === undefined && version === null && history === null ? undefined : (
         <>
-          {workHref === undefined ? null
-            : <TaskCardLink href={workHref} aria-label={`${text.openWork}: ${student}`} aria-describedby={id}>{text.openWork}</TaskCardLink>}
-          {canOpen(row)
-            ? <Button tone="secondary" busy={opening} aria-label={openLabel(student)} aria-describedby={id} onClick={onOpen}>{text.open}</Button>
-            : null}
+          {workHref === undefined ? version
+            : <TaskCardLink href={workHref} aria-label={`${text.openWork}: ${student}`} aria-describedby={id}>{text.openShort}</TaskCardLink>}
+          {history === null && (workHref === undefined || version === null) ? null : (
+            <RowMenu label={text.more(student)}>
+              {history}
+              {workHref === undefined ? null : version}
+            </RowMenu>
+          )}
         </>
       )}
-      tools={onHistory === undefined && select === undefined ? undefined : (
-        <>
-          {select}
-          {onHistory === undefined ? null : <Button tone="quiet" aria-label={historyMountText.openFor(student)} onClick={onHistory}>{historyMountText.open}</Button>}
-        </>
-      )} />
+      tools={select} />
+  );
+}
+
+/** The row's other actions under "⋯"; a press outside or Escape closes it. */
+function RowMenu({ label, children }: { label: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => { if (ref.current) ref.current.open = false; };
+    const press = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) close(); };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      ref.current?.querySelector("summary")?.focus();
+      close();
+    };
+    document.addEventListener("pointerdown", press);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", press);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  return (
+    <details ref={ref} className={styles.more} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary aria-label={label}>⋯</summary>
+      <div>{children}</div>
+    </details>
   );
 }
 
@@ -253,7 +287,8 @@ function SubmittedVersionView(
           {row.documentId !== null && typeof version !== "string" && version.kind === "ready" && (
             <SubmittedReplay key={JSON.stringify([assignmentId, row.studentId, row.documentId, row.revision])}
               target={{ assignmentId, studentId: row.studentId, documentId: row.documentId,
-                revision: row.revision, document: version.version.document }} />
+                revision: row.revision, document: version.version.document }}
+              work={`${text.versionTitle}: ${student}, ${text.revision} ${row.revision}`} />
           )}
         </div>
         <p>{text.versionNote}</p>

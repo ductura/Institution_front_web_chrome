@@ -1,10 +1,12 @@
 "use client";
 
-// PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's panel, the eleven
+// PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's order, the eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
-import { Button, StepActions, StepDetails, StepKv, StepLoading, StepPanel, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
+import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
+import { LoadAlert } from "../../../states/States";
 import { createApi } from "../../../../../../../src/client/api.ts";
 
 import type { EventDisputesPort } from "../../../../../../../src/client/event-disputes.ts";
@@ -14,6 +16,8 @@ import type { NoteAdded } from "../../../../../../../src/components/predaja/Note
 
 import { EventDisputeSlot, EventDisputesProvider } from "../../event-dispute/EventDisputes";
 import { leafOf } from "../../home/taskCard";
+import { FlowPart } from "../steps/Flow";
+import flow from "../steps/flow.module.css";
 import { summaryText as t } from "./messages.hr";
 import { summaryEventId, type SummaryEventSection } from "./model";
 import { LOADING_EXTRAS, readDeclarationBlocks, readExtras, type Read, type SummaryExtras } from "./extras";
@@ -92,9 +96,9 @@ function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = fa
         {notes.kind === "loading" && <p className="note" role="status">{t.loading}</p>}
         {notes.kind === "unavailable" && <p className="note" role="alert">{t.notes.unavailable}</p>}
         {notes.kind === "ready" && (notes.notes.length === 0 ? <p className="meta">{t.notes.none}</p>
-          : <TaskCardList label={t.notes.title}>{notes.notes.map((note) => (
-            <TaskCard key={note.id} as="li" slot={SLOT.notes} leaf={leafOf(note.createdAt)} title={note.text} meta={at(note.createdAt)} />
-          ))}</TaskCardList>)}
+          : <ul className={flow.lines} aria-label={t.notes.title}>{notes.notes.map((note) => (
+            <li key={note.id}><span>{note.text}</span><small>{at(note.createdAt)}</small></li>
+          ))}</ul>)}
         {!submitted && notes.kind === "ready" && noteOpen && (
           <NoteForm online={online} onAdd={onAddNote} onCancel={() => onNoteOpen(false)}
             onAdded={(note) => { onNoteAdded(note); onNoteOpen(false); show(t.notes.added); }} />
@@ -133,9 +137,9 @@ function extraState<T>(read: Read<T> | undefined, of: (value: T) => string): str
 function Figures({ items, note }: { items: readonly { label: string; value: string; meta?: string }[]; note: string }) {
   return (
     <div className={styles.figures}>
-      <dl className={styles.tiles}>
+      <dl className={styles.numbers}>
         {items.map((item) => (
-          <div key={item.label} className={styles.tile}>
+          <div key={item.label}>
             <dt>{item.label}</dt>
             <dd>{item.value}</dd>
             {item.meta && <dd className="meta">{item.meta}</dd>}
@@ -155,15 +159,13 @@ export default function SummaryPanel(props: SummaryPanelProps) {
   const { summary, kind } = props;
   if (summary.kind !== "ready") {
     return (
-      <StepPanel id="sb-sum-h" level={2} title={t.title} tag={kind} busy={summary.kind === "loading"}>
+      <FlowPart id="sb-sum-h" title={t.title} tag={kind} busy={summary.kind === "loading"}>
         {summary.kind === "loading" && <StepLoading message={t.loading} />}
-        {summary.kind === "error" && <>
-          <p className="note" role="alert">{t.error}</p>
-          <StepActions><Button tone="secondary" onClick={props.onRetry}>{t.retry}</Button></StepActions>
-        </>}
+        {summary.kind === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: props.onRetry }} />}
         {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
         {summary.kind !== "loading" && <Notes {...props} />}
-      </StepPanel>
+        {summary.kind !== "loading" && <div className={styles.limits}><RecordLimits /></div>}
+      </FlowPart>
     );
   }
   return <ReadySummary {...props} summary={summary} />;
@@ -181,6 +183,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
   const body = (
     <>
       {s.intro && <p className="note">{s.intro}</p>}
+      <div className={styles.made}>
       <Figures note={t.editing.note} items={[
         { label: t.editing.title, value: s.editing.value, meta: s.editing.label },
         { label: t.sessions.title, value: s.sessions.value },
@@ -188,6 +191,8 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       ]} />
       <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: raw.gaps.items }}
         replayHref={props.replayHref} />
+      </div>
+      <div className={styles.parts}>
       <Part title={t.period.title} tag={observed}
         state={s.period.kind === "none" ? s.period.text : s.period.rows.length === 1 ? s.period.rows[0]?.value
           : t.period.range.replace("{from}", s.period.rows[0]?.value ?? "").replace("{to}", s.period.rows[1]?.value ?? "")}>
@@ -258,12 +263,14 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         <p className="meta">{t.provenance.meta}</p>
         <a href={workHref}>{t.provenance.link}<LinkArrow /></a>
       </Part>
+      </div>
     </>
   );
   return (
-    <StepPanel id="sb-sum-h" level={2} title={t.title} tag={kind}>
+    <FlowPart id="sb-sum-h" title={t.title} tag={kind}>
       {disputes === undefined ? body
         : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>}
-    </StepPanel>
+      <div className={styles.limits}><RecordLimits /></div>
+    </FlowPart>
   );
 }

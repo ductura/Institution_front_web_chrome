@@ -75,7 +75,7 @@ import { validateSources } from "./validate-sources";
 import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
-import { isInteger, validateTable } from "./validate-table-v4";
+import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
 
 /** Value of `captureContext.transactionFormat` for this step format. */
 export const EDIT_STEP_FORMAT_V1 = "ductus-edit-steps-v1" as const;
@@ -111,7 +111,7 @@ export const EDIT_STEP_FORMAT_V4 = "ductus-edit-steps-v4" as const;
  * Steps on a document of schema version 5 (ED-OGL-POPISI): the v4 steps,
  * where a list item also writes its `level` (0, 1 or 2), a paragraph its
  * `align` (null, "center", "right" or "justify") and `indent` (0 to 4), an
- * image may hold `alt`, `wrap` and `chartSource`, a table `columnWidths`, and
+ * image may hold `alt`, `wrap` and `chartSource`, a table `columnWidths` and its look, and
  * the `strike` mark exists. A level, alignment or indent changes by the markup form of `replaceAround`, as a heading level.
  */
 export const EDIT_STEP_FORMAT_V5 = "ductus-edit-steps-v5" as const;
@@ -746,7 +746,7 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
 /** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7). */
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
-  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, "columnWidths"] },
+  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource"] },
 };
 /** `null` is the absent field (contract v5 §9). */
@@ -903,6 +903,11 @@ function newBlocksHaveNoId(parsed: Slice, path: string, replacesAtom = false): v
     if (!isInline(item) && blockNodeId(item) !== null && !continues && !continuesAtom) {
       reject("new_block_has_id", `${path}.content[${i}]${isAtomBlock(item) ? "" : ".attrs"}.nodeId`);
     }
+    // v4: a slice is open at most one block deep here, so the paragraphs of a box it brings are always new.
+    const inside = isInline(item) || isAtomBlock(item) ? [] : ((item as { content?: (Inline | Block)[] }).content ?? []);
+    inside.forEach((child, k) => {
+      if (!isInline(child) && blockNodeId(child) !== null) reject("new_block_has_id", `${path}.content[${i}].content[${k}].attrs.nodeId`);
+    });
   });
   const [first, end] = [parsed.content[0] as Inline | Block, parsed.content[last] as Inline | Block];
   if (

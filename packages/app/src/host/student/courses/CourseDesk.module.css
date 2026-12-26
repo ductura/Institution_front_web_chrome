@@ -1,0 +1,25 @@
+/* "Moji kolegiji": only what the look does not have, the notebook in the row and the short lists beside the sheet. */
+li>.row{grid-template-columns:46px minmax(0,1fr) auto;gap:2px 14px;min-height:72px;padding:7px 10px}
+.next{display:block;margin-top:2px;color:var(--ink-3);font-size:13px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.semester{display:flex;justify-content:space-between;gap:12px}
+.semester span{font-weight:400}
+.news+.news{margin-top:16px}
+.news>a,.tasks a:first-child{font-weight:600;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.news>a:hover,.tasks a:hover,.files a:hover{text-decoration:underline;text-underline-offset:.25em}
+.files{margin-top:4px}
+.files a{display:inline-flex;align-items:center;gap:6px;min-height:28px;color:var(--ink-3)}
+.tasks li{display:grid;justify-items:start;padding:5px 0}
+.tasks li:first-child{padding-top:0}
+.tasks li>a+a,.tasks span~a{text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
+.tasks a:first-child{padding:1px 0}
+.pair{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.pair>.news{margin:0}
+@media(max-width:640.98px){
+.pair{grid-template-columns:minmax(0,1fr);gap:16px}
+.tasks a:first-child,.news>a,.files a{display:inline-flex;align-items:center;min-height:44px}
+.tasks li{padding:0 0 4px}.tasks li>span{margin-top:-8px}
+}
+.asked{overflow-wrap:anywhere}
+
+/* STE-KOL-2: the student's own star beside the course name. */
+.star { margin-inline-start: 6px; color: var(--accent); }

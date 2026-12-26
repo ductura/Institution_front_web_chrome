@@ -24,7 +24,7 @@ const FACULTY = {
     { ruleId: "title-page", label: "Naslovnica", category: "layout", value: { required: true }, status: "unverified" as const },
   ],
 };
-const WORK: WorkRulesRead = { kind: "ready", rules: { mode: "unit", mayChoose: true, submittedWithoutRules: false, inForce: { profileId: "fsb-diplomski", source: "faculty", reason: null, confirmed: true, offered: [] } } };
+const WORK: WorkRulesRead = { kind: "ready", rules: { mode: "unit", mayChoose: true, submitted: null, inForce: { profileId: "fsb-diplomski", source: "faculty", reason: null, confirmed: true, offered: [] } } };
 const ready = (faculty: RulesRead extends infer R ? (R extends { faculty: infer F } ? F : never) : never): RulesRead => ({ kind: "ready", rules: BASE, faculty });
 
 describe("facultyViewOf", () => {

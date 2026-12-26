@@ -49,9 +49,10 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(`/aplikacija/${path}/reprodukcija?promjena=2`);
     const dialog = page.getByRole("dialog", { name: "Reprodukcija cijelog rada" });
     await expect(dialog).toBeVisible({ timeout: 15_000 });
-    for (const [width, height, size] of [[390,844,46],[844,390,44],[320,568,44],[568,320,44],[1440,900,42]] as const) {
+    for (const [width, height, size] of [[390,844,46],[360,800,46],[844,390,44],[320,568,44],[568,320,44],[1440,900,42]] as const) {
       await page.setViewportSize({ width, height });
       await expect(dialog).toBeInViewport({ ratio: 0.98 });
+      await expect.poll(() => dialog.locator("footer").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       const play = dialog.getByRole("button", { name: "Pokreni", exact: true }).first();
       await expect(play).toBeInViewport();
       await expect(play).toHaveCSS("width", `${size}px`);
@@ -116,8 +117,9 @@ for (const role of ["student", "teacher"] as const) {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Reproduciraj cijeli rad" })).toBeVisible();
-    // The timeline with the marks stands on the page. Its SVG is redrawn by ResizeObserver after rotation.
-    await page.getByRole("heading", { name: "Vremenska crta i ukupno", exact: true }).click();
+    // The line of all changes with the marks stands on the page. Its SVG is redrawn by ResizeObserver after rotation.
+    await page.locator("details[data-replay-story] > summary").click();
+    await page.getByRole("heading", { name: "Crta promjena s oznakama", exact: true }).click();
     for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1440, 900]] as const) {
       await page.setViewportSize({ width, height });
       await expect.poll(() => page.locator("#rl-words").evaluate(node => {

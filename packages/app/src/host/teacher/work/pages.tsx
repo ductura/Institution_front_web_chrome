@@ -31,6 +31,8 @@ import { elementsOfLive } from "../text-elements/model";
 import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
 import { textBlocksOfDocument } from "../../shared/provenance/marked-text";
+import { AddToInterview } from "../interview/AddToInterview";
+import { paragraphNumber } from "../interview/paragraph-number";
 import { manuscriptCounts } from "../n06/facts-model";
 import { outlineOf } from "../n06/outline-model";
 import { proposalsPort } from "../proposals/port";
@@ -47,7 +49,8 @@ import type { WorkAccessLost } from "../n06/read";
 import WorkFrame from "../n06/WorkFrame";
 import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
-import ProcessTimeline from "../n06/ProcessTimeline";
+import type { ChangeAt } from "../work-overview/change-at";
+import WorkOverview from "../work-overview/WorkOverview";
 import ParagraphOrigin from "../../shared/paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
 import { replayLink } from "../../shared/replay-entry/entry";
@@ -65,6 +68,14 @@ import { n10Port } from "../n10/port";
 import type { N10Port } from "../n10/model";
 import WorkDigest from "../work-digest/WorkDigest";
 import { workDigestPort } from "../work-digest/port";
+import WorkShare from "../n06/WorkShare";
+import TextOrigin from "../work-origin/TextOrigin";
+import Talk from "../work-origin/Talk";
+import { momentsOf, unlistedOf } from "../work-origin/moments";
+import originStyles from "../work-origin/origin.module.css";
+import { readMarkedText } from "../../shared/provenance/text-read";
+import { readOnce } from "../../shared/provenance/text-once";
+import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
 import InterviewPage from "../interview/InterviewPage";
 import { interviewMessages } from "../interview/messages.hr";
 import { interviewPort } from "../interview/port";
@@ -199,12 +210,20 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
+  const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
   const digestPort = useMemo(() => workDigestPort(current), [current]);
   const replayHref = `${workHref}${VIEWS.replay.suffix}`;
+  // The chapters and the map in "Svi podaci" draw the same text: one read for both.
+  const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
     digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
-    after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
+    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief />}
+    below={(read) => <div className={originStyles.pair}>
+      <TextOrigin documentId={documentId} call={text} replayHref={replayHref} />
+      <Talk changeAt={changeAt} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
+    </div>}
+    map={<ProvenanceMap documentId={documentId} textCall={text} />}
+    after={<><WorkShare documentId={documentId} folded /><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */
@@ -299,6 +318,10 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
     if (view.document && range) setDraft(anchorForSelection(view.document, range.nodeId, range.start, range.end));
   };
 
+  // OC-54: the paragraph of the marked words, for „Dodaj u razgovor”.
+  const marked = !stopped && draft && placeAnchor(view.document, draft)
+    ? paragraphNumber(textBlocksOfDocument(view.document) ?? [], draft.nodeId) : null;
+
   if (denied !== null) return <DeniedLiveWork reason={denied} />;
   return (
     <MobileReview>
@@ -329,7 +352,10 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
           triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
         connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}
-        comments={stopped ? null : <TeacherComments replayHref={view.document && view.connection === "live" && !view.submitted && !view.awaitingPublication
+        comments={stopped ? null : <>
+          {draft && marked !== null && <AddToInterview key={`${draft.nodeId}:${draft.quote}`} documentId={documentId} paragraph={marked}
+            interviewHref={workHref + VIEWS.interview.suffix} />}
+          <TeacherComments replayHref={view.document && view.connection === "live" && !view.submitted && !view.awaitingPublication
               ? workHref + VIEWS.replay.suffix : undefined} consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
               nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
               forms={forms} draft={draft} revision={revision} commentState={commentState} refreshRevision={refreshRevision} insert={insertion}
@@ -337,7 +363,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               onDraftDone={() => setDraft(now => now === draft ? null : now)}
               onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
                 if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
-              }} />}
+              }} /></>}
         text={<>
           {unformed && <p className="note" role="status">{submissionsMessages.styleFailed}</p>}
           {view.document !== null && style.kind === "waiting" ? <Skeleton label={frameText.loading} />

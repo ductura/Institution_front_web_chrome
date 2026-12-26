@@ -82,26 +82,21 @@ export const workFrameMessages = {
   // PRIKAZ-RADA-GRAF: "Kako je rad nastao", the sessions as a timeline.
   timeline: "Kako je rad nastao",
   // The curve, as the chart of the public page's "Kako radi".
-  curveWords: (n: number): string => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "riječ" : "riječi"}`,
-  curveTotal: "ukupno",
-  curveMinutes: (d: string): string => `${d} pisanja`,
-  curveLabel: (n: number): string => `Krivulja rada kroz ${n} ${n % 10 === 1 && n % 100 !== 11 ? "sesiju" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"}. Strelicama birate sesiju, Enter otvara pojedinosti.`,
-  curveHint: "Krivulja pokazuje ukupan broj dodanih riječi do kraja svake sesije. Zlatna boja označava sesiju s umetkom.",
-  curveHintMinutes: "Krivulja pokazuje ukupno vrijeme pisanja do kraja svake sesije. Zlatna boja označava sesiju s umetkom.",
   curveMonths: ["sij", "velj", "ožu", "tra", "svi", "lip", "srp", "kol", "ruj", "lis", "stu", "pro"],
-  pinFirst: "prva sesija",
-  pinPaste: "umetak",
-  pinLongest: "najduža sesija",
-  pinLast: "zadnja sesija",
   // The figures above the curve: the number big, the word beneath it.
   statWriting: "pisanja",
   statWords: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "dodana riječ" : "dodanih riječi"),
   statSessions: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "sesija" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"),
   statDays: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"),
   statSpeed: "riječi/min",
-  // What the teacher can do, under the curve, as the public page's "Kliknite na krivulju".
-  actionChoose: "Kliknite točku na krivulji i otvorite tu sesiju",
-  actionReplay: "ili pogledajte cijeli rad u reprodukciji",
+  // R-172: what the figures are about. The AI rule is the current version's, so the line says so.
+  measuredOn: (title: string, kind: string): string => `Brojke su iz zapisa rada za zadatak „${title}” (${kind.toLowerCase()}).`,
+  aiRule: {
+    prohibited: "Po trenutačnoj verziji zadatka AI pomoć nije dopuštena.",
+    partially_allowed: "Po trenutačnoj verziji zadatka AI pomoć je djelomično dopuštena.",
+    encouraged: "Po trenutačnoj verziji zadatka AI pomoć se potiče uz pravila kolegija.",
+  },
+  speedBasis: "Riječi/min računaju se samo iz sesija bez umetka i bez vraćene verzije.",
   sessionOf: (i: number, n: number): string => `Sesija ${i} od ${n}`,
   prevSession: "Prethodna sesija",
   nextSession: "Sljedeća sesija",
@@ -111,19 +106,18 @@ export const workFrameMessages = {
   typedIn: "svih zabilježenih unosa u radu upisano u Ducturi",
   typedOf: (part: number, basis: number): string => `${groupHr(part)} od ${groupHr(basis)} ${pluralHr(basis, "znaka", "znaka", "znakova")}`,
   // D-317: the numbers are a fact, not a verdict; the note stays visible next to them.
-  timelineNote: "Brojke su podatak, ne presuda. Tempo pisanja ovisi o pristupačnosti, jeziku i načinu rada i nije dokaz o korištenju AI-ja.",
+  timelineNote: "Brojke su podatak, ne presuda.",
+  speedNote: "Brzina pisanja i ritam unosa nisu dokaz o korištenju AI-ja.",
   timelineEmpty: "Još nema zabilježenih sesija.",
-  timelineSample: "Primjer podataka za lokalni pregled",
-  days: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? `${n} dan` : `${n} dana`),
+  timelineLoading: "Učitavanje sesija…",
+  timelineUnavailable: "Sesije se trenutačno ne mogu prikazati. Pokušajte ponovno kasnije.",
   perMinute: (n: number): string => `${n} riječi/min`,
   notGiven: "nije dostupno",
   sessionTitle: (n: number): string => `Sesija ${n}`,
-  sLength: "Trajanje",
   sPause: "Pauza prije sesije",
   sFirst: "prva sesija",
   sRhythm: "Ritam tipkanja",
   rhythmLine: (bursts: string, median: number | null): string => (median === null ? bursts : `${bursts}, srednji razmak među tipkama ${median} ms`),
-  sWords: "Dodano riječi",
   sSpeed: "Brzina",
   speedInserted: "ne računa se zbog umetka",
   // VR-2c: a restored version is a fact of the session; its words were written earlier.
@@ -132,8 +126,6 @@ export const workFrameMessages = {
   /** Where no speed is spoken of, or an insertion already took it away. */
   sRestored: "Uključuje vraćenu raniju verziju.",
   totalRestored: "Dodane riječi uključuju i tekst vraćenih verzija.",
-  sPastes: "Umetci u sesiji",
-  sReplay: "Otvori reprodukciju",
   shareTitle: "Udio rada",
   outline: "Struktura rada",
 } as const;

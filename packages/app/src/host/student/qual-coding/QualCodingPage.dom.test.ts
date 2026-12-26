@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V18-KODIRANJE-OZNAKE: the page mounted in jsdom with a test double for the client. Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,7 +52,6 @@ describe("QualCodingPage in the browser", () => {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); });
   };
-  const choose = async (el: HTMLSelectElement, value: string) => { await act(async () => { el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); }); };
   const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
   const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label || b.getAttribute("aria-label") === label)!;
   const field = (label: string) => host.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${label}"]`) ?? [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.closest("div")?.querySelector("input,textarea") as HTMLInputElement;
@@ -60,17 +60,22 @@ describe("QualCodingPage in the browser", () => {
     await render(apiOf(BASE).call);
     expect([...host.querySelectorAll("[data-testid=code]")].map((e) => e.textContent)).toEqual([expect.stringContaining("Motivacija"), expect.stringContaining("Prepreke")]);
     expect([...host.querySelectorAll("[data-testid=segment]")].map((e) => e.querySelector("blockquote")?.textContent)).toEqual(["Prvi ", "Drugi"]);
-    expect(host.querySelectorAll("[data-line]")).toHaveLength(2);
+    const lines = [...host.querySelectorAll("[data-line]")];
+    // The text stays whole; the marked passages stand in the colours of their codes.
+    expect(lines.map((l) => l.textContent)).toEqual(["Prvi sintetični redak.", "Drugi sintetični redak."]);
+    const swatch = (name: string) => [...host.querySelectorAll("[data-testid=code] label")].find((l) => l.textContent!.includes(name))!.getAttribute("data-slot");
+    expect(lines.map((l) => [l.querySelector("mark")!.textContent, l.querySelector("mark")!.getAttribute("data-slot")])).toEqual([["Prvi ", swatch("Motivacija")], ["Drugi", swatch("Prepreke")]]);
+    expect(swatch("Motivacija")).not.toBe(swatch("Prepreke"));
   });
 
   it("says loading, error, empty and not found as different things", async () => {
     await render(apiOf({ ...BASE, "student.qual-codes.get": () => fail(503, "unavailable") }).call);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.noCodes.title);
     await render(apiOf({ ...BASE, "student.qual-codes.get": () => ok({ codes: [] }), "student.qual-segments.get": () => ok({ segments: [] }) }).call);
     expect(text()).toContain(t.noCodes.title);
-    expect(text()).toContain(t.noSegments.title);
-    expect(text()).not.toContain(t.unavailable);
+    expect(text()).toContain(t.noSegments);
+    expect(text()).not.toContain(besideRetry(t.unavailable));
     await render(apiOf({ ...BASE, "student.qual-material.get": () => fail(404, "not_found"), "student.qual-segments.get": () => fail(404, "not_found") }).call);
     expect(text()).toContain(t.gone.title);
     expect(host.querySelector("[data-testid=material-text]")).toBeNull();
@@ -91,6 +96,7 @@ describe("QualCodingPage in the browser", () => {
   it("refuses a bad or repeated code without calling the server, and says success only after the answer", async () => {
     const d = apiOf({ ...BASE, "student.qual-codes.post": () => ok({ id: "e", name: "Nada", description: "", order: 2 }, 201) });
     await render(d.call);
+    await click(button(t.codeNew));
     const form = host.querySelectorAll("form")[0]!;
     const submit = async () => { await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
     await submit();
@@ -109,6 +115,7 @@ describe("QualCodingPage in the browser", () => {
   it("does not say the code was added when the server's answer is lost", async () => {
     const d = apiOf({ ...BASE, "student.qual-codes.post": () => fail(503, "unavailable") });
     await render(d.call);
+    await click(button(t.codeNew));
     const form = host.querySelectorAll("form")[0]!;
     await type(form.querySelector("input")!, "Nada");
     await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
@@ -121,7 +128,8 @@ describe("QualCodingPage in the browser", () => {
     await render(d.call);
     await click(button(t.codeUpAria.replace("{name}", "Prepreke")));
     expect(d.calls.find((c) => c.id === "student.qual-code.patch")!.input).toMatchObject({ params: { id: C2.id }, body: { order: 0 } });
-    expect(button(t.codeUpAria.replace("{name}", "Motivacija")).hasAttribute("disabled")).toBe(true);
+    // An action that cannot be done is not offered.
+    expect(button(t.codeUpAria.replace("{name}", "Motivacija"))).toBeUndefined();
   });
 
   it("renames a code through the server and refuses an empty name", async () => {
@@ -171,7 +179,8 @@ describe("QualCodingPage in the browser", () => {
   it("marks a whole line with the chosen code, the exact anchor and the memo", async () => {
     const d = apiOf({ ...BASE, "student.qual-segments.post": () => ok({ ...SEG, id: "f", codeId: C1.id }, 201) });
     await render(d.call);
-    await choose(host.querySelector("select")!, C1.id);
+    await click(host.querySelector(`input[type=radio][value="${C1.id}"]`)!);
+    await click(button(t.memoAdd));
     await type(host.querySelectorAll("textarea")[host.querySelectorAll("textarea").length - 1]!, " prva misao ");
     await click(button(t.markWholeAria.replace("{n}", "3")));
     const post = d.calls.find((c) => c.id === "student.qual-segments.post")!;
@@ -184,14 +193,23 @@ describe("QualCodingPage in the browser", () => {
     await render(d.call);
     const lines = host.querySelectorAll<HTMLElement>("[data-line]");
     const select = (from: HTMLElement, a: number, to: HTMLElement, b: number) => {
+      // The point of a line, whatever marked passages its text is cut into.
+      const point = (line: HTMLElement, offset: number): [Node, number] => {
+        const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          if (offset <= node.textContent!.length) return [node, offset];
+          offset -= node.textContent!.length;
+        }
+        throw new Error("outside the line");
+      };
       const range = document.createRange();
-      range.setStart(from.firstChild!, a); range.setEnd(to.firstChild!, b);
+      range.setStart(...point(from, a)); range.setEnd(...point(to, b));
       const sel = window.getSelection()!; sel.removeAllRanges(); sel.addRange(range);
     };
     select(lines[0]!, 5, lines[0]!, 15);
     await click(button(t.markSelected));
     expect(text()).toContain(t.errors.noCode);
-    await choose(host.querySelector("select")!, C1.id);
+    await click(host.querySelector(`input[type=radio][value="${C1.id}"]`)!);
     window.getSelection()!.removeAllRanges();
     await click(button(t.markSelected));
     expect(text()).toContain(t.errors.noSelection);
@@ -208,7 +226,7 @@ describe("QualCodingPage in the browser", () => {
     let status = fail(409, "conflict");
     const d = apiOf({ ...BASE, "student.qual-segments.post": () => status });
     await render(d.call);
-    await choose(host.querySelector("select")!, C1.id);
+    await click(host.querySelector(`input[type=radio][value="${C1.id}"]`)!);
     await click(button(t.markWholeAria.replace("{n}", "1")));
     expect(text()).toContain(t.markConflict);
     status = fail(503, "unavailable");
@@ -233,5 +251,47 @@ describe("QualCodingPage in the browser", () => {
     const d = apiOf(BASE);
     await render(d.call);
     expect(new Set(d.calls.map((c) => c.id))).toEqual(new Set(["student.qual-material.get", "student.qual-codes.get", "student.qual-segments.get"]));
+  });
+
+  const CHILD = { ...C2, parentId: C1.id };
+  const change = async (el: HTMLSelectElement, value: string) => { await act(async () => { el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); }); };
+  const parentOf = (name: string) => host.querySelector<HTMLSelectElement>(`select[aria-label="${t.codeParentAria.replace("{name}", name)}"]`)!;
+  const depths = () => [...host.querySelectorAll("[data-testid=code]")].map((e) => e.getAttribute("data-depth"));
+  const drag = async (el: Element, type: string) => { await act(async () => { el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })); }); };
+
+  it("shows subcodes under their parent and moves a code with the keyboard list, without offering a circle", async () => {
+    let codes: unknown[] = [C1, C2];
+    const d = apiOf({ ...BASE, "student.qual-codes.get": () => ok({ codes }), "student.qual-code.patch": () => { codes = [C1, CHILD]; return ok(CHILD); } });
+    await render(d.call);
+    expect(depths()).toEqual(["0", "0"]);
+    await change(parentOf("Prepreke"), C1.id);
+    expect(d.calls.find((c) => c.id === "student.qual-code.patch")!.input.body).toEqual({ parentId: C1.id });
+    expect(depths()).toEqual(["0", "1"]);
+    expect(text()).toContain(t.codeNested);
+    expect(text()).toContain(t.codeChildOf.replace("{name}", "Motivacija"));
+    expect([...parentOf("Motivacija").options].map((o) => o.value)).toEqual([""]);
+  });
+
+  it("nests by dragging and returns to the top by dropping there", async () => {
+    let codes: unknown[] = [C1, C2];
+    const d = apiOf({ ...BASE, "student.qual-codes.get": () => ok({ codes }), "student.qual-code.patch": (input) => {
+      const next = { ...C2, ...(input.body as object) }; codes = [C1, next]; return ok(next);
+    } });
+    await render(d.call);
+    const items = () => host.querySelectorAll("[data-testid=code]");
+    await drag(items()[1]!, "dragstart");
+    await drag(items()[0]!, "drop");
+    expect(depths()).toEqual(["0", "1"]);
+    await drag(items()[1]!, "dragstart");
+    await drag([...host.querySelectorAll("p")].find((p) => p.textContent === t.codeDropTop)!, "drop");
+    expect(d.calls.filter((c) => c.id === "student.qual-code.patch").map((c) => c.input.body)).toEqual([{ parentId: C1.id }, { parentId: null }]);
+    expect(depths()).toEqual(["0", "0"]);
+  });
+
+  it("does not claim the hierarchy was saved when the server does not keep it", async () => {
+    await render(apiOf({ ...BASE, "student.qual-code.patch": () => ok(C2) }).call);
+    await change(parentOf("Prepreke"), C1.id);
+    expect(text()).toContain(t.codeNotNested);
+    expect(text()).not.toContain(t.codeNested);
   });
 });

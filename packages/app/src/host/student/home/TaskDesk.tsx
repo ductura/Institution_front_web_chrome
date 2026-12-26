@@ -1,0 +1,278 @@
+"use client";
+
+import { hrCount, searchMatcher } from "@ductura/ui";
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+
+import type { Base } from "../../../bases";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
+import { LoadAlert } from "../../states/States";
+import { paperReader } from "../read/paper";
+import { NEW_SKICA, skicaHref } from "../skica/links";
+import type { Skica, Skice } from "../skica/use-skice";
+import { Arrange } from "./Arrange";
+import { courseSlots, taskMatcher } from "./desk";
+import { hiddenLine, hideDone, inOwnOrder, newIds, ofThisWeek, readOrder, readSeen, weekOnly, withoutDone, writeOrder, writeSeen } from "./desk-extras";
+import { leafDate, todayLine, weekdayOf, wholeNumber } from "./format";
+import { daysTo, grouped, groupOf, ordered, tabOf, type Tab } from "./groups";
+import { Guide } from "./Guide";
+import { homeText as t } from "./messages.hr";
+import type { NextStep, TaskRow } from "./model";
+import { usePlan } from "./PlanParts";
+import { DraftPanel, draftTitle, TaskPanel } from "./TaskPanel";
+import { Timeline } from "./Timeline";
+import { zagrebDayOf } from "./week";
+import { Find, ICONS, LookPage } from "../look/Look";
+import styles from "../look/look.module.css";
+
+const m = t.mz;
+const TABS = ["open", "sent", "draft"] as const satisfies readonly Tab[];
+const PANEL = "mz-zadatak";
+const rowId = (id: string) => `mz-${id}`;
+
+/** Under this width the chosen task opens in the list, below its own row. */
+const NARROW = "(max-width: 899.98px)";
+function listenNarrow(notify: () => void) {
+  const media = window.matchMedia?.(NARROW);
+  media?.addEventListener?.("change", notify);
+  return () => media?.removeEventListener?.("change", notify);
+}
+
+type Item = { readonly id: string; readonly row: TaskRow } | { readonly id: string; readonly draft: Skica };
+
+function Pips({ id }: { id: string }) {
+  const { steps } = usePlan(id);
+  if (steps.length === 0) return null;
+  const done = steps.filter((step) => step.done).length;
+  return (
+    <span className={styles.pips} role="img" aria-label={m.pips.replace("{done}", String(done)).replace("{total}", String(steps.length))}>
+      {steps.map((step) => <i key={step.id} className={step.done ? styles.on : undefined} />)}
+    </span>
+  );
+}
+
+/** The step of the plan for today, so the list says what to do without opening the week. */
+function PlanToday({ id, now }: { id: string; now: number }) {
+  const { steps } = usePlan(id);
+  const today = zagrebDayOf(now);
+  const step = steps.find((one) => !one.done && one.day === today);
+  return step === undefined ? null : <span className={styles.planned}>{m.planToday.replace("{step}", step.text)}</span>;
+}
+
+function End({ row, now }: { row: TaskRow; now: number }) {
+  if (row.kind === "predano") return <span className={styles.end}>{m.stamp}</span>;
+  const days = daysTo(row.dueAt, now);
+  const late = Date.parse(row.dueAt) < now;
+  const text = days === null ? "" : late ? m.endLate : days === 0 ? m.endToday : days === 1 ? m.endTomorrow : m.endDays.replace("{n}", hrCount(days, t.dayForms));
+  const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "obavijest" ? m.noticeFirst : null;
+  return (
+    <span className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
+      {text}{state === null ? <Pips id={row.id} /> : <em>{state}</em>}
+    </span>
+  );
+}
+
+function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean }) {
+  if ("draft" in item) {
+    return (
+      <>
+        <span className={styles.day}><b><svg className={styles.pencil} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg></b></span>
+        <span><strong>{draftTitle(item.draft)}</strong><span className={styles.course}>{m.draftCourse}</span></span>
+        <span className={styles.end}>{hrCount(item.draft.words, t.wordForms).replace(String(item.draft.words), wholeNumber(item.draft.words))}</span>
+      </>
+    );
+  }
+  const { row } = item;
+  const date = leafDate(row.dueAt);
+  return (
+    <>
+      <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b><small>{weekdayOf(row.dueAt)?.short}</small></>}</span>
+      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong><span className={styles.course}>{row.course}</span>{row.kind === "rad" || row.kind === "zadatak" ? <PlanToday id={row.id} now={now} /> : null}</span>
+      <End row={row} now={now} />
+    </>
+  );
+}
+
+export type DeskProps = {
+  readonly rows: readonly TaskRow[];
+  /** Null until the browser says the time. */
+  readonly now: number | null;
+  readonly base: Base;
+  readonly skice: Skice;
+  /** What stands in place of the tasks: loading, a failed read, no courses yet. */
+  readonly instead?: ReactNode;
+  /** The step to open the page on. */
+  readonly step?: NextStep | null;
+  /** The reads that decide on `step` are not settled, so nothing is chosen yet for the student. */
+  readonly checking?: boolean;
+  /** Given while the work states are not known; the notice reads them again (DIZ-ZADACI-STATUS). */
+  readonly onRetryStates?: (() => void) | undefined;
+  /** Without a session there is nothing to start. */
+  readonly canStart?: boolean;
+};
+
+/** "Moji zadaci": the semester on a line, the list and the chosen task beside it. */
+export function Desk({ rows, now, base, skice, instead, step = null, checking = false, onRetryStates, canStart = true }: DeskProps) {
+  useReturnScroll(now !== null && instead === undefined);
+  const [tab, setTab] = useReturnState<Tab>("tasks:tab", "open");
+  const [query, setQuery] = useReturnState("tasks:query", "");
+  // Undefined: the page chooses; null: on a phone the student closed the open task.
+  const [picked, setPicked] = useReturnState<string | null | undefined>("tasks:picked", undefined);
+  const narrow = useSyncExternalStore(listenNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false);
+  const [reader] = useState(() => paperReader());
+  const focus = useRef<{ id: string; scroll: boolean } | null>(null);
+  const slots = useMemo(() => courseSlots(rows.map((row) => row.course)), [rows]);
+  const searching = query.trim() !== "";
+
+  // What this browser had shown before this visit: read once, so "Novo" stays for the whole visit.
+  const [seen] = useState(() => readSeen());
+  const fresh = useMemo(() => newIds(rows, seen), [rows, seen]);
+  const [onlyWeek, setOnlyWeek] = useState(() => weekOnly.read());
+  const [noDone, setNoDone] = useState(() => hideDone.read());
+  const [order, setOrder] = useState(() => readOrder());
+  const [arranging, setArranging] = useState(false);
+  useEffect(() => { if (instead === undefined && rows.length > 0) writeSeen(rows); }, [rows, instead]);
+
+  const items = useMemo((): Record<Tab, Item[]> => {
+    const match = searchMatcher(query);
+    const mine = rows.filter(taskMatcher(query));
+    const of = (one: Tab) => ordered(mine, one).map((row): Item => ({ id: row.id, row }));
+    return { open: of("open"), sent: of("sent"), draft: skice.items.filter((draft) => match(draftTitle(draft))).map((draft) => ({ id: draft.id, draft })) };
+  }, [rows, skice.items, query]);
+  // The filter, the hidden works and the own order change what the list shows; a search looks through everything.
+  const open = useMemo(() => inOwnOrder(items.open, order), [items.open, order]);
+  const all = items[tab];
+  const shown = searching || now === null ? all
+    : tab === "open" ? (onlyWeek ? open.filter((item) => "row" in item && ofThisWeek(item.row, now)) : open)
+    : tab === "sent" && noDone ? [] : all;
+  const hidden = tab === "sent" && noDone && !searching ? hiddenLine(all.length) : null;
+  const own = tab === "open" && !searching && order.length > 0;
+  const arrange = tab === "open" && arranging && !searching;
+  const keep = (next: readonly string[]) => { setOrder(next); writeOrder(next); };
+  const filterWeek = (on: boolean) => { setOnlyWeek(on); weekOnly.write(on); };
+  const toggleDone = (on: boolean) => { setNoDone(on); hideDone.write(on); };
+  const suggested = tab === "open" && !searching ? shown.find((item) => item.id === step?.row?.id) : undefined;
+  const chosen = shown.find((item) => item.id === picked)
+    ?? (picked === null && narrow ? undefined : tab === "open" && checking && !searching ? undefined : suggested ?? shown[0]);
+
+  useEffect(() => {
+    const target = focus.current;
+    if (target === null) return;
+    focus.current = null;
+    const row = document.getElementById(rowId(target.id));
+    row?.focus({ preventScroll: true });
+    if (target.scroll) row?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  });
+
+  const pick = (item: Item, from: "row" | "axis" | "keys") => {
+    const next = "row" in item ? tabOf(item.row) : "draft";
+    if (next !== tab || !shown.some((one) => one.id === item.id)) {
+      setTab(next); setQuery(""); setArranging(false);
+      // A task picked on the semester line is shown even when the filter of this week would leave it out.
+      if (next === "open" && onlyWeek && "row" in item && now !== null && !ofThisWeek(item.row, now)) filterWeek(false);
+      if (next === "sent" && noDone) toggleDone(false);
+    }
+    const close = narrow && from === "row" && chosen?.id === item.id;
+    setPicked(close ? null : item.id);
+    focus.current = { id: item.id, scroll: narrow && !close };
+  };
+  const choose = (next: Tab) => { setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
+  const keys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const at = shown.findIndex((item) => rowId(item.id) === (event.target as HTMLElement).id);
+    if (at < 0) return;
+    event.preventDefault();
+    const next = shown[at + (event.key === "ArrowDown" ? 1 : -1)];
+    if (next === undefined) return;
+    if (narrow) document.getElementById(rowId(next.id))?.focus();
+    else pick(next, "keys");
+  };
+
+  const panel = chosen === undefined || now === null ? null : (
+    <section className={styles.panel} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={narrow ? undefined : chosen.id}>
+      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
+        : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
+    </section>
+  );
+  const groups = now === null ? [] : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
+    : grouped(shown, (item) => ("draft" in item ? m.draftsGroup : groupOf(item.row, now)));
+  const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;
+  const hasList = instead === undefined || skice.items.length > 0;
+  const replaced = instead !== undefined && tab !== "draft";
+  return (
+    <LookPage plain title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
+      <>
+        {hasList ? <Find value={query} onChange={setQuery} label={m.find} /> : null}
+        {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}{ICONS.arrow}</a> : null}
+      </>
+    )}>
+      <Suspense fallback={null}><Guide /></Suspense>
+      {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
+      {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
+      {now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />}
+      {hasList ? (
+        <div className={replaced ? undefined : styles.desk}>
+          <section className={styles.list} aria-labelledby="mz-popis">
+            <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
+            <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>
+              {TABS.map((one) => <button key={one} type="button" aria-pressed={one === tab} onClick={() => choose(one)}>{m.tabs[one]}<span>{items[one].length}</span></button>)}
+            </div>
+            {replaced || now === null || searching || tab === "draft" || all.length === 0 ? null : tab === "sent" ? (
+              noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{t.desk.hideDone}</button></div>
+            ) : (
+              <div className={styles.tools}>
+                {arrange ? <p className={styles.quiet}>{t.desk.arrangeHint}</p> : (
+                  <div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
+                    <button type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
+                    <button type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
+                  </div>
+                )}
+                <span>
+                  {own && !arrange ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
+                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => setArranging(!arranging)}>{arrange ? t.desk.arranged : t.desk.arrange}{ICONS.arrow}</button>}
+                </span>
+              </div>
+            )}
+            {replaced ? null : arrange ? (
+              <Arrange rows={open.flatMap((item) => ("row" in item ? [item.row] : []))} order={order} onOrder={keep} />
+            ) : hidden !== null ? (
+              <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}{ICONS.arrow}</button></div>
+            ) : (
+              <div className={styles.items} onKeyDown={keys}>
+                {groups.map((group) => (
+                  <Group key={group.heading} heading={group.heading}>
+                    {/* Beside the list the open task itself is the place to come back to, so only one element carries its key. */}
+                    {group.items.map((item) => (
+                      <li key={item.id} data-return-row={!narrow && item.id === chosen?.id ? undefined : item.id} data-slot={"draft" in item ? "draft" : slots.get(item.row.course)} data-kind={"draft" in item ? "skica" : item.row.kind}>
+                        <button type="button" className={styles.row} id={rowId(item.id)} aria-expanded={item.id === chosen?.id} aria-controls={item.id === chosen?.id ? PANEL : undefined} onClick={() => pick(item, "row")}>
+                          <RowText item={item} now={now!} fresh={fresh.has(item.id)} />
+                        </button>
+                        {narrow && item.id === chosen?.id ? panel : null}
+                      </li>
+                    ))}
+                  </Group>
+                ))}
+                {shown.length > 0 || now === null ? null : tab === "open" && onlyWeek && !searching && all.length > 0 ? (
+                  <div className={styles.none}>
+                    <p role="status">{t.desk.noneThisWeek}</p>
+                    <button type="button" className={styles.go} onClick={() => filterWeek(false)}>{t.desk.showEvery}{ICONS.arrow}</button>
+                  </div>
+                ) : (
+                  <div className={styles.none}>
+                    <p role="status">{searching ? (elsewhere === undefined ? m.noneFound : m.elsewhere.replace("{tab}", m.tabs[elsewhere])) : tab === "open" && rows.length > 0 && !checking ? m.allSent : m.none}</p>
+                    {elsewhere === undefined ? null : <button type="button" className={styles.link} onClick={() => choose(elsewhere)}>{t.desk.showMatches.replace("{count}", String(items[elsewhere].length))}</button>}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+          {narrow ? null : panel}
+        </div>
+      ) : null}
+      {instead !== undefined && (replaced || !hasList) ? <div className={styles.state}>{instead}</div> : null}
+    </LookPage>
+  );
+}
+
+function Group({ heading, children }: { heading: string; children: ReactNode }) {
+  return <><h3>{heading}</h3><ul>{children}</ul></>;
+}

@@ -1,0 +1,110 @@
+// ED-POB-28: every record of an import that did not become a source is listed with its reason and a way out, also after
+// a reload; two sources of the work can be joined. The manuscript, the sources and the records are invented here.
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { axe, setTheme } from "./a11y/check";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+import type { Page } from "@playwright/test";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const sid = (n: number) => `abababab-abab-4bab-8bab-00000000000${n}`;
+const article = (n: number, extra: object = {}) => ({
+  id: sid(n), type: "article", authors: [{ kind: "person", family: "Primjerić", given: "Ana" }], year: 2019,
+  title: "Ogledni članak o kompostu", journal: "Ogledni časopis", ...extra,
+});
+const SOURCES = [article(1), article(2, { volume: "4", pages: "11–20" }), { ...article(3), title: "Ogledni članak o vrtu", year: 2021 }];
+const jcs = canonicalizeJcs({ ...structuredClone(FIXTURE_V4), sources: SOURCES } as unknown as Parameters<typeof canonicalizeJcs>[0]);
+const RECORDS = `@article{a, author={Primjerić, Ana}, title={Ogledni članak o vrtu}, journal={Ogledni časopis}, year={2021}, volume={6}, number={2}, pages={3--9}}
+@book{b, author={Uzorković, Borna}, title={Ogledna knjiga bez nakladnika}, year={2015}, address={Osijek}}
+@book{c, author={Ogledić, Cvita}, title={Ogledni priručnik}, year={2022}, address={Zagreb}, publisher={Ogledna naklada}}
+@book{d, title={Ogledni zbornik}, year={2010}`;
+const SHOTS = process.env.SNIMKE;
+if (SHOTS) test.use({ deviceScaleFactor: 2 });
+
+async function sourcesTab(page: Page) {
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  const tab = page.getByRole("tab", { name: /^Izvori/u });
+  if (!(await tab.isVisible())) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();
+  await tab.click();
+}
+
+for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+  test(`records that were not imported wait with their reason, and doubles can be joined at ${width}px`, async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    const fake = generatedServer("puno");
+    await page.route("**/api/v1/**", (route) => {
+      const request = route.request();
+      const { pathname } = new URL(request.url());
+      if (request.method() === "GET" && /\/sources\/[^/]+\/notes$/u.test(pathname)) return route.fulfill({ json: { notes: [] } });
+      if (request.method() === "GET" && /\/sources\/[^/]+\/proofs$/u.test(pathname)) return route.fulfill({ json: { proofs: [] } });
+      const response = fake.answer("student", request.method(), pathname, request.postData());
+      if (response === "hang") return;
+      if (pathname !== "/api/v1/evidence/open") return route.fulfill(response);
+      const result = JSON.parse(response.body ?? "{}");
+      delete result.schemaVersion;
+      return route.fulfill({ json: {
+        ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+        documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+      } });
+    });
+    const look = async (name: string) => {
+      for (const theme of ["dark", "light"] as const) {
+        await setTheme(page, theme);
+        await axe(page, info, `uvoz-${name}-${width}-${theme}`);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}.png` });
+      }
+    };
+    await page.goto(`/aplikacija${work.path}`);
+    await sourcesTab(page);
+    await page.getByRole("button", { name: "Uvezi izvore", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Uvezi izvore" });
+    await dialog.getByLabel("Zapisi izvora").fill(RECORDS);
+    await dialog.getByRole("button", { name: "Uvezi", exact: true }).press("Enter");
+    const held = dialog.locator("[data-held-records]");
+    await expect(held.getByRole("listitem")).toHaveCount(3);
+    await expect(held.getByRole("listitem").nth(0)).toContainText("Spajanjem se dopunjuje: svezak, broj, stranice.");
+    await expect(held.getByRole("listitem").nth(1)).toContainText("nedostaje: nakladnik");
+    await expect(held.getByRole("listitem").nth(2)).toContainText("Zapis se ne može pročitati.");
+    await expect(dialog.getByText("Uvezeno: 1, preskočeno duplikata: 0. Čeka vašu odluku: 3.")).toBeVisible();
+    await held.evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await look("izvjestaj");
+
+    await page.reload();
+    await sourcesTab(page);
+    await page.getByRole("button", { name: "Uvezi izvore", exact: true }).click();
+    await expect(held.getByRole("listitem")).toHaveCount(3);
+    await held.getByRole("button", { name: "Spoji: Ogledni članak o vrtu" }).press("Enter");
+    await expect(held.getByRole("listitem")).toHaveCount(2);
+    await expect(held.getByRole("heading")).toBeFocused();
+    await held.getByRole("button", { name: "Dopuni: Ogledna knjiga bez nakladnika" }).press("Enter");
+    await expect(held.getByLabel("Mjesto")).toHaveValue("Osijek");
+    await held.getByLabel("Nakladnik").fill("Ogledna naklada");
+    await held.getByLabel("Nakladnik").scrollIntoViewIfNeeded();
+    await look("dopuna");
+    await held.getByLabel("Nakladnik").press("Enter");
+    await expect(held.getByRole("listitem")).toHaveCount(1);
+    await expect(held.getByRole("status")).toHaveText("Dodano u izvore: Ogledna knjiga bez nakladnika.");
+    await page.keyboard.press("Escape");
+    // On a phone the panel closes with the window.
+    await expect(dialog).toBeHidden();
+    await sourcesTab(page);
+
+    await page.getByRole("button", { name: "Uskladi literaturu", exact: true }).click();
+    const sync = page.getByRole("dialog", { name: "Uskladi literaturu" });
+    await expect(sync.getByText("Zapisi koji čekaju vašu odluku (1)").first()).toBeVisible();
+    await sync.getByText(/^Za dopuniti/u).first().click();
+    const join = sync.getByRole("button", { name: "Spoji i zadrži drugi: Ogledni članak o kompostu" });
+    await join.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await look("spajanje");
+    await join.press("Enter");
+    await expect(sync.getByText("Izvori su spojeni.")).toBeFocused();
+    await expect(join).toHaveCount(0);
+  });
+}

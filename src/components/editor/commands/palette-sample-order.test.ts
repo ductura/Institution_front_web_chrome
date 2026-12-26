@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// ED-OGL-3: "Svi alati" for a student writing a work lists every group as the sample's palette does: its names, in its
-// order, ours without a sample place after them; entries the page cannot run stay listed, disabled with a reason.
+// SVI-ALATI: every tool of the palette stands once in "Svi alati", under a tab, with a sentence and a button of its own;
+// entries the page cannot run stay listed, disabled with a reason.
 import { Editor } from "@tiptap/core";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,8 +16,12 @@ import { toolSections } from "./all-tools-logic";
 import { commandGlyph, sampleTitle } from "./command-glyphs";
 import { offerDialog } from "./dialog-request";
 import { paletteActions } from "./palette";
-import { PALETTE_GROUPS } from "./palette-groups";
-import { SAMPLE_COMMANDS } from "./sample-commands";
+import { GROUP, SAME } from "./bar-entries";
+import { COMMAND_GROUP } from "./palette-groups";
+import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
+import { TOOL_ABOUT } from "./tool-about";
+import { toolKey } from "./tool-key";
+import { TOOL_SHELVES, TOOL_TABS, type ToolTab } from "./tool-tabs";
 
 function writable() {
   return new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable: true, content: {
@@ -26,30 +30,33 @@ function writable() {
 
 function sections() {
   const actions = paletteActions(writable(), () => {}).map((a) => ({ ...a, label: sampleTitle(a.id, a.label) }));
-  return { actions, sections: toolSections(actions, "", [], "Nedavno") };
+  return { actions, sections: toolSections(actions, { query: "", recentTitle: "", bestTitle: "" }) };
 }
 
-const labelsOf = (group: string) => sections().sections.find((s) => s.title === group)?.items.map((c) => c.label) ?? [];
-
-describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
-  it("lists Rad in the sample's order, our extras after", () => {
-    const rad = labelsOf("Rad");
-    expect(rad.slice(0, 11)).toEqual(["Novi rad", "Moji radovi", "Lekta", "Podaci o radu", "Zahtjevi fakulteta i nastavnika", "Povijest rada",
-      "Usporedi predaje", "Izvoz rada", "Predaja rada", "Proba predaje", "Što vidi mentor?"]);
-    expect(rad.length).toBeGreaterThan(11);
+describe("Svi alati", () => {
+  it("loses no tool: every one stands once, in one tab, and the tabs together hold what Sve does", () => {
+    const { actions, sections: all } = sections();
+    const keys = [...new Set(actions.filter((a) => !a.searchOnly).map((a) => toolKey(a.id)))].sort();
+    const listed = (tab?: ToolTab) => toolSections(actions, { query: "", tab, recentTitle: "", bestTitle: "" }).flatMap((section) => section.items.map((item) => toolKey(item.id)));
+    expect(all.flatMap((section) => section.items.map((item) => toolKey(item.id))).sort()).toEqual(keys);
+    expect(TOOL_TABS.filter((tab) => tab.id !== "sve").flatMap((tab) => listed(tab.id)).sort()).toEqual(keys);
+    expect(keys.length).toBeGreaterThan(100);
+    // Every name of the sample is still there.
+    const labels = new Set(actions.map((a) => a.label));
+    for (const entry of SAMPLE_COMMANDS) expect(labels, entry.name).toContain(entry.name);
   });
 
-  it("lists Pisanje in the sample's order, our headings after", () => {
-    expect(labelsOf("Pisanje").slice(0, 8)).toEqual(["Stil i poravnanje", "Struktura", "Novo poglavlje", "Naslov i profil", "Redoslijed poglavlja",
-      "Označi mjesto", "Spremi isječak", "Varijante odlomka"]);
-  });
-
-  it("opens every other group with the sample's entries, in its order and with its names", () => {
-    // ED-OGL-3C: "Velika i mala slova" is the sample's own entry again, opening its case menu (CaseDialog).
-    for (const group of PALETTE_GROUPS) {
-      const expected = SAMPLE_COMMANDS.filter((entry) => entry.group === group).map((entry) => entry.name);
-      expect(labelsOf(group).slice(0, expected.length), group).toEqual(expected);
+  it("knows the place, the sentence and the button of every tool the palette may ever list", () => {
+    const placed = TOOL_SHELVES.flatMap((shelf) => shelf.keys);
+    expect(new Set(placed).size).toBe(placed.length);
+    const every = [...Object.keys(COMMAND_GROUP), ...SAMPLE_COMMANDS.map(sampleEntryId), ...sections().actions.filter((a) => !a.searchOnly).map((a) => a.id),
+      ...Object.keys(GROUP).filter((id) => !(id in SAME)).map((id) => `bar:${id}`)].map(toolKey);
+    for (const id of new Set(every)) {
+      expect(placed, id).toContain(id);
+      expect(TOOL_ABOUT[id]?.[0], id).toMatch(/^\p{Lu}.*\.$/u);
+      expect(TOOL_ABOUT[id]?.[1], id).toBeTruthy();
     }
+    expect(Object.keys(TOOL_ABOUT).filter((id) => !placed.includes(id))).toEqual([]);
   });
 
   it("never fakes an entry: what cannot run is disabled with a reason, and each sample entry has its own glyph", () => {

@@ -1,0 +1,27 @@
+/* The semester on a line, a small sheet on every deadline. Colours come from look/look.module.css. */
+.sem{margin-top:10px}
+.sem .run{overflow-x:auto;scrollbar-width:none;margin:0 -8px;padding:0 8px}
+.axis{position:relative;height:126px;min-width:760px;--g:98px}
+.axis .month{position:absolute;top:var(--g);bottom:0;padding:9px 0 0 8px;color:var(--ink-3);font-size:12.5px;line-height:1.4}
+.axis .month::before{content:"";position:absolute;left:0;top:0;width:1px;height:7px;background:var(--ink-3);opacity:.6}
+.axis .ground{position:absolute;left:0;top:var(--g);height:1px;background:var(--ink-3);opacity:.4}
+.axis .past{position:absolute;left:0;top:var(--g);height:1px;background:var(--accent)}
+.axis .gap{position:absolute;top:var(--g);right:0;border-top:1px dashed var(--ink-3);opacity:.5}
+.axis .busyt{position:absolute;top:57px;color:var(--ink-3);font-size:12.5px;line-height:1.35;white-space:nowrap}
+.axis .now{position:absolute;top:19px;width:1px;height:calc(var(--g) - 19px);background:var(--accent)}
+.axis .now::after{content:"";position:absolute;left:-3.5px;bottom:-4.5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.axis .nowt{position:absolute;top:0;transform:translateX(-50%);color:var(--accent);font-weight:600;font-size:12.5px}
+.due{position:absolute;top:0;width:32px;height:calc(var(--g) - 4px);margin-left:-16px;padding:0;border:0;background:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.due b{font-weight:500;font-size:12.5px;line-height:18px;color:var(--ink-3);font-variant-numeric:tabular-nums;transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+.due svg{display:block;width:27px;height:37.8px;overflow:visible;fill:none;stroke-linecap:round;transform-origin:50% 100%;transition:transform .24s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 1px 1px #0004) drop-shadow(0 5px 6px #0005)}
+.due .sh{fill:var(--mini)}.due .fd{fill:var(--mini-fold)}.due .rb{fill:var(--c)}
+.due .hd{stroke:#242422;stroke-width:1.5;opacity:.78}.due .ln{stroke:#242422;stroke-width:1;opacity:.3}
+.due .ink{stroke:#242422;stroke-width:1.5;opacity:.85}.due .rest{stroke:#242422;stroke-width:1;opacity:.16}
+.due .hl{stroke:#e9c58b;stroke-width:3.2;stroke-linecap:butt}
+.due .ok{fill:#355b81}.due .okt{stroke:#fcfbf8;stroke-width:1.4;stroke-linejoin:round}
+.due:hover svg{transform:translateY(-3px)}.due:hover b{transform:translateY(-3px)}
+.due[aria-pressed=true] svg{transform:scale(1.32)}
+.due[aria-pressed=true] b{transform:translateY(-12px);color:var(--ink);font-weight:600}
+.due[aria-pressed=true]{z-index:1}.due[aria-pressed=true] .sh{fill:var(--paper)}
+:global([data-theme=light]) .due svg{filter:drop-shadow(0 0 .6px #3a332499) drop-shadow(0 4px 5px #3a332430)}
+@media(max-width:640.98px){.axis{min-width:900px}}

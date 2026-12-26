@@ -21,9 +21,10 @@ import { Shape, TableMenus, type WidthChange } from "./TableMenus";
 import menuStyles from "./TableMenus.module.css";
 import { tableHr as t } from "./messages.hr.ts";
 import {
-  canMergeRect, cellOfTarget, clampCell, evenColumns, gridTarget, moveAtCell, moveLines, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, withHeaderFill, withRectFill, widenColumn, writeTable, type CellMove,
+  canMergeRect, cellOfTarget, clampCell, evenColumns, gridTarget, moveAtCell, moveLines, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, widenColumn, writeTable, type CellMove,
 } from "./table-edit.ts";
 import { tableAvailability } from "./table-commands.ts";
+import { rememberFill } from "./table-fills.ts";
 import "./table-edges.css";
 
 /** One step of the menus, in shares: a tenth of an average column. */
@@ -206,9 +207,10 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   };
   return <>
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
-      <TableMenus table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
+      <TableMenus grid={grid} table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
         picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
-        onHeaderFill={(color) => apply(withHeaderFill(table, color))} onCellFill={(color) => apply(withRectFill(table, rect, color))}
+        onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
+        onCellFill={(color, whole) => { rememberFill(color); apply(withRectFill(table, whole ? wholeLine(table, rect, whole) : rect, color)); }}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}
         onConvert={() => { if (editor.commands.setNodeSelection(target.pos)) askToConvert(editor, "paragraph"); }} />
       {start && <>

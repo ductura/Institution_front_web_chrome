@@ -114,7 +114,7 @@ export function WhatIsRecorded({ documentId, assignmentId, port, recorded }: Pro
             : <RhythmSetting port={server} documentId={documentId} />}</dd>
         </div>
       </dl>
-      {documentId !== undefined && figures?.draft({ documentId, replayHref })}
+      {documentId !== undefined && figures?.draft({ documentId, assignmentId: assignmentId ?? null, replayHref })}
       <RecordedOverview documentId={documentId} assignmentId={assignmentId} port={overview} />
       <p className={styles.note}>{t.note}</p>
     </div>

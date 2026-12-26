@@ -17,9 +17,9 @@ for (const width of [320, 390]) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
 
-    // The choice is the sliding switch of Moji zadaci (Daniel 4. 12.): its buttons touch, so each one is itself
+    // The choice is two words, each a native radio that covers its word: each one is itself
     // at least 24 x 24 px (2.5.8 needs no spacing then) and the two never overlap.
-    const options = page.getByRole("group", { name: "Oblik predanog rada" }).getByRole("button");
+    const options = page.getByRole("group", { name: "Oblik predanog rada" }).getByRole("radio");
     await expect(options).toHaveCount(2);
     const [pdf, docx] = [await options.nth(0).boundingBox(), await options.nth(1).boundingBox()];
     for (const box of [pdf!, docx!]) {

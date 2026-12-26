@@ -19,6 +19,7 @@ export * from "./interop-v2";
 export * from "./interop-v3";
 export * from "./interop-v4";
 export * from "./extensions-v4";
+export { markerInk } from "./marker-ink";
 export * from "./extensions-v5";
 export { FOOTNOTE, CROSS_REFERENCE, CitationV3, Footnote, CrossReference } from "./atoms-v3";
 export * from "./outline";

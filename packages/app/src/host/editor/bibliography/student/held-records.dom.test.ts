@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createEditorExtensionsV2 } from "@/editor";
+import { bibSources } from "./bibliography-model";
+import { MergeDouble } from "./MergeDouble";
+import { bibliographyStudentHr as t } from "./messages.hr";
+import { ImportRefs } from "./StudentBibliographyHost";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const api = vi.hoisted(() => ({ proofs: vi.fn(), notes: vi.fn() }));
+vi.mock("@/client/source-proofs", async (load) => ({ ...await load<object>(), listProofs: api.proofs }));
+vi.mock("@/client/source-notebook", async (load) => ({ ...await load<object>(), readSourceNotes: api.notes }));
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+const P = "33333333-3333-4333-8333-333333333333";
+const source = (id: string, extra: object = {}) => ({
+  id, type: "article", authors: [{ kind: "person", family: "Primjer", given: "Ana" }], year: 2020, title: "Ogledni članak", journal: "Ogledni časopis", ...extra,
+});
+
+let dispose = () => {};
+beforeEach(() => { localStorage.clear(); api.proofs.mockResolvedValue({ kind: "ok", proofs: [] }); api.notes.mockResolvedValue({ kind: "ready", notes: [] }); });
+afterEach(() => dispose());
+
+async function mount(sources: object[], part: (editor: Editor) => ReactElement) {
+  const editor = new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources },
+    content: [{ type: "paragraph", attrs: { nodeId: P }, content: [{ type: "text", text: "Tekst " }, { type: "citation", attrs: { sourceId: B, locator: "7" } }] }] } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  let root = createRoot(host);
+  const draw = () => act(async () => root.render(part(editor)));
+  await draw();
+  dispose = () => { act(() => root.unmount()); editor.destroy(); host.remove(); };
+  return {
+    editor, host, draw,
+    list: () => editor.state.doc.attrs.sources as Record<string, unknown>[],
+    cited: () => { const ids: unknown[] = []; editor.state.doc.descendants((node) => { if (node.type.name === "citation") ids.push([node.attrs.sourceId, node.attrs.locator]); }); return ids; },
+    reopen: async () => { act(() => root.unmount()); root = createRoot(host); await draw(); },
+    click: async (label: string) => { await act(async () => {
+      [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === label)!.click();
+    }); await draw(); },
+    type: async (value: string) => act(async () => {
+      const area = host.querySelector("textarea")!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    }),
+  };
+}
+const importer = (editor: Editor) => createElement(ImportRefs, { editor, editable: true, sources: bibSources(editor.getJSON()) });
+
+it("keeps an incomplete record over a reopened window and adds it once it is completed", async () => {
+  const view = await mount([], importer);
+  await view.type("@book{b, author={Primjer, Ana}, title={Bez nakladnika}, year={2001}, address={Zagreb}}");
+  await view.click(t.importRun);
+  expect(view.list()).toEqual([]);
+  await view.reopen();
+  expect(view.host.textContent).toContain(t.missing("nakladnik"));
+  await view.click(`${t.complete}: Bez nakladnika`);
+  const form = view.host.querySelector("form")!;
+  expect(form.querySelector<HTMLInputElement>('[name="place"]')!.value).toBe("Zagreb");
+  form.querySelector<HTMLInputElement>('[name="publisher"]')!.value = "Ogledna naklada";
+  await act(async () => form.requestSubmit());
+  await view.draw();
+  expect(view.list()).toMatchObject([{ title: "Bez nakladnika", publisher: "Ogledna naklada", place: "Zagreb" }]);
+  expect(view.host.querySelector("[data-held-records]")).toBeNull();
+  expect(document.activeElement?.textContent).toBe(t.heldAdded("Bez nakladnika"));
+  await view.reopen();
+  expect(view.host.querySelector("[data-held-records]")).toBeNull();
+});
+
+it("joins a held double into the source, or adds it on its own", async () => {
+  const view = await mount([source(A)], importer);
+  const record = (volume: string) => `@article{x, author={Primjer, Ana}, title={Ogledni članak}, journal={Ogledni časopis}, year={2020}, volume={${volume}}}`;
+  await view.type(record("4"));
+  await view.click(t.importRun);
+  await view.draw();
+  expect(view.host.textContent).toContain(t.heldGains("svezak"));
+  await view.click(`${t.heldMerge}: Ogledni članak`);
+  expect(view.list()).toEqual([source(A, { volume: "4" })]);
+  await view.type(record("5"));
+  await view.click(t.importRun);
+  await view.draw();
+  expect(view.host.textContent).toContain(t.heldDiffers("svezak"));
+  await view.click(`${t.heldSeparate}: Ogledni članak`);
+  expect(view.list()).toHaveLength(2);
+});
+
+const doubles = [source(A), source(B, { pages: "1–9" })];
+const merger = (assignmentId?: string) => (editor: Editor) => {
+  const [first, second] = bibSources({ attrs: { sources: doubles } });
+  return createElement(MergeDouble, { documentId: "d", assignmentId, editor, first: first!, second: second!, editable: true, onMerged: () => {} });
+};
+
+it("joins two sources in one step: citations move, empty fields fill, undo brings both back", async () => {
+  const view = await mount(doubles, merger());
+  await view.click(`${t.mergeKeepFirst}: Ogledni članak`);
+  expect(view.list()).toEqual([source(A, { pages: "1–9" })]);
+  expect(view.cited()).toEqual([[A, "7"]]);
+  act(() => void view.editor.commands.undo());
+  expect(view.list()).toEqual(doubles);
+  expect(view.cited()).toEqual([[B, "7"]]);
+});
+
+it("does not drop a source that has proofs or notes, nor one it could not ask about", async () => {
+  const view = await mount(doubles, merger("44444444-4444-4444-8444-444444444444"));
+  api.notes.mockResolvedValueOnce({ kind: "ready", notes: [{}] });
+  await view.click(`${t.mergeKeepFirst}: Ogledni članak`);
+  expect(view.host.textContent).toContain(t.mergeOwn(t.mergeSecond));
+  api.proofs.mockResolvedValueOnce({ kind: "greska", code: "unknown" });
+  await view.click(`${t.mergeKeepSecond}: Ogledni članak`);
+  expect(view.host.textContent).toContain(t.mergeUnknown);
+  expect(view.list()).toEqual(doubles);
+  await view.click(`${t.mergeKeepSecond}: Ogledni članak`);
+  expect(view.list()).toEqual([doubles[1]]);
+});

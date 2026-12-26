@@ -264,6 +264,14 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
       expect(line?.textContent).toContain("nije dokaz autorstva");
     });
 
+    it("R-32: the limits of the record end the review, folded on the screen and whole on paper", async () => {
+      const el = await page("eligible", deps({ ok: true, status: 200, body: PDF }).value);
+      const limits = () => [...el.querySelectorAll<HTMLDetailsElement>("details[data-record-limits]")].map((d) => [d.open, d.closest("[data-print-limits]") !== null]);
+      expect(limits()).toEqual([[false, false]]);
+      await act(async () => { window.dispatchEvent(new Event("beforeprint")); });
+      expect(limits()).toEqual([[false, false], [true, true]]);
+    });
+
     it("PG-10, PG-11: a practice assignment offers no export in the review", async () => {
       const el = await page("practice", deps({ ok: true, status: 200, body: PDF }).value);
       expect(el.querySelector('[data-nf5="PG-11"] button')).toBeNull();

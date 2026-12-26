@@ -2,9 +2,10 @@
 // cross reference texts, list numbers, footnote and citation order. Pure; no browser and no server.
 import { deriveChapters } from "../../../../../editor-core/src/document/document/chapters.ts";
 import type {
-  CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, VersionedDocument,
+  CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, InlineNodeV4, VersionedDocument,
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { blockCitations } from "../sources-mention/citation-text";
 import type { TexCitations } from "../stem/latex";
 import { localExportText as t } from "./messages.hr";
 
@@ -77,11 +78,14 @@ export function citer(doc: ExportDocument, citations: TexCitations) {
   const sources = new Map(sourcesOf(doc).map((s) => [s.id as string, s]));
   const cited = new Set<string>();
   return {
-    inText(sourceId: string, locator?: string): string | null {
-      const source = sources.get(sourceId);
-      if (source === undefined) return null;
-      cited.add(sourceId);
-      return citations.inText(source, locator);
+    /** The citations of one block as the sheet shows them; null for a source the work does not list. */
+    inBlock(children: readonly InlineNodeV4[]): ReadonlyMap<InlineNodeV4, string | null> {
+      return blockCitations(children, (c): c is Extract<InlineNodeV4, { type: "citation" }> => c.type === "citation", ({ sourceId, locator }) => {
+        const source = sources.get(sourceId);
+        if (source === undefined) return null;
+        cited.add(sourceId);
+        return citations.inText(source, locator);
+      });
     },
     /** The list of literature, only what was cited, in the style's order. */
     entries(): string[] {

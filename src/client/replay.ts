@@ -25,12 +25,14 @@ import type { EvidenceChainHeadV2 } from "../../packages/editor-core/src/documen
 
 import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensics/crypto";
 
-import { replayMarks, replayResolutions, type RestoreMark, type SuggestionMark } from "./replay-marks";
+import { type ArrivalMark, replayMarks, replayResolutions, type RestoreMark, type SuggestionMark } from "./replay-marks";
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
-import { buildReplayPlayer, type ReplayPlayer, type ReplayRecord } from "./replay-record/replay-player";
+import type { ReplayPlayer, ReplayRecord } from "./replay-record/replay-player";
+import { runReplay } from "./replay-record/replay-run";
+import type { ReplayProgress } from "./replay-record/replay-timeline";
 import type { ReplayResolution } from "./replay-record/replay-timeline";
-import { createBrowserReplayStepsV1, createBrowserReplayStepsV3, createBrowserReplayStepsV4, createBrowserReplayStepsV5 } from "./replay-record/replay-steps";
-import type { ReplayStepReplayer } from "./replay-record/replay-timeline";
+
+export { replayStepsFor } from "./replay-record/replay-format";
 
 const REPLAY_PROTOCOL = "1" satisfies ProtocolVersion;
 /** The transport createApi is handed: the browser's by default, a test's own. */
@@ -54,6 +56,8 @@ export type ReplayPage = {
   resolutions: Record<string, ReplayResolution>;
   restores: Record<string, RestoreMark>;
   suggestions: Record<string, SuggestionMark>;
+  /** R-132 (API 1.463.0): when the server accepted each segment of the page; empty from an older server. */
+  arrivals: Record<string, ArrivalMark>;
   /** REPRO-SESIJE-SRV (API 1.256.0): the writing sessions of the whole record, on the first page only; empty when absent or not well formed. */
   sessions: ReplaySession[];
 };
@@ -64,7 +68,7 @@ export type ReplaySession = { number: number; firstIndex: number; lastIndex: num
 const HASH = /^[0-9a-f]{64}$/;
 const KEYS = ["replayFormat", "segmentCount", "head", "from", "next", "startDocument", "segments", "resumeDocuments"];
 /** Since API 1.193.0 every page also has `resolutions` and since 1.256.0 the first page `sessions`; the contract keeps both optional for older servers. */
-const OPTIONAL_KEYS = ["resolutions", "sessions", "restores", "suggestions"];
+const OPTIONAL_KEYS = ["resolutions", "sessions", "restores", "suggestions", "arrivals"];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -145,6 +149,8 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
   const resolutions = replayResolutions(Object.hasOwn(value, "resolutions") ? value.resolutions : {}, segments.length);
   const annotations = replayMarks(value, segments.length);
   if (resolutions === null || annotations === null) return null;
+  // Unlike sparse action marks, arrivals cover every segment of a page when present.
+  if (Object.hasOwn(value, "arrivals") && Object.keys(annotations.arrivals).length !== segments.length) return null;
   if (count === 0) {
     // The empty record is one first page with nothing on it.
     if (from !== 0 || segments.length !== 0 || next !== null || startDocument !== null || Object.keys(resumeDocuments).length !== 0) {
@@ -172,17 +178,22 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
 
 /** True when every mark of `page` names a segment on it (the SHA-256 of its exact text). */
 async function marksOnPage(page: ReplayPage): Promise<boolean> {
-  const keys = [...Object.keys(page.resolutions), ...Object.keys(page.restores), ...Object.keys(page.suggestions)];
+  const keys = [...Object.keys(page.resolutions), ...Object.keys(page.restores), ...Object.keys(page.suggestions), ...Object.keys(page.arrivals)];
   if (keys.length === 0) return true;
   const hashes = new Set(await Promise.all(page.segments.map((segment) => sha256WebCrypto(segment))));
   return keys.every((key) => hashes.has(key));
 }
 
+/** R-203: `offline` when no answer came, `later` when the server says it cannot give the record now. Neither says a word of the record. */
+export type ReplayUnavailable = { kind: "unavailable"; cause?: "offline" | "later" };
+
 export type ReplayRecordOutcome =
   | { kind: "ok"; record: ReplayRecord; sessions: ReplaySession[] }
-  | { kind: "signedOut" | "notFound" | "unavailable" };
+  | { kind: "signedOut" }
+  | { kind: "notFound" }
+  | ReplayUnavailable;
 
-type PageRead = { kind: "page"; page: ReplayPage } | { kind: "changed" } | { kind: "signedOut" | "notFound" | "unavailable" };
+type PageRead = { kind: "page"; page: ReplayPage } | { kind: "changed" } | { kind: "signedOut" | "notFound" } | ReplayUnavailable;
 
 async function readPage(
   documentId: string,
@@ -193,8 +204,11 @@ async function readPage(
   // The page is read only from the bytes of a 200, exactly as the route wrote them.
   let bytes: Uint8Array | null = null;
   let status = 0;
+  let answered = true;
   const transport: Transport = async (input, init) => {
+    answered = false;
     const response = await fetcher(input, { ...init, credentials: "same-origin", cache: "no-store" });
+    answered = true;
     status = response.status;
     bytes = response.status === 200 ? new Uint8Array(await response.clone().arrayBuffer()) : null;
     return response;
@@ -206,11 +220,12 @@ async function readPage(
       body: pin === null ? { documentId, from: 0 } : { documentId, from, head: pin },
     });
   } catch {
-    return { kind: "unavailable" };
+    return answered ? { kind: "unavailable" } : { kind: "unavailable", cause: "offline" };
   }
   if (status === 401) return { kind: "signedOut" };
   if (status === 404) return { kind: "notFound" };
   if (status === 409) return { kind: "changed" };
+  if (status >= 500 || status === 429) return { kind: "unavailable", cause: "later" };
   if (status !== 200 || bytes === null) return { kind: "unavailable" };
   let value: unknown;
   try {
@@ -240,10 +255,8 @@ async function beginningOf(page: ReplayPage): Promise<ReplayBeginning | null> {
   const last = page.segments.at(-1);
   if (last === undefined) return null;
   const head = { segmentHash: await sha256WebCrypto(last), segmentCount: page.segments.length };
-  const steps = replayStepsFor(page);
-  if (steps === null) return null;
-  const { startDocument, segments, resumeDocuments, resolutions, restores, suggestions } = page;
-  const player = await buildReplayPlayer({ startDocument, segments, head, resumeDocuments, resolutions, restores, suggestions }, steps);
+  const { startDocument, segments, resumeDocuments, resolutions, restores, suggestions, arrivals } = page;
+  const player = await runReplay({ startDocument, segments, head, resumeDocuments, resolutions, restores, suggestions, arrivals });
   return player.ok ? { document: player.documentAt(player.total) } : null;
 }
 
@@ -280,6 +293,7 @@ export async function fetchReplayRecord(
     const restores: Record<string, RestoreMark> = {};
     const suggestions: Record<string, SuggestionMark> = {};
     const suggestionIds = new Set<string>();
+    const arrivals: Record<string, ArrivalMark> = {};
     let from: number | null = 0;
     let changed = false;
     while (from !== null) {
@@ -291,6 +305,7 @@ export async function fetchReplayRecord(
         showBeginning?.(null);
         break;
       }
+      if (read.kind === "unavailable") { shown = -1; return read; }
       if (read.kind !== "page") return refuse(read.kind);
       const { page } = read;
       if (pin === null) {
@@ -326,6 +341,10 @@ export async function fetchReplayRecord(
         suggestionIds.add(mark.suggestionId);
         suggestions[hash] = mark;
       }
+      for (const [hash, mark] of Object.entries(page.arrivals)) {
+        if (Object.hasOwn(arrivals, hash)) return refuse("unavailable");
+        arrivals[hash] = mark;
+      }
       from = page.next;
       if (earlierHead === undefined) {
         segments.push(...page.segments);
@@ -343,6 +362,7 @@ export async function fetchReplayRecord(
         delete resolutions[later];
         delete restores[later];
         delete suggestions[later];
+        delete arrivals[later];
       }
       pin = { segmentHash: earlierHead, segmentCount: segments.length };
       // An opening of the work that went on after this head has no end time here, so then none is given.
@@ -354,6 +374,7 @@ export async function fetchReplayRecord(
       const record: ReplayRecord = { startDocument, segments, head: pin, resumeDocuments };
       if (Object.keys(restores).length > 0) record.restores = restores;
       if (Object.keys(suggestions).length > 0) record.suggestions = suggestions;
+      if (Object.keys(arrivals).length > 0) record.arrivals = arrivals;
       // A record with no mark is the record of before (no field), so every reader sees it the same way.
       return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions }, sessions };
     }
@@ -361,56 +382,42 @@ export async function fetchReplayRecord(
   return refuse("unavailable");
 }
 
-/** The step formats the replay reads, each with the replayer of its document schema (INT-23). */
-const STEP_REPLAYERS: Readonly<Record<string, () => ReplayStepReplayer<unknown>>> = {
-  "ductus-edit-steps-v1": createBrowserReplayStepsV1 as () => ReplayStepReplayer<unknown>,
-  "ductus-edit-steps-v3": createBrowserReplayStepsV3 as () => ReplayStepReplayer<unknown>,
-  "ductus-edit-steps-v4": createBrowserReplayStepsV4 as () => ReplayStepReplayer<unknown>,
-  "ductus-edit-steps-v5": createBrowserReplayStepsV5 as () => ReplayStepReplayer<unknown>,
-};
-
 /**
- * The replayer of the work's schema, named by the step format of its first
- * segment; `null` for a format the replay does not read or a first segment
- * with no format. Nothing is trusted here: the timeline still checks the
- * chain, that every segment has this same format and that the start document
- * is one of this schema, and fails closed otherwise. An empty record is read
- * as before, with the v1 replayer.
+ * R-73: the record was read whole, but it does not agree with itself or with the submitted text. `part` is the place of the
+ * first segment that does not (from 1, of `parts`), null when the disagreement has no place of its own. It says something of
+ * the record and nothing of its writer, and is never a lost connection.
  */
-export function replayStepsFor(record: Pick<ReplayRecord, "segments">): ReplayStepReplayer<unknown> | null {
-  const first = record.segments[0];
-  if (first === undefined) return STEP_REPLAYERS["ductus-edit-steps-v1"]!();
-  let format: unknown;
-  try {
-    const segment: unknown = JSON.parse(first);
-    const context = isObject(segment) ? segment.captureContext : undefined;
-    format = isObject(context) ? context.transactionFormat : undefined;
-  } catch {
-    return null;
-  }
-  return typeof format === "string" && Object.hasOwn(STEP_REPLAYERS, format) ? STEP_REPLAYERS[format]!() : null;
-}
+export type ReplayDamage = { kind: "damaged"; part: number | null; parts: number };
 
 export type ReplayOutcome =
+  | ReplayDamage
   | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }>; sessions: ReplaySession[] }
-  | { kind: "signedOut" | "notFound" | "unavailable" };
+  | { kind: "signedOut" }
+  | { kind: "notFound" }
+  | ReplayUnavailable;
 
 /**
  * The one entry both views call: the record read and verified, then replayed.
  * There is no input about who looks; a record that fails any check is
- * `unavailable`, never shown in part. While a record of more than one page is
+ * `damaged`, never shown in part. While a record of more than one page is
  * still on its way, `showBeginning` is given its first page's text (ARH-R1).
+ * `progress` hears how much of the whole record is checked.
  */
 export async function loadReplay(
   documentId: string,
   current: () => boolean = () => true,
   fetcher?: Transport,
   showBeginning?: ShowBeginning,
+  progress?: ReplayProgress,
 ): Promise<ReplayOutcome> {
   const read = await fetchReplayRecord(documentId, current, fetcher, undefined, showBeginning);
   if (read.kind !== "ok") return read;
-  const steps = replayStepsFor(read.record);
-  if (steps === null) return { kind: "unavailable" };
-  const player = await buildReplayPlayer(read.record, steps);
-  return player.ok ? { kind: "ok", player, sessions: read.sessions } : { kind: "unavailable" };
+  const player = await runReplay(read.record, progress);
+  return player.ok ? { kind: "ok", player, sessions: read.sessions } : refusalOf(player, read.record);
+}
+
+/** What a refused record is called. A format this version does not read is no damage: a newer version may read it. */
+export function refusalOf(player: Extract<ReplayPlayer, { ok: false }>, record: Pick<ReplayRecord, "segments">): ReplayDamage | { kind: "unavailable" } {
+  if (player.reason === "unsupported_format") return { kind: "unavailable" };
+  return { kind: "damaged", part: player.segment === undefined ? null : player.segment + 1, parts: record.segments.length };
 }

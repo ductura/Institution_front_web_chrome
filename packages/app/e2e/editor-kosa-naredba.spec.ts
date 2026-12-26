@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
@@ -88,7 +89,7 @@ test("a numbered list, the title and a page break come from the slash", async ({
   await expect(editor.locator("h1", { hasText: "Ogledni naslov" })).toHaveCount(1);
   await page.keyboard.press("Enter");
   await page.keyboard.type("/stranica");
-  await expect(page.getByRole("option", { selected: true })).toContainText("/prijelom");
+  await expect(page.locator('[role="option"][aria-selected="true"]')).toContainText("/prijelom");
   await page.keyboard.press("Enter");
   await expect(editor.locator('[data-atom="pageBreak"], [data-type="pageBreak"], .page-break')).toHaveCount(breaks + 1);
 });
@@ -150,8 +151,9 @@ for (const width of [1440, 360]) {
     await field.fill("Umetni fusnotu");
     await expect(marked).toHaveAccessibleName(/^Fusnota/u);
     await expect(marked).toBeInViewport({ ratio: 1 });
+    // The note is written in the window itself, so Enter leads into its field, on a phone in the second step.
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: /fusnot/iu })).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Tekst fusnote" })).toBeFocused();
   });
 }
 
@@ -224,3 +226,121 @@ for (const width of [1440, 1250, 1050, 400]) for (const low of [false, true]) te
   await seen(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+// NAR-2, SVI-ALATI: every tool says its shortcut or what has to be done first, and beside the list what it does.
+for (const width of [1440, 360]) {
+  test(`every tool of "Svi alati" shows its shortcut or what it waits for at ${width}px`, async ({ page }, info) => {
+    await newLine(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Svi alati" });
+    const option = (name: string) => dialog.getByRole("option", { name, exact: true });
+    const run = dialog.locator("[data-pick-run]");
+    await expect(option("Podebljano")).toHaveAccessibleDescription(/Ctrl\+B/u);
+    await expect(option("Ukloni oblikovanje").locator("small")).toHaveText("Prvo označite tekst.");
+    await expect(option("Uredi tablicu").locator("small")).toHaveText("Prvo kliknite u tablicu.");
+    await expect(option("Uredi tablicu")).toHaveAccessibleDescription(/Prvo kliknite u tablicu/u);
+    const wide = await dialog.evaluate((el) => [...el.querySelectorAll('[role="option"]')].filter((o) => o.scrollWidth > o.clientWidth).map((o) => o.textContent));
+    expect(wide).toEqual([]);
+    // A grey tool says the same beside its button, and nothing runs it.
+    await option("Uredi tablicu").click({ force: true }); // Playwright waits for a greyed option to become enabled.
+    await expect(run).toBeDisabled();
+    await expect(run).toHaveAccessibleDescription("Prvo kliknite u tablicu.");
+    if (width === 360) await dialog.getByRole("button", { name: "Svi alati" }).click();
+    else await expect(dialog.getByRole("combobox")).toBeFocused();
+    // A tab holds only its tools; the arrows open the next one.
+    const tab = (name: string) => dialog.getByRole("tab", { name, exact: true });
+    await tab("Umetni").click();
+    await expect(option("Fusnota").first()).toBeVisible();
+    await expect(option("Podebljano")).toHaveCount(0);
+    await page.keyboard.press("ArrowRight");
+    await expect(tab("Oblikuj")).toHaveAttribute("aria-selected", "true");
+    await expect(tab("Oblikuj")).toBeFocused();
+    await expect(option("Podebljano").first()).toBeVisible();
+    // The gold line stands under the open tab.
+    await expect.poll(() => dialog.evaluate((el) => {
+      const row = el.querySelector('[role="tablist"]')!;
+      const [open, line] = [row.querySelector('[aria-selected="true"]')!, row.querySelector('span[aria-hidden]')!].map((one) => one.getBoundingClientRect());
+      return Math.round(Math.abs(open!.left - line!.left) + Math.abs(open!.width - line!.width));
+    })).toBeLessThanOrEqual(1);
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `svi-alati-${width}-${theme}`);
+    }
+  });
+}
+
+// SVI-ALATI: the size of a table and the text of a footnote are entered in the window, and what comes out stands in the work.
+for (const width of [1440, 360]) {
+  test(`"Svi alati" takes the size of a table and the text of a footnote at ${width}px`, async ({ page }, info) => {
+    const editor = await newLine(page);
+    await page.setViewportSize({ width, height: 800 });
+    const dialog = page.getByRole("dialog", { name: "Svi alati" });
+    const run = dialog.locator("[data-pick-run]");
+    const pick = async (name: string) => {
+      await page.keyboard.press("Control+k");
+      if (width === 360) await dialog.getByRole("combobox").click();
+      await expect(dialog.getByRole("combobox")).toBeFocused();
+      await page.keyboard.type(name);
+      if (width === 360) await dialog.getByRole("option", { name, exact: true }).first().click();
+      else await expect(dialog.getByRole("option", { name, exact: true }).first()).toHaveAttribute("aria-selected", "true");
+    };
+    const looks = async (name: string) => {
+      for (const theme of ["dark", "light"] as const) {
+        await setTheme(page, theme);
+        await axe(page, info, `svi-alati-${name}-${width}-${theme}`);
+      }
+    };
+    await page.keyboard.type("Udio lokalnih tema.");
+    await pick("Fusnota");
+    const field = dialog.getByRole("textbox", { name: "Tekst fusnote" });
+    // Taking it while it is empty leads into the field.
+    if (width === 360) await expect(field).toBeFocused();
+    else { await page.keyboard.press("Enter"); await expect(field).toBeFocused(); }
+    await page.keyboard.type("Prema analizi objava.");
+    await looks("fusnota");
+    const notes = await editor.locator("[data-footnote]").count();
+    await field.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(editor.locator("[data-footnote]")).toHaveCount(notes + 1);
+    await expect(editor.locator("p", { hasText: "Udio lokalnih tema." }).locator("[data-footnote]")).toHaveCount(1);
+    // The caret stands after the number: the next letter goes on with the sentence.
+    await page.keyboard.type(" Zato");
+    await expect(editor.locator("p", { hasText: "Udio lokalnih tema." })).toContainText("Zato");
+
+    const tables = await editor.locator("[data-table-grid], table").count();
+    await pick("Tablica");
+    await expect(dialog.getByText("3 retka, 3 stupca", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "2 retka, 4 stupca", exact: true }).click();
+    await expect(dialog.getByText("2 retka, 4 stupca", { exact: true })).toBeVisible();
+    await looks("tablica");
+    if (width === 360) {
+      const small = await dialog.locator("[data-table-size] button").evaluateAll((all) => all.filter((one) => one.getBoundingClientRect().height < 44).length);
+      expect(small).toBe(0);
+    }
+    await run.click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => editor.locator("[data-table-grid], table").count()).toBeGreaterThan(tables);
+  });
+}
+
+for (const width of [1440, 360]) {
+  test(`Svi alati finds a passage and selects it in the work at ${width}px`, async ({ page }) => {
+    const editor = await newLine(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.keyboard.insertText("Uredništvo prati vodostaj rijeke.");
+    await expect(editor).toContainText("vodostaj");
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Svi alati" });
+    await dialog.getByRole("combobox").fill("vodostaj");
+    const passage = dialog.getByRole("option").filter({ hasText: "vodostaj" });
+    await expect(passage).toHaveCount(1);
+    await passage.click();
+    if (width === 360) await dialog.getByRole("button", { name: /Idi na mjesto u radu/u }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => editor.evaluate((el) => {
+      const selection = getSelection();
+      return selection && el.contains(selection.anchorNode) ? selection.toString() : "";
+    })).toBe("vodostaj");
+  });
+}

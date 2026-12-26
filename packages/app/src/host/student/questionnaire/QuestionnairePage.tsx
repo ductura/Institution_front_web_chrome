@@ -1,16 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Button, Card, OptionGroup, PageFrame, PageState, RouteLoading, Tag, TextArea, TextField } from "@ductura/ui";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { RouteLoading } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { ICONS, LookPage } from "../look/Look";
+import look from "../look/look.module.css";
 import styles from "./QuestionnairePage.module.css";
 import { questionnaireText as t } from "./messages.hr";
-import { buildSheet, emptyField, MAX_TEXT, scaleValues, type Fields } from "./model";
-import { readForm, readList, sendSheet, type Form, type FormRead, type ListRead, type Row } from "./read";
+import { answered, buildSheet, emptyField, MAX_TEXT, scaleValues, shownAnswer, type Fields, type Value } from "./model";
+import { readForm, readList, readPublished, sendSheet, type Form, type FormRead, type ListRead, type Published, type PublishedRead, type Row } from "./read";
+import { day, ResultsView } from "./Results";
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -18,8 +22,9 @@ type Note = { tone: "status" | "alert"; text: string };
 
 /**
  * Student: "Upitnici" (WEB-V18-UPITNIK-ISPUNJAVANJE). The open questionnaires of the student's courses, the form of
- * one, and one sheet of answers. The notice that answers are not linked to the student's name is always on the
- * page. A note of success follows only the server's answer; loading, error and empty are three different states.
+ * one, and one sheet of answers. The notice that answers are not linked to the student's name stands with the
+ * questionnaire before and while it is filled in, in full. A row only picks a questionnaire. A note of success follows only the server's answer; loading, error and empty are three different states.
+ * Published results (totals only) are a list of their own below the open ones and fail on their own.
  * `call` is for tests.
  */
 export default function QuestionnairePage({ call = defaultCall }: { call?: () => Api }) {
@@ -29,6 +34,11 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
   const [attempt, setAttempt] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  // Counts the picks, so the focus goes to the cover on each one: on a narrow screen it stands below the lists.
+  const [picked, setPicked] = useState(0);
+  const cover = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (picked > 0) cover.current?.focus(); }, [picked]);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -42,6 +52,21 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     // `call` and `here` are stable per visit; the attempt is what asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
+
+  const [published, setPublished] = useState<PublishedRead | null>(null);
+  const [again, setAgain] = useState(0);
+  const [shown, setShown] = useState<Published | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readPublished(call()).then((result) => {
+      if (!live) return;
+      if (result.kind === "signedOut") goToSignIn(here);
+      setPublished(result);
+    });
+    return () => { live = false; };
+    // As above: the attempt is what asks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [again]);
 
   // Focus only rows from the signed-in student's current list. Leave any open answers intact.
   const [target, setTarget] = useState<string | null>(null);
@@ -68,64 +93,122 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     if (result.kind === "ok") setList(result);
     return result;
   }
-  // Wave 3 (Daniel 4. 12.): the shared student page frame; the anonymity notice stays on the page in every state.
+  // What came of the sheet is said at the top; the focus goes there, as the form it was in is gone.
+  const told = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (note !== null) told.current?.focus(); }, [note]);
+
   const frame = (children: ReactNode) => (
-    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
-      <p role="note" className={styles.note}>{t.anonymityNotice}</p>
-      {children}
-    </PageFrame>
+    <LookPage title={t.title} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true }}>{children}</LookPage>
   );
 
-  if (list === null || list.kind === "signedOut") return frame(<PageState kind="loading" label={t.loading} />);
-  if (list.kind === "unavailable") {
-    return frame(
-      <Card level={2} title={t.listTitle}>
-        <LoadAlert body={t.unavailable} />
-        <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
-      </Card>,
-    );
-  }
+  if (list === null || list.kind === "signedOut") return frame(<div className={look.state}><ListSkeleton label={t.loading} /></div>);
+  if (list.kind === "unavailable") return frame(<div className={look.state}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} /></div>);
   const rows = list.questionnaires;
+  const next = rows.find((row) => !row.participated);
+  const opened = rows.find((row) => row.id === openId && !row.participated);
+  const still = (match: (row: Row) => boolean) => rows.find((row) => !row.participated && match(row));
+  const chosen = still((row) => row.id === selected) ?? still((row) => row.id.toLowerCase() === target) ?? next;
+  const current = shown === null ? opened ?? chosen : undefined;
+  const select = (row: Row) => {
+    // The open form keeps what was typed into it.
+    if (opened?.id === row.id) return;
+    setNote(null); setShown(null); setOpenId(null); setSelected(row.id); setPicked((n) => n + 1);
+  };
+  const open = (row: Row) => { setNote(null); setShown(null); setSelected(row.id); setOpenId(row.id); };
+  const show = (row: Published) => { setNote(null); setOpenId(null); setShown(row); };
+  const results = published?.kind === "ok" ? published.questionnaires : [];
+  const nothing = rows.length === 0 && published?.kind === "ok" && results.length === 0;
   return frame(
     <>
-      {target && !rows.some(row => row.id.toLowerCase() === target) && note === null && <p role="status">{t.noLongerOpen}</p>}
-      {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
-      <Card level={2} title={t.listTitle}>
-        {rows.length === 0 ? <><h3>{t.noQuestionnaires.title}</h3><p>{t.noQuestionnaires.body}</p></> : (
-          <ul className={styles.list} role="list">
-            {rows.map((row) => (
-              <li key={row.id} id={`upitnik-${row.id.toLowerCase()}`} tabIndex={-1} data-from-notification={target === row.id.toLowerCase() || undefined} data-testid="questionnaire">
-                <strong>{row.title}{target === row.id.toLowerCase() && <small className={styles.source}>{t.fromNotification}</small>}</strong>
-                {row.participated
-                  ? <><Tag tone="accent">{t.filled}</Tag><span className={styles.hint}>{t.filledHint}</span></>
-                  : <Button tone="quiet" disabled={sending} aria-label={t.fillAria.replace("{title}", row.title)} onClick={() => { setNote(null); setOpenId(row.id); }}>{t.fill}</Button>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      {openId !== null && rows.some((r) => r.id === openId && !r.participated) && (
-        <FormCard
-          key={openId} id={openId} title={rows.find((r) => r.id === openId)!.title} call={call} here={here}
-          onClose={() => setOpenId(null)} onBusy={setSending}
-          onFinished={async (outcome) => {
-            setOpenId(null);
-            setNote(outcome === "saved" ? { tone: "status", text: t.saved } : outcome === "conflict" ? { tone: "alert", text: t.conflict }
-              : outcome === "gone" ? { tone: "alert", text: t.gone } : { tone: "alert", text: t.unknown });
-            await reconcile();
-          }}
-          onUnknown={async () => {
-            // The sheet may have been kept: read again; the form stays open only while the server shows no sheet.
-            const result = await reconcile();
-            const kept = result.kind === "ok" && result.questionnaires.some((r: Row) => r.id === openId && r.participated);
-            if (kept) { setOpenId(null); setNote({ tone: "status", text: t.saved }); }
-            return kept;
-          }}
-        />
+      {target && !rows.some(row => row.id.toLowerCase() === target) && note === null && <p role="status" className={look.told}>{t.noLongerOpen}</p>}
+      {note !== null && <div ref={told} tabIndex={-1} className={styles.note}>{note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>}</div>}
+      {nothing ? (
+        <div className={look.state}><p><strong>{t.noQuestionnaires.title}</strong></p><p className={look.quiet}>{t.noQuestionnaires.body}</p></div>
+      ) : (
+        <div className={look.desk}>
+          <section className={look.items} aria-label={t.listTitle}>
+            <h2>{t.listTitle}</h2>
+            {rows.length === 0 ? <p className={look.none}>{t.noQuestionnaires.title}</p> : null}
+            <ul>
+              {rows.map((row) => {
+                const from = target === row.id.toLowerCase();
+                const words = <span><strong>{row.title}</strong>{from ? <span className={look.quiet}>{t.fromNotification}</span> : null}</span>;
+                return (
+                  <li key={row.id} id={`upitnik-${row.id.toLowerCase()}`} tabIndex={-1} className={styles.item} data-from-notification={from || undefined} data-testid="questionnaire">
+                    {row.participated
+                      ? <div className={`${look.row} ${styles.row}`} title={t.filledHint}>{words}<span className={`${look.end} ${styles.does}`}>{ICONS.tick}{t.filled}</span></div>
+                      : (
+                        <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={current?.id === row.id} onClick={() => select(row)}>
+                          {words}<span className={`${styles.does} ${styles.pick}`}>{ICONS.arrow}</span>
+                        </button>
+                      )}
+                  </li>
+                );
+              })}
+            </ul>
+            <h2 className={styles.published}>{t.results.title}</h2>
+            {published === null || published.kind === "signedOut" ? <ListSkeleton label={t.results.loading} />
+              : published.kind === "unavailable" ? <LoadAlert body={t.results.unavailable} retry={{ label: t.retry, onRetry: () => { setPublished(null); setAgain((n) => n + 1); } }} />
+                : results.length === 0 ? <p className={look.none}>{t.results.none}</p>
+                  : (
+                    <ul>
+                      {results.map((row) => (
+                        <li key={row.id} className={styles.item} data-testid="published">
+                          <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={shown?.id === row.id} onClick={() => show(row)}>
+                            <span><strong>{row.title}</strong><span className={look.quiet}>{t.results.published.replace("{date}", day(row.publishedOn))}</span></span>
+                            <span className={styles.does}><span className={styles.word}>{t.results.open}</span>{ICONS.arrow}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+          </section>
+          <section className={look.panel}>
+            {shown !== null ? (
+              <ResultsView
+                key={shown.id} id={shown.id} title={shown.title} call={call} here={here}
+                onClose={() => setShown(null)}
+                onGone={() => { setShown(null); setNote({ tone: "alert", text: t.results.gone }); setAgain((n) => n + 1); }}
+              />
+            ) : opened !== undefined ? (
+              <FormCard
+                key={opened.id} id={opened.id} title={opened.title} call={call} here={here}
+                onClose={() => setOpenId(null)} onBusy={setSending}
+                onFinished={async (outcome) => {
+                  setOpenId(null);
+                  setNote(outcome === "saved" ? { tone: "status", text: t.saved } : outcome === "conflict" ? { tone: "alert", text: t.conflict }
+                    : outcome === "gone" ? { tone: "alert", text: t.gone } : { tone: "alert", text: t.unknown });
+                  await reconcile();
+                }}
+                onUnknown={async () => {
+                  // The sheet may have been kept: read again; the form stays open only while the server shows no sheet.
+                  const result = await reconcile();
+                  const kept = result.kind === "ok" && result.questionnaires.some((r: Row) => r.id === openId && r.participated);
+                  if (kept) { setOpenId(null); setNote({ tone: "status", text: t.saved }); }
+                  return kept;
+                }}
+              />
+            ) : rows.length === 0 ? null : (
+              <div className={styles.cover}>
+                <p ref={cover} tabIndex={-1} className={styles.title}>{chosen?.title ?? t.allFilled}</p>
+                {chosen === undefined ? <p>{t.filledHint}</p> : (
+                  <>
+                    <p>{t.optionalNote}</p>
+                    <Notice />
+                    <button type="button" className={`${look.btn} ${look.main}`} disabled={sending} aria-label={t.fillAria.replace("{title}", chosen.title)} onClick={() => open(chosen)}>{t.fill}{ICONS.arrow}</button>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
       )}
     </>,
   );
 }
+
+/** What happens to the answers, said beside the questionnaire before anything is filled in. */
+const Notice = () => <p role="note" className={styles.hint}>{t.anonymityNotice}</p>;
 
 type Finish = "saved" | "conflict" | "gone";
 
@@ -149,24 +232,72 @@ function FormCard({ id, title, call, here, onClose, onBusy, onFinished, onUnknow
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, id]);
 
-  const card = t.formTitle.replace("{title}", title);
-  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <Card level={2} title={card}><RouteLoading label={t.loadingForm} /></Card>;
+  const page = (children: ReactNode) => (
+    <div className={styles.cover}>
+      <h2 className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
+      <Notice />
+      {children}
+    </div>
+  );
+  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return page(<RouteLoading label={t.loadingForm} />);
   if (read.kind === "unavailable") {
-    return (
-      <Card level={2} title={card}>
-        <LoadAlert body={t.formUnavailable} />
-        <p><Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>{" "}<Button tone="quiet" onClick={onClose}>{t.close}</Button></p>
-      </Card>
-    );
+    return page(<><LoadAlert body={t.formUnavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} /><button type="button" className={look.link} onClick={onClose}>{t.close}</button></>);
   }
-  if (read.form.participated) {
-    return <Card level={2} title={card}><p role="status">{t.filledHint}</p><p><Button tone="quiet" onClick={onClose}>{t.close}</Button></p></Card>;
-  }
-  return <Sheet form={read.form} card={card} call={call} here={here} onClose={onClose} onBusy={onBusy} onFinished={onFinished} onUnknown={onUnknown} />;
+  if (read.form.participated) return page(<><p role="status">{t.filledHint}</p><button type="button" className={look.link} onClick={onClose}>{t.close}</button></>);
+  return <Sheet form={read.form} title={title} call={call} here={here} onClose={onClose} onBusy={onBusy} onFinished={onFinished} onUnknown={onUnknown} />;
 }
 
-function Sheet({ form, card, call, here, onClose, onBusy, onFinished, onUnknown }: {
-  form: Form; card: string; call: () => Api; here: string; onClose: () => void; onBusy: (busy: boolean) => void;
+type Question = Form["questions"][number];
+
+/** One question: circles for one answer, squares for several, a ruler for a scale, lines to write on. */
+function Field({ q, value, error, busy, onChange }: { q: Question; value: string | readonly string[]; error: string | undefined; busy: boolean; onChange: (value: string | readonly string[]) => void }) {
+  const id = useId();
+  const hint = q.kind === "scale" ? (q.scale === null ? "" : t.hintScale.replace("{min}", String(q.scale.min)).replace("{max}", String(q.scale.max)))
+    : q.kind === "single" ? t.hintSingle : q.kind === "multiple" ? t.hintMultiple : q.kind === "number" ? t.hintNumber : t.textHint.replace("{max}", String(MAX_TEXT));
+  const question = <><b aria-hidden="true">{q.order}.</b><span className={look.sr}>{q.order}. </span>{q.text}</>;
+  const notes = (
+    <>
+      <p id={`${id}-hint`} className={styles.hint}>{hint}</p>
+      {error === undefined ? null : <p id={`${id}-error`} role="alert" className={styles.error}>{error}</p>}
+    </>
+  );
+  const described = error === undefined ? `${id}-hint` : `${id}-error ${id}-hint`;
+  if (q.kind === "text" || q.kind === "number") {
+    const field = { id, className: styles.answer, value: value as string, readOnly: busy, "aria-busy": busy || undefined, "aria-invalid": error === undefined ? undefined : true, "aria-describedby": described };
+    return (
+      <div className={styles.question} data-testid="question">
+        <label htmlFor={id} className={styles.ask}>{question}</label>
+        {q.kind === "text" ? <textarea {...field} rows={3} onChange={(e) => onChange(e.target.value)} /> : <input {...field} inputMode="decimal" autoComplete="off" onChange={(e) => onChange(e.target.value)} />}
+        {notes}
+      </div>
+    );
+  }
+  const several = q.kind === "multiple";
+  const options = q.kind === "scale" ? scaleValues(q).map((n) => ({ code: String(n), label: String(n) })) : q.options ?? [];
+  const on = (code: string) => (several ? value.includes(code) : value === code);
+  return (
+    <fieldset className={styles.question} data-testid="question" disabled={busy} aria-describedby={described}>
+      <legend className={styles.ask}>{question}</legend>
+      <div className={q.kind === "scale" ? styles.scale : styles.options}>
+        {options.map(({ code, label }) => (
+          <label key={code}>
+            <input type={several ? "checkbox" : "radio"} name={`q-${q.id}`} value={code} checked={on(code)}
+              onChange={(e) => {
+                if (!several) return onChange(code);
+                const now = Array.isArray(value) ? value : [];
+                onChange(e.target.checked ? [...now, code] : now.filter((c) => c !== code));
+              }} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+      {notes}
+    </fieldset>
+  );
+}
+
+function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown }: {
+  form: Form; title: string; call: () => Api; here: string; onClose: () => void; onBusy: (busy: boolean) => void;
   onFinished: (outcome: Finish) => Promise<void>; onUnknown: () => Promise<boolean>;
 }) {
   const [fields, setFields] = useState<Fields>(() => Object.fromEntries(form.questions.map((q) => [q.id, emptyField(q)])));
@@ -176,6 +307,8 @@ function Sheet({ form, card, call, here, onClose, onBusy, onFinished, onUnknown 
   const setBusy = (value: boolean) => { setBusyState(value); onBusy(value); };
   const questions = [...form.questions].sort((a, b) => a.order - b.order);
   const set = (qid: string, value: string | readonly string[]) => setFields((f) => ({ ...f, [qid]: value }));
+  // The answers as they would be sent, shown for one more look; null while the student is still filling in.
+  const [review, setReview] = useState<ReadonlyMap<string, Value> | null>(null);
   const errorOf = (qid: string) => (error?.questionId === qid ? error.text : undefined);
 
   async function send(event: FormEvent) {
@@ -188,56 +321,67 @@ function Sheet({ form, card, call, here, onClose, onBusy, onFinished, onUnknown 
       return;
     }
     setError(null);
+    if (review === null) { setReview(new Map(built.answers.map((a) => [a.questionId, a.value]))); return; }
     setBusy(true);
     const outcome = await sendSheet(call(), form.id, { answers: built.answers });
     if (outcome.kind === "signedOut") { setBusy(false); goToSignIn(here); return; }
     if (outcome.kind === "saved") { await onFinished("saved"); setBusy(false); return; }
     if (outcome.kind === "conflict") { await onFinished("conflict"); setBusy(false); return; }
     if (outcome.kind === "notFound") { await onFinished("gone"); setBusy(false); return; }
-    if (outcome.kind === "invalid") { setError({ questionId: null, text: t.invalid }); setBusy(false); return; }
+    if (outcome.kind === "invalid") { setReview(null); setError({ questionId: null, text: t.invalid }); setBusy(false); return; }
     // Unknown: the page asks the server whether the sheet was kept before it lets the student send again.
     const kept = await onUnknown();
     if (!kept) { setError({ questionId: null, text: t.unknown }); setBusy(false); }
   }
 
+  // The form opens where the cover stood, so the focus follows it.
+  const head = useRef<HTMLHeadingElement>(null);
+  const reviewing = review !== null;
+  useEffect(() => { head.current?.focus(); }, [reviewing]);
+  const total = questions.length;
+  const done = questions.filter((q) => answered(fields[q.id])).length;
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => { bar.current?.style.setProperty("width", `${total === 0 ? 0 : (done / total) * 100}%`); }, [done, total, reviewing]);
   return (
-    <Card level={2} title={card}>
-      <form onSubmit={(event) => void send(event)} noValidate>
-        <p>{t.optionalNote}</p>
-        {error !== null && error.questionId === null && <LoadAlert body={error.text} />}
-        {questions.map((q) => {
-          const legend = t.questionOf.replace("{n}", String(q.order)).replace("{text}", q.text);
-          const value = fields[q.id] ?? emptyField(q);
-          const err = errorOf(q.id);
-          const group = (kind: "radio" | "checkbox", options: readonly { value: string; label: string }[]) => (
-            <OptionGroup
-              legend={legend} name={`q-${q.id}`} kind={kind} options={options} value={value} disabled={busy}
-              onChange={(v, checked) => {
-                if (kind === "radio") set(q.id, v);
-                else { const now = Array.isArray(value) ? value : []; set(q.id, checked ? [...now, v] : now.filter((c) => c !== v)); }
-              }}
-            />
-          );
-          return (
-            <div key={q.id} data-testid="question">
-              {q.kind === "single" && group("radio", (q.options ?? []).map((o) => ({ value: o.code, label: o.label })))}
-              {q.kind === "multiple" && group("checkbox", (q.options ?? []).map((o) => ({ value: o.code, label: o.label })))}
-              {q.kind === "scale" && group("radio", scaleValues(q).map((n) => ({ value: String(n), label: String(n) })))}
-              {q.kind === "number" && (
-                <TextField label={legend} hint={t.hintNumber} inputMode="decimal" busy={busy} error={err} value={typeof value === "string" ? value : ""} onChange={(e) => set(q.id, e.target.value)} />
-              )}
-              {q.kind === "text" && (
-                <TextArea label={legend} hint={t.textHint.replace("{max}", String(MAX_TEXT))} busy={busy} error={err} value={typeof value === "string" ? value : ""} onChange={(e) => set(q.id, e.target.value)} />
-              )}
-              {q.kind === "scale" && q.scale !== null && <p>{t.hintScale.replace("{min}", String(q.scale.min)).replace("{max}", String(q.scale.max))}</p>}
-              {q.kind === "single" && <p>{t.hintSingle}</p>}
-              {q.kind === "multiple" && <p>{t.hintMultiple}</p>}
-              {err !== undefined && q.kind !== "number" && q.kind !== "text" && <p role="alert">{err}</p>}
-            </div>
-          );
-        })}
-        <p><Button type="submit" busy={busy}>{busy ? t.submitting : t.submit}</Button>{" "}<Button tone="quiet" disabled={busy} onClick={onClose}>{t.close}</Button></p>
-      </form>
-    </Card>
+    <form onSubmit={(event) => void send(event)} noValidate>
+      <div>
+        <h2 ref={head} tabIndex={-1} className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
+        <Notice />
+        {review === null ? (
+          <>
+            <p className={styles.lead}>{t.optionalNote}</p>
+            {questions.map((q) => (
+              <Field key={q.id} q={q} value={fields[q.id] ?? emptyField(q)} error={errorOf(q.id)} busy={busy} onChange={(value) => set(q.id, value)} />
+            ))}
+          </>
+        ) : (
+          <>
+            <h3 className={styles.ask}>{t.reviewTitle}</h3>
+            <p className={styles.lead}>{t.reviewNote}</p>
+            <dl className={styles.review}>
+              {questions.map((q) => {
+                const value = review.get(q.id);
+                return (
+                  <div key={q.id}>
+                    <dt>{q.order}. {q.text}</dt>
+                    <dd data-empty={value === undefined || undefined}>{value === undefined ? t.noAnswer : shownAnswer(q, value)}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </>
+        )}
+      </div>
+      {error !== null && error.questionId === null && <div className={styles.note}><LoadAlert body={error.text} /></div>}
+      <div className={look.act}>
+        <div>
+          <p>{t.answered.replace("{n}", String(done)).replace("{total}", String(total))}</p>
+          <div className={look.bar} aria-hidden="true"><i ref={bar} /></div>
+          {review === null ? null : <button type="button" className={`${look.link} ${styles.edit}`} disabled={busy} onClick={() => { setReview(null); setError(null); }}>{t.edit}</button>}
+          <button type="button" className={look.link} disabled={busy} onClick={onClose}>{t.close}</button>
+        </div>
+        <button type="submit" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? t.submitting : review === null ? t.review : t.submit}</button>
+      </div>
+    </form>
   );
 }

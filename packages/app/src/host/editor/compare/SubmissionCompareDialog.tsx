@@ -14,7 +14,8 @@ import {
   OglButton, OglEmpty, OglEntry, OglField, OglIcon, OglIconButton, OglModal, OglNote, oglStyles as o,
 } from "../../../../../../src/components/editor/ogl-modal/OglModal.tsx";
 import { useSheetTheme } from "../../../../../../src/components/shell/useSheetTheme.ts";
-import { countWords, type N11Part } from "../../teacher/n11/model";
+import { countWords } from "../../teacher/n11/model";
+import type { WordPart } from "../../shared/text-diff/word-diff";
 import { workHistoryHr } from "../work-history/messages.hr";
 import { submissionCompareHr as t } from "./messages.hr";
 import { changedParagraphs, readSubmissions, type Submission, type SubmissionsRead } from "./submissions";
@@ -23,7 +24,7 @@ import s from "./SubmissionCompare.module.css";
 /** The most changed paragraphs drawn at once, so the comparison of a long work stays light. */
 export const CHANGES_AT_ONCE = 50;
 
-function Marked({ parts }: { parts: readonly N11Part[] }) {
+function Marked({ parts }: { parts: readonly WordPart[] }) {
   return parts.map(({ kind, text }, i) => kind === "same" ? text
     : kind === "removed" ? <del key={i}><span className={s.hidden}>{comparisonHr.removedMark}</span>{text}</del>
       // The sample's space between the deleted and the added words.
@@ -151,7 +152,7 @@ export function SubmissionCompareDialog({ client, documentId, assignmentId, repl
         : read.kind === "unavailable" ? <Failure text={comparisonHr.versionsError} onRetry={() => { setRead(undefined); setAttempt((n) => n + 1); }} />
         : <>
           {read.pending ? <OglNote>{t.pending}</OglNote> : null}
-          {read.more ? <OglNote>{workHistoryHr.more}</OglNote> : null}
+          {read.more ? <OglNote>{workHistoryHr.onlyNewest}</OglNote> : null}
           {few ? <>
             <OglEmpty><span role="status">{comparisonHr.empty}</span></OglEmpty>
             {workHistoryOffered() ? <OglEntry icon="History" title={t.history} onClick={() => { onClose(); requestAnimationFrame(() => { requestWorkHistory(); }); }} /> : null}

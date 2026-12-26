@@ -29,8 +29,8 @@ const OTHER_REASON: Record<string, [string, string][]> = {
 
 describe("golden vectors of document v5", () => {
   it("is the server's file", () => {
-    expect(sha256(bytes)).toBe("796a10fbde2d42ecb9c2890c6742bc05d655dc032e97c54e3ef1295dcab00f4c");
-    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([9, 30, 8]);
+    expect(sha256(bytes)).toBe("8a4efb3eb6bb7704526e074c6f3b21e3454627eafb2db60b70ecf9d4a1ad458e");
+    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([11, 41, 9]);
   });
 
   it.each(vectors.documentsV5)("takes $name, and the editor gives it back unchanged", ({ value, sha256: expected }) => {

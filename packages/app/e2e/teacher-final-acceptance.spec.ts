@@ -54,14 +54,20 @@ test("mobile teacher checks a lost final response without accepting the resubmis
   });
 
   await page.goto("/aplikacija/nastavnik/zadatak/" + assignmentId + "/predaje");
+  // The history sits in the row's "⋯" menu.
+  const more = page.locator('summary[aria-label^="Više radnji:"]');
   const historyButton = page.getByRole("button", { name: /^Povijest predaja:/ });
-  const row = page.locator("[data-submission-row]").filter({ has: historyButton });
+  // Layout counts in 1/64 px, but bottom minus top can come out as 43.99997 for a 44 px box. Two decimals still fail 43.98.
+  const height = async (target: typeof more) => Number((await target.evaluate(el => el.getBoundingClientRect().height)).toFixed(2));
+  const row = page.locator("[data-submission-row]").filter({ has: more });
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(row).toBeVisible();
     expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    expect(await historyButton.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    expect(await height(more)).toBeGreaterThanOrEqual(44);
   }
+  await more.tap();
+  expect(await height(historyButton)).toBeGreaterThanOrEqual(44);
   await historyButton.tap();
   const decision = page.getByRole("region", { name: "Odluka o radu" });
   await expect(decision).toContainText("Predaja 2, V9");

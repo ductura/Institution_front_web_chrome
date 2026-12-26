@@ -3,6 +3,10 @@
 export const workHeadHr = {
   title: "Rad",
   untitled: "Rad bez naslova",
+  /** The heading while the work has a due date ahead. */
+  daysLeft: (n: number) => n === 0 ? "Predaja je danas" : `${n} ${n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"} do predaje`,
+  dueAt: (when: string) => `Predajete do ${when}`,
+  groups: { work: "Ovaj rad", past: "Povijest", handIn: "Predaja" },
   commands: {
     works: "Moji radovi",
     lekta: "Lekta",

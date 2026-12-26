@@ -1,12 +1,17 @@
 /**
- * "Uvoz literature" (INVENTAR-editor §2.2 app.js): BibTeX and RIS text become
+ * "Uvoz literature" (INVENTAR-editor §2.2 app.js): BibTeX, RIS, CSL JSON and EndNote XML become
  * document sources. A record that cannot satisfy the document schema for its
- * type is not imported (counted apart); a double (same year and first 30
- * characters of the title) is skipped, as in the prototype.
+ * type, and a possible double that says something else than the source it repeats, are held for the
+ * student's decision (ED-POB-28); only an exact double is passed over.
  */
+import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { validateSources } from "@/domain/document/validate-sources";
 import type { ValidationError } from "@/domain/document/validate";
+import { endNoteToCsl } from "../import/endnote";
+import { parseCslJson } from "../import/parse-csl";
+import { compareSources, findTwin, known } from "./duplicates";
 import { decodeLatex } from "./lekta-latex.mjs";
+import type { HeldRecord } from "./source-held";
 
 export type Author = { kind: "person"; family: string; given: string } | { kind: "organization"; name: string };
 export type RefRecord = Record<string, unknown> & { type: string; authors: Author[]; year?: number; title?: string };
@@ -232,7 +237,7 @@ export function parseBibtex(text: string): RefRecord[] {
     return {
       type, authors: bibNames(fields.author ?? ""), year: year(f.year ?? f.date), title: f.title || undefined,
       journal: f.journal, volume: f.volume, issue: f.number, pages: f.pages?.replace(/---?/g, "–"),
-      publisher: f.publisher, place: f.address, url: f.url, bookTitle: f.booktitle,
+      publisher: f.publisher, place: f.address, url: f.url, doi: f.doi, bookTitle: f.booktitle,
       editors: bibNames(fields.editor ?? ""),
     };
   });
@@ -251,7 +256,7 @@ export function parseRis(text: string): RefRecord[] {
       year: year(first("PY") ?? first("Y1") ?? first("DA")), title: first("TI") ?? first("T1"),
       journal: first("JO") ?? first("JF") ?? first("T2"), volume: first("VL"), issue: first("IS"),
       pages: first("SP") ? `${first("SP")}${first("EP") ? `–${first("EP")}` : ""}` : undefined,
-      publisher: first("PB"), place: first("CY"), url: first("UR"), bookTitle: first("T2"),
+      publisher: first("PB"), place: first("CY"), url: first("UR"), doi: first("DO"), bookTitle: first("T2"),
       editors: (f.A2 ?? f.ED ?? []).map(person).filter((a): a is Author => a !== null),
     });
     f = null;
@@ -271,11 +276,9 @@ export function parseReferences(text: string): RefRecord[] {
   return /^\s*TY\s{1,2}-/m.test(text) ? parseRis(text) : parseBibtex(text);
 }
 
-const dedupKey = (title: string, y: unknown) => `${y}|${title.normalize("NFC").toLocaleLowerCase("hr").replace(/\s+/g, " ").trim().slice(0, 30)}`;
-
 /** Document source ready for `docAttr sources`, or null when the schema would refuse it. */
 export function toDocumentSource(rec: RefRecord, id: string, accessed: string): Record<string, unknown> | null {
-  if (!rec.title || rec.year === undefined || rec.authors.length === 0) return null;
+  if (rec.type === "unsupported" || !rec.title || rec.year === undefined || rec.authors.length === 0) return null;
   const base = { id, type: rec.type, authors: rec.authors, year: rec.year, title: rec.title };
   const pick = (keys: string[]) => Object.fromEntries(keys.filter((k) => rec[k]).map((k) => [k, rec[k]]));
   const extra = rec.type === "book" ? pick(["place", "publisher"])
@@ -293,23 +296,45 @@ export type ImportResult = {
   added: Record<string, unknown>[];
   skippedDuplicates: number;
   incomplete: number;
+  /** The records that wait for the student: nothing the file gave is dropped without a word. */
+  held: HeldRecord[];
 };
+
+// Only the local dialog infers the format. Never retry malformed JSON/XML as embedded BibTeX.
+export function localReferences(text: string): RefRecord[] {
+  const input = text.trimStart();
+  if (!input.startsWith("<") && !input.startsWith("[") && !input.startsWith("{")) return parseReferences(text);
+  const csl = input.startsWith("<") ? endNoteToCsl(input, MAX_DOCUMENT_SOURCES).text : input;
+  if (!csl) return [];
+  const records = parseCslJson(csl, true);
+  return records && records.length <= MAX_DOCUMENT_SOURCES ? records : [];
+}
 
 /** What the import adds to `existing` sources; nothing is written here. */
 export function planImport(text: string, existing: readonly Record<string, unknown>[], newId: () => string, accessed: string): ImportResult {
-  const records = parseReferences(text);
-  if (records.length === 0) return { kind: "none", added: [], skippedDuplicates: 0, incomplete: 0 };
-  const seen = new Set(existing.map((s) => dedupKey(String(s.title ?? ""), s.year)));
+  const records = localReferences(text);
+  if (records.length === 0) return { kind: "none", added: [], skippedDuplicates: 0, incomplete: 0, held: [] };
+  const pool = existing.map((s) => known(s));
+  const held: HeldRecord[] = [];
   const added: Record<string, unknown>[] = [];
   let skippedDuplicates = 0;
   let incomplete = 0;
-  for (const rec of records) {
-    const key = dedupKey(rec.title ?? "", rec.year);
-    if (rec.title && seen.has(key)) { skippedDuplicates += 1; continue; }
-    const source = toDocumentSource(rec, newId(), accessed);
-    if (!source) { incomplete += 1; continue; }
-    seen.add(key);
+  for (const [i, record] of records.entries()) {
+    const twin = record.type === "unsupported" ? null : findTwin(record, pool);
+    if (twin) {
+      skippedDuplicates += 1;
+      const { gained, differs } = compareSources(twin, record);
+      if (gained.length + differs.length > 0) held.push({ n: i + 1, record, of: String(twin.id) });
+      continue;
+    }
+    const source = existing.length + added.length >= MAX_DOCUMENT_SOURCES ? null : toDocumentSource(record, newId(), accessed);
+    if (!source) {
+      incomplete += 1;
+      held.push({ n: i + 1, record });
+      continue;
+    }
+    pool.push(known(source, record));
     added.push(source);
   }
-  return { kind: "done", added, skippedDuplicates, incomplete };
+  return { kind: "done", added, skippedDuplicates, incomplete, held };
 }

@@ -7,6 +7,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 
 import { CoverPage } from "@/components/editor/pages/CoverPage";
 import { FacultyCoverPage } from "./FacultyCoverPage";
@@ -16,10 +17,12 @@ import type { PageFormat } from "@/components/editor/pages/page-format";
 
 import { cssZoomOf } from "@ductura/ui";
 import { HostContext } from "../../context";
+import { longChapterKey } from "../../../../../editor-core/src/editor/long-chapter-window";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
+import { withoutCuts } from "./block-measure";
 import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
-import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
+import { drawsReckoned, measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
 import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry, setSheetVar } from "./sheet-geometry";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
@@ -161,8 +164,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     if (!sheet) return;
     if (format.captions?.table === "below") sheet.dataset.tableTitle = "below";
     if (format.captions?.figure === "above") sheet.dataset.figureTitle = "above";
-    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; };
-  }, [editor, format.captions?.table, format.captions?.figure]);
+    if (format.captions?.tableLines === "three") sheet.dataset.tableLines = "three";
+    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; delete sheet.dataset.tableLines; };
+  }, [editor, format.captions?.table, format.captions?.figure, format.captions?.tableLines]);
   useEffect(() => {
     if (mode === "continuous" || !editor || editor.isDestroyed) return;
     const view = editor.view;
@@ -209,20 +213,26 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       const firstTop = contents?.nextElementSibling?.getBoundingClientRect().bottom ??
         (mode === "a4" ? host.getBoundingClientRect().bottom : paper.top + margin * scale);
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
-      const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
+      const pages = withoutCuts(sheet, () => pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" }));
       draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
     };
+    let newFont = false;
     const later = () => {
       if (!disposed && timer === undefined) timer = setTimeout(() => {
         timer = undefined;
-        // Only a new width moves the reader's place; a phone keyboard changes the height alone.
-        const port = !editor.isDestroyed && sheet.clientWidth !== measuredWidth ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
+        // Only a new width or a font that arrived moves the reader's place; a phone keyboard changes the height alone.
+        const port = !editor.isDestroyed && (newFont || sheet.clientWidth !== measuredWidth) ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
+        // Nothing is measured while a letter is being composed; the pass after it still holds the place.
+        newFont &&= view.composing;
         const stay = port ? widthAnchor(view, port) : undefined;
         measure();
         stay?.();
       }, WAIT_MS);
     };
-    const changed = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) { edited = true; later(); } };
+    const changed = (p: { transaction: Transaction }) => {
+      if (p.transaction.docChanged) { edited = true; later(); }
+      else if (p.transaction.getMeta(longChapterKey) && drawsReckoned(view)) later();
+    };
     measureNow.current = measure;
     const initial = requestAnimationFrame(measure);
     // The stage can adjust its fit after the resize event. Track width only:
@@ -240,6 +250,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     editor.on("transaction", changed);
     window.addEventListener("resize", later);
     void document.fonts?.ready.then(later);
+    // `ready` answers at once while no font is asked for yet; one that arrives later (the letters with a caron) breaks the lines elsewhere.
+    const fontArrived = () => { newFont = true; later(); };
+    document.fonts?.addEventListener?.("loadingdone", fontArrived);
     return () => {
       disposed = true;
       measureNow.current = undefined;
@@ -252,6 +265,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       clearTimeout(timer);
       editor.off("transaction", changed);
       window.removeEventListener("resize", later);
+      document.fonts?.removeEventListener?.("loadingdone", fontArrived);
       plain();
       host.remove();
       setCover(null);

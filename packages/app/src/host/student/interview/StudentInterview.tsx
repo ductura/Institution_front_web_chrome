@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button, Card, TextArea, TextField } from "@ductura/ui";
+import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "@ductura/ui";
 
 import { interviewMessages as text } from "./messages.hr";
 import { useRegion } from "../../settings/region/use-region";
-import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, shownDate } from "./model";
+import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, paragraphLabel, sendExplanation, wordDate } from "./model";
 import type { InterviewPort, InterviewRead } from "./port";
+import Agreements from "./Agreements";
+import { ListSkeleton } from "../../states/ListSkeleton";
+import { LoadAlert } from "../../states/States";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
+import styles from "./Interview.module.css";
 
 type Ready = Extract<InterviewRead, { kind: "ready" }>;
 
@@ -16,14 +22,19 @@ type Ready = Extract<InterviewRead, { kind: "ready" }>;
  * port has a route for them. The fixed notice says the talk is not an accusation; the page never shows an
  * outcome, grade or suspicion. Before the invitation the server answers 403, shown as "not yet scheduled".
  */
-export default function StudentInterview({ port, documentId, onChooseSlot, onSignedOut, onNotFound, initial = null }: {
-  port: InterviewPort; documentId: string; onChooseSlot?: () => void; onSignedOut?: () => void; onNotFound?: () => void;
+export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null }: {
+  port: InterviewPort; documentId: string;
+  /** The assignment whose plan takes what was agreed; without it the agreements are not shown. */
+  assignmentId?: string; onChooseSlot?: () => void; onSignedOut?: () => void; onNotFound?: () => void;
   /** A read already in hand (the tests); the page then reads again only on retry. */
   initial?: InterviewRead | null;
 }) {
   const region = useRegion("hr");
   const [read, setRead] = useState<InterviewRead | null>(initial);
   const [attempt, setAttempt] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  const closed = useRef<string | null>(null);
+  const fileId = useId();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | undefined>();
@@ -42,15 +53,11 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
     if (read?.kind === "notFound") onNotFound?.();
   }, [read, onSignedOut, onNotFound]);
 
-  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <Card level={2} title={text.title}><p role="status">{text.loading}</p></Card>;
-  if (read.kind === "notInvited") return <Card level={2} title={text.title}><p role="status">{text.notInvited}</p></Card>;
+  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <div className={look.state}><ListSkeleton label={text.loading} /></div>;
+  if (read.kind === "notInvited") return <p role="status" className={look.state}>{text.notInvited}</p>;
   if (read.kind !== "ready") {
-    return (
-      <Card level={2} title={text.title}>
-        <p role="alert">{text.unavailable}</p>
-        <p><Button tone="quiet" onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>{text.retry}</Button></p>
-      </Card>
-    );
+    const again = () => { setRead(null); setAttempt((n) => n + 1); };
+    return <div className={look.state}><LoadAlert body={<>{text.unavailable} <button type="button" className={styles.act} onClick={again}>{text.retry}</button></>} /></div>;
   }
 
   const shown: Ready = read;
@@ -85,67 +92,134 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
     if (result.kind === "held") setAttempt((n) => n + 1);
   };
 
-  const box = (key: string, questionId: string | null, label: string) => {
+  // The field opens on touch, one at a time, so the screen has at most one filled action; a draft stays when closed.
+  const sent = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId);
+  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string) => {
+    const about = reference ? `${reference}, ${title}` : undefined;
     const value = drafts[key] ?? "";
     const error = value.trim() === "" ? null : explanationError(value);
+    const expanded = open === key;
+    const answered = sent(questionId);
     return (
-      <div>
-        <TextArea label={label} value={value} error={error ?? undefined} invalid={error !== null} busy={pending === key}
-          onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))} />
-        <Button busy={pending !== null} disabled={explanationError(value) !== null} onClick={() => void send(key, questionId)}>
-          {pending === key ? text.sending : text.send}
-        </Button>
-      </div>
+      <>
+        <div className={styles.row}>
+          <div>
+            {reference && <p className={styles.sub}>{reference}</p>}
+            <p className={styles.question}>{title}</p>
+            {answered.map((e) => <p key={e.id} className={expanded ? styles.given : `${styles.given} ${styles.short}`}>{e.text}</p>)}
+          </div>
+          {answered.length > 0 && <span className={styles.done}>{text.answered}</span>}
+          {/* The open field replaces the action; Escape closes it and the action returns, focused. */}
+          {!expanded && (
+            <button type="button" className={styles.act} data-opens aria-expanded={false} ref={(node) => { if (node && closed.current === key) { closed.current = null; node.focus(); } }}
+              onClick={() => setOpen(key)}>
+              {answered.length > 0 ? text.more : text.explain}{about ? <span className={look.sr}>: {about}</span> : null}
+            </button>
+          )}
+        </div>
+        {expanded && (
+          <div className={styles.answer} onKeyDown={(event) => { if (event.key === "Escape") { closed.current = key; setOpen(null); } }}>
+            {excerpt && <blockquote className={`${sheet.sheet} ${styles.excerpt}`}><p>{excerpt}</p></blockquote>}
+            <Answer label={label} about={about} value={value} error={error} busy={pending === key} onChange={(next) => setDrafts((d) => ({ ...d, [key]: next }))} />
+            <Button tone="primary" busy={pending !== null} disabled={explanationError(value) !== null} onClick={() => void send(key, questionId)}>
+              {pending === key ? text.sending : text.send}
+            </Button>
+          </div>
+        )}
+      </>
     );
   };
 
+  const agreed = assignmentId !== undefined && port.agreements !== undefined && (
+    <Agreements read={port.agreements} documentId={documentId} assignmentId={assignmentId} held={read.heldAt !== null} onSignedOut={onSignedOut} />
+  );
   const slot = read.slot;
-  return (
-    <>
-      <Card level={2} title={read.workTitle ? `${text.title}, ${read.workTitle}` : text.title}>
-        <p>{text.notice}</p>
-        {read.heldAt && <p role="status">{text.heldNote.replace("{date}", shownDate(read.heldAt, region))}</p>}
-      </Card>
-
-      <Card level={2} title={text.slotTitle}>
-        <p>{slot ? `${text.slotAt}: ${[slot.place, shownDate(slot.at, region)].filter((part) => part !== "").join(", ")}` : text.slotNone}</p>
-        {onChooseSlot && <p><Button onClick={onChooseSlot}>{text.chooseSlot}</Button></p>}
-      </Card>
-
-      <Card level={2} title={text.questionsTitle}>
-        {read.questions.length === 0 ? <p>{text.noQuestions}</p> : (
-          <ol>
+  const notes = port.attachNote !== undefined && canAttach(read);
+  const answeredCount = read.questions.filter((q) => sent(q.id).length > 0).length;
+  const main = (
+    <div key="main" className={styles.main}>
+      <section>
+        <h2 className={styles.head}>
+          {read.questions.length === 0 ? text.questionsTitle
+            : text.questionsCount.replace("{done}", String(answeredCount)).replace("{all}", String(read.questions.length))}
+        </h2>
+        {read.questions.length === 0 ? <p className={styles.empty}>{text.noQuestions}</p> : (
+          <ol className={styles.questions}>
             {orderedQuestions(read.questions).map((q) => (
               <li key={q.id}>
-                <p><strong>{q.paragraphRef === null ? text.generalQuestion : text.paragraphQuestion}</strong>
-                  {q.paragraphExcerpt ? `, ${q.paragraphExcerpt}` : ""}</p>
-                <p>{q.text}</p>
-                {read.explanations.filter((e) => e.questionId === q.id).map((e) => <p key={e.id}>{e.text}</p>)}
-                {box(`q-${q.id}`, q.id, `${text.explanationLabel}: ${q.text}`)}
+                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt)}
               </li>
             ))}
           </ol>
         )}
-      </Card>
+        <div className={styles.general}>{box("general", null, text.explanationGeneral, text.generalTitle)}</div>
+      </section>
+    </div>
+  );
+  const side = (
+    <aside key="side" className={styles.side}>
+      {agreed}
+      {(read.attachments.length > 0 || notes) && (
+        <section>
+          <h2 className={styles.head}>{text.forTalk}</h2>
+          {notes && (
+            <div className={styles.item}>
+              <div>
+                <p>{text.notesTitle}</p>
+                <p id={`${fileId}-hint`} className={styles.sub}>{text.attachNoteHint}</p>
+              </div>
+              <span className={styles.attach}>
+                <input id={fileId} className={look.sr} type="file" accept=".pdf,.txt" disabled={attaching} aria-invalid={fileError ? true : undefined}
+                  aria-describedby={`${fileId}-hint`} onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
+                <label htmlFor={fileId} className={styles.act} data-opens>{text.attachNote}</label>
+              </span>
+            </div>
+          )}
+          {attaching && <p role="status">{text.attaching}</p>}
+          {fileError && <p role="alert" className={sheet.error}>{fileError}</p>}
+          {read.attachments.map((name) => <p key={name} className={styles.sub}>{text.attached}: {name}</p>)}
+        </section>
+      )}
+      <p className={styles.sub}><strong>{read.workTitle ? `${text.title}, ${read.workTitle}` : text.title}.</strong> {text.notice}</p>
+    </aside>
+  );
+  return (
+    <div className={styles.page}>
+      {/* The agreed time comes first. */}
+      <section className={styles.slot}>
+        <h2 className={look.sr}>{text.slotTitle}</h2>
+        {slot && <span className={styles.number} aria-hidden="true">{dayOfMonth(slot.at, region.region.timeZone)}</span>}
+        <div>
+          <p className={styles.when}>{slot ? wordDate(slot.at, region) : text.slotNone}</p>
+          {slot?.place && <p className={styles.sub}>{slot.place}</p>}
+          {read.heldAt && <p role="status" className={styles.sub}>{text.heldNote.replace("{date}", wordDate(read.heldAt, region))}</p>}
+        </div>
+        {onChooseSlot && <button type="button" className={styles.act} data-opens onClick={onChooseSlot}>{text.chooseSlot}</button>}
+      </section>
+      {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
+      <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
+      <p role="alert" className={sheet.error}>{notice?.tone === "alert" ? notice.message : ""}</p>
+      {/* Before the talk its topics come first; after it, what was agreed. */}
+      <div className={styles.cols}>{read.heldAt === null ? [main, side] : [side, main]}</div>
+    </div>
+  );
+}
 
-      <Card level={2} title={text.explanationsTitle}>
-        {read.explanations.filter((e) => e.questionId === null).map((e) => <p key={e.id}>{e.text}</p>)}
-        {box("general", null, text.explanationGeneral)}
+/** The big day number beside the agreed time, in the reader's own zone. */
+function dayOfMonth(at: string, timeZone: string): string {
+  const date = new Date(at);
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric" }).format(date);
+}
 
-        {port.attachNote !== undefined && canAttach(read) && (
-          <>
-            <TextField label={text.attachNote} type="file" accept=".pdf,.txt" disabled={attaching} invalid={fileError ? true : undefined}
-              onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
-            <p>{text.attachNoteHint}</p>
-            {attaching && <p role="status">{text.attaching}</p>}
-            {fileError && <p role="alert">{fileError}</p>}
-          </>
-        )}
-        {read.attachments.map((name) => <p key={name}>{text.attached}: {name}</p>)}
-        {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
-        <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
-        <p role="alert">{notice?.tone === "alert" ? notice.message : ""}</p>
-      </Card>
-    </>
+/** One explanation's field; `about` is the question it answers, said with the label but not drawn twice. */
+function Answer({ label, about, value, error, busy, onChange }: { label: string; about?: string; value: string; error: string | null; busy: boolean; onChange: (value: string) => void }) {
+  const id = useId();
+  return (
+    <div className={sheet.field}>
+      <label htmlFor={id} className={look.sr}>{label}{about ? <span className={look.sr}>: {about}</span> : null}</label>
+      <textarea id={id} rows={3} autoFocus value={value} readOnly={busy} aria-busy={busy || undefined} aria-invalid={error !== null || undefined}
+        aria-describedby={error === null ? undefined : `${id}-note`} onChange={(e) => onChange(e.target.value)} />
+      {error !== null && <p id={`${id}-note`} className={sheet.error}>{error}</p>}
+    </div>
   );
 }

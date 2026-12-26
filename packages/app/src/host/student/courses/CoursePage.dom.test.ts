@@ -7,11 +7,11 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { returns, assignments, history, course, literature, weekly, announcements, syllabus } = vi.hoisted(() => ({ returns: vi.fn(), assignments: vi.fn(), history: vi.fn(), course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn() }));
+const { returns, assignments, history, course, literature, weekly, announcements, syllabus, works, slots } = vi.hoisted(() => ({ returns: vi.fn(), assignments: vi.fn(), history: vi.fn(), course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn(), works: vi.fn(), slots: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string, input: unknown) => (id === "notifications.returned-for-revision.list.get" ? returns(input) : id === "student.assignments.get" ? assignments(input) : id === "student.submission-history.get" ? history(input) : id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : { ok: false, status: 500 }),
+  createApi: () => async (id: string, input: unknown) => (id === "notifications.returned-for-revision.list.get" ? returns(input) : id === "student.assignments.get" ? assignments(input) : id === "student.submission-history.get" ? history(input) : id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : id === "student-work.works.get" ? works(input) : id === "work.consultation-slot-details.get" ? slots(input) : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
@@ -44,7 +44,7 @@ const rules = {
 };
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; returns.mockReset(); assignments.mockReset(); history.mockReset(); course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; returns.mockReset(); assignments.mockReset(); history.mockReset(); course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); works.mockReset(); slots.mockReset(); localStorage.clear(); });
 
 async function page(answer: unknown) {
   course.mockResolvedValue(answer);
@@ -65,10 +65,7 @@ describe("Stranica kolegija", () => {
     expect(host.textContent).toContain("Vraćeno na doradu");
     expect(host.textContent).not.toContain("Rok je prošao");
     expect(host.textContent).not.toContain("2020");
-    const shortcuts = host.querySelector("details");
-    expect(shortcuts?.querySelector("summary")?.textContent).toBe("Za doradu 1");
-    expect(shortcuts?.querySelector("time")).toBeNull();
-    await act(async () => shortcuts?.querySelector("summary")?.click());
+    expect(host.querySelector("#odabrani-zadatak time")).toBeNull();
     expect(await violations(host)).toEqual([]);
     expect(host.querySelector('a[aria-label="Nastavi doradu: Esej"]')?.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${T1}`);
     expect(host.querySelector('button[aria-label^="Zahtjev za produljenje"]')).toBeNull();
@@ -89,37 +86,53 @@ describe("Stranica kolegija", () => {
         task(T2, "Prikaz knjige", "in_progress", today),
         task(T3, "Gotov rad", "submitted", today),
       ] }));
-      const summary = host.querySelector("details summary")!;
-      expect(summary.textContent).toContain("Za doradu 1");
-      expect(summary.textContent).toContain("Rok uskoro 1");
-      await act(async () => (summary as HTMLElement).click());
-      const links = Array.from(host.querySelectorAll("details[open] a"));
-      expect(links.map(a => a.getAttribute("href"))).toEqual([T2, T1].map(id => `/aplikacija/student/radni-prostor/${id}`));
-      expect(links.map(a => a.querySelector("time")?.getAttribute("datetime"))).toEqual([today, tomorrow]);
-      expect(links[0]?.textContent).toContain("danas u 13:00");
-      expect(links[1]?.textContent).toContain("sutra u 10:00");
+      const rows = () => Array.from(host.querySelectorAll('ul[aria-label="Moji zadaci"] li')).map((li) => li.textContent);
+      // The leaf (day), the title, the state and the time left; a submitted work follows the open ones.
+      expect(rows()).toEqual([
+        expect.stringMatching(/^10\..*Prikaz knjige.*danas$/u), expect.stringMatching(/^11\..*Dorada eseja.*sutra$/u), expect.stringMatching(/Gotov rad.*Predano$/u),
+      ]);
+      const panel = () => host.querySelector("#odabrani-zadatak")!;
+      // A returned work is the next step, as on "Moji zadaci"; only the deadline of its revision is said.
+      expect(panel().querySelector("h2")?.textContent).toBe("Dorada eseja");
+      expect(panel().querySelector("time")?.getAttribute("datetime")).toBe(tomorrow);
+      expect(panel().textContent).not.toContain("7. 11.");
+      await act(async () => host.querySelector<HTMLButtonElement>(`#zadatak-${T2}`)!.click());
+      expect(panel().querySelector("h2")?.textContent).toBe("Prikaz knjige");
+      expect(panel().querySelector(`a[href="/aplikacija/student/radni-prostor/${T2}"]`)).not.toBeNull();
       vi.setSystemTime(new Date("2026-11-10T13:00:00.000Z"));
       await act(async () => { window.dispatchEvent(new Event("focus")); });
-      expect(summary.textContent).not.toContain("Rok uskoro");
-      expect(host.querySelectorAll("details[open] a")).toHaveLength(1);
+      expect(rows()[0]).toMatch(/Prikaz knjige.*rok je prošao$/u);
       expect(course).toHaveBeenCalledTimes(1);
       expect(returns).toHaveBeenCalledTimes(1);
       expect(weekly).toHaveBeenCalledTimes(1);
     } finally { vi.useRealTimers(); }
   });
 
-  it("omits the shortcut for future openings, passed deadlines and dates outside the near window", async () => {
+  it("says when a task opens instead of counting its days, and opens the page on one that can be worked on", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(new Date("2026-11-10T09:00:00.000Z"));
       const host = await page(ok({ course: bare, passingRules: null, assignments: [
         { ...task(T1, "Prvi", "not_started", "2026-11-11T10:00:00.000Z"), opensAt: "2026-11-11T09:00:00.000Z" },
-        task(T2, "Drugi", "in_progress", "2026-11-10T08:59:59.000Z"),
         task(T3, "Treći", "not_started", "2026-11-13T09:00:01.000Z"),
       ] }));
-      expect(host.textContent).not.toContain("Rok uskoro");
+      expect(host.querySelector(`#zadatak-${T1}`)?.textContent).toContain("Otvara se 11. 11. u 10:00");
+      expect(host.querySelector(`#zadatak-${T3}`)?.textContent).not.toContain("Otvara se");
+      expect(host.querySelector("#odabrani-zadatak h2")?.textContent).toBe("Treći");
       expect(returns).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
+  });
+
+  it("moves the choice with the arrows and keeps one main action for the chosen task", async () => {
+    const host = await page(ok({ course: bare, passingRules: null, assignments: [task(T1, "Prvi", "in_progress"), task(T2, "Drugi", "submitted")] }));
+    const first = host.querySelector<HTMLButtonElement>(`#zadatak-${T1}`)!;
+    expect(first.getAttribute("aria-expanded")).toBe("true");
+    first.focus();
+    await act(async () => { first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+    expect(document.activeElement?.id).toBe(`zadatak-${T2}`);
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+    expect(Array.from(host.querySelectorAll('#odabrani-zadatak a[aria-label]')).map((a) => a.getAttribute("href"))).toEqual([`/aplikacija/student/radni-prostor/${T2}/predaja/potvrda`]);
+    expect(await violations(host)).toEqual([]);
   });
 
   const previousTask = "00000000-0000-4000-8000-0000000000a1";
@@ -159,20 +172,13 @@ describe("Stranica kolegija", () => {
     expect(host.querySelector('a[href*="/provjera"]')).toBeNull();
   });
 
-  it("keeps the semester visible while course facts fold in place", async () => {
+  it("shows the semester under the title and the course facts with their source beside the content", async () => {
     const host = await page(ok({ course: full, assignments: [], passingRules: null }));
-    const facts = host.querySelector<HTMLDetailsElement>('section[aria-label="Osnovni podaci"] details')!;
-    const summary = facts.querySelector("summary")!;
-    expect(summary.textContent).toContain("Zimski semestar");
-    expect(summary.textContent).toContain("Osnovni podaci");
-    expect(facts.open).toBe(false);
-    await act(async () => summary.click());
-    expect(facts.open).toBe(true);
+    expect(host.querySelector("header")?.textContent).toContain("Zimski semestar, 2026./27.");
+    const facts = host.querySelector('section[aria-label="Osnovni podaci"]')!;
     expect(facts.querySelector("dl")?.textContent).toContain(full.holder);
     expect(facts.textContent).toContain("Osnovni podaci iz ISVU-a");
     expect(await violations(host)).toEqual([]);
-    await act(async () => summary.click());
-    expect(facts.open).toBe(false);
     expect(course).toHaveBeenCalledTimes(1);
   });
 
@@ -193,8 +199,11 @@ describe("Stranica kolegija", () => {
     expect(document.activeElement).toBe(first);
     expect(first.closest("[data-week]")?.getAttribute("data-week")).toBe("2");
     const next = host.querySelector<HTMLAnchorElement>('a[href="#kolegij-materijali-5"]')!;
-    expect(next.textContent).toBe("5. tjedan");
-    expect(host.querySelector(next.hash)?.closest("[data-week]")?.querySelector('a[href="#kolegij-materijali"]')?.textContent).toBe("2. tjedan");
+    expect(next.getAttribute("aria-label")).toBe("Materijali, 5. tjedan");
+    expect(host.querySelector(next.hash)?.closest("[data-week]")?.getAttribute("data-week")).toBe("5");
+    // The ruler above the plan holds the way to every week with materials, and none to a week without.
+    const ruler = host.querySelector('nav[aria-label="Materijali"]')!;
+    expect(Array.from(ruler.querySelectorAll("a")).map((a) => a.getAttribute("href")).sort()).toEqual(["#kolegij-materijali", "#kolegij-materijali-5"]);
     expect(weekly).toHaveBeenCalledTimes(1);
     expect(await violations(host)).toEqual([]);
   });
@@ -202,7 +211,7 @@ describe("Stranica kolegija", () => {
   it("offers keyboard destinations only for available course sections", async () => {
     const host = await page(ok({ course: full, assignments: [task(T1, "Esej", "in_progress")], passingRules: null }));
     const jumps = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav a[href^="#kolegij-"]'));
-    expect(jumps.map((link) => link.textContent)).toEqual(["Moji zadaci", "Kako se polaže", "Poveznice"]);
+    expect(jumps.map((link) => link.textContent)).toEqual(["Moji zadaci", "Nastavnici i konzultacije", "Poveznice"]);
     for (const link of jumps) {
       const target = host.querySelector<HTMLElement>(link.hash);
       expect(target?.textContent).toBe(link.textContent);
@@ -235,7 +244,7 @@ describe("Stranica kolegija", () => {
     expect(links.map(a => a.getAttribute("href"))).toEqual([
       `/aplikacija/student/radni-prostor/${T1}`, `/aplikacija/student/radni-prostor/${T2}/predaja/potvrda`,
     ]);
-    expect(links[0]?.parentElement?.textContent).toContain("Vraćeno na doradu");
+    expect(links[0]?.parentElement?.textContent).toContain("vraćeno na doradu");
     expect(links[0]?.parentElement?.textContent).not.toContain("2024");
     expect(host.querySelector('[data-testid="tjedan"]')?.textContent).toContain("Nepovezan zadatak");
     expect(weekly).toHaveBeenCalledTimes(1);
@@ -246,7 +255,7 @@ describe("Stranica kolegija", () => {
     weekly.mockResolvedValue(ok({ courseId: ID, weeks: [] }));
     const host = await page(ok({ course: full, assignments: [], passingRules: null }));
     expect(Array.from(host.querySelectorAll('nav a[href^="#kolegij-"]')).map(a => a.getAttribute("href")))
-      .toEqual(["#kolegij-polaganje", "#kolegij-vise"]);
+      .toEqual(["#kolegij-nastavnici", "#kolegij-vise"]);
   });
 
   it("draws the syllabus of the course, read for this course only (NF-KOL-SILABUS-WEB)", async () => {
@@ -260,21 +269,18 @@ describe("Stranica kolegija", () => {
     expect(host.querySelector('[data-testid="silabus"]')?.textContent).toContain("Ogledni sažetak silabusa.");
   });
 
-  it("opens the extension request under a task still open, never under a submitted one (NF-S-PRODULJ-WEB)", async () => {
+  it("offers the extension request with a task still open, never with a submitted one (NF-S-PRODULJ-WEB)", async () => {
     const host = await page(ok({ course: bare, assignments: [task(T1, "Ogledni esej", "in_progress"), task(T2, "Ogledni sažetak", "submitted")], passingRules: null }));
-    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Ogledni esej"]')).not.toBeNull();
-    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Ogledni sažetak"]')).toBeNull();
+    expect(host.querySelectorAll('#odabrani-zadatak [data-testid="produljenje-panel"][data-kind="extension"]')).toHaveLength(1);
+    await act(async () => host.querySelector<HTMLButtonElement>(`#zadatak-${T2}`)!.click());
+    expect(host.querySelector("#odabrani-zadatak h2")?.textContent).toBe("Ogledni sažetak");
     expect(host.querySelector('[data-testid="produljenje-panel"]')).toBeNull();
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Zahtjev za produljenje roka: Ogledni esej"]')!.click());
-    expect(host.querySelectorAll('[data-testid="produljenje-panel"]')).toHaveLength(1);
   });
 
   it("asks for a late submission, not an extension, once the deadline has passed (ARH-E1)", async () => {
     const host = await page(ok({ course: bare, assignments: [task(T1, "Ogledni esej", "in_progress", "2020-03-02T10:00:00.000Z")], passingRules: null }));
-    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Ogledni esej"]')).toBeNull();
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Zahtjev za kasnu predaju: Ogledni esej"]')!.click());
     const panel = host.querySelector('[data-testid="produljenje-panel"]');
-    expect(panel).not.toBeNull();
+    expect(panel?.getAttribute("data-kind")).toBe("late_exception");
     expect(panel?.textContent).not.toContain("Zatraži produljenje");
   });
 
@@ -282,21 +288,18 @@ describe("Stranica kolegija", () => {
     const host = await page(ok({ course: full, assignments: [task(T1, "Ogledni esej", "in_progress"), task(T2, "Ogledni sažetak", "submitted"), task(T3, "Ogledni prikaz", "not_started", "2020-03-02T10:00:00.000Z")], passingRules: rules }));
     expect(course).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
     expect(host.querySelector("h1")?.textContent).toBe(bare.name);
+    await act(async () => host.querySelector<HTMLButtonElement>(`#zadatak-${T1}`)!.click());
     const text = host.textContent ?? "";
-    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Ogledna Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 3", "Rok je prošao", "Nastavi pisati", "Kako se polaže", "7. tjedan", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
-    // DIZ-KARTICE-KOLEGIJ-STUDENT: each element is a card; the sum and the pass mark follow the cards.
-    const elements = host.querySelector('ul[aria-label="Elementi provjere"]');
-    expect(Array.from(elements?.querySelectorAll(":scope > li") ?? []).map((li) => li.textContent)).toEqual([
-      "13stuPrvi kolokvijBodovi: 30Prag: 157. tjedan7. tjedan, 13. 11.",
-      "EsejBodovi: 20Prag: nema",
+    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Ogledna Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 3", "rok je prošao", "Nastavi pisati", "Kako se polaže", "7. tjedan", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
+    // One table; a column none of the elements fills (here the share) is left out.
+    const table = host.querySelector("table")!;
+    expect(table.querySelector("caption")?.textContent).toContain("Elementi provjere");
+    expect(Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent)).toEqual(["Element", "Bodovi", "Prag", "Kada"]);
+    expect(Array.from(table.querySelectorAll("tbody tr")).map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => td.lastChild?.textContent))).toEqual([
+      ["30", "15", "7. tjedan, 13. 11."], ["20", "nema", "Nije navedeno"],
     ]);
-    // The leaf is aria-hidden: screen readers hear the week and the date, the eye sees the week next to the leaf.
-    const first = elements?.querySelector(":scope > li");
-    expect(first?.querySelector(".visually-hidden")?.textContent).toBe("7. tjedan, 13. 11.");
-    expect(first?.querySelector('[aria-hidden="true"]:not(.visually-hidden) + .visually-hidden')?.previousElementSibling?.textContent).toBe("7. tjedan");
     expect(host.textContent).toContain("Ukupno 50, 50 % za prolaz");
     expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).not.toBeNull();
-    expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T2}/predaja/potvrda"]`)).not.toBeNull();
     const merlin = host.querySelector('a[href="https://merlin.example.invalid/kolegij"]');
     expect(merlin?.textContent).toBe("Merlin (otvara se u novoj kartici)");
     expect(merlin?.getAttribute("target")).toBe("_blank");
@@ -304,25 +307,39 @@ describe("Stranica kolegija", () => {
     expect(merlin?.querySelector("svg[aria-hidden='true'][data-link-arrow='external']")).not.toBeNull();
     expect(merlin?.querySelector("span.visually-hidden")?.textContent).toBe(" (otvara se u novoj kartici)");
     expect(host.querySelector('a[href="/aplikacija/student/moji-kolegiji"]')).not.toBeNull();
-    // DIZ-KARTICE-KOLEGIJI: no style attribute; the only one jsdom shows is the task card's bar, set through the CSSOM.
-    expect(Array.from(host.querySelectorAll("[style]")).map((e) => e.getAttribute("style")).filter((s) => !/^--left: [\d.]+;$/u.test(s ?? ""))).toEqual([]);
+    // The only styles are the widths of the points' bar and its pass mark, set through the CSSOM: no style attribute for the CSP.
+    expect(Array.from(host.querySelectorAll("[style]")).map((e) => e.getAttribute("style"))).toEqual(["left: 50%;", "flex-grow: 30;", "flex-grow: 20;"]);
     expect(await violations(host)).toEqual([]);
   });
 
   it("leaves out every null and says what is not there yet: no facts, no rules, no literature, no links", async () => {
     const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
     expect(host.querySelector("dl")).toBeNull();
-    expect(host.querySelector('section[aria-label="Osnovni podaci"] summary')).toBeNull();
     const text = host.textContent ?? "";
     expect(text).not.toContain("Osnovni podaci iz ISVU-a");
     expect(text).not.toContain("semestar");
     expect(text).toContain("još nisu stigli iz ISVU-a");
-    expect(text).toContain("Kako se polaže");
-    expect(text).toContain("Nositelj kolegija još nije upisao kako se kolegij polaže.");
+    expect(host.querySelector("#kolegij-polaganje")).toBeNull();
     expect(host.querySelector("table")).toBeNull();
     expect(text).not.toContain("Obvezna literatura");
     expect(text).not.toContain("Poveznice");
     expect(text).toContain("U ovom kolegiju zasad nema zadatka.");
+    expect(await violations(host)).toEqual([]);
+  });
+
+  it("says in one line what is not published yet, and never says so of a part that did not load", async () => {
+    weekly.mockResolvedValue(ok({ courseId: ID, weeks: [] }));
+    syllabus.mockResolvedValue(ok({ courseId: ID, syllabus: null }));
+    let host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    const line = () => host.querySelector('[data-testid="jos-nije-objavljeno"]')?.textContent;
+    expect(line()).toBe("Nastavnik još nije objavio tjedni plan nastave, silabus ni način polaganja.");
+    for (const id of ["kolegij-tjedni-plan", "kolegij-silabus", "kolegij-polaganje"]) expect(host.querySelector(`#${id}`)).toBeNull();
+    act(() => root?.unmount()); root = undefined; document.body.innerHTML = "";
+
+    weekly.mockResolvedValue({ ok: false, status: 503 });
+    host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    expect(line()).toBe("Nastavnik još nije objavio silabus ni način polaganja.");
+    expect(host.querySelector('[data-testid="tjedni-plan"] [role="alert"]')).not.toBeNull();
     expect(await violations(host)).toEqual([]);
   });
 
@@ -333,7 +350,7 @@ describe("Stranica kolegija", () => {
     ] }));
     const host = await page(ok({ course: full, assignments: [], passingRules: rules }));
     expect(literature).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
-    expect(host.querySelector('ul[aria-label="Elementi provjere"]')).not.toBeNull();
+    expect(host.querySelector('section[aria-labelledby="kolegij-polaganje"] table')).not.toBeNull();
     expect(host.querySelector('nav a[href="#kolegij-literatura"]')?.textContent).toBe("Obvezna literatura");
     const lit = host.querySelector('section[aria-labelledby="kolegij-literatura"]');
     expect(lit?.textContent).toContain("2 naslova");
@@ -377,5 +394,68 @@ describe("Stranica kolegija", () => {
     expect(host.textContent).toContain("Ogledni esej");
     expect(host.textContent).toContain("Obavijesti kolegija trenutačno nisu dostupne.");
     expect(host.textContent).not.toContain("još nije objavio obavijest");
+  });
+});
+
+describe("Nastavnici i konzultacije, oznake kolegija", () => {
+  const tick = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+  const section = (host: HTMLElement) => host.querySelector('section[aria-labelledby="kolegij-nastavnici"]')!;
+  const tasks = [task(T1, "Ogledni esej", "in_progress")];
+  // jsdom has no modal dialog.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+
+  it("opens the slots of the student's own work from Rezerviraj", async () => {
+    works.mockResolvedValue(ok({ works: [{ workId: T3, assignmentId: T1 }, { workId: T2, assignmentId: T2 }] }));
+    slots.mockResolvedValue(ok({ slots: [] }));
+    const host = await page(ok({ course: full, assignments: tasks, passingRules: null }));
+    await tick();
+    expect(section(host).textContent).toContain("Ogledna Nastavnica");
+    expect(section(host).querySelectorAll("li")).toHaveLength(1);
+    await act(async () => section(host).querySelector<HTMLButtonElement>('button[aria-label="Rezerviraj: Ogledni esej"]')!.click());
+    await vi.waitFor(async () => { await tick(); expect(document.body.textContent).toContain("Termini konzultacija (0)"); });
+    expect(slots).toHaveBeenCalledWith({ params: { documentId: T3 }, query: undefined, body: undefined });
+  });
+
+  it("says loading, the empty case, and offers a retry after a failure", async () => {
+    works.mockReturnValue(new Promise(() => {}));
+    let host = await page(ok({ course: bare, assignments: tasks, passingRules: null }));
+    expect(section(host).textContent).toContain("Učitavanje radova za konzultacije");
+    act(() => root?.unmount()); root = undefined; document.body.innerHTML = "";
+
+    works.mockReset();
+    works.mockResolvedValue({ ok: false, status: 503 });
+    host = await page(ok({ course: bare, assignments: tasks, passingRules: null }));
+    await tick();
+    expect(section(host).textContent).toContain("trenutačno nisu dostupni");
+    works.mockResolvedValue(ok({ works: [] }));
+    await act(async () => [...section(host).querySelectorAll("button")].find((b) => b.textContent === "Pokušaj ponovno")!.click());
+    await tick();
+    expect(section(host).textContent).toContain("još nema započetog rada");
+  });
+
+  it("keeps the student's star and colour of the course", async () => {
+    works.mockResolvedValue(ok({ works: [] }));
+    const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    const star = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Označi zvjezdicom"))!;
+    await act(async () => star.click());
+    expect(star.getAttribute("aria-pressed")).toBe("true");
+    const marks = host.querySelector<HTMLElement>('[role=group][aria-label="Moje oznake kolegija"]')!;
+    const opener = marks.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    const colors = host.querySelector(`#${CSS.escape(opener.getAttribute("aria-controls")!)}`)!;
+    expect(colors.hasAttribute("inert")).toBe(true);
+    await act(async () => opener.click());
+    expect(opener.getAttribute("aria-expanded")).toBe("true");
+    expect(colors.hasAttribute("inert")).toBe(false);
+    const dots = [...colors.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+    expect(dots.map((dot) => dot.checked)).toEqual([true, false, false, false, false, false, false]);
+    await act(async () => dots[5]!.click());
+    expect(dots[5]!.checked).toBe(true);
+    expect(opener.closest("[data-slot]")?.getAttribute("data-slot")).toBe("4");
+    await act(async () => dots[5]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(opener);
+    expect(JSON.parse(localStorage.getItem("ductura.study-marks.v1")!)).toMatchObject({ stars: [ID], colors: { [ID]: 4 } });
+    expect(await violations(host)).toEqual([]);
   });
 });

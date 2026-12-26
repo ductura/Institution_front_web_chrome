@@ -1,5 +1,5 @@
-// ED-POB-94: the caption and the source of a table, a picture and a listing change in a small window beside their place;
-// on a phone the fields open as a sheet. Every value is invented.
+// ED-POB-94: the caption and the source of a table, a picture and a listing change where they stand: a table's
+// on the sheet itself, the others in a small window beside their place (on a phone as a sheet). Every value is invented.
 import { createHash } from "node:crypto";
 import type { Locator } from "@playwright/test";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
@@ -68,34 +68,83 @@ async function expectBeside(window: Locator, mark: Locator) {
 test.describe("on a computer", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the table's title changes above the table, its source below it, and undo takes one step back", async ({ page }) => {
+  test("a table's title and source are written on the sheet, and undo takes one step back", async ({ page }) => {
     const editor = await openWork(page);
     const caption = editor.locator('[data-atom="table"] caption');
     await expect(caption).toHaveText("Tablica 1. Stare gredice");
     await caption.click();
-    const window = popover(page, "Natpis tablice");
-    await expect(window.getByLabel("Naslov tablice")).toBeFocused();
-    await expectBeside(window, caption);
+    const title = caption.getByRole("textbox", { name: "Naslov tablice" });
+    await expect(title).toBeFocused();
+    await expect(title).toHaveText("Stare gredice");
+    await expect(popover(page, "Natpis tablice")).toHaveCount(0);
     await page.keyboard.press("End");
     await page.keyboard.type(" i nove");
     await page.keyboard.press("Enter");
-    await expect(window).toHaveCount(0);
+    await expect(title).toHaveCount(0);
     await expect(caption).toHaveText("Tablica 1. Stare gredice i nove");
+    await expect(editor.locator('[data-row="0"][data-col="0"]')).toBeFocused();
     await page.keyboard.press("Control+z");
     await expect(caption).toHaveText("Tablica 1. Stare gredice");
 
     const source = editor.locator("[data-table-source]");
     await source.click();
-    await expect(window.getByLabel("Izvor")).toBeFocused();
-    await expectBeside(window, source);
-    await window.getByLabel("Izvor").fill("vlastito brojanje");
+    await expect(source.getByRole("textbox", { name: "Izvor" })).toBeFocused();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("vlastito brojanje");
     await editor.locator("p").filter({ hasText: "Kraj rada." }).click();
-    await expect(window).toHaveCount(0);
     await expect(source).toHaveText("Izvor: vlastito brojanje");
     // The caret is where the click put it, so writing goes on there.
     await page.keyboard.press("End");
     await page.keyboard.type(" Dopuna.");
     await expect(editor.locator("p").filter({ hasText: "Kraj rada. Dopuna." })).toHaveCount(1);
+  });
+
+  test("undo inside a title takes back its letters and never the work around it", async ({ page }) => {
+    const editor = await openWork(page);
+    const last = editor.locator("p").filter({ hasText: "Kraj rada." });
+    await last.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Dopuna.");
+    const caption = editor.locator('[data-atom="table"] caption');
+    await caption.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("!");
+    await page.keyboard.press("Control+z");
+    const title = caption.getByRole("textbox");
+    const work = editor.locator("p").filter({ hasText: "Kraj rada. Dopuna." });
+    await expect(title).toHaveText("Stare gredice");
+    // Cut, delete and paste, each followed by one undo more than there is to take back.
+    for (const keys of [["Control+a", "Control+x"], ["Control+a", "Delete"], ["End", "Control+v"], ["End", "Control+Backspace"]]) {
+      for (const key of keys) await page.keyboard.press(key);
+      await expect(title).not.toHaveText("Stare gredice");
+      for (let n = 0; n < 3; n += 1) await page.keyboard.press("Control+z");
+      await expect(title).toHaveText("Stare gredice");
+      await expect(work).toHaveCount(1);
+    }
+    // The same in the source.
+    await page.keyboard.press("Escape");
+    const source = editor.locator("[data-table-source]");
+    await source.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+x");
+    await page.keyboard.press("Control+v");
+    await page.keyboard.press("Control+v");
+    await expect(source.getByRole("textbox")).toHaveText("izrada autoraizrada autora");
+    for (let n = 0; n < 5; n += 1) await page.keyboard.press("Control+z");
+    await expect(source.getByRole("textbox")).toHaveText("izrada autora");
+    await expect(work).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(caption).toHaveText("Tablica 1. Stare gredice");
+  });
+
+  test("Ctrl+A in a cell takes the cell's text, so that the next letter never replaces the work", async ({ page }) => {
+    const editor = await openWork(page);
+    const cell = editor.locator('[data-row="1"][data-col="0"]');
+    await cell.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Južna");
+    await expect(cell).toHaveText("Južna");
+    await expect(editor.locator("p").filter({ hasText: "Vrt raste polako." })).toHaveCount(1);
   });
 
   test("a picture without a title gets its title and source under it; Esc changes nothing", async ({ page }) => {
@@ -153,7 +202,8 @@ test.describe("on a computer", () => {
     await page.keyboard.press("End");
     await page.keyboard.type(" Broj daje tablica 1. Vrt opisuje i tablica 1.");
     const caption = editor.locator('[data-atom="table"] caption');
-    await caption.click();
+    await editor.locator('[data-row="0"][data-col="0"]').click();
+    await page.getByRole("button", { name: "Naslov i izvor" }).click();
     const window = popover(page, "Natpis tablice");
     const places = window.locator("[data-caption-mentions] button");
     await expect(places).toHaveCount(2);
@@ -165,7 +215,8 @@ test.describe("on a computer", () => {
     // One jump, so that there is a place to go back to.
     await places.first().click();
     await expect(window).toHaveCount(0);
-    await caption.click();
+    await editor.locator('[data-row="0"][data-col="0"]').click();
+    await page.getByRole("button", { name: "Naslov i izvor" }).click();
     const title = window.getByLabel("Naslov tablice");
     await title.fill("Nove gredice");
     await page.keyboard.press("Alt+ArrowLeft");
@@ -180,14 +231,22 @@ test.describe("on a computer", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("the caption changes in a sheet, above the keyboard", async ({ page }) => {
+  test("a picture's caption changes in a sheet, above the keyboard, and a table's title on the sheet of paper", async ({ page }) => {
     const editor = await openWork(page);
-    const caption = editor.locator('[data-atom="table"] caption');
-    await caption.tap();
+    const picture = editor.locator("figure[data-image] figcaption");
+    await picture.tap();
     const sheet = page.locator("dialog[open]");
-    await sheet.getByLabel("Naslov tablice").fill("Gredice u svibnju");
+    await sheet.getByLabel("Naslov slike").fill("Gredice u svibnju");
     await sheet.getByRole("button", { name: "Spremi" }).tap();
     await expect(sheet).toHaveCount(0);
-    await expect(caption).toHaveText("Tablica 1. Gredice u svibnju");
+    await expect(picture).toHaveText("Slika 1. Gredice u svibnju");
+    const caption = editor.locator('[data-atom="table"] caption');
+    await caption.tap();
+    await expect(caption.getByRole("textbox", { name: "Naslov tablice" })).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" u lipnju");
+    await page.keyboard.press("Enter");
+    await expect(sheet).toHaveCount(0);
+    await expect(caption).toHaveText("Tablica 1. Stare gredice u lipnju");
   });
 });

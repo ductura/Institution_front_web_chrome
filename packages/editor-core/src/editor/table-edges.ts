@@ -263,8 +263,26 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
   const onMouseDown = (event: MouseEvent) => { if (event.target instanceof Element && layer.contains(event.target)) event.preventDefault(); };
   const onGripMouse = (event: MouseEvent) => { if (stretch) { event.preventDefault(); event.stopPropagation(); } };
   const onFocus = (event: FocusEvent) => show(deps.cellFrom(event.target));
+  /** Over the bars for a last line: they let a click through, so the mouse there has already left the table. */
+  function overBars(event: MouseEvent): boolean {
+    const all = body();
+    if (!all || layer.hidden) return false;
+    const outer = dom.getBoundingClientRect(), wide = 2 * BAR * (dom.offsetWidth ? outer.width / dom.offsetWidth || 1 : 1);
+    const { clientX: x, clientY: y } = event;
+    return x >= all.left && x <= all.right + wide && y >= all.top && y <= outer.bottom + wide && (x >= all.right || y >= outer.bottom - 1);
+  }
+  /** The edges stay while the mouse goes along a bar to its "+", and go once it is past. */
+  function onAway(event: PointerEvent): void {
+    if (event.target instanceof Node && dom.contains(event.target)) { page.removeEventListener("pointermove", onAway); return; }
+    if (!overBars(event)) onLeave();
+  }
+  function onPointerLeave(event: PointerEvent): void {
+    if (event.pointerType === "mouse" && !drag && !stretch && overBars(event)) page.addEventListener("pointermove", onAway);
+    else onLeave();
+  }
   function onLeave(): void {
     if (drag || stretch) return;
+    page.removeEventListener("pointermove", onAway);
     dom.removeAttribute("data-table-grip");
     const active = deps.cellFrom(page.activeElement);
     current = null;
@@ -280,7 +298,7 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
   dom.addEventListener("pointermove", onMove);
   dom.addEventListener("pointerup", onUp);
   dom.addEventListener("pointercancel", finish);
-  dom.addEventListener("pointerleave", onLeave);
+  dom.addEventListener("pointerleave", onPointerLeave);
   dom.addEventListener("mousedown", onMouseDown);
   dom.addEventListener("click", onClick);
   dom.addEventListener("focusin", onFocus);
@@ -298,6 +316,9 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
       if (current) current = { row: Math.min(current.row, row - 1), column: Math.min(current.column, column - 1) };
       place();
     },
-    destroy(): void { page.removeEventListener("keydown", onKey, true); },
+    destroy(): void {
+      page.removeEventListener("keydown", onKey, true);
+      page.removeEventListener("pointermove", onAway);
+    },
   };
 }

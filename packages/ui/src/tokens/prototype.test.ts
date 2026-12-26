@@ -99,19 +99,20 @@ describe("prototype.css: glass tokens (VIZ-STAKLO-1)", () => {
   const base = (mix: string) => /var\((--[a-z-]+)\)/.exec(mix)![1]!;
   const stops = (fill: string) => fill.match(/#[0-9a-f]{8}/g)!;
 
-  it("holds every glass token at the root, the light theme overriding the fill, rim, sheen, float and ambient", () => {
+  it("holds every glass token at the root, the light theme overriding the fill, rim, sheen and float", () => {
     const root = rule(LAYER, DARK);
     const light = rule(LAYER, LIGHT);
     for (const name of ["--glass-fill", "--glass-rim", "--glass-sheen", "--glass-blur", "--glass-scrim-blur", "--glass-float",
       "--glass-bar", "--glass-panel", "--glass-raised", "--glass-card", "--radius-glass"]) expect(token(root, name)).toBeTruthy();
-    expect(root).toMatch(/--ambient:\n\s+radial-gradient/);
+    // Look A (Daniel 26. 12. 2026.): one calm ground, so both themes lay nothing on it and no other rule brings the light fields back.
+    for (const theme of [root, light]) expect(token(theme, "--ambient")).toBe("linear-gradient(transparent, transparent)");
+    expect(LAYER.match(/--ambient:[^;]*;/g)!.filter((line) => /radial-gradient|#/.test(line))).toEqual([]);
     expect(token(root, "--radius-glass")).toBe("14px");
     expect(token(root, "--glass-blur")).toBe("blur(22px) saturate(165%)");
     expect(token(light, "--glass-fill")).toBe("linear-gradient(180deg, #ffffff66, #ffffff26)");
     expect(token(light, "--glass-rim")).toBe("#2424221c");
     expect(token(light, "--glass-sheen")).toBe("inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #2424220a");
     expect(token(light, "--glass-float")).toBe("0 40px 80px -40px #24242247");
-    expect(light).toMatch(/--ambient:\n\s+radial-gradient\(48vw 48vw at 8% -6%, #c8aa6e24/);
   });
 
   it("gives the dialog its paper glass in the light theme and an opaque ground without transparency or with more contrast", () => {

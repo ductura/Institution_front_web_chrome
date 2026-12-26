@@ -4,7 +4,7 @@
 // Invented assignment, invented server.
 import type { Locator } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { allTools, clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool, pressTool, enterTool } from "./fixtures/bar-tool";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
@@ -95,7 +95,7 @@ test("at 390 px every toolbar target is 44 px high to touch and at least 36 px w
   // A folded tool of the editing group is still there to use.
   if (!bar.some((b) => b.name === "Poništi")) await expect(palette.list.getByRole("option", { name: /^Poništi/u }).first()).toBeVisible();
   // Izvezi is folded on a phone; Svi alati opens the sample's window "Izvoz rada" (ED-PARITET-STUDENT).
-  await palette.list.getByRole("option", { name: /^Izvoz rada\b/u }).first().click();
+  await pressTool(page, palette.list.getByRole("option", { name: /^Izvoz rada\b/u }).first());
   const exporting = page.getByRole("dialog", { name: "Izvoz rada", exact: true });
   await expect(exporting).toBeVisible();
   const items = await sizes(exporting.locator("button:has(b)"));
@@ -125,10 +125,10 @@ test("phone Više opens by keyboard, restores focus on Escape, closes outside an
   await page.mouse.click(sheet.x + sheet.width / 2, sheet.y / 2);
   await expect(menu).toBeHidden();
   await more.press("Enter");
-  // The search field has focus; the first match of "Pronađi" is highlighted and Enter runs it.
+  // The search field has focus; the first match of "Pronađi" is highlighted; Enter opens its step and the next one runs it.
   await palette.search.fill("Pronađi");
   await expect(palette.list.getByRole("option", { name: /^Pronađi/u, selected: true })).toBeVisible();
-  await page.keyboard.press("Enter");
+  await enterTool(page);
   await expect(menu).toBeHidden();
   await expect(page.locator("[data-find-replace]").getByRole("searchbox")).toBeFocused();
 });
@@ -164,7 +164,7 @@ test("a row tool folded into Više still opens from there", async ({ page }) => 
   // Izvezi (28) folds before any writing tool, so at this width it is in Više.
   expect(folded).toEqual(expect.arrayContaining(["export"]));
   await more.click();
-  await allTools(page).list.getByRole("option", { name: /^Izvoz rada\b/u }).first().click();
+  await pressTool(page, allTools(page).list.getByRole("option", { name: /^Izvoz rada\b/u }).first());
   // It opens the sample's window (ED-PARITET-STUDENT), whole inside the page. The test below keeps the place of a menu
   // opened from Više (Pomoć).
   const exporting = page.getByRole("dialog", { name: "Izvoz rada", exact: true });
@@ -174,7 +174,7 @@ test("a row tool folded into Više still opens from there", async ({ page }) => 
   await expect(exporting).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
-  await allTools(page).list.getByRole("option", { name: /^Pronađi/u }).first().click();
+  await pressTool(page, allTools(page).list.getByRole("option", { name: /^Pronađi/u }).first());
   await expect(page.getByRole("searchbox", { name: "Traži…" })).toBeVisible();
 });
 
@@ -206,7 +206,7 @@ test("Pomoć folded into Više opens its own menu under Više, and its items wor
   await expect(helpTool).toHaveAttribute("data-folded", "");
   await more.click();
   // Named like on the bar, a menu of its own (no "▾" of the bar's button).
-  await allTools(page).list.getByRole("option", { name: /^Pomoć(\s*›)?$/u }).first().click();
+  await pressTool(page, allTools(page).list.getByRole("option", { name: /^Pomoć(\s*›)?$/u }).first());
   const help = page.getByRole("menu", { name: "Pomoć", exact: true });
   await expect(help).toBeVisible();
   await expect(help.getByRole("menuitem").first()).toBeFocused();
@@ -258,7 +258,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   const focus = surface.locator('button[data-tool="focus"]');
   await expect(focus).toBeVisible();
   await expect(bar.locator('button[data-tool-bar="focus"]')).toHaveCount(0);
-  await expect(surface.locator('button[data-tool="comment"]')).toHaveAttribute("data-folded", "");
+  await expect(surface.locator('button[data-tool="hole"]')).toHaveAttribute("data-folded", "");
   // Više belongs to the formatting toolbar in the DOM but sits beside Fokus on the screen.
   const extent = await surface.evaluate((element) => {
     const tools = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
@@ -276,8 +276,9 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
     };
   });
   // ED-OGL-12: the style control is the "block" button. ED-TRAKA-OGLEDNI: as in the sample's row, subscript, superscript
-  // and clear formatting (ED-OGL-17) are in Više, not on the bar.
-  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
+  // and clear formatting (ED-OGL-17) are in Više, not on the bar. Uredjivac-paneli: numbered lists, footnote, table, comment
+  // and special characters stand on it; alignment joins them in a work that stores it (v5).
+  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "bulletList", "numberedList", "quote", "cite", "footnote", "table", "comment", "char", "insert", "more", "focus"]);
   expect(extent.heightDifference).toBeLessThanOrEqual(1);
   expect(extent.overlap).toBe(false);
   const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;
@@ -331,7 +332,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   if (await page.locator("button[data-tool=commands]").isVisible()) await page.locator("button[data-tool=commands]").click();
   else await core.getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
   const search = page.getByRole("combobox", { name: "Pretraži naredbe" });
-  await expect(search).toHaveAttribute("placeholder", "Upiši naziv alata…");
+  await expect(search).toHaveAttribute("placeholder", "Što želite napraviti?");
   await search.fill("docx");
   // The Word download is listed under the sample's own name.
   await expect(page.getByRole("option", { name: /Preuzmi DOCX/u })).toBeEnabled();

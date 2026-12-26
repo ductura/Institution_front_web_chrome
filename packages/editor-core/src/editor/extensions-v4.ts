@@ -49,6 +49,8 @@ import {
   type NodeId,
 } from "../document/document";
 import { writeBetweenBlocks } from "./block-gap";
+import { markerInk } from "./marker-ink";
+import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedTables } from "./paste-tables";
 import { wordPaste } from "./word-paste";
@@ -677,6 +679,11 @@ const setValid =
     validMark({ type: name, [attribute]: value } as MarkV4) && commands.setMark(name, { [attribute]: value });
 
 export const Highlight = attributeMark("highlight", "color", "data-color", "mark").extend({
+  renderHTML({ HTMLAttributes }) {
+    const color: unknown = HTMLAttributes["data-color"];
+    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/.test(color)) return ["mark", {}, 0];
+    return ["mark", { "data-color": color, style: `background-color:${color};color:${markerInk(color)}` }, 0];
+  },
   addCommands() {
     return { setHighlight: setValid("highlight", "color"), unsetHighlight: () => ({ commands }) => commands.unsetMark(this.name) };
   },
@@ -723,7 +730,7 @@ const provenanceKey = new PluginKey<null>("provenanceGuard");
 export function createProvenanceGuard(): Plugin {
   return new Plugin({
     key: provenanceKey,
-    filterTransaction: (tr: Transaction) => !tr.steps.some((step, i) => movesProvenanceMark(step, tr.docs[i]!)),
+    filterTransaction: (tr: Transaction) => !tr.steps.some((step, i) => stepParts(step).some((part) => movesProvenanceMark(part, tr.docs[i]!))),
   });
 }
 

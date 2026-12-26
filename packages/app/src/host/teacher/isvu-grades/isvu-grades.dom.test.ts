@@ -153,7 +153,7 @@ describe("Izvoz ocjena u ISVU", () => {
   it.each([
     [{ students: [] }, 200, "Kolegij još nema studenata."],
     [{ code: "forbidden" }, 404, "Nemate ovlasti za izvoz ocjena na ovom kolegiju."],
-    [{ code: "unavailable" }, 503, "Čitanje nije uspjelo. Pokušajte ponovno."],
+    [{ code: "unavailable" }, 503, "Čitanje nije uspjelo."],
   ])("the read %# shows its own state, never a list", async (body, status, expected) => {
     stub((c) => (c.path.endsWith("/students") ? Response.json(body, { status }) : undefined));
     await mount();

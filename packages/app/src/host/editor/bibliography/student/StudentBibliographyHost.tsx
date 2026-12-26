@@ -4,7 +4,7 @@ import { Button, Dialog, FileInput, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useId, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import type { OglGlyph } from "@/components/editor/ogl-dialog/glyphs";
-import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalDocumentId, type useLocalEditor } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { OglEmpty, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { openSourceEdit, requestNewSource } from "../../sources-mention/new-source-request";
@@ -15,7 +15,8 @@ import {
 } from "./bibliography-model";
 import styles from "./StudentBibliography.module.css";
 import { footnoteList } from "./footnote-list";
-import { planImport } from "./import-refs";
+import { PastedList } from "./PastedList";
+import { localReferences, planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, entryOfSource, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
 import { RecommendedSources } from "../../proof-requests/ProofRequests";
 import { RequiredLiterature } from "../../sources-mention/RequiredLiterature";
@@ -26,6 +27,9 @@ import { existenceHr } from "../existence/messages.hr";
 import { LiteratureIo } from "../import/LiteratureIo";
 import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
+import { HeldRecords } from "./HeldRecords";
+import { MergeDouble } from "./MergeDouble";
+import { addHeld, readHeld, writeHeld, type HeldRecord } from "./source-held";
 import { consulted, readKeep, toggleKeep, writeKeep, type SourceKeep } from "./source-keep";
 import { planChapters, planGaps, plannedChapters, readPlan, togglePlan, writePlan, type PlanChapter, type SourcePlan } from "./source-plan";
 
@@ -153,6 +157,24 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
   const flipKeep = (id: string) => { const result = toggleKeep(keep, id); setKeep(result); writeKeep(documentId, result); };
   const consultedList = useMemo(() => consulted(stats, keep), [stats, keep]);
 
+  const [held, setHeld] = useState<readonly HeldRecord[]>(() => readHeld(documentId));
+  useEffect(() => setHeld(readHeld(documentId)), [documentId]);
+  const [hadHeld] = useState(held.length > 0);
+  const status = useRef<HTMLParagraphElement>(null);
+  // ED-POB-28: what this device knows about the joined source goes to the one that stays. The old entry is left, so
+  // that undo, which brings the source back, finds it.
+  const merged = (keepId: string, dropId: string) => {
+    if (states[keepId] === undefined && states[dropId] !== undefined) setState(keepId, states[dropId]);
+    if (keep[dropId] && !keep[keepId]) flipKeep(keepId);
+    if (plan[dropId]) {
+      const result = { ...plan, [keepId]: [...new Set([...(plan[keepId] ?? []), ...plan[dropId]])] };
+      setPlan(result);
+      writePlan(documentId, result);
+    }
+    setMessage(t.mergeDone);
+    status.current?.focus();
+  };
+
   const counts = stateCounts(sources.map((s) => s.id), states);
   const shown = stats.filter((s) => filter === "all" || (filter === "get" ? states[s.id] === "get"
     : states[s.id] !== undefined && states[s.id] !== "read"));
@@ -188,8 +210,14 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
   const fileIo = assignmentId === undefined ? null
     : <Fold icon="FileText" title={literatureIoHr.heading}><LiteratureIo assignmentId={assignmentId} editable={editable} /></Fold>;
 
+  // Stays after the last record is settled, so its message is read.
+  const heldList = (hadHeld || held.length > 0) && <Fold icon="TriangleAlert" title={t.heldTitle(held.length)}>
+    <HeldRecords documentId={documentId} editor={editor} sources={sources} editable={editable} held={held} onChange={setHeld} />
+  </Fold>;
+
   if (sources.length === 0) return <div className={styles.content}>
     <OglEmpty><p role="status">{t.empty}</p></OglEmpty>
+    {heldList}
     {fileIo}
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
   </div>;
@@ -265,13 +293,16 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
       </ul>
     </Fold>}
 
+    {heldList}
+
     {(incomplete.length > 0 || doubles.length > 0) && <Fold icon="TriangleAlert" title={t.incomplete(incomplete.length + doubles.length)}>
       <ul className={styles.list}>
         {incomplete.map(({ s, missing }) => <li key={`m${s.id}`} className={styles.item}>
           <strong>{s.label}</strong><small>{t.missing(missing.join(", "))}</small>
           {editable && <button type="button" className={o.quiet} aria-label={`${t.complete}: ${s.label}`} onClick={() => openSourceEdit(s.id)}><OglIcon name="PenLine" />{t.complete}</button>}</li>)}
         {doubles.map(({ source, of }) => <li key={`d${source.id}`} className={styles.item}>
-          <strong>{t.duplicate}</strong><small>{source.label}. {t.duplicateOf(of.label)}</small></li>)}
+          <strong>{t.duplicate}</strong>
+          <MergeDouble documentId={documentId} assignmentId={assignmentId} editor={editor} first={of} second={source} editable={editable} onMerged={merged} /></li>)}
       </ul>
     </Fold>}
 
@@ -280,7 +311,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     {fileIo}
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
-    <p role="status">{message}</p>
+    <p ref={status} tabIndex={-1} role="status">{message}</p>
   </div>;
 }
 
@@ -381,23 +412,56 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   const [result, setResult] = useState("");
   const ids = useId();
   const [scan, setScan] = useState<ScanResult | "busy" | null>(null);
+  const reading = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const [listMode, setListMode] = useState(false);
+  const [fileRows, setFileRows] = useState<ReturnType<typeof localReferences> | null>(null);
+  const clearFile = () => {
+    reading.current++;
+    if (input.current) input.current.value = "";
+    setFileRows(null);
+    setText("");
+    setResult("");
+  };
   const supported = !editor.isDestroyed && Array.isArray(editor.state.doc.attrs.sources);
+
+  const documentId = useLocalDocumentId();
+  const [held, setHeld] = useState<readonly HeldRecord[]>(() => readHeld(documentId));
 
   const run = () => {
     if (editor.isDestroyed || !editor.isEditable || !supported) return;
-    const plan = planImport(text, sources.map((s) => s.raw), () => crypto.randomUUID(), new Date().toISOString().slice(0, 10));
+    const plan = planImport(text, editor.state.doc.attrs.sources as Record<string, unknown>[], () => crypto.randomUUID(), new Date().toISOString().slice(0, 10));
     if (plan.kind === "none") return setResult(t.importNone);
     if (plan.added.length > 0) {
       const all = [...(editor.state.doc.attrs.sources as unknown[]), ...plan.added];
       editor.view.dispatch(editor.state.tr.setDocAttribute("sources", all));
     }
-    setResult(t.imported(plan.added.length, plan.skippedDuplicates) + (plan.incomplete ? t.importedIncomplete(plan.incomplete) : ""));
-    if (plan.added.length > 0) setText("");
+    const waiting = addHeld(held, plan.held);
+    const stored = plan.held.length === 0 || writeHeld(documentId, waiting);
+    setHeld(waiting);
+    if (plan.added.length > 0) clearFile();
+    setResult(t.imported(plan.added.length, plan.skippedDuplicates - plan.held.filter((h) => h.of).length)
+      + (plan.held.length ? t.importedIncomplete(plan.held.length) : "") + (stored ? "" : t.heldNotStored));
   };
   const readFile = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file) return clearFile();
+    const mine = ++reading.current;
+    setText("");
+    setFileRows(null);
+    setResult("");
     if (file.size > MAX_FILE) return setResult(t.importTooLarge);
-    try { setText(await file.text()); setResult(""); } catch { setResult(t.importFileFailed); }
+    try {
+      const raw = await file.text();
+      if (mine !== reading.current) return;
+      // BibTeX and RIS stay editable in the original text box.
+      if (!["<", "{", "["].includes(raw.trimStart().charAt(0))) return setText(raw);
+      const records = localReferences(raw);
+      if (!records.length) return setResult(t.importNone);
+      setFileRows(records);
+      setText(raw);
+    } catch {
+      if (mine === reading.current) setResult(t.importFileFailed);
+    }
   };
   const scanFile = async (file: File | undefined) => {
     if (!file) return;
@@ -409,12 +473,35 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
 
   return <>
     {!supported ? <p>{t.importUnavailable}</p> : !editable ? <p>{t.importReadOnly}</p> : <div className={styles.content}>
-      <p>{t.importIntro}</p>
-      <TextArea label={t.importText} value={text} rows={6} onChange={(e) => { setText(e.currentTarget.value); setResult(""); }} />
+      {!fileRows && <Button tone="quiet" onClick={() => {
+        reading.current++;
+        if (input.current) input.current.value = "";
+        setListMode(!listMode);
+        setResult("");
+      }}>{listMode ? t.backToFile : t.plainList}</Button>}
+      <p>{listMode ? t.listHelp : t.importIntro}</p>
+      {!fileRows && <TextArea label={t.importText} value={text} rows={4} onChange={(e) => {
+        reading.current++;
+        if (input.current) input.current.value = "";
+        setText(e.currentTarget.value);
+        setResult("");
+      }} />}
+      {listMode ? <PastedList editor={editor} text={text} limit={MAX_FILE} /> : <>
       <div className={styles.file}><label htmlFor={`${ids}-list`}>{t.importFile}</label>
-        <FileInput id={`${ids}-list`} accept=".bib,.ris,.txt" onChange={(e) => void readFile(e.currentTarget.files?.[0])} /></div>
+        <FileInput ref={input} id={`${ids}-list`} accept=".bib,.ris,.txt,.xml,.json" onChange={(e) => void readFile(e.currentTarget.files?.[0])} /></div>
+      {fileRows && <div className={styles.fileSummary}>
+        <strong role="status">{t.importCount(fileRows.length)}</strong>
+        <ol>{fileRows.slice(0, 5).map((record, i) => <li key={i}>
+          <span>{record.title || literatureIoHr.noTitle}</span>
+          <small>{record.authors.map((a) => a.kind === "person" ? [a.given, a.family].filter(Boolean).join(" ") : a.name).join("; ") || literatureIoHr.noAuthor}, {record.year ?? literatureIoHr.noYear}</small>
+        </li>)}</ol>
+        {fileRows.length > 5 && <small>{t.importMore(fileRows.length - 5)}</small>}
+        <Button tone="ghost" onClick={clearFile}>{t.importClear}</Button>
+      </div>}
       <Button disabled={text.trim() === ""} onClick={run}>{t.importRun}</Button>
+      </>}
       <p role="status">{result}</p>
+      <HeldRecords documentId={documentId} editor={editor} sources={sources} editable={editable} held={held} onChange={setHeld} />
       <div className={styles.file}><label htmlFor={`${ids}-scan`}>{t.scan}</label>
         <FileInput id={`${ids}-scan`} accept="image/*" capture="environment" onChange={(e) => void scanFile(e.currentTarget.files?.[0])} /></div>
       <p role="status">{scan === "busy" ? t.scanBusy : scan === null ? "" : scan.kind === "isbn" ? (scan.filled ? t.scanFilled(scan.isbn) : t.scanFound(scan.isbn))

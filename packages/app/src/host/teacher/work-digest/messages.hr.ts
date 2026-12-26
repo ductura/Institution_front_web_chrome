@@ -13,6 +13,23 @@ export const workDigestMessages = {
   copy: "Stavi sažetak u međuspremnik",
   copied: "Sažetak je u međuspremniku.",
   copyFailed: "Stavljanje u međuspremnik nije uspjelo.",
+  /** Under a figure: what it is, in a few words; the whole explanation stands in the list. */
+  glance: {
+    words: "riječi",
+    wanted: (min: string | null, max: string | null): string =>
+      min !== null && max !== null ? `riječi, traži se ${min} do ${max}` : min !== null ? `riječi, traži se najmanje ${min}` : max !== null ? `riječi, traži se najviše ${max}` : "riječi",
+    time: (sessions: string): string => `pisanja, ${sessions}`,
+    sources: "izvora s popisa navedeno",
+    sourcesOf: (cited: number, listed: number): string => `${cited} od ${listed}`,
+    lekta: "oblik rada, Lekta",
+    look: (n: number): string => `${n} za pogledati`,
+    fine: "Bez odstupanja",
+    record: "zapis pisanja",
+    whole: "Cjelovit",
+    gaps: (n: number): string => countHr(n, "praznina", "praznine", "praznina"),
+    missing: "Nije dostupno",
+  },
+  meaning: "Što brojke znače",
   title: { words: "Riječi", time: "Vrijeme", sources: "Izvori", lekta: "Lekta", record: "Zapis i potvrda" },
   words: {
     value: (n: number, shown: string): string => `${shown} ${pluralHr(n, "riječ", "riječi", "riječi")}`,

@@ -3,7 +3,9 @@ import { isTab, reviewPath, TAB_PARAM, type TabId } from "../work-review/tabs";
 // A replay may open from several surfaces. Rebuild the return path from the
 // current authorised work and fixed routes, never from a supplied URL.
 export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "history" | "mentor" | "submission" | "receipt" | "submitted";
+export type SentenceTarget = { kind: "sentence"; id: string; from: number; to: number; revision: number };
 export type ReplayTarget =
+  | SentenceTarget
   | { kind: "session"; at: string }
   | { kind: "place"; at: string }
   | { kind: "step"; index: number }
@@ -17,12 +19,21 @@ function single(params: URLSearchParams, key: string): string | null {
   return values.length === 1 ? values[0] ?? null : null;
 }
 
+const isMinute = (value: string): boolean => /^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(value)
+  && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+
 function readTarget(params: URLSearchParams): ReplayTarget | null {
-  const keys = ["sesija", "mjesto", "promjena", "odlomak", "verzija"].filter((key) => params.has(key));
+  const keys = ["sesija", "mjesto", "promjena", "odlomak", "verzija", "recenica"].filter((key) => params.has(key));
   const key = keys[0];
   if (!key || keys.length !== 1) return null;
   const value = single(params, key);
   if (!value) return null;
+  if (key === "recenica") {
+    const match = /^([a-zA-Z0-9_:.-]{1,160})\/(0|[1-9]\d{0,8})\/([1-9]\d{0,8})$/.exec(value);
+    const pin = single(params, "predano");
+    if (!match || !pin || !/^[1-9]\d{0,14}$/.test(pin) || Number(match[2]) >= Number(match[3])) return null;
+    return { kind: "sentence", id: match[1]!, from: Number(match[2]), to: Number(match[3]), revision: Number(pin) };
+  }
   if (key === "verzija") {
     const revision = Number(value);
     return single(params, "iz") === "history" && /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(revision)
@@ -30,12 +41,16 @@ function readTarget(params: URLSearchParams): ReplayTarget | null {
   }
   if (key === "odlomak") return /^[a-zA-Z0-9_:.-]{1,160}$/.test(value) ? { kind: "paragraph", id: value } : null;
   if (key === "promjena") return /^(0|[1-9]\d{0,8})$/.test(value) ? { kind: "step", index: Number(value) } : null;
-  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(value) || !Number.isFinite(Date.parse(value))
-    || new Date(value).toISOString() !== value) return null;
+  if (!isMinute(value)) return null;
   return { kind: key === "sesija" ? "session" : "place", at: value };
 }
 
 export function replayLink(replayHref: string, from: ReplayOrigin, target?: ReplayTarget, reviewTab?: TabId): string {
+  if (target?.kind === "sentence") {
+    const link = sentenceLink(replayHref, target.id, target.from, target.to, target.revision);
+    if (!link) throw new Error("Invalid submitted sentence");
+    return link;
+  }
   const params = new URLSearchParams();
   if (from !== "work") params.set("iz", from);
   if (from === "review" && reviewTab) params.set(TAB_PARAM, reviewTab);
@@ -47,6 +62,12 @@ export function replayLink(replayHref: string, from: ReplayOrigin, target?: Repl
   if (target && !readTarget(params)) return replayLink(replayHref, from, undefined, reviewTab);
   const query = params.toString();
   return query ? `${replayHref}?${query}` : replayHref;
+}
+
+/** One session of the process summary. The replay's own sessions are openings of the work, so the link names the first change
+ * of the session, and the minute the session began travels with it only to choose it again on return. */
+export function sessionLink(replayHref: string, from: ReplayOrigin, at: string, firstChange: number): string {
+  return replayLink(replayHref, from, { kind: "step", index: firstChange }) + "&odsesije=" + encodeURIComponent(at);
 }
 
 /** WorkHistoryHost receives a local path, optionally carrying the history return
@@ -73,6 +94,18 @@ export function commentReturn(search: string): { paragraph: string; thread: stri
     && target?.kind === "paragraph" && thread && opaqueId.test(thread) ? { paragraph: target.id, thread } : null;
 }
 
+/** Never carry a quote or a name, and never fall back to an unpinned link. */
+export function sentenceLink(path: string, id: string, from: number, to: number, revision: number): string | null {
+  if (!opaqueId.test(id) || !/^\/(?!\/)[^?#\\]+$/.test(path)) return null;
+  const href = pinReplay(path + "?recenica=" + encodeURIComponent([id, from, to].join("/")), revision);
+  return sentenceReturn(href.slice(path.length)) ? href : null;
+}
+
+export function sentenceReturn(search: string): SentenceTarget | null {
+  const target = readTarget(new URLSearchParams(search));
+  return target?.kind === "sentence" ? target : null;
+}
+
 /** A revision can only narrow a read. The receipt reader verifies it again. */
 export function pinReplay(href: string, revision?: number): string {
   if (revision === undefined) return href;
@@ -87,8 +120,16 @@ export function comparisonFrom(search: string): number | null {
 export function replayEntry(search: string, workHref: string, role: "student" | "teacher"): ReplayEntry {
   const params = new URLSearchParams(search);
   const target = readTarget(params);
+  if (target?.kind === "sentence") {
+    // The teacher's default work page is the mentor view, which cannot show a sentence selection.
+    const back = sentenceLink(workHref, target.id, target.from, target.to, target.revision);
+    const backHref = back && role === "teacher" ? back + "&prikaz=predano" : back ?? workHref;
+    return { from: "work", target, backHref };
+  }
   const from = single(params, "iz");
-  const session = target?.kind === "session" ? `?sesija=${encodeURIComponent(target.at)}#odabrana-sesija` : "";
+  const left = single(params, "odsesije");
+  const chosen = target?.kind === "session" ? target.at : target?.kind === "step" && left !== null && isMinute(left) ? left : null;
+  const session = chosen === null ? "" : `?sesija=${encodeURIComponent(chosen)}#odabrana-sesija`;
   if (role === "teacher") {
     const strip = (path: string) => target?.kind === "session"
       ? path + (path.includes("?") ? "&" : "?") + "sesija=" + encodeURIComponent(target.at) + "#traka-sesije" : path;

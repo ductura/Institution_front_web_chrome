@@ -43,7 +43,7 @@ import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
 import { cellOfEvent, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
-import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding } from "./capture";
+import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding, type CapturedChange } from "./capture";
 import { isForeign } from "./foreign-change";
 
 /*
@@ -54,7 +54,15 @@ import { isForeign } from "./foreign-change";
  */
 const citationForms = new WeakSet<Transaction>();
 const findReplaces = new WeakSet<Transaction>();
+const ordinaryImports = new WeakSet<Transaction>();
 const studioImports = new WeakMap<Transaction, StudioImportBinding>();
+
+/** R-48: an ordinary import needs its own event. This marks only the boundary,
+ * never the source or a receipt. A Studio import uses its own binding below. */
+export function asOrdinaryImport<T extends Transaction>(tr: T): T {
+  ordinaryImports.add(tr);
+  return tr;
+}
 
 // The user-confirmed transaction carries the receipt into the canonical v4
 // event. Do not copy any package bytes, block history or mutable references.
@@ -692,16 +700,25 @@ export function recordWithSource(
   return source;
 }
 
-function recordOwn(recorder: EvidenceRecorder, transactions: readonly Transaction[], observation: SourceObservation, at: number): EvidenceSource {
+/** Where a change of this writer came from; `alone`: it is never one event with typing before or after it. */
+export type ChangeOrigin = Pick<CapturedChange, "source" | "at" | "paste" | "aiTransfer" | "studioImport"> & { readonly alone: boolean };
+
+/** Decided from the change itself and what was seen when it was made: one rule for the record of one writer and of several. */
+export function changeOrigin(transactions: readonly Transaction[], observation: SourceObservation, at: number): ChangeOrigin {
   const source = sourceOfChange(transactions, observation);
   // The form's text and a find and replace are never one event with typing before or after them.
   const aiTransfer = aiTransferOf(transactions);
   const studioImport = studioImportOf(transactions);
-  const standalone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions) || studioImport !== undefined || aiTransfer !== undefined;
-  if (standalone) recorder.close();
-  const change = changeOf(transactions, source, at);
+  const alone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions)
+    || studioImport !== undefined || aiTransfer !== undefined || transactions.some(tr => ordinaryImports.has(tr));
   const paste = source === "paste" ? observation.pasted : undefined;
-  recorder.record(studioImport ? { ...change, studioImport } : aiTransfer ? { ...change, aiTransfer } : paste ? { ...change, paste } : change);
-  if (standalone) recorder.close();
-  return source;
+  return { source, at, alone, ...(studioImport ? { studioImport } : aiTransfer ? { aiTransfer } : paste ? { paste } : {}) };
+}
+
+function recordOwn(recorder: EvidenceRecorder, transactions: readonly Transaction[], observation: SourceObservation, at: number): EvidenceSource {
+  const { alone, ...origin } = changeOrigin(transactions, observation, at);
+  if (alone) recorder.close();
+  recorder.record({ ...changeOf(transactions, origin.source, at), ...origin });
+  if (alone) recorder.close();
+  return origin.source;
 }

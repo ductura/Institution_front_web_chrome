@@ -1,9 +1,9 @@
 "use client";
 
-import { Card, Checkbox, Select, ShortcutList } from "@ductura/ui";
+import { Checkbox, Select, ShortcutList } from "@ductura/ui";
 
-import fields from "../../shared/form/form-fields.module.css";
 import { useLocale } from "../../../i18n";
+import { Pane, Rows } from "../pane/Pane";
 import type { PersonalStore } from "../personal/store";
 import { shellShortcutsHr } from "../../shell/shortcuts/messages.hr";
 import { isShortcutPreset, SHORTCUT_PRESETS, shellShortcutGroups } from "../../shell/shortcuts/shell-shortcuts";
@@ -27,9 +27,8 @@ export function ShortcutsSettings({ store }: { store?: PersonalStore }) {
   const singleKeyOffered = settings.enabled && settings.preset === "standardni";
 
   return (
-    <Card level={2} title={s.heading}>
-      <p>{s.hint}</p>
-      <div className={fields.fields}>
+    <Pane title={s.heading} hint={s.hint}>
+      <Rows>
         <Checkbox
           label={s.enabled}
           checked={settings.enabled}
@@ -57,8 +56,8 @@ export function ShortcutsSettings({ store }: { store?: PersonalStore }) {
           error={error}
           onChange={(event) => void view.setSingleKey(event.target.checked)}
         />
-      </div>
+      </Rows>
       <ShortcutList groups={shortcutGroupsForPlatform(platform, (mac) => shellShortcutGroups(settings, mac)).map((group) => ({ ...group, title: s.now }))} emptyText={shellShortcutsHr.allOff} />
-    </Card>
+    </Pane>
   );
 }

@@ -15,6 +15,7 @@ import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../..
 
 import { PageBand } from "../paged/PageBand";
 import { labelOf, PAGED_KEY, type Drawn } from "../paged/paged-plugin";
+import { captionText } from "./caption-text";
 import { bibliographyLinkLabel, tocHr as t } from "./messages.hr";
 import { readSheetToc, sheetTocKey, subscribeSheetToc } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
@@ -55,17 +56,18 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
   return tables.length === 0 && figures.length === 0 && listings.length === 0 ? NO_PRIKAZI : { tables, figures, listings };
 }
 
-/** Show a manually typed "Slika 12." prefix only once, without rewriting the student's title. */
-function captionText(label: string, item: SheetTocPrikaz): string {
-  const title = label === t.sheetFigure ? item.title.replace(/^slika\s+\d+[.:](?:\s+|$)/iu, "")
-    : label === t.sheetTable ? item.title.replace(/^tablica\s+\d+[.:](?:\s+|$)/iu, "") : item.title;
-  return `${label} ${item.n}. ${title || t.sheetPrikazUntitled}`;
-}
-
 /** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
 function showCaptions(editor: TocEditor, items: SheetTocPrikazi) {
   function show(caption: HTMLElement, label: string, item: SheetTocPrikaz) {
-    const text = captionText(label, item);
+    // Its words are being written (caption/caption-inline.ts): only the number before them follows the work.
+    const written = caption.querySelector("[data-caption-edit]");
+    if (written) {
+      const number = `${label} ${item.n}. `;
+      if (written.previousSibling && written.previousSibling.textContent !== number) written.previousSibling.textContent = number;
+      return;
+    }
+    // The sheet writes the pale "Naslov tablice" after the number itself (table-view.ts); it is no text of the caption.
+    const text = !item.title && caption.hasAttribute("data-empty-caption") ? `${label} ${item.n}.` : captionText(label, item);
     if (caption.textContent !== text) caption.textContent = text;
     if (caption.hidden) caption.hidden = false;
     if (caption.style.overflowWrap !== "anywhere") caption.style.overflowWrap = "anywhere";

@@ -1,17 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PageState } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { LoadAlert } from "../../states/States";
 import type { NumbersView, WorkNumbers } from "./model";
 import { readMyNumbers } from "./read";
 import { myNumbersText as t } from "./messages.hr";
 import css from "../works-blocks.module.css";
 
-export type MyNumbersRead = { readonly view: NumbersView | null; readonly retry: () => void };
+export type MyNumbersRead = { readonly view: NumbersView | null; /** The read runs again after "Pokušaj ponovno". */ readonly again: boolean; readonly retry: () => void };
 
 /**
  * "Moj rad u brojkama" (F4-PM2-R20; M7.13, A-10), read once for "Moji radovi". `here` is the path of the page: after sign-in the
@@ -30,10 +30,10 @@ export function useMyNumbers(here: string): MyNumbersRead {
   useEffect(() => {
     if (view?.kind === "signedOut") goToSignIn(appHref(base, here));
   }, [view, base, here]);
-  return { view, retry: useCallback(() => setAttempt((x) => x + 1), []) };
+  return { view, again: view === null && attempt > 0, retry: useCallback(() => setAttempt((x) => x + 1), []) };
 }
 
-/** The figures of one work, inside its card (DIZ-POPIS-RADOVI): the card already says the deadline and the stages. */
+/** The figures of one work: a large number and its unit under it. */
 export function NumbersStrip({ n }: { n: WorkNumbers }) {
   return (
     <dl className={css.figures} aria-label={t.title}>
@@ -50,14 +50,14 @@ export function NumbersStrip({ n }: { n: WorkNumbers }) {
   );
 }
 
-/** A read of the figures that did not answer, said once above the cards. Who sees them is part of the page's lede (DIZ-POPIS-RADOVI). */
+/** What stands in place of the figures while they are read or when the read did not answer. Who sees them is part of the page's lede (DIZ-POPIS-RADOVI). */
 export function NumbersStatus({ read }: { read: MyNumbersRead }) {
-  const { view } = read;
+  const { view, again } = read;
   return (
     <>
-      {view === null ? <p role="status" className={css.notice}>{t.loading}</p> : null}
+      {view === null && !again ? <p role="status" className="visually-hidden">{t.loading}</p> : null}
       {view?.kind === "signedOut" ? <p role="alert" className={css.notice}>{t.signedOut}</p> : null}
-      {view?.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={read.retry} /> : null}
+      {view?.kind === "unavailable" || again ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: read.retry, busy: again ? t.loading : undefined }} /> : null}
     </>
   );
 }

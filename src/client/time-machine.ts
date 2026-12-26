@@ -25,23 +25,43 @@ export type VersionResult = { kind: "ready"; revision: number; document: string 
 export type CompareResult = { kind: "ready"; blocks: TimeMachineBlock[] } | { kind: "signedOut" | "notFound" | "unavailable" };
 
 export async function readTimeMachineVersions(documentId: string, api = createApi()): Promise<VersionsResult> {
+  return readPage(documentId, api);
+}
+
+/** A revision stays on one page. Only a submission followed by its checkpoint may share a number. */
+function orderedPage(versions: readonly TimeMachineVersion[], beforeRevision?: number): boolean {
+  return versions.every(({ kind, revision }, index) => {
+    if (!Number.isSafeInteger(revision) || revision < 1 || (beforeRevision !== undefined && revision >= beforeRevision)) return false;
+    const previous = versions[index - 1];
+    if (!previous || revision < previous.revision) return true;
+    return revision === previous.revision && previous.kind === "submission" && kind === "checkpoint";
+  });
+}
+
+async function readPage(documentId: string, api: ReturnType<typeof createApi>, beforeRevision?: number): Promise<VersionsResult> {
   try {
-    const result = await askWorkVersions(documentId, api);
+    const result = await askWorkVersions(documentId, api, beforeRevision);
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
-    if (result.body.versions.some((v) => "restoredFromRevision" in v &&
+    const { versions, nextBeforeRevision } = result.body;
+    if (nextBeforeRevision !== null && (!Number.isSafeInteger(nextBeforeRevision) || nextBeforeRevision < 2 ||
+        nextBeforeRevision !== versions.at(-1)?.revision)) return { kind: "unavailable" };
+    if ((beforeRevision !== undefined || nextBeforeRevision !== null) && !orderedPage(versions, beforeRevision)) {
+      return { kind: "unavailable" };
+    }
+    if (versions.some((v) => "restoredFromRevision" in v &&
         (typeof v.restoredFromRevision !== "number" || !Number.isSafeInteger(v.restoredFromRevision) ||
           v.restoredFromRevision < 1 || v.restoredFromRevision >= v.revision))) return { kind: "unavailable" };
     return {
       kind: "ready",
-      versions: result.body.versions.map((v) => {
+      versions: versions.map((v) => {
         const { kind, revision, savedMinute } = v;
         const name = "name" in v ? (v as { name?: unknown }).name : undefined;
         const restoredFromRevision = "restoredFromRevision" in v ? v.restoredFromRevision as number : undefined;
         return { kind, revision, savedMinute, ...(typeof name === "string" && name.length > 0 && name.length <= 80 ? { name } : {}),
           ...(restoredFromRevision === undefined ? {} : { restoredFromRevision }) };
       }),
-      // One page only: older versions exist when the server names where the next page starts.
-      ...(result.body.nextBeforeRevision !== null ? { more: true as const } : {}),
+      // When more is true, the last revision is the exclusive cursor for the next page.
+      ...(nextBeforeRevision !== null ? { more: true as const } : {}),
     };
   } catch {
     return { kind: "unavailable" };
@@ -50,11 +70,19 @@ export async function readTimeMachineVersions(documentId: string, api = createAp
 
 /** The student's own versions: a time is never withheld from the author, so a missing one is not a readable answer. */
 export async function readOwnVersions(documentId: string, api = createApi()) {
-  const read = await readTimeMachineVersions(documentId, api);
+  return ownVersions(await readTimeMachineVersions(documentId, api));
+}
+
+export async function readOlderOwnVersions(documentId: string, beforeRevision: number, api = createApi()) {
+  if (!Number.isSafeInteger(beforeRevision) || beforeRevision < 2) return { kind: "unavailable" as const };
+  return ownVersions(await readPage(documentId, api, beforeRevision));
+}
+
+function ownVersions(read: VersionsResult) {
   if (read.kind !== "ready") return read;
   const versions: (TimeMachineVersion & { savedMinute: string })[] = [];
   for (const version of read.versions) {
-    if (version.savedMinute === null) return { kind: "unavailable" as const };
+    if (typeof version.savedMinute !== "string") return { kind: "unavailable" as const };
     versions.push({ ...version, savedMinute: version.savedMinute });
   }
   return { ...read, versions };
@@ -94,6 +122,7 @@ export async function readTimeMachineComparison(documentId: string, from: number
     if (!result.ok) {
       return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "notFound" : "unavailable" };
     }
+    if (result.body.from !== from || result.body.to !== to) return { kind: "unavailable" };
     return {
       kind: "ready",
       blocks: result.body.blocks.map((block) => ({

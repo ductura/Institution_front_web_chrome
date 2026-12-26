@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V18-KODIRANJE-IZVOZ: the page mounted in jsdom with a test double for the client. Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,7 +91,7 @@ describe("QualExportPage in the browser", () => {
     expect(host.querySelector("button")).toBeNull();
     const broken = apiOf({ "student.qual-export.get": () => fail(503, "unavailable"), "student.qual-materials.get": () => MATERIALS });
     await render(broken.call);
-    expect(host.querySelector("[role=alert]")?.textContent).toBe(t.unavailable);
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.empty.title);
     expect(button(t.retry)).toBeDefined();
   });

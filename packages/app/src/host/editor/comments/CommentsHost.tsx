@@ -13,6 +13,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { StudentPortfolio } from "../../student/portfolio/PortfolioReflections";
 import { StudentAudio } from "../../studio-audio/StudentAudio";
 import { evidencePosition } from "../../defence";
+import { deviceOwner } from "@/client/device-forget";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, type TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
@@ -38,6 +39,9 @@ import { readMyChanges } from "./my-changes";
 import { feedKey, type StudentFeed, type PanelSnapshot } from "./student-feed";
 import { commentsPort } from "./port";
 import { acceptProposal, rejectProposal, readProposals, type AcceptedProposal, type ProposalsRead } from "./suggestions-port";
+import { SameElsewhere } from "./SameElsewhere";
+import { expressionOf } from "./same-elsewhere";
+import { ConsultQuestions } from "../right/ConsultQuestions";
 import { expectedAcceptance, matchesAcceptance } from "./suggestion-acceptance";
 import { browserSeenStorage, readSeen, writeSeen } from "./seen-store";
 
@@ -276,14 +280,16 @@ export function CommentsHost(props: {
   /** Given only by tests; the application uses TEACHER_SUGGESTION_AUTO_APPLY. */
   autoApplies?: boolean;
   feed?: StudentFeed; replayHref?: string; editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
+  /** The key of the student's notes on this device (the assignment, as in the left panel); without it the document's id. */
+  notesId?: string;
 }) {
   return <SessionComments key={feedKey(props.documentId, props.session)} {...props} />;
 }
 
-function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, replayHref, editor, documentId, session, submitted, signedOut = false }: {
+function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, replayHref, editor, documentId, session, submitted, signedOut = false, notesId }: {
   autoApplies?: boolean;
   feed?: StudentFeed; replayHref?: string;
-  editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
+  editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean; notesId?: string;
 }) {
   const isolated = useLocalIsolatedEditIfAny();
   const [ended, setEnded] = useState(false);
@@ -390,17 +396,18 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
   const chapter = useChapterScope(editor);
 
   // ED-42 („Novo”): the last visit is kept in this browser only. It is read once when the card opens,
-  // so what was new stays marked while the card is open, and recorded when the card closes or the
-  // page is left. Without a record (first visit, storage off) nothing is claimed new.
+  // so what was new stays marked while the card is open, and recorded each time the card has read its
+  // list, never at the end of the page. Without a record (first visit, storage off) nothing is claimed new.
   const [seen] = useState(() => readSeen(browserSeenStorage(), documentId));
-  const onSeen = useCallback(() => { writeSeen(browserSeenStorage(), documentId, Date.now()); }, [documentId]);
-  useEffect(() => {
-    window.addEventListener("pagehide", onSeen);
-    return () => window.removeEventListener("pagehide", onSeen);
-  }, [onSeen]);
+  const [owner] = useState(() => deviceOwner());
+  const onSeen = useCallback(() => {
+    if (deviceOwner() === owner) writeSeen(browserSeenStorage(), documentId, Date.now());
+  }, [documentId, owner]);
 
   // ED-D-PRIJEDLOG: a suggestion carried on a comment is decided on its card, through the same steps as a proposal.
   const [linked, setLinked] = useState<ReadonlySet<string>>(() => new Set());
+  // Uredjivac-paneli: the expression an accepted suggestion replaced, while it still stands somewhere else.
+  const [same, setSame] = useState<string | null>(null);
   const onLinked = useCallback((ids: ReadonlySet<string>) => {
     setLinked((was) => (was.size === ids.size && [...ids].every((id) => was.has(id)) ? was : ids));
   }, []);
@@ -408,12 +415,14 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
     if (!c.suggestion) return decisionMessage(decision, "conflict");
     // Without a place an acceptance asks nothing (decideSuggestion); a rejection still goes to the server.
     const anchor = port.anchorOf(c.place);
+    const quote = c.place.quote;
     deciding.current += 1;
     let out: ActionOutcome;
     try {
       out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {}, isolated);
     } finally { deciding.current -= 1; }
     if (out === "signedOut") setEnded(true);
+    if (decision === "accept" && (out === "ok" || out === "pending")) setSame(expressionOf(quote, c.suggestion.text));
     return decisionMessage(decision, out);
   }, [port, submitted, current, isolated]);
 
@@ -421,14 +430,16 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
+      {editor && !submitted && same !== null && <SameElsewhere key={same} editor={editor} text={same} onClose={() => setSame(null)} />}
       <CommentsPanel key={submitted ? "submitted" : "writing"} replyMemory={replyMemory} onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />
-      <div className={styles.actions}>
+      <div data-mentor-rows="">
         <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
         <StudentPortfolio replayHref={editor?.isEditable && !submitted ? replayHref : undefined} documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
       </div>
+      {editor && !submitted && <ConsultQuestions workId={notesId ?? documentId} />}
       <Proposals autoApplies={autoApplies} editor={editor} editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} sessionOn={sessionOn} deciding={deciding} linked={linked} isolated={isolated} />
     </>
   );

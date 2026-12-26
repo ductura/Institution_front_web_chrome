@@ -9,11 +9,12 @@ import { readMentorshipRequests } from "../../../../../../src/client/mentorship-
 import type { DecisionNote, RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { messagesHr as t } from "../../../../../../locales/hr";
-import { Button, Card, PageFrame } from "@ductura/ui";
+import { Button, CalmFilters, Card, LinkArrow, PageFrame, PageState } from "@ductura/ui";
 import { mentorPlanText, substitutionText } from "./messages.hr";
 import styles from "./MentorshipsPage.module.css";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useHost } from "../../context";
+import { shellSession } from "../../shell-session";
 import { useTeacherRead } from "../../pages";
 import { teacherShellHr } from "../shell/messages.hr";
 import { hostText } from "../../../text";
@@ -23,6 +24,7 @@ import KeyDates from "../key-dates/KeyDates";
 import { keyDatesPort, type KeyDatesCall } from "../key-dates/contract";
 import { keyDatesMessages } from "../key-dates/messages.hr";
 import { goToSignIn } from "../../../../../../src/client/api";
+import { watchSessionEnd, type SessionWatch } from "../../../../../../src/client/session-end";
 import { studentName } from "../../../../../../src/components/teacher/mentored-works-view";
 import { mentorshipsOf, roundWorks, startedWorks } from "./model";
 import { RoundReview } from "./RoundReview";
@@ -85,7 +87,16 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, HREF);
   const signedOut = () => goToSignIn(here);
-  const requestTab = useRef<HTMLButtonElement>(null);
+  // The page leaves the screen once its session ended, also by a sign-out in another tab (as N-06 does).
+  const [ended, setEnded] = useState(false);
+  const watch = useRef<SessionWatch | null>(null);
+  useLayoutEffect(() => {
+    const listener = watchSessionEnd(shellSession(), () => setEnded(true));
+    watch.current = listener;
+    return () => { watch.current = null; listener.close(); };
+  }, []);
+  const current = useCallback(() => watch.current?.ended() === false, []);
+  const views = useRef<HTMLElement>(null);
   const [active, setActive] = useState<Action | null>(null);
   useEffect(() => {
     const readHash = () => setActive(actions.find(([id]) => location.hash === "#" + id)?.[0] ?? null);
@@ -106,8 +117,9 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   });
   const mw = t.mentoredWorks;
   const busy = read === null || read.kind === "signedOut";
+  if (ended) return <PageFrame title={mw.title}><PageState kind="empty" text={t.liveView.connection.signedOut} /></PageFrame>;
   return (
-    <PageFrame title={mw.title} align="start">
+    <div className={styles.page}><PageFrame title={mw.title} align="start">
       <div className={styles.stack} aria-busy={busy ? "true" : undefined}>
         {read === null || read.kind === "signedOut" ? <Card title={read === null ? teacherShellHr.loadingMentorships : hostText.signingIn} busy />
           : read.kind === "notTeacher" ? <Card title={mw.title}><p role="status">{t.teacher.signedOut}</p></Card>
@@ -119,7 +131,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
             </Card>
           ) : ready(read.value)}
       </div>
-    </PageFrame>
+    </PageFrame></div>
   );
 
   function ready(value: { asked: RequestsRead; works: MentoredWork[] }) {
@@ -128,20 +140,15 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
     const started = startedWorks(value.works);
     return (
       <>
-        <nav className={styles.shortcuts} aria-label="Mentorstvo">
-          <div className={styles.switch}>
-            <button type="button" aria-controls="studenti" aria-pressed={active !== "zahtjevi"}
-              onClick={() => setActive(null)}>Moji studenti</button>
-            <button ref={requestTab} type="button" aria-controls="zahtjevi" aria-pressed={active === "zahtjevi"}
-              onClick={() => setActive("zahtjevi")}>
-              Zahtjevi
-              {value.asked.kind === "ready" && value.asked.requests.length > 0 &&
-                <span>{value.asked.requests.length}</span>}
-            </button>
-          </div>
-          <a href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">
-            {mentorJournalText.linkFromMentorships} <span aria-hidden="true">→</span>
-          </a>
+        <nav className={styles.shortcuts} aria-label="Mentorstvo" ref={views}>
+          <CalmFilters label="Prikaz mentorstva" value={active === "zahtjevi" ? "zahtjevi" : "studenti"}
+            onChange={(value) => setActive(value === "zahtjevi" ? "zahtjevi" : null)}
+            filters={[{ value: "studenti", label: "Moji studenti" }, { value: "zahtjevi", label: "Zahtjevi",
+              // Zero and an unread list show no number.
+              count: value.asked.kind === "ready" && value.asked.requests.length > 0 ? value.asked.requests.length : undefined }]}
+            end={<a className={styles.journalLink} href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">
+              {mentorJournalText.linkFromMentorships} <LinkArrow />
+            </a>} />
         </nav>
         <div className={styles.destination} id="zahtjevi" hidden={active !== "zahtjevi" && value.asked.kind === "ready"}>
           <RequestsCard read={value.asked} here={here} call={requests()} note={decision} onNote={setDecision}
@@ -167,7 +174,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
               {value.asked.kind === "ready" && value.asked.requests.length > 0 && (
                 <button type="button" className="btn" aria-controls="zahtjevi" onClick={() => {
                   setActive("zahtjevi");
-                  requestTab.current?.focus();
+                  views.current?.querySelectorAll("button")[1]?.focus();
                 }}>Pregledaj zahtjeve</button>
               )}
             </section>
@@ -187,7 +194,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
               {started.map((work) => (
                 <Fragment key={work.documentId}>
                   <WorkPlan documentId={work.documentId} name={studentName(work)} title={work.title} base={base}
-                    onSignedOut={signedOut} plan={plan} records={records} />
+                    current={current} onSignedOut={signedOut} plan={plan} records={records} />
                   <ThesisPanel documentId={work.documentId} role="mentor" />
                 </Fragment>
               ))}

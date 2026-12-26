@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { commentReplayLink, commentReturn, historyReplayLink, replayEntry, replayLink, sessionForTarget, type ReplayTarget } from "./entry";
+import { sentenceLink, sentenceReturn, commentReplayLink, commentReturn, historyReplayLink, replayEntry, replayLink, sessionForTarget, sessionLink, type ReplayTarget } from "./entry";
 
 const work = "/aplikacija/nastavnik/rad/abc";
 const student = "/aplikacija/student/radni-prostor/zadatak";
@@ -82,6 +82,15 @@ describe("context passed to replay", () => {
     expect(replayEntry("?iz=submission", student, "student").backHref).toBe(student + "/predaja/pregled");
   });
 
+  it("opens a session of the summary at its first change, and returns to that session", () => {
+    const link = sessionLink("/r", "summary", first, 7);
+    expect(link).toBe("/r?iz=summary&promjena=7&odsesije=" + encodeURIComponent(first));
+    expect(replayEntry(query(link), work, "teacher")).toEqual({ from: "summary", target: { kind: "step", index: 7 }, backHref: work + "/sazetak?sesija=" + encodeURIComponent(first) + "#odabrana-sesija" });
+    for (const bad of ["&odsesije=//example.org", "&odsesije=2026-02-31T12:00:00.000Z"]) {
+      expect(replayEntry("?iz=summary&promjena=7" + bad, work, "teacher").backHref).toBe(work + "/sazetak");
+    }
+  });
+
   it("rejects cross-role, duplicate or untrusted returns and malformed targets", () => {
     for (const search of ["?iz=studio", "?iz=//other", "?iz=history&iz=history", "?backHref=/other"]) {
       expect(replayEntry(search, student, "student").backHref).toBe(student);
@@ -101,5 +110,27 @@ describe("context passed to replay", () => {
     expect(sessionForTarget(place, [...spans, { number: 3, startedAt: last, endedAt: last }])).toBeNull();
     expect(sessionForTarget(selected, [])).toBeNull();
     expect(sessionForTarget(null, spans)).toBeNull();
+  });
+});
+
+describe("the sentence of a submitted work", () => {
+  it.each(["teacher", "student"] as const)("returns the %s to the same range and revision, with no text in the link", (role) => {
+    const here = role === "teacher" ? work : student;
+    const link = sentenceLink(here + "/reprodukcija", "p:42", 7, 19, 3)!;
+    expect(query(link)).toBe("?recenica=p%3A42%2F7%2F19&predano=3");
+    const entry = replayEntry(query(link), here, role);
+    expect(entry.target).toEqual({ kind: "sentence", id: "p:42", from: 7, to: 19, revision: 3 });
+    expect(entry.backHref).toBe(here + query(link) + (role === "teacher" ? "&prikaz=predano" : ""));
+    expect(sentenceReturn(query(entry.backHref))).toEqual(entry.target);
+  });
+
+  it("refuses conflicting hints, missing pins, invalid offsets and untrusted paths", () => {
+    const base = "?recenica=p/0/12";
+    for (const suffix of ["", "&predano=0", "&predano=1&predano=1", "&predano=3&promjena=1", "&predano=3&recenica=p/1/2"]) {
+      expect(replayEntry(base + suffix, work, "teacher").target).toBeNull();
+    }
+    for (const path of ["//other/path", "/r?predano=4", "https://other.invalid/r"]) expect(sentenceLink(path, "p", 0, 3, 1)).toBeNull();
+    expect(sentenceLink("/r", "p", 3, 2, 1)).toBeNull();
+    expect(sentenceLink("/r", "a quote", 0, 2, 1)).toBeNull();
   });
 });

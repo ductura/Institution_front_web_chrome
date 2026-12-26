@@ -1,29 +1,42 @@
-/* ED-OGL-6 §8: the sample's `.preview` (editor.css) for the differences the student's history shows, only
-   under the editor look. VersionComparison and DiffView are shared with teacher screens and stay as they are there. */
-:global([data-editor-look]) .compare [role="group"] > p:not([aria-hidden]),
-:global([data-editor-look]) .preview {
-  margin-block: 12px;
-  padding: 15px;
-  border-radius: 10px;
-  background: #fdfcf8;
-  color: #282824;
-  font: 1.08rem/1.5 Newsreader, Georgia, serif;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+/* The ground the paper lies on, as in the editor; it is also the band between two pages. It fills the window from side to side. */
+.stage {
+  margin: 0 calc(-1 * var(--pk-side));
+  padding: 18px max(0px, var(--pk-side) - 6px);
+  background: var(--ground);
 }
 
-:global([data-editor-look]) .preview > :is(p, h3, h4, h5) { margin: 0 0 0.6em; font: inherit; letter-spacing: normal; }
-:global([data-editor-look]) .preview > :is(h3, h4, h5) { font-weight: 700; }
-:global([data-editor-look]) .preview > :last-child { margin-bottom: 0; }
-
-:global([data-editor-look]) .compare ins {
-  background: #66bd844d;
-  text-decoration: none;
+/* The ways out and how much comes and goes, in the colours the sheet has for it; the row stays in view over a long work. */
+.head {
+  position: sticky;
+  z-index: 2;
+  top: calc(-1 * var(--pk-top));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  margin: calc(-1 * var(--pk-top)) calc(-1 * var(--pk-side)) 0;
+  padding: 12px var(--pk-side);
+  background: var(--pk-paper);
 }
-
-:global([data-editor-look]) .compare del {
-  background: #da806b4d;
+/* On a phone the buttons (44 px and the gap) scroll away and the rest of the row stays. */
+@media (max-width: 760px) {
+  .head { top: calc(-1 * var(--pk-top) - 58px); }
+  .head > :first-child { flex-basis: 100%; }
 }
+.head > p { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+.head [data-diff-kind] > span { margin-inline-end: 3px; padding: 2px 6px; border-radius: 5px; }
+.head [data-diff-kind="added"] > span { background: #66bd844d; }
+.head [data-diff-kind="removed"] > span { background: #da806b4d; text-decoration: line-through; }
+.head [data-diff-kind="changed"] > span { outline: 1px dashed currentcolor; }
+/* The last row of the head: what is shown, and the way from change to change. */
+.row { display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between; min-height: 44px; }
+.steps { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+/* The change the arrows stand on. The head covers the top of the window, so a tall one stops under it. */
+.stage .here { scroll-margin-block-start: 190px; }
+.stage .here[data-diff] { box-shadow: 0 2px 0 currentcolor; }
+.stage .here[data-diff-block] { outline-style: solid; }
+.left { margin: 0; color: var(--muted); font-size: var(--fs-ui); }
 
 /* The sample's row list: package .entry rows, a hairline under each (from .entry itself). */
 .list {
@@ -37,18 +50,27 @@
 .link { text-decoration: none; }
 
 /* The sample's placeholder is muted, the app's default is full ink. */
-:global([data-editor-look]) .section input::placeholder { color: var(--muted); opacity: 0.75; }
+:global([data-editor-look]) .copy input::placeholder { color: var(--muted); opacity: 0.75; }
 
-.saveNote { margin: 10px 0 0; font-size: 13.68px; line-height: 1.52; }
+/* As far from the buttons above it as a heading is. */
+.history .day { margin-top: 15px; }
+.older { display: grid; justify-items: start; gap: 8px; }
+.saveNote { margin: 0 0 8px; font-size: var(--fs-ui); line-height: 1.52; }
 
-.section { display: block; margin: 0; }
+/* The name of a new copy: as far from the first row under it as a heading is. */
+.copy { margin: 0 0 8px; }
 
-/* The package's modal h3: plain, medium weight, 15px above and 8px below. */
-.section h3 {
+/* The package's modal h3 over every list of the window: plain, medium weight, 15px above and 8px below. */
+.history section > h3 {
   margin: 15px 0 8px;
   font-family: inherit;
-  font-size: 16.48px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   line-height: 1.48;
   letter-spacing: normal;
 }
+
+/* The sample's `.note` in the bar: beside the two answers, above them where they fill the row. */
+.barNote { flex: 1 1 220px; margin: 0; color: var(--muted); font-size: var(--fs-ui); line-height: 1.52; }
+@media (max-width: 760px) { .barNote { flex-basis: 100%; padding-block-start: 10px; } }
+.barNote[role="alert"] { color: var(--exercise-danger); }

@@ -1448,6 +1448,10 @@ button.brand {
   max-width: var(--main-narrow-w);
 }
 
+.broad {
+  max-width: 1400px;
+}
+
 .own {
   min-width: 0;
 }

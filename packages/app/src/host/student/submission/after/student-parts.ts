@@ -2,7 +2,7 @@
 // "studentski prikaz" on). The functions keep their names and markup; the changes are listed in the README there.
 // Every value from the server goes through kit.esc or a kit function that escapes it.
 import type { Parts, ReaderKit } from "../../../submitted/reader";
-import { counted, type Anchor } from "../../../submitted/reader-model";
+import { counted, placesOf, type Anchor } from "../../../submitted/reader-model";
 
 export type StudentState = "ceka" | "osvrt" | "dorada";
 export type StudentScreen = {
@@ -24,6 +24,8 @@ export type StudentActions = {
   readonly refresh: () => void;
   readonly saveConclusion: () => void;
   readonly openEditor: () => void;
+  /** The replay of the submitted version at the paragraph of a comment; null when there is no replay to open. */
+  readonly replayOf: (thread: string, block: string) => string | null;
   /** Withdrawal, attachments, grade, instructions and how the work came about: what the prototype has no place for. */
   readonly openMore: () => void;
   readonly worksHref: string;
@@ -37,6 +39,8 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
   const s = act.screen;
   const nacrti: Record<string, string> = {};
   const sending = new Set<string>();
+  /** The paragraph whose comments the window shows; a comment may stand at several. */
+  let opened: string | null = null;
   const body = kit.popup.parentElement!;
   const teacher = () => kit.data().teacher || "Nastavnik";
   const unresolved = () => kit.data().comments.filter((c) => !c.resolved).length;
@@ -44,12 +48,12 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
   if (s().state === "osvrt") kit.openPanel("letter");
 
   function commentBox(c: ReturnType<ReaderKit["linked"]>[number]) {
-    const a = validAnchor(c.anchor) ? c.anchor : null, t = nacrti[c.id], busy = sending.has(c.id);
+    const a = placesOf(c).find(validAnchor), t = nacrti[c.id], busy = sending.has(c.id), replay = a && act.replayOf(c.id, a.block);
     return `<section class="fr-record" data-kom="${h(c.id)}"><span class="fr-tag">${I(c.resolved ? "CheckCheck" : "MessagesSquare", 15)} ${h(chapterName(c.anchor?.block))}, ${c.resolved ? "riješeno" : "otvoreno"}</span>
  ${a ? btn("remark:" + c.id, h(a.quote), "fr-quote") : ""}<p>${h(c.body)}</p>
  ${c.replies.map((r) => `<p class="fr-reply"><strong>${h(r.who)}</strong> ${h(r.text)}</p>`).join("")}
  ${t !== undefined ? `<label class="fr-field">Tvoj odgovor<textarea rows="3" data-odgovor="${h(c.id)}" maxlength="${MAX_REPLY}"${busy ? " readonly" : ""}>${h(t)}</textarea></label><div class="fr-row">${B("salji:" + c.id, "Pošalji odgovor", "Check", "primary", t.trim() && !busy ? "" : "disabled")}${B("odustani:" + c.id, "Odustani", "", "quiet", busy ? "disabled" : "")}</div>`
-      : `<div class="fr-row">${c.resolved ? "" : B("odgovori:" + c.id, "Odgovori", "MessageSquareText", "quiet")}${a ? B("remark:" + c.id, "U radu", "ScanText", "quiet") : ""}</div>`}</section>`;
+      : `<div class="fr-row">${c.resolved ? "" : B("odgovori:" + c.id, "Odgovori", "MessageSquareText", "quiet")}${a ? B("remark:" + c.id, "U radu", "ScanText", "quiet") : ""}${replay ? `<a class="quiet st-link" href="${h(replay)}">${I("CirclePlay")}Reprodukcija</a>` : ""}</div>`}</section>`;
   }
   function receiptCard() {
     const { state, about, submittedAt, unread } = s();
@@ -77,12 +81,13 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
   }
   function osvjezi(id: string) {
     kit.renderSide();
-    if (kit.popup.open) { const block = kit.data().comments.find((c) => c.id === id)?.anchor?.block; if (block) atBlock(block); }
+    if (opened && kit.popup.open && kit.popup.querySelector("[data-kom]")) atBlock(opened);
     const field = (kit.popup.open ? kit.popup : body).querySelector<HTMLTextAreaElement>(`[data-odgovor="${CSS.escape(id)}"]`);
     field?.focus(); field?.setSelectionRange(field.value.length, field.value.length);
   }
   function atBlock(id: string) {
     const t = linked(id); if (!t.length) return;
+    opened = id;
     dlg(h(chapterName(id)) + ", komentari", `<div class="fr-stack">${t.map(commentBox).join("")}</div>`, B("dismiss", "Zatvori", "", "soft"));
   }
   async function salji(id: string) {

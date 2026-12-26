@@ -1,5 +1,33 @@
 // WEB-2109 (PARITET Predaja E-10 / PD-3): the words of step 4, as the prototype and INVENTAR-student have them.
+import { pluralHr } from "@/lib/i18n/hr";
+
 export const submitText = {
+  retention: {
+    title: "Koliko se dugo čuva rad?",
+    checking: "Provjeravam pravilo čuvanja za ovaj rad.",
+    missing: "Pravilo čuvanja trenutačno nije dostupno. Za novu provjeru zatvorite i ponovno otvorite ovaj odjeljak.",
+    notSubmitted: "Rad nema važeću predaju. Pravilo čuvanja određuje se pri predaji.",
+    notSet: "Pri posljednjoj predaji rok čuvanja nije bio određen.",
+    previous: "Pravilo pri posljednjoj predaji",
+    next: "Pri novoj predaji može vrijediti drugo pravilo.",
+    years: (n: number) => `Rok čuvanja iznosi ${n} ${pluralHr(n, "godinu", "godine", "godina")}.`,
+    starts: {
+      created: "Rok se računa od isteka godine u kojoj je spis nastao.",
+      closed: "Rok se računa od isteka godine u kojoj je spis zaključen.",
+      not_stated: "Popis ne navodi od kada se rok računa.",
+    },
+    permanent: "Rad se čuva trajno.",
+    until_graduation: "Rad se čuva do diplomiranja.",
+    until_academic_year_end: "Rad se čuva do kraja akademske godine.",
+    list: (name: string, mark: string | null) => `Navedeni popis je „${name}”${mark === null ? "" : `, oznaka ${mark}`}.`,
+    noDeletion: "Prema ovom pravilu zasad se ništa ne briše.",
+    loading: "Provjeravam datum brisanja u arhivi.",
+    unavailable: "Datum brisanja u arhivi trenutačno nije dostupan.",
+    undecided: "Arhiva ne navodi datum brisanja rada.",
+    scheduled: (day: string) => `Arhiva navodi ${day} (UTC) kao planirani datum brisanja rada.`,
+    versions: "Arhiva ne navodi koliko će se verzija čuvati.",
+    partial: "Ako se sačuva samo dio zapisa, promjene u tom dijelu ne moraju odražavati tijek cijelog rada.",
+  },
   panelTitle: "Predaja",
   noLonger: "Nakon predaje tekst ovog rada više nije moguće mijenjati.",
   title: "Predati rad?",
@@ -7,6 +35,8 @@ export const submitText = {
   revision: "verzija na poslužitelju",
   serverNote: "Predaje se točno ovaj tekst, onako kako je spremljen na poslužitelju. Izmjene koje još nisu stigle na poslužitelj nisu u predaji.",
   due: "Rok",
+  timeLeft: "Do roka",
+  timeLeftAnd: "i",
   words: "Riječi u predanom tekstu",
   timeNote: "Vrijeme predaje je trenutak kad zahtjev za predaju stigne na poslužitelj, ne trenutak klika. Nakon predaje tekst ovog rada više nije moguće mijenjati.",
   lateStillOpen: "Rok je prošao, predaja je još moguća",

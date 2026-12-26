@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button, Card, PageFrame, PageState, SearchField, searchMatcher } from "@ductura/ui";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { PageState, searchMatcher } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { browserTransport, signInHref } from "../../../../../../src/client/api.ts";
@@ -12,9 +12,14 @@ import { readSubmittedWork } from "../../../../../../src/components/editor/mento
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import PdfExport from "../../editor/export/PdfExport";
+import { yearLabel } from "../courses/model";
+import { courseSlots } from "../home/desk";
+import { Find, LookPage } from "../look/Look";
 import { StudentDenied } from "../read/denied";
+import { SubmissionRule } from "../submission/submit/SubmissionRule";
 import SubmissionPackage from "../submission-package/SubmissionPackage";
-import styles from "./Archive.module.css";
+import look from "../look/look.module.css";
+import styles from "./ArchivePage.module.css";
 import { archiveText as t } from "./archive-messages.hr";
 import { canRequest, dayText, exportViewOf, groupArchive, keptSubmission, type HeldToken } from "./archive-model";
 import { entryOf, type PortfolioOne } from "./port";
@@ -55,67 +60,92 @@ export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: Ar
     return () => { live = false; };
   }, [attempt]); // deps is fixed for the page's life; a new attempt reads again.
 
-  let body;
-  if (read === null) body = <PageState kind="loading" label={t.loading} />;
-  else if (read.kind === "signedOut") {
-    body = <p role="status">{t.signedOut} <a className="btn" href={signInHref(appHref(base, ARCHIVE_PATH))}>{t.signIn}</a></p>;
-  } else if (read.kind === "denied") body = <StudentDenied base={base} />;
-  else if (read.kind === "unavailable") body = <><p role="alert">{t.unavailable}</p><Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></>;
-  else body = (
-    <>
-      <ExportAll deps={deps} />
-      {read.works.length === 0 ? <p>{t.empty}</p> : <ArchiveList works={read.works} deps={deps} />}
-    </>
+  const [query, setQuery] = useState("");
+  const page = (body: ReactNode, actions?: ReactNode) => (
+    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-radovi"), label: t.back }} actions={actions}>{body}</LookPage>
   );
-
-  return (
-    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
-      {body}
-    </PageFrame>
+  if (read === null) return page(<div className={look.state}><PageState kind="loading" label={t.loading} /></div>);
+  if (read.kind === "signedOut") {
+    return page(<div className={look.state}><p role="status">{t.signedOut}</p><div className={styles.gap}><a className={look.btn} href={signInHref(appHref(base, ARCHIVE_PATH))}>{t.signIn}</a></div></div>);
+  }
+  if (read.kind === "denied") return page(<div className={look.state}><StudentDenied base={base} /></div>);
+  if (read.kind === "unavailable") {
+    return page(<div className={look.state}><p role="alert">{t.unavailable}</p><div className={styles.gap}><button type="button" className={look.btn} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></div></div>);
+  }
+  return page(
+    <div className={styles.archive}>
+      {read.works.length === 0 ? <p className={look.quiet}>{t.empty}</p> : <Years works={read.works} deps={deps} query={query} />}
+      <ExportAll deps={deps} />
+    </div>,
+    read.works.length === 0 ? null : <Find label={t.search} value={query} onChange={setQuery} />,
   );
 }
 
-function ArchiveList({ works, deps }: { works: readonly ArchiveWork[]; deps: ArchiveDeps }) {
-  const [query, setQuery] = useState("");
+const deletion = (work: ArchiveWork) => {
+  if (work.deletesOn === null) return t.undecided;
+  const day = dayText(work.deletesOn);
+  return day === null ? t.dateUnavailable : t.deletesOn(day);
+};
+
+function Years({ works, deps, query }: { works: readonly ArchiveWork[]; deps: ArchiveDeps; query: string }) {
   const match = searchMatcher(query);
   const hits = new Set(works.filter(w => match(`${w.assignmentTitle} ${w.courseName} ${w.academicYear}`)));
+  const slots = useMemo(() => courseSlots(works.map((w) => w.courseName)), [works]);
   // Hiding instead of unmounting keeps an opened PDF or package in place when the query is cleared.
   return (
-    <div className={styles.archive}>
-      <SearchField fill label={t.search} value={query} onChange={setQuery} resultCount={hits.size} />
-      {hits.size === 0 && <p role="status">{t.noMatches}</p>}
-      {groupArchive(works).map(y => (
-        <section key={y.year} aria-label={t.year(y.year)} data-archive-year={y.year}
-          hidden={!y.courses.some(c => c.works.some(w => hits.has(w)))}>
-          <h2>{t.year(y.year)}</h2>
-          {y.courses.map(c => (
-            <section key={c.courseId} aria-label={c.courseName} data-archive-course={c.courseId} hidden={!c.works.some(w => hits.has(w))}>
-              <h3>{c.courseName}</h3>
-              <ul className={styles.works}>{c.works.map(w => (
-                <li key={w.workId} hidden={!hits.has(w)}><ArchiveEntry work={w} deps={deps} /></li>
-              ))}</ul>
-            </section>
-          ))}
-        </section>
-      ))}
+    <div>
+      <p role="status" className={hits.size === 0 ? look.none : look.sr}>{hits.size === 0 ? t.noMatches : t.found(hits.size)}</p>
+      {groupArchive(works).map(y => {
+        const all = y.courses.flatMap((c) => c.works);
+        // The day of deletion is said once: beside the year or under the course when all its works share it.
+        const shared = all.every((w) => deletion(w) === deletion(all[0]!)) ? deletion(all[0]!) : null;
+        return (
+          <section key={y.year} className={styles.year} aria-label={t.year(yearLabel(y.year))} data-archive-year={y.year} hidden={!all.some(w => hits.has(w))}>
+            <div className={styles.head}>
+              <h2>{t.year(yearLabel(y.year))}</h2>
+              {shared === null ? null : <p className={look.quiet} data-archive-deletes="">{shared}</p>}
+            </div>
+            <div className={styles.shelf}>
+              {y.courses.map(c => {
+                const same = shared === null && c.works.every((w) => deletion(w) === deletion(c.works[0]!));
+                return <section key={c.courseId} aria-label={c.courseName} data-archive-course={c.courseId} data-slot={slots.get(c.courseName)} hidden={!c.works.some(w => hits.has(w))}>
+                  <h3 className={look.course}>{c.courseName}</h3>
+                  <ul>{c.works.map(w => <li key={w.workId} hidden={!hits.has(w)}><ArchiveEntry work={w} deps={deps} deletes={shared === null && !same ? deletion(w) : null} /></li>)}</ul>
+                  {same ? <p className={look.quiet} data-archive-deletes="">{deletion(c.works[0]!)}</p> : null}
+                </section>;
+              })}
+            </div>
+          </section>
+        );
+      })}
+      {hits.size > 0 && <p className={`${styles.gap} ${look.quiet}`}>{t.retentionScope}</p>}
     </div>
   );
 }
 
-function ArchiveEntry({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) {
+/** One work as its cover, with its submission stamped on it. */
+function ArchiveEntry({ work, deps, deletes }: { work: ArchiveWork; deps: ArchiveDeps; deletes: string | null }) {
   const region = useRegion("hr");
-  const kept = keptSubmission(work);
   const last = work.submissions.at(-1);
-  const deletes = work.deletesOn === null ? null : dayText(work.deletesOn);
+  const [showRule, setShowRule] = useState(false);
   return (
-    <Card title={work.assignmentTitle}>
-      <p data-archive-deletes="">{deletes === null ? t.noDeletion : t.deletesOn(deletes)}</p>
-      {last === undefined ? <p>{t.notSubmitted}</p> : (
-        <p>{t.submitted(region.date(last.submittedAt))}{last.afterDeadline ? `, ${t.afterDeadline}` : ""}</p>
-      )}
-      {last?.withdrawn ? <p>{t.withdrawn}</p> : null}
-      {kept !== null ? <WorkExport work={work} deps={deps} /> : null}
-    </Card>
+    <>
+      <div className={styles.cover}>
+        <h4>{work.assignmentTitle}</h4>
+        {last === undefined || last.withdrawn ? null : <span className={styles.seal} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>}
+      </div>
+      <div className={styles.about}>
+        <p>{last === undefined ? t.notSubmitted : t.submitted(region.date(last.submittedAt))}</p>
+        {last?.afterDeadline ? <p>{t.afterDeadline}</p> : null}
+        {last?.withdrawn ? <p>{t.withdrawn}</p> : null}
+        {deletes === null ? null : <p className={look.quiet} data-archive-deletes="">{deletes}</p>}
+        <details className={styles.rule} onToggle={event => setShowRule(event.currentTarget.open)}>
+          <summary className={look.link}>{t.rule}<span className={look.sr}> — {work.assignmentTitle}</span></summary>
+          {showRule && <SubmissionRule documentId={work.workId} view="archive" />}
+        </details>
+        {keptSubmission(work) !== null ? <WorkExport work={work} deps={deps} /> : null}
+      </div>
+    </>
   );
 }
 
@@ -127,18 +157,18 @@ function WorkExport({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) {
     setOne("open");
     void deps.entry(work.assignmentId, work.assignmentTitle).then(setOne);
   };
-  if (one === null) return <Button tone="quiet" onClick={open}>{t.portfolio}</Button>;
+  if (one === null) return <button type="button" className={look.link} onClick={open}>{t.portfolio}</button>;
   if (one === "open") return <p role="status">{t.portfolioLoading}</p>;
   if (one.kind === "signedOut") return (
-    <p role="alert">{t.signedOut} <a className="btn" href={signInHref(appHref(base, ARCHIVE_PATH))}>{t.signIn}</a></p>
+    <p role="alert">{t.signedOut} <a className={look.link} href={signInHref(appHref(base, ARCHIVE_PATH))}>{t.signIn}</a></p>
   );
   if (one.kind === "unavailable") return (
-    <><p role="alert">{t.portfolioNone}</p><Button tone="quiet" onClick={open}>{t.retry}</Button></>
+    <><p role="alert">{t.portfolioNone}</p><button type="button" className={look.link} onClick={open}>{t.retry}</button></>
   );
   if (one.kind !== "entry" || one.raw.status !== "submitted") return <p>{t.portfolioNone}</p>;
   const e = one.raw;
   return (
-    <div data-archive-export="">
+    <div className={styles.export} data-archive-export="">
       <PdfExport assignmentId={e.assignmentId} version={{ documentId: e.documentId, versionId: e.versionId, title: e.title }} here={ARCHIVE_PATH} />
       <SubmissionPackage assignmentId={e.assignmentId} submissionId={e.submissionId} kind="package" />
     </div>
@@ -175,9 +205,9 @@ function ExportAll({ deps }: { deps: ArchiveDeps }) {
 
   const view = list?.kind === "ok" ? exportViewOf(list.exports, held) : null;
   return (
-    <section className={styles.actions} aria-labelledby="archive-all-title" data-archive-all={view?.kind ?? "unknown"}>
+    <section className={styles.all} aria-labelledby="archive-all-title" data-archive-all={view?.kind ?? "unknown"}>
       <h2 id="archive-all-title">{t.all.title}</h2>
-      <p>{t.all.lead}</p>
+      <p className={look.quiet}>{t.all.lead}</p>
       {list === null ? <p role="status">{t.loading}</p> : null}
       {list !== null && list.kind !== "ok" ? <p role="alert">{t.all.unavailable}</p> : null}
       {view?.kind === "preparing" ? <p role="status">{t.all.preparing}</p> : null}
@@ -185,15 +215,15 @@ function ExportAll({ deps }: { deps: ArchiveDeps }) {
         <>
           <p role="status">{view.expiresAt === null ? t.all.ready : t.all.readyUntil(region.dateTime(view.expiresAt))}</p>
           {view.token !== null
-            ? <p><a className="btn" href={appHref(base, `/izvoz-podataka/${encodeURIComponent(view.token)}`)}>{t.all.download}</a></p>
+            ? <p className={styles.go}><a className={`${look.btn} ${look.main} ${styles.go}`} href={appHref(base, `/izvoz-podataka/${encodeURIComponent(view.token)}`)}>{t.all.download}</a></p>
             : <p>{t.all.noToken}</p>}
         </>
       ) : null}
       {view?.kind === "downloaded" ? <p>{t.all.downloaded}</p> : null}
       {view?.kind === "expired" ? <p>{t.all.expired}</p> : null}
       {notice !== null ? <p role="alert">{notice === "unavailable" ? t.all.unavailable : t.all[notice]}</p> : null}
-      {view !== null && canRequest(view) ? <Button onClick={() => { void request(); }} disabled={busy}>{busy ? t.all.busy : t.all.request}</Button> : null}
-      {list !== null && (view === null || !canRequest(view)) ? <Button tone="quiet" onClick={() => { setNotice(null); setList(null); setAttempt((n) => n + 1); }}>{t.all.refresh}</Button> : null}
+      {view !== null && canRequest(view) ? <button type="button" className={`${look.btn} ${look.main} ${styles.go}`} onClick={() => { void request(); }} disabled={busy}>{busy ? t.all.busy : t.all.request}</button> : null}
+      {list !== null && (view === null || !canRequest(view)) ? <button type="button" className={look.link} onClick={() => { setNotice(null); setList(null); setAttempt((n) => n + 1); }}>{t.all.refresh}</button> : null}
     </section>
   );
 }

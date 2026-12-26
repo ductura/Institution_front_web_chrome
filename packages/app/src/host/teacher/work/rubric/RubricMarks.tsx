@@ -8,6 +8,8 @@ import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
 import { AssessmentPublication } from "./AssessmentPublication";
+import { CriterionPassages, useCriterionPassages } from "./CriterionPassages";
+import { criterionPassagesHr } from "./criterion-passages.messages.hr";
 import { ObjectionAnswers } from "./ObjectionAnswers";
 import { rubricMarksHr as t } from "./messages.hr";
 import { readRubricMarks, saveMark, type Call, type MarksRead } from "./port";
@@ -38,6 +40,7 @@ type Form = { level: Level | null; note: string; busy: boolean; message: string 
  */
 export function RubricMarks({ documentId, call, submission, onSessionEnd }: { documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<MarksRead | null>(null);
+  const passages = useCriterionPassages(call, documentId);
   const [marks, setMarks] = useState<readonly Mark[]>([]);
   const [forms, setForms] = useState<Record<string, Form>>({});
   const alive = useRef(true);
@@ -105,12 +108,16 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
     }
   };
 
+  const sameRubric = read.rubricVersion === read.currentVersion && passages.read?.kind === "ready"
+    && passages.read.rubricVersion === read.currentVersion;
   const started = Object.values(forms).some((f) => f.bound !== undefined);
   return (
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
       {read.rubricVersion !== read.currentVersion && <p role="status">{t.versionNote}</p>}
+      {passages.read?.kind === "ready" && !sameRubric && <p role="status">{criterionPassagesHr.versionMismatch}</p>}
+      {passages.read?.kind === "unavailable" && <div role="status">{criterionPassagesHr.unavailable} <Button type="button" tone="secondary" onClick={passages.reload}>{criterionPassagesHr.retry}</Button></div>}
       {!started && <SubmissionNotice verdict={judge(undefined, submission.target)} submission={submission} />}
       <ul>
         {joinRows(read.rubric, marks).map(({ criterion, mark }) => {
@@ -129,6 +136,8 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
                   { value: NONE, label: t.noLevel },
                 ]}
                 onChange={(value) => enter(mark, { level: value === NONE ? null : (Number(value) as Level) })} />
+              {sameRubric && criterion !== null && <CriterionPassages key={read.currentVersion} passages={passages} criterionId={mark.criterionId} title={title} documentId={documentId} call={call}
+                workHref={submission.href} revision={submission.revision} shown={shown} onSessionEnd={onSessionEnd} />}
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />
               <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>

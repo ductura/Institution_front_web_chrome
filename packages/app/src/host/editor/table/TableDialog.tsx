@@ -1,93 +1,88 @@
 "use client";
 
-// ED-84: dijalog „Tablica”: naslov, broj redaka i stupaca, zaglavlje; ćelije i izvor su naša dopuna, sklopljena.
-// ED-PARITET-STUDENT: okvir, redoslijed i prazna tablica 3 x 3 kao u oglednom radu (tools.js, `table`).
-// Rezultat izlazi kroz `onConfirm`; dijalog ne dira dokument.
-import { useEffect, useState } from "react";
+// TABLICA-IZRADA: "Tablica" makes an empty table first, the text comes after it on the sheet. A grid of squares gives the
+// size (mouse, or arrows and Enter); the fields below take an exact number, on a phone with + and −. It never touches the
+// document: the size goes out through `onConfirm`.
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-import type { TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
-import { OglButton, OglCheck, OglField, OglFoot, OglModal, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+import { OglButton, OglFoot, OglModal, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 import { OglGlyph } from "../ogl-naredbe-b/OglRow";
-import { More } from "../rules/RuleRows";
-import {
-  MAX_FIGURE_TEXT_CODE_POINTS, MAX_GRID_COLUMNS, MAX_GRID_ROWS, MAX_TABLE_CELLS, cellCountOf, codePoints, gridSizeOf, resizeGrid, tableInputOf,
-} from "./table-commands.ts";
+import { MAX_GRID_COLUMNS, MAX_GRID_ROWS, type TableSize } from "./table-commands.ts";
 import { tableHr as t } from "./messages.hr.ts";
+import styles from "./TableDialog.module.css";
 
 export type TableDialogProps = {
   open: boolean;
-  /** Vrati false kad editor odbije tablicu: dijalog ostaje otvoren i zadržava unos. */
-  onConfirm: (result: TableInput) => boolean | void;
+  /** False when the editor refuses the table: the dialog stays open and says so. */
+  onConfirm: (size: TableSize) => boolean | void;
+  /** Present when text is selected: it can become the table instead. */
+  onConvert?: (() => void) | undefined;
   onClose: () => void;
 };
 
-const START = { rows: 3, columns: 3 };
-const START_CELLS = resizeGrid("", START.rows, START.columns);
+const START: TableSize = { rows: 3, columns: 3 };
+const SQUARES: TableSize = { rows: 8, columns: MAX_GRID_COLUMNS };
+const MAX: TableSize = { rows: MAX_GRID_ROWS, columns: MAX_GRID_COLUMNS };
+const STEPS: Readonly<Record<string, readonly [keyof TableSize, 1 | -1]>> = {
+  ArrowDown: ["rows", 1], ArrowUp: ["rows", -1], ArrowRight: ["columns", 1], ArrowLeft: ["columns", -1],
+};
 
-/** The counter speaks up only near the limit; the sample has none. */
-const nearLimit = (length: number) => length > MAX_FIGURE_TEXT_CODE_POINTS * 0.9;
+/** The size of the grid from its corner to the square under the pointer. */
+function squareOf(target: EventTarget): TableSize | null {
+  const square = target instanceof HTMLElement ? target.dataset["square"]?.split(",") : undefined;
+  return square ? { rows: Number(square[0]), columns: Number(square[1]) } : null;
+}
 
-const clamp = (value: number, max: number) => Math.min(max, Math.max(1, value));
-
-export function TableDialog({ open, onConfirm, onClose }: TableDialogProps) {
-  const [cells, setCells] = useState(START_CELLS);
+export function TableDialog({ open, onConfirm, onConvert, onClose }: TableDialogProps) {
   const [size, setSize] = useState(START);
-  const [header, setHeader] = useState(true);
-  const [title, setTitle] = useState("");
-  const [source, setSource] = useState("");
   const [refused, setRefused] = useState(false);
-  useEffect(() => {
-    if (open) { setCells(START_CELLS); setSize(START); setHeader(true); setTitle(""); setSource(""); setRefused(false); }
-  }, [open]);
+  const grid = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) { setSize(START); setRefused(false); } }, [open]);
   if (!open) return null;
 
-  const cellCount = cellCountOf(cells);
-  const titleLength = codePoints(title);
-  const sourceLength = codePoints(source);
-  const result = tableInputOf({ cells, header, title, source }, size);
-  const message = refused ? t.refused
-    : titleLength > MAX_FIGURE_TEXT_CODE_POINTS ? t.tooLong(titleLength, MAX_FIGURE_TEXT_CODE_POINTS)
-    : sourceLength > MAX_FIGURE_TEXT_CODE_POINTS ? t.tooLong(sourceLength, MAX_FIGURE_TEXT_CODE_POINTS)
-    : cellCount > MAX_TABLE_CELLS ? t.tooMany(MAX_TABLE_CELLS)
-    : result === null ? t.invalid
-    : undefined;
-  const confirm = () => { if (result && onConfirm(result) === false) setRefused(true); };
-  const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); setRefused(false); };
-  const resize = (rows: number, columns: number) => { setCells(resizeGrid(cells, rows, columns)); setSize({ rows, columns }); setRefused(false); };
-  // Cleared cells keep the asked size: what goes in is then an empty table.
-  const write = (text: string) => { setCells(text); if (cellCountOf(text) > 0) setSize(gridSizeOf(text)); setRefused(false); };
-  const asked = (raw: string, max: number, keep: number) => { const n = Number.parseInt(raw, 10); return Number.isNaN(n) ? keep : clamp(n, max); };
+  const set = (name: keyof TableSize, value: number) => {
+    setRefused(false);
+    if (!Number.isNaN(value)) setSize((was) => ({ ...was, [name]: Math.min(MAX[name], Math.max(1, value)) }));
+  };
+  const insert = (asked: TableSize) => { setSize(asked); if (onConfirm(asked) === false) setRefused(true); };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    set(step[0], size[step[0]] + step[1]);
+  };
+  const step = (glyph: "Plus" | "Minus", label: string, disabled: boolean, onClick: () => void) => (
+    <button type="button" className={oglStyles.ib} aria-label={label} title={label} disabled={disabled} onClick={onClick}><OglGlyph name={glyph} /></button>
+  );
+  const field = (name: keyof TableSize, label: string, less: string, more: string) => (
+    <div className={styles.count}>
+      <label htmlFor={`table-${name}`}>{label}</label>
+      {step("Minus", less, size[name] <= 1, () => set(name, size[name] - 1))}
+      <span><input id={`table-${name}`} type="number" inputMode="numeric" min={1} max={MAX[name]} value={size[name]} data-table-size={name}
+        onChange={(event) => set(name, Number.parseInt(event.target.value, 10))} /></span>
+      {step("Plus", more, size[name] >= MAX[name], () => set(name, size[name] + 1))}
+    </div>
+  );
 
   return (
-    <OglModal title={t.dialogTitle} onClose={onClose} error={message}>
-      <OglField name={t.title}>
-        <input type="text" data-work-text="" value={title} onChange={(event) => edit(setTitle)(event.target.value)} />
-        {nearLimit(titleLength) ? <small>{t.counter(titleLength, MAX_FIGURE_TEXT_CODE_POINTS)}</small> : null}
-      </OglField>
-      <div className={oglStyles.grid2}>
-        <OglField name={t.rows}>
-          <input type="number" min={1} max={MAX_GRID_ROWS} value={size.rows} data-table-rows=""
-            onChange={(event) => resize(asked(event.target.value, MAX_GRID_ROWS, size.rows), size.columns)} />
-        </OglField>
-        <OglField name={t.columns}>
-          <input type="number" min={1} max={MAX_GRID_COLUMNS} value={size.columns} data-table-columns=""
-            onChange={(event) => resize(size.rows, asked(event.target.value, MAX_GRID_COLUMNS, size.columns))} />
-        </OglField>
+    <OglModal title={t.dialogTitle} onClose={onClose} initialFocus={grid} error={refused ? t.refused : undefined}>
+      <button ref={grid} type="button" className={styles.grid} aria-label={t.insertSize(size.rows, size.columns)} aria-describedby="table-grid-keys" data-table-grid=""
+        onPointerMove={(event) => { const at = squareOf(event.target); if (at && (at.rows !== size.rows || at.columns !== size.columns)) setSize(at); }}
+        onKeyDown={onKeyDown} onClick={(event) => insert(squareOf(event.target) ?? size)}>
+        {Array.from({ length: SQUARES.rows * SQUARES.columns }, (_, index) => {
+          const row = Math.floor(index / SQUARES.columns) + 1, column = (index % SQUARES.columns) + 1;
+          return <span key={index} data-square={`${row},${column}`} data-on={(row <= size.rows && column <= size.columns) || undefined} data-head={row === 1 || undefined} />;
+        })}
+      </button>
+      <p id="table-grid-keys" className="visually-hidden">{t.gridKeys}</p>
+      <div className={styles.size} role="status" data-table-size-said="">{t.size(size.rows, size.columns)}</div>
+      <div className={styles.counts}>
+        {field("rows", t.rows, t.fewerRows, t.moreRows)}
+        {field("columns", t.columns, t.fewerColumns, t.moreColumns)}
       </div>
-      <OglCheck label={t.header} checked={header} onChange={() => edit(setHeader)(!header)} />
-      <More summary={t.more}>
-        <OglField name={t.cells}>
-          <textarea data-work-text="" value={cells} rows={6} spellCheck={false} data-table-cells="" onChange={(event) => write(event.target.value)} />
-          <small>{t.cellsHint}</small>
-        </OglField>
-        <OglField name={t.source}>
-          <input type="text" data-work-text="" value={source} placeholder={t.sourcePlaceholder} onChange={(event) => edit(setSource)(event.target.value)} />
-          {nearLimit(sourceLength) ? <small>{t.counter(sourceLength, MAX_FIGURE_TEXT_CODE_POINTS)}</small> : null}
-        </OglField>
-      </More>
       <OglFoot>
-        <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
-        <OglButton kind="primary" onClick={confirm} disabled={result === null}><OglGlyph name="Table2" />{t.confirm}</OglButton>
+        {onConvert && <OglButton kind="quiet" onClick={onConvert}>{t.fromText}</OglButton>}
+        <OglButton kind="primary" onClick={() => insert(size)}>{t.confirm}</OglButton>
       </OglFoot>
     </OglModal>
   );

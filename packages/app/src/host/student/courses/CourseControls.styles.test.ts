@@ -6,22 +6,22 @@ const works = parseCss(readFileSync(new URL("./WorksPage.module.css", import.met
 const course = parseCss(readFileSync(new URL("./coursePage.module.css", import.meta.url), "utf8"));
 const touch = "(max-width: 640px), (pointer: coarse)";
 
-it("keeps the active work grouping readable on the silver background", () => {
-  const active = computed(works, '.desk > [role="group"] [role="group"] > button[aria-pressed="true"]');
-  expect(active.background).toBe("#e7e7e5");
-  expect(contrast(rgb(active.background!), rgb(active.color!))).toBeGreaterThan(7);
+const look = parseCss(readFileSync(new URL("../look/look.module.css", import.meta.url), "utf8"));
+const phone = "(max-width:640.98px)";
+
+it("marks the pressed view of the works by its ink and a gold line under it (look A), not by a colour alone", () => {
+  expect(computed(look, ".tabs button[aria-pressed=true]")).toMatchObject({ color: "var(--ink)", "border-color": "var(--accent)", "font-weight": "600" });
 });
 
-it("expands the search clear target while keeping the icon compact", () => {
-  const clear = '.filters input[type="search"] ~ button';
-  expect(computed(works, clear, touch)).toMatchObject({ "inline-size": "44px", "block-size": "44px" });
-  expect(computed(works, clear + " svg", touch)["inline-size"]).toBe("16px");
+it("gives the display choices of the works a finger's height on a phone", () => {
+  expect(computed(works, ".display", phone)["min-height"]).toBe("44px");
+  expect(computed(works, ".prefs select", phone).height).toBe("44px");
+  expect(computed(works, ".prefs .check", phone)["min-height"]).toBe("44px");
 });
 
 it("keeps search, sort and extension fields readable above the mobile keyboard", () => {
-  for (const selector of ['.filters input[type="search"]', ".filters select", '.desk > [role="group"] select']) {
-    expect(computed(works, selector, touch)["font-size"]).toBe("max(16px, 1rem)");
-  }
+  expect(computed(look, ".find input", phone)["font-size"]).toBe("16px");
+  expect(computed(works, ".prefs select", phone)["font-size"]).toBe("max(16px,1rem)");
   for (const selector of ['.requestField input[type="text"]', ".requestForm textarea"]) {
     expect(computed(course, selector, touch)["font-size"]).toBe("max(16px, 1rem)");
   }
@@ -35,29 +35,26 @@ it("sizes the opener and navigation separately from the seven day columns", () =
   expect(day["min-inline-size"]).toBeUndefined();
 });
 
-it("enlarges the previous submission link, course disclosure and clear button on touch devices", () => {
-  const list = parseCss(readFileSync(new URL("./courses.module.css", import.meta.url), "utf8"));
-  expect(computed(list, ".previousReceipt", touch)).toMatchObject({ display: "inline-flex", "min-block-size": "44px" });
-  for (const selector of ['.courseRow button[aria-controls^="zadaci-"]', '.courseSearch input[type="search"] ~ button']) {
-    expect(computed(list, selector, touch)).toMatchObject({ "inline-size": "44px", "block-size": "44px" });
-  }
-  expect(computed(list, '.courseSearch input[type="search"]', touch)["font-size"]).toBe("max(16px, 1rem)");
+it("gives the index, the links, the materials and the ruler of the course page a finger's height on a phone", () => {
+  const sections = parseCss(readFileSync(new URL("./CourseSections.module.css", import.meta.url), "utf8"));
+  const weeks = parseCss(readFileSync(new URL("./weekly-plan/StudentWeeks.module.css", import.meta.url), "utf8"));
+  for (const selector of [".rail nav a", ".rail section li>a"]) expect(computed(sections, selector, phone)["min-height"]).toBe("44px");
+  expect(computed(weeks, ".weeks ul li>a", phone)["min-height"]).toBe("44px");
+  expect(parseFloat(computed(weeks, ".ruler>:not(:first-child)", phone).height!)).toBeGreaterThanOrEqual(44);
+  // Eight columns: a week is 44 px wide on a 390 px phone.
+  expect(computed(weeks, ".ruler", phone)["grid-template-columns"]).toBe("repeat(8,1fr)");
 });
 
-it("keeps the course request and short section links tappable without disabling wrapping", () => {
-  expect(computed(course, '.tasks button[aria-controls^="zahtjev-"]', touch)).toMatchObject({
-    "inline-size": "44px", "block-size": "44px",
-  });
-  expect(computed(course, ".jumps", touch)["flex-wrap"]).toBe("wrap");
-  expect(computed(course, ".jumps a", touch)).toMatchObject({ "min-inline-size": "44px", "min-height": "44px" });
+it("keeps the code field large and readable, and the course links of the list tappable", () => {
+  const enrol = parseCss(readFileSync(new URL("../enrol/Enrol.module.css", import.meta.url), "utf8"));
+  expect(computed(enrol, ".field input")).toMatchObject({ "min-height": "68px", "font-size": "26px" });
+  const desk = parseCss(readFileSync(new URL("./CourseDesk.module.css", import.meta.url), "utf8"));
+  expect(computed(desk, ".tasks a:first-child", phone)["min-height"]).toBe("44px");
 });
 
-it("matches student course section headings and keeps item titles in the interface face", () => {
-  const news = parseCss(readFileSync(new URL("./AnnouncementList.module.css", import.meta.url), "utf8"));
-  const heading = ':global([data-page="true"]) .list[data-role="student"] h2';
-  expect(computed(news, heading).font).toBe(computed(course, ".tasks h2").font);
-  expect(computed(news, '.list[data-role="student"] article > h3').font).toBe("600 var(--fs-md)/1.35 var(--ff-ui)");
-  expect(computed(news, ".list h2").font).toBeUndefined();
-  expect(computed(course, ".studentWeeks h3").font).toBe("600 var(--fs-title-sm)/1.32 var(--ff-ui)");
-  expect(computed(course, ".term h3").font).toBe("600 var(--fs-md)/1.35 var(--ff-ui)");
+it("gives every section of the course page the same serif heading and keeps item titles in the interface face", () => {
+  const sections = parseCss(readFileSync(new URL("./CourseSections.module.css", import.meta.url), "utf8"));
+  expect(computed(sections, ".head h2").font).toBe("500 21px/1.25 var(--head)");
+  expect(computed(sections, ".news article>h3").font).toBe("600 14.5px/1.35 var(--ff-ui)");
+  expect(computed(sections, ".section h3").font).toBe("600 13.5px/1.5 var(--ff-ui)");
 });

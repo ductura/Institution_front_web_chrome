@@ -5,7 +5,7 @@
 // one dialog, over the real time-machine port, and the "Usporedi predaje" request (ED-OGL-26) with the comparison of two
 // submissions over the shared comparison client. It also answers Ctrl+S
 // ("Ručna kopija", ED-OGL-20-RUCNA-KOPIJA).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { commentReturn } from "../../shared/replay-entry/entry";
@@ -14,12 +14,23 @@ import { offerWorkHistory, WORK_COMPARE_EVENT, WORK_HISTORY_EVENT } from "../../
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
-import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
+import type { TimeMachinePort } from "../../student/time-machine/model";
+import { workBlocks } from "../../shared/work-paper/saved-work";
+import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { readTeam } from "../../student/work-team/read";
-import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
-import { WorkHistoryDialog, type CopyReaders, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
+import { SubmissionCompareDialog } from "../compare/LazySubmissionCompareDialog";
+import type { CopyReaders, WorkHistoryDialogProps } from "./WorkHistoryDialog";
 import { postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine.ts";
 import { ManualCopyKey } from "./ManualCopyKey";
+import { clientRestorePort } from "../../student/document-history/restore/client-port";
+import { useRestoreEditor } from "../../student/document-history/restore/restore-editor";
+import { useRestore } from "../../student/document-history/restore/use-restore";
+import { clientDocumentHistoryPort } from "../../shared/document-history/client-port";
+import DocumentHistory from "../../shared/document-history/DocumentHistory";
+import type { DocumentHistoryPort } from "../../shared/document-history/model";
+import { StudioReceipts } from "../left/StudioReceipts";
+
+const WorkHistoryDialog = lazy(() => import("./WorkHistoryDialog").then((m) => ({ default: m.WorkHistoryDialog })));
 
 export type WorkHistoryHostProps = {
   readonly documentId: string;
@@ -28,13 +39,16 @@ export type WorkHistoryHostProps = {
   readonly replayHref: string;
   readonly port?: TimeMachinePort;
   readonly client?: ComparisonApi;
+  readonly importsPort?: DocumentHistoryPort;
   /** Overrides whether "Spremi točku" is offered; by default it is, while the work in this tab is not submitted. */
   readonly canSave?: boolean;
   readonly saveCheckpoint?: WorkHistoryDialogProps["saveCheckpoint"];
 };
 
-export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, client, canSave, saveCheckpoint }: WorkHistoryHostProps) {
+export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, client, importsPort, canSave, saveCheckpoint }: WorkHistoryHostProps) {
   const [view, setView] = useState<"history" | "compare" | null>(null);
+  // Keep the dialog mounted after its first request: saving a named copy can outlive the window.
+  const [historyRequested, setHistoryRequested] = useState(false);
   const close = () => setView(null);
   const submitted = useLocalSubmittedIfAny();
   const mayPoint = canSave ?? submitted === false;
@@ -45,14 +59,19 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   useEffect(() => {
     if (!known) return undefined;
     const search = new URLSearchParams(window.location.search);
-    if (search.get("povijest") === "1") setView("history");
+    const openHistory = () => {
+      setHistoryRequested(true);
+      setView("history");
+    };
+    if (search.get("povijest") === "1") openHistory();
     // The Mentor card may not be mounted until its drawer opens on phones.
     const group = commentReturn(window.location.search) ? "comments"
       : search.get("usporedi") === "1" && !search.has("povijest") ? "work" : null;
     const frame = group ? window.requestAnimationFrame(() => requestPanel(group)) : null;
     const asked = (event: Event) => {
       event.preventDefault();
-      setView(event.type === WORK_COMPARE_EVENT ? "compare" : "history");
+      if (event.type === WORK_COMPARE_EVENT) setView("compare");
+      else openHistory();
     };
     document.addEventListener(WORK_HISTORY_EVENT, asked);
     document.addEventListener(WORK_COMPARE_EVENT, asked);
@@ -75,17 +94,37 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
     return () => { live = false; };
   }, [reading, assignmentId]);
   const editor = useLocalEditorIfAny();
-  // The text now in the editor, in the shape of a saved version's text, read when a comparison is asked for.
-  const readCurrent = useCallback((): VersionText => (editor === null || editor.isDestroyed ? { kind: "unreadable" }
-    : versionText(JSON.stringify({ doc: editor.getJSON() }))), [editor]);
+  // The text now in the editor, as the blocks of its sheet, read when a comparison is asked for.
+  const readCurrent = useCallback(() => (editor === null || editor.isDestroyed ? null : workBlocks(editor.getJSON())), [editor]);
+  // The same page rules as the editor's sheet, read only once the history is open.
+  const { format } = useWorkPageFormat(reading ? assignmentId : undefined, null);
   if (!known) return null;
+  const history: WorkHistoryDialogProps = {
+    open: view === "history", onClose: close, onCompare: () => setView("compare"), documentId, port: realPort, replayHref, canSave: mayPoint, readers, format,
+    ...(editor === null ? {} : { readCurrent }), ...(saveCheckpoint === undefined ? {} : { saveCheckpoint }),
+  };
   // ED-OGL-20-RUCNA-KOPIJA: Ctrl+S keeps "Ručna kopija" only inside the editor's document (where the tab's unconfirmed
   // changes are known); the teacher's editor does not mount this host, as the sample's mentor makes no copy.
   return <>
     {editor !== null ? <ManualCopyKey documentId={documentId} may={mayPoint} save={saveCheckpoint ?? postTimeMachineCheckpoint} /> : null}
-    <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={view === "history"} onClose={close} onCompare={() => setView("compare")} documentId={documentId}
-    port={realPort} replayHref={replayHref} canSave={mayPoint} readers={readers}
-    {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />
+    {/* Outside the editor's document (the teacher's page) there is no text to restore into and no import to show. */}
+    {historyRequested && <Suspense fallback={null}>
+      {submitted === null ? <WorkHistoryDialog {...history} /> : <OwnWorkHistory key={documentId} {...history} importsPort={importsPort} />}
+    </Suspense>}
     {view === "compare" ? <SubmissionCompareDialog client={realClient} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} /> : null}
   </>;
+}
+
+/** The window over the student's own open text: restoring goes through the editor's save path, and the imports stand under the copies. */
+function OwnWorkHistory({ importsPort, ...history }: WorkHistoryDialogProps & { importsPort?: DocumentHistoryPort }) {
+  const editor = useRestoreEditor();
+  const restorePort = useMemo(() => clientRestorePort(editor), [editor]);
+  const restore = useRestore(history.documentId, restorePort);
+  const imports = useMemo(() => importsPort ?? clientDocumentHistoryPort(), [importsPort]);
+  return (
+    <WorkHistoryDialog {...history} {...(history.canSave ? { restore } : {})}>
+      <DocumentHistory workId={history.documentId} port={imports} />
+      <StudioReceipts documentId={history.documentId} />
+    </WorkHistoryDialog>
+  );
 }

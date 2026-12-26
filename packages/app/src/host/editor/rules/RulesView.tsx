@@ -23,7 +23,7 @@ import type { WorkRulesRead } from "./work-rules/port";
 
 export function RulesView({ head, work, real, format, tools, onAgain, onLeave }: {
   /** The faculty, why its rules hold and the choice, with the notice that the rules did not come; null until the server names them. */
-  head: ((notice: ReactNode) => ReactNode) | null; work: WorkRulesRead | null; real: RealRules | null; format: RulesRead | null; tools: readonly ToolKey[] | null;
+  head: ((notice: ReactNode, recorded: string | null) => ReactNode) | null; work: WorkRulesRead | null; real: RealRules | null; format: RulesRead | null; tools: readonly ToolKey[] | null;
   onAgain: () => void; onLeave: () => void;
 }) {
   const outline = useDialogOffered("oglViews"), page = useDialogOffered("pageFormat");
@@ -31,7 +31,10 @@ export function RulesView({ head, work, real, format, tools, onAgain, onLeave }:
   const facultyView = facultyViewOf(format);
   // Rules that hold without their values are as unavailable as an answer that did not come; general rules have no package.
   const inForce = work.kind === "ready" ? work.rules.inForce : null;
-  const missing = format.kind !== "ready" || !inForce || (inForce.profileId !== null && facultyView?.kind !== "ready");
+  // A submitted work has the rules its submission recorded, whatever holds today; one that recorded none waits for none.
+  const submitted = work.kind === "ready" ? work.rules.submitted : null;
+  const named = submitted ? submitted.source !== null && submitted.source !== "none" : inForce !== null && inForce.profileId !== null;
+  const missing = format.kind !== "ready" || !inForce || (named && facultyView?.kind !== "ready");
   // Values without the rules they belong to are not shown as the rules of this work.
   const ready = !missing && facultyView?.kind === "ready" ? facultyView : null;
   const notice = missing ? (
@@ -42,7 +45,7 @@ export function RulesView({ head, work, real, format, tools, onAgain, onLeave }:
   ) : null;
   return (
     <div data-rules="ready">
-      {head ? head(notice) : notice}
+      {head ? head(notice, ready?.profileId ?? null) : notice}
       {ready ? <FacultyRulesSection view={ready} /> : null}
       {real || format.kind === "ready" ? <ScopeSection real={real} format={format} tools={tools} onlyKnown={missing} /> : null}
       {ready ? <RequirementsCheck format={format} /> : null}

@@ -23,8 +23,8 @@ for (const width of [1440, 400]) {
 
       const popover = page.getByRole("dialog", { name: "Izvori", exact: true });
       const action = popover.getByRole("option", { name: /Dodaj novi izvor/ });
-      // STUD-0 (Daniel 13. 12.): --raised is the student package's (#2c2d2c dark, #fffefa light).
-      const raised = theme === "dark" ? "rgb(44, 45, 44)" : "rgb(255, 254, 250)";
+      // CRNI-DIJALOZI: near black in the dark theme, as every window; --raised is the student package's in the light one.
+      const raised = theme === "dark" ? "rgb(25, 26, 26)" : "rgb(255, 254, 250)";
       await expect(action).toBeVisible();
       await expect(popover).toHaveCSS("background-color", raised);
       await expect(popover).toHaveCSS("backdrop-filter", "none");
@@ -39,11 +39,11 @@ for (const width of [1440, 400]) {
       // ED-PARITET-STUDENT: the window has the sample's frame (ogledni-rad editor.css `dialog`, mobile.css): the panel's
       // colour, a 19px corner and the padding in its parts; up to 760px it is a sheet at the bottom of the screen.
       const narrow = width <= 760;
-      await expect(dialog).toHaveCSS("background-color", theme === "dark" ? "rgb(34, 35, 35)" : "rgb(250, 249, 246)");
+      await expect(dialog).toHaveCSS("background-color", theme === "dark" ? "rgb(25, 26, 26)" : "rgb(250, 249, 246)");
       await expect(dialog).toHaveCSS("border-radius", narrow ? "20px 20px 0px 0px" : "19px");
       await expect(dialog).toHaveCSS("padding", "0px");
       await expect(dialog.locator("> header")).toHaveCSS("padding", narrow ? "11px 15px 11px 18px" : "14px 18px 14px 24px");
-      await expect(dialog.locator("> header").getByRole("heading")).toHaveCSS("font-size", narrow ? "17.6px" : "18.88px");
+      await expect(dialog.locator("> header").getByRole("heading")).toHaveCSS("font-size", "15px");
 
       // The window comes in with a short slide; its place is measured once it stands.
       await dialog.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));

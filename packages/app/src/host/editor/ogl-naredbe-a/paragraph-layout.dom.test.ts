@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
-import { ParagraphLayout } from "./ParagraphLayout";
+import { alignmentOf, alignSelection, ParagraphLayout } from "./ParagraphLayout";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -35,10 +35,16 @@ const choose = (index: number, value: string) => act(() => {
 });
 const apply = () => act(() => host.querySelector("button")!.click());
 
-it("keeps older works free of v5 commands", () => {
+it("keeps older works free of v5 commands and says why", () => {
   mount(4);
   expect(host.querySelector("select")).toBeNull();
+  expect(host.querySelector("[data-layout-older]")?.textContent).toContain("ne sprema poravnanje ni uvlaku");
   expect(editor.view.dom.querySelector("p[data-align]")).toBeNull();
+});
+
+it("says nothing about older works in a v5 work", () => {
+  mount();
+  expect(host.querySelector("[data-layout-older]")).toBeNull();
 });
 
 it("applies both fields in one undo step and omits defaults in the saved document", () => {
@@ -82,4 +88,20 @@ it.each(["selection", "content", "locked"])("rejects a stale change after %s", (
   expect(close).not.toHaveBeenCalled();
   expect(editor.getJSON()).toEqual(before);
   expect(host.querySelector("[role=alert]")).not.toBeNull();
+});
+
+it("aligns every selected paragraph from the toolbar in one undo step and leaves older works alone", () => {
+  mount(5, 10);
+  const before = editor.getJSON();
+  expect(alignmentOf(editor)).toBe("");
+  expect(alignSelection(editor, "justify")).toBe(true);
+  expect(alignmentOf(editor)).toBe("justify");
+  editor.commands.undo();
+  expect(editor.getJSON()).toEqual(before);
+  editor.setEditable(false);
+  expect(alignSelection(editor, "center")).toBe(false);
+  act(() => root.unmount()); editor.destroy();
+  mount(4);
+  expect(alignmentOf(editor)).toBeNull();
+  expect(alignSelection(editor, "center")).toBe(false);
 });

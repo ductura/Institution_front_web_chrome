@@ -59,7 +59,7 @@ test("the filters narrow the list by keyboard, and the list view and the next pe
   await expect(main(page).getByRole("link", { name: /^Otvori: / })).toHaveCount(3);
   await main(page).getByLabel("Kolegij").selectOption({ label: "Ekologija grada" });
   await expect(main(page).getByRole("link", { name: /^Otvori: / })).toHaveCount(1);
-  await main(page).getByLabel("Vrsta").selectOption("extension");
+  await main(page).getByLabel("Vrsta").selectOption({ label: "Produljenje roka" });
   await expect(main(page).getByText("Nijedna stavka ne odgovara odabranim filtrima.")).toBeVisible();
   await axe(page, info, "kalendar-prazan-filtar");
   await main(page).getByLabel("Kolegij").selectOption({ label: "Svi kolegiji" });
@@ -80,7 +80,7 @@ test("an empty period and a failed read are different pages; the failed read ask
   let unavailable = true;
   await teacher(page, () => (unavailable ? { status: 503, body: { error: "unavailable" } } : { status: 200, body: { items: [] } }));
   await page.goto("/aplikacija/nastavnik/kalendar");
-  await expect(main(page).getByText("Kalendar trenutačno nije dostupan. Pokušajte ponovno.")).toBeVisible();
+  await expect(main(page).getByText("Kalendar trenutačno nije dostupan.")).toBeVisible();
   await expect(main(page).getByText("U ovom razdoblju nema stavki.")).toHaveCount(0);
   await axe(page, info, "kalendar-greska");
   unavailable = false;
@@ -108,7 +108,7 @@ test("clear both calendar filters on a phone without changing period or rereadin
   const course = calendar.getByLabel("Kolegij", { exact: true });
   const kind = calendar.getByLabel("Vrsta", { exact: true });
   await course.selectOption({ label: "Ekologija grada" });
-  await kind.selectOption("extension");
+  await kind.selectOption({ label: "Produljenje roka" });
   const before = seen.length;
   await calendar.getByRole("button", { name: "Poništi filtre" }).click();
   await expect(course).toBeFocused();

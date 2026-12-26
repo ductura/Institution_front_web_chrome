@@ -1,7 +1,8 @@
 /** WEB-LEKTA-POPRAVAK: the text of Lekta's automatic repair of a .docx's form, done in this browser. */
 export const popravakMessages = {
   title: "Lektin popravak oblika rada",
-  lead: "Učitajte svoj rad (.docx) i Lekta će ispraviti samo oblik prema pravilima izabranog fakulteta: margine, font, prored, poravnanje, brojeve stranica, oblik naslova i fusnota i prazne odlomke. Vaše rečenice se ne mijenjaju. Sve se radi u ovom pregledniku: datoteka se ne šalje na poslužitelj i ne ostaje zapisana kad zatvorite stranicu. Izvorna datoteka ostaje netaknuta; popravljenu preuzimate kao novu.",
+  lead: "Učitajte svoj rad (.docx) i Lekta će ispraviti samo oblik prema pravilima izabranog fakulteta: margine, font, prored, poravnanje, brojeve stranica, oblik naslova i fusnota i prazne odlomke. Vaše rečenice se ne mijenjaju.",
+  privacy: "Sve se radi u ovom pregledniku: datoteka se ne šalje na poslužitelj i ne ostaje zapisana kad zatvorite stranicu. Izvorna datoteka ostaje netaknuta; popravljenu preuzimate kao novu.",
   back: "Natrag na Lektine alate",
   toolsLink: "Lektin popravak oblika rada (.docx)",
   profile: {

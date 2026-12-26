@@ -106,6 +106,8 @@ export const absStatus = (words: number | null): string => (words === null || wo
 export type PrepInput = {
   since: string | null; changed: number | null; resolved: number | null;
   agreed: readonly { text: string; done: boolean }[]; openComments: number | null; words: number | null; toReview: number | null;
+  /** Questions the student collected beside the chapters while writing. */
+  questions?: readonly string[];
 };
 
 /** The text sent or copied to the mentor (prototype prepText); a count the page does not know is left out. */
@@ -116,7 +118,7 @@ export function prepText(input: PrepInput): string {
     input.resolved === null ? null : fill(p.resolved, { n: input.resolved })].filter((x) => x !== null).join(", ");
   const agreed = input.agreed.length === 0 ? [] : [p.agreed, ...input.agreed.map((a) => `${a.done ? "✓" : "○"} ${a.text}`)];
   const scope = input.words === null ? null : [fill(p.scope, { words: input.words }), input.toReview === null ? null : fill(p.toReview, { n: input.toReview })].filter((x) => x !== null).join(", ");
-  return [p.title, first, ...agreed, input.openComments === null ? null : fill(p.open, { n: input.openComments }), scope, p.need]
+  return [p.title, first, ...agreed, input.openComments === null ? null : fill(p.open, { n: input.openComments }), scope, p.need, ...(input.questions ?? []).map((q) => `– ${q}`)]
     .filter((line) => line !== null && line !== "").join("\n");
 }
 

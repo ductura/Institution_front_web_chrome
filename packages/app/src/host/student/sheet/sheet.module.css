@@ -1,0 +1,65 @@
+/* What the pages of one task add to the look (../look): a sheet of paper as tall as its text, the column beside it,
+   sections and rows under a hairline, and the fields. Colours are the look's variables. */
+/* The shell keeps "zadatak" and its pages in the narrow column; the look's width holds there too. */
+:global([data-page="true"]):has(.full){--main-narrow-w:var(--main-w)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 316px;grid-template-rows:auto 1fr;gap:0 44px;align-items:start;margin-top:18px}
+.split>.sheet{grid-column:1}
+.side{grid-column:2;display:grid;gap:24px;align-content:start}
+.stick{position:sticky;top:18px}
+
+/* On the paper the ink is dark in both themes, so the app's own text colours follow it there. */
+.sheet{--ink:var(--paper-ink);--ink-2:#4b4a45;--ink-3:var(--paper-2);--rule:var(--paper-rule);--rule-2:var(--paper-rule);--line:var(--paper-rule);--focus-ring:#355b81;
+container-type:inline-size;padding:52px 60px 56px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade);font:15px/1.65 var(--serif);overflow-wrap:anywhere}
+/* The same text without the paper: white paper is only for what the student wrote (look A). */
+.plain{container-type:inline-size;min-width:0;font:15px/1.65 var(--serif);overflow-wrap:anywhere}
+.split>.plain{grid-column:1}
+:is(.sheet,.plain) h2{font:600 17px/1.35 var(--serif);letter-spacing:0}
+:is(.sheet,.plain) h3{font:600 15px/1.4 var(--serif);letter-spacing:0}
+:is(.sheet,.plain) .title{font-weight:500;font-size:27px;line-height:1.22;letter-spacing:-.015em;text-wrap:balance}
+:is(.sheet,.plain) .over{color:var(--ink-3);font:13.5px/1.5 var(--ff-ui)}
+
+.part{padding-top:18px;border-top:1px solid var(--line)}
+.part>h2,.head{font:500 19px/1.25 var(--head);letter-spacing:-.01em}
+.stack{display:grid;gap:28px;margin-top:18px;align-content:start}
+.rows{margin-top:10px}
+.rows>li{padding:10px 0;border-top:1px solid var(--line)}
+.rows>li:first-child{border-top:0}
+.gap.gap{margin-top:12px}
+.fine{color:var(--ink-3);font-size:13px;line-height:1.5}
+
+/* A date as the list of tasks writes it, larger. */
+.big{display:flex;align-items:center;gap:14px}
+.big b{font:500 50px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.03em}
+.big>span{display:block;color:var(--ink-3);font-size:13.5px;line-height:1.4}
+.big strong{display:block;color:var(--ink);font-weight:600;font-size:15px}
+
+.field{display:grid;gap:6px}
+.field label,.label{font-weight:600;font-size:13.5px}
+.field :is(select,textarea,input){width:100%;min-height:44px;margin:0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--lift);color:inherit;font:14px/1.5 var(--ff-ui)}
+.field textarea{resize:vertical}
+.field :is(select,textarea,input):focus-visible{outline:2px solid var(--focus-ring);outline-offset:1px}
+.wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.error{color:var(--error)}
+.warn{color:var(--warn);font-weight:500}
+
+@media(max-width:899.98px){
+.split{grid-template:none/minmax(0,1fr);gap:22px}
+.split>:is(.sheet,.plain),.side{grid-column:1}
+.stick{position:static}
+}
+@media(max-width:640.98px){
+.sheet{padding:30px 22px 34px}
+:is(.sheet,.plain) .title{font-size:23px}
+.field :is(select,textarea,input){font-size:16px}
+}
+
+/* A table with the lines of its rows and columns; a wide one scrolls in its own frame. */
+.scroll{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.scroll:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.scroll table{width:100%;border-collapse:collapse;text-align:left}
+.scroll :is(th,td){padding:var(--cell-pad,10px 14px);border:0 solid var(--line);vertical-align:top;font-weight:400}
+.scroll :is(th,td)+:is(th,td){border-left-width:1px}
+.scroll tbody>tr>*{border-top-width:1px}
+.scroll thead th{color:var(--ink-3);font-size:13px}
+.scroll thead th strong,.scroll tbody th{color:var(--ink);font-weight:600;font-size:13.5px}
+.scroll [data-n]{text-align:right;font-variant-numeric:tabular-nums}

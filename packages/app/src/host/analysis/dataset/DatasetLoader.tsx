@@ -1,8 +1,9 @@
 "use client";
 
-import { Button, Card, DataTable, TextArea, TextField, type DataTableColumn } from "@ductura/ui";
+import { TextArea, TextField, type DataTableColumn } from "@ductura/ui";
 import { useRef, useState } from "react";
 
+import { Act, Part, Table, useStudentLook } from "../look";
 import type { Dataset } from "./infer-kinds";
 import { describeError } from "./describe-error";
 import { datasetMessages as t } from "./messages.hr";
@@ -38,6 +39,8 @@ const COLUMN_TABLE: DataTableColumn<ColumnRow>[] = [
  * parent that a set it was given is gone (new input that failed, or "Očisti").
  */
 export function DatasetLoader({ onLoaded, onCleared }: { onLoaded: (dataset: Dataset) => void; onCleared?: () => void }) {
+  // The student sees the set itself beside the form (DatasetSheet).
+  const beside = useStudentLook();
   const [state, setState] = useState<LoaderState>({ kind: "idle" });
   const [text, setText] = useState("");
   // Counts reads; a read that is no longer the latest (cleared, or another file chosen) is dropped when it ends.
@@ -67,7 +70,7 @@ export function DatasetLoader({ onLoaded, onCleared }: { onLoaded: (dataset: Dat
 
   const refused = state.kind === "refused" ? state : undefined;
   return (
-    <Card title={t.title} level={2}>
+    <Part title={t.title}>
     <div className={styles.loader}>
       <p>{t.lead}</p>
       <TextField label={t.file} hint={t.fileHint} type="file" accept=".csv,.txt,text/csv,text/plain"
@@ -75,8 +78,8 @@ export function DatasetLoader({ onLoaded, onCleared }: { onLoaded: (dataset: Dat
       <TextArea label={t.paste} hint={t.pasteHint} value={text} rows={6} spellCheck={false}
         onChange={(event) => setText(event.target.value)} />
       <div className={styles.actions}>
-        <Button busy={state.kind === "reading"} aria-disabled={text.trim() === ""} onClick={() => { if (text.trim() === "") return; generation.current += 1; apply(stateOfText(text)); }}>{t.load}</Button>
-        <Button tone="ghost" onClick={() => { generation.current += 1; setText(""); apply({ kind: "idle" }); }}>{t.clear}</Button>
+        <Act busy={state.kind === "reading"} aria-disabled={text.trim() === ""} onClick={() => { if (text.trim() === "") return; generation.current += 1; apply(stateOfText(text)); }}>{t.load}</Act>
+        <Act tone="ghost" onClick={() => { generation.current += 1; setText(""); apply({ kind: "idle" }); }}>{t.clear}</Act>
       </div>
       {state.kind === "reading" && <p role="status">{t.reading}</p>}
       {refused && (
@@ -89,10 +92,10 @@ export function DatasetLoader({ onLoaded, onCleared }: { onLoaded: (dataset: Dat
       {state.kind === "loaded" && (
         <>
           <p role="status">{t.loaded.replace("{rows}", String(state.dataset.rows.length)).replace("{columns}", String(state.dataset.columns.length))}</p>
-          <DataTable caption={t.columns} columns={COLUMN_TABLE} rows={state.dataset.columns} rowKey={(column) => column.name} empty={t.columns} />
+          {beside ? null : <Table caption={t.columns} columns={COLUMN_TABLE} rows={state.dataset.columns} rowKey={(column) => column.name} empty={t.columns} />}
         </>
       )}
     </div>
-    </Card>
+    </Part>
   );
 }

@@ -1,7 +1,7 @@
 /* ED-OGL-6: the sample editor's #modal (public/ogledni-rad editor.css: .entry, .note, .infoBox, .group), whose colours and
    parts come from ogl-dialog (OglScope, oglStyles). The shared CheckActionList keeps its own look; only its frame is set here. */
 .sheet {
-  font-size: 15px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 
@@ -17,7 +17,7 @@
 /* The sample's group heading (#modal h3): a sentence-case title in the dialog's own font. */
 :global([data-editor-look]) .sheet.sheet h3 {
   font-family: inherit;
-  font-size: 16.48px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   letter-spacing: normal;
   text-transform: none;

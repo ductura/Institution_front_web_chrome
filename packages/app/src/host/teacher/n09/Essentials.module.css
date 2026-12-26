@@ -1,0 +1,33 @@
+.brief { display: none; }
+@media screen and (max-width: 640px) {
+  .brief {
+    display: block;
+    min-width: 0;
+    color: var(--ink);
+    font: 400 14px/1.45 var(--ff-ui);
+    overflow-wrap: anywhere;
+  }
+  .brief summary { display: flex; align-items: center; cursor: pointer; padding: 12px 0; font-weight: 600; }
+  .brief p { margin: 0 0 10px; }
+  .brief button:focus-visible, .brief summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .brief ol { display: block; min-height: 0; margin-bottom: 12px; }
+  .brief ol li + li { border-inline-start: none; border-block-start: 1px solid var(--rule); }
+  .brief ol button { display: flex; padding: 9px 0; align-items: center; gap: 8px; min-height: 44px; }
+  .brief ol button span { margin-inline-start: auto; }
+  .brief ol svg { flex: none; margin: 0; }
+  .brief > button { margin-bottom: 10px; }
+  .edges { display: flex; gap: 10px; margin-bottom: 12px; }
+  .edges button {
+    flex: 1;
+    cursor: pointer;
+    text-align: start;
+    color: var(--ink);
+    font: inherit;
+    background: transparent;
+    border: 1px solid var(--rule-2);
+    border-radius: 6px;
+    padding: 8px;
+    min-height: 44px;
+  }
+  .edges span { display: block; color: var(--ink-2); }
+}

@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-
-import { Card, KeyValueList, PageFrame } from "@ductura/ui";
+import { useEffect, useState } from "react";
 
 import { readSession } from "../../../../../src/client/api.ts";
 import { appHref } from "../../../../../src/components/shell/nav.ts";
@@ -10,7 +8,9 @@ import { appHref } from "../../../../../src/components/shell/nav.ts";
 import { useHost } from "../../../src/host/context";
 import { useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
-import { StudentSettingsLinks, StudentSettingsSection } from "../../../src/host/settings/profile/StudentSettingsLinks";
+import { Pane } from "../../../src/host/settings/pane/Pane";
+import { SettingsDesk } from "../../../src/host/settings/pane/SettingsDesk";
+import pane from "../../../src/host/settings/pane/settings.module.css";
 import { CalendarFeedSettings } from "../../../src/host/settings/calendar/CalendarFeedSettings";
 import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
 import { DisplaySettings } from "../../../src/host/settings/display/DisplaySettings";
@@ -18,25 +18,24 @@ import { RegionSettings } from "../../../src/host/settings/region/RegionSettings
 import { ViewDefaultsSettings } from "../../../src/host/settings/views/ViewDefaultsSettings";
 import { TeachingDefaultsSettings } from "../../../src/host/settings/teaching/TeachingDefaultsSettings";
 import { ShortcutsSettings } from "../../../src/host/settings/shortcuts/ShortcutsSettings";
+import { LookPage } from "../../../src/host/student/look/Look";
+import { offersStaffEnrol } from "../../../src/host/student/enrol/staff-entry";
+import { enrolText } from "../../../src/host/student/enrol/messages.hr";
 import { shellRole } from "../../../src/routes";
 import type { ShellRole } from "../../../../../src/components/shell/nav.ts";
 import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSettings";
 
 /**
- * Profile settings (WEB-1804, M11.5, D-70): the language and region
- * (POST-WEB-REGIJA); the name from AAI@EduHr (read only); and the in-app
- * notification settings behind their port.
+ * Profile settings (WEB-1804, M11.5, D-70): one page for every role, an index and one open section. A role gets only
+ * its own sections: the calendar link is the student's, the defaults for a new assignment the teacher's.
  */
 export function ProfileSettings({ notifications }: { notifications?: NotificationSettingsPort }) {
   const { app } = useLocale();
-  const { base, role: hostRole } = useHost();
-  const student = hostRole === "student";
-  const section = (id: string, content: ReactNode) => student
-    ? <StudentSettingsSection id={id}>{content}</StudentSettingsSection>
-    : id === "postavke-obavijesti" ? <div id={id}>{content}</div> : content;
+  const { base, role: hostRole, accounts = [] } = useHost();
   const p = app.profile;
   const [name, setName] = useState<string | null | undefined>(undefined);
   const [role, setRole] = useState<ShellRole | null>(null);
+  const [secondFactor, setSecondFactor] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -51,47 +50,34 @@ export function ProfileSettings({ notifications }: { notifications?: Notificatio
   }, []);
 
   return (
-    <section className="page">
-      <PageFrame title={p.title} lede={p.intro}>
-        {student && <StudentSettingsLinks />}
-
-        {/* POST-WEB-REGIJA: the language, the zone, the date and time shapes and the first day of the week. */}
-        {section("postavke-regija", <RegionSettings />)}
-
-        {/* POST-WEB-ZADANI-PRIKAZI-IZGLED: the page after sign-in and the default views of the lists. */}
-        {section("postavke-prikazi", <ViewDefaultsSettings role={role} />)}
-
-        {/* STU-KALENDAR-VEZA-WEB: the standing calendar link; students only. */}
-        {student ? section("postavke-kalendar", <CalendarFeedSettings />) : null}
-
-        {/* POST-WEB-NASTAVNIK-ZADANO-IZGLED: the teacher's defaults for a new assignment, the review and notices. */}
-        {role === "teacher" ? <TeachingDefaultsSettings /> : null}
-
-        {/* POST-WEB-PRECACI-IZGLED: the shell's keyboard shortcuts, on or off, single key and layout. */}
-        {section("postavke-precaci", <ShortcutsSettings />)}
-
-        {/* STU-POSTAVKE-PRIKAZA: text size, theme, motion, contrast and spacing, kept in this browser. */}
-        {section("postavke-izgled", <DisplaySettings />)}
-
-        {section("postavke-ime", <Card level={2} title={p.name.heading}>
-          <KeyValueList items={[{ id: "name", label: p.name.label, value: name === undefined ? app.host.loading : name ?? p.name.none }]} />
-          <p>{p.name.hint}</p>
-          {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile, not only from the foot. */}
-          <p><a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a></p>
-        </Card>)}
-
-        {/* WEB-POSTAVKE-PROFIL: the state and the picture shown at the avatar of the shell. */}
-        {section("postavke-profil", <ProfileFaceSettings />)}
-
-        {/* IDE-2FA-WEB-LOGIKA: switching the second factor on, and new recovery codes. */}
-        {section("postavke-potvrda", <SecondFactorSettings />)}
-
-        {section("postavke-obavijesti", (
-          <Card level={2} title={p.notifications.heading}>
-            <NotificationSettingsForm notifications={notifications} />
-          </Card>
-        ))}
-      </PageFrame>
-    </section>
+    <LookPage title={p.title} sub={p.intro}>
+      <SettingsDesk label={p.title} all={p.index.all} sections={[
+        // The name from AAI@EduHr (read only), the picture and the state shown at the avatar of the shell.
+        { id: "postavke-ime", label: p.index.person, content: (
+          <Pane title={p.index.person}>
+            <ProfileFaceSettings initials={initialsOf(name)}>
+              <strong>{name === undefined ? app.host.loading : name ?? p.name.none}</strong>
+              {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile. */}
+              <p>{p.name.hint} <a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a>
+                {/* IDN-17: a quiet way for staff who also study; a student has the page in the menu. */}
+                {offersStaffEnrol(hostRole, accounts) ? <><br /><a href={appHref(base, "/student/upis-u-kolegij")}>{enrolText.staffEntry}</a></> : null}
+              </p>
+            </ProfileFaceSettings>
+          </Pane>
+        ) },
+        { id: "postavke-regija", label: p.region.heading, content: <RegionSettings /> },
+        { id: "postavke-izgled", label: p.display.heading, content: <DisplaySettings /> },
+        { id: "postavke-prikazi", label: p.views.heading, content: <ViewDefaultsSettings role={role} /> },
+        ...(role === "teacher" ? [{ id: "postavke-nastava", label: p.teaching.heading, content: <TeachingDefaultsSettings /> }] : []),
+        { id: "postavke-obavijesti", label: p.notifications.heading, content: (
+          <Pane title={p.notifications.heading}><div className={pane.notices}><NotificationSettingsForm notifications={notifications} /></div></Pane>
+        ) },
+        ...(hostRole === "student" ? [{ id: "postavke-kalendar", label: p.index.calendar, content: <CalendarFeedSettings /> }] : []),
+        { id: "postavke-precaci", label: p.shortcuts.heading, content: <ShortcutsSettings /> },
+        { id: "postavke-potvrda", label: p.index.secondFactor, empty: !secondFactor, content: <SecondFactorSettings onShown={setSecondFactor} /> },
+      ]} />
+    </LookPage>
   );
 }
+
+const initialsOf = (name: string | null | undefined) => (name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toLocaleUpperCase("hr")).join("");

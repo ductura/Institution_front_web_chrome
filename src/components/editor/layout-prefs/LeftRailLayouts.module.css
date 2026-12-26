@@ -15,13 +15,13 @@
 :global(:root[data-editor-look]) .tabs :global(.panel-tabs__tab) {
   position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 1 auto; min-inline-size: 0; gap: 5px; margin-block-end: -1px;
   min-block-size: 36px; padding: 8px 0 9px; border: 0; border-block-end: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none;
-  font-size: 0.86rem; font-weight: 400; color: var(--ink-2); white-space: nowrap;
+  font-size: var(--fs-ui); font-weight: 400; color: var(--ink-2); white-space: nowrap;
 }
 :global(:root[data-editor-look]) .tabs :global(.panel-tabs__tab:hover) { background: transparent; color: var(--ink); }
 :global(:root[data-editor-look]) .tabs :global(.panel-tabs__tab[aria-selected="true"]) { color: var(--accent); font-weight: 500; box-shadow: none; border-block-end-color: var(--accent); }
 :global(:root[data-editor-look]) .tabs :global(.panel-tabs__count),
 :global(:root[data-editor-look]) .count {
-  margin: 0; min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 0.775rem var(--ff-ui, inherit); color: inherit;
+  margin: 0; min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 var(--fs-sm) var(--ff-ui); color: inherit;
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 :global(:root[data-editor-look]) .tabs :global(.panel-tabs__panel) { padding: 0; }
@@ -30,14 +30,14 @@
 :global(:root[data-editor-look]) .counted > summary::after {
   content: var(--rail-count) / ", " var(--rail-count);
   margin-inline-start: auto; flex: none; min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center;
-  font: 500 0.775rem var(--ff-ui, inherit); color: var(--ink-3); background: color-mix(in srgb, currentColor 8%, transparent);
+  font: 500 var(--fs-sm) var(--ff-ui); color: var(--ink-3); background: color-mix(in srgb, currentColor 8%, transparent);
 }
 :global(:root[data-editor-look]) .tabs :global(.rail-empty) { margin: 0; padding: 28px 10px; text-align: center; color: var(--ink-3); }
 
 /* Layout c: the three rows (as layout a's rows, with the same icons) and the page each opens: `.subhead` over its parts. */
 :global(:root[data-editor-look]) .row {
   position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 12px; inline-size: 100%; min-block-size: 39px; margin: 0; padding: 8px;
-  border: 0; border-radius: var(--radius-sm); background: transparent; box-shadow: none; text-align: start; font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
+  border: 0; border-radius: 8px; background: transparent; box-shadow: none; text-align: start; font-size: var(--fs-ui); font-weight: 500; color: var(--ink-2);
 }
 :global(:root[data-editor-look]) .row:hover { background: var(--hover); color: var(--ink); }
 :global(:root[data-editor-look]) .row > span:first-of-type { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -51,12 +51,12 @@
 :global(:root[data-editor-look]) .row[data-rail-open="history"] { --row-icon: url("../../../../packages/app/src/host/editor/shell/tool-icons/rail-history.svg"); }
 /* The way back: a quiet chevron in the icon's place. */
 :global(:root[data-editor-look]) .row[data-rail-back]::before {
-  content: "‹"; flex: none; inline-size: 17px; text-align: center; font-size: 1.2rem; line-height: 1; color: var(--ink-3);
+  content: "‹"; flex: none; inline-size: 17px; text-align: center; font-size: var(--fs-title-sm); line-height: 1; color: var(--ink-3);
 }
 :global(:root[data-editor-look]) .page[data-rail-sections] { margin-block-start: 0; padding-block-start: 0; border-block-start: 0; }
 :global(:root[data-editor-look]) .subhead {
   display: flex; align-items: center; min-block-size: 32px; margin: 14px 0 6px; padding-inline-start: 8px;
-  font-family: var(--ff-ui, "Ductura UI", sans-serif); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3);
+  font-family: var(--ff-ui); font-size: var(--fs-ui); font-weight: 600; color: var(--ink-3);
 }
 
 @media (pointer: coarse), (max-width: 640px) {

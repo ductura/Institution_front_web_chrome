@@ -1,8 +1,23 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
+import { Mapping, ReplaceStep, StepMap } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
+// Never decorate joiners or non-joiners: they shape scripts and emoji.
+const special = new Map([
+  ["\t", "tab"], ["\u00ad", "soft-hyphen"], ["\u200b", "zero-width"],
+  ["\u00a0", "fixed"], ["\u2007", "fixed"], ["\u202f", "fixed"],
+]);
+
 export const marksKey = new PluginKey<DecorationSet>("ductura-writing-marks");
+
+function scanText(text: string, from: number, marks: Decoration[]) {
+  for (const match of text.matchAll(/[\t\u00ad\u200b\p{Zs}]/gu)) {
+    const at = from + match.index;
+    const kind = special.get(match[0]) ?? "space";
+    marks.push(Decoration.inline(at, at + 1, { "data-writing-space": kind }));
+  }
+}
 
 // Display only. Never put characters or extra cursor stops in the document.
 function scan(doc: PmNode, from = 0, to = doc.content.size) {
@@ -15,15 +30,38 @@ function scan(doc: PmNode, from = 0, to = doc.content.size) {
     }
     node.forEach((child, offset) => {
       if (!child.isText || !child.text) return;
-      for (const match of child.text.matchAll(/[ \t\u00a0]/gu)) {
-        const at = pos + 1 + offset + match.index;
-        const kind = match[0] === "\t" ? "tab" : match[0] === " " ? "space" : "fixed";
-        marks.push(Decoration.inline(at, at + 1, { "data-writing-space": kind }));
-      }
+      scanText(child.text, pos + 1 + offset, marks);
     });
     return false;
   });
   return marks;
+}
+
+// Removing and rebuilding every space in one long paragraph is quadratic.
+// Ordinary text edits only need marks for the new text. Rebuild structural edits below.
+function editText(tr: Transaction, previous: DecorationSet): DecorationSet | null {
+  const step = tr.steps.length === 1 ? tr.steps[0] : null;
+  if (!(step instanceof ReplaceStep) || step.slice.openStart || step.slice.openEnd) return null;
+  const { from, to, slice } = step;
+  if (slice.size && (slice.content.childCount !== 1 || !slice.content.firstChild?.isText)) return null;
+  const start = tr.before.resolve(from);
+  if (!start.parent.isTextblock || !start.sameParent(tr.before.resolve(to))) return null;
+
+  // A single replacement map keeps a decoration with the same endpoints as
+  // the replaced text. Delete first, then insert, so the old mark collapses.
+  const mapping = from !== to && slice.size
+    ? new Mapping([new StepMap([from, to - from, 0]), new StepMap([from, 0, slice.size])])
+    : tr.mapping;
+  const mapped = previous.map(mapping, tr.doc);
+  const text = slice.content.firstChild?.text;
+  if (!text) return mapped;
+  for (let depth = start.depth; depth > 0; depth--) {
+    const node = start.node(depth);
+    if (node.type.spec.code || node.isAtom) return mapped;
+  }
+  const added: Decoration[] = [];
+  scanText(text, from, added);
+  return added.length ? mapped.add(tr.doc, added) : mapped;
 }
 
 export function writingMarks() {
@@ -33,6 +71,8 @@ export function writingMarks() {
       init: (_, state) => DecorationSet.create(state.doc, scan(state.doc)),
       apply(tr, previous) {
         if (!tr.docChanged) return previous;
+        const updated = editText(tr, previous);
+        if (updated) return updated;
         const diff = tr.before.content.findDiffStart(tr.doc.content);
         if (diff === null) return previous;
         // A replacement may remap identical leading/trailing paragraphs too.

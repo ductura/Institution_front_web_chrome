@@ -8,9 +8,9 @@ import { requestWorkCompare, requestWorkHistory, WORK_HISTORY_EVENT, workHistory
 import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
-import type { TimeMachinePort, Version } from "../../student/time-machine/model";
+import type { TimeMachinePort, Version, VersionsRead } from "../../student/time-machine/model";
 import { workHistoryHr as t } from "./messages.hr";
-import { historyRows } from "./work-history";
+import { historyRows, refreshed } from "./work-history";
 import { WorkHistoryHost } from "./WorkHistoryHost";
 import { WorkHistoryDialog } from "./WorkHistoryDialog";
 
@@ -37,9 +37,14 @@ async function mount(node: ReactNode) {
   return host;
 }
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const ask = async () => { await act(async () => { requestWorkHistory(); }); await settle(); };
+const ask = async () => {
+  await act(async () => { requestWorkHistory(); });
+  await act(async () => { await vi.dynamicImportSettled(); });
+  await settle();
+};
 /** The newest copy, "Verzija 3" of the fake port. */
 const copyButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[aria-labelledby="work-history-copies"] li button');
+const title3 = t.versionTitle("Verzija 3", t.day("2026-11-20T09:15:00.000Z"));
 const noComparison = (async () => ({ ok: true, body: { versions: [], nextBeforeRevision: null } })) as unknown as ComparisonApi;
 const version = (kind: Version["kind"], revision: number): Version => ({ kind, revision, savedMinute: "2026-11-20T09:15:00.000Z" });
 
@@ -61,6 +66,22 @@ describe("historyRows", () => {
 
   it("names a submission by revision when older versions are not listed", () => {
     expect(historyRows([version("submission", 9)], true).map((r) => r.name)).toEqual(["Verzija 9"]);
+  });
+});
+
+describe("refreshed", () => {
+  const page = (more: boolean, ...numbers: number[]) => ({ versions: numbers.map((n) => version("checkpoint", n)), more });
+  const numbers = (list: { versions: readonly Version[] }) => list.versions.map((v) => v.revision);
+
+  it("keeps the older pages under the first page read again", () => {
+    const next = refreshed(page(false, 5, 4, 3, 2, 1), page(true, 6, 5, 4));
+    expect(numbers(next)).toEqual([6, 5, 4, 3, 2, 1]);
+    expect(next.more).toBe(false);
+  });
+
+  it("starts over when versions could be missing between the two, or when the first page is the whole list", () => {
+    expect(refreshed(page(false, 3, 2, 1), page(true, 9, 8, 7))).toEqual(page(true, 9, 8, 7));
+    expect(refreshed(page(true, 5, 4), page(false, 5, 4))).toEqual(page(false, 5, 4));
   });
 });
 
@@ -88,8 +109,10 @@ describe("WorkHistoryHost", () => {
     // Each list stands under its own title: a copy was never sent.
     expect([...el.querySelectorAll("[data-work-history] section")].map((s) => [s.querySelector("h3")?.textContent, s.querySelectorAll("li").length]))
       .toEqual([[t.listTitle, 1], [t.copiesTitle, 2]]);
-    expect(el.querySelector("[data-work-history] select")).toBeNull();
+    // The two selects of a comparison stand in its own window; here a select only narrows the lists to a day.
+    expect([...el.querySelectorAll("[data-work-history] select")].map((s) => s.closest("label")?.querySelector("span")?.textContent)).toEqual([t.dayFilter]);
     await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     await settle();
     // The comparison is a window of its own and takes the place of the history.
     expect(el.querySelector("[data-work-history]")).toBeNull();
@@ -103,12 +126,27 @@ describe("WorkHistoryHost", () => {
     expect(el.querySelector("[data-work-history]")?.textContent).toContain(t.listTitle);
   });
 
+  it("loads the history on a direct link without another request", async () => {
+    const previous = location.href;
+    try {
+      history.replaceState(null, "", "?povijest=1");
+      const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison }));
+      await act(async () => { await vi.dynamicImportSettled(); });
+      await settle();
+      expect(el.querySelector("dialog[open] h2")?.textContent).toBe(t.title);
+      expect(el.querySelector("[data-work-history]")?.textContent).toContain(t.listTitle);
+    } finally {
+      history.replaceState(null, "", previous);
+    }
+  });
+
   it("shows one version only for reading and goes back to the list", async () => {
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison }));
     await ask();
     await act(async () => { copyButton(el)!.click(); });
     await settle();
-    expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
+    expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
+    expect(el.querySelector("[role=document]")?.getAttribute("aria-label")).toBe(t.readOnly("Verzija 3"));
     expect(el.querySelector("[data-version-text='3']")?.textContent).toContain("Ogledni odlomak verzije 3.");
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     const back = [...el.querySelectorAll("button")].find((b) => b.textContent === t.back)!;
@@ -120,7 +158,7 @@ describe("WorkHistoryHost", () => {
     const el = await mount(createElement(WorkHistoryDialog, {
       open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r",
       port: fakeTimeMachinePort(), onCompare: () => {},
-      readCurrent: () => ({ kind: "ready" as const, blocks: [] }),
+      readCurrent: () => ({ nodes: [], sources: [] }),
     }));
     await settle();
     const click = async (label: string) => {
@@ -130,10 +168,12 @@ describe("WorkHistoryHost", () => {
     };
     await act(async () => { copyButton(el)!.click(); });
     await settle();
-    expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
+    expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
+    expect(el.querySelector("[role=document]")?.getAttribute("aria-label")).toBe(t.compareCurrentTitle("Verzija 3"));
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     await click(t.showText);
-    expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
+    expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
+    expect(el.querySelector("[role=document]")?.getAttribute("aria-label")).toBe(t.readOnly("Verzija 3"));
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     await click(t.back);
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
@@ -163,7 +203,7 @@ describe("WorkHistoryHost", () => {
     vi.spyOn(port, "version").mockResolvedValue(mismatch);
     const el = await mount(createElement(WorkHistoryDialog, {
       open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, onCompare: () => {},
-      ...(mode === "comparison" ? { readCurrent: () => ({ kind: "ready" as const, blocks: [] }) } : {}),
+      ...(mode === "comparison" ? { readCurrent: () => ({ nodes: [], sources: [] }) } : {}),
     }));
     await settle();
     await act(async () => { copyButton(el)!.click(); });
@@ -197,6 +237,103 @@ describe("WorkHistoryHost", () => {
     await ask();
     expect(el.querySelector("[role=status]")?.textContent).toBe(t.empty);
     expect(el.querySelector('[data-work-history] a[href="/r"]')?.textContent).toBe(t.replay);
+  });
+
+  it("says that no version was sent only when there is no older page that may hold one", async () => {
+    const copies = [{ kind: "checkpoint" as const, revision: 31, savedMinute: "2026-11-02T10:00:00.000Z" }];
+    const versions = vi.fn<TimeMachinePort["versions"]>().mockResolvedValue({ kind: "ready", versions: copies, more: true });
+    const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: { ...fakeTimeMachinePort(), versions }, client: noComparison }));
+    await ask();
+    expect(el.querySelector("[data-older-versions]")?.textContent).toBe(t.more);
+    expect(el.textContent).not.toContain(t.empty);
+  });
+
+  describe("older versions and the day", () => {
+    const at = (kind: Version["kind"], revision: number, savedMinute: string): Version => ({ kind, revision, savedMinute });
+    const first = async () => ({ kind: "ready" as const, versions: [at("checkpoint", 4, "2026-11-04T10:00:00.000Z")], more: true });
+    const press = async (el: HTMLElement, label: string) => {
+      await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); });
+      await settle();
+    };
+    const names = (el: HTMLElement) => [...el.querySelectorAll("[data-work-history] li button")].map((b) => b.textContent);
+    const choose = (el: HTMLElement, label: string) => act(async () => {
+      const select = el.querySelector("select")!;
+      select.value = [...select.options].find((o) => o.textContent === label)!.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const openWith = async (port: Partial<TimeMachinePort>) => {
+      const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: { ...fakeTimeMachinePort(), versions: first, ...port }, client: noComparison }));
+      await ask();
+      return el;
+    };
+
+    it("reads older pages from the last loaded revision, also while a day is chosen, and says when all are there", async () => {
+      const cursors: number[] = [];
+      const el = await openWith({ older: async (_id, before) => {
+        cursors.push(before);
+        // Both instants fall on 2 November in UTC, on two days in Zagreb.
+        return before === 4 ? { kind: "ready", more: true, versions: [at("submission", 3, "2026-11-02T23:00:00.000Z"), at("checkpoint", 2, "2026-11-02T22:59:00.000Z")] }
+          : { kind: "ready", versions: [at("submission", 1, "2026-11-01T10:00:00.000Z")] };
+      } });
+      expect(el.querySelector("select")).toBeNull();
+      await press(el, t.loadOlder);
+      expect(names(el)).toHaveLength(3);
+      await choose(el, "02.11.2026.");
+      expect(names(el)).toEqual([expect.stringContaining("Verzija 2")]);
+      expect(el.textContent).toContain(t.emptyDay);
+      await choose(el, "03.11.2026.");
+      expect(names(el)).toEqual([expect.stringContaining("Verzija 3")]);
+      await press(el, t.loadOlder);
+      expect(cursors).toEqual([4, 2]);
+      // The place of a submission is counted over the whole list, not over the chosen day.
+      expect(names(el)).toEqual([expect.stringContaining("Predaja 2")]);
+      expect(el.querySelector("[data-older-versions]")).toBeNull();
+      expect(document.activeElement?.textContent).toBe(t.allLoaded);
+      await choose(el, t.allDays);
+      expect(names(el)).toHaveLength(4);
+    });
+
+    it("keeps the list when an older page fails, asks again, and hides it once the session ended", async () => {
+      let calls = 0;
+      const el = await openWith({ older: async () => {
+        if (++calls === 1) throw new Error("offline");
+        return { kind: "signedOut" };
+      } });
+      await press(el, t.loadOlder);
+      expect(el.querySelector("[data-work-history] [role=alert]")?.textContent).toBe(t.olderFailed);
+      expect(names(el)).toHaveLength(1);
+      await press(el, t.loadOlder);
+      expect(el.querySelector("[role=alert]")?.textContent).toBe(t.signedOut);
+      expect(names(el)).toHaveLength(0);
+    });
+
+    it("drops an older page that arrives after the window was opened again or for another work, and asks once at a time", async () => {
+      const finish: ((read: VersionsRead) => void)[] = [];
+      const older = vi.fn<NonNullable<TimeMachinePort["older"]>>(() => new Promise((resolve) => { finish.push(resolve); }));
+      const port: TimeMachinePort = { ...fakeTimeMachinePort(), versions: first, older };
+      const el = document.createElement("div");
+      document.body.append(el);
+      const root = createRoot(el);
+      roots.push(root);
+      const show = (documentId: string, open: boolean) => act(async () => {
+        root.render(createElement(WorkHistoryDialog, { open, onClose: () => {}, documentId, replayHref: "/r", port, onCompare: () => {} }));
+      });
+      const late: VersionsRead = { kind: "ready", versions: [at("checkpoint", 1, "2026-11-01T10:00:00.000Z")] };
+      await show("A", true);
+      await press(el, t.loadOlder);
+      await act(async () => { [...el.querySelectorAll<HTMLButtonElement>("[aria-disabled=true]")].forEach((b) => b.click()); });
+      expect(older).toHaveBeenCalledTimes(1);
+      await show("A", false);
+      await show("A", true);
+      await act(async () => { finish[0]!(late); });
+      expect(names(el)).toHaveLength(1);
+      await press(el, t.loadOlder);
+      await show("B", true);
+      await settle();
+      await act(async () => { finish[1]!({ kind: "signedOut" }); });
+      expect(names(el)).toHaveLength(1);
+      expect(el.querySelector("[role=alert]")).toBeNull();
+    });
   });
 
   it("does not offer replay after the session expires", async () => {
@@ -318,6 +455,7 @@ describe("WorkHistoryHost", () => {
     }) as unknown as ComparisonApi;
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client }));
     await act(async () => { expect(requestWorkCompare()).toBe(true); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     const selects = [...el.querySelectorAll("select")];
     expect(selects).toHaveLength(2);

@@ -5,7 +5,7 @@
 /* 14 px above and 9 px under a heading, counted with the gap; repeated to win over the shared heading rule. */
 .stack.stack.stack.stack.stack > h3 { margin: 2px 0 -3px; }
 .field { display: grid; gap: 7px; }
-.field > label { font-size: 13.92px; font-weight: 550; }
+.field > label { font-size: var(--fs-ui); font-weight: 500; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Empty status and error lines stay for screen readers and take no room. */
 .stack > p:empty { position: absolute; }

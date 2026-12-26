@@ -1,5 +1,6 @@
 /* ED-OGL-RAD: only what the shared panel parts (panels/Panels.module.css) do not have; rows reuse their `.entry`. */
 .group { display: block; }
+.due { margin: 4px 0 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-3); }
 /* A row without a door on this page: listed, dimmed, with the reason under it (as the palette lists such commands). */
 .off { cursor: default; opacity: 0.62; }
 :global(:root[data-editor-look]) button.off:hover { background-color: transparent; }

@@ -7,7 +7,7 @@
 .view { position: relative; flex: none; }
 .view > summary {
   list-style: none; display: flex; align-items: center; height: 32px; padding: 0 10px; border-radius: var(--radius-sm);
-  color: var(--ink-2); font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  color: var(--ink-2); font-size: var(--fs-sm); cursor: pointer; white-space: nowrap;
 }
 .view > summary::-webkit-details-marker { display: none; }
 .view > summary:hover, .view[open] > summary { background: var(--hover); color: var(--ink); }
@@ -19,12 +19,12 @@
   box-shadow: var(--glass-sheen), var(--glass-float); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .group { display: grid; gap: 4px; }
-.group > span { color: var(--ink-3); font-size: 12px; padding: 0 4px; }
+.group > span { color: var(--ink-3); font-size: var(--fs-sm); padding: 0 4px; }
 .row { display: flex; }
 .banner {
   position: absolute; z-index: 35; top: 100%; left: 0; right: 0; display: flex; align-items: center; gap: 12px;
   margin: 0; padding: 6px 14px; background: var(--accent-soft); border-bottom: 1px solid var(--rule-2);
-  color: var(--ink); font-size: 12.5px;
+  color: var(--ink); font-size: var(--fs-sm);
 }
 .banner button {
   height: 28px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius-control);

@@ -5,16 +5,21 @@
 // declaration is read and confirmed on the server (declaration-v1, PIL-K-IZJAVA) through the
 // step's ports; the human help and the printout are edited in StudentStatement on the same read.
 import {
-  Button, Dialog, Select, StepActions, StepCheck, StepDecl, StepEntry, StepKv, StepLoading, StepNav, StepPanel, StepSub, Tag,
+  Button, Dialog, Select, StepCheck, StepEntry,
 } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { LoadAlert } from "../../../states/States";
 import { useSessionTag, writeConfirmed } from "../../../../../../../src/components/predaja/Declaration.tsx";
 import { confirmationKey, stepHref } from "../../../../../../../src/components/predaja/flow.ts";
 import { routerPath } from "../../../../bases";
 import StudentStatement from "../../statement/StudentStatement";
 import TeacherQuestion from "../../statement/TeacherQuestion";
+import { Fact } from "../../look/Look";
+import look from "../../look/look.module.css";
+import { FlowDuo, FlowFoot, FlowLoading, FlowNote, FlowStep } from "../steps/Flow";
+import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
 import { checksText } from "../summary/messages.hr";
 import { atOf } from "../submit/model";
@@ -38,7 +43,7 @@ export function ChatDialog({ chat, onClose }: { chat: Chat | null; onClose: () =
   if (chat === null) return null;
   return (
     <Dialog open title={chatTitle(chat)} onClose={onClose} actions={<Button tone="secondary" onClick={onClose}>{d.close}</Button>}>
-      <div ref={body} style={{ display: "grid", gap: 12 }}>
+      <div ref={body} className={flow.chat}>
         <p className="meta">{d.meta}</p>
         {chat.unreadable && <p className="note" role="alert">{t.chatUnavailable}</p>}
         {chat.entries.map((entry, index) => <StepEntry key={index} who={entryLabel(entry)} whoFirst>{entry.text}</StepEntry>)}
@@ -139,114 +144,126 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
     reload();
   };
 
-  // The prototype's loading and error panels are titled "Izjava"; the full one carries the whole title.
-  if (view === "loading") return <><div><StepNav current={2} /></div><StepPanel title={t.shortTitle} busy><StepLoading message={t.loading} /></StepPanel></>;
+  // The loading and error pages are titled "Izjava" too; the whole title stands on the document itself.
+  if (view === "loading") return <FlowLoading title={t.shortTitle} message={t.loading} current={2} />;
+  if (view === "error") {
+    return (
+      <FlowStep title={t.shortTitle} current={2}>
+        <FlowNote><LoadAlert body={t.error} retry={{ label: t.retry, onRetry: reload }} /></FlowNote>
+      </FlowStep>
+    );
+  }
   const closed = view === "submitted";
-  return (
+  const declared = ready?.declared ?? null;
+  const signedAt = confirm === "saved" && step?.kind === "read" && typeof step.confirmedAt === "string" ? step.confirmedAt : null;
+  const attached = ready === null ? null : attachedOf(ready.chats);
+  // The declaration as the document the student confirms: the faculty's text, what the student declared, and the confirmation.
+  const sheet = (
     <>
-      <div><StepNav current={2} /></div>
-      <StepPanel title={view === "error" ? t.shortTitle : t.title}>
-        {view !== "error" && <p className="meta">{optional ? checksText.declarationNotRequired : t.meta}</p>}
-        {view === "error" && (
-          <>
-            <p className="note" role="alert">{t.error}</p>
-            <StepActions><Button tone="secondary" onClick={reload}>{t.retry}</Button></StepActions>
-          </>
+      <div className={flow.sheet}>
+        <h2>{t.title}</h2>
+        {!optional && <p className={flow.fineprint}>{t.meta}</p>}
+        {step?.kind === "read" && step.statement.kind === "ready" && step.statement.statementText !== "" && !editing && !closed && <p>{step.statement.statementText}</p>}
+        <h3>{t.declared} <small>{t.declaredTag}</small></h3>
+        {declared === null ? !optional && <p>{t.emptyDeclared}</p> : (
+          <dl className={flow.declared}>
+            <Fact name={t.tools}>{declared.tools}</Fact>
+            <Fact name={t.purpose}>{declared.purpose}</Fact>
+            <Fact name={t.phase}>{declared.phase}</Fact>
+            <Fact name={t.humanHelp}>{declared.humanHelp.text}</Fact>
+          </dl>
         )}
+        {signedAt !== null && <p className={flow.signed}>{t.confirmedAt.replace("{at}", atOf(signedAt))}</p>}
+      </div>
+      {!closed && (
+        <StepLink className={look.link} href={`#${statementId}`} aria-expanded={editing} aria-controls={statementId} onClick={() => setEditing((open) => !open)}>
+          {editing ? t.closeEdit : declared === null ? t.fillDeclaration : t.editDeclaration}
+        </StepLink>
+      )}
+      <div id={statementId} ref={statementRef} tabIndex={-1} className={flow.form}>
+        {(editing || closed) && step?.kind === "read" && (
+          <StudentStatement port={ports.statement} assignmentId={assignmentId} read={step.statement} onReload={reload} onSignIn={() => signIn.current()} />
+        )}
+      </div>
+    </>
+  );
+  return (
+    <FlowStep title={t.shortTitle} current={2} sub={optional ? checksText.declarationNotRequired : undefined}>
+      <FlowDuo paper={sheet}>
         {ready && (
           <>
-            <StepDecl title={t.recorded} tag={<Tag>{t.recordedTag}</Tag>}>
-              {ready.recorded.length === 0 ? <p className="note">{t.emptyRecorded}</p> : ready.recorded.map((item, index) => {
-                const { line: entry, who } = recordedLine(item);
-                return <StepEntry key={index} who={who}>{entry}</StepEntry>;
-              })}
+            <section className={flow.block}>
+              <h2>{t.recorded} <small>{t.recordedTag}</small></h2>
+              {ready.recorded.length === 0 ? <p>{t.emptyRecorded}</p> : (
+                <ul className={flow.lines}>{ready.recorded.map((item, index) => {
+                  const { line: entry, who } = recordedLine(item);
+                  return <li key={index}><span>{entry}</span><small>{who}</small></li>;
+                })}</ul>
+              )}
               {/* NF-3 PR-4 (E-9a): the block says what it holds; without conversations, that none can be attached. */}
-              <p className="meta">{t.recordedExplained}</p>
-              {ready.chats.length === 0 && <p className="meta">{ready.chatsUnavailable ? t.chatsUnavailable : t.emptyChats}</p>}
-            </StepDecl>
-            <StepDecl title={t.declared} tag={<Tag tone="open">{t.declaredTag}</Tag>} own>
-              {ready.declared === null ? !optional && <p className="note">{t.emptyDeclared}</p> : (
-                <>
-                  <StepKv label={t.tools}>{ready.declared.tools}</StepKv>
-                  <StepKv label={t.purpose}>{ready.declared.purpose}</StepKv>
-                  <StepKv label={t.phase}>{ready.declared.phase}</StepKv>
-                  <StepKv label={t.humanHelp}>{ready.declared.humanHelp.text}</StepKv>
-                </>
-              )}
-              {!closed && (
-                <StepLink href={`#${statementId}`} aria-expanded={editing} aria-controls={statementId} onClick={() => setEditing((open) => !open)}>
-                  {editing ? t.closeEdit : ready.declared === null ? t.fillDeclaration : t.editDeclaration}
-                </StepLink>
-              )}
-              <div id={statementId} ref={statementRef} tabIndex={-1}>
-                {(editing || closed) && step?.kind === "read" && (
-                  <StudentStatement port={ports.statement} assignmentId={assignmentId} read={step.statement} onReload={reload} onSignIn={() => signIn.current()} />
-                )}
-              </div>
-            </StepDecl>
+              <p className={flow.fine}>{t.recordedExplained}</p>
+              {ready.chats.length === 0 && <p className={flow.fine}>{ready.chatsUnavailable ? t.chatsUnavailable : t.emptyChats}</p>}
+            </section>
             {ready.chats.length > 0 && (
-              <>
-                <StepSub>{t.attachments}</StepSub>
-                <p className="note">{t.attachmentsNote}</p>
-                {attachedOf(ready.chats) !== null && (
-                  <p className="meta">{t.attachedCount.replace("{a}", String(attachedOf(ready.chats))).replace("{n}", String(ready.chats.length))}</p>
-                )}
-                {ready.chats.some((c) => c.conversationId !== undefined && c.attached === null) && <p className="meta">{t.attachUnavailable}</p>}
-                <ul className="list">
+              <section className={flow.block}>
+                <h2>{t.attachments}</h2>
+                {attached !== null && <p>{t.attachedCount.replace("{a}", String(attached)).replace("{n}", String(ready.chats.length))}</p>}
+                <ul className={flow.lines}>
                   {ready.chats.map((c) => (
-                    <li key={c.n} className="item">
-                      <span className="title">{chatTitle(c)}</span>
-                      {c.required && <span className="meta">{t.required}</span>}
-                      {typeof c.attached === "boolean" && <span className="meta">{c.attached ? t.attachedMeta : t.notAttachedMeta}</span>}
-                      <StepActions>
+                    <li key={c.n}>
+                      <span>{chatTitle(c)}</span>
+                      {c.required && <small>{t.required}</small>}
+                      {typeof c.attached === "boolean" && <small data-on={c.attached || undefined}>{c.attached ? t.attachedMeta : t.notAttachedMeta}</small>}
+                      <div>
                         <Button tone="secondary" size="small" onClick={() => void openChat(c)}>{t.review}</Button>
                         {!closed && typeof c.attached === "boolean" && c.conversationId !== undefined && ports.attachChange && !(c.required && c.attached) && (
                           <Button tone="secondary" size="small" aria-pressed={c.attached} disabled={attaching !== null}
                             onClick={() => void toggle(c.conversationId as string, !c.attached)}>{c.attached ? t.detach : t.attach}</Button>
                         )}
-                      </StepActions>
+                      </div>
                     </li>
                   ))}
                 </ul>
-                {attachLine !== null && <p className="note" role="alert">{attachLine}</p>}
-              </>
+                <p className={flow.fine}>{t.attachmentsNote}</p>
+                {ready.chats.some((c) => c.conversationId !== undefined && c.attached === null) && <p className={flow.fine}>{t.attachUnavailable}</p>}
+                {attachLine !== null && <p role="alert">{attachLine}</p>}
+              </section>
             )}
             {/* NF-3 PR-20: the teacher's question and the answer, written on the step's read. */}
             {step?.kind === "read" && (
               <TeacherQuestion port={ports.statement} assignmentId={assignmentId} read={step.statement} onReload={reload} onSignIn={() => signIn.current()} />
             )}
             {!closed && formMenuShown(ready.recorded) && (
-              <>
+              <div className={flow.block}>
                 <Select label={t.form} value={chosen} onChange={(event) => setForm(event.currentTarget.value as FormChoice)}
                   options={[{ value: "no_use", label: t.formNone }, { value: "used", label: t.formUsed }]} />
-                {target !== null && <p className="note" role="status">{mismatchText(target)}</p>}
-              </>
+                {target !== null && <p role="status">{mismatchText(target)}</p>}
+              </div>
             )}
           </>
         )}
-        {!closed && view !== "error" && (!optional || ready?.declared !== null) && (
-          <>
-            {/* Checked only once the server holds it, never ahead of its answer. Off only while there is no
-                declaration to confirm (prototype); it stays focusable while saving and once saved (R-32). */}
-            <StepCheck id="sb-confirm" checked={confirm === "saved"} disabled={ready === null || ready.declared === null}
-              describedBy={proceed || optional ? undefined : why} onChange={(next) => void send(next)}>{t.confirm}</StepCheck>
-            {line !== null && <p className="note" role={line.role}>{line.text}</p>}
-            {confirm === "saved" && step?.kind === "read" && typeof step.confirmedAt === "string" && (
-              <p className="meta">{t.confirmedAt.replace("{at}", atOf(step.confirmedAt))}</p>
-            )}
-            {!proceed && !optional && <p className="meta" id={why}>{ready?.declared === null ? t.fillFirst : t.why}</p>}
-          </>
-        )}
-        {closed && <p className="note" role="status">{t.submitted}</p>}
-        {view !== "error" && <StepActions>
-          {!closed && (
-            <Button aria-disabled={!proceed || undefined} aria-describedby={proceed || optional ? undefined : why}
-              onClick={() => { if (proceed) router.push(routerPath(hrefOf(stepHref(assignmentId, "pregled", held ? tag ?? undefined : undefined)))); }}>{t.next}</Button>
+        <div className={flow.block}>
+          {!closed && (!optional || declared !== null) && (
+            <>
+              {/* Checked only once the server holds it, never ahead of its answer. Off only while there is no
+                  declaration to confirm (prototype); it stays focusable while saving and once saved (R-32). */}
+              <div className={flow.confirm}><StepCheck id="sb-confirm" checked={confirm === "saved"} disabled={declared === null}
+                describedBy={proceed || optional ? undefined : why} onChange={(next) => void send(next)}>{t.confirm}</StepCheck></div>
+              {line !== null && <p role={line.role}>{line.text}</p>}
+              {!proceed && !optional && <p className={flow.fine} id={why}>{declared === null ? t.fillFirst : t.why}</p>}
+            </>
           )}
-          <Button tone="secondary" onClick={back}>{t.back}</Button>
-        </StepActions>}
-      </StepPanel>
+          {closed && <p role="status">{t.submitted}</p>}
+          <FlowFoot>
+            <Button tone="secondary" onClick={back}>{t.back}</Button>
+            {!closed && (
+              <Button aria-disabled={!proceed || undefined} aria-describedby={proceed || optional ? undefined : why}
+                onClick={() => { if (proceed) router.push(routerPath(hrefOf(stepHref(assignmentId, "pregled", held ? tag ?? undefined : undefined)))); }}>{t.next}</Button>
+            )}
+          </FlowFoot>
+        </div>
+      </FlowDuo>
       <ChatDialog chat={chat} onClose={() => setChat(null)} />
-    </>
+    </FlowStep>
   );
 }

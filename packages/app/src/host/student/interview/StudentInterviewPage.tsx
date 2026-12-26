@@ -6,8 +6,6 @@
 import { notFound } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 
-import { Card, PageFrame } from "@ductura/ui";
-
 import { appHref } from "../../../../../../src/components/index.ts";
 import { assignmentIdOf } from "../../../../../../src/components/editor/EditorPage.read.ts";
 import { goToSignIn } from "../../../../../../src/client/api.ts";
@@ -15,6 +13,9 @@ import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
 import { hostText } from "../../../text";
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
+import { LookPage } from "../look/Look";
+import look from "../look/look.module.css";
 import { useWorkDocument } from "../other";
 import { workPagePath } from "../other/work-pages";
 import { interviewMessages as text } from "./messages.hr";
@@ -32,14 +33,13 @@ export default function StudentInterviewPage({ assignmentId: raw, port = student
 
   if (work?.kind === "notFound" || missing) notFound();
   const back = id === null ? undefined : { href: appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`), label: t.replay.backToWork };
-  const stateCard = (state: ReactNode) => <Card level={2} title={text.title}>{state}</Card>;
 
   let body: ReactNode;
-  if (work === null) body = stateCard(<p role="status">{hostText.loading}</p>);
-  else if (work.kind === "invalid") body = stateCard(<p role="status">{t.replay.invalid}</p>);
-  else if (work.kind === "notStarted") body = stateCard(<p role="status">{text.notStarted}</p>);
+  if (work === null) body = <div className={look.state}><ListSkeleton label={hostText.loading} /></div>;
+  else if (work.kind === "invalid") body = <p role="status" className={look.state}>{t.replay.invalid}</p>;
+  else if (work.kind === "notStarted") body = <p role="status" className={look.state}>{text.notStarted}</p>;
   // A work in progress (or one whose receipt could not be read): not an error of the student's.
-  else if (work.kind !== "document") body = stateCard(<p role="status">{text.notSubmitted}</p>);
-  else body = <StudentInterview port={port} documentId={work.documentId} onSignedOut={signedOut} onNotFound={gone} />;
-  return <section className="page" data-role="student"><PageFrame title={text.pageTitle} back={back}>{body}</PageFrame></section>;
+  else if (work.kind !== "document") body = <p role="status" className={look.state}>{text.notSubmitted}</p>;
+  else body = <StudentInterview key={work.documentId} port={port} documentId={work.documentId} assignmentId={work.assignmentId} onSignedOut={signedOut} onNotFound={gone} />;
+  return <LookPage title={text.pageTitle} back={back}>{body}</LookPage>;
 }

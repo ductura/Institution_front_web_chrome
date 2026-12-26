@@ -106,6 +106,7 @@ function SubmittedReader({ documentId, assignmentId, document: work, receipt, st
     });
   };
   const ports = useRef<Ports>({
+    replayPath: workHref + "/reprodukcija",
     fill: (holder, id) => fillFrom(engine.current, holder, id, latest.current.structure.look.get(id), latest.current.structure.text.get(id) ?? ""),
     tag: (id) => latest.current.structure.look.get(id)?.tag ?? "p",
     theme: {

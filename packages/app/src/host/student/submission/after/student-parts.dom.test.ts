@@ -21,7 +21,7 @@ const screenOf = (s: string, more: Partial<StudentScreen> = {}): StudentScreen =
 
 let root: HTMLElement, body: HTMLElement;
 let reader: Reader | undefined;
-const act = { reply: vi.fn(), refresh: vi.fn(), saveConclusion: vi.fn(), openEditor: vi.fn(), openMore: vi.fn(), worksHref: "/radovi" };
+const act = { reply: vi.fn(), refresh: vi.fn(), saveConclusion: vi.fn(), openEditor: vi.fn(), openMore: vi.fn(), replayOf: vi.fn(), worksHref: "/radovi" };
 const start = (screen: StudentScreen, text = "Tekst") => { reader = createReader(root, body, data(text), {}, studentParts({ screen: () => screen, ...act })); };
 const $ = <T extends HTMLElement>(q: string) => body.querySelector<T>(q)!;
 const press = (command: string) => $(`[data-act="${command}"]`).click();
@@ -34,6 +34,7 @@ const type = (text: string) => {
 beforeEach(() => {
   vi.resetAllMocks();
   act.reply.mockResolvedValue(null);
+  act.replayOf.mockReturnValue(null);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
@@ -67,6 +68,18 @@ describe("the student's submitted work", () => {
     }
   });
 
+  it("offers the replay beside a comment that has a place, and only when there is one to open", () => {
+    start(screenOf("Tekst"));
+    press("panel:remarks");
+    expect(body.querySelector("[data-kom] a")).toBeNull();
+    expect(act.replayOf).toHaveBeenCalledWith("t-1", "p1");
+    act.replayOf.mockReturnValue('/r?odlomak=p1&nit="><img src=x>');
+    press("at:p1");
+    expect($("dialog [data-kom] a").textContent).toBe("Reprodukcija");
+    expect($("dialog [data-kom] a").getAttribute("href")).toBe('/r?odlomak=p1&nit="><img src=x>');
+    expect(body.querySelector('img[src="x"]')).toBeNull();
+  });
+
   it("sends a reply once and keeps the text when it was refused", async () => {
     start(screenOf("Tekst"));
     press("panel:remarks");
@@ -81,6 +94,24 @@ describe("the student's submitted work", () => {
     expect($<HTMLTextAreaElement>("[data-odgovor]").value).toBe(" Dodano. ");
     press("salji:t-1");
     await vi.waitFor(() => expect(body.querySelector("[data-odgovor]")).toBeNull());
+  });
+
+  it("marks a comment at each of its passages and keeps the window on the one it was opened from", async () => {
+    const at = (block: string, quote: string) => ({ block, start: 0, end: quote.length, quote });
+    const work: ReaderData = {
+      ...data("Tekst"),
+      versions: [{ revision: 3, at: "2026-12-11T13:32:00Z", text: new Map([["p1", "Prvi"], ["p2", "Drugi"], ["p3", "Treći"]]) }],
+      chapters: [{ title: "1. Uvod", blocks: ["p1"] }, { title: "2. Metoda", blocks: ["p2", "p3"] }],
+      comments: [{ id: "t-1", resolved: false, body: "Uskladi", anchor: at("p1", "Prvi"), also: [at("p3", "Treći"), at("p2", "Nema toga")], replies: [] }],
+    };
+    reader = createReader(root, body, work, {}, studentParts({ screen: () => screenOf("Tekst"), ...act }));
+    expect([...body.querySelectorAll(".fr-pin")].map((x) => x.getAttribute("aria-label"))).toEqual(["Komentari, Uvod, odlomak 1", "Komentari, Metoda, odlomak 3"]);
+    press("at:p3");
+    press("odgovori:t-1");
+    type("Uskladila sam.");
+    press("salji:t-1");
+    await vi.waitFor(() => expect($("#notice").textContent).toBe("Odgovor je poslan."));
+    expect($("#popup h2").textContent).toBe("Metoda, komentari");
   });
 
   it("says that something could not be read instead of showing none", () => {

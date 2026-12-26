@@ -12,7 +12,7 @@ export type OriginRange = {
 };
 
 /** One text block of the revision, its text in code points as the ranges count them (contract: `textBlocksOf`). */
-export type TextBlock = { readonly id: string; readonly heading: boolean; readonly text: string };
+export type TextBlock = { readonly id: string; readonly heading: boolean; readonly level?: number; readonly text: string };
 
 /** A piece of one block: plain text, or a marked range with its number among the marks of the work (from 1). */
 export type Run =
@@ -20,7 +20,7 @@ export type Run =
   | { readonly kind: MarkKind; readonly text: string; readonly mark: number | null };
 
 /** `typed`: every code point of the block is in a typed range, so the whole block may carry the typed line. */
-export type MarkedBlock = { readonly id: string; readonly heading: boolean; readonly typed: boolean; readonly runs: readonly Run[] };
+export type MarkedBlock = { readonly id: string; readonly heading: boolean; readonly level?: number; readonly typed: boolean; readonly runs: readonly Run[] };
 export type Mark = { readonly mark: number; readonly kind: MarkKind; readonly text: string; readonly block: number };
 
 export type MarkedText = {
@@ -50,7 +50,7 @@ export function textBlocksOfDocument(document: unknown): readonly TextBlock[] | 
       if (children.some((child) => isRecord(child) && Array.isArray(child.children))) { walk(children); continue; }
       if (typeof node.id !== "string") continue;
       const text = children.map((child) => (isRecord(child) && child.type === "text" && typeof child.text === "string" ? child.text : "")).join("");
-      out.push({ id: node.id, heading: node.type === "heading", text });
+      out.push({ id: node.id, heading: node.type === "heading", ...(node.type === "heading" && typeof node.level === "number" ? { level: node.level } : {}), text });
     }
   };
   walk(document.nodes as readonly unknown[]);
@@ -86,7 +86,7 @@ export function placeRanges(revision: number, blocks: readonly TextBlock[], rang
     }
     if (at < points.length || runs.length === 0) runs.push({ kind: null, text: points.slice(at).join("") });
     const typed = runs.every((run) => run.kind === "typed");
-    return { id: block.id, heading: block.heading, typed, runs };
+    return { id: block.id, heading: block.heading, ...(block.level === undefined ? {} : { level: block.level }), typed, runs };
   });
   return { revision, blocks: out, marks, skipped };
 }

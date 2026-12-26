@@ -3,6 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { FAKE_COMPLETE, FAKE_EMPTY, fakeN10Port } from "./fake-port";
 import type { N10Port } from "./model";
 import SummaryPage from "./SummaryPage";
@@ -28,6 +29,33 @@ afterEach(() => {
 });
 
 describe("N-10 SummaryPage", () => {
+  it("R-27: says of a figure whether it is observed, derived or declared", async () => {
+    const host = await show(fakeN10Port());
+    const basis = Object.fromEntries([...host.querySelectorAll("section > div")].flatMap((row) => {
+      const title = row.querySelector("h2");
+      return title && title.nextElementSibling ? [[title.textContent, title.nextElementSibling.textContent]] : [];
+    }));
+    expect(basis).toMatchObject({ Sesije: "opaženo", "Aktivno vrijeme uređivanja": "izvedeno" });
+  });
+
+  it("R-1: the other reading changes only the caption", async () => {
+    const host = await show(fakeN10Port());
+    const facts = () => [...host.querySelectorAll("section")].filter((s) => s.querySelector("h2")).map((s) => s.textContent).join("|").replace(caption().textContent!, "");
+    const caption = () => host.querySelector(`[aria-label="${overviewHr.perspective}"]`)!.parentElement!.querySelector("p")!;
+    const before = facts();
+    expect(caption().textContent).not.toContain(overviewHr.scope);
+    act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === overviewHr.student)!.click());
+    expect(caption().textContent).toContain(overviewHr.scope);
+    expect(facts()).toBe(before);
+  });
+
+  it("keeps the limits outside the folded data", async () => {
+    const host = await show(fakeN10Port());
+    const limits = host.querySelector("details[data-record-limits]");
+    expect(limits?.textContent).toContain("tko je sjedio za uređajem");
+    expect(limits?.parentElement?.closest("details")).toBeNull();
+  });
+
   it("shows a skeleton while the summary loads", async () => {
     const never = () => new Promise<never>(() => {});
     const host = await show({ summary: never, details: never, versions: never });
@@ -40,6 +68,7 @@ describe("N-10 SummaryPage", () => {
     let calls = 0;
     const port = { ...fakeN10Port(), summary: async () => (++calls === 1 ? { kind: "unavailable" as const } : (await fakeN10Port().summary("d1"))) };
     const host = await show(port);
+    expect(host.querySelector("details[data-record-limits]")).not.toBeNull();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(
       "Sažetak procesa trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.");
     await act(async () => { host.querySelector("button")!.click(); });
@@ -47,21 +76,23 @@ describe("N-10 SummaryPage", () => {
     expect(host.textContent).toContain("Razdoblje rada");
   });
 
-  it("says the work is not started when nothing was recorded", async () => {
+  it("says the record is insufficient, with the reason, when nothing was recorded", async () => {
     const host = await show(fakeN10Port(FAKE_EMPTY));
-    expect(host.textContent).toContain("Rad još nije započet, pa sažetka procesa nema.");
+    expect(host.textContent).toContain("Nedovoljno zapisa za sažetak procesa.");
+    expect(host.textContent).toContain("To ne govori ništa o radu ni o studentu.");
     expect(host.textContent).not.toContain("Razdoblje rada");
   });
 
   it("draws every section of the prototype, in order", async () => {
     const host = await show(fakeN10Port());
     const titles = [...host.querySelectorAll("h2")].map((e) => e.textContent);
-    expect(titles).toEqual(["Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
+    expect(host.querySelector("h1")?.textContent).toBe("Sažetak procesa");
+    expect(titles).toEqual(["Sažetak procesa", "Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
       "Praznine u zapisu", "Napomene studenta", "Karta podrijetla"]);
     // DIZ-MIRNO-SAZETAK: the state of the record is the page's one highlighted surface, above the sections.
     const state = host.querySelector("[data-record-state] section")!;
     expect(document.getElementById(state.getAttribute("aria-labelledby")!)?.textContent).toBe("Stanje zapisa");
-    expect(state.compareDocumentPosition(host.querySelector("h2")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(state.compareDocumentPosition(host.querySelectorAll("h2")[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const text = host.textContent ?? "";
     expect(text).toContain("Isti sažetak vide student i nastavnik.");
     expect(text).toContain("20. 10. 2026. u 18:05");
@@ -98,7 +129,9 @@ describe("N-10 SummaryPage", () => {
     const top = host.querySelector("#gore")!;
     const panel = host.querySelector('section[aria-labelledby="sm-h"]')!;
     expect(top.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(top.parentElement!.parentElement).toBe(panel.parentElement);
+    expect(top.closest("details")).toBeNull();
+    expect(panel.closest("details")!.querySelector("summary")!.textContent).toContain("Svi podaci");
+    expect(panel.closest("details")!.contains(host.querySelector("#dolje"))).toBe(true);
     const map = host.querySelector("#karta")!;
     expect(map.parentElement).toBe(host.querySelector("#dolje")!.parentElement);
     expect(map.nextElementSibling?.id).toBe("dolje");

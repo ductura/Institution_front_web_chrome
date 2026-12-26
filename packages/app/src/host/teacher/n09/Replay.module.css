@@ -691,30 +691,8 @@
 }
 
 /* The legend starts under the rail: past the play button (48 px) and the gap (18 px). */
-/* The work's totals, first in the row under the rail: each figure in the display face, its name after it. */
-.barTotals {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  margin: 0;
-  padding-right: 10px;
-  white-space: nowrap;
-}
 
-.barTotals > span:not(:global(.visually-hidden)) {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-}
 
-.barTotals b {
-  color: var(--ink);
-  font-family: var(--rp-display);
-  font-size: calc(19px * var(--tz, 1));
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
 
 .keyPaste,
 .keyDelete,
@@ -741,7 +719,6 @@
 /* Where the key no longer fits beside the totals, the totals and the pause setting share the first row and the key
    takes the row under them, so the bar stays two rows high. */
 @media (max-width: 1340px) {
-  .barTotals { padding-right: 0; }
   .keys { order: 1; flex-basis: 100%; }
 }
 
@@ -764,9 +741,6 @@
 
   /* The bar stays in view while the page scrolls, so on a phone it is kept low: the totals and the pause setting share
      one row, the key takes the rows under them in a smaller size. */
-  .barTotals {
-    padding-right: 0;
-  }
 
   .keys {
     order: 1;
@@ -777,22 +751,6 @@
   .keySample {
     font-size: 13.5px;
   }
-}
-
-/* ED-REPRODUKCIJA-VIDEO B: the sheet of the replay prototype (Daniel 10. 12.: exactly as the prototype). Each colour pair
-   sets its own background and ink, so it reads on either theme of the sheet. */
-.sheet {
-  --rp-type: #dcebcf;
-  --rp-type-ink: #25251f;
-  --rp-replace: #d6e4f6;
-  --rp-replace-ink: #25251f;
-  --rp-suggest: #cdeae7;
-  --rp-suggest-ink: #25251f;
-  --rp-paste: #ecd8f1;
-  --rp-paste-ink: #25251f;
-  --rp-paste-line: #84359a;
-  --rp-del: #f8dfd8;
-  --rp-del-ink: #8b3029;
 }
 
 /* Each kind has its own wash on the paper, the colour of its icon in the list; the caret stands after what the change put in. */
@@ -819,10 +777,6 @@
   background: var(--rp-suggest);
   color: var(--rp-suggest-ink);
 }
-
-/* A new word right after the struck out one: a gap to see, not a character of the work. */
-/* The gap is the margin of the first line only: a cloned margin would indent every line the word runs on to. */
-.pop [data-apart] { margin-inline-start: 0.28em; box-decoration-break: slice; -webkit-box-decoration-break: slice; }
 
 .pasted {
   background: var(--rp-paste);
@@ -914,6 +868,14 @@
 
 /* The entry to the replay (REPRODUKCIJA-IZGLED-2): a heading and flat rows with a thin line between them, no card. */
 
+/* The same way in, inside the head of the card of the sessions. */
+.popIn > div:empty { display: none; }
+.popIn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
+.popIn > div:not(:empty) { order: 1; }
+.popIn > :global(.btn) { order: 2; }
+.popIn .resumePosition svg { inline-size: 16px; block-size: 16px; margin-inline-start: 7px; color: var(--accent); vertical-align: -3px; }
+@media (min-width: 1100px) { .popIn { margin-top: -30px; } }
+@media (max-width: 720px) { .popIn { flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 10px; } .popIn > :global(.btn) { order: -1; width: 100%; justify-content: center; min-height: 46px; } }
 .popCard {
   display: flex;
   flex-wrap: wrap;
@@ -956,9 +918,6 @@
   -webkit-box-decoration-break: clone;
 }
 
-/* The totals over the timeline. */
-.pop .barTotals b { color: var(--rp-ink); font: 600 0.875rem/1.2 var(--rp-ui); }
-
 @media (max-width: 1180px) {
   .pop {
     --rp-aside: 310px;
@@ -992,22 +951,14 @@
   white-space: nowrap;
 }
 
-/* Footnotes as on the editor's sheet: a raised number in the text, the note's words at the foot of the page. */
-.noteRef {
-  font-size: 0.7em;
-  line-height: 0;
-}
-
-.popCard .resumePosition {
+:is(.popCard, .popIn) .resumePosition {
   display: block;
   min-height: 44px;
   padding: 6px 0;
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  font: 550 14.5px/1.45 var(--ff-ui);
   cursor: pointer;
 }
 
@@ -1115,25 +1066,87 @@
 /* In comparison mode removals live on the earlier sheet. */
 .pop[data-compare="on"] .gone { display: none; }
 .pop[data-compare="on"] :is(.typed, .replaced) { background: transparent; color: inherit; }
-.pop[data-compare="on"] [data-diff] {
-  border-radius: 3px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-/* The two pages use the washes of the kinds, as the single page does; the line under or through the words says which it is. */
-.pop[data-compare="on"] [data-diff="added"] {
-  background: var(--rp-type, #dcebcf);
-  color: var(--rp-type-ink, #25251f);
-  text-decoration: none;
-}
-.pop[data-compare="on"] [data-diff="added"][data-by="replace"] { background: var(--rp-replace); color: var(--rp-replace-ink); }
-.pop[data-compare="on"] [data-diff="added"][data-by="paste"] { background: var(--rp-paste); color: var(--rp-paste-ink); }
-.pop[data-compare="on"] [data-diff="added"][data-by="suggestion"] { background: var(--rp-suggest); color: var(--rp-suggest-ink); }
-.pop[data-compare="on"] [data-diff="removed"] {
-  background: var(--rp-del, #f8dfd8);
-  color: var(--rp-del-ink, #8b3029);
-  text-decoration: line-through;
-}
 
 /* The line at the head of a page of the comparison, as the prototype's .kad. */
-.pop .sheet .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--work-hairline); color: var(--work-muted); font: 500 13px var(--rp-ui); }
+.pop .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--work-hairline); color: var(--work-muted); font: 500 13px var(--rp-ui); }
+
+/* The rail's mark picker opens above the track, past the animated fold's top edge. */
+.folds .fold[aria-labelledby="rp-timeline"] > details[open]::details-content {
+  overflow: visible;
+}
+
+/* The page of the replay (approved sample, izgled A): one ground, rules between its parts, no cards. */
+:global([data-page="true"]):has(.video[data-overview]) { max-width: 1224px; padding-top: 30px; }
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) { max-inline-size: 1176px; gap: 0; }
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header h1,
+.overviewPage > header h1 { margin: 0; font: 500 36px/1.12 var(--ff-display); letter-spacing: -.012em; color: var(--ink); }
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header p { margin-block-start: 0; font-size: 14px; }
+.video[data-overview] { --rule: color-mix(in srgb, var(--ink) 16%, transparent); --rule-strong: color-mix(in srgb, var(--ink) 28%, transparent); display: grid; width: 100%; margin-inline: 0; gap: 0; grid-template-columns: minmax(0, 1fr); }
+.video[data-overview] > .head { margin: 8px 0 0; }
+.video[data-overview] > .head p { font: 400 14px/1.5 var(--ff-ui); color: var(--ink-2); }
+.video[data-overview] > :is([hidden], :global(.rp-izvan):empty) { display: none; }
+.video[data-overview] > :global(.visually-hidden) { position: absolute; }
+/* The facts of the work stand under the title, and the two views and perspectives under the facts. */
+.top { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+.top > [data-made] { grid-area: 1 / 1 / 4 / 1; display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); }
+.top > [data-made] > header { grid-row: 1; }
+.top > [data-made] > div { grid-row: 3; }
+.top > .caps { grid-area: 2 / 1; position: relative; }
+.caps { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0 26px; margin-top: 18px; border-bottom: 1px solid var(--rule); }
+.caps > div { display: contents; }
+.caps > div > div { margin-inline-start: auto; gap: 26px; }
+.views { display: flex; gap: 26px; }
+div.caps :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink-2); text-decoration: none; font: 500 14.5px/1.45 var(--ff-ui); cursor: pointer; }
+div.caps :is(a[aria-current], button[aria-pressed="true"]) { color: var(--ink); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
+div.caps :is(a, button):hover { color: var(--ink); }
+.video[data-overview] > ol { margin: 44px 0 0; border: 0; border-top: 1px solid var(--rule-strong); }
+.video[data-overview] .folds { gap: 0; }
+.video[data-overview] > ol + :global(*), .video[data-overview] .folds > details { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; box-shadow: none; }
+.video[data-overview] .folds > details:last-child { border-bottom: 1px solid var(--rule); }
+.video[data-overview] .folds > details > summary { padding-inline: 0; min-height: 56px; font: 550 15.5px/1.5 var(--ff-ui); justify-content: space-between; }
+.video[data-overview] .folds > details > summary::after { content: "+" / ""; font-size: 20px; font-weight: 400; color: var(--accent); }
+.video[data-overview] .folds > details[open] > summary::after { content: "−" / ""; }
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])):has(.video[data-overview]),
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) :is(body, [data-shell], [data-page="true"]):has(.video[data-overview]) {
+  background: #191a1a;
+}
+:global(html[data-theme="dark"]:not([data-display-contrast="more"]) [data-shell]):has(.video[data-overview])::before { background: none; }
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] {
+  --accent: #e3c285; --rule: #393a38; --rule-strong: #555652; --card: #191a1a; --rule-2: #393a38;
+  color: #f4f2ec;
+}
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] :global(.btn):not(:global(.secondary)) {
+  background: #e3c285; color: #1d1c1a;
+}
+
+.overviewPage { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: auto; width: 100%; }
+.crumb { display: inline-flex; align-items: center; min-height: 32px; margin-bottom: 6px; color: var(--ink-2); font: 400 14px/1.45 var(--ff-ui); text-decoration: none; }
+.crumb svg { inline-size: 16px; block-size: 16px; margin: 0 8px 0 0; vertical-align: -3px; color: var(--accent); transform: scaleX(-1); }
+.crumb:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
+.overviewPage > :global(.meta) { margin-top: 22px; font-size: 14px; color: var(--ink-2); }
+.video[data-overview] .top > [data-made] > header li { border: 0; }
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global([data-page-back]) a { text-decoration: none; }
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) { margin-top: 18px; }
+/* The student's way to the list of openings is one more row, as the folds above it. */
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) a { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink); font: 550 15.5px/1.5 var(--ff-ui); text-decoration: none; }
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) a svg { inline-size: 16px; block-size: 16px; color: var(--accent); }
+@media (max-width: 720px) {
+  :global([data-page="true"]):has(.video[data-overview]) { padding-top: 14px; }
+  :global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header h1, .overviewPage > header h1 { font-size: 29px; }
+  .caps > div > div { margin-inline-start: 0; width: 100%; }
+}
+
+.emptyChart {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 168px;
+  padding: 20px;
+  border-block: 1px solid var(--rule-2);
+  text-align: center;
+}
+.emptyChart p { margin: 0; max-width: 46ch; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
+
+

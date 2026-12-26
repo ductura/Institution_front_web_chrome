@@ -1,37 +1,63 @@
-.list {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The questionnaires on the left, the one to fill in behind a thin line on the right (look A: no paper, no cards). */
+.note { margin-top: 14px; }
+.note:focus { outline: 0; }
+.item { scroll-margin-block: 5rem; }
+.item[data-from-notification]:focus-visible { border-radius: 10px; }
+.item .row { grid-template-columns: minmax(0, 1fr) auto; }
+.does { display: inline-flex; align-items: center; gap: 7px; font: 550 14.5px/1.3 var(--ff-ui); white-space: nowrap; }
+/* The picked row is bold with the gold arrow; the shared upright line beside it is left out here. */
+.item .row strong { font-weight: 400; }
+li.item .row[aria-expanded="true"] strong { font-weight: 650; }
+li.item.item .row[aria-expanded="true"] { box-shadow: none; }
+.row[aria-expanded="false"] .pick { visibility: hidden; }
+.row[aria-expanded="true"] .word { display: none; }
+.does svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+.title { font: 500 23px/1.25 var(--head); letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
+.title:focus { outline: 0; }
+.cover { display: grid; justify-items: start; gap: 8px; font: 14.5px/1.6 var(--ff-ui); }
+.cover > p:not(.title) { max-width: 42ch; color: var(--ink-3); }
+.cover button { margin-top: 8px; }
+
+.lead { margin-top: 6px; color: var(--ink-3); }
+.question { margin: 26px 0 0; padding: 0 0 0 30px; border: 0; }
+.ask { position: relative; display: block; width: 100%; padding: 0; font: 600 15.5px/1.45 var(--ff-ui); overflow-wrap: anywhere; }
+.ask b { position: absolute; left: -30px; font-weight: 500; color: var(--ink-3); font-variant-numeric: lining-nums; }
+.options { display: grid; margin-top: 4px; }
+.options label { display: flex; align-items: center; gap: 12px; min-height: 40px; font: 15px/1.4 var(--ff-ui); cursor: pointer; overflow-wrap: anywhere; }
+.question [type="radio"], .question [type="checkbox"] { flex: none; appearance: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 1px solid var(--field-rule); border-radius: 50%; background: none; cursor: pointer; }
+.question [type="checkbox"] { width: 18px; height: 18px; border-radius: 4px; }
+.question label:hover > input:not(:checked) { border-color: var(--ink); }
+.question :checked { border-color: var(--accent); }
+.question :checked::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+/* Chosen as the shared Checkbox is: gold with a tick in the ground colour. */
+.question [type="checkbox"]:checked { background: var(--accent); }
+.question [type="checkbox"]:checked::before { width: 4px; height: 9px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; border-radius: 0; background: none; transform: translateY(-1px) rotate(45deg); }
+/* Forced colours paint no fill, so the native control says the state there. */
+@media (forced-colors: active) { .question :is([type="radio"], [type="checkbox"]) { appearance: auto; } .question :checked::before { display: none; } }
+/* A scale is a ruler: the marks stand on one line, the number above each. */
+.scale { position: relative; display: flex; justify-content: space-between; max-width: 440px; margin: 8px 0 2px; }
+.scale::before { content: ""; position: absolute; left: 12px; right: 12px; bottom: 21px; height: 1px; background: var(--field-rule); opacity: .6; }
+.scale label { position: relative; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; min-width: 24px; padding-bottom: 11px; font: 500 15px/1.2 var(--ff-ui); font-variant-numeric: lining-nums tabular-nums; cursor: pointer; }
+.scale [type="radio"] { background: var(--ground); }
+.answer { display: block; width: 100%; margin-top: 6px; padding: 0 2px; border: 0; border-radius: 0; background: repeating-linear-gradient(transparent 0 31px, #8b887e99 31px 32px) local; color: var(--ink); font: 16px/32px var(--serif); }
+textarea.answer { min-height: 96px; resize: vertical; }
+input.answer { height: 44px; max-width: 180px; border-bottom: 1px solid var(--field-rule); background: none; font-variant-numeric: lining-nums tabular-nums; }
+.hint { margin-top: 6px; color: var(--ink-3); font-size: 13px; line-height: 1.45; }
+.error { margin-top: 6px; color: var(--error); font-size: 13.5px; font-weight: 600; }
+@media (max-width: 640.98px) {
+  .options label, .scale label { min-height: 44px; }
 }
-
-.list > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.hint { flex-basis: 100%; }
-
-@media (max-width: 400px) {
-  .list > li { flex-direction: column; align-items: flex-start; }
-  .hint { flex-basis: auto; }
-}
-
-.note { margin: 0; color: var(--ink-2); text-align: center; text-wrap: balance; }
-
-.list > li[data-from-notification] {
-  scroll-margin-block: 5rem;
-}
-
-.source {
-  display: block;
-  margin-top: 4px;
-  color: var(--ink-2);
-  font-weight: 400;
-}
+.review{display:grid;gap:14px;margin:16px 0 0}
+.review>div{padding-top:12px;border-top:1px solid var(--line)}
+.review dt{font-weight:600}
+.review dd{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.review dd[data-empty]{font-style:italic}
+.edit{margin-right:20px}
+/* The published totals: an answer on the left, its count on the right, under them a gold line for its share of the question's answers. */
+.counts{margin:6px 0 0}
+.counts>div{position:relative;display:flex;justify-content:space-between;gap:16px;padding:6px 0 9px}
+.counts dt{overflow-wrap:anywhere}
+.counts dd{margin:0;font-variant-numeric:lining-nums tabular-nums}
+.counts i{position:absolute;left:0;bottom:2px;border-top:2px solid var(--accent)}
+.published{margin-top:22px}

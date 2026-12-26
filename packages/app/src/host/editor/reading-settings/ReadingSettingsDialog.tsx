@@ -22,6 +22,7 @@ import { readingSettingsHr as t } from "./messages.hr";
 import {
   READ_ALOUD_RATE_STEPS, isRateStep, readAloudRate, resetReadAloudRateNow, setReadAloudRate, subscribeReadAloudRate,
 } from "./rate-store";
+import { setSimpleView, simpleView, subscribeSimpleView } from "./simple-view";
 import { useEditorSettings } from "./use-editor-settings";
 
 let sharedStore: ReadingStore | null = null;
@@ -47,14 +48,15 @@ export const chosenRate = (value: string): ReadAloudRate | null => {
 };
 
 /** The font, reading mode and speed are at their defaults. */
-export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate, typewriter = false): boolean =>
-  (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1 && !typewriter;
+export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate, typewriter = false, simple = false): boolean =>
+  (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1 && !typewriter && !simple;
 
 /** "Zadano": every reading preference and the speed back to their defaults, in the store and on <html>. */
 export function resetReadingSettings(store: ReadingStore): void {
   store.reset();
   resetReadAloudRateNow();
   setTypewriter(false);
+  setSimpleView(false);
 }
 
 
@@ -92,10 +94,11 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const prefs = useSyncExternalStore(store.subscribe, store.get, store.get);
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);
   const typewriter = useSyncExternalStore(subscribeTypewriter, getTypewriter, () => false);
+  const simple = useSyncExternalStore(subscribeSimpleView, simpleView, () => false);
   const [resetDone, setResetDone] = useState(false);
   const [panelsOpen, setPanelsOpen] = useState(false);
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
-  useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter)) setResetDone(false); }, [prefs, rate, typewriter]);
+  useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter, simple)) setResetDone(false); }, [prefs, rate, typewriter, simple]);
   const groups = readingModeGroups();
   /** Another window takes over: this one closes first, so two never stand on top of each other. */
   const leaveFor = (next: () => void) => { onClose(); setTimeout(next, 0); };
@@ -134,6 +137,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
             onChange={(value) => { if (isStep("density", value)) store.set("density", value); }} />
           {view?.toggles.map((x) => <OglCheck key={x.id} label={x.label} checked={x.checked} onChange={x.onToggle} />)}
           <OglCheck label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
+          <OglCheck label={t.simpleView} checked={simple} onChange={() => setSimpleView(!simple)} />
           <OglNote>{t.spacing}</OglNote>
           {/* Ours, not in the sample: the other reading choices, in the sample's two columns. */}
           <div className={oglStyles.grid2}>
@@ -149,7 +153,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
           </div>
           <p role="status">{resetDone ? t.resetDone : ""}</p>
           <OglFoot>
-            <OglButton kind="quiet" disabled={readingSettingsAreDefault(prefs, rate, typewriter)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</OglButton>
+            <OglButton kind="quiet" disabled={readingSettingsAreDefault(prefs, rate, typewriter, simple)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</OglButton>
             <OglButton kind="primary" icon="Check" onClick={onClose}>{t.done}</OglButton>
           </OglFoot>
         </OglModal>

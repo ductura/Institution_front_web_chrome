@@ -4,6 +4,7 @@
 // colours (n09). Each session is a button: hover, focus or tap writes its time and length in the caption under
 // the track, so nothing is said only on hover. The track draws only what the summary carries (track-model).
 // The full replay is its own page; one link leads there.
+import { RowAction } from "@ductura/ui";
 import { useState, type CSSProperties } from "react";
 
 import { trackText as t } from "./messages.hr";
@@ -48,7 +49,7 @@ export default function Track({ input, replayHref }: { readonly input: TrackInpu
         ))}
       </ul>
       <p className="meta">{t.folded}</p>
-      {replayHref !== undefined && <a className={styles.replay} href={replayHref}>{t.replay}</a>}
+      {replayHref !== undefined && <div className={styles.replay}><RowAction href={replayHref}>{t.replay}</RowAction></div>}
     </figure>
   );
 }

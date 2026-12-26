@@ -45,6 +45,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   BookMarked: "<path d=\"M10 2v8l3-3 3 3V2\"/><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>",
   Undo2: "<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"/>",
   Redo2: "<path d=\"m15 14 5-5-5-5\"/><path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13\"/>",
+  AlignLeft: `<path d="M21 6H3"/><path d="M15 12H3"/><path d="M17 18H3"/>`,
   Bold: "<path d=\"M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8\"/>",
   Italic: "<line x1=\"19\" x2=\"10\" y1=\"4\" y2=\"4\"/><line x1=\"14\" x2=\"5\" y1=\"20\" y2=\"20\"/><line x1=\"15\" x2=\"9\" y1=\"4\" y2=\"20\"/>",
   Underline: "<path d=\"M6 4v6a6 6 0 0 0 12 0V4\"/><line x1=\"4\" x2=\"20\" y1=\"20\" y2=\"20\"/>",
@@ -250,7 +251,7 @@ const BAR_GLYPH: Readonly<Record<string, string>> = {
   sub: "Subscript", sup: "Superscript", clean: "RemoveFormatting", look: "Paintbrush", numberedList: "ListOrdered", bulletList: "List",
   underline: "Underline", strike: "Strikethrough", quote: "Quote", bold: "Bold", italic: "Italic", undo: "Undo2", redo: "Redo2",
   history: "History", text: "Type", block: "Blocks", blocks: "Blocks", marks: "Bookmark", insert: "Plus", convert: "PencilLine",
-  send: "Send", view: "Eye", export: "FileDown", help: "CircleHelp", "reading-settings": "BookOpen", customise: "SlidersHorizontal",
+  align: "AlignLeft", send: "Send", view: "Eye", export: "FileDown", help: "CircleHelp", "reading-settings": "BookOpen", customise: "SlidersHorizontal",
 };
 
 function barGlyph(id: string): string | undefined {

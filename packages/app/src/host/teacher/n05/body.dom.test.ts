@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // N-05 "Brz put": what the list and the chosen work show, and what the page says when there is nothing to show.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -116,7 +117,7 @@ describe("FastPathBody", () => {
       { kind: "bulletItem", text: "nova lista" },
     ] as const;
     await body([{ ...started, record: { ...started.record!, blocks } }]);
-    const drawn = [...host.querySelectorAll("article > :not(:first-child)")].map((el) => el.outerHTML);
+    const drawn = [...host.querySelectorAll("article > *")].map((el) => el.outerHTML);
     expect(drawn).toEqual([
       "<h3>Uvod</h3>",
       "<ul><li>prva stavka</li><li>druga stavka</li></ul>",
@@ -160,7 +161,7 @@ describe("FastPathPage without works to show", () => {
       .mockResolvedValueOnce({ kind: "unavailable" })
       .mockResolvedValueOnce({ kind: "ok", students: [started] });
     await show(page(read));
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(t.unavailable);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(besideRetry(t.unavailable));
     noName();
     const retry = [...host.querySelectorAll("button")].find((button) => button.textContent === t.retry)!;
     await act(async () => retry.click());

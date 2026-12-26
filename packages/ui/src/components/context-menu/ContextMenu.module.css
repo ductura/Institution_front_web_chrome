@@ -1,16 +1,12 @@
 /* The context menu (prototype #pop): raised surface. Rows, group titles and notes take the sample's measures
    (public/ogledni-rad/editor.css: `.row` .912rem at 460, 12 px gap, 8 px padding, 8 px radius; `.subhead` .72rem at 600,
-   .11em, uppercase; `small` .855rem). The sample has no popover; the surface stays glass (floating-glass.test.ts). */
+   .11em, uppercase; `small` .855rem). The surface is that of every menu and plate over the sheet (--menu-ground). */
 .menu {
   --menu-top: var(--work-header-height, 0px);
   position: fixed; z-index: 60; width: max-content; min-width: 220px; max-width: min(340px, calc(100vw / var(--shell-zoom, 1) - 16px)); max-height: calc(60vh / var(--shell-zoom, 1)); overflow: auto;
-  padding: 6px; background: var(--glass-fill), var(--glass-raised); color: var(--ink); border: 1px solid var(--glass-rim);
-  border-radius: var(--radius-card); box-shadow: var(--glass-sheen), var(--glass-float);
-  /* Glass (25 Nov 2026, prototype.css). */
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  padding: 6px; background: var(--menu-ground); color: var(--ink); border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-card); box-shadow: var(--menu-shadow);
 }
-/* Opened from a plate over the sheet: opaque, in the plate's own colour and shadow. */
-.menu[data-ground="plate"] { background: var(--menu-ground); box-shadow: var(--menu-shadow); }
 .heading {
   display: flex; align-items: center; min-height: 28px; margin: 6px 0 4px; padding: 0 0 0 6px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3);
 }
