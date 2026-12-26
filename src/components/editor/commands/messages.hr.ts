@@ -1,3 +1,5 @@
+import { commandNamesHr as names } from "./command-names.hr";
+
 export const editorCommandsHr = {
   palette: "Naredbe",
   paletteLabel: "Naredba, poglavlje ili izvor",
@@ -14,15 +16,15 @@ export const editorCommandsHr = {
   jumpForward: "Naprijed na mjesto skoka",
   focus: "Način fokusa",
   outline: "Struktura rada",
-  comment: "Komentar",
+  comment: names.comment,
   commentHint: "uz označeni tekst",
   selectedText: "označeni tekst",
   copyWork: "Stavi tekst rada u međuspremnik",
   exportCopy: "Stavi tekst rada u međuspremnik",
   // ED-CIJELI (toolbar2.js CMD): "Čisti tekst", "Odloži" and "U fusnotu", as the prototype lists them.
   cleanText: "Čisti tekst: sakrij ili prikaži savjete",
-  stash: "Odloži",
-  toFootnote: "U fusnotu",
+  stash: names.stash,
+  toFootnote: names.toFootnote,
   convert: "Pretvori u…",
   toTable: "Pretvori retke u tablicu",
   toTableHint: "stupci odvojeni znakom |",
@@ -46,7 +48,7 @@ export const editorCommandsHr = {
   holeHint: "oznaka [?], vratite se poslije",
   phrase: "Fraze",
   phraseHint: "akademske fraze",
-  toQuote: "U blok-citat",
+  toQuote: names.toQuote,
   commentStepHint: "otvoreni",
   sheetTocHint: "prikaži ili sakrij",
   docxHint: "izvoz",

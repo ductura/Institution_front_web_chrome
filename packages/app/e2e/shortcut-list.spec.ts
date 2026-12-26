@@ -469,7 +469,7 @@ test("Ctrl+/, ? and the Prikaz Prečaci item open the same one list, with the ro
   await expect(list(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(1);
   expect(await list(page).locator("li").allInnerTexts()).toEqual(fromKeys);
-  for (const label of rows) await expect(list(page).getByText(label, { exact: true }).first()).toBeVisible(); // the prototype lists "Komentar uz označeni tekst" twice (Ctrl+Alt+M and right click)
+  for (const label of rows) await expect(list(page).getByText(label, { exact: true }).first()).toBeVisible(); // the comment stands in the list twice (Ctrl+Alt+M and right click)
   await page.keyboard.press("Escape");
   await expect(list(page)).toHaveCount(0);
 });
