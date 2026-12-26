@@ -9,8 +9,9 @@ const MATERIAL = "a0000000-0000-4000-8000-0000000000aa";
 const idOf = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`;
 type Code = { id: string; name: string; description: string; order: number; parentId: string | null };
 
-async function open(page: Page, refuse?: { status: number; code: string }) {
-  const codes: Code[] = ["Motivacija", "Prepreke"].map((name, i) => ({ id: idOf(i + 1), name, description: "", order: i + 1, parentId: null }));
+/** A codebook of the names given; with `chain` each code is under the one before it. */
+async function open(page: Page, refuse?: { status: number; code: string }, names = ["Motivacija", "Prepreke"], chain = false) {
+  const codes: Code[] = names.map((name, i) => ({ id: idOf(i + 1), name, description: "", order: i + 1, parentId: chain && i > 0 ? idOf(i) : null }));
   const sent: unknown[] = [];
   await page.route("**/api/v1/**", (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
   await page.route("**/api/v1/me", (route) => route.fulfill({
@@ -22,10 +23,19 @@ async function open(page: Page, refuse?: { status: number; code: string }) {
   await page.route(`**/api/v1/student/qual/materials/${MATERIAL}/segments`, (route) => route.fulfill({ json: { segments: [] } }));
   await page.route("**/api/v1/student/qual/codes", (route) => route.fulfill({ json: { codes } }));
   await page.route("**/api/v1/student/qual/codes/*", (route) => {
+    const url = new URL(route.request().url());
+    const one = codes.find((c) => url.pathname.endsWith(c.id))!;
+    // As the server does (Institution_server, qual_code_parent): a code with passages asks for confirm=true, and
+    // the codes under a deleted one move one level up.
+    if (route.request().method() === "DELETE") {
+      if (url.searchParams.get("confirm") !== "true") return route.fulfill({ status: 409, json: { code: "conflict" } });
+      codes.splice(codes.indexOf(one), 1);
+      for (const c of codes) if (c.parentId === one.id) c.parentId = one.parentId;
+      return route.fulfill({ status: 204 });
+    }
     const body = route.request().postDataJSON() as { parentId?: string | null };
     sent.push(body);
     if (refuse) return route.fulfill({ status: refuse.status, json: { code: refuse.code } });
-    const one = codes.find((c) => route.request().url().endsWith(c.id))!;
     if (body.parentId !== undefined) one.parentId = body.parentId;
     return route.fulfill({ json: one });
   });
@@ -33,7 +43,7 @@ async function open(page: Page, refuse?: { status: number; code: string }) {
   return sent;
 }
 
-const radio = (page: Page, name: string) => page.getByRole("radio", { name: new RegExp(name) });
+const radio = (page: Page, name: string) => page.getByRole("radio", { name: new RegExp(`^${name}`) });
 const row = (page: Page, name: string) => page.getByRole("listitem").filter({ has: radio(page, name) }).last();
 const parentMenu = (page: Page, name: string) => page.getByRole("combobox", { name: `Nadređeni kod za: ${name}` });
 const stored = "Hijerarhija je spremljena na poslužitelju.";
@@ -78,3 +88,48 @@ for (const [status, code, said] of [
     await expect(parentMenu(page, "Prepreke")).toHaveValue("");
   });
 }
+
+test("deleting a code above others says they stay, and they show a level up after a new read", async ({ page }) => {
+  await open(page, undefined, ["Motivacija", "Prepreke", "Obitelj"], true);
+  const item = (name: string) => page.getByTestId("code").filter({ has: radio(page, name) });
+  await expect(item("Obitelj")).toHaveAttribute("data-depth", "2");
+  const askToDelete = async (name: string) => {
+    await radio(page, name).check({ force: true });
+    await page.getByLabel(`Još radnji za: ${name}`).click();
+    await page.getByRole("button", { name: `Obriši kod: ${name}` }).click();
+  };
+  const sentence = page.getByText("Potkodovi ostaju i prelaze razinu više.");
+  await askToDelete("Obitelj");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(sentence).toHaveCount(0);
+  await page.getByRole("button", { name: "Odustani" }).click();
+  await askToDelete("Prepreke");
+  await expect(sentence).toBeVisible();
+  await page.getByRole("button", { name: "Obriši kod i oznake" }).click();
+  await expect(radio(page, "Prepreke")).toHaveCount(0);
+  await expect(item("Obitelj")).toHaveAttribute("data-depth", "1");
+  await page.reload();
+  await expect(item("Obitelj")).toHaveAttribute("data-depth", "1");
+});
+
+test.describe("eight levels at 390 px", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the indent stops growing, the last name stays readable and the page does not scroll sideways", async ({ page }) => {
+    const names = ["Prva", "Druga", "Treća", "Četvrta", "Peta", "Šesta", "Sedma", "Osma"].map((n) => `${n} razina šifrarnika`);
+    await open(page, undefined, names, true);
+    await page.getByRole("button", { name: /^Šifrarnik/ }).press("Enter");
+    const items = page.getByTestId("code");
+    await expect(items).toHaveCount(8);
+    const indent = await items.evaluateAll((all) => all.map((e) => parseFloat(getComputedStyle(e).paddingLeft)));
+    expect(Math.max(...indent)).toBe(100);
+    const last = items.last().locator("strong");
+    await last.scrollIntoViewIfNeeded();
+    const box = (await last.boundingBox())!;
+    expect(box.width).toBeGreaterThan(150);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await items.last().getByRole("radio").check({ force: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    if (process.env.SNIMKA) await page.screenshot({ path: process.env.SNIMKA, fullPage: true });
+  });
+});

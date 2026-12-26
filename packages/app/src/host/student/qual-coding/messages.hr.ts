@@ -46,6 +46,7 @@ export const qualCodingText = {
   codeRemoved: "Kod je obrisan.",
   confirmCodeTitle: "Obrisati kod?",
   confirmCodeBody: "Kod „{name}” ima označene odlomke, u ovom i u drugom gradivu. Brisanjem koda brišu se i te oznake. Ovo se ne može poništiti.",
+  confirmCodeChildren: "Potkodovi ostaju i prelaze razinu više.",
   confirmCodeYes: "Obriši kod i oznake",
   confirmNo: "Odustani",
   removing: "Briše se…",

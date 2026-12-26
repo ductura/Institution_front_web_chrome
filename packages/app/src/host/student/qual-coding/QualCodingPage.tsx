@@ -306,6 +306,7 @@ function Codebook({ codes, slots, segments, codeId, pick, busy, setBusy, call, s
         )}
       >
         {asking !== null && <p>{t.confirmCodeBody.replace("{name}", asking.name)}</p>}
+        {asking !== null && codes.some((c) => c.parentId === asking.id) && <p>{t.confirmCodeChildren}</p>}
       </StudentConfirmation>
     </section>
   );
