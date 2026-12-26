@@ -13,16 +13,17 @@ const words = (state: EditorState, set = noHyphenKey.getState(state)!.set) =>
   set.find().map((d) => state.doc.textBetween(d.from, d.to));
 
 describe("names and abbreviations are not hyphenated", () => {
-  it("marks words with a capital of five letters or more, and nothing else", () => {
+  it("marks names inside a sentence and abbreviations, not the first word of a sentence", () => {
     expect(words(stateOf("Prema Horvatu i UNESCO izvješću, Ana piše o eSTUDENT udruzi.")))
-      .toEqual(["Prema", "Horvatu", "UNESCO", "eSTUDENT"]);
+      .toEqual(["Horvatu", "UNESCO", "eSTUDENT"]);
+    expect(words(stateOf("Autor piše. Zatim „Potom” slijedi. „Onda” ide. UNESCO navodi (Horvat)."))).toEqual(["Potom", "UNESCO", "Horvat"]);
   });
 
   it("follows an edit and leaves other paragraphs as they were", () => {
-    let state = stateOf("Zagreb je grad.", "Split je grad.");
-    state = state.apply(state.tr.insertText("Rijeka i ", 1));
-    expect(words(state)).toEqual(["Rijeka", "Zagreb", "Split"]);
-    state = state.apply(state.tr.delete(1, 10));
+    let state = stateOf("Grad je Zagreb.", "Grad je Split.");
+    state = state.apply(state.tr.insertText("Uz Rijeku i ", 1));
+    expect(words(state)).toEqual(["Rijeku", "Zagreb", "Split"]);
+    state = state.apply(state.tr.delete(1, 13));
     expect(words(state)).toEqual(["Zagreb", "Split"]);
   });
 
@@ -31,16 +32,16 @@ describe("names and abbreviations are not hyphenated", () => {
       const plugin = state.plugins[0]!;
       return words(state, plugin.props.decorations!.call(plugin, state) as DecorationSet);
     };
-    let state = stateOf("Zagreb i ");
-    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 3)));
+    let state = stateOf("o Zagreb i ");
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 5)));
     expect(shown(state)).toEqual(["Zagreb"]);
-    state = state.apply(state.tr.insertText("Varaždin", 10));
-    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 18)));
-    state = state.apply(state.tr.insertText("u", 18));
+    state = state.apply(state.tr.insertText("Varaždin", 12));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 20)));
+    state = state.apply(state.tr.insertText("u", 20));
     expect(shown(state)).toEqual(["Zagreb"]);
-    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 3)));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 5)));
     expect(shown(state)).toEqual(["Zagreb"]);
-    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 19)));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 21)));
     state = state.apply(state.tr.insertText(" "));
     expect(shown(state)).toEqual(["Zagreb", "Varaždinu"]);
   });

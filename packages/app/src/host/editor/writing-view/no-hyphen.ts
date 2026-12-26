@@ -3,13 +3,17 @@ import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 // EF-266: the sheet hyphenates justified text by itself, so names and abbreviations are told not to break.
-// A word with a capital letter counts as one; the browser never breaks a word shorter than five letters.
+// A word with a capital inside a sentence counts as a name, one with a second capital as an abbreviation. The first
+// word of a sentence has a capital anyway, so it is left to the browser, which never breaks under five letters.
 // Display only: the document does not change, and a soft hyphen the student typed still works.
 type State = { readonly set: DecorationSet; readonly typed: number | null };
 
 export const noHyphenKey = new PluginKey<State>("ductura-no-hyphen");
 
 const NAME = /(?<![\p{L}\p{M}])(?=[\p{L}\p{M}]*\p{Lu})[\p{L}\p{M}]{5,}/gu;
+const INNER_CAPITAL = /^.+\p{Lu}/u;
+/** Nothing but opening marks since the start of the text or the end of a sentence. */
+const SENTENCE_START = /(?:^|[.!?…]["'”’»«)\]]*\s)\s*["'„“‚‘»«([]*$/u;
 
 /** The decorations of one top-level block that starts at `pos`. */
 function scan(block: PmNode, pos: number): Decoration[] {
@@ -19,6 +23,7 @@ function scan(block: PmNode, pos: number): Decoration[] {
     // An inline atom is one position wide, so a stand-in of one character keeps the offsets.
     const text = node.textBetween(0, node.content.size, undefined, "\ufffc");
     for (const match of text.matchAll(NAME)) {
+      if (!INNER_CAPITAL.test(match[0]) && SENTENCE_START.test(text.slice(0, match.index))) continue;
       const from = at + 1 + match.index;
       out.push(Decoration.inline(from, from + match[0].length, { "data-no-hyphen": "" }));
     }
