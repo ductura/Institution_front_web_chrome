@@ -26,7 +26,7 @@ export const eventMessages = {
   sourcesUnavailable: "Nema dostupnih odlomaka za provjeru navoda.",
   noPlace: "Zapis ne navodi odlomak.",
   more: (n: number) => `Još odlomaka: ${n}.`,
-  noReason: "Razlog nije zabilježen.",
+  noReason: "Iz same promjene ne vidi se razlog.",
   /** R-61: how the claim is known, by the signed source of the change; the name the process summary uses. */
   level: (kind: keyof typeof messagesHr.summary.evidenceKinds) => {
     const label = `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds[kind]}.`;
