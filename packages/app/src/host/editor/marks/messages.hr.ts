@@ -22,6 +22,7 @@ export const marksHr = {
     intro: "Uvod: predmet i problem rada → cilj i istraživačko pitanje → izvori i metoda → kratak pregled poglavlja",
     conclusion: "Zaključak: odgovor na pitanje iz uvoda → glavni nalazi → ograničenja rada → što ostaje otvoreno",
     chapter: (title: string) => `Pitanja za početak (nestaju kad počnete pisati):\n– Što čitatelj mora znati na kraju poglavlja „${title}”?\n– Koji izvor ovdje najviše koristite i zašto?\n– Tvrdnja → dokaz s navodom (@) → objašnjenje → veza sa sljedećim odlomkom`,
+    chapterLine: "Što čitatelj mora znati na kraju poglavlja?",
   },
   open: "otvori",
   close: "Zatvori",
@@ -84,6 +85,11 @@ export const marksHr = {
     pageInvalid: "Stranica nije valjana. Upišite npr. 14 ili 14-16.",
     removeCite: "Ukloni navod",
     // ED-POB-96: another source for the same citation.
+    // IDE-R4: citations one after another.
+    run: (n: number) => `Navodi zaredom (${n})`,
+    runJoin: "Spoji u jednu zagradu",
+    runByName: "Složi abecedno",
+    runByYear: "Složi po godini",
     changeSource: "Promijeni izvor",
     changeSourcePage: "Upisana stranica ostaje. Provjerite vrijedi li i za novi izvor.",
     goOn: "Nastavi pisati",
@@ -106,6 +112,7 @@ export const marksHr = {
     holeNoteUnavailable: "Bilješka uz mjesto još nije dostupna.",
     // ED-CIJELI (r.525, prototype text2.js holePop): the note beside a "Za provjeru" mark, kept on this device.
     recentSources: "Zadnje korišteni",
+    chapterSources: "Već navedeni u ovom poglavlju",
     noteWhat: "Što treba provjeriti",
     noteWhatHint: "npr. broj sati iz kurikuluma za 2. razred",
     noteWhere: "Gdje (poveznica ili naziv dokumenta)",

@@ -82,7 +82,9 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
     inFlight.current = true;
     if (!leaving) return onDone(t.checked);
     const after = await readTransferPreview(asked.personId);
-    onDone(t.checked, (after.kind === "ok" ? after.value : held) ?? undefined, true);
+    const left = after.kind === "ok" ? after.value : held;
+    // Unread both before and after: say that what the person holds is not known.
+    onDone(left ? t.checked : `${t.checked} ${t.duties.unavailable}`, left ?? undefined, true);
   };
 
   const set = () => {

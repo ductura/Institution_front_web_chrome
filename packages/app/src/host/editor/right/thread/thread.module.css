@@ -5,7 +5,7 @@
   --spot: #e5c487;
   position: relative; list-style: none; min-inline-size: 0; overflow-wrap: anywhere; scroll-margin-block: 70px;
   padding: 15px calc(var(--mentor-pad, 0px) + 2px); margin: 0 calc(-1 * var(--mentor-pad, 0px)); border-block-end: 1px solid var(--line2, var(--rule-2)); color: var(--ink);
-  font: 400 15px/1.48 Instrument, "Segoe UI", sans-serif; counter-increment: thread;
+  font: 400 var(--fs-ui)/1.48 var(--ff-ui); counter-increment: thread;
 }
 :global(:root[data-theme="light"]) .thread { --spot: #8b621c; }
 .thread[data-comment-kind="sugg"] { --spot: #a5c8f2; }
@@ -14,20 +14,20 @@
 :global(:root[data-theme="light"]) .thread[data-comment-kind="praise"] { --spot: #2a694d; }
 .thread.active { background: color-mix(in srgb, var(--spot) 7%, var(--chrome)); }
 
-.head { display: flex; align-items: center; gap: 8px; position: relative; color: var(--spot); font-size: .84rem; }
+.head { display: flex; align-items: center; gap: 8px; position: relative; color: var(--spot); font-size: var(--fs-ui); }
 .num {
   display: inline-grid; place-items: center; flex: none; inline-size: 22px; block-size: 22px; border-radius: 50%;
-  background: color-mix(in srgb, var(--spot) 14%, transparent); color: var(--spot); font: 600 .79rem/1 Instrument, "Segoe UI", sans-serif;
+  background: color-mix(in srgb, var(--spot) 14%, transparent); color: var(--spot); font: 600 var(--fs-sm)/1 var(--ff-ui);
 }
 .num:empty::before { content: counter(thread); }
 .active .num { background: var(--spot); color: #322a1b; }
 :global(:root[data-theme="light"]) .active .num { color: white; }
-.label { display: inline-block; overflow-wrap: normal; flex-shrink: 0; max-width: 45%; color: var(--spot); font: 500 .84rem/1.28 Instrument, "Segoe UI", sans-serif; }
+.label { display: inline-block; overflow-wrap: normal; flex-shrink: 0; max-width: 45%; color: var(--spot); font: 500 var(--fs-ui)/1.28 var(--ff-ui); }
 /* The sample writes the kind with a capital ("Pitanje"); the words come lower-case from the shared messages. */
 .label::first-letter { text-transform: uppercase; }
 .label[data-tone="warn"] { color: var(--warn); }
 .label[data-tone="err"] { color: var(--error); }
-.chapter { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font: 400 .8rem/1.28 Instrument, "Segoe UI", sans-serif; }
+.chapter { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font: 400 var(--fs-sm)/1.28 var(--ff-ui); }
 :global(:root[data-editor-look]) .thread .dots {
   display: grid; place-items: center; margin-inline-start: auto; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0;
   border: 0; border-radius: 8px; background: none; color: var(--ink-2); cursor: pointer;
@@ -48,7 +48,7 @@
 .foot:empty { display: none; }
 :global(:root[data-editor-look]) .thread .foot button {
   display: inline-flex; align-items: center; gap: 6px; min-block-size: 30px; block-size: auto; padding: 4px 1px; border: 0; border-radius: 0; background: none;
-  color: var(--ink-2); font: 500 .86rem/1.28 Instrument, "Segoe UI", sans-serif; text-decoration: none; box-shadow: none;
+  color: var(--ink-2); font: 500 var(--fs-ui)/1.28 var(--ff-ui); text-decoration: none; box-shadow: none;
 }
 :global(:root[data-editor-look]) .thread .foot button:hover { background: none; color: var(--accent); }
 .thread button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -59,7 +59,7 @@
 :global(:root[data-editor-look]) .thread .menu :is(button, a) {
   display: flex; align-items: center; justify-content: flex-start; inline-size: 100%; min-block-size: 39px; block-size: auto; padding: 8px;
   border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--ink-2);
-  font: 460 .912rem/1.28 Instrument, "Segoe UI", sans-serif; text-align: start; text-decoration: none; white-space: normal;
+  font: 500 var(--fs-ui)/1.28 var(--ff-ui); text-align: start; text-decoration: none; white-space: normal;
 }
 :global(:root[data-editor-look]) .thread .menu :is(button, a):not([aria-disabled="true"]):hover { background: var(--hover); color: var(--ink); }
 .thread .menu a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -71,7 +71,7 @@
 .thread[data-view="current"]:focus:not(:focus-visible) { outline: 0; }
 @keyframes come { from { opacity: 0; transform: translateY(8px); } }
 .thread[data-view] .num, .thread[data-view="current"] .chapter { display: none; }
-.thread[data-view="current"] :global([data-comment-text]) { order: 1; margin-block-start: 6px; font-size: 1.1rem; line-height: 1.45; }
+.thread[data-view="current"] :global([data-comment-text]) { order: 1; margin-block-start: 6px; font-size: var(--fs-ui); line-height: 1.45; }
 .thread[data-view="current"] > :not(.head, .quote, :global([data-comment-text])) { order: 3; }
 .thread[data-view="current"] .quote {
   order: 2; margin: 14px 0 4px; border: 0; padding: 18px 20px; border-radius: 2px; background: #fdfcf8; color: #1b1a16; font: 400 1.05rem/1.55 var(--ff-manuscript);

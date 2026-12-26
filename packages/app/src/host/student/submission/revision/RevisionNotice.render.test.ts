@@ -111,7 +111,10 @@ it("keeps the feedback readable when the type of return is unknown and retries b
   expect(host.querySelector("time")?.dateTime).toBe(REQUEST.createdAt);
   expect(host.querySelector('a[href="/rad"]')).not.toBeNull();
   expect(host.textContent).not.toContain("Pošalji doradu");
-  expect(host.querySelector("button")?.textContent).toBe("Provjeri ponovno");
+  // A check that failed is said at once, with its action in the same line, as every failed read of the student's pages.
+  const failed = host.querySelector('[role="alert"]');
+  expect(failed?.textContent).toContain("Nije moguće provjeriti treba li ponovno predati cijeli rad.");
+  expect(failed?.parentElement?.querySelector("button")?.textContent).toBe("Provjeri ponovno");
   await act(async () => host!.querySelector("button")!.click());
   expect(host.querySelector('a[href="/slanje"]')).not.toBeNull();
   expect(host.textContent).not.toContain("Pošalji doradu");

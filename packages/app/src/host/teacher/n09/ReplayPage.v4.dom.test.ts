@@ -125,7 +125,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
     await act(async () => { await Promise.resolve(); });
     expect(viewButton(host, role).getAttribute("aria-pressed")).toBe("true");
-    const caption = viewButton(host, role).parentElement!.nextElementSibling!;
+    const caption = host.querySelector("[data-process-caption]")!;
     const slider = host.querySelector<HTMLInputElement>("#rp-r")!;
     const position = slider.value;
     const process = host.querySelector("[data-made]")!.outerHTML;
@@ -135,6 +135,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       chooseView(host, view);
       expect(caption.textContent).toContain(view === "teacher" ? m.introSessions : messagesHr.replay.purpose);
       expect(caption.textContent?.includes(overviewHr.scope)).toBe(view !== role);
+      expect(caption.textContent).toContain(m.noHidden);
       expect(host.querySelector("[data-made]")!.outerHTML).toBe(process);
       expect(host.querySelector("[data-replay-boundary]")!.textContent).toBe(m.checkedThrough(3));
       expect(host.querySelector("#rp-r")).toBe(slider);

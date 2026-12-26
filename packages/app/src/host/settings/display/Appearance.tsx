@@ -68,6 +68,14 @@ export function parseAppearance(raw: string | null, previousTheme: string | null
   }
   return out;
 }
+const themeKey = "ductura.theme";
+function keptTheme(): string | null {
+  try {
+    return localStorage.getItem(themeKey);
+  } catch {
+    return null; // Storage blocked, or the page is drawn on the server.
+  }
+}
 const Appearance = createContext(defaults);
 const SetAppearance = createContext<((prefs: Preferences) => void) | null>(null);
 export function ProfileAppearance() {
@@ -115,11 +123,14 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   // The institution's lock decides what is shown; the person's own choice stays kept for when the lock is gone.
   const locked = useLockedTheme();
   const theme = locked ?? prefs.theme;
+  // The theme this provider knows of: another one kept meanwhile is a choice made while the page was loading.
+  const [first] = useState(keptTheme);
+  const known = useRef(first);
   const close = () => toggle(false);
   useEffect(() => {
     function read() {
       try {
-        set(parseAppearance(localStorage.getItem(key), localStorage.getItem("ductura.theme")));
+        set(parseAppearance(localStorage.getItem(key), keptTheme()));
       } catch {
         /* storage blocked */
       }
@@ -145,15 +156,25 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       root.dataset.theme = wanted();
     };
+    const early = keptTheme();
+    if (locked === null && early !== known.current && early === root.dataset.theme && early !== wanted()) {
+      // The shell's switch was used before the settings were on the page: that choice is the newer one.
+      known.current = early;
+      if (early === "dark" || early === "light") {
+        set((old) => ({ ...old, theme: early }));
+        return;
+      }
+    }
     root.dataset.look = prefs.look;
     root.dataset.face = prefs.face;
     root.dataset.surface = prefs.surface;
     root.dataset.animation = prefs.motion;
     root.dataset.textSize = String(Math.round(prefs.size * 100));
     apply();
+    known.current = root.dataset.theme!;
     try {
       localStorage.setItem(key, JSON.stringify(prefs));
-      localStorage.setItem("ductura.theme", root.dataset.theme!);
+      localStorage.setItem(themeKey, root.dataset.theme!);
     } catch {
       /* live preview still works */
     }
@@ -165,7 +186,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         if (picked === wanted()) return;
         apply();
         try {
-          localStorage.setItem("ductura.theme", wanted());
+          localStorage.setItem(themeKey, wanted());
         } catch {
           /* storage blocked */
         }
@@ -173,7 +194,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       }
       // Only a saved choice from the shell switch should replace the preference.
       try {
-        if (localStorage.getItem("ductura.theme") !== picked) return;
+        if (localStorage.getItem(themeKey) !== picked) return;
       } catch {
         // With storage disabled the switch still works for this page.
       }

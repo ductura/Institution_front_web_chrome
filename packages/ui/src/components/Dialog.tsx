@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 
 import styles from "./Dialog.module.css";
+import { useBackdropPress } from "./backdrop-press";
 import { availableIn, dialogStops, returnTarget, trappedIndex } from "./dialog-focus";
 
 export type DialogProps = {
@@ -21,8 +22,8 @@ export type DialogProps = {
   error?: string;
   /** false: shown in the page flow, without the inert backdrop (the catalogue and previews). */
   modal?: boolean;
-  /** The prototype's `.dialog.wide` (900px): print preview. Only the editor look widens it. */
-  wide?: boolean;
+  /** The prototype's `.dialog.wide` (900px): print preview. `"paper"`: room for a true A4 sheet and almost the whole height. Only the editor look widens it. */
+  wide?: boolean | "paper";
   /** As wide as a page of figures (1120px) where there is room, with `sheet`. */
   page?: boolean;
   /** The package's modal shell (editor look): sans title row with a close X and a divider, dimmed and blurred backdrop. */
@@ -48,6 +49,7 @@ export function Dialog({
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<Element | null>(null);
   const titleId = useId();
+  const backdrop = useBackdropPress();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -73,11 +75,9 @@ export function Dialog({
 
   // Editor look only: a click on the backdrop (outside the dialog's box) closes it, as the prototype's #dlg does.
   const onBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
-    if (!modal || !dismissible || event.target !== event.currentTarget) return;
+    if (!modal || !dismissible) return;
     if (!document.documentElement.hasAttribute("data-editor-look")) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-    if (!inside) onClose();
+    if (backdrop.closes(event)) onClose();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
@@ -98,9 +98,9 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", page ? styles.page : "", sheet || bare ? styles.sheet : "", bare ? styles.bare : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
+    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide === "paper" ? styles.paper : wide ? styles.wide : "", page ? styles.page : "", sheet || bare ? styles.sheet : "", bare ? styles.bare : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId} aria-modal={modal || undefined}
-      onCancel={onCancel} onKeyDown={onKeyDown} onClick={onBackdropClick}>
+      onCancel={onCancel} onKeyDown={onKeyDown} onPointerDown={backdrop.onPointerDown} onClick={onBackdropClick}>
       {sheet ? (
         <header className={styles.sheetHead}>
           <h2 id={titleId} className={styles.sheetTitle}>{title}</h2>

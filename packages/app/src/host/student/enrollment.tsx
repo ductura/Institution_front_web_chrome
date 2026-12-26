@@ -3,7 +3,7 @@
 // HOST-S3 (graditelj, 20. 11. 2026.): enrolment by the teacher's code in the
 // host (E-5, WEB-11, F-7), read only through src/client, with the host's base
 // on every link.
-import { Button, PageState } from "@ductura/ui";
+import { PageState, RowAction } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -22,6 +22,7 @@ import { LookPage } from "./look/Look";
 import look from "./look/look.module.css";
 
 import { hostText } from "../../text";
+import { useLocale } from "../../i18n";
 import { nextPath } from "../../bases";
 import { useHost } from "../context";
 import { enrolText } from "./enrol/messages.hr";
@@ -41,23 +42,28 @@ function useGo() {
  */
 let justEnrolled: string | null = null;
 
-function Frame({ title = t.student.enroll.title, sub, children }: { title?: string; sub?: string; children: ReactNode }) {
+function Frame({ title = t.student.enroll.title, sub, back, children }: { title?: string; sub?: string; back?: { href: string; label: string }; children: ReactNode }) {
   const { base } = useHost();
-  return <LookPage title={title} sub={sub} back={{ href: appHref(base, "/student/moji-kolegiji"), label: coursePageText.back }}>{children}</LookPage>;
+  return <LookPage title={title} sub={sub} back={back ?? { href: appHref(base, "/student/moji-kolegiji"), label: coursePageText.back }}>{children}</LookPage>;
 }
 
 /** "Upis u kolegij": the code form; after enrolment the next screen is the course's notice (PRODUCT §5 rule 6). */
 export function EnrollPage() {
-  const { base } = useHost();
+  const { base, accounts = [] } = useHost();
+  const { app } = useLocale();
   const go = useGo();
+  // IDN-17: without the student role the course list is not theirs yet, and the new role shows after a fresh load.
+  const staff = accounts.length > 0 && !accounts.includes("student");
   // PD-7: after enrolment (the form's replace-navigation to the course) the next step says so, with the name.
   const navigate = (href: string, replace = false) => {
     justEnrolled = replace && href.startsWith(courseHref("")) ? href : null;
     go(href, replace);
   };
   return (
-    <Frame title={t.student.enroll.heading} sub={enrolText.sub}>
-      <EnrolForm signInHref={signInHref(appHref(base, "/student/upis-u-kolegij"))} navigate={navigate} />
+    <Frame title={staff ? enrolText.staffEntry : t.student.enroll.heading} sub={enrolText.sub}
+      back={staff ? { href: appHref(base, "/profil"), label: app.profile.title } : undefined}>
+      <EnrolForm signInHref={signInHref(appHref(base, "/student/upis-u-kolegij"))} navigate={navigate}
+        onStaffEnrolled={staff ? (courseId) => leaveFor(appHref(base, courseHref(courseId))) : undefined} />
     </Frame>
   );
 }
@@ -105,7 +111,7 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
         {read.kind === "unavailable"
           ? <LoadAlert body={c.unavailable} retry={{ label: c.retry, onRetry: () => setAttempt((n) => n + 1) }} />
           : <p className={styles.say} role="status">{c[read.kind]}</p>}
-        <div className={styles.actions}><Button tone="secondary" onClick={() => go("/student/upis-u-kolegij")}>{c.another}</Button></div>
+        <div><RowAction onClick={() => go("/student/upis-u-kolegij")}>{c.another}</RowAction></div>
       </EnrolDesk>
     </Frame>
   );

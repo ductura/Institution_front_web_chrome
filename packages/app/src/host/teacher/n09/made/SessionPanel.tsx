@@ -4,7 +4,7 @@
 // its changes, deletions and insertions as lists. The whole record is one click further, in the full window. Facts only (D-317).
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
-import { PanelTabs } from "@ductura/ui";
+import { PanelTabs, LinkArrow } from "@ductura/ui";
 
 import type { PageFormat } from "@/components/editor/pages/page-format";
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
@@ -82,10 +82,10 @@ export function SessionPanel(props: SessionPanelProps) {
             <KindIcon name={props.exploring ? "close" : "search"} size={16} /><span>{props.exploring ? m.hideChanges : m.explore}</span>
           </button>
           <button type="button" className="btn secondary" disabled={props.place === 0} aria-label={m.previous} title={m.previous} onClick={() => props.onChoose(props.place - 1)}>
-            <KindIcon name="back" size={16} /><span>{m.previousShort}</span>
+            <LinkArrow /><span>{m.previousShort}</span>
           </button>
           <button type="button" className="btn secondary" disabled={props.place === props.spans.length - 1} aria-label={m.next} title={m.next} onClick={() => props.onChoose(props.place + 1)}>
-            <span>{m.nextShort}</span><KindIcon name="forward" size={16} />
+            <span>{m.nextShort}</span><LinkArrow />
           </button>
         </div>
       </header>
@@ -196,7 +196,7 @@ function Session({ format, player, changes, place, current, blocked, groups: all
         </>
       ) },
       { id: "changes", label: m.list, count: { value: groups.length, label: m.rows(groups.length) }, content: list(groups, m.none, "both") },
-      { id: "removed", label: m.removed, count: { value: removed.length, label: m.rows(removed.length) }, content: <>{tab === "removed" && <RemovedParagraphs histories={histories} player={player} first={first} last={last} onOpen={onOpen} />}{list(removed, m.noneRemoved, "removed")}</> },
+      { id: "removed", label: m.removed, count: { value: removed.length, label: m.rows(removed.length) }, content: <>{tab === "removed" && <RemovedParagraphs changes={changes} histories={histories} player={player} first={first} last={last} onOpen={onOpen} />}{list(removed, m.noneRemoved, "removed")}</> },
       { id: "pasted", label: m.pasted, count: { value: pasted.length, label: m.rows(pasted.length) }, content: list(pasted, m.nonePasted, "both") },
       ...(threads === null ? [] : [
         { id: "comments", label: count === 0 ? "Komentari 0" : "Komentari", ...(count ? { count: { value: count, label: `Broj rasprava: ${count}` } } : {}), content: <ThreadList session={span.number} /> },

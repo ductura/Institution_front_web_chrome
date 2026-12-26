@@ -20,6 +20,7 @@ for (const role of ["student", "teacher"] as const) {
       await panel.getByRole("tab", { name: /Izbrisano/ }).click();
       await panel.getByText("Uklonjeni odlomci", { exact: true }).click();
       await expect(panel.getByText(original, { exact: true })).toBeVisible();
+      await expect(panel.getByRole("listitem").filter({ hasText: original })).toContainText("Vrsta dokaza: opaženo.");
       await panel.getByRole("button", { name: "Prikaži promjenu 4 u reprodukciji" }).click();
       await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("4");
     });

@@ -6,14 +6,14 @@ import type { createApi, Input } from "@/client/api";
 
 type Api = ReturnType<typeof createApi>;
 
-export type Code = { readonly id: string; readonly name: string; readonly description: string; readonly order: number };
+export type Code = { readonly id: string; readonly name: string; readonly description: string; readonly order: number; readonly parentId?: string | null };
 export type Segment = {
   readonly id: string; readonly codeId: string; readonly paragraph: number; readonly start: number; readonly end: number;
   readonly quote: string; readonly memo: string | null; readonly createdOn: string;
 };
 export type Anchor = Input<"student.qual-segments.post">["body"]["anchor"];
 export type NewCode = { readonly name: string; readonly description?: string };
-export type CodePatch = { readonly name?: string; readonly description?: string; readonly order?: number };
+export type CodePatch = { readonly name?: string; readonly description?: string; readonly order?: number; readonly parentId?: string | null };
 
 export type CodesRead =
   | { readonly kind: "ok"; readonly codes: readonly Code[] }

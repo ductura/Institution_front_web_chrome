@@ -3,7 +3,7 @@
 .record { padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .record:last-child { border-bottom: 0; }
 .record > b { font-weight: 600; }
-.record > p, .additions > li { margin: 4px 0; font-size: 14.4px; line-height: 1.5; color: var(--sub); white-space: pre-wrap; }
+.record > p, .additions > li { margin: 4px 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--sub); white-space: pre-wrap; }
 .record > label { margin-top: 14px; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 14px; }
 .form { margin-top: 14px; }

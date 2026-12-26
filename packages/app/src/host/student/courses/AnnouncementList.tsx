@@ -109,11 +109,11 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
   const more = useCallback(async () => {
     if (next === null || busy) return;
     setBusy(true);
-    setMoreFailed(false);
     const answer = await read(role, courseId, next);
     if (!live.current) return;
     setBusy(false);
-    if (answer.kind !== "ready") { setMoreFailed(true); return; }
+    setMoreFailed(answer.kind !== "ready");
+    if (answer.kind !== "ready") return;
     setOlder((shown) => appendPage(shown, answer.page.announcements));
     setLimit(Number.POSITIVE_INFINITY);
     visited.current.add(next);
@@ -163,11 +163,11 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
             {student ? <Text open={`objava-${a.announcementId}` === anchor}>{a.body}</Text> : <p className={styles.body}>{a.body}</p>}
           </article>
         ))}
-        {first?.kind === "ready" && (rest || next !== null) && (
+        {first?.kind === "ready" && (rest || (next !== null && !moreFailed)) && (
 student ? <button type="button" className={look.link} aria-busy={busy || undefined} onClick={() => (rest ? setLimit(shown.length) : void more())}>{busy ? t.moreBusy : t.more}</button>
             : <Button tone="secondary" busy={busy} onClick={() => void more()}>{busy ? t.moreBusy : t.more}</Button>
         )}
-        {moreFailed && <p className="note" role="alert">{t.unavailable}</p>}
+        {moreFailed && <LoadAlert body={t.unavailable} retry={{ label: t.more, onRetry: () => void more(), busy: busy ? t.moreBusy : undefined }} />}
     </>
   );
   return (

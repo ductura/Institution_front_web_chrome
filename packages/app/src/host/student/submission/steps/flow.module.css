@@ -1,12 +1,12 @@
 /* The submission's own page: it stands outside the shell, so it draws its ground, its bar and its width.
    Type, paper, buttons and colours are the look's (../../look/look.module.css). */
-.flow{min-height:100dvh;background:var(--chrome);overflow-wrap:anywhere;--btn-radius:10px}
-.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:0 18px;min-height:52px;padding:4px max(24px,calc(50% - 560px));border-bottom:1px solid var(--line);background:var(--chrome)}
+.flow{min-height:100dvh;background:var(--ground);overflow-wrap:anywhere;--btn-radius:10px}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:0 18px;min-height:52px;padding:4px max(24px,calc(50% - 560px));border-bottom:1px solid var(--line);background:var(--ground)}
 .bar a{flex:none;min-height:44px;margin:0}
 .path{min-width:0;margin:0 0 0 auto;color:var(--ink-3);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .path b{font-weight:500}
 .path b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:2px;background:var(--c)}
-.page{display:grid;gap:34px;align-content:start;grid-template-columns:minmax(0,1fr);width:min(1144px,100%);min-width:0;margin:0 auto;padding:10px 0 72px;outline:0}
+.page{scroll-margin-top:64px;display:grid;gap:34px;align-content:start;grid-template-columns:minmax(0,1fr);width:min(1144px,100%);min-width:0;margin:0 auto;padding:10px 0 72px;outline:0}
 
 /* The five steps: one line with a numbered point for each; what is behind is filled quietly, the current one is clear. */
 .steps{display:flex;align-items:stretch;margin-bottom:10px!important}
@@ -15,7 +15,7 @@
 .steps span{display:grid;place-items:center;flex:none;width:22px;height:22px;border:1px solid color-mix(in srgb,var(--ink-3) 60%,transparent);border-radius:50%;font:500 12.5px/1 var(--serif);font-variant-numeric:lining-nums}
 .steps li[data-done] span{border-color:transparent;background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink-2)}
 .steps li[aria-current]{color:var(--ink);font-weight:600}
-.steps li[aria-current] span{border-color:transparent;background:var(--ink);color:var(--chrome);font-weight:600}
+.steps li[aria-current] span{border-color:transparent;background:var(--ink);color:var(--ground);font-weight:600}
 .tag{flex:none;padding:4px 11px;border:1px solid var(--line);border-radius:999px;color:var(--ink-2);font-size:13px;line-height:1.4}
 
 /* What a step says alone, and the parts under a step. */
@@ -48,11 +48,14 @@
 .lines li>span{flex:1 1 200px}
 .lines small{color:var(--ink-3);font-size:13px}
 .lines small[data-on]{color:var(--ink);font-weight:500}
-.lines li>div{display:flex;flex-wrap:wrap;gap:8px}
+.lines li>div{display:flex;flex-wrap:wrap;gap:0 22px}
 .revised{margin:0 12px;padding-top:18px;border-top:1px solid var(--line)}
 .revised:empty{display:none}
 .confirm{width:100%;font-size:15px}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;width:100%;margin-top:4px}
+.foot>a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:550;text-decoration:none}
+.foot>a svg{color:var(--accent)}
+.foot>a:hover{text-decoration:underline;text-underline-offset:.25em}
 .chat{display:grid;gap:12px}
 .form:empty{display:none}
 .form{scroll-margin-top:70px;outline:0}

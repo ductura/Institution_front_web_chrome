@@ -35279,6 +35279,53 @@
                       }
                     }
                   }
+                },
+                "rules": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "current",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis",
+                        "changedSince"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "submission",
+                          "type": "string"
+                        },
+                        "changedSince": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "unknown",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -61087,6 +61134,17 @@
           "minimum": 1,
           "maximum": 200,
           "type": "integer"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -61282,6 +61340,17 @@
         "description": {
           "pattern": "^(?:|(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,500}(?<!\\s))(?![\\s\\S])",
           "type": "string"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -135939,6 +136008,53 @@
                       }
                     }
                   }
+                },
+                "rules": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "current",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis",
+                        "changedSince"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "submission",
+                          "type": "string"
+                        },
+                        "changedSince": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "unknown",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -151937,6 +152053,30 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "apiVersion": {
+                        "description": "The version of the application (its published API) that took this submission, also after a later one. null: the submission is from before the record, its version is not known, or the names of the assignment are hidden from its teacher. Absent from an older server.",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "componentsSha256": {
+                        "description": "The SHA-256 of the list of components that version was built from (pnpm-lock.yaml of the server). null: as for apiVersion. Absent from an older server.",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{64}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -152038,6 +152178,30 @@
                           {
                             "minimum": 1,
                             "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "apiVersion": {
+                        "description": "The version of the application (its published API) that took this submission, also after a later one. null: the submission is from before the record, its version is not known, or the names of the assignment are hidden from its teacher. Absent from an older server.",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "componentsSha256": {
+                        "description": "The SHA-256 of the list of components that version was built from (pnpm-lock.yaml of the server). null: as for apiVersion. Absent from an older server.",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{64}$",
+                            "type": "string"
                           },
                           {
                             "type": "null"
@@ -152612,6 +152776,520 @@
       ],
       "422": [
         "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.questionnaire-results.get": {
+    "path": "/api/v1/student/questionnaires/{id}/results",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the totals",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "courseId",
+                "title",
+                "publishedOn",
+                "responseCount",
+                "questions"
+              ],
+              "properties": {
+                "id": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "courseId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "title": {
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "publishedOn": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "responseCount": {
+                  "minimum": 5,
+                  "maximum": 2147483647,
+                  "type": "integer"
+                },
+                "questions": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "order",
+                      "kind",
+                      "text",
+                      "answerCount",
+                      "options",
+                      "steps",
+                      "mean"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "order": {
+                        "minimum": 1,
+                        "maximum": 40,
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "anyOf": [
+                          {
+                            "const": "single",
+                            "type": "string"
+                          },
+                          {
+                            "const": "multiple",
+                            "type": "string"
+                          },
+                          {
+                            "const": "scale",
+                            "type": "string"
+                          },
+                          {
+                            "const": "number",
+                            "type": "string"
+                          },
+                          {
+                            "const": "text",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "answerCount": {
+                        "anyOf": [
+                          {
+                            "minimum": 5,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "options": {
+                        "anyOf": [
+                          {
+                            "minItems": 2,
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "code",
+                                "label",
+                                "count"
+                              ],
+                              "properties": {
+                                "code": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "minLength": 1,
+                                  "maxLength": 120,
+                                  "type": "string"
+                                },
+                                "count": {
+                                  "anyOf": [
+                                    {
+                                      "const": 0,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "minimum": 5,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "anyOf": [
+                          {
+                            "minItems": 2,
+                            "maxItems": 11,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "value",
+                                "count"
+                              ],
+                              "properties": {
+                                "value": {
+                                  "minimum": 0,
+                                  "maximum": 10,
+                                  "type": "integer"
+                                },
+                                "count": {
+                                  "anyOf": [
+                                    {
+                                      "const": 0,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "minimum": 5,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "mean": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.questionnaire-results.list.get": {
+    "path": "/api/v1/student/questionnaire-results",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the published results",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "questionnaires"
+              ],
+              "properties": {
+                "questionnaires": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "courseId",
+                      "title",
+                      "publishedOn"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "courseId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "publishedOn": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.retention.get": {
+    "path": "/api/v1/works/{documentId}/retention",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "no submission, no rule at submission, or the rule from the cited list",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "deletionByRule",
+                "retention"
+              ],
+              "properties": {
+                "deletionByRule": {
+                  "const": false,
+                  "type": "boolean"
+                },
+                "retention": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "state"
+                      ],
+                      "properties": {
+                        "state": {
+                          "const": "not_submitted",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "state"
+                      ],
+                      "properties": {
+                        "state": {
+                          "const": "not_set",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "state",
+                        "listName",
+                        "listMark",
+                        "kind",
+                        "years",
+                        "starts"
+                      ],
+                      "properties": {
+                        "state": {
+                          "const": "bound",
+                          "type": "string"
+                        },
+                        "listName": {
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "listMark": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 50,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "const": "years",
+                          "type": "string"
+                        },
+                        "years": {
+                          "minimum": 1,
+                          "maximum": 100,
+                          "type": "integer"
+                        },
+                        "starts": {
+                          "anyOf": [
+                            {
+                              "const": "created",
+                              "type": "string"
+                            },
+                            {
+                              "const": "closed",
+                              "type": "string"
+                            },
+                            {
+                              "const": "not_stated",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "state",
+                        "listName",
+                        "listMark",
+                        "kind"
+                      ],
+                      "properties": {
+                        "state": {
+                          "const": "bound",
+                          "type": "string"
+                        },
+                        "listName": {
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "listMark": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 50,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "anyOf": [
+                            {
+                              "const": "permanent",
+                              "type": "string"
+                            },
+                            {
+                              "const": "until_graduation",
+                              "type": "string"
+                            },
+                            {
+                              "const": "until_academic_year_end",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
       ],
       "503": [
         "unavailable"

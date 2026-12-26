@@ -229,7 +229,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
     // The fuller bar (footnote, table, special characters, alignment) leaves the word to Umetni only; a tool's name stays for readers and as its tip.
-    for (const [tool, name, size] of [["insert", /^Umetni/, "13.92px"], ["cite", /^Navod/, "0px"]] as const) {
+    for (const [tool, name, size] of [["insert", /^Umetni/, "13.5px"], ["cite", /^Navod/, "0px"]] as const) {
       const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
       await expect(button).toBeVisible();
       await expect(button).toHaveAccessibleName(name);
@@ -618,9 +618,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content starts where the paper does, as the sample's #bottom (no side padding).
     // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
     const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
-    // ED-OGL-1: the sample's #bottom has no rule above it and keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
+    // ED-OGL-1: the sample's #bottom keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
+    // UREDIVAC-CRNO (Daniel, 26 Dec 2026): on the one black ground a line stands above it, against the sample.
     // The approved sample's #stage gutter is 35.52px at 1920 (clamp 16px, 1.85vw, 38px).
-    expect(bar).toMatchObject({ min: "43px", side: ["0px", "0px"], rowSide: ["35.52px", "35.52px"], top: "0px", size: "12px", gap: "5px" });
+    expect(bar).toMatchObject({ min: "43px", side: ["0px", "0px"], rowSide: ["35.52px", "35.52px"], top: "1px", size: "12.5px", gap: "5px" });
     expect(bar.height).toBeGreaterThanOrEqual(43);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
@@ -728,30 +729,30 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(view).toHaveText("Prikaz");
     await view.click();
     // ED-PRIKAZ: the sample's menu actions (editor.css button.row, .subhead, #modal surface): a 13 px card, rows of
-    // 42 px at 14.59 px, the way of listing as radio items with the current one at weight 570.
+    // 42 px at the interface size (13.5 px), the way of listing as radio items with the current one at weight 600.
     const menu = variant.locator("[data-rail-view-menu]");
     await expect(menu).toHaveAttribute("role", "menu");
     await expect(menu).toHaveCSS("border-top-left-radius", "13px");
     const current = menu.getByRole("menuitemradio", { checked: true });
-    await expect(current).toHaveCSS("font-weight", "570");
+    await expect(current).toHaveCSS("font-weight", "600");
     await expect(current).toHaveCSS("min-height", "42px");
-    await expect(current).toHaveCSS("font-size", /^14\.59\d?px$/u);
+    await expect(current).toHaveCSS("font-size", "13.5px");
     const customise = menu.getByRole("menuitem", { name: "Prilagodi panel", exact: true });
     await expect(customise).toHaveCSS("text-decoration-line", "none");
-    await expect(customise).toHaveCSS("font-weight", "460");
+    await expect(customise).toHaveCSS("font-weight", "500");
     await expect(customise).toHaveCSS("min-height", "42px");
     await view.click();
     await expect(menu).toBeHidden();
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Sadržaj rada");
-    // STUD-2: the head is a letter-spaced subhead; the package's rows have no line under them, so the bar is there only for screen readers.
-    await expect(head).toHaveCSS("letter-spacing", /[1-9]/u);
+    // FONTOVI: every section heading of both panels is written the same way; the package's rows have no line under them, so the bar is there only for screen readers.
+    await expect(head).toHaveCSS("letter-spacing", "normal");
     await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("height", "1px");
     await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("clip-path", "inset(50%)");
-    await expect(head).toHaveCSS("text-transform", "uppercase");
-    // STUD-2: the package's subhead is .72rem at weight 600, and "Prikaz" is the package's 57 px row.
-    await expect(head).toHaveCSS("font-size", "11.52px");
+    await expect(head).toHaveCSS("text-transform", "none");
+    // FONTOVI: the section heading is --fs-ui at weight 600, and STUD-2's "Prikaz" is the package's 57 px row.
+    await expect(head).toHaveCSS("font-size", "13.5px");
     await expect(head).toHaveCSS("font-weight", "600");
     await expect(variant).toHaveCSS("min-height", "57px");
 

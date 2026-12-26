@@ -117,7 +117,7 @@ describe("FastPathBody", () => {
       { kind: "bulletItem", text: "nova lista" },
     ] as const;
     await body([{ ...started, record: { ...started.record!, blocks } }]);
-    const drawn = [...host.querySelectorAll("article > :not(:first-child)")].map((el) => el.outerHTML);
+    const drawn = [...host.querySelectorAll("article > *")].map((el) => el.outerHTML);
     expect(drawn).toEqual([
       "<h3>Uvod</h3>",
       "<ul><li>prva stavka</li><li>druga stavka</li></ul>",

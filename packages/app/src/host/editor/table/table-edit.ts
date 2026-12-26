@@ -12,8 +12,6 @@ import {
   setLandscape, setStripes, unmergeCell, type Cell, type Rect, type TableState,
 } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 
-/** The fills the sheet offers, as #rrggbb (same as the insert dialog). */
-export const TABLE_FILLS = ["#fff3a3", "#ffe9a8", "#d9f2d0", "#d6e8fb", "#f6d9e6", "#e6e6e6"] as const;
 
 /**
  * The table block the user is working in: the selected table block, or the one holding the focused cell (or, while
@@ -190,6 +188,12 @@ const cellsOf = (rect: Rect): Cell[] => Array.from({ length: rect.rowSpan * rect
 /** The colour of every cell of the rectangle (covered cells take none). */
 export const withRectFill = (table: TableState, rect: Rect, color: string | null): TableState =>
   cellsOf(rect).reduce((next, cell) => setCellFill(next, cell, color), table);
+
+/** The rectangle stretched over its whole rows or columns. */
+export function wholeLine(table: TableState, at: Cell | Rect, line: "row" | "column"): Rect {
+  const rect = "rowSpan" in at ? at : rectOf(at, at);
+  return line === "row" ? { ...rect, column: 0, columnSpan: table.rows[0]?.length ?? 1 } : { ...rect, row: 0, rowSpan: table.rows.length };
+}
 
 /** The colour the cells of the rectangle share, null for none, "mixed" when they differ. */
 export function rectFill(table: TableState, rect: Rect): string | null {

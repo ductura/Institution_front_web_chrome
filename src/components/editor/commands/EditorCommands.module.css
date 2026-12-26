@@ -20,7 +20,7 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--fs-ui);
   font-weight: 400;
   white-space: nowrap;
 }

@@ -2,7 +2,7 @@
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.muted { color: var(--ink-soft, var(--ink)); font-size: 0.875em; margin: 0; }
+.muted { color: var(--ink-soft, var(--ink)); font-size: var(--fs-sm); margin: 0; }
 .bar { block-size: 6px; border-radius: 3px; background: var(--rule, rgba(0, 0, 0, 0.12)); overflow: hidden; }
 .bar > span { display: block; block-size: 100%; background: var(--accent, var(--ink)); }
 /* ED-PANEL-RADNJE: the title stays in view while the long sheet scrolls under it. */
@@ -10,16 +10,16 @@
 /* ED-PANEL-RADNJE: the own fields sit on the sheet's 9px inset, apart from each other and from the actions under them. */
 .sheet { display: flex; flex-direction: column; gap: 12px; margin-block: 10px 6px; padding: 12px 9px; border-block: 1px solid var(--rule, rgba(0, 0, 0, 0.15)); }
 .marks { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 6px; }
-.fix { color: var(--warn, currentColor); font-size: 0.8125em; }
+.fix { color: var(--warn, currentColor); font-size: var(--fs-xs); }
 /* ED-PIKSEL (prototype `.rt small`): in the title column "za popraviti" is a line of its own, 11.5 px; the dot stands alone in `.rst`. */
 :global(.rt) > .marks { display: block; margin: 0; }
-:global(.rt) > .marks > .fix { display: block; margin-top: 1px; font-size: 12px; }
+:global(.rt) > .marks > .fix { display: block; margin-top: 1px; font-size: var(--fs-sm); }
 :global(.rst) > .marks { display: block; margin: 0; line-height: 0; }
 /* ED-PIKSEL (prototype `.sd`): 10 px, a 1.5 px ring; "u radu" is half filled, "gotovo" is filled. */
 .dot { display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 50%; border: 1.5px solid var(--ink-3, var(--rule, currentColor)); vertical-align: middle; flex: none; box-sizing: border-box; }
 .dot[data-state="working"] { background: linear-gradient(90deg, var(--ink-3, currentColor) 50%, transparent 50%); }
 .dot[data-state="done"] { background: var(--accent, currentColor); border-color: var(--accent, currentColor); }
-.live { min-block-size: 1.2em; margin: 0; font-size: 0.875em; }
+.live { min-block-size: 1.2em; margin: 0; font-size: var(--fs-sm); }
 /* ED-CIJELI: the prototype's `.rbar` (editor.css): a thin bar at the foot of a chapter's row, words against the goal. */
 .hasBar { position: relative; }
 .rbar { position: absolute; inset-inline: 30px 8px; inset-block-end: 3px; block-size: 2px; border-radius: 999px; background: var(--well, var(--rule-2, rgba(0, 0, 0, 0.12))); overflow: hidden; pointer-events: none; }
@@ -28,36 +28,36 @@
 .rbarRow { display: block; flex: none; inline-size: calc(100% - 34px); block-size: 2px; margin: 0 8px 5px 26px; border-radius: 999px; background: var(--well, var(--rule-2, rgba(0, 0, 0, 0.12))); overflow: hidden; }
 .rbarRow > i { display: block; block-size: 100%; background: var(--accent, currentColor); }
 /* ED-CIJELI: the chapter sheet's facts (`.rinfo`): label over value, no boxes. */
-.facts { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 0.875em; }
+.facts { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: var(--fs-sm); }
 .facts > div { display: flex; flex-direction: column; }
 .chOpts { display: flex; flex-direction: column; margin-block-end: 0; }
 /* ED-STRUKTURA: the sheet's facts in the sample editor's look ("ogledni rad" editor.css). The status is the sample's `.filters`: plain
    buttons, the chosen one in the accent with a 2 px line under it (`.filters .on:after`). The chips are its `.row`/`small` text actions,
    no pill border. The ↑ ↓ are its `.ib` icon buttons (no border, 8px radius, the soft ground on hover). */
 .seg { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 0; margin-block-end: 6px; border-block-end: 1px solid var(--rule-2); }
-.seg > button { position: relative; flex: none; block-size: 32px; min-block-size: max(32px, var(--target, 0px)); padding: 0; border: 0; border-radius: 0; background: transparent; font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--ink-2, inherit); white-space: nowrap; cursor: pointer; }
+.seg > button { position: relative; flex: none; block-size: 32px; min-block-size: max(32px, var(--target, 0px)); padding: 0; border: 0; border-radius: 0; background: transparent; font: inherit; font-size: var(--fs-ui); font-weight: 500; color: var(--ink-2, inherit); white-space: nowrap; cursor: pointer; }
 .seg > button:hover:not(:disabled) { color: var(--accent); }
 .seg > button[aria-pressed="true"] { color: var(--accent); }
 .seg > button[aria-pressed="true"]::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent); }
 .seg > button:disabled { cursor: default; opacity: 0.6; }
 .ropts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .grow { flex: 1; }
-.chip { display: inline-flex; align-items: center; min-block-size: max(28px, var(--target, 0px)); padding: 2px 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 0.78rem; font-weight: 500; color: var(--ink-3, inherit); font-variant-numeric: tabular-nums; }
+.chip { display: inline-flex; align-items: center; min-block-size: max(28px, var(--target, 0px)); padding: 2px 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: var(--fs-sm); font-weight: 500; color: var(--ink-3, inherit); font-variant-numeric: tabular-nums; }
 button.chip { cursor: pointer; }
 button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--ink); }
-.mini { inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; color: var(--ink-2, inherit); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.mini { inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: var(--fs-ui); color: var(--ink-2, inherit); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .mini:hover:not(:disabled) { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--ink); }
 .mini:disabled { opacity: 0.42; cursor: default; }
-.rinfo { font-size: 12px; color: var(--ink-2, inherit); margin-block-start: 8px; }
-.rwords { color: var(--ink-3, inherit); font-variant-numeric: tabular-nums; font-size: 12px; margin-block-start: 8px; }
+.rinfo { font-size: var(--fs-sm); color: var(--ink-2, inherit); margin-block-start: 8px; }
+.rwords { color: var(--ink-3, inherit); font-variant-numeric: tabular-nums; font-size: var(--fs-sm); margin-block-start: 8px; }
 .rinfo > .rwords { margin-block-start: 0; }
 .rwords > span { display: inline; font-size: inherit; }
 .fl { margin-block-start: 6px; }
-.fl > b { display: block; font-weight: 600; color: var(--ink-3, inherit); font-size: 11.5px; }
+.fl > b { display: block; font-weight: 600; color: var(--ink-3, inherit); font-size: var(--fs-xs); }
 .fl > span { display: block; }
 .flOk > b { color: var(--synced, var(--ink-3, inherit)); }
 /* Prototype `#pop .mi`: a plain text row, no border. */
-.facts dt { font-size: 0.8125em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3, var(--ink-soft, inherit)); }
+.facts dt { font-size: var(--fs-xs); color: var(--ink-3, var(--ink-soft, inherit)); }
 .facts dd { margin: 0; }
 .facts dd[data-unavailable] { color: var(--ink-soft, inherit); }
 
@@ -78,26 +78,15 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--
 }
 /* The chapter popover's prototype .mini controls use compact dimensions with a fine pointer. */
 @media (min-width: 1051px) and (pointer: fine) {
-  .mini.mini { inline-size: 28px; min-inline-size: 28px; block-size: 28px; min-block-size: 28px; padding: 0; color: var(--ink-2); font-size: 14px; }
+  .mini.mini { inline-size: 28px; min-inline-size: 28px; block-size: 28px; min-block-size: 28px; padding: 0; color: var(--ink-2); font-size: var(--fs-ui); }
   .stateRow { align-items: flex-end; }
   .stateRow > span { gap: 4px; }
 }
 
-/* ED-PANEL-POVIJEST: the history entry reads as one quiet column on the section's 8px inset: small sans
-   subheads like the dialog's, no bullets, one row per version or import. */
-.history { gap: 16px; padding-inline: 8px; font-family: var(--ff-ui); font-size: 13px; }
-.history > section { display: flex; flex-direction: column; gap: 6px; }
-.history h2 { margin: 0; font: 600 12px/1.3 var(--ff-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3, var(--ink)); }
-.history h3 { margin: 0; font: 600 13px/1.35 var(--ff-ui); }
-.history p { margin: 0; }
-.history ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.history [data-version-history] li > button { inline-size: 100%; justify-content: flex-start; text-align: start; }
-.history [data-import] { display: flex; flex-direction: column; gap: 2px; padding-block: 6px; border-block-start: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); }
-.history [data-import] ul { gap: 2px; color: var(--ink-soft, var(--ink)); }
 /* The sample's #tail and .paperAction, in the paper's own colours. */
 .chapterTail {
   margin-block-start: 2em; border-block-start: 1px solid var(--hairline); padding-block-start: 20px;
-  text-align: center; font: 500 .85rem Instrument, "Segoe UI", sans-serif; color: var(--byline);
+  text-align: center; font: 500 var(--fs-ui) var(--ff-ui); color: var(--byline);
 }
 .chapterTail > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 38px; padding: 10px; border: 0; border-radius: 8px;
@@ -114,13 +103,13 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--
 /* Panel uređivača: the next step, one gold row over the chapters. */
 .lead {
   display: flex; align-items: flex-start; justify-content: flex-start; gap: 11px; inline-size: 100%; margin-block: 8px 4px; padding: 11px 12px; border: 0; border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); font: inherit; font-size: .95rem; line-height: 1.35; text-align: start; cursor: pointer; transition: background .2s;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); font: inherit; font-size: var(--fs-ui); line-height: 1.35; text-align: start; cursor: pointer; transition: background .2s;
 }
 .lead:hover { background: color-mix(in srgb, var(--accent) 19%, transparent); }
 .lead:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
 .lead > svg { flex: none; margin-block-start: 1px; color: var(--accent); }
 .lead > span { min-inline-size: 0; overflow-wrap: anywhere; }
-.lead small { display: block; font-size: .8rem; color: var(--ink-2); }
+.lead small { display: block; font-size: var(--fs-sm); color: var(--ink-2); }
 
 /* ED-OGL-7: panel density "Zbijeno". */
 :global(html[data-reading-density="compact"]) .list { gap: 3px; }

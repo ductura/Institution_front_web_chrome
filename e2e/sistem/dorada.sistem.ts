@@ -135,8 +135,9 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     });
     await signInUnenrolledStudent(student);
     const path = await enrolFirstCourseAndStartWork(student, code, assignmentId);
-    const opening = 'Kišni vrt kratko';
-    const offline = ' zadržava vodu.';
+    // R-43: a whole middle insertion, long enough to omit without recreating a previous submission.
+    const opening = 'Kišni vrt kratko zadržava vodu.';
+    const offline = ' Tlo polako upija vlagu.';
     const original = opening + offline;
     const initial = await save(student, opening);
     const first = await save(student, offline, true);
@@ -362,14 +363,31 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
         await expect(panel.locator('[data-moment="first"]')).toBeVisible();
         await panel.getByRole('button', { name: 'Prikaži izjavu' }).click();
         await expect(panel.getByRole('status')).toHaveText('U izjavi je navedeno da umjetna inteligencija nije korištena.');
-        expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= innerHeight)).toBe(true);
+        expect(await panel.evaluate(el => el instanceof HTMLElement && el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= innerHeight)).toBe(true);
         await summary.click();
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.getByRole('button', { name: replayText.popOpen, exact: true }).click();
         const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
         await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible({ timeout: 30_000 });
         await player.getByRole('button', { name: replayText.last, exact: true }).click();
-        await expect(player.getByRole('document').locator('[data-node-id]')).toHaveText([original + addition]);
+        const acceptedText = player.getByRole('document').locator('[data-node-id]');
+        await expect(acceptedText).toHaveText([original + addition]);
+
+        // R-43: remove only the middle insertion from the view. Both surrounding edits survive.
+        await player.locator('[data-open-paragraph]').press('Enter');
+        const paragraph = player.locator('#rp-paragraph');
+        await paragraph.getByRole('button', { name: 'Rad bez jednog umetka', exact: true }).press('Enter');
+        const choice = paragraph.getByRole('button', { name: /^Promjena \d+: / }).filter({ hasText: offline.trim() });
+        const changeNumber = (await choice.textContent())?.match(/^Promjena (\d+):/)?.[1];
+        expect(changeNumber).toBeDefined();
+        await choice.press('Enter');
+        const imagined = page.getByRole('dialog', { name: 'Rad bez umetka iz promjene ' + changeNumber, exact: true });
+        await expect(imagined.getByText(/^Zamišljeni prikaz\./)).toBeVisible();
+        await expect(imagined.getByRole('document').locator('[data-node-id]')).toHaveText([opening + addition]);
+        await page.keyboard.press('Escape');
+        await expect(player.locator('dialog')).toHaveCount(0);
+        await expect(acceptedText).toHaveText([original + addition]);
+        expect(await replay(page, second.documentId)).toEqual(own);
         await expect(page.getByText(replayText.error, { exact: true })).toHaveCount(0);
         await expect(page.getByText(replayText.empty, { exact: true })).toHaveCount(0);
       };

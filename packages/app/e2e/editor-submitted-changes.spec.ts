@@ -122,6 +122,6 @@ for (const width of [400, 1440]) {
 test("the paragraph has the paper of the dark sheet", async ({ page }, info) => {
   await page.addInitScript(() => { localStorage.setItem("ductura.theme", "dark"); localStorage.setItem("ductus.sheetTheme", "dark"); });
   const dialog = await openDialog(page, 1440);
-  for (const sheet of await dialog.locator("[data-submitted-change]").all()) await expect(sheet).toHaveCSS("background-color", "rgb(45, 46, 44)");
+  for (const sheet of await dialog.locator("[data-submitted-change]").all()) await expect(sheet).toHaveCSS("background-color", "rgb(34, 35, 35)");
   await axe(page, info, "izmjene-tamno");
 });

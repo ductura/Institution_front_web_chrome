@@ -2,13 +2,15 @@ import { countHr } from "@/lib/i18n/hr";
 
 /** The words of the columns and the chapters on the page of the replay; the kinds and the marks have theirs in the overview. */
 export const madeMessages = {
-  compareTwo: "Usporedi dvije", find: "Nađi riječ u zapisu", search: "Pretraži zapis",
+  compareTwo: "Usporedi dvije", find: "Nađi riječ u zapisu", findShort: "Nađi riječ", search: "Pretraži zapis",
   title: "Kako je rad nastao",
   days: (n: number): string => countHr(n, "dan", "dana", "dana"),
   sessions: (n: number): string => countHr(n, "sesija", "sesije", "sesija"),
   changes: (n: number): string => countHr(n, "promjena", "promjene", "promjena"),
   rows: (n: number): string => countHr(n, "redak", "retka", "redaka"),
   grouped: "Radi preglednosti Ductura spaja susjedne promjene u retke prema redoslijedu u zapisu. Redak ne pokazuje tko je pisao.",
+  /** R-201: what on this page is made from the record rather than recorded. */
+  derived: "Stupce, poglavlja i ključne trenutke Ductura izvodi iz zapisa. Redoslijed promjena i tekst ostaju kakvi su u zapisu.",
   chapters: "Poglavlja po sesijama",
   session: (number: string | number): string => `Sesija ${number}`,
   playSession: "Reproduciraj sesiju",

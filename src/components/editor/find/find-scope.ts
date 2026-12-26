@@ -3,8 +3,9 @@ import type { SearchMatch } from "@/editor";
 
 import { inSourceQuote } from "../find-replace/find-replace-model";
 
-/** The prototype's three scopes of "Traži" (`#findScope`). */
-export type FindScope = "all" | "chap" | "quote";
+/** The prototype's three scopes of "Traži" (`#findScope`), and by kind of place or look of the text (ED-POB-134). */
+export const FIND_SCOPES = ["all", "chap", "quote", "heading", "table", "note", "bold", "italic"] as const;
+export type FindScope = (typeof FIND_SCOPES)[number];
 
 /**
  * The range of the chapter that holds `pos`: from the heading of level 1 or 2
@@ -33,6 +34,16 @@ export function chapterRange(doc: ProseMirrorNode, pos: number): { from: number;
 export function matchInScope(doc: ProseMirrorNode, scope: FindScope, from: number, to: number) {
   if (scope === "all") return undefined;
   if (scope === "chap") return (match: SearchMatch) => match.from >= from && match.to <= to;
+
+  if (scope === "heading") return (match: SearchMatch) => !match.field && doc.resolve(match.from).parent.type.name === "heading";
+  if (scope === "table") return (match: SearchMatch) => match.field?.cell != null;
+  if (scope === "note") return (match: SearchMatch) => match.field?.cell === null;
+  if (scope === "bold" || scope === "italic") return (match: SearchMatch) => {
+    if (match.field) return false;
+    let whole = true;
+    doc.nodesBetween(match.from, match.to, (node) => { if (node.isText && !node.marks.some((mark) => mark.type.name === scope)) whole = false; });
+    return whole;
+  };
 
   const quotesByBlock = new WeakMap<ProseMirrorNode, { from: number; to: number }[]>();
   return (match: SearchMatch) => {

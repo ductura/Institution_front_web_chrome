@@ -2,7 +2,8 @@
 // editor: every attack writes its own marker word and the evidence the client
 // sends (POST evidence/commit, base64 JCS segments) must label that text with
 // the right source. Program text must never read as typed. Invented data only.
-import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
+import { createHash } from "node:crypto";
+import { signedCommits } from "./fixtures/signed-commits";
 
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -36,19 +37,11 @@ async function server(page: Page) {
   }));
 }
 
-// A key pair made for this run only: the opened work names its public half as the receipt key,
-// so the invented server can sign real receipts for each commit. No key is kept in the repo.
-const { privateKey: SIGNING_KEY, publicKey } = generateKeyPairSync("ed25519");
-const KEY_ID = "izmisljeni-kljuc-potvrde-zv-1";
-const PUBLIC_KEY = publicKey.export({ format: "der", type: "spki" }).toString("base64url");
-const DOMAIN = "d21fe0a3-103c-42e5-a29e-c102f9030af5";
-
-/** The contract's default answer of evidence/open, with this run's receipt key in place of the golden one. */
-function openedWithRunKey(): unknown {
+/** The contract's default answer of evidence/open, with a UUID for the clipboard. */
+function openedForClipboard(): unknown {
   const answer = generatedDefaults().operation("POST", "/api/v1/evidence/open")?.answer;
   if (!answer) throw new Error("the contract has no default answer for evidence/open");
   const body = JSON.parse(String(answer.body)) as { receiptKeys: Record<string, unknown>[] };
-  body.receiptKeys = body.receiptKeys.map((key) => ({ ...key, keyId: KEY_ID, keyBase64Url: PUBLIC_KEY }));
   // A work's id is a UUID on the server; the editor's clipboard record is written only for one.
   (body as { documentId?: string }).documentId = "5b0c2f1e-7a3d-4c9b-8e2f-1a6d4b9c0e11";
   return body;
@@ -64,31 +57,12 @@ function openedWithTable(): unknown {
     delete node.crop;
   }
   const text = canonicalizeJcs(manuscript);
-  const { schemaVersion: _, ...body } = openedWithRunKey() as Record<string, unknown>;
+  const { schemaVersion: _, ...body } = openedForClipboard() as Record<string, unknown>;
   // Only the empty work has no revision yet; this one is stored once already.
   return { ...body, currentRevision: 1, headSegmentHash: "1".repeat(64), lastSequenceTo: 2, lastSignedAt: "2026-11-15T09:00:00.000Z",
     workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
     documentHash: createHash("sha256").update(text).digest("hex"), document: Buffer.from(text).toString("base64") };
 }
-const SCHEMA = "ductus-evidence-receipt-v2";
-
-/** Flat payload with sorted keys: its JCS text (strings, integers and nulls only). */
-const jcs = (value: Record<string, unknown>) =>
-  `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${JSON.stringify(value[key])}`).join(",")}}`;
-
-function signedReceipt(payload: Record<string, unknown>) {
-  const digest = createHash("sha256").update(jcs(payload), "utf8").digest();
-  const input = Buffer.concat([Buffer.from(`${SCHEMA}\n`, "utf8"), digest]);
-  return {
-    payload,
-    payloadDigestSha256: digest.toString("hex"),
-    signature: {
-      algorithm: "Ed25519", keyId: KEY_ID, keyVersion: "1", signatureEncoding: "raw",
-      signatureBase64Url: nodeSign(null, input, SIGNING_KEY).toString("base64url"),
-    },
-  };
-}
-
 /** Every text a step of the event inserts, in order (typing inserts one character per step). */
 function insertedText(event: Event): string {
   const texts: string[] = [];
@@ -104,38 +78,13 @@ function insertedText(event: Event): string {
 /** Records every event of every commit, and answers each commit with a receipt signed for exactly that segment. */
 async function record(page: Page, opened: unknown): Promise<Seen[]> {
   const events: Seen[] = [];
-  const answered = new Map<string, { receipt: ReturnType<typeof signedReceipt>; revision: number }>();
-  const stored = (opened as { headSegmentHash?: string | null }).headSegmentHash;
-  let head: { hash: string; receiptId: string } | null = stored ? { hash: stored, receiptId: "potvrda-izmisljena-1" } : null;
-  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: opened }));
-  // PASTE-IZVOR: a segment that names the source of a paste goes to the paste commit, which answers the same.
-  await page.route("**/api/v1/evidence/commit{,/paste}", (route) => {
-    const body = route.request().postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[] };
-    const known = answered.get(body.clientTransactionId);
-    if (known) return route.fulfill({ json: { status: "duplicate", duplicate: true, revision: known.revision, receipt: { status: "signed", signedReceipt: known.receipt } } });
-    const bytes = Buffer.from(body.segments[0]!, "base64");
-    const segment = JSON.parse(bytes.toString("utf8")) as { evidenceSchema: string; events: (Event & { sequence: number; pasteExternal?: string; pasteOrigin?: { kind: string } })[] };
-    for (const event of segment.events) events.push({ source: event.source, json: insertedText(event), steps: JSON.stringify(event.steps), path: new URL(route.request().url()).pathname, external: event.pasteExternal, origin: event.pasteOrigin?.kind });
-    const hash = body.clientTransactionId.replace(/^seg-/u, "");
-    const revision = body.baseRevision + 1;
-    const first = segment.events[0]!.sequence;
-    const last = segment.events[segment.events.length - 1]!.sequence;
-    const receipt = signedReceipt({
-      receiptSchema: SCHEMA, receiptId: `potvrda-izmisljena-${revision}`, evidencePackageId: "paket-izmisljeni-zv-1",
-      documentId: body.documentId, sessionId: "sesija-izmisljena-zv-1", segmentId: `odsjecak-${revision}`, segmentHash: hash,
-      predecessorSegmentHash: head?.hash ?? null, previousReceiptId: head?.receiptId ?? null,
-      evidenceSchema: segment.evidenceSchema, evidenceProfileId: "standard-v1", sequenceFrom: first, sequenceTo: last,
-      eventCount: segment.events.length, payloadBytes: bytes.byteLength, acceptedAt: "2026-11-15T10:00:00.000Z", revision,
-      clientTransactionId: body.clientTransactionId, evidenceDomainId: DOMAIN, principalId: "72cd1705-85fc-4754-a382-c2500d038368",
-    });
-    head = { hash, receiptId: `potvrda-izmisljena-${revision}` };
-    answered.set(body.clientTransactionId, { receipt, revision });
-    return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
+  await signedCommits(page, opened, (_, committed, path) => {
+    for (const event of committed) events.push({ source: event.source, json: insertedText(event), steps: JSON.stringify(event.steps), path, external: event.pasteExternal, origin: event.pasteOrigin?.kind });
   });
   return events;
 }
 
-async function open(page: Page, opened: unknown = openedWithRunKey()) {
+async function open(page: Page, opened: unknown = openedForClipboard()) {
   await server(page);
   const seen = await record(page, opened);
   await page.goto(PATH);
@@ -452,10 +401,9 @@ test.describe("in a table cell", () => {
 
   test("letters copied in the table window name this work", async ({ page }) => {
     const { editor, seen } = await openTable(page);
-    await editor.locator("p").first().click();
-    await clickBarTool(page, "insert", /^Umetni\b/u);
-    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
-    const title = page.getByRole("dialog", { name: "Tablica", exact: true }).getByLabel("Naslov tablice");
+    await page.getByRole("button", { name: "Naslov i izvor" }).click();
+    const title = page.getByRole("dialog", { name: "Natpis tablice" }).getByLabel("Naslov tablice");
+    await title.fill("");
     await title.click();
     await page.keyboard.type("Ogledni mlinovi");
     await page.keyboard.press("Control+A");

@@ -31,6 +31,8 @@ import { elementsOfLive } from "../text-elements/model";
 import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
 import { textBlocksOfDocument } from "../../shared/provenance/marked-text";
+import { AddToInterview } from "../interview/AddToInterview";
+import { paragraphNumber } from "../interview/paragraph-number";
 import { manuscriptCounts } from "../n06/facts-model";
 import { outlineOf } from "../n06/outline-model";
 import { proposalsPort } from "../proposals/port";
@@ -316,6 +318,10 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
     if (view.document && range) setDraft(anchorForSelection(view.document, range.nodeId, range.start, range.end));
   };
 
+  // OC-54: the paragraph of the marked words, for „Dodaj u razgovor”.
+  const marked = !stopped && draft && placeAnchor(view.document, draft)
+    ? paragraphNumber(textBlocksOfDocument(view.document) ?? [], draft.nodeId) : null;
+
   if (denied !== null) return <DeniedLiveWork reason={denied} />;
   return (
     <MobileReview>
@@ -346,7 +352,10 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
           triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
         connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}
-        comments={stopped ? null : <TeacherComments replayHref={view.document && view.connection === "live" && !view.submitted && !view.awaitingPublication
+        comments={stopped ? null : <>
+          {draft && marked !== null && <AddToInterview key={`${draft.nodeId}:${draft.quote}`} documentId={documentId} paragraph={marked}
+            interviewHref={workHref + VIEWS.interview.suffix} />}
+          <TeacherComments replayHref={view.document && view.connection === "live" && !view.submitted && !view.awaitingPublication
               ? workHref + VIEWS.replay.suffix : undefined} consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
               nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
               forms={forms} draft={draft} revision={revision} commentState={commentState} refreshRevision={refreshRevision} insert={insertion}
@@ -354,7 +363,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               onDraftDone={() => setDraft(now => now === draft ? null : now)}
               onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
                 if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
-              }} />}
+              }} /></>}
         text={<>
           {unformed && <p className="note" role="status">{submissionsMessages.styleFailed}</p>}
           {view.document !== null && style.kind === "waiting" ? <Skeleton label={frameText.loading} />

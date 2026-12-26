@@ -30,6 +30,33 @@ describe("findLiteral, whole word", () => {
   });
 });
 
+describe("findLiteral, wildcards (ED-POB-134)", () => {
+  const wild = (text: string, query: string, extra: { matchCase?: boolean; wholeWord?: boolean; ignoreDiacritics?: boolean } = {}) =>
+    findLiteral(text, { text: query, matchCase: false, wildcards: true, ...extra }).map(({ from, to }) => text.slice(from, to));
+
+  it("takes the rest of a word for *, and never the next word", () => {
+    expect(wild("Istraživanje, istraživač i istraga.", "istraživ*")).toEqual(["Istraživanje", "istraživač"]);
+    expect(wild("rad radovi", "rad*")).toEqual(["rad", "radovi"]);
+    expect(wild("pisanje i čitanje", "*anje")).toEqual(["pisanje", "čitanje"]);
+    expect(wild("dva rada, tri rada", "dva r*")).toEqual(["dva rada"]);
+  });
+  it("takes one letter or digit for ?", () => {
+    expect(wild("kuća kuha ku a", "ku?a")).toEqual(["kuća", "kuha"]);
+    expect(wild("H1, H2 i H", "H?")).toEqual(["H1", "H2"]);
+  });
+  it("works with the other options, and * and ? stay plain signs without it", () => {
+    expect(wild("Čaše i case", "ca?e", { ignoreDiacritics: true })).toEqual(["Čaše", "case"]);
+    expect(wild("podrad rada", "rad*", { wholeWord: true })).toEqual(["rada"]);
+    expect(wild("Rad rad", "r*", { matchCase: true })).toEqual(["rad"]);
+    expect(at("Zašto? 2*3", "?")).toEqual([[5, 6]]);
+  });
+  it("finds nothing for a query of wildcards alone, and stays quick on a long text without spaces", () => {
+    expect(wild("rad", "*")).toEqual([]);
+    expect(wild("rad", "?? *")).toEqual([]);
+    expect(wild("a".repeat(20_000), "a*a*a*b")).toEqual([]);
+  });
+});
+
 describe("findLiteral, diacritics ignored", () => {
   const loose = (text: string, query: string, extra: { matchCase?: boolean; wholeWord?: boolean } = {}) =>
     findLiteral(text, { text: query, matchCase: false, ignoreDiacritics: true, ...extra }).map(({ from, to }) => text.slice(from, to));

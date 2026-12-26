@@ -8,7 +8,7 @@
   padding-inline: 5px;
   color: var(--active, inherit);
   text-decoration: none;
-  font-size: .875rem;
+  font-size: var(--fs-ui);
   font-weight: 500;
   overflow-wrap: anywhere;
   text-underline-offset: .2em;

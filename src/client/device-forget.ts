@@ -45,6 +45,7 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.abbreviations:",
   "ductura.editor.source-plan:",
   "ductura.editor.source-keep:",
+  "ductura.editor.source-held:",
   "ductura.writing-session-log:",
   // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
   "ductura.plan.v1:",
@@ -61,6 +62,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.personal-settings.v1",
   // STE-NAS-1: the last place in each work and the counts when the student left (host/student/work/resume/store.ts).
   "ductura.resume.",
+  // ED-POB-10: the block and offset of the last edit in each work, no text (packages/app/src/host/editor/writing-view/last-edit.ts).
+  "ductura.editor.edit-place.",
   // STE-RAD-1, STE-KOL-2: own tags of works, star and colour of courses (packages/app/src/host/student/courses/study-marks.ts).
   "ductura.study-marks.v1",
 ];
@@ -90,6 +93,9 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.panels.v1",
   "ductura.editor.read-voice.v1",
   "ductura.editor.typewriter.v1",
+  "ductura.editor.simple-view.v1",
+  // ED-POB-09: when this browser was last asked to keep its storage for good (src/components/editor/durable-storage.ts).
+  "ductura.editor.storage-asked.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",
@@ -149,6 +155,18 @@ export function forgetStore(store: ListStore | null, keep: (key: string) => bool
     }
   } catch {
     // Nothing more to do.
+  }
+}
+
+/**
+ * Whose notes this device holds now; null without a mark. A part of a page that writes later than it opened asks again
+ * before it writes, and writes only while the answer is the one from its opening.
+ */
+export function deviceOwner(store: Pick<Storage, "getItem"> | null = localStore()): string | null {
+  try {
+    return store?.getItem(DEVICE_OWNER_KEY) ?? null;
+  } catch {
+    return null;
   }
 }
 

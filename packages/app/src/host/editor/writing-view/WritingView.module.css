@@ -7,14 +7,31 @@
     opacity: .7;
     pointer-events: none;
     user-select: none;
-    font-weight: normal;
+    font-weight: 400;
     font-style: normal;
-    font-size: .82em;
+    font-size: var(--fs-sm);
   }
+  .legend [data-mark-example="space"]::before,
   .marks [data-writing-space="space"]::before { content: "·" / ""; }
+  .legend [data-mark-example="fixed"]::before,
   .marks [data-writing-space="fixed"]::before { content: "°" / ""; }
+  .legend [data-mark-example="tab"]::before,
   .marks [data-writing-space="tab"]::before { content: "→" / ""; }
-  .marks [data-writing-end]::after { content: "¶" / ""; margin-inline-start: .12em; }
+  /* These characters occupy no space. Paint above the boundary, away from the adjacent letters. */
+  .legend [data-mark-example="soft-hyphen"]::before,
+  .marks [data-writing-space="soft-hyphen"]::before { content: "¬" / ""; }
+  .legend [data-mark-example="zero-width"]::before,
+  .marks [data-writing-space="zero-width"]::before { content: "⌄" / ""; }
+  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"])::before {
+    line-height: 1;
+    translate: -50% -55%;
+  }
+  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"]):dir(rtl)::before {
+    translate: 50% -55%;
+  }
+  .legend [data-mark-example="end"]::before,
+  .marks [data-writing-end]::after { content: "¶" / ""; }
+  .marks [data-writing-end]::after { margin-inline-start: .12em; }
   .compact[data-pages] :global(.ductura-page-gap:not([data-end])) {
     height: 12px;
     cursor: row-resize;
@@ -27,3 +44,19 @@
     height: 12px;
   }
 }
+
+.legend dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 6px 12px;
+  margin-block: 8px;
+}
+.legend dl > div {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  gap: 6px;
+}
+.legend dt { font-weight: 600; text-align: center; }
+.legend dd { margin: 0; overflow-wrap: anywhere; }
+.legend p { font-size: var(--fs-ui); color: var(--ink-2); }
+@media print { .legend { display: none; } }

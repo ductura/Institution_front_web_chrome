@@ -4,13 +4,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SaveStateName } from "@ductura/ui";
 
+import { formatDateTimeHr } from "../../../lib/i18n/hr";
 import StatusBarLive from "../StatusBarLive";
 import { SaveChipMirror, useSaveChip } from "../save-chip";
 import { SaveStateMirror, useSaveStateShown } from "./save-state-store";
 import { SaveStateDialog } from "./SaveStateDialog";
 import { saveStateHr as t } from "./save-state-view";
 
-const read = vi.hoisted(() => ({ phase: "ready", state: "SYNCED" as SaveStateName, receiptVerified: true, localOnError: false }));
+const read = vi.hoisted(() => ({ phase: "ready", state: "SYNCED" as SaveStateName, receiptVerified: true, localOnError: false, confirmedAt: undefined as string | undefined }));
 vi.mock("../LocalDocument", () => ({
   useLocalSaveRead: () => read,
   useLocalStatus: () => ({ loading: false, words: 0 }),
@@ -23,6 +24,7 @@ let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
   read.localOnError = false;
+  read.confirmedAt = undefined;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -105,4 +107,39 @@ it("updates and unmounts only the owning status bar during a workspace switch", 
   expect(show("error", true)).toBe("server/server");
   expect(show(null, true)).toBe("server/server");
   expect(show(null, false)).toBe("/");
+});
+
+it.each(["EDITING", "SAVING_LOCAL"] as const)("announces a disconnect during the first %s without claiming a completed write", (state) => {
+  const show = (next: SaveStateName, online: boolean) => {
+    read.state = next;
+    act(() => root.render(<StatusBarLive evidence online={online} />));
+    return host.querySelector('[role="status"]')!.textContent;
+  };
+  expect(show(state, true)).toBe("");
+  const offline = "Izvan mreže. Tekst se sprema na uređaju.";
+  expect(show("SYNCING", false)).toBe(offline);
+  expect(show("EDITING", false)).toBe(offline);
+  expect(show("SAVING_LOCAL", true)).toBe("");
+  expect(show("LOCAL_DURABLE", false)).toBe(offline);
+});
+
+it("says when the server last confirmed the work: the open answer first, then the receipt that arrives here", () => {
+  const show = (lastSignedAt?: string, online = true) => {
+    act(() => root.render(<><StatusBarLive evidence online={online} lastSignedAt={lastSignedAt} /><OpenDialog /></>));
+    return document.querySelector("dialog")!.textContent;
+  };
+  const line = (iso: string) => t.confirmed.replace("{when}", formatDateTimeHr(iso));
+  const opened = "2026-11-20T09:41:00.000Z";
+  const received = "2026-11-20T09:52:00.000Z";
+  read.state = "LOCAL_DURABLE";
+  expect(show()).not.toContain("Zadnja potvrda");
+  expect(show(opened)).toContain(line(opened));
+  read.confirmedAt = received;
+  expect(show(opened)).toContain(line(received));
+  // It stays while newer changes wait for the network.
+  expect(show(opened, false)).toContain(line(received));
+  expect(show(opened, false)).toContain(t.levels.offline.title);
+  // An older receipt than the open answer (another device saved later) does not turn the time back.
+  read.confirmedAt = opened;
+  expect(show(received)).toContain(line(received));
 });

@@ -1,11 +1,17 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import type { CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { validateDocumentV5 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
 import { orderedListNumbers, label } from "../../../../../editor-core/src/lists/numbering.ts";
 import { sha256Hex } from "../attachments/model";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
+import { buildTex } from "../stem/latex";
 import { texCitationsOf } from "../stem/latex-export-menu";
+import { readFormatRules } from "../format-check/format-rules-port";
+import { facultyPageFormat } from "../page-format/page-format-of";
 import { exportLocalDocx, exportLocalPrint, type LocalExportInput } from "./local-export";
 import { readZip } from "./local-lekta.mjs";
 import { listPlaces } from "./local-model";
@@ -130,25 +136,41 @@ describe("LM-E1-WEB local .docx", () => {
     };
     expect(await orderOf()).toEqual([
       ["Podaci", "<w:tbl>", "Izvor: zbirka", "<w:drawing>", "Prikaz", "Izvor: zbirka"], ["Podaci", "<table>", "Izvor: zbirka", "<img ", "Prikaz", "Izvor: zbirka"]]);
-    expect(await orderOf({ table: "below", figure: "above" })).toEqual([
+    expect(await orderOf({ table: "below", figure: "above", tableLines: "grid" })).toEqual([
       ["<w:tbl>", "Podaci", "Izvor: zbirka", "Prikaz", "<w:drawing>", "Izvor: zbirka"], ["<table>", "Podaci", "Izvor: zbirka", "Prikaz", "<img ", "Izvor: zbirka"]]);
   });
 
-  // Faculty guides draw a table with lines above, under the heading row and below, and none down the sides.
-  it("draws a table with three lines and no vertical ones, in the file and on the printed page", async () => {
-    const { body } = await docxOf(await work());
-    const borders = /<w:tblBorders>(.*?)<\/w:tblBorders>/.exec(body)![1]!;
-    expect([...borders.matchAll(/<w:(\w+) /g)].map((m) => m[1])).toEqual(["top", "bottom"]);
-    const rows = [...body.matchAll(/<w:tr>.*?<\/w:tr>/g)].map(([row]) => [...row.matchAll(/<w:tcBorders><w:(\w+) [^>]*\/><\/w:tcBorders>/g)].map((m) => m[1]));
-    expect(rows).toEqual([["bottom", "bottom"], []]);
-    expect(body).not.toMatch(/<w:(left|right|insideH|insideV) w:val/);
+  // The usual table has a line around every cell; some faculties ask for three: above, under the heading row and below.
+  it.each([["grid", ["top", "left", "bottom", "right", "insideH", "insideV"], [[], []]], ["three", ["top", "bottom"], [["bottom", "bottom"], []]]] as const)(
+    "draws the lines of a table as the faculty wants them (%s), in the file and on the printed page", async (tableLines, around, own) => {
+      const extra = { captions: { table: "above", figure: "below", tableLines } } as const;
+      const { body } = await docxOf(await work(), extra);
+      const borders = /<w:tblBorders>(.*?)<\/w:tblBorders>/.exec(body)![1]!;
+      expect([...borders.matchAll(/<w:(\w+) /g)].map((m) => m[1])).toEqual(around);
+      const rows = [...body.matchAll(/<w:tr>.*?<\/w:tr>/g)].map(([row]) => [...row.matchAll(/<w:tcBorders><w:(\w+) [^>]*\/><\/w:tcBorders>/g)].map((m) => m[1]));
+      expect(rows).toEqual(own);
 
-    const out = await exportLocalPrint(await requestOf(await work()));
-    if (!out.ok) throw new Error(out.reason);
-    expect(out.html).toContain("border:solid #000;border-width:1px 0}");
-    expect(out.html).toContain("th{border-bottom:1px solid #000}");
-    expect(out.html).toContain("vertical-align:top}");
-    expect(out.html).not.toContain("th,td{border");
+      const out = await exportLocalPrint(await requestOf(await work(), extra));
+      if (!out.ok) throw new Error(out.reason);
+      expect(out.html).toContain("border:solid #000;border-width:1px 0}");
+      expect(out.html).toContain("vertical-align:top}");
+      expect(out.html.includes("th{border-bottom:1px solid #000}")).toBe(tableLines === "three");
+      expect(out.html.includes("th,td{border:1px solid #000}")).toBe(tableLines === "grid");
+    });
+
+  // One answer of the server decides for both: the sheet reads its lines from `captions` of the page, and so does the file.
+  it.each([["three", "three"], ["grid", "grid"], [undefined, "grid"]] as const)("the sheet and the file draw the same lines from one answer (%s)", async (sent, lines) => {
+    const answer = {
+      wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
+      facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [], ...(sent && { tableLines: sent }) },
+    };
+    const captions = facultyPageFormat(await readFormatRules("a-1", async () => ({ ok: true, body: answer })))?.captions;
+    expect(captions?.tableLines).toBe(lines);
+    const { body } = await docxOf(await work(), { captions });
+    expect(/<w:tblBorders>.*?<w:insideV .*?<\/w:tblBorders>/.test(body)).toBe(lines === "grid");
+    const print = await exportLocalPrint(await requestOf(await work(), { captions }));
+    if (!print.ok) throw new Error(print.reason);
+    expect(print.html.includes("th,td{border:1px solid #000}")).toBe(lines === "grid");
   });
 
   // The same rule as in the exports of the server (DAN-1678).
@@ -177,6 +199,74 @@ describe("LM-E1-WEB local .docx", () => {
       const out = await exportLocalPrint(await requestOf([cited, heading(51, "Literatura")]));
       if (!out.ok) throw new Error(out.reason);
       expect(out.html.indexOf('class="literature"')).toBeLessThan(out.html.indexOf('class="footnotes"'));
+    });
+  });
+
+  describe("a table over the pages", () => {
+    const table = (extra: object = {}) => ({ type: "table", id: id(3), rows: [["A", "B"], ["1", "2"], ["3", "4"], ["5", "6"]], header: true, stripes: false, landscape: false, ...extra });
+    const htmlOf = async (extra?: object) => {
+      const out = await exportLocalPrint(await requestOf([table(extra)]));
+      if (!out.ok) throw new Error(out.reason);
+      return out.html;
+    };
+
+    it("keeps every row whole in the Word file and on the print page", async () => {
+      const rows = (await docxOf([table()])).body.match(/<w:tr>.*?<\/w:tr>/gs)!;
+      expect(rows).toHaveLength(4);
+      // Keep the lines of the first row and the first body row below a repeating heading together.
+      expect(rows.map((row) => row.includes("<w:cantSplit/>"))).toEqual([false, false, true, true]);
+      expect(rows.map((row) => row.split("<w:keepLines/>").length - 1)).toEqual([2, 2, 0, 0]);
+      expect(rows.filter((row) => row.includes("<w:tblHeader/>"))).toEqual([rows[0]]);
+      expect(await htmlOf()).toContain("tr{break-inside:avoid}");
+    });
+
+    it("allows a split when v5 column widths or minimum row heights leave too little room", async () => {
+      const narrow = table({ widthPercent: 50, columnWidths: [20, 180],
+        rows: [["A", "B"], ["1", "2"], ["W".repeat(90), "3"], ["4", "5"]] });
+      const tall = table({ rowHeights: [400, 0, 400, 0] });
+      for (const node of [narrow, tall]) {
+        expect(validateDocumentV5(docOf([node]))).toMatchObject({ ok: true });
+        const { body } = await docxOf([node]);
+        expect(body).not.toContain("<w:cantSplit/>");
+      }
+      const printed = await htmlOf({ widthPercent: 50, columnWidths: [20, 180] });
+      expect(printed).toContain("</colgroup><thead>");
+    });
+
+    // The same file stands in ductura/Institution_server; a change goes to both, with the same number.
+    const file = readFileSync(new URL("table-rows.examples.json", import.meta.url));
+    const { examples } = JSON.parse(file.toString("utf8")) as { readonly examples: readonly {
+      readonly name: string; readonly header: boolean; readonly landscape: boolean; readonly merges?: object[];
+      readonly rows: readonly (readonly [word: string, times: number, sign: string])[][];
+      readonly whole: readonly boolean[]; readonly headingRepeated: boolean;
+    }[] };
+
+    it.each(examples)("loses no text to a mark in the Word file, by the shared example: $name", async ({ header, landscape, merges, rows, whole, headingRepeated }) => {
+      const filled = rows.map((row) => row.map(([word, times, sign]) => Array<string>(times).fill(word).join(sign)));
+      const written = (await docxOf([table({ header, landscape, rows: filled, ...(merges ? { merges } : {}) })])).body.match(/<w:tr>.*?<\/w:tr>/gs)!;
+      // The local exporter protects the first body row with keepLines instead (LibreOffice).
+      expect(written.map((row) => row.includes("<w:cantSplit/>"))).toEqual(whole.map((flag, r) => flag && !(headingRepeated && r === 1)));
+      expect(written.map((row) => row.includes("<w:tblHeader/>"))).toEqual(whole.map((_, r) => headingRepeated && r === 0));
+    });
+
+    it("has the same examples as the server", () => {
+      expect(createHash("sha256").update(file).digest("hex")).toBe("866c17dfc2fd7de7d8b3371223dcd6c578341e090f35b1d9018e2fe708f41e59");
+    });
+
+    it("prints the heading row on every page, unless a merged area ties it to the next row", async () => {
+      expect(await htmlOf()).toContain("<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td>");
+      const tied = { rows: [["A", "B"], ["", "2"], ["3", "4"]], merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }] };
+      expect(await htmlOf(tied)).toContain("<table><tbody><tr>");
+      expect(await htmlOf({ header: false })).toContain("<table><tbody><tr><td>A</td>");
+    });
+
+    it("stripes the same rows in both, every second one under the heading", async () => {
+      for (const [header, striped] of [[true, ["3"]], [false, ["1", "5"]]] as const) {
+        const extra = { header, stripes: true };
+        const print = [...(await htmlOf(extra)).matchAll(/<tr><td style="background:#f2f2f2">(\d)/g)].map((m) => m[1]);
+        const word = (await docxOf([table(extra)])).body.match(/<w:tr>.*?<\/w:tr>/gs)!.filter((row) => row.includes('w:fill="F2F2F2"')).map((row) => />(\d)<\/w:t>/.exec(row)![1]);
+        expect([print, word]).toEqual([striped, striped]);
+      }
     });
   });
 
@@ -262,6 +352,19 @@ describe("LM-E1-WEB local .docx", () => {
   });
 });
 
+it("writes citations that touch as one bracket, with the semicolon right after the first, in every file", async () => {
+  const cite = (locator?: string) => ({ type: "citation", sourceId: SOURCE.id, ...(locator ? { locator } : {}) });
+  const nodes = [{ type: "paragraph", id: id(60), children: [text("Spojeno "), cite("3"), cite("5"), text(", zasebno "), cite("7"), text(" "), cite("9")] }];
+  const shape = /^Spojeno \([^();]*3; [^();]*5\), zasebno \([^();]*7\) \([^();]*9\)/u;
+  const { body } = await docxOf(nodes);
+  expect([...body.matchAll(/<w:t [^>]*>([^<]*)<\/w:t>/gu)].map((m) => m[1]).join("")).toMatch(shape);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  expect(/<p>(Spojeno .*?)<\/p>/u.exec(print.ok ? print.html : "")?.[1]).toMatch(shape);
+  const request = await requestOf(nodes);
+  const tex = buildTex(request.doc as CanonicalDocumentV4, { title: "T", citations: request.citations });
+  expect(tex.split("\n").find((line) => line.startsWith("Spojeno"))).toMatch(shape);
+});
+
 describe("LM-E1-WEB print page", () => {
   it("holds the whole work, escaped, with no script and nothing loaded from outside", async () => {
     const out = await exportLocalPrint(await requestOf([...(await work()), item(20, "orderedItem"), item(21, "bulletItem", 1), item(22, "orderedItem")], {
@@ -297,4 +400,58 @@ describe("LM-E1-WEB print page", () => {
     expect(out.html).toContain("li ol,li ul{padding-left:0.635cm}");
     expect(out.html).toContain("}li ol{list-style-type:letters}");
   });
+});
+
+it("preserves the shared v5 fixture and actual table appearance in local DOCX and print", async () => {
+  const doc = JSON.parse(readFileSync(new URL("../../../../../editor-core/src/document/document/v5-release-document.json", import.meta.url), "utf8")) as CanonicalDocumentV5;
+  expect(validateDocumentV5(doc)).toMatchObject({ ok: true });
+  const { body } = await docxOf(doc.nodes, { doc });
+  const table = body.slice(body.indexOf("<w:tbl>"), body.indexOf("</w:tbl>"));
+  const grid = [...table.matchAll(/<w:gridCol w:w="(\d+)"\/>/gu)].map(([, width]) => Number(width));
+  expect(grid).toHaveLength(2);
+  expect(grid[1]! / grid[0]!).toBeCloseTo(4, 2);
+  expect(table).toContain('<w:jc w:val="center"/>');
+  expect(table).toContain('<w:trHeight w:val="480" w:hRule="atLeast"/>');
+  expect(table).toContain('<w:jc w:val="right"/>');
+  const plain = { ...doc, nodes: doc.nodes.map((node) => {
+    if (node.type !== "table") return node;
+    const { widthPercent: _width, align: _align, rowHeights: _heights, columnAligns: _aligns, ...rest } = node;
+    return rest;
+  }) };
+  const full = (await docxOf(plain.nodes, { doc: plain })).body;
+  const width = (xml: string) => Number(/<w:tblW w:w="(\d+)"/u.exec(xml)?.[1]);
+  expect(width(table)).toBeCloseTo(width(full) * 0.6, 0);
+  const fixed = '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>';
+  expect(table).toContain(fixed);
+  expect(full).toContain(fixed);
+  const loose = { ...plain, nodes: plain.nodes.map((node) => {
+    if (node.type !== "table") return node;
+    const { columnWidths: _columns, ...rest } = node;
+    return rest;
+  }) };
+  expect((await docxOf(loose.nodes, { doc: loose })).body).not.toContain("<w:tblLayout");
+
+  const print = await exportLocalPrint(await requestOf(doc.nodes, { doc }));
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain('style="width:60%;margin:0 auto;table-layout:fixed;overflow-wrap:anywhere"');
+  const columnsOnly = await exportLocalPrint(await requestOf(plain.nodes, { doc: plain }));
+  if (!columnsOnly.ok) throw new Error(columnsOnly.reason);
+  expect(columnsOnly.html).toContain('<table style="table-layout:fixed;overflow-wrap:anywhere"');
+  expect(print.html).toContain('<col style="width:20%"><col style="width:80%">');
+  expect(print.html).toContain('<tr style="height:24pt">');
+  expect(print.html).toContain('style="text-align:right"');
+  const tokens = [
+    ...Array.from({ length: 4 }, (_, n) => `V5PARAGRAPH${n}END`),
+    ...Array.from({ length: 18 }, (_, n) => `V5LIST${Math.floor(n / 9)}LEVEL${n % 9}END`),
+    "V5CELLHEADER", "V5COLUMNHEADER", "V5CELLVALUE", "V5COLUMNVALUE",
+  ];
+  // The documented LaTeX limitation is layout/list depth, not loss of document text.
+  const tex = buildTex(doc as unknown as CanonicalDocumentV4, {
+    title: "Ogledni rad", citations: texCitationsOf(citationStyleOf(DEFAULT_STYLE_ID)!, doc.sources),
+  });
+  for (const token of tokens) {
+    expect(body).toContain(token);
+    expect(print.html).toContain(token);
+    expect(tex).toContain(token);
+  }
 });

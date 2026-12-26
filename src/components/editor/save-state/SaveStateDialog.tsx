@@ -12,16 +12,17 @@ import { requestWorkHistory, workHistoryOffered } from "../commands/work-history
 import { OglLead, OglRow } from "../../../../packages/app/src/host/editor/ogl-naredbe-b/OglRow";
 import { OglModal } from "../ogl-modal/OglModal";
 import { askPrintPreview, printPreviewOffered } from "../print-export/print-event";
-import { saveStateBox, saveStateHr as t, saveStateRows } from "./save-state-view";
+import { confirmedText, saveStateBox, saveStateHr as t, saveStateRows } from "./save-state-view";
 import type { SaveStateShown } from "./save-state-store";
 
 export function SaveStateDialog({ shown, onClose }: { shown: SaveStateShown; onClose: () => void }) {
   const box = saveStateBox(shown.level, shown.blocked);
+  const confirmed = confirmedText(shown.confirmedAt, shown.blocked);
   const rows = saveStateRows({ history: workHistoryOffered(), export: printPreviewOffered() });
   const go = (act: () => unknown) => () => { onClose(); act(); };
   const dialog = (
     <OglModal title={t.title} onClose={onClose}>
-      {box === null ? null : <OglLead title={box.title}>{box.body}</OglLead>}
+      {box === null ? null : <OglLead title={box.title}>{box.body}{confirmed === null ? null : <><br />{confirmed}</>}</OglLead>}
       {rows.includes("history") ? <OglRow icon="History" title={t.rows.history} onClick={go(() => requestWorkHistory())} /> : null}
       {rows.includes("export") ? <OglRow icon="FileDown" title={t.rows.export} onClick={go(() => askPrintPreview())} /> : null}
     </OglModal>

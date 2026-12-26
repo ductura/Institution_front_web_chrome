@@ -165,12 +165,16 @@ export function PanelChanges(props: ChangesProps) {
   });
 
   // The list follows the writing by itself, until the reader moves it by hand (a new tab starts it again).
+  const placedIn = useRef(0);
   useEffect(() => {
     const box = boxRef.current;
     if (box === null || manual.current || itemAt < 0 || box.clientHeight === 0) return;
     const rowAt = windowed ? tops[itemAt]! : (cardRef.current?.offsetTop ?? tops[itemAt]!);
     const end = rowAt + (cardRef.current?.offsetHeight ?? closed + extra);
-    if (rowAt < box.scrollTop + COVERED || end > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, rowAt - box.clientHeight * FOLLOW_AT);
+    // A place found in a box of another height (the window's first layout is taller) is not this box's place: find it again.
+    const resized = placedIn.current !== box.clientHeight;
+    placedIn.current = box.clientHeight;
+    if (resized || rowAt < box.scrollTop + COVERED || end > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, rowAt - box.clientHeight * FOLLOW_AT);
   }, [itemAt, windowed, tops, closed, extra, height]);
 
   if (props.groups.length === 0) return <p className={panel.lead}>{pm.noChanges}</p>;

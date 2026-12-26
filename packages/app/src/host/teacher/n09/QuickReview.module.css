@@ -24,16 +24,14 @@
   outline-offset: 2px;
 }
 /* In the head of the page's card. */
-.compact { display: flex; align-items: center; flex-wrap: wrap; border: 1px solid var(--rule-2); border-radius: 8px; padding-inline: 14px 4px; font-size: 14px; }
+.compact { display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; font-size: 14.5px; }
 .compact .options { flex: none; font: inherit; color: var(--ink-3); }
 .compact strong { font-weight: 400; }
 .compact .buttons { flex: none; flex-wrap: nowrap; gap: 0; }
 .compact button { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink); font: 500 14px/1.35 var(--ff-ui); cursor: pointer; }
 .compact button:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 720px) {
-  .compact { justify-content: space-between; padding: 8px 4px 0; }
-  .compact .options { flex: 1 1 100%; padding-inline: 10px; }
-  .compact .buttons { flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; }
+  .compact button { padding: 0 8px; }
 }
 .compact button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .options { flex: 1 1 310px; font-size: 0.95rem; }

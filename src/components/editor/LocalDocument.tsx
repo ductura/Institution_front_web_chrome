@@ -82,6 +82,8 @@ import {
 import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
+import { EditHoldNotice } from "./EditHoldNotice";
+import { keepStorage } from "./durable-storage";
 import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
 import { KeyPaceWatch } from "./origin/key-pace-watch";
@@ -99,6 +101,8 @@ import { trackManuscriptEntry } from "./manuscript-entry";
 
 /** Quiet time after the last change before a candidate is proposed. */
 const DEBOUNCE_MS = 400;
+/** A hold shorter than this is not said. */
+const HOLD_SAID_MS = 500;
 const EXPORT_FILE_NAME = "ductus-rad.txt";
 
 /** Nothing to subscribe to: only the server and browser snapshots differ. */
@@ -134,6 +138,8 @@ type LocalDocumentValue = {
   documentId: string;
   editor: Editor | null;
   isolatedEdit: IsolatedEdit;
+  /** A special edit waits for the server and the sheet takes no typing; not said for the first moments. */
+  editHeld: boolean;
   phase: Phase;
   snapshot: DocumentSnapshot | null;
   words: number;
@@ -469,6 +475,7 @@ export function LocalDocumentProvider({
   const dirtyRef = useRef(false);
   // The author changed the text of this saver; a sheet only opened never asks before the page closes.
   const typedRef = useRef(false);
+  const storageAskedRef = useRef(false);
   // Only grows: every change the editor reports, confirmed or not (DAN-314).
   const editsRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -508,7 +515,15 @@ export function LocalDocumentProvider({
     await saved;
   });
 
+  const [editHeld, setEditHeld] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
   const [isolatedEdit] = useState(() => createIsolatedEdit({
+    onHold: (held) => {
+      clearTimeout(holdTimer.current);
+      if (held) holdTimer.current = setTimeout(() => setEditHeld(true), HOLD_SAID_MS);
+      else setEditHeld(false);
+    },
     read: () => {
       const currentEditor = editorRef.current;
       const evidence = evidenceRef.current;
@@ -565,7 +580,14 @@ export function LocalDocumentProvider({
       dirtyRef.current = true;
       typedRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
-      const timer = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      const timer = setTimeout(() => {
+        flushRef.current();
+        // ED-POB-09: once per opened work, for the author's own text; the faculty's skeleton is not (see typedRef).
+        if (markTag !== null && typedRef.current && !storageAskedRef.current) {
+          storageAskedRef.current = true;
+          void keepStorage();
+        }
+      }, DEBOUNCE_MS);
       timerRef.current = timer;
       // The final keyboard update can arrive after visibilitychange. A phone
       // may suspend the 400 ms timer. Finish the transaction first, then
@@ -1080,7 +1102,7 @@ export function LocalDocumentProvider({
     },
   } : null;
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
@@ -1187,6 +1209,7 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
           : liveRejectedText(phase, value.liveRejected) ? <p>{liveRejectedText(phase, value.liveRejected)}</p>
           : null}
       </div>
+      <EditHoldNotice held={value.editHeld} />
       {/* F4-EDI-R05: the decision between the server's version and the text of this device. */}
       {value.conflict && notice === "conflict" ? <ConflictDialog offer={value.conflict} /> : null}
       {canExport ? (
@@ -1272,7 +1295,7 @@ export function LocalSaveChip() {
  * provider's phase and the very state `LocalSaveChip` would show, never the
  * stored state on its own.
  */
-export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean } {
+export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean; confirmedAt?: string } {
   const value = useLocalDocument();
   const chip = chipOf(value);
   const state = chip === null || chip.state === "blocked" ? null : chip.state;
@@ -1281,7 +1304,7 @@ export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; rec
   const awaitingReply = sendError && value.snapshot?.awaitingReply === true;
   // ERROR also masks local failures and a stopped recorder that may still be writing.
   const localOnError = sendError && (value.snapshot?.state === "ERROR" || stoppedSaved(value.snapshot));
-  return { phase: value.phase, state, awaitingReply, localOnError, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
+  return { phase: value.phase, state, awaitingReply, localOnError, confirmedAt: value.snapshot?.confirmedAt, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
 }
 
 /**

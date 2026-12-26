@@ -87,6 +87,22 @@ test.describe("on a computer", () => {
     await expect(mark).toHaveAttribute("data-text", "Stara napomena.");
   });
 
+  test("hovering a mark says what it holds, without a click (ED-POB-02)", async ({ page }) => {
+    const editor = await openWork(page);
+    const card = page.getByRole("tooltip");
+    for (const [selector, said] of [["[data-footnote]", "Stara napomena."], [".cite", "Ogledna knjiga"],
+      ["[data-cross-reference]", "Prvi vrt"], ["a[href]", "https://primjer.invalid/"]] as const) {
+      await editor.locator(selector).first().hover();
+      await expect(card.filter({ hasText: said })).toBeVisible();
+    }
+    await page.mouse.move(0, 0);
+    await expect(card).toHaveCount(0);
+    // Keyboard focus says the same.
+    await page.keyboard.press("Shift");
+    await editor.locator("[data-footnote]").focus();
+    await expect(card.filter({ hasText: "Stara napomena." })).toBeVisible();
+  });
+
   test("the citation takes another source and a page beside its place", async ({ page }) => {
     const editor = await openWork(page);
     const cite = editor.locator("[data-citation]");
@@ -168,5 +184,30 @@ test.describe("on a phone", () => {
     await editor.locator("a[href]").tap();
     await popover(page, "Poveznica").getByRole("button", { name: "Uredi" }).tap();
     await expect(page.locator("dialog[open]").getByLabel("Tekst")).toBeVisible();
+  });
+});
+
+test.describe("the right-click menu on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("stands whole above the bottom dock (NAR-5)", async ({ page }) => {
+    const editor = await openWork(page);
+    const dock = page.locator('[data-student-dock=""]');
+    await expect(dock).toBeVisible();
+    const foot = (await dock.boundingBox())!.y;
+    const menu = page.getByRole("menu");
+    const openAt = async (y: number) => {
+      await editor.locator("p").first().evaluate((el, clientY) => el.dispatchEvent(new MouseEvent("contextmenu",
+        { bubbles: true, cancelable: true, clientX: 100, clientY })), y);
+      await expect(menu).toBeVisible();
+      await menu.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+      return (await menu.boundingBox())!;
+    };
+    // Opened where it would fit in the window but not above the dock.
+    const { height } = await openAt(100);
+    await page.keyboard.press("Escape");
+    const box = await openAt(foot - height + 20);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(foot);
   });
 });

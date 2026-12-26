@@ -231,7 +231,7 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   color: var(--text, var(--ink));
-  font-size: .91rem;
+  font-size: var(--fs-ui);
   max-width: 92vw;
 }
 
@@ -257,6 +257,6 @@
   }
 
   .sampleToast > section > div > div {
-    font-size: .86rem;
+    font-size: var(--fs-ui);
   }
 }
