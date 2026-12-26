@@ -54,6 +54,7 @@
 .confirm{width:100%;font-size:15px}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;width:100%;margin-top:4px}
 .foot>a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:550;text-decoration:none}
+.foot>a svg{color:var(--accent)}
 .foot>a:hover{text-decoration:underline;text-underline-offset:.25em}
 .chat{display:grid;gap:12px}
 .form:empty{display:none}
