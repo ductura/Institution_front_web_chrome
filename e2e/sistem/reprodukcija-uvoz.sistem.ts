@@ -65,6 +65,10 @@ test('R-48: uvezeni DOCX s različitim stilovima u odlomku ima jedan potvrđeni 
   await checkImport(browser, 'docx', false, true);
 });
 
+test('R-48: naslov, citat i popis u jednom DOCX-u dijele istu potvrdu', async ({ browser }) => {
+  await checkImport(browser, 'docx', false, 'blocks');
+});
+
 const runs = [
   { text: 'Ovo je ', marks: ['bold'] },
   { text: 'izmišljeni ulomak', marks: ['italic'] },
@@ -73,20 +77,23 @@ const runs = [
 ];
 
 // Reuse the server's synthetic corpus so no real document or binary fixture is committed.
-async function richDocx() {
+async function richDocx(blocks: boolean) {
   const { SPECS, storedZip } = await import(join(serverRoot(), 'tests/fixtures/docx-corpus/generate.ts'));
   const original: [string, string][] = SPECS.find((spec: { file: string }) => spec.file === '01-clean.docx').parts;
   const xml = runs.map(({ text, marks }) => {
     const properties = marks.map(mark => mark === 'bold' ? '<w:b/>' : '<w:i/>').join('');
     return '<w:r><w:rPr>' + properties + '</w:rPr><w:t xml:space="preserve">' + text + '</w:t></w:r>';
   }).join('');
+  const mixed = '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>' + xml + '</w:p>'
+    + '<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr><w:r><w:t>Primjer citata</w:t></w:r></w:p>'
+    + '<w:p><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Točka</w:t></w:r></w:p>';
   const parts = original.map(([key, value]) => [key, key === 'word/document.xml'
-    ? value.replace(/<w:r>.*?<\/w:r>/, xml) : value]);
+    ? blocks ? value.replace(/<w:p>.*?<\/w:p>/, mixed) : value.replace(/<w:r>.*?<\/w:r>/, xml) : value]);
   return { name: 'oblikovani.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     buffer: Buffer.from(storedZip(parts)) };
 }
 
-async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = false, rich = false) {
+async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = false, rich: boolean | 'blocks' = false) {
   test.setTimeout(240_000);
   const id = randomUUID().slice(0, 8);
   const before = 'Ogledni početak ' + id + '.';
@@ -137,7 +144,7 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = fa
     await dialog.getByRole('combobox', { name: 'Pretraži naredbe' }).focus();
     await student.keyboard.type('Uvezi Word ili tekst');
     await student.keyboard.press('Enter');
-    await dialog.getByLabel('Datoteka (.docx ili .pdf, do 2 MB)').setInputFiles(rich ? await richDocx() : await inputFile(browser, format));
+    await dialog.getByLabel('Datoteka (.docx ili .pdf, do 2 MB)').setInputFiles(rich ? await richDocx(rich === 'blocks') : await inputFile(browser, format));
     const [preview] = await Promise.all([
       post('/imports'), dialog.getByRole('button', { name: 'Pregledaj uvoz' }).click(),
     ]);
@@ -145,7 +152,12 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = fa
     const { importId, manifestSha256, baseRevision, content, fileFormat } = await preview.json();
     expect(fileFormat).toBe(format);
     expect(baseRevision).toBe(revision);
-    expect(content.nodes).toMatchObject(imported.map((text, i) => ({
+    expect(content.nodes).toMatchObject(rich === 'blocks' ? [
+      { type: 'heading', level: 2, children: runs },
+      { type: 'quote', children: [{ text: 'Primjer citata', marks: [] }] },
+      { type: 'bulletItem', children: [{ text: 'Točka', marks: [] }] },
+      { type: 'paragraph', children: [{ text: imported[1], marks: [] }] },
+    ] : imported.map((text, i) => ({
       type: 'paragraph', children: rich && i === 0 ? runs : [{ text, marks: [] }],
     })));
     await expect(dialog.getByRole('heading', { name: 'Pregled uvoza' })).toBeVisible();
@@ -197,6 +209,10 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = fa
     };
     const at = position(imported[1]);
     for (const part of rich ? runs.map(run => run.text) : [imported[0]]) expect(position(part)).toBe(at);
+    if (rich === 'blocks') {
+      expect(position('Primjer citata')).toBe(at);
+      expect(position('Točka')).toBe(at);
+    }
     expect(position(before)).toBeLessThan(at);
     expect(position(after.trim())).toBeGreaterThan(at);
     const insertion = events[at]!;
@@ -219,6 +235,10 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = fa
         await page.reload();
         await expect(sheet).toBeVisible({ timeout });
         for (const part of [before, ...imported]) await expect(sheet).toContainText(part);
+        if (rich === 'blocks') {
+          await expect(sheet).toContainText('Primjer citata');
+          await expect(sheet).toContainText('Točka');
+        }
         await expect(sheet).not.toContainText(after.trim());
         const source = player.locator('[role=status]').filter({ hasText: 'izvor ove promjene' });
         await expect(source).toContainText('izvor ove promjene: uvezeno');
