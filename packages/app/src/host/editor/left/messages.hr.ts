@@ -139,6 +139,9 @@ export const leftHr = {
   },
   stash: {
     stashSelection: "Odloži označeni tekst",
+    complex: "Odaberite samo neoblikovani tekst unutar jednog odlomka, bez fusnota i poveznica.",
+    tooLong: "Odaberite do 20 000 znakova.",
+    restoreFailed: "Tekst nije vraćen. Isječak je i dalje u odloženom tekstu.",
     selectFirst: "Označite tekst u poglavlju da ga odložite.",
     empty: "Označite tekst i odaberite „Odloži” uz odabrani tekst ili u prozoru Svi alati.",
     restore: "Vrati u tekst",
@@ -148,6 +151,8 @@ export const leftHr = {
     embedded: "Isječak može sadržavati samo tekst. Odaberite tekst bez umetaka.",
     notKept: "Tekst nije moguće odložiti na ovom uređaju.",
     restored: "Tekst je vraćen na kursor.",
+    restoredOnly: "Tekst je vraćen, ali brisanje isječka nije potvrđeno.",
+    unavailable: "Isječak nije dostupan ili ga nije moguće ukloniti.",
     hint: "Odloženo stoji samo na ovom uređaju i nije dio rada.",
   },
   progress: {

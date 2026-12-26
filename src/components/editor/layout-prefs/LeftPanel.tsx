@@ -22,7 +22,7 @@ import { useChapterTargets } from "../../../../packages/app/src/host/editor/chap
 import { progressRatio } from "../../../../packages/app/src/host/editor/left/left-model";
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
-import { useWorkSnapshotOf } from "../../../../packages/app/src/host/editor/left/use-left";
+import { useFigureCount } from "../../../../packages/app/src/host/editor/left/use-left";
 import { requestDialog, useDialogOffered, useDialogRequest } from "../commands/dialog-request";
 import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import { OglButton, OglField, OglFoot, OglModal } from "../ogl-modal/OglModal";
@@ -321,7 +321,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   const keys: (keyof typeof t.leftSections)[] = ["requirements", ...shownParts, ...(sections.history !== undefined ? ["history" as const] : [])];
   // ED-CIJELI: "Prikazi i fusnote" carries the number of tables, figures and footnotes; ED-RASPORED: as the sample's count
   // chip at the row's end (`.row small`), so the row never breaks onto two lines in a narrow rail.
-  const figureCount = useWorkSnapshotOf(editor).figures.length;
+  const figureCount = useFigureCount(editor);
   const stashed = sections.stashCount?.() ?? 0;
   const content = keys.map((key) => ({
     id: key, label: t.leftSections[key] as string,
