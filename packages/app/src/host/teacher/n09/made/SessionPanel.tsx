@@ -13,6 +13,7 @@ import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/re
 import { PaperSheet } from "../../../shared/work-paper/PaperSheet";
 import paper from "../../../shared/work-paper/Paper.module.css";
 import { duration } from "../../n10/model";
+import { eventMessages } from "../event.messages.hr";
 import { KindIcon } from "../KindIcon";
 import { lookOfPin, type LookKind } from "../kinds";
 import { sessionDate, sessionMinutes, type SessionSpan } from "../model";
@@ -22,7 +23,7 @@ import { sessionWords } from "../session-words";
 import type { Histories } from "../video";
 import { groupWords, type ChangedParagraph } from "../whole-word";
 import { madeMessages as m } from "./messages.hr";
-import { nearestStop, passageAt, sessionSheet, stopsOf, stripOf, wordStops } from "./session-panel";
+import { nearestStop, passageAt, rowEvidence, sessionSheet, stopsOf, stripOf, wordStops } from "./session-panel";
 import { SessionNote, SessionNotesState } from "../SessionNotes";
 import { ThreadList, useThreads } from "./SessionContext";
 import styles from "./SessionPanel.module.css";
@@ -153,7 +154,7 @@ function Session({ format, player, changes, place, current, blocked, groups: all
   };
   const openLabel = at === 0 || at === stops.length ? m.playSession : m.openHere;
   const list = (rows: readonly ChangeGroup[], none: string, part: "both" | "removed") => (
-    <Rows rows={rows} none={none} part={part} kinds={kinds} paragraphs={paragraphs} chapterOf={chapterOf}
+    <Rows changes={changes} rows={rows} none={none} part={part} kinds={kinds} paragraphs={paragraphs} chapterOf={chapterOf}
       onPick={(g) => { go(placeOf(g.last)); setTab("text"); }} onOpen={onOpen} />
   );
   const removed = groups.filter((g) => g.removed.trim() !== ""), pasted = groups.filter((g) => g.kind === "paste");
@@ -204,7 +205,7 @@ function Session({ format, player, changes, place, current, blocked, groups: all
   );
 }
 
-function Rows({ rows, none, part, kinds, paragraphs, chapterOf, onPick, onOpen }: Pick<SessionPanelProps, "kinds" | "paragraphs" | "chapterOf" | "onOpen"> & {
+function Rows({ changes, rows, none, part, kinds, paragraphs, chapterOf, onPick, onOpen }: Pick<SessionPanelProps, "changes" | "kinds" | "paragraphs" | "chapterOf" | "onOpen"> & {
   rows: readonly ChangeGroup[]; none: string; part: "both" | "removed"; onPick: (group: ChangeGroup) => void;
 }) {
   const [most, setMost] = useState(ROWS);
@@ -213,6 +214,7 @@ function Rows({ rows, none, part, kinds, paragraphs, chapterOf, onPick, onOpen }
     <>
       <ol className={styles.rows}>
         {rows.slice(0, most).map((g) => {
+          const evidence = rowEvidence(changes, g);
           const words = g.kind === "studio" ? null : groupWords(g, g.last, paragraphs);
           const [gone, put] = words === null || (words.removed === "" && words.inserted === "") ? [g.removed, g.inserted] : [words.removed, words.inserted];
           const kind = kinds.get(g.first) ?? lookOfPin(g), title = groupTitle(g), chapter = g.blockId === null ? null : chapterOf?.(g.blockId);
@@ -221,7 +223,10 @@ function Rows({ rows, none, part, kinds, paragraphs, chapterOf, onPick, onOpen }
               <button type="button" onClick={() => onPick(g)}>
                 <span className={styles.kind}><KindIcon name={kind} />{title}</span>
                 <span className={styles.words}>{gone.trim() !== "" && <del>{brief(gone, PHRASE)}</del>}{gone.trim() !== "" && part === "both" && put.trim() !== "" && " "}{part === "both" && put.trim() !== "" && <ins>{brief(put, PHRASE)}</ins>}</span>
-                <span className={styles.chapter}>{chapter}</span>
+                <span className={styles.chapter}>
+                  {chapter}
+                  {evidence && <small>{chapter && <br />}{eventMessages.level(evidence)}</small>}
+                </span>
               </button>
               <button type="button" className={styles.open} aria-label={m.openChange(title, g.first)} title={m.openHere} onClick={(event) => onOpen(event.currentTarget, g.first)}><KindIcon name="play" size={14} /></button>
             </li>
