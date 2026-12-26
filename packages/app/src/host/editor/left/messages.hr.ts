@@ -139,6 +139,11 @@ export const leftHr = {
   },
   stash: {
     stashSelection: "Odloži označeni tekst",
+    complex: "Odaberite samo neoblikovani tekst unutar jednog odlomka, bez fusnota i poveznica.",
+    tooLong: "Odaberite do 20 000 znakova.",
+    full: "Odloženo je puno. Prvo vratite ili obrišite jedan isječak.",
+    notSaved: "Preglednik nije spremio isječak. Tekst je ostao u radu.",
+    restoreFailed: "Tekst nije vraćen. Isječak je i dalje u odloženom tekstu.",
     selectFirst: "Označite tekst u poglavlju da ga odložite.",
     empty: "Označite tekst i odaberite „Odloži” uz odabrani tekst ili u prozoru Svi alati.",
     restore: "Vrati u tekst",

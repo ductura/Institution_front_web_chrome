@@ -117,11 +117,12 @@ export function withText(map: TextMap, key: string, text: string): TextMap {
 
 export type StashItem = { readonly id: string; readonly text: string; readonly at: string };
 export const MAX_STASH = 50;
+export const MAX_STASH_TEXT = 20_000;
 
 export function parseStash(raw: unknown): StashItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item): StashItem[] => isRecord(item) && typeof item.id === "string" && typeof item.text === "string" && typeof item.at === "string" && item.text !== ""
-    ? [{ id: item.id, text: item.text.slice(0, 20_000), at: item.at }] : []).slice(0, MAX_STASH);
+    ? [{ id: item.id, text: item.text.slice(0, MAX_STASH_TEXT), at: item.at }] : []).slice(0, MAX_STASH);
 }
 export function stashAdd(items: readonly StashItem[], text: string, id: string, at: string): StashItem[] {
   return text.trim() === "" ? [...items] : [{ id, text, at }, ...items].slice(0, MAX_STASH);

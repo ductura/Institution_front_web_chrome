@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import { Editor, type JSONContent } from "@tiptap/core";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { BareEditorProvider } from "@/components/editor/LocalDocument";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { Stash } from "./LeftSectionsHost";
+import { MAX_STASH, MAX_STASH_TEXT, storageKey } from "./left-model";
+import { leftHr as t } from "./messages.hr";
+import { readStashRange } from "./stash-selection";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const workId = "safe-selection";
+const key = storageKey("stash", workId);
+const text = (value: string): JSONContent => ({ type: "text", text: value });
+const para = (...content: JSONContent[]): JSONContent => ({ type: "paragraph", content });
+const old = { id: "kept", text: "Stari isječak", at: "2026-01-01" };
+let cleanup: (() => void) | undefined;
+
+async function mount(content: JSONContent[], from: number, to: number, items = [old]) {
+  localStorage.setItem(key, JSON.stringify(items));
+  const editor = new Editor({
+    element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+    content: { type: "doc", content: content.map((block, i) => ({ ...block, attrs: { nodeId: `00000000-0000-4000-8000-00000000000${i}` } })) },
+  });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  cleanup = () => { act(() => root.unmount()); editor.destroy(); };
+  editor.commands.setTextSelection({ from, to });
+  await act(async () => { root.render(<BareEditorProvider editor={editor}><Stash workId={workId} /></BareEditorProvider>); });
+  const click = async () => { await act(async () => { host.querySelector("button")!.click(); }); };
+  return { editor, host, click };
+}
+
+afterEach(() => {
+  cleanup?.();
+  vi.restoreAllMocks();
+  localStorage.removeItem(key);
+});
+
+it.each([
+  { name: "footnote", content: [para(text("abc"), { type: "footnote", attrs: { text: "Bilješka" } }, text("def"))], to: 7 },
+  { name: "two partial paragraphs", content: [para(text("abc")), para(text("def"))], to: 8 },
+  { name: "formatting", content: [para({ ...text("abc"), marks: [{ type: "bold" }] })], to: 4 },
+])("leaves $name and earlier snippets untouched", async ({ content, to }) => {
+  const { editor, host, click } = await mount(content, 2, to);
+  const before = editor.getJSON();
+  await click();
+  expect(editor.getJSON()).toEqual(before);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.complex);
+  expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
+});
+
+it("cuts only the selected plain characters and restores markup literally", async () => {
+  const { editor, host, click } = await mount([para(text("a<b> c"), { type: "footnote", attrs: { text: "Bilješka" } })], 2, 6);
+  await click();
+  expect(editor.state.doc.textContent).toBe("ac");
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([expect.objectContaining({ text: "<b> " }), old]);
+  await act(async () => { host.querySelector<HTMLButtonElement>("li button")!.click(); });
+  expect(editor.state.doc.textContent).toBe("a<b> c");
+  expect(editor.state.doc.child(0).lastChild?.attrs.text).toBe("Bilješka");
+  expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
+});
+
+it("does not delete or show a new snippet if the browser refuses the write", async () => {
+  const { editor, host, click } = await mount([para(text("abc"))], 1, 4);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
+  await click();
+  expect(editor.state.doc.textContent).toBe("abc");
+  expect(host.querySelectorAll("li")).toHaveLength(1);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.notSaved);
+  expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
+});
+
+it("does not evict an older snippet to cut a new one", async () => {
+  const items = Array.from({ length: MAX_STASH }, (_, i) => ({ ...old, id: String(i) }));
+  const { editor, host, click } = await mount([para(text("abc"))], 1, 4, items);
+  await click();
+  expect(editor.state.doc.textContent).toBe("abc");
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.full);
+  expect(localStorage.getItem(key)).toBe(JSON.stringify(items));
+});
+
+it("refuses a cut that would be truncated on reload", async () => {
+  const value = "a".repeat(MAX_STASH_TEXT + 1);
+  const { editor, host, click } = await mount([para(text(value))], 1, value.length + 1);
+  await click();
+  expect(editor.state.doc.textContent).toBe(value);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.tooLong);
+  expect(readStashRange(editor.state.doc, 1, MAX_STASH_TEXT + 1).kind).toBe("ready");
+});
+
+it("accepts a plain paste but does not drop a linked source", async () => {
+  const pasted = (sourceId: string | null) => ({ ...text("abc"), marks: [{ type: "paste", attrs: { pasteId: "paste", sourceId } }] });
+  const { editor } = await mount([para(pasted(null), pasted("linked"))], 1, 4);
+  expect(readStashRange(editor.state.doc, 1, 4)).toEqual({ kind: "ready", text: "abc" });
+  expect(readStashRange(editor.state.doc, 1, 5)).toEqual({ kind: "complex" });
+});

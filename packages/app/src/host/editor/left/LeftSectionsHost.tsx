@@ -34,8 +34,9 @@ import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
   addDeadline, daysUntil, EMPTY_THREAD, goalStatus, MAX_HYPOTHESES, pagesOf, parseDeadlines, parseStash, parseThread, preview,
-  progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
+  MAX_STASH, progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
+import { readStashSelection } from "./stash-selection";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
@@ -251,22 +252,22 @@ function useStashCount(workId: string): number {
 function Stash({ workId }: Props) {
   const editor = useLocalEditor();
   const editable = useEditorRead(editor, (e) => e.isEditable, false);
-  const [items, setItems] = useDeviceValue("stash", workId, parseStash, []);
+  const [items, setItems] = useDeviceValue("stash", workId, parseStash, [], "discard");
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editable);
   const stashSelection = () => {
     if (!editor || !live || !editor.isEditable) return;
     // IDE-B11: selection is not displayed. Read the range that deleteSelection will use, even while typing.
-    const { doc, selection } = editor.state;
-    const selected = selection.empty ? "" : doc.textBetween(selection.from, selection.to, "\n");
-    if (selected.trim() === "") return setMessage(t.stash.selectFirst);
-    setItems(stashAdd(items, selected, newId(), new Date().toISOString()));
+    const selected = readStashSelection(editor);
+    if (selected.kind !== "ready") return setMessage(selected.kind === "empty" ? t.stash.selectFirst : t.stash[selected.kind]);
+    if (items.length >= MAX_STASH) return setMessage(t.stash.full);
+    if (!setItems(stashAdd(items, selected.text, newId(), new Date().toISOString()))) return setMessage(t.stash.notSaved);
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };
   const restore = (text: string, id: string) => {
     if (!editor || !live || !editor.isEditable) return;
-    restoreStashed(editor, text);
+    if (!restoreStashed(editor, text)) return setMessage(t.stash.restoreFailed);
     setItems(stashRemove(items, id));
     setMessage(t.stash.restored);
   };

@@ -101,17 +101,17 @@ export function useDeviceChange(key: string, onChange: () => void): void {
   }, [key]);
 }
 
-/** A value kept on this device only, per work. A failed write keeps the value for this visit. Every reader of
+/** A value kept on this device only, per work. A failed write normally keeps the value for this visit. A stash cut requires a saved copy. Every reader of
  * the same value on the page follows a successful write (ED-37: the dot in the chapter row follows the sheet). */
-export function useDeviceValue<T>(kind: string, workId: string, parse: (raw: unknown) => T, fallback: T): [T, (next: T) => boolean] {
+export function useDeviceValue<T>(kind: string, workId: string, parse: (raw: unknown) => T, fallback: T, onFailure: "keep" | "discard" = "keep"): [T, (next: T) => boolean] {
   const key = storageKey(kind, workId);
   const [value, setValue] = useState<T>(() => readJson(storage(), key, parse, fallback));
   useDeviceChange(key, () => setValue(readJson(storage(), key, parse, fallback)));
   const set = useCallback((next: T) => {
-    setValue(next);
     const written = writeJson(storage(), key, next);
+    if (written || onFailure === "keep") setValue(next);
     if (written) announceDeviceChange(key);
     return written;
-  }, [key]);
+  }, [key, onFailure]);
   return [value, set];
 }
