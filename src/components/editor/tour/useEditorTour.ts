@@ -21,10 +21,13 @@ export function tourKey(scope: string) {
 
 export function tourSeen(key: string, storage: Store): boolean {
   try {
-    return storage().getItem(key) === "1" || seenHere.has(key);
-  } catch {
-    return seenHere.has(key);
-  }
+    if (storage().getItem(key) === "1") {
+      // A skip saved in another tab also supersedes this page's failed write.
+      seenHere.delete(key);
+      return true;
+    }
+  } catch { /* use the page fallback */ }
+  return seenHere.has(key);
 }
 
 /** Written only by finishing or skipping: a tour closed with Esc comes back next time. */

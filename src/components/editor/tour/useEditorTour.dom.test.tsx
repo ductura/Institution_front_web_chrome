@@ -228,6 +228,30 @@ describe("useEditorTour by itself", () => {
     } finally { blocked.mockRestore(); }
   });
 
+  it("retires a failed skip once another tab saved it so forgetting the device works", async () => {
+    const owner = "9".repeat(64);
+    await mount(owner);
+    act(() => guide.start());
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    try {
+      act(() => guide.close("skip"));
+    } finally { blocked.mockRestore(); }
+    act(() => root!.unmount());
+    expect(localStorage.getItem(tourKey(owner))).toBeNull();
+
+    // Another tab succeeds. The next work in this tab sees that saved choice.
+    localStorage.setItem(tourKey(owner), "1");
+    await mount(owner);
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.open).toBe(false);
+    act(() => root!.unmount());
+
+    forgetPersonOnDevice(localStorage, sessionStorage);
+    await mount(owner);
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.steps).toEqual(TOUR_STEPS);
+  });
+
   it.each(["forget", "retry"])("keeps tried tools in this tab across work switches when the device is full (%s)", async (next) => {
     const owner = "5".repeat(64);
     const key = tourKey(owner) + ":used:Izvori";
