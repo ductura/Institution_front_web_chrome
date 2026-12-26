@@ -119,8 +119,12 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
   try {
     await student.setViewportSize(mobile ? { width: 390, height: 844 } : viewport);
     await connect(student, "student");
+    // The first tour can arrive after the editor is already visible on a cold load.
+    const guide = student.locator('[role="dialog"][aria-labelledby="tour-title"]');
+    await student.addLocatorHandler(guide, async () => {
+      await guide.getByRole("button", { name: "Preskoči vodič", exact: true }).click();
+    }, { times: 1 });
     await student.goto(`/aplikacija/student/radni-prostor/${T1}`);
-    await skipGuide(student);
     await expect(student.locator(".ProseMirror").first()).toContainText(quote);
     if (mobile) await student.locator('[data-student-dock=""] [data-dock="mentor"]').click();
     const commentsTab = student.getByRole("tab", { name: editorPanelLayoutsHr.groups.comments, exact: true });
@@ -133,9 +137,25 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     await connect(teacher, "teacher");
     await teacher.goto(`/aplikacija/nastavnik/rad/${DOKUMENT_T1}`);
     if (!both) await expect(teacher.getByText(teacherText.empty)).toBeVisible();
-    const passage = teacher.getByText(quote, { exact: true });
-    await passage.selectText();
-    await passage.dispatchEvent(both ? "touchend" : "mouseup");
+    const passage = teacher.locator(`[data-readonly-sheet] [data-node-id="${paragraph.id}"]`);
+    await expect(passage).toBeVisible();
+    await expect(passage).toHaveText(quote);
+    await passage.scrollIntoViewIfNeeded();
+    // ReadOnlySheetText reads the live DOM range on release. Keep both ends
+    // inside this paragraph and release before another render can replace it.
+    const selected = await passage.evaluate((element, touch) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const text = selection.toString();
+      element.dispatchEvent(touch
+        ? new TouchEvent("touchend", { bubbles: true })
+        : new MouseEvent("mouseup", { bubbles: true }));
+      return text;
+    }, both);
+    expect(selected).toBe(quote);
     if (both) {
       const dock = teacher.locator('[data-student-dock=""]');
       await expect(dock.getByRole("button", { name: "Komentar", exact: true })).toBeVisible();
@@ -143,6 +163,7 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
       await expect(teacher.getByRole("tab", { name: "Komentari", exact: true })).toHaveAttribute("aria-selected", "true");
     }
     const form = teacher.getByRole("form", { name: teacherText.newTitle });
+    await expect(form.locator("blockquote")).toHaveText(quote);
     await expect(form).toContainText(teacherText.revision.replace("{n}", String(REVIZIJA_T1)));
     await form.getByRole("textbox", { name: teacherText.newLabel, exact: true }).fill(question);
     await form.getByRole("button", { name: teacherText.newSubmit }).click();

@@ -15,7 +15,7 @@ for (const role of ["student", "teacher"] as const) {
     await page.keyboard.press("Enter");
     const answers = view.locator("dl > div");
     await expect(answers.locator("dt")).toHaveText(["Što", "Kada", "Gdje", "Zašto", "Kako"]);
-    await expect(answers.nth(1).locator("dd")).toHaveText("Promjena 1, sesija 1.");
+    await expect(answers.nth(1).locator("dd > p")).toHaveText(["Promjena 1, sesija 1.", "Prvi korak pripada događaju broj 1 u odsječku 1."]);
     await expect(answers.nth(4).locator("dd")).toHaveText(/^\p{Lu}.*[^.]\.$/u);
     await expect(answers.nth(2).locator("dd")).toContainText("u posljednjem provjerenom stanju rada");
     await expect(answers.nth(3).locator("dd")).toHaveText("Iz same promjene ne vidi se razlog.");
@@ -72,6 +72,6 @@ test("a source lists the paragraphs that cite it and opens their last change", a
   await paragraphs.nth(1).focus();
   await page.keyboard.press("Enter");
   // Of the record's 8 steps one only names the new paragraph and is shown with the change before it (`shown-record.ts`).
-  await expect(view.locator("dl > div").nth(1).locator("dd")).toHaveText("Promjena 7, sesija 3.");
+  await expect(view.locator("dl > div").nth(1).locator("dd > p")).toHaveText(["Promjena 7, sesija 3.", "Prvi korak pripada događaju broj 6 u odsječku 3."]);
   await expect(view.locator("dl > div").nth(5).locator("dd")).toContainText("Ogledić");
 });

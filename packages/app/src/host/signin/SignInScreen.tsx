@@ -120,10 +120,11 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
   );
 
   // IDN-4: under a refusal and a missing role, the likeliest own fix is another account.
-  const wrongAccount = (
+  // A refused person has no session here, so that view names no "Odjava" button.
+  const wrongAccount = (advice: string) => (
     <>
       <p className={s.text}><b>{extra.wrongAccountTitle}</b></p>
-      <p className={s.text}>{extra.wrongAccountSelf}</p>
+      <p className={s.text}>{advice}</p>
     </>
   );
 
@@ -167,7 +168,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
           <h2 id="prijava-kartica" className={s.stateTitle}>{extra.refusedTitle}</h2>
           <p className={s.text}>{extra.refusedBody}</p>
           <p className={s.text}>{extra.refusedContact}</p>
-          {wrongAccount}
+          {wrongAccount(extra.wrongAccountRefused)}
           <div className={s.actions}>{home}</div>
         </div>
       </>
@@ -199,7 +200,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
             <EnrolForm signInHref={signInHref()} navigate={leaveFor} onEnrolled={onEnrolled} />
           </div>
           <p className={s.text}>{extra.unconfirmedStaff}</p>
-          {wrongAccount}
+          {wrongAccount(extra.wrongAccountSelf)}
           <div className={s.actions}>
             <SignOutDialogButton className={s.plain} />
           </div>
@@ -214,7 +215,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
           <h2 id="prijava-kartica" className={s.stateTitle}>{app.host.signInNoRoleTitle}</h2>
           <p className={s.text}>{app.host.signInNoRoleBody} {extra.noRoleWho}</p>
           <p className={s.text}>{extra.noRoleContact}</p>
-          {wrongAccount}
+          {wrongAccount(extra.wrongAccountSelf)}
           <div className={s.actions}>
             <SignOutDialogButton className={s.plain} />
           </div>

@@ -60,7 +60,7 @@
 .sample:has(.reviewTitle) .instructions { max-height: none; }
 .sample > .due strong { color: var(--accent); margin-top: 4px; }
 .sample p:last-of-type { margin-top: -8px; }
-.sample .course { text-transform: uppercase; font: 600 .72rem/1.45 var(--ff-ui); letter-spacing: .1em; }
+.sample .course { font: 600 .8125rem/1.45 var(--ff-ui); }
 
 .editor :is(section, fieldset, label, legend, div, input, textarea, select),
 .review :is(section, div, dl, dt, dd) {
@@ -197,3 +197,5 @@
   .zone { grid-area: auto; grid-row: 2; }
   .editor section:has(> .zone) { grid-template-columns: minmax(0,1fr); }
 }
+/* One gold button on the screen: leaving the form is text, not an outlined button. */
+.finish a:global(.btn.secondary) { border-color: transparent; background: none; box-shadow: none; }

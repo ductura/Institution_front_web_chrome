@@ -17,7 +17,7 @@ import { paragraphLinks, type LinkSnapshot } from "./paragraph-links";
 import { linkMessages as m } from "./paragraph-links.messages.hr";
 import { ReplayDialog } from "./ReplayDialog";
 
-export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null };
+export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null; level?: string | null };
 
 type Links = LinkSnapshot & { onOpen: (id: string) => void };
 
@@ -85,10 +85,12 @@ export function ParagraphDialog({ ordinal, links, trail, without, changes, isSco
             const gone = c.inserted.trim() === "";
             return (
               <li key={c.index}>
-                <button type="button" className="red" onClick={() => onJump(c.index)}>
+                <button type="button" className="red" onClick={() => onJump(c.index)}
+                  aria-describedby={c.level ? `rp-paragraph-level-${c.index}` : undefined}>
                   <span className={`ik ${kindClass(c.kind)}`}><KindIcon name={c.kind} /></span>
                   <b className={kindClass(c.kind)}>{c.annotation ?? kindTitle(c.kind)}</b>{" "}<i>{c.index}</i>{" "}
                   <small className={gone ? "izvod van" : "izvod"}>{brief(gone ? c.removed : c.inserted, 64)}</small>
+                  {c.level && <small id={`rp-paragraph-level-${c.index}`} aria-hidden="true">{c.level}</small>}
                 </button>
               </li>
             );

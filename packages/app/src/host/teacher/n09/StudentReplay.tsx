@@ -25,14 +25,16 @@ import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
 
-type StudentReplayProps = { Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null };
+type StudentReplayProps = { assignmentId?: string; Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null };
 
 // Scope the summary and submission reads to the session that opened the work.
-export default function StudentReplay(props: StudentReplayProps) {
+export default function StudentReplay(props: StudentReplayProps | { beforeStart: string; documentId?: never }) {
+  // An assignment without a work must not start a record or submission read.
+  if ("beforeStart" in props) return <EmptyReplay beforeStart={props.beforeStart} />;
   return <StudentReading key={JSON.stringify([props.documentId, props.session?.tag])} {...props} />;
 }
 
-function StudentReading({ Openings, documentId, title = null, session, target = null, submitted, readSubmissions, exit }: StudentReplayProps) {
+function StudentReading({ assignmentId, Openings, documentId, title = null, session, target = null, submitted, readSubmissions, exit }: StudentReplayProps) {
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
   const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
@@ -47,7 +49,7 @@ function StudentReading({ Openings, documentId, title = null, session, target = 
       ? <EmptyReplay {...(format && { format })} />
       : <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={true} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
+            <N09Player currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
           </SessionContext>;
   } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
     body = <PageState kind="error" text={`${noReplayWords(outcome, t.unavailable)} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;

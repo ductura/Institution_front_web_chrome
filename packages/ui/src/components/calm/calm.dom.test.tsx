@@ -51,6 +51,13 @@ describe("CalmFilters", () => {
   });
 });
 
+describe("CalmFilters without a count", () => {
+  it("shows the word alone while the count is not known, with no zero and no dash", () => {
+    const el = mount(<CalmFilters label="Prikaz" value="all" onChange={() => undefined} filters={[{ value: "all", label: "Sve" }, { value: "late", label: "Kasni", count: 0 }]} />);
+    expect([...el.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Sve", "Kasni, 0"]);
+  });
+});
+
 describe("RowAction", () => {
   it("is a link where it leads somewhere and a button where it does something, with a decorative arrow", () => {
     const onClick = vi.fn();
