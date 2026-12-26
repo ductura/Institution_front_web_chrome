@@ -54,8 +54,9 @@ export function PastedList({ editor, text, limit }: { editor: Editor; text: stri
     if (!add.every((source) => applied.has(String(source.id)))) return setMessage(t.listRejected);
     if (doc.content.eq(review.doc.content)) {
       const hits = review.rows.flatMap((row, i) => {
-        if (!("source" in row) || !selected.includes(i) || row.ambiguous) return [];
-        return row.positions.map((range) => ({ ...range, sourceId: String(row.source.id), title: String(row.source.title) }));
+        if (!("source" in row) || !selected.includes(i)) return [];
+        // Two entries of one author and year cannot be told apart by name; their numbers still can.
+        return [...(row.ambiguous ? [] : row.positions), ...row.numbered].map((range) => ({ ...range, sourceId: String(row.source.id), title: String(row.source.title) }));
       });
       if (hits.length) setCandidates({ doc, hits: hits.sort((a, b) => a.from - b.from) });
     }
@@ -75,7 +76,7 @@ export function PastedList({ editor, text, limit }: { editor: Editor; text: stri
       <p>{t.listNote}</p>
       <ol>{review.rows.map((row, i) => <li key={i}>
         {"source" in row ? <Checkbox label={row.line} checked={selected.includes(i)}
-          hint={t.listHint(row.source.type === "book", row.matches, row.ambiguous)}
+          hint={t.listHint(row.source.type === "book", row.matches, row.ambiguous && row.positions.length > 0)}
           onChange={(e) => setSelected(e.currentTarget.checked ? [...selected, i] : selected.filter((item) => item !== i))} />
           : <>{row.line}<small>{t.listProblem[row.problem]}</small></>}
       </li>)}</ol>
