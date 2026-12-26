@@ -49,7 +49,31 @@ export function subscribeSheetToc(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
+export type TocDepth = 1 | 2 | 3;
+
+const depthKey = (key: string) => `${key.replace(PREFIX, "ductura.editor.sheet-toc-depth:")}`;
+const depths = new Map<string, TocDepth>();
+
+/** How many heading levels the list on the sheet shows for `key`; all three until the person picks fewer. */
+export function readTocDepth(key: string | null, storage: () => TocStorage | null = browserStorage): TocDepth {
+  if (key === null) return 3;
+  const known = depths.get(key);
+  if (known !== undefined) return known;
+  let depth: TocDepth = 3;
+  try { const kept = storage()?.getItem(depthKey(key)); if (kept === "1" || kept === "2") depth = Number(kept) as TocDepth; } catch { /* all levels */ }
+  depths.set(key, depth);
+  return depth;
+}
+
+export function setTocDepth(key: string | null, depth: TocDepth, storage: () => TocStorage | null = browserStorage): void {
+  if (key === null) return;
+  depths.set(key, depth);
+  try { storage()?.setItem(depthKey(key), String(depth)); } catch { /* the choice still holds on this page */ }
+  for (const listener of listeners) listener();
+}
+
 /** Test seam: forgets what this page remembered. */
 export function resetSheetTocForTest(): void {
   shown.clear();
+  depths.clear();
 }
