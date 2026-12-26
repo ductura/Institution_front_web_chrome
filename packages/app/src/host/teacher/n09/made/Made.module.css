@@ -5,13 +5,16 @@
 .top ul { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* The columns of the chart above, with a table of real lines under them. */
-.grid { --divider: color-mix(in srgb, var(--rule-2) 45%, transparent); display: grid; min-width: 0; border-bottom: 1px solid var(--divider); }
-.row { display: grid; grid-template-columns: var(--lead, 0) repeat(var(--n), minmax(24px, 1fr)); border-top: 1px solid var(--divider); }
+.grid { display: grid; min-width: 0; border-bottom: 1px solid var(--rule-2); }
+.row { display: grid; grid-template-columns: var(--lead, 0) repeat(var(--n), minmax(24px, 1fr)); border-top: 1px solid var(--rule-2); }
 .head { min-width: 0; display: flex; align-items: center; }
 .head button { width: 100%; min-height: 33px; padding: 6px 12px 6px 0; border: 0; background: none; color: var(--ink-2); font: 400 14px/1.35 var(--ff-ui); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
 .head [data-chapter-number]::before { content: attr(data-chapter-number) ". "; }
 .head button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .row[data-open] .head button { color: var(--ink); font-weight: 600; }
+/* Keep the same column boundaries through chapters, submissions, comments and sources. */
+.cell, .events > div { border-inline-start: 1px solid var(--rule-2); }
+.cell:not(:has(+ .cell)), .events > div:last-child { border-inline-end: 1px solid var(--rule-2); }
 .cell { min-width: 0; min-height: 33px; }
 .cell[data-chosen], .chart [data-unit] > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .cell button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0 8%; border: 0; background: none; cursor: pointer; }
@@ -34,7 +37,7 @@
   .card { padding: 16px; }
   /* The name of a chapter stands over its cells, so the columns keep the whole width. */
   .row { grid-template-columns: repeat(var(--n), minmax(24px, 1fr)); }
-  .head { grid-column: 1 / -1; }
+  .head { grid-column: 1 / -1; border-bottom: 1px solid var(--rule-2); }
   .head button { min-height: 32px; padding: 4px 0; font-size: 13.5px; }
   .cell { min-height: 30px; }
   .session div { flex: 1 1 100%; margin: 0; }
@@ -82,7 +85,7 @@
   .card { gap: 22px; }
 }
 @media (max-width: 720px) {
-  .events > span { grid-column: 1 / -1; padding-block: 6px; }
+  .events > span { grid-column: 1 / -1; padding-block: 6px; border-bottom: 1px solid var(--rule-2); }
   .events > div:first-of-type { grid-column: 2; }
   .events button { width: 24px; height: 24px; }
 }

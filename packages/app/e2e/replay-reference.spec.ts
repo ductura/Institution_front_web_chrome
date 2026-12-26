@@ -130,6 +130,12 @@ test("dark replay aligns 11 sessions with the selected passage and its word posi
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
     await settle(page);
     await expect(page.locator("[data-record-limits]")).toBeVisible();
+    const rows = made.getByRole("row");
+    await expect(rows).toHaveCount(6);
+    for (const row of await rows.all()) {
+      await expect(row).toHaveCSS("border-top-color", "rgb(65, 65, 63)");
+      await expect(row.getByRole("gridcell").first()).toHaveCSS("border-inline-start-width", "1px");
+    }
     const paper = page.locator("[data-session-panel] article.sheet");
     await expect(paper).toHaveAttribute("data-pages", width === 1440 ? "a4" : "paper");
     if (width === 1440) {

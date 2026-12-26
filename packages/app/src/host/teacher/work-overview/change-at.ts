@@ -19,7 +19,7 @@ export function changeFinder(player: Pick<Extract<ReplayPlayer, { ok: true }>, "
     // The player gives the source as recorded; the two of the fourth format are not in its type.
     const put = inside.filter((c) => (kind === "paste" ? pasted(c.source) : (c.source as string) === (kind === "import" ? "import" : "ai-transfer")) && (texts.get(c.index)?.inserted ?? "") !== "");
     const same = put.filter((c) => [...texts.get(c.index)!.inserted].length === characters);
-    // Two equal pastes of one minute stand beside each other: the first shows both.
-    return same[0]?.index ?? (put.length === 1 ? put[0]!.index : null);
+    // Equal lengths cannot distinguish separate edits. Fall back to the session.
+    return same.length === 1 ? same[0]!.index : (put.length === 1 ? put[0]!.index : null);
   };
 }

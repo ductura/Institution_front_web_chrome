@@ -34,3 +34,8 @@ it("tells an import from the assistant's text, and typing is neither", () => {
 it("finds nothing for minutes the record does not have", () => {
   expect(find([[0, "paste", "riba"]])({ kind: "paste", from: at(2).from, to: at(3).to, characters: 4 })).toBeNull();
 });
+
+it("falls back to the session for distinct pastes of equal length in the same segment", () => {
+  const look = find([[0, "paste", "riba"], [0, "editor", " i "], [0, "paste", "more"]]);
+  expect(look({ kind: "paste", ...at(2), characters: 4 })).toBeNull();
+});
