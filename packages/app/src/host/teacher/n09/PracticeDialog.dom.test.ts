@@ -12,7 +12,7 @@ import { readReceiptReplay } from "@/components/replay/receipt-read";
 import { N09Player } from "./ReplayPage";
 import { PracticeDialog } from "./PracticeDialog";
 import StudentReplay from "./StudentReplay";
-import { n09Messages as m, panelMessages as pm } from "./messages.hr";
+import { n09Messages as m, panelMessages as pm, trackMessages as tm } from "./messages.hr";
 import { practiceMessages as t } from "./practice.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -73,7 +73,16 @@ it("pauses and edits only the displayed change, discards on Escape and on leavin
   field().dispatchEvent(new Event("input", { bubbles: true }));
   act(() => root.render(h(N09Player, { ...props, player, work: "Naslov" })));
   expect(field().value).toBe("Vježba");
-  act(() => { field().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  const escape = () => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>("#rp-practice button")].find(b => b.textContent === label);
+  escape();
+  expect(field().value).toBe("Vježba");
+  expect(document.activeElement).toBe(button(tm.dialogGoOn));
+  escape();
+  expect(button(tm.dialogGoOn)).toBeUndefined();
+  expect(document.activeElement).toBe(field());
+  escape();
+  act(() => button(tm.dialogDiscard)!.click());
   expect(field()).toBeNull();
   open();
   expect(field().value).toBe("Prvi");
@@ -89,13 +98,14 @@ it("keeps the text when a selection is let go beside the dialog, and closes on a
   act(() => root.render(h(N09Player, { ...props, player })));
   open();
   const dialog = host.querySelector<HTMLElement>("#rp-practice")!;
+  // jsdom gives the dialog an empty box at 0,0, so a point at 5,5 lies beside it.
+  const beside = { bubbles: true, clientX: 5, clientY: 5 };
   const press = (from: HTMLElement) => act(() => {
-    from.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-    dialog.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    from.dispatchEvent(new MouseEvent("pointerdown", beside));
+    dialog.dispatchEvent(new MouseEvent("click", beside));
   });
-  field().value = "Vježba";
   press(field());
-  expect(field().value).toBe("Vježba");
+  expect(field()).not.toBeNull();
   press(dialog);
   expect(field()).toBeNull();
 });

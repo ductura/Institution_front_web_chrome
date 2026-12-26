@@ -30,7 +30,26 @@ for (const [width, height] of [[360, 800], [390, 844], [1440, 900]] as const)
     await omits.press("Tab");
     await expect(dialog.getByRole("combobox", { name: "Primjeri za vježbu" })).toBeFocused();
     await field.fill("Moja vježba");
+    // A selection begun in the field and let go beside the dialog is no wish to close it.
+    await field.scrollIntoViewIfNeeded();
+    const box = (await field.boundingBox())!;
+    await page.mouse.move(box.x + 60, box.y + 24);
+    await page.mouse.down();
+    await page.mouse.move(2, 2, { steps: 4 });
+    await page.mouse.up();
+    await expect(field).toHaveValue("Moja vježba");
+    const goOn = dialog.getByRole("button", { name: "Nastavi pisati" });
+    await expect(goOn).toBeHidden();
+    // A click beside it, and Escape, ask first; Escape again goes back to the words.
+    await page.mouse.click(2, 2);
+    await expect(goOn).toBeFocused();
+    await axe(page, test.info(), "replay-practice-unsaved");
     await page.keyboard.press("Escape");
+    await expect(goOn).toBeHidden();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("Moja vježba");
+    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "Odbaci i zatvori", exact: true }).click();
     await expect(dialog).toBeHidden();
     await open.click();
     await expect(field).toHaveValue(text);
