@@ -1,7 +1,7 @@
 "use client";
 
 import { hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
@@ -98,19 +98,9 @@ function Steps({ row }: { row: TaskRow }) {
 }
 
 function Instructions({ row, details, now, alone, onRetry }: { row: TaskRow; /** There are no steps beside it. */ alone: boolean; details: ReturnType<typeof useDetails>; now: number; onRetry: () => void }) {
-  const [full, setFull] = useState(false);
-  // Instructions that do not fit in four lines are shortened, with a button that opens them in full.
-  const [long, setLong] = useState(false);
-  const body = useRef<HTMLParagraphElement>(null);
+  // STE-ZAD-1: the panel shows the first lines; the whole of the instructions opens in a window.
+  const [open, setOpen] = useState(false);
   const text = details.kind === "ready" ? details.instructions : null;
-  useLayoutEffect(() => {
-    const node = body.current;
-    if (node === null || full) return;
-    const measure = () => setLong(node.scrollHeight > node.clientHeight + 1);
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [text, full, alone]);
   const sent = row.kind === "predano";
   const facts: [string, string][] = [];
   if (sent && row.words !== undefined) facts.push([m.facts.range, `${wholeNumber(row.words)} ${hrCount(row.words, t.wordForms).replace(/^\S+\s/u, "")}`]);
@@ -133,8 +123,12 @@ function Instructions({ row, details, now, alone, onRetry }: { row: TaskRow; /**
         <><p className={styles.quiet} role="alert">{t.detailsUnavailable}</p><button type="button" className={styles.link} onClick={onRetry}>{t.retry}</button></>
       ) : text === null ? (sent ? null : <p className={styles.told}>{t.detailsNone}</p>) : (
         <>
-          <p className={styles.text} ref={body} data-short={full ? undefined : ""}>{text}</p>
-          {long ? <button type="button" className={styles.link} aria-expanded={full} onClick={() => setFull(!full)}>{full ? m.lessInstructions : m.allInstructions}</button> : null}
+          <p className={styles.text} data-short="">{text}</p>
+          <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => setOpen(true)}>{t.desk.openInstructions}{ICONS.arrow}</button>
+          <Dialog open={open} sheet title={t.desk.instructionsFor.replace("{title}", row.title)} onClose={() => setOpen(false)}>
+            {facts.length === 0 ? null : <dl className={styles.facts}>{facts.map(([name, value]) => <Fact key={name} name={name}>{value}</Fact>)}</dl>}
+            <p className={styles.text}>{text}</p>
+          </Dialog>
         </>
       )}
     </div>
