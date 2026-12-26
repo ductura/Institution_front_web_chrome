@@ -241,10 +241,10 @@ const namesPasteSource = (event: unknown): boolean =>
   isObject(event) && (Object.hasOwn(event, "pasteExternal") ||
     (isObject(event.pasteOrigin) && event.pasteOrigin.kind === "ductura-document"));
 
-// A persisted segment has no preview beside it. M8 inserts plain paragraphs in
+// A persisted segment has no preview beside it. M8 inserts paragraphs in
 // one event. Studio always includes a marked stamp. The server verifies the
 // receipt and the full replay against the original preview on the M8 route.
-function plainImport(segment: Record<string, unknown>): boolean {
+function ordinaryImport(segment: Record<string, unknown>): boolean {
   const events = segment.events;
   if (!Array.isArray(events) || events.length !== 1 || !isObject(events[0]) || events[0].source !== "import") return false;
   const format = isObject(segment.captureContext) && segment.captureContext.transactionFormat;
@@ -268,9 +268,26 @@ function plainImport(segment: Record<string, unknown>): boolean {
   return paragraphs.length > 0 && assignments.length === paragraphs.length &&
     assignments.every(step => step.stepType === "attr" && step.attr === "nodeId") &&
     paragraphs.every(block => {
-      if (!isObject(block) || !Array.isArray(block.content) || block.content.length !== 1) return false;
-      const run = block.content[0];
-      return isObject(run) && run.type === "text" && run.marks === undefined && typeof run.text === "string" && run.text.trim() !== "";
+      if (!isObject(block) || !Array.isArray(block.content)) return false;
+      let previous: string | undefined;
+      let hasText = false;
+      for (const run of block.content) {
+        if (!isObject(run) || run.type !== "text" || typeof run.text !== "string" || !run.text.length) return false;
+        let current = "";
+        if (run.marks !== undefined) {
+          if (!Array.isArray(run.marks) || !run.marks.length || run.marks.length > 2) return false;
+          for (const mark of run.marks) {
+            if (!isObject(mark) || Object.keys(mark).length !== 1) return false;
+            if (mark.type === "bold" && !current) current = "bold";
+            else if (mark.type === "italic" && (!current || current === "bold")) current += "italic";
+            else return false;
+          }
+        }
+        if (current === previous) return false;
+        previous = current;
+        hasText ||= run.text.trim() !== "";
+      }
+      return hasText;
     });
 }
 
@@ -279,7 +296,7 @@ export function commitRouteFor(segment: Uint8Array): CommitRoute {
   try {
     const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(segment));
     if (!isObject(parsed) || parsed.evidenceSchema !== EVIDENCE_SEGMENT_SCHEMA_V4) return "evidence.commit.post";
-    if (plainImport(parsed)) return "evidence.commit-import.post";
+    if (ordinaryImport(parsed)) return "evidence.commit-import.post";
     return Array.isArray(parsed.events) && parsed.events.some(namesPasteSource)
       ? "evidence.commit-paste.post"
       : "evidence.commit-four.post";

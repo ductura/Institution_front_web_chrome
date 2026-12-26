@@ -829,7 +829,7 @@ describe("PASTE-IZVOR: a segment that names the source of a paste goes to the pa
   });
 });
 
-describe("R-48: an isolated plain M8 import has its own commit route", () => {
+describe("R-48: an isolated M8 import has its own commit route", () => {
   const event = {
     sequence: 1, source: "import", importId: "555b9951-f7dd-4ef3-9b94-48a8bc9cc906",
     importManifestSha256: "a".repeat(64), beforeDocumentHash: "b".repeat(64), afterDocumentHash: "c".repeat(64),
@@ -860,6 +860,19 @@ describe("R-48: an isolated plain M8 import has its own commit route", () => {
       { ...paragraph, attrs: attrs5 },
     ] } };
     expect(commitRouteFor(bytes([{ ...event, steps: [append, { ...assign, pos: 4 }] }], 5))).toBe("evidence.commit-import.post");
+  });
+
+  it("routes persisted bold and italic runs without relying on the live preview", () => {
+    const run = (text: string, ...marks: string[]) => ({ type: "text", text, marks: marks.map(type => ({ type })) });
+    const route = (content: unknown[]) => commitRouteFor(bytes([{ ...event, steps: [
+      { ...insert, slice: { content: [{ ...paragraph, content }] } }, remove, assign,
+    ] }]));
+    expect(route([run("Ž", "bold"), run("a", "italic"), run("b", "bold", "italic"), { type: "text", text: "a." }]))
+      .toBe("evidence.commit-import.post");
+    for (const runs of [[run("Žaba.", "italic", "bold")], [run("Žaba.", "imported")], [run("Žaba.")],
+      [run("Ž", "bold"), run("aba.", "bold")], [run("", "italic")], [run(" ", "italic")]]) {
+      expect(route(runs)).toBe("evidence.commit-four.post");
+    }
   });
 
   it("keeps Studio stamps, mixed formatting, unbound claims and non-isolated imports off the M8 route", () => {
