@@ -38,7 +38,7 @@ import {
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
-import { announceDeviceChange, consumeStashItem, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
+import { announceDeviceChange, consumeStashItem, figurePosition, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
@@ -227,17 +227,19 @@ function Figures() {
 
 const FigureList = memo(function FigureList({ editor }: { editor: Editor | null }) {
   const figures = useWorkFigures(editor);
-  const go = (pos: number) => {
+  const go = (row: (typeof figures)[number]) => {
     if (!editor || editor.isDestroyed) return;
+    const pos = figurePosition(editor, figures, row);
+    if (pos === undefined) return;
     editor.chain().setTextSelection(Math.min(pos + 1, editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
   // The prototype lists tables and figures first and the footnotes under their own "Fusnote" heading, each with its own empty line.
   const visuals = figures.filter((f) => f.kind !== "footnote");
   const notes = figures.filter((f) => f.kind === "footnote");
   const row = (f: (typeof figures)[number], label: string) => (
-    <li key={`${f.kind}-${f.pos}`} className={styles.item}>
+    <li key={label} className={styles.item}>
       <span>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
-      <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
+      <Button tone="quiet" onClick={() => go(f)}>{t.figures.go}</Button>
     </li>
   );
   return (

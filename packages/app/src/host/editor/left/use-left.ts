@@ -34,12 +34,26 @@ export function useWorkSnapshot(): WorkSnapshot {
   return useEditorRead(useLocalEditor(), snapshotOf, EMPTY);
 }
 
-// IDE-B11: the list needs positions for jumps. Its badge needs only the count, never the chapter text or selection.
+// IDE-B11: the panel displays numbered entries. Typing before them changes
+// their positions but neither their order nor the displayed text.
+type FigureRow = Pick<Figure, "kind" | "text">;
+function sameRows(a: readonly FigureRow[], b: readonly FigureRow[]): boolean {
+  return a.length === b.length && a.every((row, i) => row.kind === b[i]!.kind && row.text === b[i]!.text);
+}
+
 const figuresOf = (editor: Editor) => snapshotOf(editor).figures;
 const figureCountOf = (editor: Editor) => figuresOf(editor).length;
 
-export function useWorkFigures(editor: Editor | null): readonly Figure[] {
-  return useEditorRead(editor, figuresOf, EMPTY.figures);
+export function useWorkFigures(editor: Editor | null): readonly FigureRow[] {
+  return useEditorRead(editor, figuresOf, EMPTY.figures, sameRows);
+}
+
+// A click may arrive before the delayed panel read. Resolve the numbered
+// entry in the live document, never a saved offset or the first equal label.
+export function figurePosition(editor: Editor, rows: readonly FigureRow[], row: FigureRow): number | undefined {
+  const current = figuresOf(editor);
+  if (!sameRows(rows, current)) return undefined;
+  return current[rows.indexOf(row)]?.pos;
 }
 
 export function useFigureCount(editor: Editor | null): number {
