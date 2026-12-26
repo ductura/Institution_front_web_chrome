@@ -61,6 +61,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.personal-settings.v1",
   // STE-NAS-1: the last place in each work and the counts when the student left (host/student/work/resume/store.ts).
   "ductura.resume.",
+  // STE-RAD-1, STE-KOL-2: own tags of works, star and colour of courses (packages/app/src/host/student/courses/study-marks.ts).
+  "ductura.study-marks.v1",
 ];
 
 /**

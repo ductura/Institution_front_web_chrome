@@ -4,11 +4,12 @@
 // the replay route), so the replayer is chosen by the step format of the record, as in the browser.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import { V3_SOURCE } from "@/client/replay-record/replay-record-v3.fixture";
+import { tiptapToCanonicalV4 } from "@/editor/interop-v4";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import type { ReplayRecord } from "@/client/replay-record/replay-player";
@@ -21,9 +22,10 @@ import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
 import { momentMessages } from "./moment.messages.hr";
 import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
-import { n09Messages as m } from "./messages.hr";
+import { n09Messages as m, panelMessages as pm } from "./messages.hr";
 import { barSpeed, closeSettings, openMore, openSettings, rowButton, switchOf } from "./settings.fixture";
 import { DISPLAY_KEY } from "./display";
+import { compareMessages as cm } from "./compare.messages.hr";
 import { railMessages as rail } from "./rail.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,7 +55,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}, start = V4_START_JCS) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}, start = V4_START_JCS, resumeDocuments: ReplayRecord["resumeDocuments"] = {}) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -71,7 +73,7 @@ function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<Re
       next: end < record.segments.length ? end : null,
       startDocument: from === 0 ? start : null,
       segments,
-      resumeDocuments: {},
+      resumeDocuments: from === 0 ? {} : resumeDocuments,
       ...Object.fromEntries(Object.entries(marks).map(([key, value]) => [key, Object.fromEntries(Object.entries(value ?? {}).filter(([hash]) => record.hashes.slice(from, end).includes(hash)))])),
       ...(from === 0 ? { sessions } : {}),
     };
@@ -215,6 +217,57 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const [documentId, current] = summaryRead.fetch.mock.calls[0] as [string, () => boolean];
     expect(documentId).toBe(DOC);
     expect(current()).toBe(true);
+  });
+
+  it.each([
+    ["teacher", true], ["student", true], ["teacher", false], ["student", false],
+  ] as const)("%s: compares the state before the next session (resumed: %s)", async (role, resumed) => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    if (!resumed) {
+      serveV4(SESSIONS, await buildRecordV4([[typeAtV4(1, "AB")], [typeAtV4(3, "C")]]));
+    } else {
+      // Omit the middle segment. The second session resumes from the document with B already in it.
+      const record = await buildRecordV4([[typeAtV4(1, "A")], [typeAtV4(2, "B")], [typeAtV4(3, "C")]]);
+      const resume = tiptapToCanonicalV4(record.ends[1]!.toJSON());
+      if (!resume.ok) throw new Error("Invalid checkpoint");
+      const checkpoint = canonicalizeJcs(resume.doc);
+      const last = canonicalizeJcs({ ...JSON.parse(record.segments[2]!), predecessorSegmentHash: record.hashes[0] });
+      const segmentHash = await sha256WebCrypto(last);
+      serveV4(SESSIONS, {
+        ...record, segments: [record.segments[0]!, last], hashes: [record.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash },
+      }, {}, V4_START_JCS, { [await sha256WebCrypto(checkpoint)]: checkpoint });
+    }
+    const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+    const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+    const pop = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    const press = (label: string) => act(() => pop.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    press(m.barCompareLabel);
+    const controls = pop.querySelector<HTMLElement>(`[aria-label="${cm.label}"]`)!;
+    const [first, second] = controls.querySelectorAll("select");
+    const pin = (value: string) => act(() => {
+      first!.value = value;
+      first!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const right = () => [...pop.querySelectorAll('[role="document"]')].at(-1)?.textContent;
+    pin("1");
+    expect(second!.value).toBe("2");
+    expect(controls.textContent?.includes(cm.gap)).toBe(resumed);
+    press(pm.beforeLabel);
+    expect(right()).toContain("AB");
+    expect(right()).not.toContain("ABC");
+    expect(second!.value).toBe(resumed ? "" : "1");
+    expect(controls.textContent?.includes(cm.explanation)).toBe(!resumed);
+    if (resumed) expect(second!.selectedOptions[0]!.textContent).toBe("Prije promjene 2");
+    else expect(controls.textContent).toContain(cm.same);
+    expect(controls.textContent?.includes(cm.gap)).toBe(resumed);
+    pin("2");
+    expect(controls.textContent).not.toContain(cm.gap);
+    expect(controls.textContent).toContain(cm.firstLater);
+    press(pm.afterLabel);
+    expect(right()).toContain("ABC");
+    expect(second!.value).toBe("2");
+    expect(controls.textContent).toContain(cm.same);
   });
 
   it("teacher: with no summary read the replay still plays and no paste is set apart as large", async () => {
