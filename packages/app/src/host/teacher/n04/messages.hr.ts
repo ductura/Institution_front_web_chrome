@@ -55,7 +55,7 @@ export const courseStudentsMessages = {
   recordGaps: "zapis ima praznine",
   recordContinuous: "zapis je cjelovit",
   writing: "U pisanju",
-  notSubmitted: "Nije predano",
+  notSubmitted: "Nije započelo",
   unconfirmed: "Obavijest o zadatku još nije potvrđena",
   unknownState: "Stanje rada nije poznato",
   awaitsRevision: (deadline: string): string => oneDot(`Čeka doradu, rok za doradu ${deadline}.`),

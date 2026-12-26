@@ -30,8 +30,8 @@
 .stack :is(h2,h3) { text-wrap: balance; }
 .stack section > p:not([role],.current) { color: var(--ink-2); line-height: 1.55; }
 .stack :is(button,input,select,textarea) { max-inline-size: 100%; }
-.stack button { white-space: normal; overflow-wrap: anywhere; }
-.stack .shortcuts, .filter, .actions {
+.stack button:not([aria-pressed]) { white-space: normal; overflow-wrap: anywhere; }
+.filter, .actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -47,15 +47,7 @@
 }
 .stack .students[hidden], .stack .destination[hidden] { display: none; }
 .stack .students, .stack .destination { border: 0; padding-block-start: 0; }
-.switch {
-  display: flex;
-  padding: 4px;
-  gap: 4px;
-  background: color-mix(in srgb,var(--ink) 5%,transparent);
-  border: 1px solid var(--rule-2);
-  border-radius: 12px;
-}
-.shortcuts :is(a,button), .actions button, .rows .open {
+.journalLink, .actions button, .rows .open {
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -71,15 +63,14 @@
   font: 550 var(--fs-ui)/1.35 var(--ff-ui);
   color: var(--ink-2);
 }
-.shortcuts a, .rows .open { border: 1px solid var(--rule-2); color: var(--ink); }
-.switch button[aria-pressed=true] { background: #e7e7e5; color: #181917; }
-:global(html[data-theme="light"]) .switch button[aria-pressed=true] { background: #242522; color: #fff; }
+.journalLink, .rows .open { color: var(--ink); padding-inline: 0; }
+.journalLink > span, .rows .open::after { color: var(--mentor-mark); }
+.rows .open::after { content: "→" / ""; }
 .actions button { color: var(--mentor-mark); padding-inline: 0; }
 .actions button::before { content: "+"; font-size: 1.15em; }
 .actions button[aria-expanded=true]::before { content: "−"; }
 .actions button:is(:hover,:focus-visible,[aria-expanded=true]) { color: var(--ink); }
-.shortcuts :is(a,button[aria-pressed=false]):is(:hover,:focus-visible), .rows .open:is(:hover,:focus-visible) {
-  background: color-mix(in srgb,var(--ink) 9%,transparent);
+.journalLink:is(:hover,:focus-visible), .rows .open:is(:hover,:focus-visible) {
   color: var(--mentor-mark);
 }
 .students > div > section, .students > section {
@@ -107,11 +98,9 @@
 .meta > span:first-child { flex-basis: 100%; }
 .meta > span[data-tone=near] { color: var(--mentor-mark); }
 @container mentor (max-width: 530px) {
-  .switch, .shortcuts > a { width: 100%; }
-  .switch button { flex: 1; padding-inline: 4px; min-width: 0; }
   .filter > :not(p) { flex-basis: 100%; }
   .rows .student { grid-template-columns: minmax(0,1fr); }
-  .rows .open { justify-self: start; padding: 4px 0; color: var(--mentor-mark); border: none; }
+  .rows .open { justify-self: start; }
 }
 .collection { border-block-start: 1px solid var(--rule-2); }
 .collection > summary {
@@ -174,7 +163,7 @@
   .stack :is(input,textarea,select) { font-size: max(16px,var(--fs-ui)); }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.shortcuts a,.shortcuts button,.actions button,.rows .open,.collection > summary) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.journalLink,.actions button,.rows .open,.collection > summary) {
     transition: background-color 260ms ease, color 260ms ease;
   }
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .collection > summary::after {

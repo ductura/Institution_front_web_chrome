@@ -13,7 +13,19 @@
 }
 .chooser > *, .layout > *, .reader > * { min-width: 0; }
 .chooser select { font-size: 16px; width: 100%; text-overflow: ellipsis; min-height: 44px; }
-.chooser button, .actions a, .reader .mark {
+.chooser button { min-height: 44px; }
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  color: var(--ink);
+  text-decoration: none;
+}
+.actions a::after { content: "→" / ""; color: #dec18a; }
+:global(html[data-theme="light"]) .actions a::after { color: #76551e; }
+.reader .mark {
   background: #dec18a;
   border: 1px solid #c8aa6e;
   color: #242422;
@@ -94,7 +106,6 @@
 .document blockquote p { margin: 0; }
 .document blockquote p + p { margin-block-start: 0.6em; }
 .actions { display: flex; justify-content: flex-end; }
-.actions a { padding-inline: 20px; }
 .layout {
   --highlight: #dec18a;
   border-top: 1px solid var(--rule-2);
@@ -160,7 +171,7 @@
     transition: background-color 240ms ease, color 240ms ease, filter 220ms ease;
   }
 }
-:is(.chooser button,.actions a,.reader .mark):hover { filter: brightness(1.08); }
+.reader .mark:hover { filter: brightness(1.08); }
 .privateNotes {border-block-start:1px solid var(--rule-2);min-width:0}
 .privateNotes summary {cursor:pointer;color:var(--highlight);padding:12px 0;min-height:44px}
 .privateNotes label,.privateNotes time {display:block;color:var(--ink-2);font-size:var(--fs-ui)}

@@ -66,7 +66,7 @@ function TaskChooser({ tasks, current }: { tasks: Tasks; current: string }) {
     }}>
       <Select label={t.task} value={chosen} options={[...tasks]} placeholder={listed ? undefined : fp.pickAssignment}
         onChange={(event) => setChosen(event.target.value)} />
-      <div className="acts"><Button type="submit">{t.open}</Button></div>
+      <div className="acts"><Button type="submit" tone="secondary">{t.open}</Button></div>
     </form>
   );
 }
@@ -192,7 +192,7 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
             else if (old.get(documentId) === drafts.get(documentId)) next.delete(documentId);
             return next;
           })} />}
-        {work && <div className={styles.actions}><a className="btn" href={hrefOf(work)}>{fp.openWork}</a></div>}
+        {work && <div className={styles.actions}><a href={hrefOf(work)}>{fp.openWork}</a></div>}
       </section>
     </div>
   );

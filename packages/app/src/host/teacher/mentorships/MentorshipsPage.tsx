@@ -9,7 +9,7 @@ import { readMentorshipRequests } from "../../../../../../src/client/mentorship-
 import type { DecisionNote, RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { messagesHr as t } from "../../../../../../locales/hr";
-import { Button, Card, PageFrame } from "@ductura/ui";
+import { Button, CalmFilters, Card, PageFrame } from "@ductura/ui";
 import { mentorPlanText, substitutionText } from "./messages.hr";
 import styles from "./MentorshipsPage.module.css";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -85,7 +85,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, HREF);
   const signedOut = () => goToSignIn(here);
-  const requestTab = useRef<HTMLButtonElement>(null);
+  const views = useRef<HTMLElement>(null);
   const [active, setActive] = useState<Action | null>(null);
   useEffect(() => {
     const readHash = () => setActive(actions.find(([id]) => location.hash === "#" + id)?.[0] ?? null);
@@ -128,20 +128,15 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
     const started = startedWorks(value.works);
     return (
       <>
-        <nav className={styles.shortcuts} aria-label="Mentorstvo">
-          <div className={styles.switch}>
-            <button type="button" aria-controls="studenti" aria-pressed={active !== "zahtjevi"}
-              onClick={() => setActive(null)}>Moji studenti</button>
-            <button ref={requestTab} type="button" aria-controls="zahtjevi" aria-pressed={active === "zahtjevi"}
-              onClick={() => setActive("zahtjevi")}>
-              Zahtjevi
-              {value.asked.kind === "ready" && value.asked.requests.length > 0 &&
-                <span>{value.asked.requests.length}</span>}
-            </button>
-          </div>
-          <a href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">
-            {mentorJournalText.linkFromMentorships} <span aria-hidden="true">→</span>
-          </a>
+        <nav className={styles.shortcuts} aria-label="Mentorstvo" ref={views}>
+          <CalmFilters label="Prikaz mentorstva" value={active === "zahtjevi" ? "zahtjevi" : "studenti"}
+            onChange={(value) => setActive(value === "zahtjevi" ? "zahtjevi" : null)}
+            filters={[{ value: "studenti", label: "Moji studenti" }, { value: "zahtjevi", label: "Zahtjevi",
+              // Zero and an unread list show no number.
+              count: value.asked.kind === "ready" && value.asked.requests.length > 0 ? value.asked.requests.length : undefined }]}
+            end={<a className={styles.journalLink} href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">
+              {mentorJournalText.linkFromMentorships} <span aria-hidden="true">→</span>
+            </a>} />
         </nav>
         <div className={styles.destination} id="zahtjevi" hidden={active !== "zahtjevi" && value.asked.kind === "ready"}>
           <RequestsCard read={value.asked} here={here} call={requests()} note={decision} onNote={setDecision}
@@ -167,7 +162,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
               {value.asked.kind === "ready" && value.asked.requests.length > 0 && (
                 <button type="button" className="btn" aria-controls="zahtjevi" onClick={() => {
                   setActive("zahtjevi");
-                  requestTab.current?.focus();
+                  views.current?.querySelectorAll("button")[1]?.focus();
                 }}>Pregledaj zahtjeve</button>
               )}
             </section>
