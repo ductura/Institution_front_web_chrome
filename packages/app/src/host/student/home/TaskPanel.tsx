@@ -92,7 +92,7 @@ function Steps({ row }: { row: TaskRow }) {
           <span>{ICONS.tick}</span>{step.text}
         </button>
       ))}
-      <button type="button" className={styles.link} onClick={() => setEditing(true)}>{plan.steps.length === 0 ? m.addSteps : m.editSteps}</button>
+      <button type="button" className={styles.go} onClick={() => setEditing(true)}>{plan.steps.length === 0 ? m.addSteps : m.editSteps}{ICONS.arrow}</button>
     </div>
   );
 }
@@ -135,8 +135,18 @@ function Instructions({ row, details, now, alone, onRetry }: { row: TaskRow; /**
   );
 }
 
+/** On a phone the open task stands between the rows of the list, so only the summary and the action show at once. */
+function useRest(compact: boolean) {
+  const [open, setOpen] = useState(false);
+  const toggle = compact ? (
+    <button type="button" className={styles.go} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t.desk.lessAbout : t.desk.moreAbout}{ICONS.arrow}</button>
+  ) : null;
+  return { shown: !compact || open, toggle };
+}
+
 /** The chosen task: its sheet, one main action, the student's steps and the teacher's instructions. */
-export function TaskPanel({ row, slot, now, base, reader, reason }: { row: TaskRow; slot: number | undefined; now: number; base: Base; reader: PaperReader; reason?: string | undefined }) {
+export function TaskPanel({ row, slot, now, base, reader, reason, compact = false }: { row: TaskRow; slot: number | undefined; now: number; base: Base; reader: PaperReader; reason?: string | undefined; compact?: boolean }) {
+  const rest = useRest(compact);
   const [attempt, setAttempt] = useState(0);
   const details = useDetails(row.id, true, attempt);
   const href = appHref(base, rowRoute(row));
@@ -153,7 +163,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason }: { row: TaskR
         <When row={row} now={now} />
         {row.kind === "obavijest" ? null : <div className={styles.pin}><PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} /></div>}
       </div>
-      <TaskSheet key={row.id} row={row} reader={reader} href={href} />
+      {rest.shown && !compact ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
       <div className={styles.act}>
         <div><Words row={row} now={now} min={ready?.min ?? null} max={ready?.max ?? null} /></div>
         <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(action, row.title)}>{action}{ICONS.arrow}</a>
@@ -163,14 +173,16 @@ export function TaskPanel({ row, slot, now, base, reader, reason }: { row: TaskR
           <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(t.previousReceipt, row.title)}>{t.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>
         </div>
       ) : null}
-      <div className={styles.more}>
+      {rest.toggle}
+      {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
+      {rest.shown ? <div className={styles.more}>
         {planned ? <Steps row={row} /> : null}
         <Instructions row={row} alone={!planned} details={details} now={now} onRetry={() => setAttempt((n) => n + 1)} />
         {/* NF-S-PRODULJ-WEB, ARH-E1: longer deadline before it passes, a late submission after it; by the deadline alone. */}
         {row.kind === "predano" || row.revision ? null : (
           <div className={styles.wide}><RequestPanel assignmentId={row.id} kind={Date.parse(row.dueAt) < now ? "late_exception" : "extension"} dueAt={row.dueAt} /></div>
         )}
-      </div>
+      </div> : null}
     </div>
   );
 }
@@ -178,7 +190,8 @@ export function TaskPanel({ row, slot, now, base, reader, reason }: { row: TaskR
 export const draftTitle = (draft: Pick<Skica, "title">) => (draft.title.trim() === "" ? skicaText.untitled : draft.title);
 
 /** A skica: it stays on this device, so it is opened and deleted here and nowhere else. */
-export function DraftPanel({ draft, base, onRemove }: { draft: Skica; base: Base; onRemove: (id: string) => Promise<boolean> }) {
+export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: Skica; base: Base; onRemove: (id: string) => Promise<boolean>; compact?: boolean }) {
+  const rest = useRest(compact);
   const stamp = useRegion("hr");
   const [asked, setAsked] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -191,15 +204,17 @@ export function DraftPanel({ draft, base, onRemove }: { draft: Skica; base: Base
         <div><h2>{title}</h2><p className={styles.course}>{m.draftCourse}</p></div>
         <p className={styles.when}><b>{m.noDue}</b>{m.draftNoDue}</p>
       </div>
-      <DraftSheet draft={draft} href={href} />
+      {compact ? null : <DraftSheet draft={draft} href={href} />}
       <div className={styles.act}>
         <div><p><b>{wholeNumber(draft.words)}</b> {hrCount(draft.words, t.wordForms).replace(/^\S+\s/u, "")}</p><small>{m.deviceOnly}</small></div>
         <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(action, title)}>{action}{ICONS.arrow}</a>
       </div>
-      <div className={styles.under}>
+      {rest.toggle}
+      {compact && rest.shown ? <DraftSheet draft={draft} href={href} /> : null}
+      {rest.shown ? <div className={styles.under}>
         <span className={styles.told}>{skicaText.edited(stamp.dateTime(draft.updatedAt))}</span>
         <button type="button" className={styles.link} aria-label={skicaText.removeName(title)} onClick={() => setAsked(true)}>{skicaText.remove}</button>
-      </div>
+      </div> : null}
       <Dialog open={asked} title={skicaText.confirmTitle} onClose={() => setAsked(false)} initialFocus={cancel} actions={(
         <>
           <Button ref={cancel} tone="secondary" onClick={() => setAsked(false)}>{skicaText.cancel}</Button>

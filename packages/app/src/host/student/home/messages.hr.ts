@@ -109,7 +109,7 @@ export const homeText = {
     every: "Sve",
     noneThisWeek: "Ovaj tjedan nema roka koji čeka.",
     showEvery: "Prikaži sve",
-    openInstructions: "Otvori upute",
+    openInstructions: "Otvori upute", moreAbout: "Više o zadatku", lessAbout: "Manje o zadatku",
     instructionsFor: "Upute: {title}",
     // STE-ZAD-2: "Novo", the hidden submitted works and the own order.
     fresh: "Novo",

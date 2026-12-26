@@ -180,3 +180,18 @@ a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn
 .arrange svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .arrange .grip{cursor:grab;touch-action:none}
 @media(max-width:640.98px){.go,.seg button{min-height:44px}}
+
+/* Izgled A (26. 12. 2026.): the date over the title, rows on thin lines, no grey fills or frames. */
+.root[data-plain] .mz h1{font-size:36px}
+.root[data-plain] .mz>header div{display:flex;flex-direction:column-reverse}
+.root[data-plain] .mz>header div p{margin:0 0 6px}
+.root[data-plain] .btn:not(.main){border-color:transparent;background:none}
+.root[data-plain] .btn:not(.main):hover{text-decoration:underline;text-underline-offset:.25em}
+.root[data-plain] .find{padding:0 2px;border-width:0 0 1px;border-radius:0;background:none}
+.root[data-plain] .tabs button[aria-pressed=true]{border-color:var(--accent)}
+.root[data-plain] .row{min-height:var(--row-h,56px);border-bottom:1px solid var(--line);border-radius:0;background:none}
+.root[data-plain] .row:hover strong{text-decoration:underline;text-underline-offset:.2em}
+.root[data-plain] .row[aria-expanded=true]{box-shadow:inset 2px 0 0 var(--accent)}
+@media(max-width:640.98px){.root[data-plain] .mz h1{font-size:29px}}
+a.go{text-decoration:none;color:var(--ink)}
+a.go:hover{text-decoration:underline}

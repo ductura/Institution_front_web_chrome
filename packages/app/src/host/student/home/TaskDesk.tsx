@@ -189,8 +189,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
 
   const panel = chosen === undefined || now === null ? null : (
     <section className={styles.panel} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={narrow ? undefined : chosen.id}>
-      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} />
-        : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} />}
+      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
+        : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
     </section>
   );
   const groups = now === null ? [] : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
@@ -199,10 +199,10 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
   return (
-    <LookPage title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
+    <LookPage plain title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
       <>
         {hasList ? <Find value={query} onChange={setQuery} label={m.find} /> : null}
-        {canStart ? <a className={styles.btn} href={skicaHref(base, NEW_SKICA)}>{ICONS.plus}{m.newWork}</a> : null}
+        {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}{ICONS.arrow}</a> : null}
       </>
     )}>
       <Suspense fallback={null}><Guide /></Suspense>

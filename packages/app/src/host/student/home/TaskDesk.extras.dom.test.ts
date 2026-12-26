@@ -93,3 +93,17 @@ describe("Novo, gotovi and the own order (STE-ZAD-2)", () => {
     expect(arranged(host)[0]).toBe("Ogledni kasniji");
   });
 });
+
+describe("the open task on a phone", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it("shows the summary and the action between the rows, and the rest on a tap", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 899.98px)" }));
+    const { host } = await mountDesk(ROWS);
+    const open = () => list(host).querySelector<HTMLElement>("#mz-zadatak")!;
+    expect(open().querySelector("a[aria-label]")).not.toBeNull();
+    expect(open().textContent).not.toContain("Upute");
+    await press(button(host, "Više o zadatku"));
+    expect(button(host, "Manje o zadatku").getAttribute("aria-expanded")).toBe("true");
+    expect(open().textContent).toContain("Upute");
+  });
+});

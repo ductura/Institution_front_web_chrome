@@ -163,7 +163,7 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
     setMonthly(toMonth);
   };
   return (
-    <LookPage title={w.heading} sub={<span aria-live="polite">{monthly ? month.title : w.weekOf.replace("{title}", weekTitle(start))}</span>}
+    <LookPage plain title={w.heading} sub={<span aria-live="polite">{monthly ? month.title : w.weekOf.replace("{title}", weekTitle(start))}</span>}
       actions={monthly
         ? <Stepper label={w.monthNav} previous={[w.previousMonth, month.previous]} next={[w.nextMonth, month.next]} now={[w.thisMonth, () => month.go(todayDay, false)]} here={month.current} />
         : <Stepper label={w.nav} previous={[w.previous, () => setStart(addDays(start, -7))]} next={[w.next, () => setStart(addDays(start, 7))]} now={[w.thisWeek, () => setStart(thisWeek)]} here={start === thisWeek} />}>
@@ -248,5 +248,5 @@ export function WeekPage() {
   } else if (read.kind === "denied") return <StudentDenied base={base} />;
   else if (read.kind === "unavailable") body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
   else return <WeekDesk rows={counted} now={now} base={base} />;
-  return <LookPage title={w.heading}><div className={look.state}>{body}</div></LookPage>;
+  return <LookPage plain title={w.heading}><div className={look.state}>{body}</div></LookPage>;
 }
