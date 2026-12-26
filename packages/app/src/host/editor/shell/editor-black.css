@@ -1,0 +1,65 @@
+/*
+ * UREDIVAC-CRNO (Daniel, 26 Dec 2026): in the dark theme the whole editor stands on one near-black ground (--menu-ground):
+ * the rail, the panels, the fields and every window. Parts are told apart by a thin line, never by a grey fill. An action is
+ * text with a gold arrow; the main action is the gold button. Only colours, lines and the arrow; the order, the sizes to
+ * touch and every name stay as they were. The four fills --card, --well, --field and --hover are set in prototype-look.css.
+ */
+
+/* The windows' own colour names (Dialog `sheet`, ogl-dialog) take the same ground. */
+:root[data-editor-look]:not([data-theme="light"]) dialog[aria-modal="true"][aria-modal="true"][aria-modal="true"] {
+  --pk-field: var(--menu-ground);
+  --pk-soft: var(--menu-ground);
+  --exercise-card: var(--menu-ground);
+  --exercise-field: var(--menu-ground);
+  --exercise-raised: var(--menu-ground);
+}
+
+/* The rail: the next step is text under a line, the open chapter lies between two lines. */
+:root[data-editor-look]:not([data-theme="light"]) button[data-rail-lead] {
+  padding-inline: 10px; border-block-end: 1px solid var(--rule-2); border-radius: 0; background: none;
+}
+:root[data-editor-look]:not([data-theme="light"]) button[data-rail-lead]:hover { color: var(--accent); }
+:root[data-editor-look]:not([data-theme="light"]) .outline__item[data-coached] {
+  border-block: 1px solid var(--rule-2); border-radius: 0; background: none;
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-rail-crest] { background: none; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-rail-faculty] { border-radius: 0; }
+
+/* Actions: text and a gold arrow. A button with its own icon keeps that icon instead of the arrow; a row of four or more is a
+   choice (special characters, phrases) and the foot of a window holds "cancel" or "close", so neither has arrows. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(button, a)[class*="soft"]:not([aria-pressed="true"], [aria-selected="true"]),
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(dialog, aside) button:is([data-tone="secondary"], [data-tone="quiet"]):not([aria-pressed="true"], [aria-selected="true"]),
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-panel-scroll] .mentor-tab__ask.mentor-tab__ask {
+  border-color: transparent; background: none; box-shadow: none;
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(dialog, aside) button:is([data-tone="secondary"], [data-tone="quiet"], [class*="soft"]):not(:disabled, [aria-pressed="true"]):hover { color: var(--accent); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) .mentor-tab__ask > svg { color: var(--accent); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(
+  button[data-rail-lead],
+  button[data-start-wizard],
+  dialog:not([data-drawer-side]) :not(footer, [class*="actions"], [class*="foot"], :has(> button:nth-of-type(4))) > :is(button:is([data-tone="secondary"], [data-tone="quiet"], [class*="soft"]), a[class*="soft"]):not(:has(svg), :disabled, [aria-label], [aria-pressed], [aria-haspopup], [aria-expanded])
+)::after {
+  content: ""; flex: none; inline-size: 15px; block-size: 15px; margin-inline-start: 6px; background: var(--accent);
+  -webkit-mask: url("./tool-icons/rail-next.svg") center / 15px no-repeat; mask: url("./tool-icons/rail-next.svg") center / 15px no-repeat;
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) button[data-rail-lead]::after { align-self: center; margin-inline-start: auto; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) button[data-start-wizard] { padding-inline: 10px; }
+
+/* Counts and key caps: a thin line instead of a grey plate. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) .outline__item.outline__item > .outline__link small[data-fix],
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog :is([role="option"], button, [class*="head"], [class*="foot"]) kbd,
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-panel-scroll] :is(.mentor-tab__row b, .mentor-tab__filters small) {
+  background: none; box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+/* "Svi alati" and the segmented choices: the same ground, the chosen part in gold. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog aside[class*="side"], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-work-text], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog blockquote[class*="excerpt"], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [class*="fileButton"] { background: var(--menu-ground); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [role="option"]:hover:not([aria-selected="true"]) { background: var(--hover); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [class*="_seg"] { background: none; box-shadow: inset 0 0 0 1px var(--rule-2); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [class*="_seg"] > [aria-pressed="true"] { background: var(--hover); color: var(--accent); }
+
+/* An empty tick box or radio: the browser's grey square becomes the ground with the edge of a field. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog:not([data-drawer-side]) input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
+  appearance: none; min-inline-size: 13px; min-block-size: 13px; border: 1px solid var(--field-rule); border-radius: 3px; background: var(--menu-ground);
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog:not([data-drawer-side]) input[type="radio"]:not(:checked) { border-radius: 50%; }
