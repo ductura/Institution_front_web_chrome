@@ -50,3 +50,37 @@ for (const role of ["student", "teacher"] as const) {
     await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("2");
   });
 }
+
+test("the overview compares adjacent sessions and opens an exact search result", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await annotatedReplay());
+  await page.goto(path);
+  const overview = page.locator("[data-made]");
+  const compare = overview.getByRole("button", { name: "Usporedi dvije" });
+  await compare.click();
+  const player = page.locator("[data-rp-window]");
+  const controls = player.getByRole("group", { name: "Izbor usporedbe" });
+  await expect(controls.getByLabel("Prva verzija")).toHaveValue("1");
+  await expect(controls.getByLabel("Druga verzija")).toHaveValue("2");
+  await page.keyboard.press("Escape");
+  await expect(compare).toBeFocused();
+  const field = overview.getByRole("searchbox", { name: "Nađi riječ u zapisu" });
+  await field.fill("zavrsni");
+  await field.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Traži riječi u zapisu" })).toHaveValue("zavrsni");
+  await page.getByRole("option", { name: /Završni/ }).click();
+  await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("4");
+  await page.keyboard.press("Escape");
+  await expect(field).toBeFocused();
+  await page.locator('[data-moment="text"]').click();
+  await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("1");
+});
+
+test("the open timeline lets the pointer reach the legend picker above its edge", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await annotatedReplay());
+  await page.goto(path);
+  const timeline = page.getByRole("heading", { name: "Crta promjena s oznakama" });
+  await timeline.click();
+  await page.getByRole("group", { name: "Vrste oznaka" }).getByRole("button", { name: "Lijepljenje" }).click();
+  await page.locator('[data-picker="legend"]').getByRole("button").click({ timeout: 5000 });
+  await expect(page.getByRole("button", { name: "Otvori promjenu 5 u reprodukciji" })).toBeVisible();
+});

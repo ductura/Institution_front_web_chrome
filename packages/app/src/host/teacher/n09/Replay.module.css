@@ -1067,3 +1067,8 @@
 
 /* The line at the head of a page of the comparison, as the prototype's .kad. */
 .pop .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--work-hairline); color: var(--work-muted); font: 500 13px var(--rp-ui); }
+
+/* The rail's mark picker opens above the track, past the animated fold's top edge. */
+.folds .fold[aria-labelledby="rp-timeline"] > details[open]::details-content {
+  overflow: visible;
+}
