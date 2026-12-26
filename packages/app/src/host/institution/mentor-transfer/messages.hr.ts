@@ -1,7 +1,7 @@
 /** NF-A-MENTOR-PRIJENOS-WEB: the text of the transfer after a role revocation and of the substitution requests. */
 export const mentorTransferMessages = {
   transfer: {
-    title: "Prijenos obveza nakon opoziva uloge",
+    title: "Prijenos obveza",
     lead: "Osobi „{name}” ostale su obveze koje treba prenijeti. Odaberite nastavnika koji ih preuzima.",
     mentorships: "Otvorena mentorstva",
     committees: "Mjesta u povjerenstvima",
@@ -36,7 +36,7 @@ export const mentorTransferMessages = {
       signedOut: "Prijava je istekla. Prijavite se ponovno.",
       forbidden: "Prijenos može provesti samo administrator ustanove.",
       notFound: "Osoba ili odabrani nastavnik više nisu dostupni u ovoj ustanovi. Osvježite prikaz.",
-      invalid: "Poslužitelj nije prihvatio prijenos. Odaberite drugog nastavnika.",
+      invalid: "Prijenos nije prihvaćen. Odaberite drugog nastavnika.",
       unknown: "Nije potvrđeno je li prijenos proveden. Provjerite stanje prije ponovnog pokušaja.",
       stateUnknown: "Prijenos je proveden, ali preostale obveze trenutačno nije moguće pročitati.",
       remaining: "Za prijenos još ostaje: mentorstva {mentorships}, mjesta u povjerenstvima {committees}, kolegiji {courses}.",
@@ -76,7 +76,7 @@ export const mentorTransferMessages = {
       forbidden: "Odluku o zamjeni može donijeti samo administrator ustanove.",
       notFound: "Zahtjev više ne postoji. Popis je ponovno pročitan.",
       settled: "O zahtjevu je već odlučeno ili se o njemu više ne može odlučiti. Popis je ponovno pročitan.",
-      invalid: "Poslužitelj nije prihvatio odluku.",
+      invalid: "Odluka nije prihvaćena.",
       unknown: "Nije potvrđeno je li odluka provedena. Provjerite popis zahtjeva.",
     },
   },

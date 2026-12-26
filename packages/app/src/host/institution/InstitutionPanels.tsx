@@ -39,7 +39,7 @@ import { personActionMessages as pa } from "./users/messages.hr";
 import { PersonActionDialog, type PersonAction } from "./users/PersonActions";
 import { ActionRow, ToolRow } from "./ToolRow";
 import { TransferPanel } from "./mentor-transfer/TransferPanel";
-import { parsePendingTransfer } from "./mentor-transfer/transfer";
+import { openCount, parsePendingTransfer, type PendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
 import {
   changeTeacherRole, readAcademicYears, readAdminCourses, readTeacherRoles,
@@ -194,6 +194,7 @@ export function UsersPanel() {
   // IDN-7: the end of a role on a set day, and a person leaving.
   const [asked, setAsked] = useState<PersonAction | null>(null);
   const [personLine, setPersonLine] = useState("");
+  const [departed, setDeparted] = useState<{ personId: string; name: string; left: PendingTransfer } | null>(null);
 
   const send = useCallback(async () => {
     if (step.kind !== "asking" || inFlight.current) return;
@@ -243,7 +244,13 @@ export function UsersPanel() {
         candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
     </div>
   ) : null;
-  if (state.kind === "loading") return <div>{feedback}{personFeedback}{transferPanel}<PlainSection title={h.loading} busy /></div>;
+  const departedPanel = departed !== null ? (
+    <div className={styles.transfer}>
+      <TransferPanel key={departed.personId} fromId={departed.personId} fromName={departed.name} initial={departed.left}
+        candidates={lastConfirmed.current.filter(p => p.personId !== departed.personId)} />
+    </div>
+  ) : null;
+  if (state.kind === "loading") return <div>{feedback}{personFeedback}{transferPanel}{departedPanel}<PlainSection title={h.loading} busy /></div>;
   if (state.kind !== "ok") return (
     <div>
       {state.kind === "unavailable" && feedback}
@@ -265,6 +272,7 @@ export function UsersPanel() {
       {feedback}
       {personFeedback}
       {transferPanel}
+      {departedPanel}
       <Grouped scope="admin-roles" label="Po statusu"
         initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
         filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}
@@ -350,7 +358,12 @@ export function UsersPanel() {
       </Dialog>
       {asked ? (
         <PersonActionDialog key={`${asked.action}:${asked.personId}`} asked={asked} onClose={() => setAsked(null)}
-          onDone={(line) => { setAsked(null); setPersonLine(line); retry(); }} />
+          onDone={(line, left) => {
+            setAsked(null);
+            setPersonLine(line);
+            if (left && openCount(left) > 0) setDeparted({ personId: asked.personId, name: asked.name, left });
+            retry();
+          }} />
       ) : null}
     </div>
   );

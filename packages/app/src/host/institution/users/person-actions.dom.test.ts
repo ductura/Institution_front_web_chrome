@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { UsersPanel } from "../InstitutionPanels";
+import { mentorTransferMessages } from "../mentor-transfer/messages.hr";
 import { personActionMessages as t } from "./messages.hr";
 import { expiryInstant } from "./person-actions";
 
@@ -20,6 +21,13 @@ const LISTS = { pending: [], confirmed: [{ personId: EVA, name: { givenName: "Ev
 let root: Root | undefined;
 let host: HTMLElement;
 let writes: { path: string; body: unknown }[] = [];
+const NOTHING = { mentorships: [], committees: [], courses: [] };
+const HELD = {
+  mentorships: [{ mentorshipId: "66666666-6666-4666-8666-666666666666", workType: "master_thesis", startedAt: "2026-10-05T08:00:00.000Z" }],
+  committees: [],
+  courses: [{ courseId: "77777777-7777-4777-8777-777777777777", name: "Izmišljeni kolegij", academicYear: "2026/2027", holder: true }],
+};
+let preview: () => Response = () => Response.json(NOTHING);
 let answer: () => Response = () => Response.json({ changed: true });
 
 async function show() {
@@ -29,7 +37,7 @@ async function show() {
       writes.push({ path: new URL(String(input), "https://ductura.example.invalid").pathname, body: JSON.parse(String(init.body)) });
       return answer();
     }
-    return Response.json(LISTS);
+    return String(input).includes("transfer") ? preview() : Response.json(LISTS);
   }));
   host = document.createElement("div");
   document.body.append(host);
@@ -52,6 +60,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
   answer = () => Response.json({ changed: true });
+  preview = () => Response.json(NOTHING);
 });
 
 describe("expiryInstant", () => {
@@ -94,6 +103,44 @@ describe("Osoba odlazi", () => {
     expect(host.textContent).toContain(t.outcome.unknown);
     expect(button(t.check, "dialog")).toBeDefined();
     expect(writes).toHaveLength(1);
+  });
+});
+
+describe("obveze osobe", () => {
+  const counts = t.duties.counts.replace("{mentorships}", "1").replace("{committees}", "0").replace("{courses}", "1");
+  it("shows the counts and what to do, before either decision", async () => {
+    preview = () => Response.json(HELD);
+    await show();
+    await click(button(t.leaveAction));
+    expect(host.textContent).toContain(counts);
+    expect(host.textContent).toContain(t.duties.leave);
+    await click(button(t.cancel, "dialog"));
+    await click(button(t.expiryAction));
+    expect(host.textContent).toContain(t.duties.expiry);
+    expect(writes).toEqual([]);
+  });
+  it("says a failed read and shows no zero", async () => {
+    preview = () => new Response(null, { status: 503 });
+    await show();
+    await click(button(t.leaveAction));
+    expect(host.textContent).toContain(t.duties.unavailable);
+    expect(host.textContent).not.toContain("Otvorena mentorstva");
+    expect(host.textContent).not.toContain(t.duties.none);
+  });
+  it("says when there is nothing to transfer", async () => {
+    await show();
+    await click(button(t.leaveAction));
+    expect(host.textContent).toContain(t.duties.none);
+  });
+  it("opens the transfer after a departure", async () => {
+    preview = () => Response.json(HELD);
+    await show();
+    answer = () => Response.json({ offboardingId: "55555555-5555-4555-8555-555555555555", revokedRoles: 1, closedSessions: 0 });
+    await click(button(t.leaveAction));
+    await type(reason, "Kraj ugovora");
+    await click(button(t.leave.confirm, "dialog"));
+    expect(host.textContent).toContain(mentorTransferMessages.transfer.title);
+    expect(host.textContent).toContain("Izmišljeni kolegij");
   });
 });
 

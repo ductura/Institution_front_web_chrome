@@ -11,6 +11,15 @@ export const personActionMessages = {
   moreFor: "Više za {name}",
   close: "Zatvori",
   check: "Provjeri stanje",
+  duties: {
+    loading: "Provjeravam obveze osobe…",
+    counts: "Otvorena mentorstva: {mentorships}, povjerenstva: {committees}, kolegiji: {courses}.",
+    none: "Osoba nema otvorenih mentorstava, mjesta u povjerenstvima ni kolegija.",
+    unavailable: "Obveze osobe trenutačno nije moguće pročitati, pa njihov broj nije poznat.",
+    leave: "Ništa se ne prenosi samo. Prenesite te obveze: dok mentor nema nastavničku ulogu, studenti ne mogu dalje na zadatku mentorstva.",
+    expiry: "Ništa se ne prenosi samo. Te obveze prenesite prije isteka roka: bez važeće uloge mentora studenti ne mogu dalje na zadatku mentorstva.",
+    courses: "Kolegiji se predaju zasebno, na stranici Kolegiji.",
+  },
   expiry: {
     title: "Rok nastavničke uloge",
     day: "Uloga vrijedi do",

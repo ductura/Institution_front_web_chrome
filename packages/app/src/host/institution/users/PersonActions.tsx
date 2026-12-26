@@ -1,10 +1,11 @@
 "use client";
 
 import { Button, Dialog, TextField } from "@ductura/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
 
+import { openCount, readTransferPreview, type PendingTransfer } from "../mentor-transfer/transfer";
 import { RowAction } from "../RowAction";
 import { personActionMessages as t } from "./messages.hr";
 import { expiryInstant, MAX_REASON, offboardPerson, setRoleExpiry, type Refusal } from "./person-actions";
@@ -15,11 +16,26 @@ type Props = {
   readonly asked: PersonAction;
   /** Closes without a result. */
   readonly onClose: () => void;
-  /** The server's answer, or "check": the lists are to be read again. */
-  readonly onDone: (line: string) => void;
+  /** The server's answer, or "check": the lists are to be read again. After a departure, what is left to transfer. */
+  readonly onDone: (line: string, left?: PendingTransfer) => void;
 };
 
 const today = (): string => zagrebLocalMinute(new Date().toISOString()).slice(0, 10);
+
+/** What the person still holds, read before the decision. A failed read is said, never shown as zero. */
+function Duties({ held, leaving }: { held: PendingTransfer | null | undefined; leaving: boolean }) {
+  const d = t.duties;
+  if (held === undefined) return <p role="status">{d.loading}</p>;
+  if (held === null) return <p role="alert">{d.unavailable}</p>;
+  if (openCount(held) === 0) return <p>{d.none}</p>;
+  return (
+    <>
+      <p><strong>{d.counts.replace("{mentorships}", String(held.mentorships.length))
+        .replace("{committees}", String(held.committees.length)).replace("{courses}", String(held.courses.length))}</strong></p>
+      <p>{leaving ? d.leave : d.expiry}{held.courses.length > 0 ? ` ${d.courses}` : null}</p>
+    </>
+  );
+}
 
 /** The one dialog of both actions. Nothing is shown as done before the server says so. */
 export function PersonActionDialog({ asked, onClose, onDone }: Props) {
@@ -32,8 +48,16 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
   const inFlight = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
   const unknown = refused === "unknown";
+  // undefined while it is read, null when it could not be.
+  const [held, setHeld] = useState<PendingTransfer | null | undefined>(undefined);
+  const reading = held === undefined;
+  useEffect(() => {
+    let live = true;
+    void readTransferPreview(asked.personId).then((read) => { if (live) setHeld(read.kind === "ok" ? read.value : null); });
+    return () => { live = false; };
+  }, [asked.personId]);
 
-  const run = async (write: () => Promise<{ refused: Refusal } | { line: string }>) => {
+  const run = async (write: () => Promise<{ refused: Refusal } | { line: string; left?: PendingTransfer }>) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setWorking(true);
@@ -42,7 +66,7 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
     const answer = await write();
     inFlight.current = false;
     setWorking(false);
-    if ("line" in answer) onDone(answer.line);
+    if ("line" in answer) onDone(answer.line, answer.left);
     else setRefused(answer.refused);
   };
 
@@ -64,7 +88,14 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
       const outcome = await offboardPerson(asked.personId, reason);
       if (outcome.kind !== "done") return { refused: outcome.kind };
       const line = outcome.value.offboardingId === null ? t.leave.nothing : t.leave.done;
-      return { line: line.replace("{roles}", String(outcome.value.revokedRoles)).replace("{sessions}", String(outcome.value.closedSessions)) };
+      // Read again for the transfer; if that fails, what was read before the decision still stands.
+      const after = await readTransferPreview(asked.personId);
+      const left = after.kind === "ok" ? after.value : held;
+      return {
+        line: line.replace("{roles}", String(outcome.value.revokedRoles)).replace("{sessions}", String(outcome.value.closedSessions))
+          + (left ? "" : ` ${t.duties.unavailable}`),
+        left: left ?? undefined,
+      };
     });
   };
 
@@ -80,13 +111,14 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
         <Button onClick={() => onDone("")}>{t.check}</Button>
       ) : (
         <>
-          <Button busy={working} onClick={leaving ? leave : set}>{leaving ? t.leave.confirm : t.expiry.set}</Button>
+          <Button busy={working} disabled={reading} onClick={leaving ? leave : set}>{leaving ? t.leave.confirm : t.expiry.set}</Button>
           {leaving ? null : <RowAction disabled={working} onClick={() => void expiry(null)}>{t.expiry.remove}</RowAction>}
           <RowAction ref={safe} disabled={working} onClick={onClose}>{t.cancel}</RowAction>
         </>
       )}
     >
       <p>{t.person}: <strong>{asked.name}</strong></p>
+      <Duties held={held} leaving={leaving} />
       {leaving ? <ul>{t.leave.points.map((point) => <li key={point}>{point}</li>)}</ul> : (
         <TextField type="date" label={t.expiry.day} hint={t.expiry.dayHint} min={today()} value={day} disabled={working}
           error={problem === "day" ? t.expiry.dayInvalid : undefined} onChange={(event) => setDay(event.currentTarget.value)} />
