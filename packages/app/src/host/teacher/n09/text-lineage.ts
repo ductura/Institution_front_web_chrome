@@ -5,11 +5,13 @@ import type { Histories } from "./video";
 
 type Change = Extract<ParagraphHistoryEntry, { entry: "change" }>;
 /** The writers of a text, one for each UTF-16 unit; 0 is text the record did not see come in. */
-type Writers = number[];
+type Origin = number | { writer: number; restored: number };
+type Writers = Origin[];
+const writerOf = (origin: Origin): number => typeof origin === "number" ? origin : origin.writer;
 export const BEFORE_RECORD = 0;
 
 export type Fate =
-  /** Some of the text it brought still stands, or it brought earlier text back. */
+  /** Some of the text it wrote or restored still stands. */
   | "kept"
   /** It brought text, and none of it stands any more. */
   | "discarded"
@@ -97,12 +99,18 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
       const now = texts.get(edit.id)!;
       const earlier = edit.came !== "" && mayReturn(edit.entry) ? states.get(edit.id)?.get(edit.after) : undefined;
       if (earlier !== undefined) {
-        now.writers = earlier.slice();
+        // Only the reinserted units belong to this return. The rest keep their current history.
+        const prior = now.writers, end = edit.start + edit.came.length;
+        now.writers = earlier.map((origin, i) => {
+          if (i < edit.start) return prior[i]!;
+          if (i >= end) return prior[i - edit.came.length + edit.gone.length]!;
+          return { writer: writerOf(origin), restored: index };
+        });
         returned.add(index);
       } else {
-        const own = new Array<number>(edit.came.length).fill(index);
+        const own = new Array<Origin>(edit.came.length).fill(index);
         moved(edit, edits, own);
-        const fresh = own.reduce((sum, writer) => sum + Number(writer === index), 0);
+        const fresh = own.reduce<number>((sum, writer) => sum + Number(writer === index), 0);
         if (fresh > 0) brought.set(index, (brought.get(index) ?? new Map<string, number>()).set(edit.id, fresh));
         now.writers.splice(edit.start, edit.gone.length, ...own);
       }
@@ -110,10 +118,18 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
       keep(edit.id, now.text, now.writers);
     }
   }
-  const writers = new Map([...texts].flatMap(([id, now]) => (now.text === "" ? [] : [[id, now.writers] as const])));
-  const standing = new Set([...writers.values()].flatMap((all) => [...new Set(all)]));
+  const writers = new Map<string, number[]>(), standing = new Set<number>();
+  for (const [id, now] of texts) {
+    if (now.text === "") continue;
+    writers.set(id, now.writers.map((origin) => {
+      const writer = writerOf(origin);
+      standing.add(writer);
+      if (typeof origin !== "number") standing.add(origin.restored);
+      return writer;
+    }));
+  }
   const fates = new Map([...byIndex.keys()].map((index): [number, Fate] =>
-    [index, standing.has(index) || returned.has(index) ? "kept" : brought.has(index) ? "discarded" : "none"]));
+    [index, standing.has(index) ? "kept" : brought.has(index) || returned.has(index) ? "discarded" : "none"]));
   return { at, writers, texts: new Map([...texts].map(([id, now]) => [id, now.text])), brought, fates };
 }
 
