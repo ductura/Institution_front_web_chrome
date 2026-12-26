@@ -63,6 +63,7 @@ const PERSONAL = [
 ];
 const DISPLAY = [
   "ductura.theme",
+  "ductura.editor.simple-view.v1",
   "ductura.display.v1",
   "ductura.teacher.typography.v1",
   "ductura.appearance.v1",
@@ -132,7 +133,7 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
   });
 
   it("keeps a listed key exactly, never a longer key that only starts with it", () => {
-    const store = memory(["ductura.theme", "ductura.theme.extra", "ductura.home.v1x", "ductura:editor:paged:rad-1", "ductura:editor:addons:rad-1"]);
+    const store = memory(["ductura.theme", "ductura.theme.extra", "ductura.editor.simple-view.v1.extra", "ductura.home.v1x", "ductura:editor:paged:rad-1", "ductura:editor:addons:rad-1"]);
     forgetStore(store);
     expect([...store.data.keys()]).toEqual(["ductura.theme"]);
   });
