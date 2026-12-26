@@ -375,7 +375,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   }
   const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
   const trailingTools = <>
-    <EditorHelpMenu editor={editor} onSelect={setView} />
+    <EditorHelpMenu key={signedOut ? "signed-out" : scope} scope={signedOut ? null : scope} editor={editor} onSelect={setView} />
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} course={course} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (

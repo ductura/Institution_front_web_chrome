@@ -251,6 +251,8 @@ export function UsersPanel() {
   ) : null;
   const departedPanel = departed
     .filter(d => !d.onlyIfGone || !lastConfirmed.current.some(p => p.personId === d.personId))
+    // A revocation of the same person already offers this transfer above.
+    .filter(d => transferPanel === null || d.personId !== revoked?.personId)
     .map(d => (
       <div key={d.personId} className={styles.transfer}>
         <TransferPanel fromId={d.personId} fromName={d.name} initial={d.left}
