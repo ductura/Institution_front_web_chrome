@@ -63,7 +63,6 @@ export function matchesOrdinaryImport({ before, steps, content }: Input): boolea
     const assignments = [];
     let pos = fresh ? 0 : from + 1;
     for (const [index, node] of nodes.entries()) {
-      if (node.type !== "paragraph") return false;
       const runs = [];
       let previousMarks: string | undefined;
       let textLength = 0;
@@ -82,7 +81,13 @@ export function matchesOrdinaryImport({ before, steps, content }: Input): boolea
       if (typeof assign !== "object" || assign === null || !("value" in assign) ||
           !isNodeId(assign.value) || ids.has(assign.value.toLowerCase())) return false;
       ids.add(assign.value.toLowerCase());
-      blocks.push({ type: "paragraph", attrs: attrs(null), content: runs });
+      // Document v2 has four text block types. Only v5 emits the default
+      // list depth explicitly, and only paragraphs have a variant group.
+      const attributes = node.type === "paragraph" ? attrs(null)
+        : node.type === "heading" ? { nodeId: null, level: node.level }
+        : node.type === "bulletItem" && base.doc.schemaVersion === 5 ? { nodeId: null, level: null }
+        : { nodeId: null };
+      blocks.push({ type: node.type, attrs: attributes, content: runs });
       assignments.push({ stepType: "attr", attr: "nodeId", pos, value: assign.value });
       pos += textLength + 2;
     }

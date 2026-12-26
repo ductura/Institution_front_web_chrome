@@ -58,6 +58,32 @@ describe.each([4, 5] as const)("ordinary M8 preview and v%i event", version => {
     expect(matchesOrdinaryImport({ before: base, content: { ...preview, nodes: [...preview.nodes].reverse() }, steps: appended })).toBe(false);
   });
 
+  it("replays each v2 text block with its exact editor attributes at revision zero and on append", async () => {
+    for (const shape of [
+      { type: "heading", level: 1 }, { type: "heading", level: 2 }, { type: "heading", level: 3 },
+      { type: "quote" }, { type: "bulletItem" },
+    ]) {
+      const node = { ...content.nodes[0]!, ...shape };
+      const part = {
+        type: shape.type, content: block.content,
+        attrs: { nodeId: null, ...(shape.level && { level: shape.level }),
+          ...(shape.type === "bulletItem" && version === 5 && { level: null }) },
+      };
+      const fresh = [{ ...insert, slice: { content: [part] } }, remove, assign];
+      const imported = { ...content, nodes: [node] };
+      expect(matchesOrdinaryImport({ before, content: imported, steps: fresh })).toBe(true);
+      expect(await replay(before, fresh)).toEqual({ ...before, nodes: [{ ...node, id: assigned }] });
+      expect(matchesOrdinaryImport({ before, content: imported, steps })).toBe(false);
+      expect(matchesOrdinaryImport({ before, content, steps: fresh })).toBe(false);
+      const slice = { ...append.slice, content: [append.slice.content[0]!, part, append.slice.content[2]!] };
+      const changes = [{ ...append, slice }, one, two];
+      expect(matchesOrdinaryImport({ before: base, content: { ...preview, nodes: [node, preview.nodes[1]!] }, steps: changes })).toBe(true);
+      expect(await replay(base, changes)).toEqual({ ...base, nodes: [...base.nodes, { ...node, id: assigned }, paragraph(another, "Kraj.")] });
+      const wrong = { ...part, attrs: { nodeId: null, level: shape.level === 1 ? 2 : 1 } };
+      expect(matchesOrdinaryImport({ before, content: imported, steps: [{ ...insert, slice: { content: [wrong] } }, remove, assign] })).toBe(false);
+    }
+  });
+
   it("matches four canonical mark combinations in one paragraph in a fresh work and an append", async () => {
     const children = [
       { type: "text", text: "📚 ", marks: [] },

@@ -23,11 +23,12 @@
  *   row stays held and the same key is sent again, never SYNCED. A server
  *   that does not take "2" answers 426 before reading the body, so the same
  *   request is sent once more under "1" and that tab stays on "1".
- * - For v4 evidence, the source of a paste and an isolated plain M8 import
+ * - For v4 evidence, the source of a paste and an isolated M8 import
  *   each have their own route. Studio and AI transfers use the v4 route.
  */
 
 import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
+import { isHeadingLevel, isNodeId } from "../../packages/editor-core/src/document/document/schema";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { exceedsEvidenceSegmentLimit } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import { isReceiptClientTransactionId } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -241,7 +242,24 @@ const namesPasteSource = (event: unknown): boolean =>
   isObject(event) && (Object.hasOwn(event, "pasteExternal") ||
     (isObject(event.pasteOrigin) && event.pasteOrigin.kind === "ductura-document"));
 
-// A persisted segment has no preview beside it. M8 inserts paragraphs in
+// Appending opens an existing paragraph. The imported blocks have no ID
+// until the following attr steps and carry only the schema defaults.
+function importBlock(block: unknown, v5: boolean, wrapper: boolean): boolean {
+  if (!isObject(block) || !isObject(block.attrs)) return false;
+  const { type, attrs } = block;
+  if (wrapper ? type !== "paragraph" || !isNodeId(attrs.nodeId) : attrs.nodeId !== null) return false;
+  const count = Object.keys(attrs).length;
+  switch (type) {
+    case "paragraph":
+      return attrs.variantGroup === null && (v5 ? count === 4 && attrs.align === null && attrs.indent === null : count === 2);
+    case "heading": return count === 2 && isHeadingLevel(attrs.level);
+    case "quote": return count === 1;
+    case "bulletItem": return v5 ? count === 2 && attrs.level === null : count === 1;
+    default: return false;
+  }
+}
+
+// A persisted segment has no preview beside it. M8 inserts text blocks in
 // one event. Studio always includes a marked stamp. The server verifies the
 // receipt and the full replay against the original preview on the M8 route.
 function ordinaryImport(segment: Record<string, unknown>): boolean {
@@ -253,21 +271,20 @@ function ordinaryImport(segment: Record<string, unknown>): boolean {
   const insert = steps[0];
   if (!insert || insert.stepType !== "replace" || insert.from !== insert.to || !isObject(insert.slice)) return false;
   const blocks = insert.slice.content;
-  if (!Array.isArray(blocks) || !blocks.every(block =>
-    isObject(block) && block.type === "paragraph" && isObject(block.attrs) && block.attrs.variantGroup === null &&
-    (format === "ductus-edit-steps-v4" || (block.attrs.align === null && block.attrs.indent === null)))) return false;
-  // Appending opens the last paragraph. Starting at zero removes the initial empty paragraph.
   const fresh = insert.from === 0;
+  if (!Array.isArray(blocks) || !blocks.every((block, i) =>
+    importBlock(block, format === "ductus-edit-steps-v5", !fresh && i === 0))) return false;
+  // Appending opens the last paragraph. Starting at zero removes the initial empty paragraph.
   if (fresh) {
     const remove = steps[1];
     if (!remove || remove.stepType !== "replace" || remove.slice !== undefined) return false;
   } else if (insert.slice.openStart !== 1 || insert.slice.openEnd !== 1 ||
       !isObject(blocks[0]) || blocks[0].content !== undefined) return false;
-  const paragraphs = fresh ? blocks : blocks.slice(1);
+  const imported = fresh ? blocks : blocks.slice(1);
   const assignments = steps.slice(fresh ? 2 : 1);
-  return paragraphs.length > 0 && assignments.length === paragraphs.length &&
+  return imported.length > 0 && assignments.length === imported.length &&
     assignments.every(step => step.stepType === "attr" && step.attr === "nodeId") &&
-    paragraphs.every(block => {
+    imported.every(block => {
       if (!isObject(block) || !Array.isArray(block.content)) return false;
       let previous: string | undefined;
       let hasText = false;

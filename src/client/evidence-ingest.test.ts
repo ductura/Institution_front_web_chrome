@@ -862,6 +862,32 @@ describe("R-48: an isolated M8 import has its own commit route", () => {
     expect(commitRouteFor(bytes([{ ...event, steps: [append, { ...assign, pos: 4 }] }], 5))).toBe("evidence.commit-import.post");
   });
 
+  it.each([4, 5])("routes only canonical DOCX blocks after restoring a v%i append", version => {
+    const wrapper = { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000000",
+      variantGroup: null, ...(version === 5 && { align: null, indent: null }) } };
+    const heading = { type: "heading", attrs: { nodeId: null, level: 2 }, content: [{ type: "text", text: "📚", marks: [{ type: "bold" }] }] };
+    const quote = { type: "quote", attrs: { nodeId: null }, content: paragraph.content };
+    const bullet = { ...quote, type: "bulletItem", attrs: { nodeId: null, ...(version === 5 && { level: null }) } };
+    const route = (first: unknown, second: unknown, third: unknown, start: unknown = wrapper) => {
+      const slice = { openStart: 1, openEnd: 1, content: [start, first, second, third] };
+      return commitRouteFor(bytes([{ ...event, steps: [
+        { ...insert, from: 3, to: 3, slice }, { ...assign, pos: 4 },
+        { ...assign, pos: 8, value: "11111111-1111-4111-8111-111111111111" },
+        { ...assign, pos: 15, value: "22222222-2222-4222-8222-222222222222" },
+      ] }], version));
+    };
+    for (const level of [1, 2, 3]) {
+      expect(route({ ...heading, attrs: { nodeId: null, level } }, quote, bullet)).toBe("evidence.commit-import.post");
+    }
+    for (const level of [0, 4, null, "2"]) {
+      expect(route({ ...heading, attrs: { nodeId: null, level } }, quote, bullet)).toBe("evidence.commit-four.post");
+    }
+    expect(route(heading, { ...quote, attrs }, bullet)).toBe("evidence.commit-four.post");
+    expect(route(heading, quote, { ...bullet, attrs: { nodeId: null, ...(version === 4 && { level: null }) } })).toBe("evidence.commit-four.post");
+    expect(route(heading, quote, { ...bullet, type: "orderedItem" })).toBe("evidence.commit-four.post");
+    expect(route(heading, quote, bullet, { type: "quote", attrs: { nodeId: id } })).toBe("evidence.commit-four.post");
+  });
+
   it("routes persisted bold and italic runs without relying on the live preview", () => {
     const run = (text: string, ...marks: string[]) => ({ type: "text", text, marks: marks.map(type => ({ type })) });
     const route = (content: unknown[]) => commitRouteFor(bytes([{ ...event, steps: [
