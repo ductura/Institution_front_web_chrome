@@ -1,9 +1,9 @@
 // ED-OGL-3b: "Sadržaj i komentari" in Svi alati opens the left panel's own settings dialog, which holds what a chapter's
 // row shows (word count, comment count, goal share, progress bar) and how subchapters show. The dialog's owner answers
 // while it is on the page, so the entry is open only where it can work.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
-import type { Side } from "./preferences";
+import type { PanelLayout, Side } from "./preferences";
 
 const EVENT = "ductura:panel-settings-request";
 const offers = new Map<Side, number>();
@@ -34,3 +34,24 @@ export function usePanelSettingsRequest(side: Side, open: () => void): void {
     };
   }, [side]);
 }
+
+/** ED-POB-69: the left column's way of listing, offered to the one window of view modes while the column's owner is there. */
+export type LeftLayoutOffer = { readonly layout: PanelLayout; readonly set: (layout: PanelLayout) => void };
+let leftLayout: LeftLayoutOffer | null = null;
+const watchers = new Set<() => void>();
+const publish = (next: LeftLayoutOffer | null) => { leftLayout = next; watchers.forEach((watch) => watch()); };
+const watchLeftLayout = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
+const readLeftLayout = () => leftLayout;
+
+/** The owner's side; `layout` null withdraws the offer (a phone has its own layout). */
+export function useOfferLeftLayout(layout: PanelLayout | null, set: (layout: PanelLayout) => void): void {
+  const latest = useRef(set);
+  latest.current = set;
+  useEffect(() => {
+    if (layout === null) return undefined;
+    publish({ layout, set: (next) => latest.current(next) });
+    return () => publish(null);
+  }, [layout]);
+}
+
+export const useLeftLayoutOffer = (): LeftLayoutOffer | null => useSyncExternalStore(watchLeftLayout, readLeftLayout, () => null);

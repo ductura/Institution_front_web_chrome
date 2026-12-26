@@ -11,12 +11,14 @@ import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode }
 import { FocusModeState, toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
 import { toolbarBehaviourHr } from "../toolbar/messages.hr";
 import { OglButton, OglCheck, OglField, OglFoot, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
-import { panelSettingsOffered, requestPanelSettings } from "@/components/editor/layout-prefs/panel-settings-request";
+import { panelSettingsOffered, requestPanelSettings, useLeftLayoutOffer } from "@/components/editor/layout-prefs/panel-settings-request";
 import { requestToolbar } from "@/components/editor/commands/toolbar-request";
 import { PanelsDialog } from "../ogl-alati/PanelsDialog";
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { getTypewriter, setTypewriter, subscribeTypewriter } from "../ogl-alati/typewriter";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
+import { LAYOUTS, isPanelLayout } from "@/components/editor/layout-prefs/preferences";
+import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
 import { createReadingStore, DEFAULT_READING_PREFS, isStep, type ReadingPrefKey, type ReadingPrefs, type ReadingStore } from "../../shared/reading-prefs";
 import { emitStep, readingModeGroups } from "../reading-mode/reading-mode-model";
@@ -99,6 +101,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const typewriter = useSyncExternalStore(subscribeTypewriter, getTypewriter, () => false);
   const simple = useSyncExternalStore(subscribeSimpleView, simpleView, () => false);
   const focus = useContext(FocusModeState);
+  const contents = useLeftLayoutOffer();
   const [resetDone, setResetDone] = useState(false);
   const [panelsOpen, setPanelsOpen] = useState(false);
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
@@ -124,6 +127,9 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
             <Pick name={t.font.label} value={prefs.font} options={FONT_OPTIONS}
               onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />
             {groups.filter((g) => g.field === "lineHeight").map(modeField)}
+            {contents !== null && <Pick name={t.contents} value={contents.layout}
+              options={LAYOUTS.map((value) => ({ value, label: editorPanelLayoutsHr.variants.left[value] }))}
+              onChange={(value) => { if (isPanelLayout(value)) contents.set(value); }} />}
           </div>
           {view !== undefined && view.onZoomTo !== undefined ? (
             <OglField name={<>{t.view.size}, <b>{view.zoomPercent} %</b></>}>

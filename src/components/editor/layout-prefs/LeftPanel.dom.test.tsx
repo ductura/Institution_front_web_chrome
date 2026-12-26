@@ -299,17 +299,20 @@ it("layout a: \"Što sada\" and the thesis are rows under the chapters, and \"Pr
 });
 
 // ED-POB-69: the rail's "Prikaz" leads to the one window of view modes, once the toolbar that draws it is on the page.
-it("\"Prikaz\" offers \"Prikaz i čitanje\" only while its window can open, and opens it", () => {
+it("\"Prikaz\" opens \"Prikaz i čitanje\" itself while that window can open", () => {
   const host = twoChapters();
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} />));
-  expect(host.querySelector("[data-rail-reading]")).toBeNull();
+  expect(host.querySelector("[data-rail-view-menu]")).not.toBeNull();
   const asked = vi.fn((event: Event) => event.preventDefault());
   document.addEventListener("ductura:editor-dialog", asked);
   let withdraw = () => {};
   act(() => { withdraw = offerDialog("reading"); });
-  const entry = host.querySelector<HTMLButtonElement>("[data-rail-view-menu] [data-rail-reading]")!;
-  expect(entry.textContent).toBe(t.reading);
+  // The window holds all of it, so no menu stands beside it.
+  expect(host.querySelector("[data-rail-view-menu]")).toBeNull();
+  const entry = host.querySelector<HTMLElement>("details[data-rail-view] > summary")!;
+  expect(entry.getAttribute("aria-haspopup")).toBe("dialog");
   act(() => entry.click());
+  expect(host.querySelector<HTMLDetailsElement>("details[data-rail-view]")!.open).toBe(false);
   expect((asked.mock.calls[0]![0] as CustomEvent).detail).toBe("reading");
   document.removeEventListener("ductura:editor-dialog", asked);
   act(() => withdraw());
