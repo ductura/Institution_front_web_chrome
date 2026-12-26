@@ -15,6 +15,7 @@ type Name = Readonly<{ givenName: string; familyName: string } | { givenName: nu
 export type ReplaySender = Readonly<{ name: Name; session: number; startedAt: string; endedAt: string }>;
 export type ReplaySenders = {
   notice: typeof NOTICE;
+  names(): readonly Name[];
   /** Zero-based record segment, never a step number, displayed change or timestamp. */
   senderAt: (segment: number) => ReplaySender | null;
 };
@@ -161,7 +162,7 @@ export function senderReader() {
     for (const span of spans) {
       if (rows[span.firstIndex] !== span.sender || rows[span.lastIndex] !== span.sender) return null;
     }
-    return { notice: NOTICE, senderAt: segment => index(segment) ? rows[segment] ?? null : null };
+    return { notice: NOTICE, names: () => [...names.values()], senderAt: segment => index(segment) ? rows[segment] ?? null : null };
   }
   return { add, finish };
 }

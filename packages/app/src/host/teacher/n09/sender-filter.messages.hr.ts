@@ -1,4 +1,8 @@
 export const senderFilterMessages = {
+  check: "Provjeri pošiljatelje zajedničkog rada",
+  checking: "Provjeravam pošiljatelje…",
+  unavailable: "Nije moguće povezati pošiljatelje s ovim zapisom. Ponovno otvorite reprodukciju.",
+  empty: "Za ovaj zapis nema promjena koje se mogu prikazati po imenima barem dviju osoba.",
   title: "Promjene po pošiljatelju",
   label: "Pošiljatelj",
   choose: "Odaberite osobu",

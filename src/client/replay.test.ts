@@ -30,6 +30,7 @@ import {
   fetchReplayRecord,
   loadReplay,
   loadTeamReplay,
+  senderLookup,
   parseReplayPage,
   REPLAY_PAGE_FORMAT,
   REPLAY_PAGE_MAX_SEGMENTS,
@@ -787,6 +788,20 @@ describe("IP-14: the active team record and its senders in one verified reading"
     expect(read.player.documentAt(3)).toStrictEqual(one.ends[2].toJSON());
     const names = read.player.entries.flatMap(e => e.entry === "change" ? [read.senders.senderAt(e.change.segment)?.name.givenName] : []);
     expect(names).toEqual(["Ana", null, "Ana"]);
+  });
+
+  it("binds a lookup to the verified original and rejects other heads of the same length", async () => {
+    const loaded = await loadReplay(DOC, active, scripted([ok(pageOf(one, 0, 3))]).fetcher);
+    if (loaded.kind !== "ok") throw new Error(loaded.kind);
+    const lookup = senderLookup(loaded.player)!;
+    expect(senderLookup({ ...loaded.player })).toBeNull();
+    const other = await recordOf("xyz");
+    expect(other.head).not.toEqual(one.head);
+    expect(await lookup(active, scripted([ok(teamPage(other, 0, 3))]).fetcher)).toBeNull();
+    expect(await lookup(() => false, scripted([]).fetcher)).toBeNull();
+    const result = await lookup(active, scripted([ok(teamPage(one, 0, 3))]).fetcher);
+    expect(result!.names()[0]).toBe(result!.senderAt(2)!.name);
+    expect(result!.names()[1]).toBe(result!.senderAt(1)!.name);
   });
 
   it("refuses a valid chain for another document before reading further or exposing senders", async () => {

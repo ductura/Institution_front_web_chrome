@@ -432,6 +432,11 @@ async function readReplayRecord(
  */
 export type ReplayDamage = { kind: "damaged"; part: number | null; parts: number };
 
+type VerifiedPlayer = Extract<ReplayPlayer, { ok: true }>;
+// Bound to the exact full read, never to a document ID alone. Receipt players,
+// partial records and copies used to group changes cannot request names.
+const activeHeads = new WeakMap<VerifiedPlayer, { documentId: string; head: EvidenceChainHeadV2 }>();
+
 export type ReplayOutcome =
   | ReplayDamage
   | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }>; sessions: ReplaySession[] }
@@ -456,6 +461,9 @@ export async function loadReplay(
   const read = await fetchReplayRecord(documentId, current, fetcher, undefined, showBeginning);
   if (read.kind !== "ok") return read;
   const player = await runReplay(read.record, progress);
+  if (player.ok && player.end === "complete" && read.record.head && read.record.head.segmentCount > 1) {
+    activeHeads.set(player, { documentId, head: read.record.head });
+  }
   return player.ok ? { kind: "ok", player, sessions: read.sessions } : refusalOf(player, read.record);
 }
 
@@ -463,7 +471,7 @@ export type TeamReplayOutcome = Exclude<ReplayOutcome, { kind: "ok" }>
   | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }>; senders: ReplaySenders };
 
 /**
- * IP-14: only for an active team work read in full. No earlier head, partial
+ * IP-14: only for an active work read in full. No earlier head, partial
  * preview or submitted-version mode: the person list covers the whole head.
  * The caller checks the work context and keeps the session guard live.
  */
@@ -478,6 +486,7 @@ export async function loadTeamReplay(
   if (!current()) return { kind: "signedOut" };
   if (!player.ok) return refusalOf(player, read.record);
   if (player.end !== "complete") return { kind: "unavailable" };
+  if (read.record.head) activeHeads.set(player, { documentId, head: read.record.head });
   return { kind: "ok", player, senders: read.senders };
 }
 
@@ -485,4 +494,18 @@ export async function loadTeamReplay(
 export function refusalOf(player: Extract<ReplayPlayer, { ok: false }>, record: Pick<ReplayRecord, "segments">): ReplayDamage | { kind: "unavailable" } {
   if (player.reason === "unsupported_format") return { kind: "unavailable" };
   return { kind: "damaged", part: player.segment === undefined ? null : player.segment + 1, parts: record.segments.length };
+}
+
+// IP-14: an explicit lookup only. The ordinary reader keeps its own session
+// boundaries. A different head, even one of identical length, means reload.
+export function senderLookup(player: VerifiedPlayer) {
+  const scope = activeHeads.get(player);
+  if (!scope) return null;
+  return async (current: () => boolean, fetcher?: Transport) => {
+    const read = await loadTeamReplay(scope.documentId, current, fetcher);
+    if (!current() || read.kind !== "ok") return null;
+    const head = activeHeads.get(read.player)?.head;
+    if (head?.segmentHash !== scope.head.segmentHash || head.segmentCount !== scope.head.segmentCount) return null;
+    return read.senders;
+  };
 }

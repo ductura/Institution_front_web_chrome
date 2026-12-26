@@ -10,7 +10,7 @@ import { senderFilterMessages as m } from "./sender-filter.messages.hr";
 type Name = ReplaySender["name"];
 type Props = {
   player: Extract<ReplayPlayer, { ok: true }>;
-  senders: (ReplaySenders & { names(): readonly Name[] }) | null | undefined;
+  senders: ReplaySenders | null | undefined;
   empty?: ReactNode;
   shownOf: (rawIndex: number) => number;
   onOpen: (button: HTMLButtonElement, shownIndex: number) => void;
