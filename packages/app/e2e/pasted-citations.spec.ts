@@ -1,8 +1,8 @@
 import { expect, test } from "./fixtures/test";
 import { longWork, openInEditor } from "./fixtures/long-work";
 
-for (const width of [390, 1440]) {
-  test(`ED-POB-110: review a possible citation without rewriting the draft at ${width}px`, async ({ page }) => {
+for (const [width, fromWork] of [[390, false], [1440, false], [390, true]] as const) {
+  test(`ED-POB-110: review a possible citation without rewriting the draft at ${width}px (${fromWork ? "selection" : "paste"})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const submissions: string[] = [];
     page.on("request", (req) => {
@@ -16,6 +16,26 @@ for (const width of [390, 1440]) {
     await page.keyboard.press("Enter");
     await page.keyboard.insertText(`Usporedi rad ${group} u kontekstu.`);
     await expect(editor).toContainText(citation);
+    const lines = [
+      "Primjer, A. i Uzorak, B. (2022). Ogledna knjiga. Grad: Nakladnik.",
+      "Primjer, A. (2021). Ogledni članak. Časopis, 4(2), 5–9.",
+      "nepotpuno",
+    ];
+    if (fromWork) {
+      for (const line of lines) {
+        await page.keyboard.press("Enter");
+        await page.keyboard.insertText(line);
+      }
+      // Set a native range across the entries, independent of wrapping and pagination.
+      await editor.evaluate((sheet, entries) => {
+        const paragraphs = Array.from(sheet.querySelectorAll("p"));
+        const first = paragraphs.find(p => p.textContent?.includes(entries[0]!));
+        const last = paragraphs.find(p => p.textContent?.includes(entries.at(-1)!));
+        if (!first || !last) throw new Error("Missing bibliography fixture");
+        getSelection()!.setBaseAndExtent(first, 0, last, last.childNodes.length);
+      }, lines);
+      await expect.poll(() => page.evaluate(() => getSelection()?.toString().trim().split(/\n+/))).toEqual(lines);
+    }
     // Pagination can move page numbers when the side panel opens.
     const draftText = () => editor.evaluate((element) => {
       const copy = element.cloneNode(true) as HTMLElement;
@@ -32,11 +52,12 @@ for (const width of [390, 1440]) {
     await page.getByRole("button", { name: "Uvezi izvore", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: "Uvezi izvore" });
     await dialog.getByRole("button", { name: "Zalijepljeni popis literature" }).click();
-    await dialog.getByRole("textbox").fill([
-      "Primjer, A. i Uzorak, B. (2022). Ogledna knjiga. Grad: Nakladnik.",
-      "Primjer, A. (2021). Ogledni članak. Časopis, 4(2), 5–9.",
-      "nepotpuno",
-    ].join("\n"));
+    if (fromWork) {
+      await dialog.getByRole("button", { name: "Preuzmi označeni tekst iz rada" }).click();
+      await expect(dialog.getByRole("textbox")).toHaveValue(lines.join("\n"));
+    } else {
+      await dialog.getByRole("textbox").fill(lines.join("\n"));
+    }
     await dialog.getByRole("button", { name: "Provjeri popis" }).click();
     const records = dialog.getByRole("checkbox");
     await expect(records).toHaveCount(2);
