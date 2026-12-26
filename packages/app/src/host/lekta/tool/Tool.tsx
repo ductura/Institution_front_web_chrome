@@ -1,7 +1,7 @@
 import { FileInput, Select } from "@ductura/ui";
 import { Children, Fragment, useId, type ReactNode } from "react";
 
-import { ICONS, LookPage } from "../../student/look/Look";
+import { LookPage } from "../../student/look/Look";
 import look from "../../student/look/look.module.css";
 import type { ReportProfileInfo } from "../izvjestaj/model";
 import { Drawing, type ToolKind } from "./Drawing";
@@ -21,13 +21,13 @@ type Text = { readonly title: string; readonly lead: string; readonly privacy: s
 /** A page of one Lekta tool: what goes in on the left, what comes out on the right. */
 export function ToolPage({ title, text, toolsHref, children }: { title: string; text: Text; toolsHref: string | undefined; children: ReactNode }) {
   return (
-    <LookPage title={title} sub={text.lead} back={toolsHref ? { href: toolsHref, label: text.back, inBar: true } : undefined}>
+    <LookPage title={title} sub={text.lead} back={toolsHref ? { href: toolsHref, label: text.back } : undefined}>
       {children}
     </LookPage>
   );
 }
 
-/** What is given to a tool beside what it gives back. Until there is a result, a drawing shows what the tool does. */
+/** What is given to a tool beside what it gives back. Until there is a result, the sheet shows only what the tool does. */
 export function Work({ kind, form, children }: { kind: ToolKind; form: ReactNode; children: ReactNode }) {
   return (
     <div className={styles.work}>
@@ -37,15 +37,10 @@ export function Work({ kind, form, children }: { kind: ToolKind; form: ReactNode
   );
 }
 
-/** A result, on the page's own ground; on white paper (`paper`) only when it is text for the student's work. */
-export function Sheet({ title, paper = false, children }: { title: string; paper?: boolean; children: ReactNode }) {
+/** A result, on a sheet of paper. */
+export function Sheet({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
-  return <section className={paper ? `${styles.sheet} ${styles.leaf}` : styles.sheet} aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</section>;
-}
-
-/** A part of a result that folds: its name, how many, and what it holds. */
-export function Fold({ name, open = false, className, children }: { name: ReactNode; open?: boolean; className?: string | undefined; children: ReactNode }) {
-  return <details open={open} className={className}><summary>{name}{ICONS.arrow}</summary>{children}</details>;
+  return <section className={styles.sheet} aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</section>;
 }
 
 export function Files({ name, text, hint, accept = ".docx", multiple, onFiles }: {
@@ -95,7 +90,7 @@ export function Run({ text, busy, onRun, stop, onStop, status, part, again }: {
 }) {
   return (
     <div className={styles.run}>
-      <button type="button" className={again ? look.btn : `${look.btn} ${look.main}`} disabled={busy} onClick={onRun}>{text}{again ? ICONS.arrow : null}</button>
+      <button type="button" className={again ? look.btn : `${look.btn} ${look.main}`} disabled={busy} onClick={onRun}>{text}</button>
       {busy && stop !== undefined ? <button type="button" className={look.btn} onClick={onStop}>{stop}</button> : null}
       <p role="status" data-part={part}>{status}</p>
     </div>

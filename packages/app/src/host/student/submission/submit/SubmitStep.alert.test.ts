@@ -58,14 +58,13 @@ async function mount(stage: SubmitStage = { kind: "open" }, dueAt: string | null
 const alerts = (host: HTMLElement) => [...host.querySelectorAll('[role="alert"]')];
 
 describe("S-08 D3: the work could not be read", () => {
-  it("is a role=alert sentence with 'Pokušaj ponovno' in the same row (look A), one button and no extra link", async () => {
+  it("is a role=alert frame in the error colour; 'Pokušaj ponovno' stays the button, with no extra link", async () => {
     readWork.mockResolvedValue({ kind: "unavailable" });
     const host = await mount();
     const frame = alerts(host).find((a) => a.textContent === t.loadError);
     expect(frame?.tagName).toBe("DIV");
-    const actions = [...host.querySelectorAll("button")].filter((b) => b.textContent === t.retry);
-    expect(actions).toHaveLength(1);
-    expect(actions[0]!.parentElement).toBe(frame!.parentElement);
+    expect(frame?.className).toMatch(/alert/);
+    expect([...host.querySelectorAll("button")].filter((b) => b.textContent === t.retry)).toHaveLength(1);
     expect([...host.querySelectorAll("a")].some((a) => a.textContent === t.retry)).toBe(false);
     // and the retry really reads again
     readWork.mockResolvedValue(READY);

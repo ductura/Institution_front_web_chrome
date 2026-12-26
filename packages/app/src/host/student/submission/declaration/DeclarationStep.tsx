@@ -10,7 +10,6 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { LoadAlert } from "../../../states/States";
 import { useSessionTag, writeConfirmed } from "../../../../../../../src/components/predaja/Declaration.tsx";
 import { confirmationKey, stepHref } from "../../../../../../../src/components/predaja/flow.ts";
 import { routerPath } from "../../../../bases";
@@ -149,7 +148,10 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
   if (view === "error") {
     return (
       <FlowStep title={t.shortTitle} current={2}>
-        <FlowNote><LoadAlert body={t.error} retry={{ label: t.retry, onRetry: reload }} /></FlowNote>
+        <FlowNote>
+          <p role="alert">{t.error}</p>
+          <FlowFoot><Button tone="secondary" onClick={reload}>{t.retry}</Button></FlowFoot>
+        </FlowNote>
       </FlowStep>
     );
   }

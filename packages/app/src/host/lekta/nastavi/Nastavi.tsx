@@ -7,7 +7,6 @@ import { Select } from "@ductura/ui";
 import { createApi } from "../../../../../../src/client/api";
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
-import { ICONS } from "../../student/look/Look";
 import look from "../../student/look/look.module.css";
 import { fill } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
@@ -57,7 +56,7 @@ export function Nastavi({ file, call }: { file: File; call?: ReturnType<typeof c
 
   return (
     <div className={styles.after}>
-      {targets === null ? <button type="button" className={look.btn} onClick={() => void open()}>{t.open}{ICONS.arrow}</button> : (
+      {targets === null ? <button type="button" className={look.btn} onClick={() => void open()}>{t.open}</button> : (
         <section className={styles.carry} aria-label={t.open}>
           <h2>{t.open}</h2>
           <p className={styles.private}>{t.lead}</p>

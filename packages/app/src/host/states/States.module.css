@@ -31,8 +31,7 @@
   margin: 0;
 }
 
-.says > .title,
-.alert > .title {
+.title {
   margin-inline-end: 0.35em;
   font-weight: 600;
 }

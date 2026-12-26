@@ -2,7 +2,7 @@
 
 // E-5 as the prototype has it: the seven states are inline (no dialogs), the
 // code can arrive in ?kod (R-10) and the field takes the focus (R-17).
-import { Button, RowAction, TextField } from "@ductura/ui";
+import { Button, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { courseHref } from "./course-read.ts";
@@ -113,7 +113,7 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled }:
     return (
       <EnrolDesk code={typed}>
         <p className={styles.say} role="status">{enrolText.noAssignment}</p>
-        <div><RowAction onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</RowAction></div>
+        <div className={styles.actions}><Button tone="secondary" onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</Button></div>
       </EnrolDesk>
     );
   }

@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageState, searchMatcher } from "@ductura/ui";
 
-import { LoadAlert } from "../../states/States";
 import { appHref } from "../../../../../../src/components/index.ts";
 import { browserTransport, signInHref } from "../../../../../../src/client/api.ts";
 import { readArchive, requestOwnExport, type ArchiveOutcome, type ArchiveWork, type OwnExportOutcome } from "../../../../../../src/client/student-archive.ts";
@@ -70,7 +69,7 @@ export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: Ar
   }
   if (read.kind === "denied") return page(<div className={look.state}><StudentDenied base={base} /></div>);
   if (read.kind === "unavailable") {
-    return page(<div className={look.state}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} /></div>);
+    return page(<div className={look.state}><p role="alert">{t.unavailable}</p><div className={styles.gap}><button type="button" className={look.btn} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></div></div>);
   }
   return page(
     <div className={styles.archive}>
@@ -157,7 +156,9 @@ function WorkExport({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) {
   if (one.kind === "signedOut") return (
     <p role="alert">{t.signedOut} <a className={look.link} href={signInHref(appHref(base, ARCHIVE_PATH))}>{t.signIn}</a></p>
   );
-  if (one.kind === "unavailable") return <LoadAlert body={t.portfolioNone} retry={{ label: t.retry, onRetry: open }} />;
+  if (one.kind === "unavailable") return (
+    <><p role="alert">{t.portfolioNone}</p><button type="button" className={look.link} onClick={open}>{t.retry}</button></>
+  );
   if (one.kind !== "entry" || one.raw.status !== "submitted") return <p>{t.portfolioNone}</p>;
   const e = one.raw;
   return (

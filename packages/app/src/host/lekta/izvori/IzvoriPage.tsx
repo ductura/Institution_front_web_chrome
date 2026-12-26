@@ -3,7 +3,7 @@
 import { TextArea } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { Files, Fold, Run, Sheet, ToolPage, Work, fill } from "../tool/Tool";
+import { Files, Run, Sheet, ToolPage, Work, fill } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
 import { izvoriMessages as t } from "./messages.hr";
 import { LEKTA, MAX_FILE_MB, MAX_SOURCES, problemOf, runCheck, type Door, type Outcome, type Problem, type View } from "./model";
@@ -47,7 +47,8 @@ function Result({ view }: { view: View }) {
         </>
       )}
       {view.found.length > 0 ? (
-        <Fold className={styles.checks} name={fill(t.result.foundSummary, { count: view.claimsChecked - view.missingTotal })}>
+        <details>
+          <summary>{fill(t.result.foundSummary, { count: view.claimsChecked - view.missingTotal })}</summary>
           <ul className={styles.found}>
             {view.found.map((row) => (
               <li key={`${row.paragraph}|${row.claim}`}>
@@ -60,7 +61,7 @@ function Result({ view }: { view: View }) {
               </li>
             ))}
           </ul>
-        </Fold>
+        </details>
       ) : null}
       <p className={styles.end}>{t.note}</p>
     </Sheet>

@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import type { DataTableColumn } from "@ductura/ui";
+import { Button, type DataTableColumn } from "@ductura/ui";
 
-import { LoadAlert } from "../../states/States";
 import { WorkPanel, workPageStyles as styles } from "../work-page/WorkPage";
 import { markedTextMessages as mapText } from "../provenance/text-messages.hr";
 import { readMarkedText, type TextCall, type TextState } from "../provenance/text-read";
@@ -61,7 +60,10 @@ export default function ParagraphOrigin({ documentId, textCall = readMarkedText,
   else if (state.kind === "noRanges") body = <p className="note">{t.noRanges}</p>;
   else if (state.kind === "notSubmitted") body = <p className="note">{t.notSubmitted}</p>;
   else if (state.kind === "unavailable") {
-    body = <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
+    body = <>
+      <p className="note" role="alert">{t.unavailable}</p>
+      <div className={styles.acts}><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></div>
+    </>;
   } else {
     const origin = paragraphOrigin(state.text);
     body = <>

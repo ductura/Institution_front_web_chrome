@@ -367,7 +367,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   }
 
   const frame = (children: ReactNode) => (
-    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back, inBar: true }}>
+    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>
       <div className={`${sheet.split} ${sheet.full}`}>{children}</div>
     </LookPage>
   );

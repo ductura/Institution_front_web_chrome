@@ -3,11 +3,12 @@
 // WEB-2106 (S: E-8, E-9) and VIZ-S4: what the steps of the submission share in the prototype: the frame
 // (Flow.tsx) and the panel for a work not started, a work
 // submitted and a work whose state cannot be read (Ductura_student.html, `bar()`, `page()`, `panel()`).
+import { Button } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import { LoadAlert } from "../../../states/States";
 import look from "../../look/look.module.css";
-import { cx, FlowFrame, FlowLoading, FlowNote, FlowStep, type StepNumber } from "./Flow";
+import { cx, FlowFoot, FlowFrame, FlowLoading, FlowNote, FlowStep, type StepNumber } from "./Flow";
 import { stepsText as text } from "./messages.hr";
 import { stepPanelOf, type StepKind, type StepWork } from "./model";
 import StepLink from "./StepLink";
@@ -51,7 +52,16 @@ export default function StepsShell({ step, work, workHref, receiptHref, requeste
     <FlowFrame workHref={workHref} {...path} label={text.panelLabel}>
       {panel.kind === "error" && (
         <FlowStep title={text.panelTitle} current={NUMBER[step]}>
-          <FlowNote><LoadAlert body={text.workError} retry={{ label: text.retry, onRetry }} /></FlowNote>
+          {/* S-08 I6: on the declaration the frame in the error colour has "Pokušaj ponovno" as a link under it. R8 and D3 keep
+              their own way on (no link, or the button), so the other steps keep the button under the frame. */}
+          <FlowNote>
+            {step === "declaration"
+              ? <LoadAlert body={text.workError} retry={{ label: text.retry, onRetry }} />
+              : <>
+                <LoadAlert body={text.workError} />
+                <FlowFoot><Button tone="secondary" onClick={onRetry}>{text.retry}</Button></FlowFoot>
+              </>}
+          </FlowNote>
         </FlowStep>
       )}
       {panel.kind === "notStarted" && (

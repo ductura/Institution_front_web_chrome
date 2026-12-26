@@ -17,7 +17,6 @@ import { originText } from "../../../shared/provenance/origin-messages.hr";
 import { hostText } from "../../../../text";
 import { useHost } from "../../../context";
 import { ListSkeleton } from "../../../states/ListSkeleton";
-import { LoadAlert } from "../../../states/States";
 import { LookPage } from "../../look/Look";
 import look from "../../look/look.module.css";
 import { useWorkDocument } from "../../other";
@@ -27,9 +26,9 @@ import { readOrigin, type OriginReadCall } from "./read";
 
 export default function OriginPage({ assignmentId: raw, call = readOrigin, matchCall }: { assignmentId: string; call?: OriginReadCall; matchCall?: MatchCall }) {
   const { base } = useHost();
-  const [attempt, setAttempt] = useState(0);
-  const work = useWorkDocument(raw, "podrijetlo-teksta", attempt);
+  const work = useWorkDocument(raw, "podrijetlo-teksta");
   const [read, setRead] = useState<OriginRead | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const documentId = work?.kind === "document" ? work.documentId : null;
   useEffect(() => {
     if (documentId === null) return;
@@ -44,7 +43,7 @@ export default function OriginPage({ assignmentId: raw, call = readOrigin, match
   const id = assignmentIdOf(raw);
   const here = id === null ? "" : appHref(base, workPagePath(id, "podrijetlo-teksta"));
   if (read?.kind === "signedOut") goToSignIn(here);
-  const back = id === null ? undefined : { href: appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`), label: t.replay.backToWork, inBar: true } as const;
+  const back = id === null ? undefined : { href: appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`), label: t.replay.backToWork };
 
   let body: ReactNode;
   if (work === null || (work.kind === "document" && (read === null || read.kind === "signedOut"))) {
@@ -53,8 +52,6 @@ export default function OriginPage({ assignmentId: raw, call = readOrigin, match
     body = <p role="status" className={look.state}>{t.replay.invalid}</p>;
   } else if (work.kind === "notStarted") {
     body = <p role="status" className={look.state}>{t.replay.notStarted}</p>;
-  } else if (work.kind === "unavailable") {
-    body = <div className={look.state}><LoadAlert body={originText.unavailable} retry={{ label: originText.retry, onRetry: retry }} /></div>;
   } else if (work.kind !== "document") {
     body = <p role="alert" className={look.state}>{originText.unavailable}</p>;
   } else {

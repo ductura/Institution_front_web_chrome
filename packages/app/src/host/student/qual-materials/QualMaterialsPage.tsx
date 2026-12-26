@@ -70,7 +70,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     if (result.kind === "signedOut") { goToSignIn(here); return; }
     setList(result);
   }
-  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true } as const;
+  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
   const page = (children: ReactNode, actions?: ReactNode) => <LookPage title={t.title} sub={t.lead} back={backLink} actions={actions}>{children}</LookPage>;
 

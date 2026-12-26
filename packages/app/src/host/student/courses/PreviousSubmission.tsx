@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { LoadAlert } from "../../states/States";
 import { createApi } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/index";
 import { VERIFY_PATH, verifyHref } from "../../public/verify/model";
@@ -53,7 +52,8 @@ function History({ task, returnedAt }: Props) {
   }, [task, returnedAt, attempt]);
   if (read === undefined) return <p role="status">{historyText.loading}</p>;
   if (read === "notice") return <a href={appHref(base, `/student/zadatak/${encodeURIComponent(task.assignmentId)}`)}>{ROW_ACTION.notice.label}</a>;
-  if (!read) return <LoadAlert body={receiptText.error} retry={{ label: historyText.retry, onRetry: () => { setRead(undefined); retry(n => n + 1); } }} />;
+  if (!read) return <div><p role="status">{receiptText.error}</p>
+    <button className="btn secondary" type="button" onClick={() => { setRead(undefined); retry(n => n + 1); }}>{historyText.retry}</button></div>;
   return <div>
     <b>{historyText.version.replace("{n}", String(read.revision))}</b>
     <dl>{read.view.rows.map(row => <div key={row.id}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}

@@ -10,6 +10,7 @@ import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
 import { ICONS, LookPage } from "../look/Look";
 import look from "../look/look.module.css";
+import study from "../study/study.module.css";
 import styles from "./QuestionnairePage.module.css";
 import { questionnaireText as t } from "./messages.hr";
 import { answered, buildSheet, emptyField, MAX_TEXT, scaleValues, shownAnswer, type Fields, type Value } from "./model";
@@ -77,7 +78,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
 
   // The anonymity notice stays on the page in every state.
   const frame = (children: ReactNode) => (
-    <LookPage title={t.title} sub={<span role="note">{t.anonymityNotice}</span>} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true }}>{children}</LookPage>
+    <LookPage title={t.title} sub={<span role="note">{t.anonymityNotice}</span>} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>{children}</LookPage>
   );
 
   if (list === null || list.kind === "signedOut") return frame(<div className={look.state}><ListSkeleton label={t.loading} /></div>);
@@ -103,10 +104,10 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                 return (
                   <li key={row.id} id={`upitnik-${row.id.toLowerCase()}`} tabIndex={-1} className={styles.item} data-from-notification={from || undefined} data-testid="questionnaire">
                     {row.participated
-                      ? <div className={`${look.row} ${styles.row}`} title={t.filledHint}>{words}<span className={`${look.end} ${styles.does}`}>{ICONS.tick}{t.filled}</span></div>
+                      ? <div className={`${look.row} ${styles.row}`} title={t.filledHint}><span className={styles.tick} aria-hidden="true">{ICONS.tick}</span>{words}<span className={look.end}>{t.filled}</span></div>
                       : (
                         <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={opened?.id === row.id} onClick={() => open(row)}>
-                          {words}<span className={styles.does}>{t.fill}{ICONS.arrow}</span>
+                          <Leaf />{words}<span className={look.end}>{t.fill}</span>
                         </button>
                       )}
                   </li>
@@ -114,7 +115,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
               })}
             </ul>
           </section>
-          <section className={look.panel}>
+          <section>
             {opened !== undefined ? (
               <FormCard
                 key={opened.id} id={opened.id} title={opened.title} call={call} here={here}
@@ -134,7 +135,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                 }}
               />
             ) : (
-              <div className={styles.cover}>
+              <div className={`${study.sheet} ${styles.cover}`}>
                 <p className={styles.title}>{next?.title ?? t.allFilled}</p>
                 <p>{next === undefined ? t.filledHint : t.optionalNote}</p>
                 {next === undefined ? null : <button type="button" className={`${look.btn} ${look.main}`} disabled={sending} aria-label={t.fillAria.replace("{title}", next.title)} onClick={() => open(next)}>{t.fill}{ICONS.arrow}</button>}
@@ -146,6 +147,14 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     </>,
   );
 }
+
+/** The small sheet of a questionnaire that is still blank. */
+const Leaf = () => (
+  <svg className={styles.leaf} viewBox="0 0 24 32" aria-hidden="true">
+    <path d="M.5 0H19L24 5V31.500a.5.5 0 0 1-.5.5H.5a.5.5 0 0 1-.5-.5V.5A.5.5 0 0 1 .5 0Z" />
+    <path d="M4 9.500h11" /><circle cx="5.500" cy="15.500" r="1.500" /><path d="M9.500 15.500h9" /><circle cx="5.500" cy="20.500" r="1.500" /><path d="M9.500 20.500h7" /><circle cx="5.500" cy="25.500" r="1.500" /><path d="M9.500 25.500h8" />
+  </svg>
+);
 
 type Finish = "saved" | "conflict" | "gone";
 
@@ -170,7 +179,7 @@ function FormCard({ id, title, call, here, onClose, onBusy, onFinished, onUnknow
   }, [attempt, id]);
 
   const page = (children: ReactNode) => (
-    <div className={styles.cover}>
+    <div className={`${study.sheet} ${styles.cover}`}>
       <h2 className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
       {children}
     </div>
@@ -185,7 +194,7 @@ function FormCard({ id, title, call, here, onClose, onBusy, onFinished, onUnknow
 
 type Question = Form["questions"][number];
 
-/** One question: circles for one answer, squares for several, a ruler for a scale, lines to write on. */
+/** One question as it stands on the printed sheet: circles for one answer, squares for several, a ruler for a scale, lines to write on. */
 function Field({ q, value, error, busy, onChange }: { q: Question; value: string | readonly string[]; error: string | undefined; busy: boolean; onChange: (value: string | readonly string[]) => void }) {
   const id = useId();
   const hint = q.kind === "scale" ? (q.scale === null ? "" : t.hintScale.replace("{min}", String(q.scale.min)).replace("{max}", String(q.scale.max)))
@@ -280,7 +289,7 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
   useEffect(() => { bar.current?.style.setProperty("width", `${total === 0 ? 0 : (done / total) * 100}%`); }, [done, total, reviewing]);
   return (
     <form onSubmit={(event) => void send(event)} noValidate>
-      <div>
+      <div className={`${study.sheet} ${styles.sheet}`}>
         <h2 ref={head} tabIndex={-1} className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
         {review === null ? (
           <>

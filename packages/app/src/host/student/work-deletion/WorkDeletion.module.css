@@ -9,7 +9,7 @@
 .row p{font-size:13px;line-height:1.5}
 .row>.action{min-height:44px}
 .action:disabled{opacity:.55;cursor:default}
-.note{padding:10px 0;border-block:1px solid var(--line)}
+.note{padding:10px 14px;border-radius:10px;background:var(--lift)}
 .gap{padding-top:12px}
 .form{grid-column:2/-1;max-width:640px;padding:12px 0 6px}
 .form .formActions{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:14px}

@@ -1,6 +1,5 @@
 "use client";
 
-import { LoadAlert } from "../../../states/States";
 import Rounds from "../../../shared/rounds/Rounds";
 
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
@@ -31,7 +30,8 @@ export default function MySubmissions({ read, receiptHref, onRetry }: { read: Hi
   if (read.kind === "nepoznato") {
     return (
       <ReceiptSection title={t.title}>
-        <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry }} />
+        <p role="alert">{t.unavailable}</p>
+        <p><Button tone="quiet" onClick={onRetry}>{t.retry}</Button></p>
       </ReceiptSection>
     );
   }

@@ -3,9 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { Nastavi } from "../nastavi/Nastavi";
-import { Files, Fold, Rules, Run, Sheet, ToolPage, Work, figures, fill, label } from "../tool/Tool";
+import { Files, Rules, Run, Sheet, ToolPage, Work, figures, fill, label } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
-import { ICONS } from "../../student/look/Look";
 import look from "../../student/look/look.module.css";
 import { izvjestajMessages as t } from "./messages.hr";
 import {
@@ -33,17 +32,15 @@ function Detail({ text }: { text: string }) {
 
 /** "Preuzmi kao PDF" is the browser's own print window over the sheet alone (tool.module.css); nothing is sent. */
 function savePdf(sheet: Element | null | undefined): void {
-  // What is folded belongs in the file too: every group of findings and the list of all checks.
-  sheet?.querySelectorAll("details").forEach((part) => part.setAttribute("open", ""));
+  // The closed list of all checks belongs in the file too.
+  sheet?.querySelector("details")?.setAttribute("open", "");
   window.print();
 }
 
 function Result({ view }: { view: View }) {
   const r = t.result;
   const paper = useRef<HTMLDivElement>(null);
-  const groups = (["error", "warning", "info"] as const).map((severity) => ({ severity, rows: view.findings.filter((f) => f.severity === severity) })).filter((g) => g.rows.length > 0);
-  // The findings fold by severity. On a wide window the heaviest group is open; on a phone the student opens one with a tap.
-  const wide = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 641px)").matches;
+  const groups = (["error", "warning", "info"] as const).map((severity) => ({ severity, rows: view.findings.filter((f) => f.severity === severity) }));
   return (
     <div ref={paper} className={styles.printable}>
     <Sheet title={r.heading}>
@@ -67,8 +64,9 @@ function Result({ view }: { view: View }) {
       <h3>{r.findingsHeading}</h3>
       {view.findingsTotal === 0 ? <p className={styles.say}>{r.findingsNone}</p> : (
         <>
-          {groups.map((g, i) => (
-            <Fold key={g.severity} open={wide && i === 0} name={<h4 data-severity={g.severity}>{r.severities[g.severity]} <span>{g.rows.length}</span></h4>}>
+          {groups.filter((g) => g.rows.length > 0).map((g) => (
+            <section key={g.severity} aria-label={r.severities[g.severity]}>
+              <h4 data-severity={g.severity}>{r.severities[g.severity]} ({g.rows.length})</h4>
               <ul className={styles.found}>
                 {g.rows.map((f, i) => (
                   <li key={`${f.title}|${f.where}|${i}`}>
@@ -78,12 +76,13 @@ function Result({ view }: { view: View }) {
                   </li>
                 ))}
               </ul>
-            </Fold>
+            </section>
           ))}
           {view.findingsTotal > view.findings.length ? <p>{fill(r.more, { shown: view.findings.length, total: view.findingsTotal })}</p> : null}
         </>
       )}
-      <Fold className={styles.checks} name={`${r.checksHeading} (${view.checksTotal})`}>
+      <details>
+        <summary>{`${r.checksHeading} (${view.checksTotal})`}</summary>
         <div className={styles.scroll}>
           <table className={styles.table}>
             <thead><tr><th scope="col">{r.checkColumns.title}</th><th scope="col">{r.checkColumns.status}</th><th scope="col">{r.checkColumns.points}</th></tr></thead>
@@ -99,11 +98,11 @@ function Result({ view }: { view: View }) {
           </table>
         </div>
         {view.checksTotal > view.checks.length ? <p>{fill(r.more, { shown: view.checks.length, total: view.checksTotal })}</p> : null}
-      </Fold>
+      </details>
       <p className={styles.end}>{t.note}</p>
     </Sheet>
     <div className={styles.save}>
-      <button type="button" className={look.btn} onClick={() => savePdf(paper.current)}>{r.savePdf}{ICONS.arrow}</button>
+      <button type="button" className={look.btn} onClick={() => savePdf(paper.current)}>{r.savePdf}</button>
       <p>{r.savePdfHint}</p>
     </div>
     </div>
