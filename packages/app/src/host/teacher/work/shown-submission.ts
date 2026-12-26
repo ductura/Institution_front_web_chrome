@@ -21,6 +21,8 @@ export type SubmissionTarget =
 
 export interface ShownSubmission {
   readonly target: SubmissionTarget;
+  /** The submitted version on screen; null while it is not confirmed or the text is still being written. */
+  readonly revision: number | null;
   /** The work page, which opens on the newest submission. */
   readonly href: string;
   /** Asks the server again; the answer also becomes the target. */
@@ -120,5 +122,5 @@ export function useShownSubmission(
   }, [documentId]);
   useEffect(() => { if (enabled) void recheck(); }, [recheck, key, enabled]);
 
-  return { target: targetOf(answer?.key === key ? answer.live : null, revision), href, recheck };
+  return { target: targetOf(answer?.key === key ? answer.live : null, revision), revision, href, recheck };
 }
