@@ -37,7 +37,9 @@
 .frame .rows { margin: 0; padding: 0; list-style: none; }
 .rows > li { border-top: 1px solid var(--rule-2); }
 .rows > li:last-child { border-bottom: 1px solid var(--rule-2); }
-.requestLine { padding-block: 16px; }
+.requestLine { padding-block: 16px; align-items: flex-start; }
+.requestLine .requestAction { min-height: 24px; }
+.passed p { margin: 0 0 4px; }
 .requestLine strong { font: 550 1.08rem/1.35 var(--ff-ui); }
 .subline { display: block; color: var(--ink-2); font-size: var(--fs-ui); margin-top: 2px; }
 .requestAction {
@@ -64,7 +66,7 @@
 .record p { margin: 4px 0; }
 .records > p { margin: 12px 0 0; color: var(--ink-2); }
 .deadline { font: 400 .94rem/1.5 var(--ff-ui); color: var(--ink-2); }
-.deadline > span { text-transform: uppercase; letter-spacing: .14em; font: 600 .75rem/1.5 var(--ff-ui); }
+.deadline > span { font: 600 .8125rem/1.5 var(--ff-ui); }
 .deadline time { display: block; color: var(--ink); font: 480 1.75rem/1.18 var(--ff-display); margin-block: 12px; }
 .deadline p, .decision p, .editor p { margin: 0; }
 .frame dialog:has(.editor) {

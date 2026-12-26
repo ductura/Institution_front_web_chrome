@@ -91,7 +91,7 @@ test("approval: the request leaves the inbox and the extension shows at once in 
   await expect(rows(page)).toHaveCount(2);
   await expect(inbox(page)).toContainText("Otvorenih zahtjeva: 2");
   await expect(rows(page).first()).toContainText("Ana Oglednić");
-  await expect(rows(page).first()).toContainText("Predloženi datum 20. 12. 2099. u 23:59");
+  await expect(rows(page).first()).toContainText("do 20. 12. 2099. u 23:59");
   await expect(rows(page).first()).toContainText("Ogledni razlog zahtjeva 51.");
 
   const first = rows(page).first();

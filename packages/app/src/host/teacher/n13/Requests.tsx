@@ -7,7 +7,7 @@ import type { DeadlineRequest, DecisionDraft, DecisionOutcome } from "../../../.
 import { momentHr } from "../n12/model";
 import styles from "./deadline-extension-layout.module.css";
 import { n13Messages as t } from "./messages.hr";
-import { kindText, openRequests, type RequestsRead } from "./requests-api";
+import { openRequests, type RequestsRead } from "./requests-api";
 
 const text = t.requests;
 const REASONS = [
@@ -68,13 +68,12 @@ function RequestRow({ request, who, decide, disabled }: {
           onClick={() => setExpanded(!expanded)}>{expanded ? t.hide : t.review}</Action>
       </div>
       <div className={styles.decision} id={panelId} hidden={!expanded} role="group" aria-label={text.decideRow(who)}>
-          <p>{kindText(request)}, {text.askedAt} {momentHr(request.createdAt)}</p>
-          <p>{text.proposed} {momentHr(request.proposedAt)}</p>
+          <p>{text.askedAt} {momentHr(request.createdAt)}</p>
           <p className="meta">{text.reasonOf}: {REASONS.find((r) => r.value === request.reasonId)?.label}{request.reasonId ? ". " : ""}{request.reason}</p>
           <p className="meta">{late ? text.proposedHintLate : text.proposedHint} {text.privacy}</p>
           <div className={styles.choice}>
-            <Action opens={mode !== "approve"} aria-pressed={mode === "approve"} disabled={busy !== null} onClick={() => choose("approve")}>{text.approve}</Action>
-            <Action opens={mode !== "decline"} aria-pressed={mode === "decline"} disabled={busy !== null} onClick={() => choose("decline")}>{text.decline}</Action>
+            <Action opens aria-pressed={mode === "approve"} disabled={busy !== null} onClick={() => choose("approve")}>{text.approve}</Action>
+            <Action opens aria-pressed={mode === "decline"} disabled={busy !== null} onClick={() => choose("decline")}>{text.decline}</Action>
           </div>
           {mode === "approve" && <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId}
             options={REASONS.map((r) => ({ ...r }))} onChange={(e) => setReasonId(e.target.value)} />}

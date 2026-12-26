@@ -113,9 +113,9 @@ describe("N13Extensions requests inbox", () => {
     expect(host.querySelector("[data-testid='n13-requests-count']")?.textContent).toBe(`${q.open}: 2`);
     const [first, second] = rows(host);
     expect(first!.textContent).toContain("Ana Horvat");
-    expect(first!.textContent).toContain(`${q.proposed} 20. 11. 2026. u 23:59`);
+    expect(first!.textContent).toContain(`${q.until} 20. 11. 2026. u 23:59`);
     expect(first!.textContent).toContain("Ogledni razlog r-1.");
-    expect(second!.textContent).toContain(q.kindLate);
+    expect(second!.textContent).toContain(q.rowLate);
     expect(rows(host)).toHaveLength(2);
     // PRODUCT §5: no figure per student on the page.
     expect(host.textContent).not.toMatch(/zahtjeva (od|po|studenta)/);
@@ -155,7 +155,8 @@ describe("N13Extensions requests inbox", () => {
     // Each decision opens its field, so it has the arrow until it is chosen.
     expect(decline.hasAttribute("data-opens")).toBe(true);
     await click(row, q.decline);
-    expect(decline.hasAttribute("data-opens")).toBe(false);
+    // The arrow stays on the chosen one too; the underline says which is chosen.
+    expect(decline.hasAttribute("data-opens")).toBe(true);
     expect(decline.getAttribute("aria-pressed")).toBe("true");
   });
 
