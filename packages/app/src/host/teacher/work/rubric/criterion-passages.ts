@@ -8,7 +8,7 @@ export const PASSAGES_MAX = 20;
 /** The linked paragraph ids of each criterion. */
 export type Links = ReadonlyMap<string, readonly string[]>;
 export type LinksRead = { kind: "ready"; rubricVersion: number; links: Links } | { kind: "unavailable" | "signedOut" };
-export type LinksSave = { kind: "saved"; passages: readonly string[] } | { kind: "changed"; links: Links } | { kind: "signedOut" | "gone" | "failed" | "unconfirmed" };
+export type LinksSave = { kind: "saved"; passages: readonly string[] } | { kind: "changed"; links: Links } | { kind: "otherVersion"; read: LinksRead } | { kind: "signedOut" | "gone" | "failed" | "unconfirmed" };
 
 export async function readLinks(call: Call, documentId: string): Promise<LinksRead> {
   try {
@@ -23,9 +23,11 @@ export async function readLinks(call: Call, documentId: string): Promise<LinksRe
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id) => b.includes(id));
 
 /** The write replaces the whole list, so it goes out only while the server still holds the list the teacher started from. */
-export async function saveLinks(call: Call, documentId: string, criterionId: string, from: readonly string[], passages: readonly string[]): Promise<LinksSave> {
+export async function saveLinks(call: Call, documentId: string, criterionId: string, rubricVersion: number, from: readonly string[], passages: readonly string[]): Promise<LinksSave> {
   const now = await readLinks(call, documentId);
   if (now.kind !== "ready") return { kind: now.kind === "signedOut" ? "signedOut" : "failed" };
+  // The latest rubric can reuse both the criterion id and its exact selection.
+  if (now.rubricVersion !== rubricVersion) return { kind: "otherVersion", read: now };
   const held = now.links.get(criterionId);
   if (held === undefined) return { kind: "gone" };
   if (same(held, passages)) return { kind: "saved", passages: held };

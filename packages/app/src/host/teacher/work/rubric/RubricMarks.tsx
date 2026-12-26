@@ -108,12 +108,15 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
     }
   };
 
+  const sameRubric = read.rubricVersion === read.currentVersion && passages.read?.kind === "ready"
+    && passages.read.rubricVersion === read.currentVersion;
   const started = Object.values(forms).some((f) => f.bound !== undefined);
   return (
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
       {read.rubricVersion !== read.currentVersion && <p role="status">{t.versionNote}</p>}
+      {passages.read?.kind === "ready" && !sameRubric && <p role="status">{criterionPassagesHr.versionMismatch}</p>}
       {passages.read?.kind === "unavailable" && <div role="status">{criterionPassagesHr.unavailable} <Button type="button" tone="secondary" onClick={passages.reload}>{criterionPassagesHr.retry}</Button></div>}
       {!started && <SubmissionNotice verdict={judge(undefined, submission.target)} submission={submission} />}
       <ul>
@@ -133,7 +136,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
                   { value: NONE, label: t.noLevel },
                 ]}
                 onChange={(value) => enter(mark, { level: value === NONE ? null : (Number(value) as Level) })} />
-              {criterion !== null && <CriterionPassages passages={passages} criterionId={mark.criterionId} title={title} documentId={documentId} call={call}
+              {sameRubric && criterion !== null && <CriterionPassages key={read.currentVersion} passages={passages} criterionId={mark.criterionId} title={title} documentId={documentId} call={call}
                 workHref={submission.href} revision={submission.revision} onSessionEnd={onSessionEnd} />}
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />

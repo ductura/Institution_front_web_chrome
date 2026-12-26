@@ -16,38 +16,46 @@ describe("paragraphs beside a criterion (OC-50)", () => {
 
   it("writes the whole list once, only over the list the teacher started from", async () => {
     const call = client(["b"]);
-    expect(await saveLinks(call, "d1", "k1", ["b"], ["b", "c"])).toEqual({ kind: "saved", passages: ["b", "c"] });
+    expect(await saveLinks(call, "d1", "k1", 1, ["b"], ["b", "c"])).toEqual({ kind: "saved", passages: ["b", "c"] });
     expect(puts(call)).toHaveLength(1);
     const other = client(["z"]);
-    expect(await saveLinks(other, "d1", "k1", ["b"], ["b", "c"])).toMatchObject({ kind: "changed" });
+    expect(await saveLinks(other, "d1", "k1", 1, ["b"], ["b", "c"])).toMatchObject({ kind: "changed" });
     expect(puts(other)).toHaveLength(0);
   });
 
   it("does not write again what an earlier lost answer had already written", async () => {
     const call = client(["c", "b"]);
-    expect(await saveLinks(call, "d1", "k1", [], ["b", "c"])).toMatchObject({ kind: "saved" });
+    expect(await saveLinks(call, "d1", "k1", 1, [], ["b", "c"])).toMatchObject({ kind: "saved" });
     expect(puts(call)).toHaveLength(0);
   });
 
   it.each([[401, "signedOut"], [404, "gone"], [422, "failed"], [503, "unconfirmed"]])("tells a %i apart as %s", async (status, kind) => {
-    expect(await saveLinks(client([], () => ({ ok: false, status, code: "x" })), "d1", "k1", [], ["b"])).toMatchObject({ kind });
+    expect(await saveLinks(client([], () => ({ ok: false, status, code: "x" })), "d1", "k1", 1, [], ["b"])).toMatchObject({ kind });
   });
 
   it("a read that fails is said to be unavailable and nothing is written over it", async () => {
     const call = vi.fn(async () => ({ ok: false, status: 503, code: "unavailable" })) as unknown as Call & ReturnType<typeof vi.fn>;
     expect(await readLinks(call, "d1")).toEqual({ kind: "unavailable" });
-    expect(await saveLinks(call, "d1", "k1", [], ["b"])).toEqual({ kind: "failed" });
+    expect(await saveLinks(call, "d1", "k1", 1, [], ["b"])).toEqual({ kind: "failed" });
     expect(puts(call)).toHaveLength(0);
   });
   it("an expired sign-in is told as such already by the read before the write", async () => {
     const call = vi.fn(async () => ({ ok: false, status: 401, code: "unauthorized" })) as unknown as Call & ReturnType<typeof vi.fn>;
-    expect(await saveLinks(call, "d1", "k1", [], ["b"])).toEqual({ kind: "signedOut" });
+    expect(await saveLinks(call, "d1", "k1", 1, [], ["b"])).toEqual({ kind: "signedOut" });
     expect(puts(call)).toHaveLength(0);
+  });
+
+  it("rejects a reused criterion id before writing or treating a matching list as saved", async () => {
+    for (const held of [["a"], ["b"], ["c"]]) {
+      const call = client(held);
+      expect(await saveLinks(call, "d1", "k1", 2, ["a"], ["b"])).toMatchObject({ kind: "otherVersion" });
+      expect(puts(call)).toHaveLength(0);
+    }
   });
 
   it("a criterion of another rubric version is never written to", async () => {
     const call = client([]);
-    expect(await saveLinks(call, "d1", "k9", [], ["b"])).toEqual({ kind: "gone" });
+    expect(await saveLinks(call, "d1", "k9", 1, [], ["b"])).toEqual({ kind: "gone" });
     expect(puts(call)).toHaveLength(0);
   });
 });

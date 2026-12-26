@@ -8,11 +8,11 @@ import { textBlocksOfDocument, type TextBlock } from "../../../shared/provenance
 import { pinReplay, replayLink } from "../../../shared/replay-entry/entry";
 import { MentorContent } from "../../n06/MentorTools";
 import { criterionPassagesHr as t } from "./criterion-passages.messages.hr";
-import { linkedOf, PASSAGES_MAX, readLinks, saveLinks, type Links, type LinksRead } from "./criterion-passages";
+import { linkedOf, PASSAGES_MAX, readLinks, saveLinks, type LinksRead } from "./criterion-passages";
 import type { Call } from "./port";
 import css from "./CriterionPassages.module.css";
 
-export type Passages = { read: LinksRead | null; blocks: readonly TextBlock[] | null; replace: (links: Links) => void; reload: () => void };
+export type Passages = { read: LinksRead | null; blocks: readonly TextBlock[] | null; replace: (read: LinksRead) => void; reload: () => void };
 
 /** Read once for all the criteria. The paragraphs are those of the work on screen. */
 export function useCriterionPassages(call: Call, documentId: string): Passages {
@@ -26,7 +26,7 @@ export function useCriterionPassages(call: Call, documentId: string): Passages {
     void readLinks(call, documentId).then((next) => { if (live) setRead(next); });
     return () => { live = false; };
   }, [call, documentId, round]);
-  return { read, blocks, reload: () => setRound((n) => n + 1), replace: (links) => setRead((now) => (now?.kind === "ready" ? { ...now, links } : now)) };
+  return { read, blocks, reload: () => setRound((n) => n + 1), replace: setRead };
 }
 
 const brief = (text: string, max: number): string => {
@@ -53,13 +53,13 @@ export function CriterionPassages({ passages, criterionId, title, documentId, ca
         </li>
       ))}</ul>}
       <Button type="button" tone="secondary" aria-label={t.open(action, title)} onClick={() => setOpen(true)}>{action}</Button>
-      {open && <Picker {...{ passages, blocks, ids, criterionId, title, documentId, call, onSessionEnd }} onClose={() => setOpen(false)} />}
+      {open && <Picker {...{ passages, read, blocks, ids, criterionId, title, documentId, call, onSessionEnd }} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function Picker({ passages, blocks, ids, criterionId, title, documentId, call, onSessionEnd, onClose }: {
-  passages: Passages; blocks: readonly TextBlock[]; ids: readonly string[]; criterionId: string; title: string; documentId: string; call: Call;
+function Picker({ passages, read, blocks, ids, criterionId, title, documentId, call, onSessionEnd, onClose }: {
+  passages: Passages; read: Extract<LinksRead, { kind: "ready" }>; blocks: readonly TextBlock[]; ids: readonly string[]; criterionId: string; title: string; documentId: string; call: Call;
   onSessionEnd: (() => void) | undefined; onClose: () => void;
 }) {
   const [from, setFrom] = useState(ids);
@@ -74,7 +74,6 @@ function Picker({ passages, blocks, ids, criterionId, title, documentId, call, o
   // Linked paragraphs that are not in the work on screen: always listed, whatever is searched for, so they can be taken off.
   const gone = [...new Set([...from, ...chosen])].filter((id) => !blocks.some((block) => block.id === id));
   const full = chosen.length >= PASSAGES_MAX;
-  const links = (passages.read?.kind === "ready" ? passages.read.links : new Map()) as Links;
   const choice = (id: string, label: string) => {
     const on = chosen.includes(id);
     return <Checkbox key={id} label={label} checked={on} disabled={busy || (full && !on)}
@@ -83,16 +82,21 @@ function Picker({ passages, blocks, ids, criterionId, title, documentId, call, o
   const save = async () => {
     setBusy(true);
     setError(undefined);
-    const sent = await saveLinks(call, documentId, criterionId, from, chosen);
+    const sent = await saveLinks(call, documentId, criterionId, read.rubricVersion, from, chosen);
     if (!live.current) return;
     setBusy(false);
+    if (sent.kind === "otherVersion") {
+      passages.replace(sent.read);
+      onClose();
+      return;
+    }
     if (sent.kind === "saved") {
-      passages.replace(new Map(links).set(criterionId, sent.passages));
+      passages.replace({ ...read, links: new Map(read.links).set(criterionId, sent.passages) });
       onClose();
       return;
     }
     if (sent.kind === "changed") {
-      passages.replace(sent.links);
+      passages.replace({ ...read, links: sent.links });
       const now = sent.links.get(criterionId) ?? [];
       setFrom(now);
       setChosen(now);
