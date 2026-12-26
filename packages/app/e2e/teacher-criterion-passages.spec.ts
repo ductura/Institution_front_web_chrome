@@ -30,6 +30,8 @@ for (const width of [1440, 360]) {
     await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
     let passages: string[] = [];
     let down = false;
+    let aidVersion = 3;
+    let replaceAtWrite = false;
     const aid = () => ({ criterionId: "tema", passages, examples: [] });
     const puts: string[][] = [];
     const json = (path: string, body: object) => page.route(`**/api/v1/${path}`, (route) => route.fulfill({ json: body }));
@@ -42,9 +44,14 @@ for (const width of [1440, 360]) {
     await json(`teacher/assignments/${ASSIGNMENT}/rubric`, { version: 3, criteria: [{ id: "tema", title: "Tema rada", levels: LEVELS }] });
     await json(`teacher/works/${WORK}/rubric`, { rubricVersion: 3, marks: [{ criterionId: "tema", level: null, note: null }] });
     await page.route(`**/api/v1/teacher/works/${WORK}/rubric-aids`, (route) => (down
-      ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fulfill({ json: { rubricVersion: 3, criteria: [aid()] } })));
-    await page.route(`**/api/v1/teacher/works/${WORK}/rubric/tema/passages`, (route) => {
-      passages = (route.request().postDataJSON() as { passages: string[] }).passages;
+      ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fulfill({ json: { rubricVersion: aidVersion, criteria: [aid()] } })));
+    await page.route(`**/api/v1/teacher/works/${WORK}/rubric/tema/passages/submission/version`, (route) => {
+      const body = route.request().postDataJSON();
+      expect(body.expectedSubmissionId).toBeNull();
+      expect(body.expectedRubricVersion).toBe(3);
+      if (replaceAtWrite) aidVersion = 4;
+      if (body.expectedRubricVersion !== aidVersion) return route.fulfill({ status: 409, json: { error: "conflict" } });
+      passages = body.passages;
       puts.push(passages);
       return route.fulfill({ json: aid() });
     });
@@ -108,5 +115,28 @@ for (const width of [1440, 360]) {
     down = false;
     await failed.getByRole("button", { name: "Pokušaj ponovno" }).press("Enter");
     await expect(page.getByRole("list", { name: "Odlomci uz kriterij Tema rada" }).getByRole("listitem")).toHaveCount(20);
+
+    // Change the version after the last GET. Keep the selection visible and do not resubmit.
+    await page.getByRole("button", { name: "Uredi odlomke uz kriterij Tema rada" }).press("Enter");
+    await dialog.getByRole("checkbox", { name: `2. ${TEXTS[1]}` }).press("Space");
+    replaceAtWrite = true;
+    await dialog.getByRole("button", { name: "Spremi" }).press("Enter");
+    await expect(dialog).toContainText("Predaja ili verzija rubrike promijenila se.");
+    await expect(dialog.getByRole("button", { name: "Spremi" })).toBeDisabled();
+    await expect(dialog.getByRole("checkbox", { name: `2. ${TEXTS[1]}` })).not.toBeChecked();
+    expect(puts).toHaveLength(2);
+    await dialog.getByRole("button", { name: "Odustani" }).click();
+    replaceAtWrite = false;
+    aidVersion = 3;
+
+    // A replacement rubric reuses both the criterion id and the linked paragraphs.
+    await page.getByRole("button", { name: "Uredi odlomke uz kriterij Tema rada" }).press("Enter");
+    await dialog.getByRole("checkbox", { name: `2. ${TEXTS[1]}` }).press("Space");
+    aidVersion = 4;
+    await dialog.getByRole("button", { name: "Spremi" }).press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Verzije kriterija se razlikuju." })).toBeVisible();
+    await expect(page.locator("[data-criterion-passages]")).toHaveCount(0);
+    expect(puts).toHaveLength(2);
   });
 }
