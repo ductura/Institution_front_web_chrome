@@ -15,6 +15,17 @@ import type { Histories } from "../video";
 type Span = Pick<SessionSpan, "first" | "last">;
 type Text = { readonly removed: string; readonly inserted: string };
 
+/** A row may combine changes. Only name evidence shared by every change it shows. */
+export function rowEvidence(changes: readonly Pick<ReplayPlayerChange, "index" | "evidenceKind">[], { first, last }: Span) {
+  const kind = changes[first - 1]?.evidenceKind;
+  if (!kind) return null;
+  for (let index = first; index <= last; index++) {
+    const change = changes[index - 1];
+    if (change?.index !== index || change.evidenceKind !== kind) return null;
+  }
+  return kind;
+}
+
 /** Where the replay of a session stops: after each word typed and after every other change; the last one is the end of the session. */
 export function stopsOf({ first, last }: Span, groups: readonly ChangeGroup[], texts: ReadonlyMap<number, Text>): readonly number[] {
   const ends = new Set(groups.filter((g) => g.last >= first && g.first <= last).map((g) => g.last));

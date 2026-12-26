@@ -19,6 +19,8 @@ import { ViewDefaultsSettings } from "../../../src/host/settings/views/ViewDefau
 import { TeachingDefaultsSettings } from "../../../src/host/settings/teaching/TeachingDefaultsSettings";
 import { ShortcutsSettings } from "../../../src/host/settings/shortcuts/ShortcutsSettings";
 import { LookPage } from "../../../src/host/student/look/Look";
+import { offersStaffEnrol } from "../../../src/host/student/enrol/staff-entry";
+import { enrolText } from "../../../src/host/student/enrol/messages.hr";
 import { shellRole } from "../../../src/routes";
 import type { ShellRole } from "../../../../../src/components/shell/nav.ts";
 import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSettings";
@@ -29,7 +31,7 @@ import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSett
  */
 export function ProfileSettings({ notifications }: { notifications?: NotificationSettingsPort }) {
   const { app } = useLocale();
-  const { base, role: hostRole } = useHost();
+  const { base, role: hostRole, accounts = [] } = useHost();
   const p = app.profile;
   const [name, setName] = useState<string | null | undefined>(undefined);
   const [role, setRole] = useState<ShellRole | null>(null);
@@ -56,7 +58,10 @@ export function ProfileSettings({ notifications }: { notifications?: Notificatio
             <ProfileFaceSettings initials={initialsOf(name)}>
               <strong>{name === undefined ? app.host.loading : name ?? p.name.none}</strong>
               {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile. */}
-              <p>{p.name.hint} <a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a></p>
+              <p>{p.name.hint} <a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a>
+                {/* IDN-17: a quiet way for staff who also study; a student has the page in the menu. */}
+                {offersStaffEnrol(hostRole, accounts) ? <><br /><a href={appHref(base, "/student/upis-u-kolegij")}>{enrolText.staffEntry}</a></> : null}
+              </p>
             </ProfileFaceSettings>
           </Pane>
         ) },

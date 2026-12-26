@@ -12,7 +12,7 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { CompareWithDialog, SubmissionComparisonDialogs, type RoundSummary } from "../../../../../../src/components/editor/diff/SubmissionComparisonDialogs.tsx";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { comparisonHr as t } from "../../../../../../src/components/editor/diff/messages.hr.ts";
-import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
+import { SubmissionCompareDialog } from "../compare/LazySubmissionCompareDialog";
 
 type Mode = "with" | "round" | "submissions" | null;
 

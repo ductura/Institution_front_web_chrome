@@ -76,3 +76,11 @@ export function buildSheet(questions: readonly Question[], fields: Fields): Buil
   }
   return answers.length === 0 ? { ok: false, error: "none" } : { ok: true, answers };
 }
+
+/** STE-UPI-1: an answer as the student reads it before sending: option labels, never codes. */
+export function shownAnswer(q: Question, value: Value): string {
+  const label = (code: string) => q.options?.find((o) => o.code === code)?.label ?? code;
+  if (Array.isArray(value)) return value.map(label).join(", ");
+  if (q.kind === "single") return label(String(value));
+  return q.kind === "number" ? String(value).replace(".", ",") : String(value);
+}

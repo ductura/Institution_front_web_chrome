@@ -1,4 +1,5 @@
-import type { RestoreMark, SuggestionMark } from "../replay-marks";
+import type { ReplayCitationChange } from "./replay-citations";
+import type { ArrivalMark, RestoreMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -7,6 +8,7 @@ import {
   buildReplayTimeline,
   type ReplayAnnotation,
   type ReplayChangeKind,
+  type ReplaySourceChanges,
   type ReplayEvidenceKind,
   type ReplayResolution,
   type ReplayStepReplayer,
@@ -22,7 +24,7 @@ import {
  * paragraph history from the same record, and nothing here takes who looks
  * as an input (PRODUCT §5 rule 5).
  *
- * It is the replay timeline without time. No minute, no pause and no
+ * Only a segment with an arrival carries both minutes. No pause or
  * distance between segments reaches its output: the timeline is built with
  * no session break at all, so the time between segments is never compared
  * (D-143, D-239; tempo is rb 262). A change is only "change n of N".
@@ -44,14 +46,20 @@ export type ReplayGap =
   /** A break with no document to resume from: what follows is not replayed. */
   | "not_resumed";
 
-/** One change, as the player shows it: no time of any kind. */
+/** A change in chain order. */
 export type ReplayPlayerChange = ReplayAnnotation & {
   /** 1 to N, in chain order. */
   index: number;
+  /** Recorded event of the first step. Steps may share it and it can restart after a gap. */
+  sequence?: number;
   kind: ReplayChangeKind;
   source: EvidenceSourceV2;
   /** PASTE-IZVOR: as the timeline's change. */
   pasteExternal?: EvidencePasteExternalV4;
+  /** Verified source membership changes only. A removed id can enter again at a later index. */
+  sourceChanges?: ReplaySourceChanges;
+  /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
+  citationChanges?: readonly ReplayCitationChange[];
   /** R-61: as the timeline's change. */
   evidenceKind?: ReplayEvidenceKind;
   blockIds: readonly string[];
@@ -106,6 +114,7 @@ export type ReplayPlayer =
 export type ReplayRecord = {
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
+  arrivals?: Readonly<Record<string, ArrivalMark>>;
   startDocument: string | null;
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;
@@ -170,19 +179,23 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
+      sequence,
       kind,
       source,
+      ...(citationChanges && { citationChanges }),
       ...(pasteExternal && { pasteExternal }),
+      ...(sourceChanges && { sourceChanges }),
       ...(evidenceKind && { evidenceKind }),
       blockIds: [...blockIds],
       segment,
       ...(studio && { studio }),
       ...(restore && { restore }),
       ...(suggestion && { suggestion }),
+      ...(arrival && { arrival }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
     };
   });
@@ -210,7 +223,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       }),
       gaps,
     ) as ParagraphHistoryEntry[];
-  return {
+  const player: Extract<ReplayPlayer, { ok: true }> = {
     ok: true,
     total: changes.length,
     entries,
@@ -221,6 +234,64 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       let history = histories.get(blockId);
       if (history === undefined) histories.set(blockId, (history = historyOf(blockId)));
       return history;
+    },
+  };
+  originals.set(player, timeline);
+  return player;
+}
+
+/** All positions are one-based. The segment hash binds the document, event and chain prefix,
+ * even when a gap restarts event numbering. This identifies a step, never a submission attempt. */
+export type ReplayStepReference = {
+  readonly segmentHash: string;
+  readonly sequence: number;
+  readonly step: number;
+};
+
+export type ReplayStepReferences = {
+  /** Raw record step, before presentation joins identifier assignments. */
+  at(index: number): ReplayStepReference | null;
+  /** Exact raw step, never a neighbour or an unplayed step beyond a break. */
+  indexOf(reference: ReplayStepReference): number | null;
+};
+
+type Original = Extract<ReplayPlayer, { ok: true }>;
+// A shown player may copy the original's fields while renumbering its steps. Only the original
+// has these coordinates. Keep the lookup lazy: most readers never request the index.
+const originals = new WeakMap<Original, Extract<ReplayTimeline, { ok: true }>>();
+
+/** Call on the original player. Translate shown positions with stepOf before lookup and shownOf
+ * after resolving a reference. A gap and the initial document have no reference. */
+export function replayStepReferences(player: ReplayPlayer): ReplayStepReferences | null {
+  const timeline = player.ok && originals.get(player);
+  if (!timeline) return null;
+  // buildReplayTimeline checks one change per recorded step. Event sequences are consecutive
+  // inside a segment but can restart after a break, so count within each (segment, sequence).
+  const steps: ReplayStepReference[] = [];
+  const first = new Map<string, number>();
+  for (const { segment, sequence, index } of timeline.changes) {
+    const segmentHash = timeline.segmentHashes[segment];
+    if (!segmentHash || !Number.isSafeInteger(sequence) || sequence < 1) return null;
+    const key = segmentHash + "/" + sequence;
+    const previous = steps.at(-1);
+    const same = previous?.segmentHash === segmentHash && previous.sequence === sequence;
+    if (!same) {
+      if (first.has(key)) return null;
+      first.set(key, index);
+    }
+    steps.push({ segmentHash, sequence, step: same ? previous.step + 1 : 1 });
+  }
+  return {
+    at(index) {
+      const ref = steps[index - 1];
+      return ref ? { ...ref } : null;
+    },
+    indexOf({ segmentHash, sequence, step }) {
+      const start = first.get(segmentHash + "/" + sequence);
+      if (start === undefined || !Number.isSafeInteger(step) || step < 1) return null;
+      const index = start + step - 1;
+      const ref = steps[index - 1];
+      return ref?.segmentHash === segmentHash && ref.sequence === sequence && ref.step === step ? index : null;
     },
   };
 }

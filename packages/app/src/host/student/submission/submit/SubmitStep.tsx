@@ -9,6 +9,7 @@
 import { Button, Dialog, StepCheck, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
+import { RetentionNotice } from "./RetentionNotice";
 import { RevisionReview } from "../revision-review/RevisionReview";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { LoadAlert } from "../../../states/States";
@@ -124,6 +125,7 @@ function Step(props: SubmitStepProps) {
         <FlowStep title={t.title} tag={panelTag} busy={sending} current={4}>
           <FlowDuo work paper={<WorkSheet nodes={ready?.nodes} />}>
             {work.kind === "empty" && <p role="status">{t.empty}</p>}
+            {ready !== null && !offline && <RetentionNotice assignmentId={assignmentId} documentId={ready.documentId} />}
             {ready !== null && !offline && due !== null && <TimeLeft dueAt={due} />}
             {ready !== null && offline && (
               <>

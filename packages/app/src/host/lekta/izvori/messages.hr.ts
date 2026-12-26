@@ -2,7 +2,7 @@
 export const izvoriMessages = {
   title: "Provjera s vlastitim izvorima",
   lead: "Usporedite svoj rad s građom koju ste koristili (izvještaji, projekti, članci). Lekta traži odlomke koji se doslovno poklapaju s građom, a nemaju oznaku navoda, i brojke ili oznake iz rada kojih u građi nema.",
-  privacy: "Sve se radi u ovom pregledniku: datoteke se ne šalju na poslužitelj i ne ostaju zapisane kad zatvorite stranicu. Rezultat vidite samo vi.",
+  privacy: "Sve se radi u ovom pregledniku: datoteke se ne šalju na poslužitelj i ne ostaju zapisane kad zatvorite stranicu. Rezultat vidite samo Vi.",
   back: "Natrag na Lektine alate",
   work: {
     heading: "Vaš rad",

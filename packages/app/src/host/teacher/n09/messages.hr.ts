@@ -4,6 +4,9 @@ import { pluralHr } from "@/lib/i18n/hr";
 
 export const n09Messages = {
   title: "Reprodukcija rada",
+  checkedThrough: (last: number) => `Učitani zapis provjeren je do promjene ${last}.`,
+  checkedWithGaps: (last: number) => `U učitanom zapisu ima praznina. Posljednja provjerena promjena je ${last}.`,
+  checkedUntilBreak: (last: number) => `Zbog praznine u zapisu provjera se zaustavila nakon promjene ${last}.`,
   beginningLabel: "Tekst iz prvog dijela zapisa",
   beginningNote: "Učitavanje još traje. Prikazan je tekst iz prvog dijela zapisa. Cijeli zapis još nije provjeren.",
   withheld: "Zapis nastajanja vidi se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
@@ -32,8 +35,9 @@ export const n09Messages = {
   sessionApproximation: "Prikazan je početak sesije. Točna promjena nije zabilježena uz ovo mjesto.",
   intro: "Ovo je nastanak rada, promjenu po promjenu. Služi razgovoru o radu, ne ocjeni. Bez vremenske osi i bez trajanja.",
   /** For a record that carries sessions: the sessions show the day and the minutes the server took them, nothing finer. */
-  introSessions: "Nastanak rada, promjenu po promjenu. Student i mentor vide isto.",
-  foot: "Isti prikaz vide student, mentor i nastavnik zadatka. Reprodukciju smijete gledati i prije predaje; student to zna iz obavijesti o zadatku.",
+  introSessions: "Nastanak rada, promjenu po promjenu.",
+  shapeUnavailable: "Oblik lista nije dostupan. Prikazan je uobičajeni list.",
+  foot: "Reprodukciju smijete gledati i prije predaje. Student to zna iz obavijesti o zadatku.",
   loading: "Učitavam promjene rada…",
   error: "Promjene rada trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",

@@ -139,6 +139,12 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
     await page.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + '/' + role + '.png' });
   }
+  await panel.getByRole('tab', { name: /^Promjene/ }).click();
+  await expect(panel.getByText('Vrsta dokaza: opaženo.', { exact: true }).first()).toBeVisible();
+  if (process.env.REPLAY_SHOTS) {
+    await panel.screenshot({ path: process.env.REPLAY_SHOTS + '/' + role + '-changes.png' });
+  }
+  await panel.getByRole('tab', { name: 'Tekst', exact: true }).click();
   await open.click();
   const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
   await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible();

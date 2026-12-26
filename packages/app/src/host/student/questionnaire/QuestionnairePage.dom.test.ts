@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V18-UPITNIK-ISPUNJAVANJE: the page mounted in jsdom with a test double for the client. Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,7 +57,12 @@ describe("QuestionnairePage in the browser", () => {
   const rowOf = (title: string) => [...host.querySelectorAll<HTMLButtonElement>("[data-testid=questionnaire] button")].find((b) => b.querySelector("strong")?.textContent === title)!;
   const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
   const pick = async (value: string) => { await click(host.querySelector(`input[type=radio][value="${value}"]`)!); };
-  const submit = async () => { await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
+  const press = async () => { await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
+  /** Through the review to the server: the first press shows the answers, the next one sends them. */
+  const submit = async () => {
+    if (!text().includes(t.reviewTitle)) { await press(); if (!text().includes(t.reviewTitle)) return; }
+    await press();
+  };
 
   it("focuses the requested row after loading and reports closed links without requesting a form", async () => {
     const original = window.location.href;
@@ -85,7 +91,7 @@ describe("QuestionnairePage in the browser", () => {
 
   it("an error is not an empty list, and an empty list says so", async () => {
     await render(apiOf({ "student.questionnaires.get": () => fail(503, "unavailable") }).call);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.noQuestionnaires.title);
     await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [] }) }).call);
     expect(text()).toContain(t.noQuestionnaires.title);
@@ -101,6 +107,26 @@ describe("QuestionnairePage in the browser", () => {
     expect(text()).toContain(t.filled);
     expect(button(t.fillAria.replace("{title}", ROW_B.title))).toBeUndefined();
     expect(rowOf(ROW_B.title)).toBeUndefined();
+  });
+
+  it("shows the answers for review before sending, and lets the student go back to them (STE-UPI-1)", async () => {
+    const { call, calls } = apiOf({
+      "student.questionnaires.get": () => ok({ questionnaires: [ROW_A] }),
+      "student.questionnaire.get": () => ok(FORM),
+      "student.questionnaire-responses.post": () => ok(undefined, 204),
+    });
+    await render(call);
+    await click(rowOf(ROW_A.title));
+    await pick("da");
+    await press();
+    expect(text()).toContain(t.reviewTitle);
+    expect([...host.querySelectorAll("dd")].map((d) => d.textContent)).toEqual(["Da", t.noAnswer]);
+    expect(calls.map((c) => c.id)).not.toContain("student.questionnaire-responses.post");
+    await click(button(t.edit));
+    expect(host.querySelector<HTMLInputElement>('input[value="da"]')!.checked).toBe(true);
+    await press();
+    await press();
+    expect(calls.filter((c) => c.id === "student.questionnaire-responses.post")).toHaveLength(1);
   });
 
   it("shows success only after the server's answer, and posts the typed sheet", async () => {
@@ -193,6 +219,7 @@ describe("QuestionnairePage in the browser", () => {
     await pick("da");
     await submit();
     expect(text()).toContain(t.unknown);
+    await click(button(t.edit));
     expect((host.querySelector('input[type=radio][value="da"]') as HTMLInputElement).checked).toBe(true);
   });
 
@@ -210,7 +237,8 @@ describe("QuestionnairePage in the browser", () => {
     await render((() => fn) as never);
     await click(rowOf(ROW_A.title));
     await pick("da");
-    const sending = submit();
+    await press();
+    const sending = press();
     await act(async () => { await Promise.resolve(); });
     expect(rowOf("Drugi upitnik").disabled).toBe(true);
     await act(async () => { release(); await sending; });

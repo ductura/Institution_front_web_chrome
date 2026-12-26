@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { parseDocument } from 'yaml';
 
 import { LOGOUT_PATH, READ_POSTS, requestAllowed, safeLocation, stagingOrigin } from '../../e2e/staging-smoke/write-policy.mjs';
+import { replayViewKind, studentReplayPath, studentReplayWork } from '../../e2e/staging-smoke/student-replay-work.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -163,6 +164,62 @@ test('reports carry neither an address nor a query', () => {
   assert.equal(safeLocation(`${web}/api/v1/auth/callback?code=x&state=y`, web), '[staging]/api/v1/auth/callback');
   assert.equal(safeLocation('https://oidc.example.test/interaction/abc?x=1', web), '[drugo podrijetlo]/interaction/abc');
   assert.equal(safeLocation('not a url', web), '(neispravan URL)');
+});
+
+test('only the verified demo student replay scope permits the two exact POST reads of that work', () => {
+  const web = 'https://staging.example.test';
+  const selected = 'ogledni-rad';
+  const replay = '/api/v1/evidence/replay';
+  const summary = '/api/v1/process-summary';
+  for (const [path, body] of [
+    [replay, JSON.stringify({ documentId: selected, from: 0 })],
+    [summary, JSON.stringify({ documentId: selected })],
+  ]) {
+    assert.equal(requestAllowed('POST', web + path, web), false, 'default or teacher guard');
+    assert.equal(requestAllowed('POST', web + path, web, selected, body), true);
+    assert.equal(requestAllowed('POST', web + path, web, 'drugi-rad', body), false);
+    assert.equal(requestAllowed('POST', web + path, web, selected, null), false);
+    assert.equal(requestAllowed('POST', web + path, web, selected, '['), false);
+    assert.equal(requestAllowed('PUT', web + path, web, selected, body), false);
+    for (const address of [`${web}${path}/`, `${web}${path}?`, `${web}${path}?a=1`, `https://oidc.example.test${path}`, `http://staging.example.test${path}`]) {
+      assert.equal(requestAllowed('POST', address, web, selected, body), false);
+    }
+  }
+  assert.equal(requestAllowed('POST', `${web}${summary}/details`, web, selected, JSON.stringify({ documentId: selected })), false);
+  const spec = read(`${dir}staging.smoke.ts`);
+  assert.equal([...spec.matchAll(/guard\.allowStudentReplay\(/g)].length, 1);
+  assert.match(spec, /await signIn\(page, 'demo-student'\);\s*await expectSession\(page, 'student', true\);[\s\S]*?guard\.allowStudentReplay\(work\.documentId\)/);
+});
+
+test('only an existing, unambiguous text work with unchanged notice can seed the replay', () => {
+  const first = '00000000-0000-4000-8000-000000000001';
+  const second = '00000000-0000-4000-8000-000000000002';
+  const ongoing = { assignmentId: first, workId: 'rad-u-tijeku', revision: 1, noticeChangedSinceSeen: false, state: 'in_progress', submittedAt: null };
+  const submitted = { ...ongoing, assignmentId: second, workId: 'predani-rad', state: 'submitted', submittedAt: '2026-12-20T11:00:00.000Z' };
+  assert.deepEqual(studentReplayWork({ works: [submitted, ongoing] }), { assignmentId: first, documentId: ongoing.workId });
+  assert.deepEqual(studentReplayWork({ works: [submitted] }), { assignmentId: second, documentId: submitted.workId });
+  assert.deepEqual(studentReplayWork({ works: [{ ...ongoing, documentKind: 'text', workKind: 'text' }] }), { assignmentId: first, documentId: ongoing.workId });
+  assert.equal(studentReplayWork({ works: [ongoing, { ...ongoing, workId: 'drugi-rad' }] }), null);
+  for (const change of [
+    { assignmentId: 'not-an-id' }, { assignmentId: `${first}\n` }, { workId: '' }, { revision: -1 },
+    { noticeChangedSinceSeen: true }, { noticeChangedSinceSeen: undefined }, { documentKind: 'slides' },
+    { documentKind: 'text', workKind: 'spreadsheet' }, { state: 'not_started' }, { submittedAt: submitted.submittedAt },
+  ]) assert.equal(studentReplayWork({ works: [{ ...ongoing, ...change }] }), null);
+  assert.deepEqual(studentReplayWork({ works: [{ ...ongoing, revision: 0 }, submitted] }), { assignmentId: second, documentId: submitted.workId });
+  assert.deepEqual(studentReplayWork({ works: [{ ...ongoing, revision: 0 }] }), { assignmentId: first, documentId: ongoing.workId });
+  assert.equal(studentReplayWork({ works: [] }), null);
+  assert.throws(() => studentReplayWork(null), /neočekivan oblik/);
+  assert.equal(studentReplayPath(first, '/aplikacija'), `/aplikacija/student/radni-prostor/${first}/reprodukcija`);
+  assert.throws(() => studentReplayPath(`${first}/urednik`, '/aplikacija'), /Neispravan identifikator/);
+});
+
+test('the replay response distinguishes the checked empty view from a record with sessions', () => {
+  const replayFormat = 'ductus-evidence-replay-v1';
+  assert.equal(replayViewKind({ replayFormat, segmentCount: 0 }), 'empty');
+  assert.equal(replayViewKind({ replayFormat, segmentCount: 1 }), 'sessions');
+  for (const body of [null, { segmentCount: 0 }, { replayFormat, segmentCount: -1 }, { replayFormat, segmentCount: '0' }]) {
+    assert.throws(() => replayViewKind(body), /neočekivan odgovor/);
+  }
 });
 
 test('a failed request is reported by its path, never by its address', () => {

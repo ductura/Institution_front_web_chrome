@@ -11,6 +11,7 @@
 import { Button, Dialog, StepCheck, StepKv, StepLoading, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
+import { RetentionNotice } from "../submit/RetentionNotice";
 import { RevisionReview } from "../revision-review/RevisionReview";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import StudentStatement from "../../statement/StudentStatement";
@@ -216,6 +217,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
             descriptionId={i === 0 && row.severity === "block" ? BLOCK_ID : undefined} />)}
         </section>
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
+        {s.work.kind === "ready" && !s.offline && <RetentionNotice assignmentId={assignmentId} documentId={s.work.documentId} />}
         {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
         <h3 className={og.group}>{t.tools}</h3>
         {decl.view === "loading" && <StepLoading message={dt.dialogLoading} />}

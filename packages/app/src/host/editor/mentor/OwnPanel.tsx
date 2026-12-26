@@ -13,6 +13,7 @@ import type { NotePlace } from "../../../../../../src/client/sealed-self-note/co
 
 import { SealedSelfNote } from "../sealed-self-note/SealedSelfNote";
 import { dateText } from "./mentor-model";
+import styles from "./Mentor.module.css";
 import { mentorCardHr } from "./messages.hr";
 
 /** `undefined` still reading; `null` a failed read; `{ place: null }` nothing kept yet. */
@@ -76,7 +77,7 @@ function ReadingMark({ reading: given, onGo, mark, here }: {
   return (
     <>
       {place === null ? <p>{t.stopNone}</p> : <p>{t.stopKept.replace("{date}", updatedAt === null ? "" : dateText(updatedAt))}</p>}
-      <div>
+      <div className={styles.row}>
         {place !== null && onGo && <Button size="dense" tone="secondary" onClick={() => setGone(!onGo(place))}>{t.stopGo}</Button>}
         {mark && here && <Button size="dense" tone="secondary" disabled={busy} onClick={setHere}>{busy ? t.stopSaving : t.stopSet}</Button>}
         {mark && place !== null && <Button size="dense" tone="quiet" disabled={busy} onClick={() => void write(() => mark.clear(), t.stopCleared)}>{t.stopClear}</Button>}

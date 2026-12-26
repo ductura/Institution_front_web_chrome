@@ -10,10 +10,9 @@ import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
 import { ICONS, LookPage } from "../look/Look";
 import look from "../look/look.module.css";
-import study from "../study/study.module.css";
 import styles from "./QuestionnairePage.module.css";
 import { questionnaireText as t } from "./messages.hr";
-import { answered, buildSheet, emptyField, MAX_TEXT, scaleValues, type Fields } from "./model";
+import { answered, buildSheet, emptyField, MAX_TEXT, scaleValues, shownAnswer, type Fields, type Value } from "./model";
 import { readForm, readList, sendSheet, type Form, type FormRead, type ListRead, type Row } from "./read";
 
 type Api = ReturnType<typeof createApi>;
@@ -78,7 +77,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
 
   // The anonymity notice stays on the page in every state.
   const frame = (children: ReactNode) => (
-    <LookPage title={t.title} sub={<span role="note">{t.anonymityNotice}</span>} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>{children}</LookPage>
+    <LookPage title={t.title} sub={<span role="note">{t.anonymityNotice}</span>} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true }}>{children}</LookPage>
   );
 
   if (list === null || list.kind === "signedOut") return frame(<div className={look.state}><ListSkeleton label={t.loading} /></div>);
@@ -104,10 +103,10 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                 return (
                   <li key={row.id} id={`upitnik-${row.id.toLowerCase()}`} tabIndex={-1} className={styles.item} data-from-notification={from || undefined} data-testid="questionnaire">
                     {row.participated
-                      ? <div className={`${look.row} ${styles.row}`} title={t.filledHint}><span className={styles.tick} aria-hidden="true">{ICONS.tick}</span>{words}<span className={look.end}>{t.filled}</span></div>
+                      ? <div className={`${look.row} ${styles.row}`} title={t.filledHint}>{words}<span className={`${look.end} ${styles.does}`}>{ICONS.tick}{t.filled}</span></div>
                       : (
                         <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={opened?.id === row.id} onClick={() => open(row)}>
-                          <Leaf />{words}<span className={look.end}>{t.fill}</span>
+                          {words}<span className={styles.does}>{t.fill}{ICONS.arrow}</span>
                         </button>
                       )}
                   </li>
@@ -115,7 +114,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
               })}
             </ul>
           </section>
-          <section>
+          <section className={look.panel}>
             {opened !== undefined ? (
               <FormCard
                 key={opened.id} id={opened.id} title={opened.title} call={call} here={here}
@@ -135,7 +134,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                 }}
               />
             ) : (
-              <div className={`${study.sheet} ${styles.cover}`}>
+              <div className={styles.cover}>
                 <p className={styles.title}>{next?.title ?? t.allFilled}</p>
                 <p>{next === undefined ? t.filledHint : t.optionalNote}</p>
                 {next === undefined ? null : <button type="button" className={`${look.btn} ${look.main}`} disabled={sending} aria-label={t.fillAria.replace("{title}", next.title)} onClick={() => open(next)}>{t.fill}{ICONS.arrow}</button>}
@@ -147,14 +146,6 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     </>,
   );
 }
-
-/** The small sheet of a questionnaire that is still blank. */
-const Leaf = () => (
-  <svg className={styles.leaf} viewBox="0 0 24 32" aria-hidden="true">
-    <path d="M.5 0H19L24 5V31.500a.5.5 0 0 1-.5.5H.5a.5.5 0 0 1-.5-.5V.5A.5.5 0 0 1 .5 0Z" />
-    <path d="M4 9.500h11" /><circle cx="5.500" cy="15.500" r="1.500" /><path d="M9.500 15.500h9" /><circle cx="5.500" cy="20.500" r="1.500" /><path d="M9.500 20.500h7" /><circle cx="5.500" cy="25.500" r="1.500" /><path d="M9.500 25.500h8" />
-  </svg>
-);
 
 type Finish = "saved" | "conflict" | "gone";
 
@@ -179,7 +170,7 @@ function FormCard({ id, title, call, here, onClose, onBusy, onFinished, onUnknow
   }, [attempt, id]);
 
   const page = (children: ReactNode) => (
-    <div className={`${study.sheet} ${styles.cover}`}>
+    <div className={styles.cover}>
       <h2 className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
       {children}
     </div>
@@ -194,7 +185,7 @@ function FormCard({ id, title, call, here, onClose, onBusy, onFinished, onUnknow
 
 type Question = Form["questions"][number];
 
-/** One question as it stands on the printed sheet: circles for one answer, squares for several, a ruler for a scale, lines to write on. */
+/** One question: circles for one answer, squares for several, a ruler for a scale, lines to write on. */
 function Field({ q, value, error, busy, onChange }: { q: Question; value: string | readonly string[]; error: string | undefined; busy: boolean; onChange: (value: string | readonly string[]) => void }) {
   const id = useId();
   const hint = q.kind === "scale" ? (q.scale === null ? "" : t.hintScale.replace("{min}", String(q.scale.min)).replace("{max}", String(q.scale.max)))
@@ -252,6 +243,8 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
   const setBusy = (value: boolean) => { setBusyState(value); onBusy(value); };
   const questions = [...form.questions].sort((a, b) => a.order - b.order);
   const set = (qid: string, value: string | readonly string[]) => setFields((f) => ({ ...f, [qid]: value }));
+  // The answers as they would be sent, shown for one more look; null while the student is still filling in.
+  const [review, setReview] = useState<ReadonlyMap<string, Value> | null>(null);
   const errorOf = (qid: string) => (error?.questionId === qid ? error.text : undefined);
 
   async function send(event: FormEvent) {
@@ -264,13 +257,14 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
       return;
     }
     setError(null);
+    if (review === null) { setReview(new Map(built.answers.map((a) => [a.questionId, a.value]))); return; }
     setBusy(true);
     const outcome = await sendSheet(call(), form.id, { answers: built.answers });
     if (outcome.kind === "signedOut") { setBusy(false); goToSignIn(here); return; }
     if (outcome.kind === "saved") { await onFinished("saved"); setBusy(false); return; }
     if (outcome.kind === "conflict") { await onFinished("conflict"); setBusy(false); return; }
     if (outcome.kind === "notFound") { await onFinished("gone"); setBusy(false); return; }
-    if (outcome.kind === "invalid") { setError({ questionId: null, text: t.invalid }); setBusy(false); return; }
+    if (outcome.kind === "invalid") { setReview(null); setError({ questionId: null, text: t.invalid }); setBusy(false); return; }
     // Unknown: the page asks the server whether the sheet was kept before it lets the student send again.
     const kept = await onUnknown();
     if (!kept) { setError({ questionId: null, text: t.unknown }); setBusy(false); }
@@ -278,28 +272,50 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
 
   // The form opens where the cover stood, so the focus follows it.
   const head = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { head.current?.focus(); }, []);
+  const reviewing = review !== null;
+  useEffect(() => { head.current?.focus(); }, [reviewing]);
   const total = questions.length;
   const done = questions.filter((q) => answered(fields[q.id])).length;
   const bar = useRef<HTMLElement>(null);
-  useEffect(() => { bar.current?.style.setProperty("width", `${total === 0 ? 0 : (done / total) * 100}%`); }, [done, total]);
+  useEffect(() => { bar.current?.style.setProperty("width", `${total === 0 ? 0 : (done / total) * 100}%`); }, [done, total, reviewing]);
   return (
     <form onSubmit={(event) => void send(event)} noValidate>
-      <div className={`${study.sheet} ${styles.sheet}`}>
+      <div>
         <h2 ref={head} tabIndex={-1} className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
-        <p className={styles.lead}>{t.optionalNote}</p>
-        {questions.map((q) => (
-          <Field key={q.id} q={q} value={fields[q.id] ?? emptyField(q)} error={errorOf(q.id)} busy={busy} onChange={(value) => set(q.id, value)} />
-        ))}
+        {review === null ? (
+          <>
+            <p className={styles.lead}>{t.optionalNote}</p>
+            {questions.map((q) => (
+              <Field key={q.id} q={q} value={fields[q.id] ?? emptyField(q)} error={errorOf(q.id)} busy={busy} onChange={(value) => set(q.id, value)} />
+            ))}
+          </>
+        ) : (
+          <>
+            <h3 className={styles.ask}>{t.reviewTitle}</h3>
+            <p className={styles.lead}>{t.reviewNote}</p>
+            <dl className={styles.review}>
+              {questions.map((q) => {
+                const value = review.get(q.id);
+                return (
+                  <div key={q.id}>
+                    <dt>{q.order}. {q.text}</dt>
+                    <dd data-empty={value === undefined || undefined}>{value === undefined ? t.noAnswer : shownAnswer(q, value)}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </>
+        )}
       </div>
       {error !== null && error.questionId === null && <div className={styles.note}><LoadAlert body={error.text} /></div>}
       <div className={look.act}>
         <div>
           <p>{t.answered.replace("{n}", String(done)).replace("{total}", String(total))}</p>
           <div className={look.bar} aria-hidden="true"><i ref={bar} /></div>
+          {review === null ? null : <button type="button" className={`${look.link} ${styles.edit}`} disabled={busy} onClick={() => { setReview(null); setError(null); }}>{t.edit}</button>}
           <button type="button" className={look.link} disabled={busy} onClick={onClose}>{t.close}</button>
         </div>
-        <button type="submit" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? t.submitting : t.submit}</button>
+        <button type="submit" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? t.submitting : review === null ? t.review : t.submit}</button>
       </div>
     </form>
   );

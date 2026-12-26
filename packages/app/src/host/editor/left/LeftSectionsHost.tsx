@@ -8,7 +8,7 @@
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
 import { Button, Dialog, TextField } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
@@ -34,16 +34,16 @@ import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
   addDeadline, daysUntil, EMPTY_THREAD, goalStatus, MAX_HYPOTHESES, pagesOf, parseDeadlines, parseStash, parseThread, preview,
-  progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
+  progressRatio, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
-import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
 import { ChapterCoach } from "./ChapterCoach";
-import { HistorySection } from "./HistorySection";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
@@ -250,13 +250,13 @@ function useStashCount(workId: string): number {
 
 function Stash({ workId }: Props) {
   const editor = useLocalEditor();
-  const snap = useWorkSnapshot();
   const [items, setItems] = useDeviceValue("stash", workId, parseStash, []);
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editor.isEditable);
   const stashSelection = () => {
-    if (!editor || !live || snap.selected.trim() === "") return setMessage(t.stash.selectFirst);
-    setItems(stashAdd(items, snap.selected, newId(), new Date().toISOString()));
+    if (!editor || !live || editor.state.selection.empty) return setMessage(t.stash.selectFirst);
+    const result = keepStashRange(editor, workId);
+    if (result !== "kept") return setMessage(t.stash[result]);
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };
@@ -720,6 +720,8 @@ export function NotebookMount({ documentId }: { documentId: string }) {
   </>;
 }
 
+const HistorySection = lazy(() => import("./HistorySection").then((m) => ({ default: m.HistorySection })));
+
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
@@ -734,7 +736,11 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
-    ...(documentId ? { history: <HistorySection documentId={documentId} /> } : {}),
+    ...(documentId ? { history: (
+      <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
+        <HistorySection documentId={documentId} />
+      </Suspense>
+    ) } : {}),
   };
 }
 

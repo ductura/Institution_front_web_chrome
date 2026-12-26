@@ -9,7 +9,6 @@ import { editorHelpHr } from "../../../lib/i18n/messages.hr";
 import { useEscLayer } from "../esc-layers";
 import ToolbarMenu, { type MenuItem } from "../ToolbarMenu";
 import { SpotlightTour } from "../tour/SpotlightTour";
-import { TOUR_STEPS } from "../tour/tour-steps";
 import { useEditorTour } from "../tour/useEditorTour";
 import type { EditorHelpView } from "./EditorHelp";
 
@@ -29,12 +28,12 @@ export function requestEditorGuide() {
   document.querySelector("[data-student-tools]")?.dispatchEvent(new Event(OPEN_GUIDE));
 }
 
-export function EditorHelpMenu({ editor, onSelect }: { editor: Editor | null; onSelect: (view: EditorHelpView) => void }) {
+export function EditorHelpMenu({ editor, onSelect, scope = null }: { editor: Editor | null; scope?: string | null; onSelect: (view: EditorHelpView) => void }) {
   const [open, setOpen] = useState(false);
   // ED-DIZ: folded into Više, the box is hidden, so its own list cannot show; the same items open at Više instead.
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const guide = useEditorTour();
+  const guide = useEditorTour(scope);
   useEscLayer(moreAt !== null, () => setMoreAt(null));
   useEffect(() => {
     const toolbar = menu.current?.closest("[data-student-tools]");
@@ -69,6 +68,6 @@ export function EditorHelpMenu({ editor, onSelect }: { editor: Editor | null; on
     </div>
     <ContextMenu anchor={moreAt} label={HELP} entries={items.map((item) => ({ kind: "item", id: item.key, label: item.label }))}
       onClose={() => setMoreAt(null)} onSelect={(key) => { setMoreAt(null); choose(key); }} />
-    {guide.open && <SpotlightTour steps={TOUR_STEPS} onClose={guide.close} focusText={focusText} />}
+    {guide.open && <SpotlightTour steps={guide.steps} onClose={guide.close} focusText={focusText} />}
   </>;
 }

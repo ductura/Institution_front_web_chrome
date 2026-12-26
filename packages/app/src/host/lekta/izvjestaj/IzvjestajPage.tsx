@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { Nastavi } from "../nastavi/Nastavi";
-import { Files, Rules, Run, Sheet, ToolPage, Work, figures, fill, label } from "../tool/Tool";
+import { Files, Fold, Rules, Run, Sheet, ToolPage, Work, figures, fill, label } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
+import { ICONS } from "../../student/look/Look";
+import look from "../../student/look/look.module.css";
 import { izvjestajMessages as t } from "./messages.hr";
 import {
   LEKTA, MAX_FILE_MB, defaultUnit, problemOf, profilesOfUnit, runReport, unitsOf,
   type Door, type Outcome, type Problem, type View,
 } from "./model";
+import { useRememberedProfile } from "../tool/remember";
 
 function problemText(problem: Problem): string {
   switch (problem.kind) {
@@ -28,10 +31,21 @@ function Detail({ text }: { text: string }) {
   return parts.length < 2 ? <p>{text}</p> : <ul className={styles.plain}>{parts.map((part) => <li key={part}>{part}</li>)}</ul>;
 }
 
+/** "Preuzmi kao PDF" is the browser's own print window over the sheet alone (tool.module.css); nothing is sent. */
+function savePdf(sheet: Element | null | undefined): void {
+  // What is folded belongs in the file too: every group of findings and the list of all checks.
+  sheet?.querySelectorAll("details").forEach((part) => part.setAttribute("open", ""));
+  window.print();
+}
+
 function Result({ view }: { view: View }) {
   const r = t.result;
-  const groups = (["error", "warning", "info"] as const).map((severity) => ({ severity, rows: view.findings.filter((f) => f.severity === severity) }));
+  const paper = useRef<HTMLDivElement>(null);
+  const groups = (["error", "warning", "info"] as const).map((severity) => ({ severity, rows: view.findings.filter((f) => f.severity === severity) })).filter((g) => g.rows.length > 0);
+  // The findings fold by severity. On a wide window the heaviest group is open; on a phone the student opens one with a tap.
+  const wide = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 641px)").matches;
   return (
+    <div ref={paper} className={styles.printable}>
     <Sheet title={r.heading}>
       <p>{fill(r.forFile, { name: view.fileName, profile: view.profile })}</p>
       <div className={styles.measure}>
@@ -53,9 +67,8 @@ function Result({ view }: { view: View }) {
       <h3>{r.findingsHeading}</h3>
       {view.findingsTotal === 0 ? <p className={styles.say}>{r.findingsNone}</p> : (
         <>
-          {groups.filter((g) => g.rows.length > 0).map((g) => (
-            <section key={g.severity} aria-label={r.severities[g.severity]}>
-              <h4 data-severity={g.severity}>{r.severities[g.severity]} ({g.rows.length})</h4>
+          {groups.map((g, i) => (
+            <Fold key={g.severity} open={wide && i === 0} name={<h4 data-severity={g.severity}>{r.severities[g.severity]} <span>{g.rows.length}</span></h4>}>
               <ul className={styles.found}>
                 {g.rows.map((f, i) => (
                   <li key={`${f.title}|${f.where}|${i}`}>
@@ -65,13 +78,12 @@ function Result({ view }: { view: View }) {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Fold>
           ))}
           {view.findingsTotal > view.findings.length ? <p>{fill(r.more, { shown: view.findings.length, total: view.findingsTotal })}</p> : null}
         </>
       )}
-      <details>
-        <summary>{`${r.checksHeading} (${view.checksTotal})`}</summary>
+      <Fold className={styles.checks} name={`${r.checksHeading} (${view.checksTotal})`}>
         <div className={styles.scroll}>
           <table className={styles.table}>
             <thead><tr><th scope="col">{r.checkColumns.title}</th><th scope="col">{r.checkColumns.status}</th><th scope="col">{r.checkColumns.points}</th></tr></thead>
@@ -87,9 +99,14 @@ function Result({ view }: { view: View }) {
           </table>
         </div>
         {view.checksTotal > view.checks.length ? <p>{fill(r.more, { shown: view.checks.length, total: view.checksTotal })}</p> : null}
-      </details>
+      </Fold>
       <p className={styles.end}>{t.note}</p>
     </Sheet>
+    <div className={styles.save}>
+      <button type="button" className={look.btn} onClick={() => savePdf(paper.current)}>{r.savePdf}{ICONS.arrow}</button>
+      <p>{r.savePdfHint}</p>
+    </div>
+    </div>
   );
 }
 
@@ -117,6 +134,7 @@ export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA
   useEffect(() => () => { run.current += 1; door.cancel(); }, [door]);
 
   // A new choice drops the shown report; a run on the old choice is stopped, not left reading the file.
+  const keepProfile = useRememberedProfile(profiles, (unit, profile) => { setUnitId(unit); setProfileId(profile); });
   const changed = () => {
     run.current += 1;
     if (state.phase === "running") door.cancel();
@@ -147,8 +165,8 @@ export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA
             <Files name="work" text={t.work.file} hint={fill(t.work.hint, { mb: MAX_FILE_MB })} onFiles={(files) => { setFile(files[0] ?? null); changed(); }} />
           </div>
           <Rules text={t.profile} units={units} unitId={unitId} studies={studies} profileId={profileId}
-            onUnit={(id) => { setUnitId(id); setProfileId(profilesOfUnit(profiles, id)[0]?.id ?? ""); changed(); }}
-            onProfile={(id) => { setProfileId(id); changed(); }} />
+            onUnit={(id) => { const first = profilesOfUnit(profiles, id)[0]?.id ?? ""; setUnitId(id); setProfileId(first); keepProfile(first); changed(); }}
+            onProfile={(id) => { setProfileId(id); keepProfile(id); changed(); }} />
           <Run text={t.run} busy={state.phase === "running"} onRun={() => void start()} stop={t.stop} onStop={stop} status={status} />
           {continueInDuctura && file !== null && done !== null ? <Nastavi file={file} /> : null}
           <p className={styles.private}>{t.privacy}</p>

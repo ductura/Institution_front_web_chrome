@@ -1,13 +1,15 @@
 "use client";
 
 import { InlineChoice } from "../../shared/InlineChoice";
-import { PanelTabs, Select, TextArea, TextField } from "@ductura/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { PanelTabs, RowAction, Select, TextArea, TextField } from "@ductura/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
-import { LookPage } from "../../student/look/Look";
+import { ICONS, LookPage } from "../../student/look/Look";
 import look from "../../student/look/look.module.css";
-import { Drawing, type ToolKind } from "../tool/Drawing";
+import type { ToolKind } from "../tool/Drawing";
 import { Sheet, fill } from "../tool/Tool";
+import { useRemembered } from "../tool/remember";
 import styles from "../tool/tool.module.css";
 import { lookUpDoi, type DoiLookup } from "./data";
 import { izvjestajMessages } from "../izvjestaj/messages.hr";
@@ -36,7 +38,7 @@ function CopyButton({ text }: { text: string }) {
   };
   return (
     <div className={styles.after}>
-      <button type="button" className={look.btn} onClick={() => void copy()}>{t.copy}</button>
+      <button type="button" className={look.btn} onClick={() => void copy()}>{t.copy}{ICONS.arrow}</button>
       <span role="status">{state === "done" ? t.copied : state === "failed" ? t.copyFailed : ""}</span>
     </div>
   );
@@ -57,13 +59,21 @@ const LOOKUP_TEXT: Record<Exclude<DoiLookup["status"], "found">, string> = {
 };
 
 function CitationTool() {
-  const [type, setType] = useState<CitationInput["type"]>("knjiga");
-  const [style, setStyle] = useState<OfferedStyle>("autor-godina");
+  const [type, setType] = useRemembered<CitationInput["type"]>("sourceType", "knjiga", SOURCE_TYPES);
+  const [style, setStyle] = useRemembered<OfferedStyle>("style", "autor-godina", CITATION_STYLES);
   const [values, setValues] = useState<CitationInput>({ type: "knjiga" });
   const [doi, setDoi] = useState("");
   const [lookup, setLookup] = useState<"idle" | "busy" | DoiLookup["status"]>("idle");
   const set = (key: keyof CitationInput, value: string) => setValues((v) => ({ ...v, [key]: value }));
   const result = composeCitation({ ...values, type }, style);
+
+  // The lookup field opens on request (look A: no empty field before it is asked for); Escape closes it.
+  const [asking, setAsking] = useState(false);
+  const part = useRef<HTMLDivElement>(null);
+  const ask = (open: boolean) => {
+    flushSync(() => setAsking(open));
+    part.current?.querySelector<HTMLElement>(open ? "input" : "button")?.focus();
+  };
 
   const search = async () => {
     setLookup("busy");
@@ -79,19 +89,21 @@ function CitationTool() {
   return (
     <Desk title={t.citation.heading} form={
       <>
-        <div className={styles.doi}>
+        {!asking ? <div ref={part}><RowAction onClick={() => ask(true)}>{t.citation.lookupOpen}</RowAction></div> : (
+        <div ref={part} className={styles.doi} onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); ask(false); } }}>
           <TextField label={t.citation.lookupLabel} name="doi" value={doi} onChange={(e) => setDoi(e.target.value)} hint={t.citation.lookupHeading} />
           <button type="button" className={look.btn} disabled={lookup === "busy" || doi.trim() === ""} onClick={() => void search()}>
-            {lookup === "busy" ? t.citation.lookupBusy : t.citation.lookupAction}
+            {lookup === "busy" ? t.citation.lookupBusy : <>{t.citation.lookupAction}{ICONS.arrow}</>}
           </button>
           <p role="status">{lookup === "found" ? t.citation.lookupDone : lookup === "idle" || lookup === "busy" ? "" : LOOKUP_TEXT[lookup]}</p>
         </div>
+        )}
         <div className={styles.fields}>
           <Select label={t.citation.style} name="style" value={style} onChange={(e) => setStyle(asStyle(e.target.value))}
             options={CITATION_STYLES.map((s) => ({ value: s, label: t.citation.styles[s] }))} />
           <Select label={t.citation.sourceType} name="type" value={type} onChange={(e) => setType(asSourceType(e.target.value))}
             options={SOURCE_TYPES.map((s) => ({ value: s, label: t.citation.types[s] }))} />
-          {fieldsFor(type).map((key) => (
+          {inPairs(fieldsFor(type)).map((key) => (
             <div key={key} data-wide={WIDE.has(key) ? "" : undefined}>
               <TextField label={t.citation.fields[key as keyof typeof t.citation.fields] ?? key} name={key}
                 value={String(values[key] ?? "")} onChange={(e) => set(key, e.target.value)}
@@ -103,7 +115,7 @@ function CitationTool() {
     }>
       {result === null ? <p className={look.quiet} role="note">{t.citation.empty}</p> : (
         <>
-          <Sheet title={t.citation.result}>
+          <Sheet paper title={t.citation.result}>
             <p className={styles.cite}>{result.citation}</p>
             {result.inText !== "" && <><h3>{t.citation.inText}</h3><p className={styles.cite}>{result.inText}</p></>}
           </Sheet>
@@ -116,11 +128,17 @@ function CitationTool() {
 }
 
 /** Fields that hold long text take the whole width of the form. */
-const WIDE: ReadonlySet<string> = new Set(["authors", "title", "container", "url", "institution", "university", "faculty", "study", "subtitle"]);
+const WIDE: ReadonlySet<string> = new Set(["authors", "title", "container", "editor", "url", "institution", "university", "faculty", "study", "subtitle"]);
+
+/** The long fields first, each in its own line, then the short ones two in a line, with the place beside the publisher. */
+const inPairs = <K extends string>(keys: readonly K[]): K[] => {
+  const rank = (key: K) => (WIDE.has(key) ? 0 : key === "place" ? 1 : key === "publisher" ? 2 : 3);
+  return [...keys].sort((a, b) => rank(a) - rank(b));
+};
 
 function BibliographyTool() {
   const [raw, setRaw] = useState("");
-  const [sort, setSort] = useState<BibSortMode>("alphabetical");
+  const [sort, setSort] = useRemembered<BibSortMode>("sort", "alphabetical", ["alphabetical", "appearance"]);
   const result = tidyBibliography(raw, sort);
   return (
     <Desk title={t.bibliography.heading} form={
@@ -132,7 +150,7 @@ function BibliographyTool() {
     }>
       {result === null ? <p className={look.quiet} role="note">{t.bibliography.empty}</p> : (
         <>
-          <Sheet title={t.bibliography.result}>
+          <Sheet paper title={t.bibliography.result}>
             <p role="status">{fill(t.bibliography.summary, { input: result.inputCount, kept: result.entries.length, removed: result.duplicatesRemoved, issues: result.withIssues })}</p>
             <ol className={styles.cite}>
               {result.entries.map((e, i) => (
@@ -154,10 +172,11 @@ function BibliographyTool() {
 }
 
 const UNITS = templateUnits();
+const UNIT_IDS = ["", ...UNITS.map((u) => u.id)];
 
 function TitlePageTool() {
-  const [unit, setUnit] = useState("");
-  const [level, setLevel] = useState<Level>("seminar");
+  const [unit, setUnit] = useRemembered<string>("unit", "", UNIT_IDS);
+  const [level, setLevel] = useRemembered<Level>("level", "seminar", LEVELS);
   const [v, setV] = useState<Record<string, string>>({ place: "", year: String(new Date().getFullYear()) });
   const f = t.titlePage.fields;
   const [templates, setTemplates] = useState<"loading" | "ready" | "failed">(templatesHeavyLoaded() ? "ready" : "loading");
@@ -212,7 +231,7 @@ function TitlePageTool() {
 }
 
 function StatementTool() {
-  const [kind, setKind] = useState<StatementHeading>("Izjava o izvornosti");
+  const [kind, setKind] = useRemembered<StatementHeading>("statement", "Izjava o izvornosti", STATEMENT_KINDS);
   const [v, setV] = useState<Record<string, string>>({ workType: "Seminarski rad" });
   const f = t.statement.fields;
   const result = composeStatement({ heading: kind, author: v.author, workType: v.workType, title: v.title, place: v.place, date: v.date, jmbag: v.jmbag });
@@ -284,7 +303,7 @@ export default function AlatiPage({ title = t.title, sourcesHref, reportHref, re
       {entries.length === 0 ? null : (
         <nav className={styles.entries} aria-label={t.entriesLabel}>
           {entries.map(([kind, href, name]) => (
-            <a key={kind} href={href}><span><Drawing kind={kind} /></span><strong>{name}</strong><small>{t.entries[kind]}</small></a>
+            <a key={kind} href={href}><span><strong>{name}</strong><small>{t.entries[kind]}</small></span>{ICONS.arrow}</a>
           ))}
         </nav>
       )}

@@ -135,7 +135,7 @@ test("teacher opens the submitted text, replay, signed receipt and consultations
   await page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: frame.linkReplay, exact: true }).click();
   await expect(page).toHaveURL(`${work}/reprodukcija?predano=1`);
   // V1 must never replay the history of the signed V7 or fall back to live changes.
-  await expect(page.getByText(replay.error)).toBeVisible();
+  await expect(page.getByText(replay.error.replace(/ Pokušajte ponovno\.$/, ""))).toBeVisible();
   expect(seen).not.toContain("/api/v1/evidence/replay");
   await page.getByRole("link", { name: consultationMessages.backToWork }).click();
   await page.getByRole("link", { name: t.receipt.title }).click();
@@ -1610,7 +1610,7 @@ test.describe("Touch navigation", () => {
     await page.screenshot({path: "test-results/editor-roles/studio-390.jpg", quality: 90, animations: "disabled", caret: "hide"});
     await jump.tap();
     await expect(page).toHaveURL(work + "/reprodukcija?iz=studio&odlomak=" + encodeURIComponent(selected) + "&predano=1");
-    await expect(page.getByText(replay.error)).toBeVisible();
+    await expect(page.getByText(replay.error.replace(/ Pokušajte ponovno\.$/, ""))).toBeVisible();
     expect(seen).not.toContain("/api/v1/evidence/replay");
     expect(seen).not.toContain("/api/v1/comments/create");
   });

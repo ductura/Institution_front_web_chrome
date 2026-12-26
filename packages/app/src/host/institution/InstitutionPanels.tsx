@@ -3,6 +3,7 @@
 import { focusHit, useRoleTarget } from "../shell/search/role-target";
 import { Grouped } from "../shared/Grouped";
 import { useReturnScroll, useReturnState } from "../shared/return-state";
+import { RowMore } from "../shared/RowMore";
 import { SearchField, searchMatcher, SegmentedControl, Button, CalmRow, CalmRows, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -34,9 +35,11 @@ import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
 import { PlainFailed, PlainSection } from "./Plain";
 import { RowAction } from "./RowAction";
+import { personActionMessages as pa } from "./users/messages.hr";
+import { PersonActionDialog, type PersonAction } from "./users/PersonActions";
 import { ActionRow, ToolRow } from "./ToolRow";
 import { TransferPanel } from "./mentor-transfer/TransferPanel";
-import { parsePendingTransfer } from "./mentor-transfer/transfer";
+import { openCount, parsePendingTransfer, type PendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
 import {
   changeTeacherRole, readAcademicYears, readAdminCourses, readTeacherRoles,
@@ -188,6 +191,14 @@ export function UsersPanel() {
   const safe = useRef<HTMLButtonElement>(null);
   // The teachers last read: the transfer keeps its choice while the lists are read again after the revocation.
   const lastConfirmed = useRef<TeacherRoles["confirmed"]>([]);
+  // IDN-7: the end of a role on a set day, and a person leaving.
+  const [asked, setAsked] = useState<PersonAction | null>(null);
+  const [personDone, setPersonDone] = useState<{ line: string } | null>(null);
+  // Every unfinished transfer stays: the person is no longer in the list, so this is the only way back to it.
+  const [departed, setDeparted] = useState<readonly { personId: string; name: string; left: PendingTransfer; onlyIfGone: boolean }[]>([]);
+  const personResult = useRef<HTMLDivElement>(null);
+  // The row whose button opened the dialog may be gone, so focus goes to the result.
+  useEffect(() => { personResult.current?.focus(); }, [personDone]);
 
   const send = useCallback(async () => {
     if (step.kind !== "asking" || inFlight.current) return;
@@ -228,6 +239,8 @@ export function UsersPanel() {
   ) : null;
   // NF-A-MENTOR-PRIJENOS-WEB: what the revoked person still holds, with the choice of who takes it over.
   if (state.kind === "ok") lastConfirmed.current = state.value.confirmed;
+  const personFeedback = personDone === null ? null
+    : <div ref={personResult} tabIndex={-1} className={styles.roleResult}><p role="status">{personDone.line}</p></div>;
   const revoked = step.kind === "done" && step.outcome === "revoked" ? step : null;
   const openTransfer = revoked?.pendingTransfer === undefined ? null : parsePendingTransfer(revoked.pendingTransfer);
   const transferPanel = revoked !== null && openTransfer !== null && transferLine !== null ? (
@@ -236,7 +249,17 @@ export function UsersPanel() {
         candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
     </div>
   ) : null;
-  if (state.kind === "loading") return <div>{feedback}{transferPanel}<PlainSection title={h.loading} busy /></div>;
+  const departedPanel = departed
+    .filter(d => !d.onlyIfGone || !lastConfirmed.current.some(p => p.personId === d.personId))
+    // A revocation of the same person already offers this transfer above.
+    .filter(d => transferPanel === null || d.personId !== revoked?.personId)
+    .map(d => (
+      <div key={d.personId} className={styles.transfer}>
+        <TransferPanel fromId={d.personId} fromName={d.name} initial={d.left}
+          candidates={lastConfirmed.current.filter(p => p.personId !== d.personId && !departed.some(o => o.personId === p.personId && !o.onlyIfGone))} />
+      </div>
+    ));
+  if (state.kind === "loading") return <div>{feedback}{personFeedback}{transferPanel}{departedPanel}<PlainSection title={h.loading} busy /></div>;
   if (state.kind !== "ok") return (
     <div>
       {state.kind === "unavailable" && feedback}
@@ -256,7 +279,9 @@ export function UsersPanel() {
   return (
     <div className={styles.groups}>
       {feedback}
+      {personFeedback}
       {transferPanel}
+      {departedPanel}
       <Grouped scope="admin-roles" label="Po statusu"
         initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
         filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}
@@ -300,7 +325,12 @@ export function UsersPanel() {
                         {c.forReview ? <span>{t.review.note}</span> : null}
                       </>}
                       trail={c.forReview ? t.review.mark : undefined}
-                      actions={<RowAction opens disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</RowAction>} />
+                      actions={<RowMore label={pa.more} name={pa.moreFor.replace("{name}", name)} disabled={working} actions={[
+                        { label: t.revokeAction, danger: true, run: () => ask("revoke", c.personId, name) },
+                        { label: pa.leaveAction, danger: true, run: () => setAsked({ kind: "leave", personId: c.personId, name }) },
+                      ]}>
+                        <RowAction opens disabled={working} onClick={() => setAsked({ kind: "expiry", personId: c.personId, name })}>{pa.expiryAction}</RowAction>
+                      </RowMore>} />
                   );
                 })}
               </CalmRows>
@@ -335,6 +365,18 @@ export function UsersPanel() {
         ) : null}</div>
         {unknown ? null : <ul>{copy.points.map((point) => <li key={point}>{point}</li>)}</ul>}
       </Dialog>
+      {asked ? (
+        <PersonActionDialog key={`${asked.kind}:${asked.personId}`} asked={asked} onClose={() => setAsked(null)}
+          onDone={(line, left, onlyIfGone = false) => {
+            setAsked(null);
+            setPersonDone({ line });
+            if (left && openCount(left) > 0) {
+              const { personId, name } = asked;
+              setDeparted(before => [...before.filter(d => d.personId !== personId), { personId, name, left, onlyIfGone }]);
+            }
+            retry();
+          }} />
+      ) : null}
     </div>
   );
 }

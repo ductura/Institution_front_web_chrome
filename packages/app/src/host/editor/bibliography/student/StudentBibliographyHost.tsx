@@ -15,6 +15,7 @@ import {
 } from "./bibliography-model";
 import styles from "./StudentBibliography.module.css";
 import { footnoteList } from "./footnote-list";
+import { PastedList } from "./PastedList";
 import { localReferences, planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, entryOfSource, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
 import { RecommendedSources } from "../../proof-requests/ProofRequests";
@@ -383,6 +384,7 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   const [scan, setScan] = useState<ScanResult | "busy" | null>(null);
   const reading = useRef(0);
   const input = useRef<HTMLInputElement>(null);
+  const [listMode, setListMode] = useState(false);
   const [fileRows, setFileRows] = useState<ReturnType<typeof localReferences> | null>(null);
   const clearFile = () => {
     reading.current++;
@@ -434,13 +436,20 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
 
   return <>
     {!supported ? <p>{t.importUnavailable}</p> : !editable ? <p>{t.importReadOnly}</p> : <div className={styles.content}>
-      <p>{t.importIntro}</p>
+      {!fileRows && <Button tone="quiet" onClick={() => {
+        reading.current++;
+        if (input.current) input.current.value = "";
+        setListMode(!listMode);
+        setResult("");
+      }}>{listMode ? t.backToFile : t.plainList}</Button>}
+      <p>{listMode ? t.listHelp : t.importIntro}</p>
       {!fileRows && <TextArea label={t.importText} value={text} rows={4} onChange={(e) => {
         reading.current++;
         if (input.current) input.current.value = "";
         setText(e.currentTarget.value);
         setResult("");
       }} />}
+      {listMode ? <PastedList editor={editor} text={text} limit={MAX_FILE} /> : <>
       <div className={styles.file}><label htmlFor={`${ids}-list`}>{t.importFile}</label>
         <FileInput ref={input} id={`${ids}-list`} accept=".bib,.ris,.txt,.xml,.json" onChange={(e) => void readFile(e.currentTarget.files?.[0])} /></div>
       {fileRows && <div className={styles.fileSummary}>
@@ -453,6 +462,7 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
         <Button tone="ghost" onClick={clearFile}>{t.importClear}</Button>
       </div>}
       <Button disabled={text.trim() === ""} onClick={run}>{t.importRun}</Button>
+      </>}
       <p role="status">{result}</p>
       <div className={styles.file}><label htmlFor={`${ids}-scan`}>{t.scan}</label>
         <FileInput id={`${ids}-scan`} accept="image/*" capture="environment" onChange={(e) => void scanFile(e.currentTarget.files?.[0])} /></div>

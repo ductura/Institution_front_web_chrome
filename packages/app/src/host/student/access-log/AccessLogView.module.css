@@ -1,18 +1,38 @@
-/* The openings of the work by day: the day in large numerals, its openings on a line beside it. */
-.day{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px 32px;padding:24px 0 26px;border-top:1px solid var(--line)}
-.day h2{font:inherit}
-.last.last{margin:20px 0 16px}
-.day ul{position:relative;list-style:none}
-.day ul::before{content:"";position:absolute;top:20px;bottom:20px;left:4px;width:1px;background:var(--line)}
-.day li{position:relative;display:grid;grid-template-columns:104px minmax(0,1.6fr) minmax(0,1fr);gap:2px 18px;padding:9px 0 9px 28px;font-size:14px;line-height:1.55}
-.day li::before{content:"";position:absolute;top:16px;left:0;width:9px;height:9px;border-radius:50%;background:var(--ink-3)}
-.day time{color:var(--ink-2);font-variant-numeric:tabular-nums}
-.day li>span:last-child{color:var(--ink-3)}
+/* The openings of the work in the look "A: grafit": the day as a number on the left, one row for each opening. */
+.day{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 16px;max-width:860px}
+.date{display:grid;align-content:start;padding-top:12px;color:var(--ink-3);font-size:12.5px;line-height:1.4}
+.date b{font:400 26px/1.1 var(--serif);color:var(--ink-2);font-variant-numeric:lining-nums tabular-nums}
+.last.last{margin:12px 0 0;font:500 14px/1.5 var(--ff-ui);letter-spacing:0}
+.day ul{list-style:none}
+.day li{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.day li>div{min-width:0}
+.day time{flex:none;color:var(--ink-3);font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.what{display:flex;flex-wrap:wrap;column-gap:12px;color:var(--ink-3);font-size:13.5px}
+.what span{color:var(--ink-2)}
+.what small{font-size:inherit}
+.filter.filter{margin:24px 0 8px;max-width:860px;--gold:#e3c285}
+:global(:root[data-theme="light"]) .filter.filter{--gold:#76551e}
+.filter.filter button[aria-pressed=true]{border-color:var(--gold)}
+.note{margin:0 0 8px;font-size:13.5px}
 .reader{display:flex;flex-wrap:wrap;column-gap:12px}
-.reader>span:first-child{font-weight:600}
-.more.more{padding-top:20px;border-top:1px solid var(--line)}
+.reader>span:first-child{font-weight:550}
+.more.more{padding-top:8px}
+/* A row's action: text with the desk's gold arrow, no frame. */
+.act{--gold:#dec18a;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font-weight:600;font-size:14px;color:var(--ink);text-decoration:none;cursor:pointer}
+:global(:root[data-theme="light"]) .act{--gold:#76551e}
+.act:hover{text-decoration:underline;text-underline-offset:3px}
+.act:disabled{color:var(--ink-3);cursor:default;text-decoration:none}
+.act[data-opens]::after{content:"";flex:none;width:16px;height:16px;background:var(--gold);clip-path:polygon(2px 7.2px,11.8px 7.2px,8.2px 3.6px,9.4px 2.4px,15px 8px,9.4px 13.6px,8.2px 12.4px,11.8px 8.8px,2px 8.8px)}
 
 @media(max-width:640.98px){
-.day{grid-template-columns:minmax(0,1fr)}
-.day li{grid-template-columns:minmax(0,1fr)}
+.day{grid-template-columns:60px minmax(0,1fr);gap:0 8px}
+.date span{font-size:11.5px}
+.date b{font-size:21px}
+.day li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:0 12px}
+.day li>div{display:contents}
+.reader{grid-area:1/1}
+.day time{grid-area:1/2}
+.what{grid-column:1/-1}
 }
+/* On a phone the header already leads back, so the page does not repeat it. */
+@media(max-width:640.98px){div:has(>.filter)>a:first-child{display:none}}

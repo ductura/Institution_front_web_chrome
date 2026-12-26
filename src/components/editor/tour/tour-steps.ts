@@ -21,7 +21,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { section: "Lijevi stupac", title: "Prikaz", text: "Veličina, tema i raspored.", target: "details[data-rail-view]" },
 
   { section: "Alatna traka", title: "Poništi i ponovi", text: "Vratite ili ponovite zadnju promjenu.", target: `${TOOLS} [data-toolbar-group="history"]` },
-  { section: "Alatna traka", title: "Stil odlomka i oblikovanje", text: "Podebljano, kurziv, popis i citat.", target: `${TOOLS} [data-toolbar-group="block"], select[aria-label="Stil odlomka"]` },
+  { section: "Alatna traka", title: "Stil odlomka i oblikovanje", text: "Podebljano, kurziv, popis i citat.", target: `${TOOLS} :is([data-toolbar-group="block"], [data-toolbar-group="text"], [data-toolbar-group="blocks"]), select[aria-label="Stil odlomka"]` },
   { section: "Alatna traka", title: "Navod", text: "Umetnite izvor iz literature. U tekstu to radi i znak @.", target: `${TOOLS} [data-tool="cite"]` },
   { section: "Alatna traka", title: "Umetni", text: "Tablica, slika i fusnota.", target: `${TOOLS} [data-tool="insert"]` },
   { section: "Alatna traka", title: "Pisanje bez ometanja", text: "Sakrijte panele i ostanite samo s tekstom.", target: `${TOOLS} [data-tool="focus"]` },

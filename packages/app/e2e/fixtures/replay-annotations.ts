@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { Transform } from "@tiptap/pm/transform";
 
+import type { ProcessSummaryV1 } from "../../../../src/client/process-summary";
+import type { ReplaySession } from "../../../../src/client/replay";
+import type { GoldenId } from "../../../../src/client/replay-record/golden-records.fixture";
 import type { ReplayRecord } from "../../../../src/client/replay-record/replay-player";
 import { buildRecordV4, splitAtV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, startNode } from "../../../../src/client/replay-record/replay-record.fixture";
@@ -31,7 +34,38 @@ const baseProfile = vector("profile.me.get", "teacher-without-name");
 export const SESSION_TAG = baseProfile.sessionTag;
 if (typeof SESSION_TAG !== "string") throw new Error("Missing session tag in contract fixture");
 
-export type ReplayFixture = { workId: string; record: ReplayRecord; total: number; /** The segments of each session; one each when not given. */ sessions?: readonly number[] };
+export type ReplayFixture = {
+  workId: string;
+  record: ReplayRecord;
+  total: number;
+  /** The segments of each session; one each when not given. */
+  sessions?: readonly number[];
+  /** A known projection takes precedence over the annotation examples inferred from the step count. */
+  projection?: { sessions: ReplaySession[]; summary: ProcessSummaryV1 };
+};
+
+// The server groups observed segment minutes across pauses of at most 30 minutes for the
+// summary. Replay sessions instead use receipt minutes. The offline segments arrive together.
+export function goldenSummary(id: GoldenId): ProcessSummaryV1 {
+  const span = (start: string, end = start, day = "09") => ({
+    from: `2026-12-${day}T${start}:00.000Z`, to: `2026-12-${day}T${end}:00.000Z`,
+  });
+  const items = {
+    honest: [span("10:00"), span("16:00", "16:00", "10")],
+    dictated: [span("10:00", "10:05")],
+    team: [span("10:00", "10:20"), span("11:30")],
+    technical: [span("10:00", "10:10")],
+    offline: [span("10:00"), span("12:00")],
+  }[id];
+  return {
+    summaryFormat: "ductus-process-summary-v1",
+    sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: items.length, items },
+    pastes: { evidenceKind: "observed", listedAboveCharacters: PASTE_THRESHOLD, smallerCount: 0, listed: [] },
+    gaps: { evidenceKind: "observed", items: [] },
+    recordState: "complete",
+  };
+}
+
 const append = (text: string): V4Edit => state => state.tr.insertText(text, state.doc.content.size - 1);
 
 /** Source is chosen before recording; canonical bytes and hashes are never rewritten. */
@@ -71,14 +105,17 @@ export async function citedReplay(): Promise<ReplayFixture> {
 }
 
 /** An actual initial gap and resume checkpoint, each sharing a position with a real paste. */
-export function interruptedReplay(): ReplayFixture {
+export function interruptedReplay(followup?: string): ReplayFixture {
   const resumed = new Transform(startNode).insert(1, startNode.type.schema.text("OBNOVLJENO ")).doc;
   const built = buildRecord(startNode, [
     { at: "10:00", events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("PRVO ")); } }] },
-    { at: "10:02", from: resumed, events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("NASTAVAK ")); } }] },
+    { at: "10:02", from: resumed, events: [
+      { source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("NASTAVAK ")); } },
+      ...(followup ? [{ edit: (tr: Transform) => { tr.insert(1, tr.doc.type.schema.text(followup)); } }] : []),
+    ] },
   ]);
   const hash = (JSON.parse(built.segments[1]!) as { initialDocumentHash: string }).initialDocumentHash;
-  return { workId: RECORD_DOCUMENT_ID, total: 2,
+  return { workId: RECORD_DOCUMENT_ID, total: followup ? 3 : 2,
     record: { startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
 }
 
@@ -112,7 +149,7 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
   }] } }));
   const spans = record.segments.map(text => JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string });
   let firstIndex = 0;
-  const sessions = (fixture.sessions ?? spans.map(() => 1)).map((size, i) => {
+  const sessions = fixture.projection?.sessions ?? (fixture.sessions ?? spans.map(() => 1)).map((size, i) => {
     const session = { number: i + 1, firstIndex, lastIndex: firstIndex + size - 1, startedAt: spans[firstIndex]!.observedStartedAt, endedAt: spans[firstIndex + size - 1]!.observedEndedAt };
     firstIndex += size;
     return session;
@@ -127,14 +164,16 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
   await page.route("**/api/v1/process-summary", r => {
     seen.summaries++;
     expect(r.request().postDataJSON()).toEqual({ documentId: workId });
+    if (fixture.projection) return r.fulfill({ json: fixture.projection.summary });
     const first = sessions[0]!, last = sessions.at(-1)!;
+    const hasGap = fixture.total === 2 || Object.keys(record.resumeDocuments).length > 0;
     return r.fulfill({ json: {
       summaryFormat: "ductus-process-summary-v1",
       sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: sessions.length ? 1 : 0, items: sessions.length ? [{ from: first.startedAt, to: last.endedAt }] : [] },
       pastes: { evidenceKind: "observed", listedAboveCharacters: PASTE_THRESHOLD, smallerCount: 0,
         listed: fixture.total === 5 ? [{ at: { from: last.startedAt, to: last.endedAt }, characters: PASTE_TEXT.length, origin: "not_observed" }] : [] },
-      gaps: { evidenceKind: "observed", items: fixture.total === 2 ? [{ previousEndedAt: first.endedAt, nextStartedAt: last.startedAt }] : [] },
-      recordState: fixture.total === 2 ? "has_gaps" : "complete",
+      gaps: { evidenceKind: "observed", items: hasGap ? [{ previousEndedAt: first.endedAt, nextStartedAt: last.startedAt }] : [] },
+      recordState: hasGap ? "has_gaps" : "complete",
     } });
   });
   const hashes = await Promise.all(record.segments.map(text => sha256WebCrypto(text)));
