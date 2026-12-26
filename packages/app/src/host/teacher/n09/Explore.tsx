@@ -20,6 +20,7 @@ import css from "./Explore.module.css";
 type Props = {
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
+  gaps: readonly { beforeIndex: number }[];
   spans: readonly SessionSpan[];
   bookmarks: Bookmarks;
   initial: number;
@@ -84,7 +85,7 @@ function useViewHistory(initial: number) {
   return { view: views[at]!, visit, endEdit, move, back: at > 0, forward: at < views.length - 1 };
 }
 
-export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+export function Explore({ changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
   const { view, visit, endEdit, move, back, forward } = useViewHistory(initial);
@@ -239,7 +240,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
             onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
           <span>{current.last}</span>
         </div>}
-        <MomentContext groups={groups} histories={histories} step={step} title={groupTitle} evidence={evidence} onPick={go} />
+        <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>

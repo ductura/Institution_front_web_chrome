@@ -20,7 +20,7 @@ it("restores the exact step within a group, coalesces a drag and keeps player mo
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const props = {
-    changes, histories, spans: [], initial: 1, searchIndex: buildSearchIndex(histories, 3),
+    changes, histories, gaps: [], spans: [], initial: 1, searchIndex: buildSearchIndex(histories, 3),
     bookmarks: { items: [3], has: (n: number) => n === 3, add: vi.fn(), remove: vi.fn(), toggle: vi.fn() },
     work: { nodes: [], sources: [] }, onSelection: vi.fn(), onClose: vi.fn(), onOpen: vi.fn(),
   };
@@ -74,7 +74,7 @@ it("labels neighbouring changes independently and does not infer a label from th
   }));
   try {
     act(() => root.render(h(Explore, {
-      changes, histories, spans: [], initial: 2, cursor: null, searchIndex: buildSearchIndex(histories, 3),
+      changes, histories, gaps: [], spans: [], initial: 2, cursor: null, searchIndex: buildSearchIndex(histories, 3),
       bookmarks: { items: [], has: () => false, add: vi.fn(), remove: vi.fn(), toggle: vi.fn() },
       work: { nodes: [], sources: [] }, onSelection: vi.fn(), onClose: vi.fn(), onOpen: vi.fn(),
     })));
