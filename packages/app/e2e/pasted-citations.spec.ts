@@ -1,0 +1,54 @@
+import { expect, test } from "./fixtures/test";
+import { longWork, openInEditor } from "./fixtures/long-work";
+
+for (const width of [390, 1440]) {
+  test(`ED-POB-110: review a possible citation without rewriting the draft at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const submissions: string[] = [];
+    page.on("request", (req) => {
+      if (req.method() !== "GET" && /\/(submit|submissions?)($|\/)/.test(new URL(req.url()).pathname)) submissions.push(req.url());
+    });
+    const editor = await openInEditor(page, (await longWork()).document);
+    const citation = width === 390 ? "Primjer i Uzorak, 2022: 3–4" : "(Primjer i Uzorak, 2022)";
+    const group = width === 390 ? `(Drugi, 2019; ${citation})` : citation;
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(`Usporedi rad ${group} u kontekstu.`);
+    await expect(editor).toContainText(citation);
+    // Pagination can move page numbers when the side panel opens.
+    const draftText = () => editor.evaluate((element) => {
+      const copy = element.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll(".ductura-page-gap").forEach((gap) => gap.remove());
+      return copy.textContent;
+    });
+    const before = await draftText();
+
+    const sources = width < 600
+      ? page.getByRole("tab", { name: /^Izvori/ })
+      : page.locator('[role="tab"][data-group="sources"]');
+    if (!await sources.isVisible()) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();
+    await sources.click();
+    await page.getByRole("button", { name: "Uvezi izvore", exact: true }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Uvezi izvore" });
+    await dialog.getByRole("button", { name: "Zalijepljeni popis literature" }).click();
+    await dialog.getByRole("textbox").fill([
+      "Primjer, A. i Uzorak, B. (2022). Ogledna knjiga. Grad: Nakladnik.",
+      "Primjer, A. (2021). Ogledni članak. Časopis, 4(2), 5–9.",
+      "nepotpuno",
+    ].join("\n"));
+    await dialog.getByRole("button", { name: "Provjeri popis" }).click();
+    const records = dialog.getByRole("checkbox");
+    await expect(records).toHaveCount(2);
+    await records.first().check();
+    await dialog.getByRole("button", { name: "Uvezi označeno (1)" }).click();
+    await expect(dialog).toContainText("Dodano izvora: 1");
+    await expect(dialog).toContainText("Mogući navod 1 od 1");
+    await expect(dialog.locator("mark")).toHaveText(citation);
+    await dialog.getByRole("button", { name: "Zatvori uvoz i označi navod u radu" }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe(citation);
+    expect(await draftText()).toEqual(before);
+    expect(submissions).toEqual([]);
+  });
+}
