@@ -1,0 +1,67 @@
+import { useMemo, useState } from "react";
+import type { ReplayPlayer } from "@/client/replay-record/replay-player";
+import { replaySources } from "@/components/replay/replay-view";
+import type { SessionSpan } from "../model";
+import type { ChapterActions } from "./ChapterGrid";
+import { madeMessages as m } from "./messages.hr";
+
+type RecordPlayer = Extract<ReplayPlayer, { ok: true }>;
+type Event = { source: string; number: number; index: number; original: number; added: boolean };
+
+export function sourceEvents(record: RecordPlayer, shownOf: (step: number) => number) {
+  const events: Event[] = [];
+  const numbers = new Map<string, number>();
+  for (const entry of record.entries) {
+    if (entry.entry !== "change" || !entry.change.sourceChanges) continue;
+    const { sourceChanges, index: original } = entry.change;
+    for (const added of [false, true]) {
+      for (const source of added ? sourceChanges.added : sourceChanges.removed) {
+        const number = numbers.get(source) ?? numbers.size + 1;
+        numbers.set(source, number);
+        events.push({ source, number, original, index: shownOf(original), added });
+      }
+    }
+  }
+  return events;
+}
+
+export function sessionSources(events: readonly Event[], spans: readonly Pick<SessionSpan, "first" | "last">[]) {
+  let pos = 0;
+  return spans.map(({ first, last }) => {
+    const ids = new Set<string>();
+    while (pos < events.length && events[pos]!.index <= last) {
+      const e = events[pos++]!;
+      if (e.added && e.index >= first) ids.add(e.source);
+    }
+    return ids;
+  });
+}
+
+function titleOf(record: RecordPlayer, e: Event) {
+  const state = e.added ? record.documentAt(e.original) : record.documentBefore(e.original);
+  for (const s of replaySources(state)) {
+    if (s && typeof s === "object" && "id" in s && s.id === e.source && "title" in s && typeof s.title === "string") return s.title;
+  }
+  return "";
+}
+
+export function SourceHistory({ record, events, onOpen }: {
+  record: RecordPlayer; events: readonly Event[]; onOpen: ChapterActions["onOpen"];
+}) {
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(30);
+  const rows = useMemo(() => open ? events.slice(0, limit).map(e => ({ ...e, title: titleOf(record, e) })) : [], [events, record, open, limit]);
+  if (!events.length) return null;
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{m.sourceHistory}</summary>
+    {open && <>
+      <p>{m.sourceScope}</p>
+      <ol>{rows.map(e => <li key={e.original + "/" + e.source}>
+        <button type="button" className="btn secondary" onClick={event => onOpen(event.currentTarget, e.index)}>
+          {m.sourceAction(e.number, e.added, e.index)}
+        </button>{" "}{e.title}
+      </li>)}</ol>
+      {limit < events.length && <button type="button" className="btn secondary" onClick={() => setLimit(limit + 30)}>{m.more(events.length - limit)}</button>}
+    </>}
+  </details>;
+}
