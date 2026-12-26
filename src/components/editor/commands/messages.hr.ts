@@ -112,6 +112,8 @@ export const editorCommandsHr = {
     close: "Zatvori",
     recent: "Zadnje korišteno",
     best: "Najbolje se podudara",
+    // ED-POB-104: under a best match, the heading of "Svi alati" the tool stands under.
+    inGroup: (title: string) => `U skupini ${title}`,
     tabs: "Vrste alata",
     exportTab: "Izvezi",
     // The entries in the window (tool-forms.tsx); the three forms of a number: 1, 2 to 4, 5 and more.
