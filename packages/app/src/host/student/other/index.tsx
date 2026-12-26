@@ -18,7 +18,6 @@ import { withMentoredAssignments } from "../../../../../../src/components/studen
 import { readSubmittedWork } from "../../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import { useReplayEntry } from "../../teacher/n09/useReplayEntry";
 import { ReplayOpenings } from "../access-log/ReplayOpenings";
-import { EmptyReplay } from "../../teacher/n09/EmptyReplay";
 import StudentReplay from "../../teacher/n09/StudentReplay";
 import { pageHref, readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "../access-log/read.ts";
 import { AccessLogDays, AccessLogUnavailable, lastOpening } from "../access-log/AccessLogView.tsx";
@@ -218,7 +217,7 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
     body = <Card level={2} title={t.replay.cardTitle}><p role="status">{t.replay.invalid}</p></Card>;
   } else if (work.kind === "notStarted") {
     body = entry.submittedRevision === undefined
-      ? <EmptyReplay beforeStart={t.replay.notStarted} />
+      ? <StudentReplay beforeStart={t.replay.notStarted} />
       : <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p></Card>;
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
