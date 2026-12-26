@@ -1,0 +1,20 @@
+export const senderFilterMessages = {
+  title: "Promjene po pošiljatelju",
+  label: "Pošiljatelj",
+  choose: "Odaberite osobu",
+  notice: "Zapis pokazuje s čijeg je računa promjena poslana. To nije dokaz autorstva.",
+  limited: "Preskočene su promjene bez jednoznačnog imena ili s više pošiljatelja.",
+  previous: "Prethodna poslana promjena",
+  next: "Sljedeća poslana promjena",
+  first: "Prva poslana promjena",
+  suggestion: "Prihvaćen prijedlog nastavnika",
+  restore: "Vraćena ranija verzija",
+  conflict: "Riješen sukob verzija",
+  kind: {
+    insert: "Dodavanje sadržaja",
+    delete: "Brisanje sadržaja",
+    replace: "Zamjena sadržaja",
+    format: "Promjena oblikovanja",
+    structure: "Promjena strukture",
+  },
+};
