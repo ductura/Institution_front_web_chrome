@@ -69,7 +69,7 @@ function parseJcs(bytes: Uint8Array): unknown {
 /** The files of the ZIP, only when its bytes are exactly those the server's writer gives for them. */
 function readRecordZip(bytes: Uint8Array): Map<string, Uint8Array> | null {
   if (bytes.byteLength > MAX_RECORD_ZIP_BYTES) return null;
-  const files = readStoredZip(bytes);
+  const files = readStoredZip(bytes, Object.keys(MAX_BYTES).length);
   if (files === null) return null;
   const again = writeStoredZip([...files].map(([name, data]) => ({ name, data })));
   return again.byteLength === bytes.byteLength && again.every((byte, i) => byte === bytes[i]) ? files : null;
