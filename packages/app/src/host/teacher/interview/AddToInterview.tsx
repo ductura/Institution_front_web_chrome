@@ -39,8 +39,10 @@ export function AddToInterview({ documentId, paragraph, interviewHref, port = in
       {open ? <>
         <p className="note">{t.place(paragraph)}</p>
         <TextArea label={t.question} rows={3} value={question} error={error} onChange={(event) => setQuestion(event.target.value)} />
-        <Button type="button" onClick={() => void save()}>{t.save}</Button>{" "}
-        <Button type="button" tone="quiet" onClick={() => { setOpen(false); setError(undefined); }}>{t.cancel}</Button>
+        <span className={styles.row}>
+          <Button type="button" onClick={() => void save()}>{t.save}</Button>
+          <Button type="button" tone="quiet" onClick={() => { setOpen(false); setError(undefined); }}>{t.cancel}</Button>
+        </span>
       </> : <Button type="button" tone="secondary" onClick={() => { setOpen(true); setResult(null); }}>{t.add}</Button>}
       <p role="status" aria-live="polite">{result?.text}</p>
       {result?.added && <p><a href={interviewHref}>{t.open}<LinkArrow /></a></p>}
