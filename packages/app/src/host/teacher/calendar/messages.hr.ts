@@ -9,8 +9,8 @@ export const calendarText = {
   loading: "Učitavam kalendar…",
   unavailable: "Kalendar trenutačno nije dostupan. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
-  views: { label: "Prikaz", week: "Po tjednima", list: "Popis" },
-  nav: { previousShort: "Prethodno", nextShort: "Sljedeće", suffix: " razdoblje", label: "Razdoblje", previous: "Prethodno razdoblje", next: "Sljedeće razdoblje", today: "Ovaj tjedan" },
+  views: { label: "Prikaz", week: "Tjedan", list: "Popis" },
+  nav: { label: "Razdoblje", previous: "Prethodno razdoblje", next: "Sljedeće razdoblje", today: "Ovaj tjedan" },
   filters: {
     label: "Filtri", course: "Kolegij", allCourses: "Svi kolegiji", noCourse: "Bez kolegija",
     missingCourse: "Odabrani kolegij", reset: "Poništi filtre",

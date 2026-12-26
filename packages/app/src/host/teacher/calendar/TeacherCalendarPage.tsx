@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, PageState, SegmentedControl, Select } from "@ductura/ui";
+import { CalmFilters, PageState, RowAction, Select } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -150,6 +150,10 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
   }, [items, filters.course]);
   const date = today ?? zagrebToday();
   const current = weekStart(date);
+  const step = (direction: -1 | 0 | 1) => {
+    selectDay("");
+    setAnchor((a) => direction === 0 ? current : stepAnchor(a, mode, direction));
+  };
   const heading = mode === "week" ? t.weekOf(dayText(range.from), dayText(range.to)) : t.listOf(dayText(range.from), dayText(range.to));
 
   let body;
@@ -162,10 +166,10 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
   else if (items.length === 0) body = <PageState kind="empty" text={t.empty} />;
   else if (shown.length === 0) body = (
     <PageState kind="empty" text={t.emptyFiltered} action={
-      <Button tone="secondary" onClick={() => {
+      <RowAction onClick={() => {
         setFilters(NO_FILTERS);
         filterGroup.current?.querySelector("select")?.focus();
-      }}>{t.filters.reset}</Button>
+      }}>{t.filters.reset}</RowAction>
     } />
   );
   else body = <><p className={styles.count} role="status">{t.resultCount(shown.length)}</p><Days items={shown} /></>;
@@ -173,28 +177,23 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
   return (
     <TeacherFrame title={t.title} lead={heading} align="start">
       <div className={styles.calendar}>
-        <div className={styles.controls}>
-          <SegmentedControl slide label={t.views.label} className={styles.mode} value={mode}
-            options={[{ value: "week", label: t.views.week }, { value: "list", label: t.views.list }]}
-            onChange={(value) => { selectDay(""); setMode(value === "week" ? "week" : "list"); }} />
-          <SegmentedControl slide label={t.nav.label} className={styles.period}
-            value={anchor === current ? "today" : anchor < current ? "previous" : "next"}
-            options={[
-              { value: "previous", label: <span>{t.nav.previousShort}<span className={styles.suffix}>{t.nav.suffix}</span></span>, ariaLabel: t.nav.previous },
-              { value: "today", label: t.nav.today },
-              { value: "next", label: <span>{t.nav.nextShort}<span className={styles.suffix}>{t.nav.suffix}</span></span>, ariaLabel: t.nav.next },
-            ]}
-            onChange={(dir) => {
-              selectDay("");
-              setAnchor((a) => dir === "today" ? current : stepAnchor(a, mode, dir === "previous" ? -1 : 1));
-            }} />
-        </div>
+        <CalmFilters label={t.views.label} value={mode}
+          filters={[{ value: "week", label: t.views.week }, { value: "list", label: t.views.list }]}
+          onChange={(value) => { selectDay(""); setMode(value === "week" ? "week" : "list"); }}
+          end={
+            <span className={styles.period} role="group" aria-label={t.nav.label}>
+              <button type="button" className={styles.previous} onClick={() => step(-1)}><span className={styles.hidden}>{t.nav.previous}</span></button>
+              <button type="button" aria-pressed={anchor === current} onClick={() => step(0)}>{t.nav.today}</button>
+              <button type="button" className={styles.next} onClick={() => step(1)}><span className={styles.hidden}>{t.nav.next}</span></button>
+            </span>
+          } />
 
+        <CalmFilters label={t.filters.kind} value={filters.kind}
+          filters={[{ value: "", label: t.filters.allKinds }, ...kindOptions()]}
+          onChange={(kind) => { selectDay(""); setFilters({ ...filters, kind }); }} />
         <div className={styles.filters} ref={filterGroup} role="group" aria-label={t.filters.label}>
           <Select label={t.filters.course} value={filters.course} onChange={(e) => { selectDay(""); setFilters({ ...filters, course: e.target.value }); }}
             placeholder={t.filters.allCourses} options={courses} />
-          <Select label={t.filters.kind} value={filters.kind} onChange={(e) => { selectDay(""); setFilters({ ...filters, kind: e.target.value }); }}
-            placeholder={t.filters.allKinds} options={kindOptions()} />
         </div>
         {read?.kind === "ready" && <BusyWeeks items={items} />}
         <div aria-live={mode === "week" && read?.kind === "ready" && shown.length > 0 ? undefined : "polite"}>{body}</div>

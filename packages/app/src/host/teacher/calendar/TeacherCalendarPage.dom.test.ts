@@ -61,6 +61,7 @@ describe("TeacherCalendarPage in the browser", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
   };
+  const kind = (host: HTMLElement, label: string) => [...host.querySelectorAll(`[aria-label="${t.filters.kind}"] button`)].find((b) => b.textContent === label);
   const titles = (host: HTMLElement) => [...host.querySelectorAll("li a")].map((a) => a.textContent);
 
   it("asks for the week of today and lists the items by day with links", async () => {
@@ -116,7 +117,7 @@ describe("TeacherCalendarPage in the browser", () => {
     const { host } = await mount([{ status: 200, body: { items: ITEMS } }]);
     await pick(host, t.filters.course, C2);
     expect(titles(host)).toEqual(["Drugi zadatak"]);
-    await pick(host, t.filters.kind, "extension");
+    await click(kind(host, t.kinds.assignment_due));
     expect(host.textContent).toContain(t.emptyFiltered);
     expect(host.querySelector("li a")).toBeNull();
   });
@@ -135,13 +136,14 @@ describe("TeacherCalendarPage in the browser", () => {
     await click(button(t.views.list));
     await click(button(t.nav.next));
     await pick(host, t.filters.course, C2);
-    await pick(host, t.filters.kind, "consultation");
+    await click(kind(host, t.kinds.consultation));
     const previous = urls.at(-1);
     await render("back");
     expect(urls).toHaveLength(4);
     expect(urls.at(-1)).toBe(previous);
     expect(button(t.views.list)?.getAttribute("aria-pressed")).toBe("true");
-    expect([...host.querySelectorAll("select")].map(s => s.value)).toEqual([C2, "consultation"]);
+    expect(host.querySelector("select")!.value).toBe(C2);
+    expect(kind(host, t.kinds.consultation)?.getAttribute("aria-pressed")).toBe("true");
     expect(titles(host)).toEqual(["Drugi zadatak"]);
   });
 
