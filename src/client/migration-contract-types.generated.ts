@@ -132,6 +132,7 @@
 // FAK-3-SRV: student.work-rules.get (inForce, mayChoose, submitted, all optional until the server sends them) from Institution_server 6004efb6 (API 1.454.0).
 // DAN-1684: printVersion of student.assignment-format-rules-third.get, teacher.work-citation-style-second.get, student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2020, before it is in main.
 // student.calendar-feed-courses.post from Institution_server 2d4d4f3e (API 1.470.0).
+// student.qual-code.patch, student.qual-codes.get, student.qual-codes.post from Institution_server a5277869 (API 1.471.0): optional parentId in answers only, accepted here before the server sends it.
 // OC-50: teacher.work-rubric-passages-for-version.put from Institution_server 50fca7e1 (API 1.471.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
@@ -2721,21 +2722,21 @@ export type MigrationOperations = {
     params: { "id": string };
     query: undefined;
     body: { "name"?: string; "description"?: string; "order"?: number };
-    success: { status: 200; body: { "id": string; "name": string; "description": string; "order": number }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "id": string; "name": string; "description": string; "order": number; "parentId"?: string | null }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unavailable" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "conflict";
   };
   "student.qual-codes.get": {
     params: undefined;
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "codes": ({ "id": string; "name": string; "description": string; "order": number })[] }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "codes": ({ "id": string; "name": string; "description": string; "order": number; "parentId"?: string | null })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "unavailable";
   };
   "student.qual-codes.post": {
     params: undefined;
     query: undefined;
     body: { "name": string; "description"?: string };
-    success: { status: 201; body: { "id": string; "name": string; "description": string; "order": number }; headers: { "cache-control"?: string } };
+    success: { status: 201; body: { "id": string; "name": string; "description": string; "order": number; "parentId"?: string | null }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unavailable" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "conflict";
   };
   "student.questionnaire-responses.post": {
