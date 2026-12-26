@@ -69,6 +69,17 @@ describe("what was typed", () => {
     expect(typing.take([])).toEqual([{ label: "Naslov", text: "Esej", fill: true }]);
   });
 
+  it("never keeps what the page promised not to store, and says that it was there", () => {
+    typing = watchTyping();
+    const written = field("Opis rada");
+    written.dataset.notKept = "";
+    type(written, "Ogledni unos");
+    expect(typing.take([() => ({ fill: true })])).toEqual([]);
+    expect(typing.barred()).toBe(true);
+    type(written, "");
+    expect(typing.barred()).toBe(false);
+  });
+
   it("drops the text of a closed field unless the page still holds it", () => {
     typing = watchTyping();
     const closed = field("Obavijest");

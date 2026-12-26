@@ -90,6 +90,19 @@ export function nextPlace(places: readonly Place[], kind: MarkKind, from: number
   return same.find((p) => p.from > from) ?? same[0] ?? null;
 }
 
+/** A hole that asks for the source itself; "[stranica]" lacks only the page. */
+const ASKS_FOR_SOURCE = /^\[(?:izvor|citat)/iu;
+
+/** IDE-V3, IDE-R3: a citation without a source: typed as text, or a mark that asks for one ("[izvor]", "[citat]"). */
+export function isUnsourced(doc: PmNode, p: Place): boolean {
+  return p.kind === "plain" || (p.kind === "hole" && ASKS_FOR_SOURCE.test(doc.textBetween(p.from, p.to, "", "")));
+}
+
+/** IDE-R3: the first place that starts at or after `from`, wrapping to the first; null when there is none. */
+export function placeFrom(places: readonly Place[], from: number): Place | null {
+  return places.find((p) => p.from >= from) ?? places[0] ?? null;
+}
+
 /** ED-45 (P2-17): what "Provjereno, ukloni" takes out: the mark and one space after it, so no double space is left. */
 export function holeRemoval(doc: PmNode, hole: Place): { from: number; to: number } {
   const after = hole.to < doc.content.size ? doc.textBetween(hole.to, hole.to + 1, "", "") : "";
@@ -97,20 +110,21 @@ export function holeRemoval(doc: PmNode, hole: Place): { from: number; to: numbe
   return { from: hole.from, to: hole.to + (after === " " && (before === "" || before === " ") ? 1 : 0) };
 }
 
-export type Dot ={ readonly kind: "cmt" | "hole"; readonly y: number; readonly offset: number; readonly place: Place };
+export type Dot = { readonly kind: "cmt" | "hole" | "source"; readonly y: number; readonly offset: number; readonly place: Place };
 
-/** Gutter dots (comment, hole) at the height of the mark; dots at one height stack leftwards by 11 px. */
-export function gutterDots(places: readonly Place[], topOf: (pos: number) => number | null): Dot[] {
+/** Gutter dots (comment, hole, citation without a source) at the height of the mark; dots at one height stack leftwards by 11 px. */
+export function gutterDots(places: readonly Place[], topOf: (pos: number) => number | null, unsourced: (p: Place) => boolean = (p) => p.kind === "plain"): Dot[] {
   const used = new Map<number, number>();
   const dots: Dot[] = [];
   for (const p of places) {
-    if (p.kind !== "cmt" && p.kind !== "hole") continue;
+    const kind = unsourced(p) ? "source" : p.kind === "cmt" || p.kind === "hole" ? p.kind : null;
+    if (kind === null) continue;
     const y = topOf(p.from);
     if (y === null) continue;
     const row = Math.round(y);
     const index = used.get(row) ?? 0;
     used.set(row, index + 1);
-    dots.push({ kind: p.kind, y, offset: index * 11, place: p });
+    dots.push({ kind, y, offset: index * 11, place: p });
   }
   return dots;
 }

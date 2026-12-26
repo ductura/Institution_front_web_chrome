@@ -21,7 +21,7 @@ function git(cwd, args, input) {
     const r = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', ...args], {
       cwd,
       input,
-      // The list of every tracked file is over the default 1 MiB, past which the child is killed with no status.
+      // The list of tracked files passed the 1 MiB default, which kills git (status null).
       maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', HOME: home, XDG_CONFIG_HOME: home },
     });

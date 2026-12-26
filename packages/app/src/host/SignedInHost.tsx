@@ -229,7 +229,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           {!ended && (role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
-          {role === "student" ? <StudentToasts>{body}</StudentToasts>
+          {role === "student" ? (here ? <WhileSignedIn title={labelOf(here)}><StudentToasts>{body}</StudentToasts></WhileSignedIn> : <StudentToasts>{body}</StudentToasts>)
             : role === "teacher" && here ? <WhileSignedIn title={labelOf(here)}><TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk></WhileSignedIn> : body}
         </SideShell>
         )}</WithPins>

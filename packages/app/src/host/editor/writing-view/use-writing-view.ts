@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { cssZoomOf } from "@ductura/ui";
 import { marksKey, writingMarks } from "./marks";
+import { noHyphen, noHyphenKey } from "./no-hyphen";
 import styles from "./WritingView.module.css";
 
 export function useWritingView(editor: Editor | null, paged: boolean) {
   const [marks, setMarks] = useState(false);
   const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.registerPlugin(noHyphen());
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(noHyphenKey); };
+  }, [editor]);
+
   useEffect(() => {
     if (!marks || !editor || editor.isDestroyed) return;
     const dom = editor.view.dom;

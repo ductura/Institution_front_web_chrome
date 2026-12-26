@@ -1,0 +1,6 @@
+/* ED-POB-92: the offer to add the pictures a paste from Word left out: its surface is PasteOffers'. */
+.banner { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; }
+.banner b { font-weight: 600; }
+.why { color: var(--ink-2); font-size: var(--fs-ui); }
+.actions { display: flex; gap: 8px; margin-inline-start: auto; }
+.note { margin: 0; }

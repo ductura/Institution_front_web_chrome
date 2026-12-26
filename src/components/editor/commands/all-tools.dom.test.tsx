@@ -65,6 +65,14 @@ describe("Svi alati", () => {
     expect(aside()!.querySelector("strong")!.textContent).toBe("češće prenose izjave");
   });
 
+  it("says under a best match which heading the tool stands under (ED-POB-104)", () => {
+    render();
+    type("povijest");
+    expect(options()[0]!.querySelector("small")!.textContent).toBe("U skupini Verzije rada");
+    type("");
+    expect(options()[0]!.querySelector("small")).toBeNull();
+  });
+
   it("opens a tab by click and by arrow, and shows only its tools", () => {
     render();
     const tab = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((one) => one.textContent === name)!;

@@ -12,6 +12,7 @@ import { beforeSubmission, useDeclarationGate } from "../../../../../../src/comp
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readProofRequests, supplementsFrom, uncitedSources, type ProofsRead, type Supplements } from "./status-model.ts";
 import { PageJump } from "./PageJump";
+import { StatusCounts } from "./StatusCounts";
 import { trailingDebounce } from "../trailing-debounce.ts";
 
 /**
@@ -61,13 +62,14 @@ const sameCounts = (a: { total: number; uncited: number }, b: { total: number; u
   a.total === b.total && a.uncited === b.uncited;
 
 /**
- * The sample's status bar draws none of these (public/ogledni-rad `bottom()`), so this draws nothing: the window "Idi na stranicu"
+ * IDE-R13: the bar's counts beside the words. Nothing else is drawn here: the window "Idi na stranicu"
  * (opened from the tool row), and the selected words, which "Statistika rada" says. What is left to check is in Provjera.
  */
 export function StatusExtras() {
   const editor = useLocalEditor();
   const selected = useSelectedWords();
   return <>
+    <StatusCounts editor={editor} />
     {editor && <PageJump editor={editor} bare />}
     <SelectionWordsMirror words={selected} />
   </>;

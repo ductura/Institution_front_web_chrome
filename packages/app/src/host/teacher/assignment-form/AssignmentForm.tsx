@@ -42,7 +42,7 @@ import type { PersonalStore } from "../../settings/personal/store";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
-import { useUnsentSource } from "../unsent/unsent-source";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import layout from "./AssignmentForm.module.css";
 import { NoticePreview } from "../publish/NoticePreview";
 

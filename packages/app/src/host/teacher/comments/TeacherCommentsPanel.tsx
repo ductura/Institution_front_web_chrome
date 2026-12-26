@@ -22,7 +22,7 @@ import styles from "@/components/teacher/LiveWorkView.module.css";
 import studio from "./studio.module.css";
 
 import { commentDrafts, useComposer, type CommentDrafts } from "./comment-drafts";
-import { useUnsentSource } from "../unsent/unsent-source";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import { CommentChange } from "./CommentChange";
 import { ThreadCard as SharedThreadCard } from "../../editor/right/thread/ThreadCard";
 import { CommentReplay } from "../../editor/comments/CommentReplay";
