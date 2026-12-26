@@ -7,6 +7,7 @@ const symbols = [
   ["tab", "Strelica udesno", "Tabulator"],
   ["end", "Znak odlomka", "Kraj odlomka"],
   ["soft-hyphen", "Crtica s kukicom", "Meki rastavnik"],
+  ["fixed-hyphen", "Tilda", "Neprekidiva crtica"],
   ["zero-width", "Kvačica prema dolje", "Razmak nulte širine"],
 ] as const;
 

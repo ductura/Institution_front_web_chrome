@@ -112,7 +112,7 @@ export default function IzvoriPage({ title = t.title, toolsHref, door = LEKTA }:
           <div>
             <h2>{t.work.heading}</h2>
             <Files name="work" text={t.work.file} accept=".docx,.txt,.md" onFiles={(files) => { setWorkFile(files[0] ?? null); changed(); }} />
-            <TextArea label={t.work.text} name="work-text" value={text} rows={5} hint={t.work.textHint} onChange={(e) => { setText(e.target.value); changed(); }} />
+            <TextArea data-not-kept label={t.work.text} name="work-text" value={text} rows={5} hint={t.work.textHint} onChange={(e) => { setText(e.target.value); changed(); }} />
           </div>
           <div>
             <h2>{t.sources.heading}</h2>

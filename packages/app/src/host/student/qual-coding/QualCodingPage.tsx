@@ -12,6 +12,7 @@ import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
 import { ICONS, LookPage } from "../look/Look";
 import look from "../look/look.module.css";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import study from "../study/study.module.css";
 import styles from "./QualCodingPage.module.css";
 import { piecesOf } from "./pieces";
@@ -120,6 +121,11 @@ function Codebook({ codes, slots, segments, codeId, pick, busy, setBusy, call, s
   const [error, setError] = useState<{ field: string; error: CodeError } | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string; description: string } | null>(null);
   const [editError, setEditError] = useState<CodeError | null>(null);
+  // The new code stays when its form is closed; a changed one must not come back as a new one.
+  useUnsentSource((text) => {
+    if (editing !== null && (text === editing.name || text === editing.description)) return { fill: false, about: codes.find((c) => c.id === editing.id)?.name };
+    return text === draft.name || text === draft.description ? { fill: true } : null;
+  });
   const [asking, setAsking] = useState<Code | null>(null);
   // On a phone the codebook is one row with the picked code; this opens it.
   const [open, setOpen] = useState(false);
