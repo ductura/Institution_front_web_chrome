@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { OpenedWork, OpenOutcome } from "@/client/evidence-ingest";
+import { openWork, type OpenedWork, type OpenOutcome } from "@/client/evidence-ingest";
 import { drainJournalFor } from "@/client/evidence-session-deps";
 import type { CanonicalDocument, CanonicalDocumentV3 } from "@/domain/document";
 import {
@@ -593,6 +593,28 @@ describe("PIL-K-V3-BEZ-MREZE: a v3 work opened again without a network", () => {
       expect(await session.load()).toEqual({ kind: "unavailable" });
       session.close();
     }
+  });
+
+  // ED-POB-63: a tab with older code and a work whose form the server names is newer than that code knows.
+  it.each(["at the open", "when the network comes back"])("a work in a newer form than this page knows, %s: nothing is sent and the local text stays", async (when) => {
+    const { journal } = await savedV3();
+    const before = await everything(journal);
+    const newer = await openWork("aaaaaaaa-0000-4000-8000-0000000000f1", async () => Response.json({ status: "opened", workSchemaVersion: 6 }));
+    expect(newer).toEqual({ status: "upgrade_required" });
+    const { network, goOnline } = switchable();
+    const created: unknown[] = [];
+    const late = when !== "at the open";
+    const { session, opens } = sessionFor(journal, 3, late ? [{ status: "unavailable" }, newer] : [newer], {
+      ...(late ? { network } : {}),
+      createRunner: (work) => { created.push(work); throw new Error("no runner for an unread work"); },
+    });
+    expect((await session.load()).kind).toBe(late ? "ready" : "unavailable");
+    if (late) goOnline();
+    await session.settled();
+    expect(opens).toHaveLength(late ? 2 : 1);
+    expect(created).toEqual([]);
+    expect(await everything(journal)).toEqual(before);
+    session.close();
   });
 
   it("once the network comes, the server's verified answer takes the stored opening's place", async () => {
