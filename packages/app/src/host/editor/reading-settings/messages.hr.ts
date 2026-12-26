@@ -26,6 +26,7 @@ export const readingSettingsHr = {
     size: "Veličina teksta", smaller: "Manji", larger: "Veći", sizeSlider: "Veličina teksta od 85 do 170 posto",
   },
   density: { label: "Gustoća panela", full: "Prostrano", compact: "Zbijeno" },
+  simpleView: "Bez animacija i ukrasnih sjena u uređivaču",
   typewriter: "Zadrži redak pisanja u sredini",
   reset: "Vrati na zadano",
   resetDone: "Prikaz i čitanje vraćeni su na zadano.",

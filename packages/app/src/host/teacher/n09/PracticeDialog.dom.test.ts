@@ -10,6 +10,7 @@ import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps"
 import { ENDED_KEY } from "@/client/session-marks";
 import { readReceiptReplay } from "@/components/replay/receipt-read";
 import { N09Player } from "./ReplayPage";
+import { PracticeDialog } from "./PracticeDialog";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m, panelMessages as pm } from "./messages.hr";
 import { practiceMessages as t } from "./practice.messages.hr";
@@ -139,4 +140,43 @@ it("clears the student's copy on another work and on sign-out in another tab", a
   expect(next.value).toBe("");
   expect(action()).toBeUndefined();
   expect(field()).toBeNull();
+});
+
+it("changes the example only on request, protects edits and forgets the checklist on close", () => {
+  const close = () => root.render(null);
+  const show = (late = false) => act(() => root.render(h(PracticeDialog, {
+    step: 3, text: "Treći", readStep: n => n === 1 ? "Prvi" : null, onClose: close,
+    moments: () => late ? [] : [{ id: "first", step: 1, kind: "session" }, { id: "paste", step: 2, kind: "paste" }] as const,
+  })));
+  show();
+  const select = () => host.querySelector("select")!;
+  const tick = () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const choose = (n: number) => act(() => {
+    select().value = String(n);
+    select().dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  act(() => tick().click());
+  choose(1);
+  show(true);
+  expect(select().value).toBe("1");
+  expect(field().value).toBe("Prvi");
+  expect(tick().checked).toBe(false);
+  choose(2);
+  expect(host.textContent).toContain(t.unavailable);
+  expect(field().value).toBe("Prvi");
+  act(() => {
+    field().value = "Misao";
+    field().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(select().disabled).toBe(true);
+  act(() => [...host.querySelectorAll("button")].find(b => b.textContent === t.restore)!.click());
+  expect(field().value).toBe("Prvi");
+  expect(select().disabled).toBe(false);
+  expect(document.activeElement).toBe(select());
+  choose(3);
+  expect(tick().checked).toBe(true);
+  expect(field().value).toBe("Treći");
+  act(close);
+  show();
+  expect(tick().checked).toBe(false);
 });

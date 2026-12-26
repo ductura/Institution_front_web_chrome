@@ -203,3 +203,22 @@
   from { opacity: .48; translate: 0 5px; }
   to { opacity: 1; translate: 0 0; }
 }
+
+/* List screens: the 36 px title of the submissions list, with the page's actions beside it where there is room. */
+:global(html[data-look] main[data-page]) .desk.desk[data-list] > div > header h1 {
+  font-size: calc(36px * var(--appearance-zoom,1));
+}
+@media(min-width:1050px) {
+  :global(html[data-look] main[data-page]) .desk.desk[data-teaching="course"][data-list] > div:has(> header + div[data-align]) {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .desk.desk[data-teaching="course"][data-list] > div:has(> header + div[data-align]) > * { grid-column: 1/-1; }
+  .desk.desk[data-teaching="course"][data-list] > div > header:has(+ div[data-align]) { grid-column: 1; }
+  .desk.desk[data-teaching="course"][data-list] > div > header + div[data-align] { grid-column: 2; }
+}
+@media(max-width:640px) {
+  :global(html[data-look] main[data-page]) .desk.desk[data-list] > div > header h1 {
+    font-size: calc(29px * var(--appearance-zoom,1));
+  }
+}
