@@ -24,6 +24,7 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import { bubbleActions, bubblePlace, DELAY_MS, QUIET_SELECTION, type BubbleAction, type Box } from "./bubble-model";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
+import { selectionShortcuts, selectionShortcutsKey } from "./selection-shortcuts";
 import { selectUnit, unitRange, type Unit } from "./selection-unit";
 import { SentencePlus } from "./SentencePlus";
 import { TextMenu } from "./TextMenu";
@@ -69,6 +70,11 @@ function sheetBox(editor: Editor): Box {
 }
 
 export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS }: Props) {
+  useEffect(() => {
+    if (editor.isDestroyed) return;
+    editor.registerPlugin(selectionShortcuts());
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(selectionShortcutsKey); };
+  }, [editor]);
   const [shown, setShown] = useState<Shown | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   /** The selection a jump made; it stays without the bubble until the student marks something. */

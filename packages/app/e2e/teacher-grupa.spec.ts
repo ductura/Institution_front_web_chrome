@@ -56,7 +56,7 @@ test("the roster links to the chosen group's overview, with exact numbers and na
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
   await expect(page.getByTestId("n04-group-overview")).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Prikaz" }).selectOption("Grupa 2");
+  await page.getByRole("combobox", { name: "Grupa" }).selectOption("Grupa 2");
   const link = page.getByTestId("n04-group-overview");
   await link.focus();
   await page.keyboard.press("Enter");
@@ -88,7 +88,7 @@ test("a group of one student shows its exact numbers: no suppression threshold",
 test("a group name with a percent sign opens its own overview", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
-  await page.getByRole("combobox", { name: "Prikaz" }).selectOption("Grupa 50%");
+  await page.getByRole("combobox", { name: "Grupa" }).selectOption("Grupa 50%");
   await page.getByTestId("n04-group-overview").click();
   await expect(page.getByRole("heading", { level: 1, name: "Grupa 50%" })).toBeVisible();
   await expect(page.getByTestId("grupa-student").locator(".title")).toHaveText(["Pero Postotak"]);
