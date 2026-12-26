@@ -26,6 +26,17 @@ describe('link DOI fixer', () => {
     expect(linkDoiFixer(parts, { ...params, operations: [{ ...params.operations[0], anchorFingerprint: 'stale' }] }).reason).toBe('stale-anchor');
   });
 
+  it('dvije poveznice u istom odlomku: drugi prolaz ne dira nijednu', () => {
+    const [a, b] = ['https://primjer.hr/a?x=1&y=2', 'https://primjer.hr/b'];
+    const text = `Vidi ${a} i ${b}`;
+    const xml = documentXml.replace('doi:10.1234/abc', text.replace('&', '&amp;'));
+    const { fingerprint } = extractBodyParagraphs(xml)[0];
+    const operations = [a, b].map((url, i) => ({ id: `l${i}`, part: 'word/document.xml', paragraphIndex: 1, start: text.indexOf(url), end: text.indexOf(url) + url.length, anchorFingerprint: fingerprint, anchorText: text, before: url, replacementText: url, targetUrl: url, action: 'make-hyperlink' as const, confirmed: true as const }));
+    const first = linkDoiFixer({ ...parts, documentXml: xml }, { version: 1, operations });
+    expect(first.parts.documentXml.match(/<w:hyperlink\b/g)).toHaveLength(2);
+    expect(linkDoiFixer(first.parts, { version: 1, operations }).reason).toBe('already-ok');
+  });
+
   /**
    * REGRESIJA (2026-08-29): fixer je radio SAMO na runu bez ijednog svojstva.
    *
@@ -167,7 +178,7 @@ describe('link DOI fixer', () => {
    * Zato se tvrdi TROJE: nema viska relacija, broj hiperveza odgovara broju relacija, i natpis ne
    * prijavljuje vise popravaka nego sto ih je izvedeno.
    */
-  it('preskocena operacija ne smije ostaviti trag u relacijama ni napuhati natpis', () => {
+  it('dvije poveznice u istom runu: obje izvedene, bez viska relacija, s tocnim natpisom', () => {
     const text = 'doi:10.1/a i doi:10.2/b';
     const xml =
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
@@ -193,12 +204,10 @@ describe('link DOI fixer', () => {
     expect(hyperlinks).toBeGreaterThan(0);
     expect(relations, 'svaka relacija mora imati svoju hipervezu').toBe(hyperlinks);
     expect(result.beforeLabel, 'natpis ne smije tvrditi vise popravaka nego sto ih je izvedeno').toBe(`${hyperlinks} poveznica`);
-    /**
-     * PRESKOCENA operacija ne smije ostaviti nikakav trag: ni relaciju, ni izmijenjen tekst.
-     * (Primijenjena ga smije promijeniti; kanonizacija DOI-ja je jedno od dopustenih izuzeca.)
-     */
-    expect(result.parts.documentXml).toContain('doi:10.2/b');
-    expect(result.parts.documentRelsXml).not.toContain('10.2/b');
+    // Od 2026-12-24 druga poveznica istog runa ide u iduci prolaz istog popravka, pa su primijenjene obje.
+    expect(hyperlinks).toBe(2);
+    expect(result.parts.documentRelsXml).toContain('10.1/a');
+    expect(result.parts.documentRelsXml).toContain('10.2/b');
   });
 
   /**
@@ -385,5 +394,22 @@ describe('link DOI fixer', () => {
       expect((first.parts.documentXml.match(/xmlns:r=/g) ?? []).length, 'jedna na korijenu, jedna autorova lokalna').toBe(2);
       expect(() => parse(second.parts.documentXml)).not.toThrow();
     });
+  });
+
+  it('povezuje adresu razlomljenu na vise runova i nalazi je kad se odlomak pomakne', () => {
+    const redak = '<w:p><w:r><w:t xml:space="preserve">Vidi https://primjer</w:t></w:r><w:proofErr w:type="spellStart"/><w:r><w:rPr><w:i/></w:rPr><w:t>.hr/rad</w:t></w:r><w:r><w:t>. Kraj.</w:t></w:r></w:p>';
+    const omot = (tijelo: string) => documentXml.replace(/<w:body>[\s\S]*<\/w:body>/, `<w:body>${tijelo}</w:body>`);
+    const url = 'https://primjer.hr/rad';
+    const params: LinkDoiFixParams = { version: 1, operations: [{ id: 'a', part: 'word/document.xml', paragraphIndex: 1, start: 5, end: 5 + url.length, anchorFingerprint: extractBodyParagraphs(omot(redak))[0].fingerprint, anchorText: 'vidi https primjer hr rad kraj', before: url, replacementText: url, targetUrl: url, action: 'make-hyperlink', confirmed: true }] };
+    for (const prije of ['', '<w:p><w:r><w:t>Umetnut natpis</w:t></w:r></w:p>']) {
+      const r = linkDoiFixer({ ...parts, documentXml: omot(prije + redak) }, params);
+      expect(r.applied).toBe(true);
+      const veza = /<w:hyperlink[^>]*>([\s\S]*?)<\/w:hyperlink>/.exec(r.parts.documentXml)![1];
+      expect(veza.replace(/<[^>]+>/g, '')).toBe(url);
+      expect(veza).toContain('<w:i/>');
+      expect(r.parts.documentXml.replace(/<[^>]+>/g, '')).toContain('Vidi https://primjer.hr/rad. Kraj.');
+      expect(new DOMParser().parseFromString(r.parts.documentXml, 'text/xml').getElementsByTagName('w:hyperlink')).toHaveLength(1);
+      expect(linkDoiFixer(r.parts, params).applied).toBe(false);
+    }
   });
 });

@@ -110,6 +110,7 @@
   {
     "moduli": [
       "src/audits/spellcheck-hr.ts",
+      "src/audits/spellcheck-lekta.ts",
       "src/audits/spellcheck-runner.ts"
     ],
     "sto": "Pravopis cijelog rada kao dio Lektina izvještaja",
@@ -305,11 +306,9 @@
   },
   {
     "moduli": [
-      "src/core/index.ts",
-      "src/core/from-paragraphs.ts",
       "src/core/types.ts"
     ],
-    "sto": "Ulazna vrata jezgre, čitač odlomaka iz .docx-a i tipovi",
-    "razlog": "Ductura model dokumenta gradi iz editora, provjere uvozi izravno, a od tipova preuzima samo opis."
+    "sto": "Tipovi jezgre",
+    "razlog": "Ductura od tipova preuzima samo opis."
   }
 ]

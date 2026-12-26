@@ -1,6 +1,7 @@
-import { els, attr } from '../utils/helpers';
-import { anchorFingerprintForXml, type ElementCandidate, type ElementStructure } from './element-structure';
+import { els, attr, hasDescendant } from '../utils/helpers';
+import { elementXml, anchorFingerprintForXml, type ElementCandidate, type ElementStructure } from './element-structure';
 import { hasMergedCellsXml, isMergeMarker } from './merged-cells';
+import { broj } from '../scoring/broj.ts';
 
 export interface RescueMediaInfo {
   widthPx?: number;
@@ -124,13 +125,6 @@ function numberAttribute(node: Element | null, name: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function hasDescendant(node: Element, names: string[]): boolean {
-  return els(node, '*').some((candidate) => names.includes(localName(candidate)));
-}
-
-function elementXml(node: Element): string {
-  return typeof XMLSerializer !== 'undefined' ? new XMLSerializer().serializeToString(node) : node.toString();
-}
 
 /**
  * T65 krug 2: tekst tablice za `hasMergedCellsXml`. Analiza radi u tri DOM okoline: worker i
@@ -187,7 +181,7 @@ function tableMetrics(table: Element, candidate: ElementCandidate, availableWidt
   // analiza i popravak razisli bas na tablici koju popravak dira.
   const mergedCells = tableHasMergedCells(table);
   const wide = tableWidthEmu != null && availableWidthEmu != null && tableWidthEmu > availableWidthEmu;
-  const evidence = [`${rows.length} redaka`, `${columnCount} stupaca`];
+  const evidence = [broj(rows.length, ['redak', 'retka', 'redaka']), broj(columnCount, ['stupac', 'stupca', 'stupaca'])];
   if (tableWidthEmu != null) evidence.push('pronađena širina tablice');
   if (hasHeader) evidence.push('pronađeno zaglavlje');
   if (nested) evidence.push('ugniježđena tablica');
@@ -235,7 +229,7 @@ function figureMetrics(paragraph: Element, candidate: ElementCandidate, drawingI
   const dpiY = heightPx && heightEmu ? heightPx / (heightEmu / 914400) : null;
   const ratio = widthEmu && heightEmu ? widthEmu / heightEmu : null;
   const anchor = !!els(drawing, '*').find((node) => localName(node) === 'anchor');
-  const wrapsText = anchor && !els(drawing, '*').some((node) => localName(node) === 'wrapNone');
+  const wrapsText = anchor && els(drawing, '*').some((node) => /^wrap(?:Square|Tight|Through)$/.test(localName(node)));
   const docPr = els(drawing, '*').find((node) => localName(node) === 'docPr');
   const hasAltText = !!docPr && !!(attr(docPr, 'descr') || '').trim();
   const lowResolution = dpiX != null && dpiY != null && Math.min(dpiX, dpiY) < minimumDpi;
@@ -265,7 +259,9 @@ export function analyzeTableFigureRescue(input: TableFigureRescueInput): TableFi
     if (!node) continue;
     if (candidate.kind === 'table' && localName(node) === 'tbl') {
       const table = tableMetrics(node, candidate, availableWidthEmu, warnings);
-      const sourceNode = children[candidate.anchor.bodyChildIndex + 1];
+      // Izvor smije stajati i ispod natpisa ili praznog retka, pa susjedni odlomak nije nuzno izvor.
+      const next = candidate.anchor.bodyChildIndex + 1;
+      const sourceNode = children.slice(next, next + 3).find((node) => localName(node) === 'p' && els(node, 'w:t').map((t) => t.textContent ?? '').join('').trim() === table.source?.text.trim()) ?? children[next];
       if (table.source && sourceNode && localName(sourceNode) === 'p') table.sourceAnchorFingerprint = anchorFingerprintForXml('figure', elementXml(sourceNode));
       const beforeNode = children[candidate.anchor.bodyChildIndex - 1];
       const afterNode = children[candidate.anchor.bodyChildIndex + 1];
