@@ -89,6 +89,14 @@ export const workFrameMessages = {
   statSessions: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "sesija" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"),
   statDays: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"),
   statSpeed: "riječi/min",
+  // R-172: what the figures are about. The AI rule is the current version's, so the line says so.
+  measuredOn: (title: string, kind: string): string => `Brojke su iz zapisa rada za zadatak „${title}” (${kind.toLowerCase()}).`,
+  aiRule: {
+    prohibited: "Po trenutačnoj verziji zadatka AI pomoć nije dopuštena.",
+    partially_allowed: "Po trenutačnoj verziji zadatka AI pomoć je djelomično dopuštena.",
+    encouraged: "Po trenutačnoj verziji zadatka AI pomoć se potiče uz pravila kolegija.",
+  },
+  speedBasis: "Riječi/min računaju se samo iz sesija bez umetka i bez vraćene verzije.",
   sessionOf: (i: number, n: number): string => `Sesija ${i} od ${n}`,
   prevSession: "Prethodna sesija",
   nextSession: "Sljedeća sesija",
