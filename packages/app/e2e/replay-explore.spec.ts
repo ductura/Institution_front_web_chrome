@@ -196,3 +196,43 @@ test("a gap in the record stands between the changes it separates", async ({ pag
   expect(texts[gap - 1]).toBe("Odabrani trenutak, 1");
   expect(texts[gap + 1]).toContain("NASTAVAK");
 });
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " revisits earlier views by keyboard and starts a new history on reopening", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.setViewportSize({ width: role === "student" ? 360 : 1440, height: 800 });
+    await page.goto(path);
+    const open = page.locator("[data-session-panel]").getByRole("button", { name: "Istraži promjene" });
+    await open.tap();
+    const view = page.locator("[data-explore]");
+    const find = view.getByRole("searchbox");
+    const session = view.getByLabel("Filtriraj po sesiji");
+    const back = view.getByRole("button", { name: "Prethodni pogled" });
+    const forward = view.getByRole("button", { name: "Sljedeći pogled" });
+    await expect(back).toHaveCount(0);
+    await session.selectOption("3");
+    await find.pressSequentially("zavrsni");
+    await expect(view.getByText("Sesija 3, promjena 4", { exact: true })).toBeVisible();
+    await view.getByRole("list", { name: "Prije i poslije ovog trenutka" }).getByRole("button").last().press("Enter");
+    await expect(view.getByText(/Promjena 5 je izvan/)).toBeVisible();
+    await back.press("Enter");
+    await expect(view.getByText("Sesija 3, promjena 4", { exact: true })).toBeVisible();
+    await expect(back).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(session).toHaveValue("3");
+    await expect(find).toHaveValue("");
+    await forward.press("Enter");
+    await expect(find).toHaveValue("zavrsni");
+    await page.keyboard.press("Enter");
+    await view.getByRole("button", { name: "Vrati rezultate" }).press("Enter");
+    await expect(view.getByText("Sesija 3, promjena 4", { exact: true })).toBeVisible();
+    await back.press("Enter");
+    await session.selectOption("2");
+    await expect(forward).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await view.getByRole("button", { name: "Zatvori pregled" }).press("Enter");
+    await open.tap();
+    await expect(find).toHaveValue("");
+    await expect(back).toHaveCount(0);
+  });
+}

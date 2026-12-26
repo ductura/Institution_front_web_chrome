@@ -4,6 +4,7 @@ export const compareMessages = {
   second: "Druga verzija",
   sessionEnd: (number: number) => `Kraj sesije ${number}`,
   sessionState: (number: number) => `Stanje na kraju sesije ${number}`,
+  before: (n: number) => `Prije promjene ${n}`,
   change: (n: number) => (n === 0 ? "Početno stanje" : `Promjena ${n}`),
   chapter: "Poglavlje",
   whole: "Cijeli rad",

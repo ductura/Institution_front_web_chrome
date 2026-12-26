@@ -7,6 +7,8 @@ export const madeMessages = {
   days: (n: number): string => countHr(n, "dan", "dana", "dana"),
   sessions: (n: number): string => countHr(n, "sesija", "sesije", "sesija"),
   changes: (n: number): string => countHr(n, "promjena", "promjene", "promjena"),
+  rows: (n: number): string => countHr(n, "redak", "retka", "redaka"),
+  grouped: "Radi preglednosti Ductura spaja susjedne promjene u retke prema redoslijedu u zapisu. Redak ne pokazuje tko je pisao.",
   chapters: "Poglavlja po sesijama",
   session: (number: string | number): string => `Sesija ${number}`,
   playSession: "Reproduciraj sesiju",

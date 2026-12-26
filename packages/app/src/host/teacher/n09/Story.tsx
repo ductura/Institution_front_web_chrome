@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Details } from "@ductura/ui";
+import { Button, Checkbox, Details } from "@ductura/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -14,6 +14,18 @@ import { storyMessages as t } from "./story.messages.hr";
 import css from "./Story.module.css";
 
 type Props = { player: Extract<ReplayPlayer, { ok: true }>; sessions: readonly ReplaySession[]; /** The title of the work, for the printed page. */ work?: string | null };
+
+// Read exactly the same rows as the table, including its grouped changes, excerpts and gaps.
+function DayRows({ day, prose }: { day: StoryDay; prose: boolean }) {
+  if (!prose) return <DayTable day={day} />;
+  return <div className={css.prose}>{day.rows.map((row) => row.row === "gap"
+    ? <p key={row.id}>{row.text} {row.note}</p>
+    : <p key={row.id}>
+      <strong>{t.changes(row.first, row.last)}</strong> {row.annotation ?? kindTitle(row.kind)}. {t.place(row)}.
+      {row.removed !== "" && <> {t.removed} <q>{row.removed}</q></>}
+      {row.inserted !== "" && <> {t.inserted} <q>{row.inserted}</q></>}
+    </p>)}</div>;
+}
 
 // The roles are written out because the narrow layout shows the rows as blocks, which would take them from a table.
 function DayTable({ day }: { day: StoryDay }) {
@@ -33,37 +45,39 @@ function DayTable({ day }: { day: StoryDay }) {
   </table></div>;
 }
 
-function Day({ day }: { day: StoryDay }) {
+function Day({ day, prose }: { day: StoryDay; prose: boolean }) {
   const [open, setOpen] = useState(false);
-  return <Details summary={t.day(day.date, day.changes, day.kinds)} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>{open && <DayTable day={day} />}</Details>;
+  return <Details summary={t.day(day.date, day.changes, day.kinds)} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>{open && <DayRows day={day} prose={prose} />}</Details>;
 }
 
 /** Every day at once, beside the page, for as long as the print window needs it. */
-function Paper({ days, work, onDone }: { days: readonly StoryDay[]; work: string | null; onDone: () => void }) {
+function Paper({ days, work, prose, onDone }: { prose: boolean; days: readonly StoryDay[]; work: string | null; onDone: () => void }) {
   useEffect(() => {
     window.addEventListener("afterprint", onDone);
     window.print();
     return () => window.removeEventListener("afterprint", onDone);
   }, [onDone]);
   return createPortal(<div className={css.paper} data-story-paper="">
-    <h1>{t.title}</h1>
+    <h1>{prose ? t.proseTitle : t.title}</h1>
     {work !== null && <p>{work}</p>}
     <p>{t.lead}</p>
-    {days.map((day, i) => <section key={i}><h2>{t.day(day.date, day.changes, day.kinds)}</h2><DayTable day={day} /></section>)}
+    {days.map((day, i) => <section key={i}><h2>{t.day(day.date, day.changes, day.kinds)}</h2><DayRows day={day} prose={prose} /></section>)}
     <RecordLimits open />
   </div>, document.body);
 }
 
 function Days({ player, sessions, work = null }: Props) {
+  const [prose, setProse] = useState(false);
   const days = useMemo(() => storyOf(player, sessions), [player, sessions]);
   // Counted, not switched: where `afterprint` never comes, the next press still prints.
   const [printing, setPrinting] = useState(0);
   const [done] = useState(() => () => setPrinting(0));
   return <div className={css.days}>
     <p>{t.lead}</p>
-    {days.map((day, i) => <Day key={i} day={day} />)}
+    {days.map((day, i) => <Day key={i} day={day} prose={prose} />)}
+    {days.length > 0 && <Checkbox label={t.prose} checked={prose} onChange={(e) => setProse(e.currentTarget.checked)} />}
     <div><Button tone="secondary" onClick={() => setPrinting((n) => n + 1)}>{t.print}</Button></div>
-    {printing > 0 && <Paper key={printing} days={days} work={work} onDone={done} />}
+    {printing > 0 && <Paper key={printing} days={days} prose={prose} work={work} onDone={done} />}
   </div>;
 }
 

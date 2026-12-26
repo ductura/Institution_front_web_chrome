@@ -43,7 +43,7 @@ import {
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { replayStart } from "./start";
+import { replayStart, sentenceStart } from "./start";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
@@ -169,12 +169,13 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   }, [submissions, record, submitted, shownOf]);
   // One initial seek per entry. A subsequent summary read or manual navigation must never rewind playback.
   const [start] = useState(() => {
+    if (target?.kind === "sentence") return sentenceStart(target, submitted, player);
     const steps = record.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
     const found = replayStart(target, steps, sessionSpans(sessions, steps));
     return found === null ? null : { ...found, index: shownOf(found.index) };
   });
   const [n, setN] = useState(start?.index ?? player.total);
-  const [portion, setPortion] = useState<Portion | null>(null);
+  const [portion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
   const [quick, setQuick] = useState(0);
   const [quickSpeed, setQuickSpeed] = useState<Speed>(1);
   // REPRODUKCIJA-IZGLED-2: a part that plays over until told otherwise. It belongs to the whole work, so any narrowing ends it.
@@ -449,9 +450,15 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   // The step each page of the comparison stands at; the numbers in the text come from the changes between the two.
   const referenceAt = pinned?.at ?? (held || n === 0 ? n : lastSent === null ? 0 : lastSent[0]);
   const comparedAt = peeking ? n - 1 : n;
+  // A checkpoint is after the gap but before change n. It is not the end of the preceding session.
+  const atCheckpoint = peeking && gaps.some(g => g.gap === "resumed" && g.beforeIndex === n);
+  const gapBoundary = atCheckpoint ? n : comparedAt;
+  const comparisonGap = compare && gaps.some(g =>
+    g.beforeIndex > Math.min(referenceAt, gapBoundary) && g.beforeIndex <= Math.max(referenceAt, gapBoundary));
   const differences = useMemo(() => {
     if (!compare || !referenceNodes || !comparedNodes) return null;
     const pages = comparePages(referenceNodes, comparedNodes);
+    if (comparisonGap) return pages;
     const before = new Map<string, string>(referenceNodes.map((node) => [node.id, nodeText(node)]));
     const after = new Map<string, string>(comparedNodes.map((node) => [node.id, nodeText(node)]));
     const shownAs = (index: number) => groups[groupIndexAt(groups, index)]?.first ?? index;
@@ -465,7 +472,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       if (right) pages.right.set(id, numberHighlights(right, by.insertedBy, shownAs, toneOf));
     }
     return pages;
-  }, [compare, referenceNodes, comparedNodes, histories, groups, kinds, referenceAt, comparedAt]);
+  }, [compare, comparisonGap, referenceNodes, comparedNodes, histories, groups, kinds, referenceAt, comparedAt]);
   const comparedChapters = useMemo(() => differences && referenceNodes && comparedNodes
     ? chapterDifferences(referenceNodes, comparedNodes, differences) : [], [differences, referenceNodes, comparedNodes]);
   const coverChanged = useMemo(() => compare && referenceNodes !== null && comparedNodes !== null
@@ -473,7 +480,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const chosenChapter = comparedChapters.find((c) => c.key === chapterKey) ?? null;
   const omitted = useMemo(() => onlyChanged && comparedChapters.some((c) => c.changed)
     ? new Set(comparedChapters.flatMap((c) => c.changed ? [] : [...c.before, ...c.after].map((node) => node.id))) : undefined, [onlyChanged, comparedChapters]);
-  const comparedSession = spans.find((s) => s.last === comparedAt)?.number ?? null;
+  const comparedSession = atCheckpoint ? null : spans.find((s) => s.last === comparedAt)?.number ?? null;
   const readingAligned = pinned?.session != null || chosenChapter !== null || omitted !== undefined;
   const next = followingStep(steps, n);
   // Where playback goes on to: inside the session that plays alone, or through the whole work.
@@ -1390,7 +1397,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       <div className={`${panelStyles.main} ${display.main}`}>
       <div className={compare ? display.pair : display.stageWrap}>
       {compare && <CompareControls spans={spans} first={pinned?.session ?? null} second={comparedSession}
-        firstLabel={referenceLabel} secondLabel={compareMessages.change(comparedAt)} onFirst={compareFrom} onSecond={compareTo}
+        firstLabel={referenceLabel} secondLabel={atCheckpoint ? compareMessages.before(n) : compareMessages.change(comparedAt)} onFirst={compareFrom} onSecond={compareTo}
         chapters={comparedChapters} chapter={chosenChapter} onChapter={goToChapter}
         onlyChanged={onlyChanged} onOnlyChanged={(on) => {
           toDifference.current = on;
@@ -1399,7 +1406,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           if (on && chosenChapter && !chosenChapter.changed) setChapterKey("");
         }}
         coverChanged={coverChanged} firstLater={referenceAt > comparedAt}
-        gap={gaps.some((g) => g.beforeIndex > Math.min(referenceAt, comparedAt) && g.beforeIndex <= Math.max(referenceAt, comparedAt))} />}
+        gap={comparisonGap} />}
       {compare && <section className={display.version} aria-label="Referentna verzija">
         <Stage stageRef={beforeRef} style={sheetStyle}>
           {referenceNodes ? <Text whole zoom={zoom} {...pageFormat} omitted={omitted} caption={referenceLabel} hidden="Na lijevoj stranici je uklonjeno precrtano, a na desnoj je novo označeno bojom vrste promjene." highlights={differences?.left} onChange={jumpFromPanel} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
@@ -1409,7 +1416,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </section>}
       <div className={compare ? display.version : display.single}>
       <Stage stageRef={stageRef} style={sheetStyle}>
-          <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: peeking ? "Prije promjene " + n : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
+          <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: peeking ? compareMessages.before(n) : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
@@ -1483,7 +1490,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
-      {spans.length > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}

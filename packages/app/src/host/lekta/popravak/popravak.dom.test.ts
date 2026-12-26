@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { documentXmlOf, docxWithWrongForm } from "../../../../../lekta/ductura/popravak-proba.mjs";
 import PopravakPage from "./PopravakPage";
 import { LEKTA, type Door } from "./model";
+import { TOOL_CHOICES_KEY } from "../tool/remember";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,7 +43,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async () => { sent += 1; return new Response("{}"); });
   vi.stubGlobal("XMLHttpRequest", class { constructor() { sent += 1; } });
   vi.stubGlobal("indexedDB", { open: () => { stored += 1; return {}; } });
-  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { stored += 1; });
+  // The chosen faculty study is the one thing kept (STE-LEK-1); nothing of the file is.
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation((key) => { if (key !== TOOL_CHOICES_KEY) stored += 1; });
 });
 afterEach(() => {
   act(() => root?.unmount());

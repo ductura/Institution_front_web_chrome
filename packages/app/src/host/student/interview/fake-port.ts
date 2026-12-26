@@ -24,6 +24,9 @@ export function fakeInterviewPort(invited = true): InterviewPort & { readonly ex
       explanations.push(explanation);
       return { kind: "saved", explanation };
     },
+    async agreements() {
+      return { kind: "ready", items: [{ id: "a1", heldOn: "2026-11-10", topic: "Struktura rada", agreed: "Dopuniti uvod.\nProvjeriti literaturu o Savi.", disputed: false }] };
+    },
     async attachNote(_id, file) { notes.push(file.name); return { kind: "saved" }; },
   };
 }
