@@ -41,7 +41,7 @@ for (const role of ["student", "teacher"] as const) {
   test(role + " opens the citation step, independent of later text changes", async ({ page }) => {
     const { segments, head } = await buildRecordV3([[
       s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
-      s => s.tr.insert(1, v3Schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "42", via: "Ogledni autor, 1982" })),
+      s => s.tr.insert(1, v3Schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: role === "student" ? "42" : "str. 42", via: "Ogledni autor, 1982" })),
       s => s.tr.insertText("Kasnije", 1),
     ]]);
     const { path } = await serveReplay(page, role, { workId: V3_DOCUMENT_ID, total: 3,

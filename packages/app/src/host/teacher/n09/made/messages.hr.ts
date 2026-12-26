@@ -27,7 +27,7 @@ export const madeMessages = {
   sourceHistory: "Izvori i navodi kroz vrijeme",
   sourceScope: "Prikazane su zabilježene promjene popisa izvora i broja jednakih navoda u zahvaćenom dijelu rada. Broj se može promijeniti i pri podjeli ili spajanju odlomaka. Broj u stupcu označava različite izvore dodane u tom razdoblju. Redni broj izvora u ovom pregledu prati prvo pojavljivanje među promjenama.",
   indirectCitation: (via: string, title: string) => `${via}, cit. prema ${title}`,
-  citationPage: (page: string) => `str. ${page}`,
+  citationPage: (page: string) => /^\d+(?:\s*[-–—]\s*\d+)?$/u.test(page) ? `str. ${page}` : page,
   citationPlace: (position: number) => position ? `Dio rada na mjestu ${position}` : "Položaj nije potvrđen",
   citationCount: (before: number, after: number) => `Broj navoda prije promjene ${before}, poslije ${after}`,
   citationAction: (number: number, index: number) => `Izvor ${number} · navod · promjena ${index}`,
