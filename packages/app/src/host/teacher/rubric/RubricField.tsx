@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, FormSection as Section, TextArea, TextField } from "@ductura/ui";
+import { FormSection as Section, LinkArrow, TextArea, TextField } from "@ductura/ui";
 import { useRef } from "react";
 
 import { createApi } from "@/client/api";
@@ -12,6 +12,7 @@ import {
   addCriterion, LEVEL_COUNT, MAX_CRITERIA, MAX_DESCRIPTOR, MAX_LABEL, MAX_TITLE, removeCriterion, setLevel, setTitle,
   type Rubric, type RubricErrors,
 } from "./rubric-model";
+import styles from "./rubric.module.css";
 
 const message = (kind: "required" | "too-long" | undefined, max: number) =>
   kind === undefined ? {} : { error: kind === "required" ? t.required : t.tooLong(max) };
@@ -47,10 +48,10 @@ export function RubricField({ value, onChange, errors, exceptAssignmentId, clien
                 {...message(fields[`${i}.descriptor${j}`], MAX_DESCRIPTOR)} onChange={(event) => onChange(setLevel(value, i, j, { descriptor: event.target.value }))} />
             </fieldset>
           ))}
-          <Button type="button" tone="secondary" aria-label={t.remove(i + 1)} onClick={() => onChange(removeCriterion(value, i))}>{t.remove(i + 1)}</Button>
+          <button type="button" className={styles.action} onClick={() => onChange(removeCriterion(value, i))}>{t.remove(i + 1)}</button>
         </fieldset>
       ))}
-      <Button type="button" tone="secondary" disabled={value.length >= MAX_CRITERIA} onClick={() => onChange(addCriterion(value))}>{t.add}</Button>
+      <div><button type="button" className={styles.action} disabled={value.length >= MAX_CRITERIA} onClick={() => onChange(addCriterion(value))}>{t.add}<LinkArrow /></button></div>
       {value.length >= MAX_CRITERIA && <p className="meta">{t.limit}</p>}
     </Section>
   );
