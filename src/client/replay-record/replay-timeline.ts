@@ -1,3 +1,5 @@
+import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
+import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
 import { replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
@@ -73,6 +75,8 @@ export interface ReplayStepReplayer<TDocument> {
    * refuse it.
    */
   toView(document: TDocument): JcsJsonValue;
+  /** What a worker needs to hand the documents over as plain data. */
+  parts: DocumentParts<TDocument>;
   /** Plain text of the top-level block with that id, or `null` when there is none. */
   blockText(document: TDocument, blockId: string): string | null;
 }
@@ -165,6 +169,8 @@ export type ReplayTimeline =
       /** The actual document before change 1..N, including the verified checkpoint after a gap. */
       documentBefore(index: number): JcsJsonValue;
       blockHistory(blockId: string): ReplayBlockChange[];
+      /** The documents as plain data. */
+      pack(): PackedDocuments;
     }
   /** `segment` is the index of the first segment that does not agree with the record, when one is known (R-73). */
   | ReplayTimelineRefusal;
@@ -187,6 +193,11 @@ export type ReplayTimelineInput = {
   /** P-01 (faculty configuration). */
   sessionBreakAboveMinutes: number;
 };
+
+/** How many segments of how many are checked; it says nothing of what they hold. */
+export type ReplayProgress = (done: number, total: number) => void;
+/** How the work is spread out; neither changes what is checked. */
+export type ReplayPace = { readonly pause?: MainThreadPause; readonly progress?: ReplayProgress };
 
 const MINUTE_MS = 60_000;
 
@@ -233,6 +244,7 @@ function difference(before: string, after: string): { removed: string; inserted:
 export async function buildReplayTimeline<TDocument>(
   input: ReplayTimelineInput,
   replayer: ReplayStepReplayer<TDocument>,
+  { pause = noPause, progress }: ReplayPace = {},
 ): Promise<ReplayTimeline> {
   // Every segment is checked as a segment of the replayer's step format, the
   // one format of the record: a segment of any other is no segment of it.
@@ -244,6 +256,7 @@ export async function buildReplayTimeline<TDocument>(
     };
   }
   const segments = input.segments.map((text) => JSON.parse(text) as EvidenceSegmentV2);
+  progress?.(0, segments.length);
   // KR-V4-RESOLUTION: each mark must name a segment of this verified record, and be exactly a keep_local mark.
   const marks = new Map<number, number>();
   const resolutionsByHash = replayResolutions(Object.hasOwn(input, "resolutions") ? input.resolutions : {}, segments.length);
@@ -433,6 +446,7 @@ export async function buildReplayTimeline<TDocument>(
             digests.length = 0;
             recordedHashes.length = 0;
           }
+          await pause();
         }
       } catch (error) {
         const earlier = await settle(null);
@@ -441,6 +455,7 @@ export async function buildReplayTimeline<TDocument>(
       }
       const mismatch = await settle(null);
       if (mismatch !== null) return mismatch;
+      progress?.(segmentIndex + 1, segments.length);
     }
   } catch (error) {
     return refused(error instanceof EvidenceContentNotSupportedV2 ? "unsupported_format" : "step_failed");
@@ -473,5 +488,33 @@ export async function buildReplayTimeline<TDocument>(
           const after = replayer.blockText(at(change.index), blockId);
           return { index: change.index, before: prior, after, ...difference(prior ?? "", after ?? "") };
         }),
+    pack: () => packDocuments(documents, before, byBlock, replayer.parts),
+  };
+}
+
+type FinishedTimeline = Extract<ReplayTimeline, { ok: true }>;
+/** A finished timeline as plain data. */
+export type PackedTimeline = Pick<FinishedTimeline, "ok" | "changes" | "markers" | "end"> & { readonly documents: PackedDocuments };
+
+export function packTimeline({ ok, changes, markers, end, pack }: FinishedTimeline): PackedTimeline {
+  return { ok, changes, markers, end, documents: pack() };
+}
+
+/** The timeline that was packed; `null` when `value` is not one. */
+export function openTimeline(value: object): FinishedTimeline | null {
+  const { ok, changes, markers, end, documents: packed } = value as Partial<Record<keyof PackedTimeline, unknown>>;
+  if (ok !== true || (end !== "complete" && end !== "stopped") || !Array.isArray(changes) || !Array.isArray(markers)) return null;
+  const documents = openDocuments(packed);
+  if (documents === null) return null;
+  // One change for every document after the first, in order, or the two are not of one record.
+  const { before } = packed as PackedDocuments;
+  if (changes.length !== before.length || changes.some((change: { index?: unknown } | null, i) => change?.index !== i + 1)) return null;
+  return {
+    ok, changes: changes as ReplayChange[], markers: markers as ReplayMarker[], end,
+    documentAt: documents.documentAt,
+    documentBefore: documents.documentBefore,
+    blockHistory: (blockId) =>
+      documents.blockTexts(blockId).map((change) => ({ ...change, ...difference(change.before ?? "", change.after ?? "") })),
+    pack: () => packed as PackedDocuments,
   };
 }

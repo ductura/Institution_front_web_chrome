@@ -27,10 +27,11 @@ import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensi
 
 import { replayMarks, replayResolutions, type RestoreMark, type SuggestionMark } from "./replay-marks";
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
-import { buildReplayPlayer, type ReplayPlayer, type ReplayRecord } from "./replay-record/replay-player";
+import type { ReplayPlayer, ReplayRecord } from "./replay-record/replay-player";
+import { runReplay } from "./replay-record/replay-run";
 import type { ReplayResolution } from "./replay-record/replay-timeline";
-import { createBrowserReplayStepsV1, createBrowserReplayStepsV3, createBrowserReplayStepsV4, createBrowserReplayStepsV5 } from "./replay-record/replay-steps";
-import type { ReplayStepReplayer } from "./replay-record/replay-timeline";
+
+export { replayStepsFor } from "./replay-record/replay-format";
 
 const REPLAY_PROTOCOL = "1" satisfies ProtocolVersion;
 /** The transport createApi is handed: the browser's by default, a test's own. */
@@ -249,10 +250,8 @@ async function beginningOf(page: ReplayPage): Promise<ReplayBeginning | null> {
   const last = page.segments.at(-1);
   if (last === undefined) return null;
   const head = { segmentHash: await sha256WebCrypto(last), segmentCount: page.segments.length };
-  const steps = replayStepsFor(page);
-  if (steps === null) return null;
   const { startDocument, segments, resumeDocuments, resolutions, restores, suggestions } = page;
-  const player = await buildReplayPlayer({ startDocument, segments, head, resumeDocuments, resolutions, restores, suggestions }, steps);
+  const player = await runReplay({ startDocument, segments, head, resumeDocuments, resolutions, restores, suggestions });
   return player.ok ? { document: player.documentAt(player.total) } : null;
 }
 
@@ -371,36 +370,6 @@ export async function fetchReplayRecord(
   return refuse("unavailable");
 }
 
-/** The step formats the replay reads, each with the replayer of its document schema (INT-23). */
-const STEP_REPLAYERS: Readonly<Record<string, () => ReplayStepReplayer<unknown>>> = {
-  "ductus-edit-steps-v1": createBrowserReplayStepsV1 as () => ReplayStepReplayer<unknown>,
-  "ductus-edit-steps-v3": createBrowserReplayStepsV3 as () => ReplayStepReplayer<unknown>,
-  "ductus-edit-steps-v4": createBrowserReplayStepsV4 as () => ReplayStepReplayer<unknown>,
-  "ductus-edit-steps-v5": createBrowserReplayStepsV5 as () => ReplayStepReplayer<unknown>,
-};
-
-/**
- * The replayer of the work's schema, named by the step format of its first
- * segment; `null` for a format the replay does not read or a first segment
- * with no format. Nothing is trusted here: the timeline still checks the
- * chain, that every segment has this same format and that the start document
- * is one of this schema, and fails closed otherwise. An empty record is read
- * as before, with the v1 replayer.
- */
-export function replayStepsFor(record: Pick<ReplayRecord, "segments">): ReplayStepReplayer<unknown> | null {
-  const first = record.segments[0];
-  if (first === undefined) return STEP_REPLAYERS["ductus-edit-steps-v1"]!();
-  let format: unknown;
-  try {
-    const segment: unknown = JSON.parse(first);
-    const context = isObject(segment) ? segment.captureContext : undefined;
-    format = isObject(context) ? context.transactionFormat : undefined;
-  } catch {
-    return null;
-  }
-  return typeof format === "string" && Object.hasOwn(STEP_REPLAYERS, format) ? STEP_REPLAYERS[format]!() : null;
-}
-
 /**
  * R-73: the record was read whole, but it does not agree with itself or with the submitted text. `part` is the place of the
  * first segment that does not (from 1, of `parts`), null when the disagreement has no place of its own. It says something of
@@ -429,9 +398,7 @@ export async function loadReplay(
 ): Promise<ReplayOutcome> {
   const read = await fetchReplayRecord(documentId, current, fetcher, undefined, showBeginning);
   if (read.kind !== "ok") return read;
-  const steps = replayStepsFor(read.record);
-  if (steps === null) return { kind: "unavailable" };
-  const player = await buildReplayPlayer(read.record, steps);
+  const player = await runReplay(read.record);
   return player.ok ? { kind: "ok", player, sessions: read.sessions } : refusalOf(player, read.record);
 }
 
