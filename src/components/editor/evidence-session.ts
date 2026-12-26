@@ -1035,9 +1035,11 @@ export class EvidenceSession {
    * `adoptServerEvidence`). The server's version is asked for now: a v1
    * session hands it over as before, a v3 session only once it is verified
    * again as this v3 work (`verifiedAs`), since the server's revision moved
-   * past the one verified at load. `confirmed` is the author's word.
+   * past the one verified at load. `confirmed` is the author's word. With
+   * `only`, a server that holds another revision by now is refused and nothing
+   * is written (ED-POB-16: the version kept by name is the one replaced).
    */
-  async adoptServer(confirmed: boolean): Promise<AdoptResult> {
+  async adoptServer(confirmed: boolean, only?: number): Promise<AdoptResult> {
     const { journal } = this.deps;
     if (this.closed || this.adopting || !journal.adoptServerEvidence) return { kind: "unavailable" };
     // Review c.7099383404: a write the take overtook would fail on the sequence
@@ -1055,6 +1057,7 @@ export class EvidenceSession {
       const opened = await this.openSafely();
       if (!this.closed && opened.status === "unauthenticated") return (result = { kind: "signed-out" });
       if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return result;
+      if (only !== undefined && opened.work.currentRevision !== only) return (result = { kind: "refused", code: "other_revision" });
       let fresh: VerifiedWorkOpening | null = null;
       if (this.deps.schemaVersion !== undefined) {
         try {

@@ -10,17 +10,21 @@
  *   the existing evidence route. KR-V4-RESOLUTION (F4-EDI-R05-SRV): that commit
  *   carries `resolution: keep_local` over the revision the local text was
  *   written on (`AdoptResult.keptOver`, `EvidenceSession.keepLocal`), so the
- *   replay shows the replacement as a kept conflict. Nothing here sends a request.
+ *   replay shows the replacement as a kept conflict.
+ * - "both" (ED-POB-16): the server's version is first named as a point of the
+ *   work's history, then the choice goes on as "mine". Nothing is taken or
+ *   replaced unless the server confirmed that point.
  */
 import type { Editor } from "@tiptap/core";
 
 import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4Plus } from "@/domain/document";
+import type { CheckpointResult } from "@/client/time-machine";
 import { replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4 } from "@/editor";
 
 import { conflictDetails, type ConflictDetail } from "./conflict-details";
-import type { SheetDocument } from "./evidence-session";
+import type { AdoptResult, SheetDocument } from "./evidence-session";
 
-export type ConflictChoice = "server" | "mine";
+export type ConflictChoice = "server" | "mine" | "both";
 
 export type ConflictPart = { kind: "same" | "added" | "removed"; text: string };
 
@@ -137,6 +141,31 @@ export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 |
  */
 export type ConflictOutcome = "done" | "refused" | "unavailable" | "signed-out";
 
+/**
+ * ED-POB-16: runs a choice. For "both" the point goes first, and the take is held to the revision it names, so a
+ * version that reached the server in between is never replaced without a name. The text of this device is read before
+ * the take, and handed back only when the take happened.
+ */
+export async function resolveConflict(choice: ConflictChoice, deps: {
+  local: () => SheetDocument | null;
+  /** Names the newest text on the server as a point of the work's history. */
+  keepServer: () => Promise<CheckpointResult>;
+  adopt: (only?: number) => Promise<AdoptResult>;
+}): Promise<{ outcome: Exclude<ConflictOutcome, "done"> } | { outcome: "done"; keep: SheetDocument | null; over: number | undefined }> {
+  const keep = choice === "server" ? null : deps.local();
+  if (choice !== "server" && !keep) return { outcome: "unavailable" };
+  let only: number | undefined;
+  if (choice === "both") {
+    const point = await deps.keepServer();
+    if (point.kind === "signedOut") return { outcome: "signed-out" };
+    if (point.kind !== "saved" && point.kind !== "alreadySaved") return { outcome: "unavailable" };
+    only = point.revision;
+  }
+  const result = await deps.adopt(only);
+  if (result.kind !== "adopted") return { outcome: result.kind };
+  return { outcome: "done", keep, over: keep ? result.keptOver : undefined };
+}
+
 /** ED-86: the dialog's sentence for a choice that did not apply; undefined for "done". */
 export function outcomeMessage(
   outcome: ConflictOutcome,
@@ -173,6 +202,6 @@ export type ConflictOffer = {
   serverVersion: () => Promise<SheetDocument | "signed-out" | null>;
   /** The text of this device, as the sheet holds it; null when the sheet cannot be read. */
   local: () => SheetDocument | null;
-  /** Takes the server's version as the base; "mine" then sends the text of this device as a new commit on it. */
+  /** Takes the server's version as the base (named in the history first for "both"); "mine" and "both" then send the text of this device as a new commit on it. */
   resolve: (choice: ConflictChoice) => Promise<ConflictOutcome>;
 };

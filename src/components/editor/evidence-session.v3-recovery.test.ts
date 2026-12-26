@@ -281,6 +281,17 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
     session.close();
   });
 
+  it("ED-POB-16: a take held to one revision is refused, writing nothing, when the server holds another by now", async () => {
+    const { journal, serverWork } = await inConflict(3);
+    const { session } = sessionFor(journal, 3, [opened(serverWork), opened(serverWork), opened(serverWork)]);
+    expect((await session.load()).kind).toBe("recovery");
+    const before = await everything(journal);
+    expect(await session.adoptServer(true, serverWork.currentRevision - 1)).toEqual({ kind: "refused", code: "other_revision" });
+    expect(await everything(journal)).toEqual(before);
+    expect(await session.adoptServer(true, serverWork.currentRevision)).toMatchObject({ kind: "adopted", keptOver: 0 });
+    session.close();
+  });
+
   it("the journal's own refusals come back as codes and write nothing", async () => {
     const { journal, serverWork } = await inConflict(3);
     // A server version behind the revision the refusal named.

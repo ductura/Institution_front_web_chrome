@@ -63,6 +63,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePublisher } from "@/client/live-publisher";
 import { followLogoutNatively, forgetAfterLogout, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
+import { postTimeMachineCheckpoint } from "@/client/time-machine";
 import "./long-text.css";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
@@ -80,7 +81,7 @@ import {
   type DocumentSnapshot,
 } from "./document-saver";
 import { ConflictDialog } from "./ConflictDialog";
-import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
+import { applyKeptDocument, resolveConflict, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
 import { EditHoldNotice } from "./EditHoldNotice";
 import { keepStorage } from "./durable-storage";
@@ -1090,13 +1091,14 @@ export function LocalDocumentProvider({
       const evidence = evidenceRef.current;
       const current = editorRef.current;
       if (!evidence || !current || current.isDestroyed) return "unavailable";
-      // The text of this device is read before the take, and only a take that happened keeps it.
-      const local = choice === "mine" ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
-      if (choice === "mine" && !local) return "unavailable";
-      const result = await evidence.adoptServer(true);
-      if (result.kind !== "adopted") return result.kind === "refused" || result.kind === "signed-out" ? result.kind : "unavailable";
-      keepRef.current = local;
-      keepOverRef.current = local ? result.keptOver : undefined;
+      const done = await resolveConflict(choice, {
+        local: () => sheetCandidate(current, sheetRef.current)?.doc ?? null,
+        keepServer: () => postTimeMachineCheckpoint(documentId, t.editor.conflictDialog.serverCopyName),
+        adopt: (only) => evidence.adoptServer(true, only),
+      });
+      if (done.outcome !== "done") return done.outcome;
+      keepRef.current = done.keep;
+      keepOverRef.current = done.over;
       setReloadKey((key) => key + 1);
       return "done";
     },
