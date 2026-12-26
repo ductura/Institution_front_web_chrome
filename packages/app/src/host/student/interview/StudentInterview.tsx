@@ -105,6 +105,9 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
   const given = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId)
     .map((e) => <blockquote key={e.id} className={`${sheet.sheet} ${styles.given}`}><p>{e.text}</p></blockquote>);
 
+  const agreed = assignmentId !== undefined && port.agreements !== undefined && (
+    <Agreements read={port.agreements} documentId={documentId} assignmentId={assignmentId} held={read.heldAt !== null} onSignedOut={onSignedOut} />
+  );
   const slot = read.slot;
   const leaf = slot ? leafDate(slot.at) : null;
   return (
@@ -115,9 +118,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
           {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
           <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
           <p role="alert" className={sheet.error}>{notice?.tone === "alert" ? notice.message : ""}</p>
-          {assignmentId !== undefined && port.agreements !== undefined && (
-            <Agreements read={port.agreements} documentId={documentId} assignmentId={assignmentId} held={read.heldAt !== null} onSignedOut={onSignedOut} />
-          )}
+          {read.heldAt !== null && agreed}
           <section>
             <h2 className={sheet.head}>{text.questionsTitle}</h2>
             {read.questions.length === 0 ? <p className={look.quiet}>{text.noQuestions}</p> : (
@@ -134,6 +135,8 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
               </ol>
             )}
           </section>
+          {/* Before the talk its topics come first; after it, what was agreed. */}
+          {read.heldAt === null && agreed}
           <section className={sheet.part}>
             <h2>{text.explanationsTitle}</h2>
             {given(null)}

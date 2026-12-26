@@ -14,7 +14,8 @@
 .answer>button{justify-self:start}
 .main .given{margin:0 0 12px;padding:18px 24px;white-space:pre-wrap}
 
-.main .agreed{margin:6px 0 30px}
+.main .agreed{margin:26px 0 30px}
+.main>p:empty+p:empty+.agreed{margin-top:6px}
 .agreed>ul{list-style:none}
 .agreed>ul>li{padding:14px 0;border-top:1px solid var(--line)}
 .agreed>ul>li:first-child{border-top:0}
