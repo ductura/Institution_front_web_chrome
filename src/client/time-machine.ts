@@ -98,16 +98,18 @@ export type CheckpointResult =
   | { kind: "saved" | "alreadySaved"; revision: number }
   | { kind: "noSavedRevision" | "signedOut" | "unavailable" };
 
-export async function postTimeMachineCheckpoint(documentId: string, name: string, api = createApi()): Promise<CheckpointResult> {
+export async function postTimeMachineCheckpoint(documentId: string, name: string, api = createApi(), expectedRevision?: number): Promise<CheckpointResult> {
   const trimmed = name.trim();
   if (trimmed.length < 1 || trimmed.length > 80) return { kind: "unavailable" };
+  if (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)) return { kind: "unavailable" };
   try {
-    const result = await api("work.checkpoints.post", { params: { documentId }, query: undefined, body: { name: trimmed } });
+    const body = expectedRevision === undefined ? { name: trimmed } : { name: trimmed, expectedRevision };
+    const result = await api("work.checkpoints.post", { params: { documentId }, query: undefined, body });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
-    const body = result.body as { outcome?: unknown; revision?: unknown };
-    if (body.outcome === "no_saved_revision") return { kind: "noSavedRevision" };
-    if ((body.outcome === "saved" || body.outcome === "already_saved") && Number.isSafeInteger(body.revision) && (body.revision as number) >= 1) {
-      return { kind: body.outcome === "saved" ? "saved" : "alreadySaved", revision: body.revision as number };
+    const { outcome, revision } = result.body as { outcome?: unknown; revision?: unknown };
+    if (outcome === "no_saved_revision") return { kind: "noSavedRevision" };
+    if ((outcome === "saved" || outcome === "already_saved") && Number.isSafeInteger(revision) && (revision as number) >= 1) {
+      return { kind: outcome === "saved" ? "saved" : "alreadySaved", revision: revision as number };
     }
     return { kind: "unavailable" };
   } catch {

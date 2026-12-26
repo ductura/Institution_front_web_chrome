@@ -30,7 +30,7 @@ describe("R-139 saving a correction boundary", () => {
     const { commit, transaction, current, save, apply } = setup();
     save.mockResolvedValue({ kind, revision: 3 });
     expect(await commit(transaction, current)).toEqual({ applied: true });
-    expect(save).toHaveBeenCalledWith("rad", "Prije ispravka");
+    expect(save).toHaveBeenCalledExactlyOnceWith("rad", "Prije ispravka", undefined, 3);
     expect(save).toHaveBeenCalledBefore(apply);
     expect(apply).toHaveBeenCalledExactlyOnceWith(transaction);
   });

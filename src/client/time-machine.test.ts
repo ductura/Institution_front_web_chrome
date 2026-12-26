@@ -62,6 +62,28 @@ describe("time machine client", () => {
     }
   });
   const answering = (body: unknown, status = 200) => vi.fn<typeof fetch>(async () => Response.json(body, { status }));
+  it("uses the expected revision as a checkpoint precondition without a request key", async () => {
+    const fetchImpl = answering({ outcome: "saved", revision: 6 });
+    const api = createApi({ baseUrl, fetchImpl });
+    await expect(postTimeMachineCheckpoint("d", " Prije ispravka ", api, 6)).resolves.toEqual({ kind: "saved", revision: 6 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/d/checkpoints`);
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ name: "Prije ispravka", expectedRevision: 6 });
+  });
+  it("does not retry the checkpoint without the precondition if the revision changed", async () => {
+    const fetchImpl = answering({ code: "invalid_input" }, 422);
+    const api = createApi({ baseUrl, fetchImpl });
+    await expect(postTimeMachineCheckpoint("d", "Prije ispravka", api, 6)).resolves.toEqual({ kind: "unavailable" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+  it.each([0, 1.5, Number.MAX_SAFE_INTEGER + 1])("rejects an invalid expected revision %s without a call", async (revision) => {
+    const fetchImpl = answering({ outcome: "saved", revision: 6 });
+    const api = createApi({ baseUrl, fetchImpl });
+    await expect(postTimeMachineCheckpoint("d", "Prije ispravka", api, revision)).resolves.toEqual({ kind: "unavailable" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it("reads a comparison through the generated client and keeps only the blocks", async () => {
     const blocks = [
       { kind: "heading", level: 2, change: "unchanged", text: "Uvod" },
