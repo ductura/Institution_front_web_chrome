@@ -119,6 +119,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/submission-rehearsal/SubmissionRehearsal.tsx", // WEB-1105: landed without a catalogue entry; awaits its lane.
   "editor/mentor/milestones/StagesCard.tsx", // WEB: landed without a catalogue entry; awaits its lane.
   "editor/find-replace/FindReplaceBar.tsx", // WEB-1605: needs a live editor; its FindBar is catalogued in @ductura/ui.
+  "editor/find-replace/GoTo.tsx", // ED-POB-134: subview of FindReplaceDialog, not a screen; shown only in a work with numbered places. Exercised in e2e/editor-idi-na.spec.ts.
   "editor/find/FindRow.tsx", // VIZ-E1: the prototype's single-row find bar; needs a live editor like FindReplaceBar, whose FindBar is catalogued in @ductura/ui.
   "editor/ConflictDialog.tsx", // F4-EDI-R05: opens only for a work in CONFLICT, which needs a live evidence session; its Dialog and DiffView are catalogued in @ductura/ui.
   "editor/layout-prefs/StudentDock.tsx", // STUD-1: the phone's bottom dock; shown only under 760 px inside a live editor; awaits its entry with STUD-5's modes.

@@ -22,6 +22,7 @@ export function useFindReplace(editor: Editor) {
   const [matchCase, setMatchCaseState] = useState(false);
   const [wholeWord, setWholeWordState] = useState(false);
   const [ignoreDiacritics, setIgnoreDiacriticsState] = useState(false);
+  const [wildcards, setWildcardsState] = useState(false);
   const [current, setCurrent] = useState(0);
   const [message, setMessage] = useState("");
   const view = useEditorState({ editor, selector: ({ editor: e }) => ({ doc: e.state.doc, editable: e.isEditable, head: e.state.selection.head }) });
@@ -31,8 +32,8 @@ export function useFindReplace(editor: Editor) {
 
   const { from, to } = scope === "chap" ? chapterRange(doc, head) : { from: 0, to: doc.content.size };
   const result = useMemo(
-    () => findMatches(doc, query, matchCase, matchInScope(doc, scope, from, to), wholeWord, ignoreDiacritics),
-    [doc, query, matchCase, scope, from, to, wholeWord, ignoreDiacritics],
+    () => findMatches(doc, query, matchCase, matchInScope(doc, scope, from, to), wholeWord, ignoreDiacritics, wildcards),
+    [doc, query, matchCase, scope, from, to, wholeWord, ignoreDiacritics, wildcards],
   );
   const total = result?.matches.length ?? 0;
   const shown = current < total ? current : 0;
@@ -77,7 +78,7 @@ export function useFindReplace(editor: Editor) {
   };
 
   return {
-    doc, editable, result, total, shown, message, query, replacement, scope, matchCase, wholeWord, ignoreDiacritics,
+    doc, editable, result, total, shown, message, query, replacement, scope, matchCase, wholeWord, ignoreDiacritics, wildcards,
     canReplace: editable && total > 0,
     setQuery: (next: string) => { setQueryState(next); reset(); },
     setReplacement,
@@ -85,6 +86,7 @@ export function useFindReplace(editor: Editor) {
     setMatchCase: (next: boolean) => { setMatchCaseState(next); setCurrent(0); },
     setWholeWord: (next: boolean) => { setWholeWordState(next); setCurrent(0); },
     setIgnoreDiacritics: (next: boolean) => { setIgnoreDiacriticsState(next); setCurrent(0); },
+    setWildcards: (next: boolean) => { setWildcardsState(next); reset(); },
     show, step, replaceAt, replaceShown: () => replaceAt(shown), replaceAll,
   };
 }
