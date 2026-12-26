@@ -44,6 +44,8 @@ export type TableViewDeps = {
 };
 
 const GRID_LABEL = "Tablica";
+/** What the sheet shows, pale, where an editable table has no title or source yet; a click there opens its field. */
+const EMPTY_TITLE = "Naslov tablice", EMPTY_SOURCE = "Izvor";
 
 const cellsOf = (dom: HTMLElement) => Array.from(dom.querySelectorAll<HTMLElement>("td[data-row], th[data-row]"));
 const gridOf = (el: HTMLElement) => ({ row: Number(el.getAttribute("data-row")), column: Number(el.getAttribute("data-col")) });
@@ -74,6 +76,21 @@ export function createTableView(deps: TableViewDeps) {
     const rows = () => (fields().rows ?? []) as string[][];
     const editable = () => editor.isEditable;
 
+    /** The places of a missing title and source; they are drawn only, the document has neither. */
+    function emptyCaptions(live: boolean): void {
+      // A number the host has written into the title's place stays when the work becomes read-only.
+      dom.querySelectorAll("[data-empty-caption]").forEach((place) => { if (live || place.textContent === "") place.remove(); else place.removeAttribute("data-empty-caption"); });
+      const table = dom.querySelector("table");
+      if (!live || !table) return;
+      const place = (tag: string, label: string) => { const made = document.createElement(tag); made.setAttribute("data-empty-caption", label); return made; };
+      if (!table.caption) table.prepend(place("caption", EMPTY_TITLE));
+      else if (!fields().title) table.caption.setAttribute("data-empty-caption", EMPTY_TITLE);
+      if (dom.querySelector("[data-table-source]")) return;
+      const source = place("p", EMPTY_SOURCE);
+      source.setAttribute("data-table-source", "");
+      table.after(source);
+    }
+
     function decorate(): void {
       const table = dom.querySelector("table");
       if (!table) return;
@@ -88,6 +105,7 @@ export function createTableView(deps: TableViewDeps) {
         table.removeAttribute("aria-label");
         table.removeAttribute("aria-multiselectable");
       }
+      emptyCaptions(live);
       cellsOf(dom).forEach((cell, index) => {
         if (live) {
           cell.setAttribute("role", cell.tagName === "TH" ? "columnheader" : "gridcell");

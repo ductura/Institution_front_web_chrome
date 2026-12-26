@@ -213,16 +213,29 @@ describe("several cells of a table (ED-POB-85)", () => {
     expect(rowsNow()).toEqual(ROWS);
   });
 
+  it("a colour of the row or the column goes over all its cells, and stands among the last used", async () => {
+    await render();
+    await focus(1, 1);
+    await press("tirkizna", "Redak");
+    expect(selectedTableState(editor)!.cellFills).toEqual([0, 1, 2].map((column) => ({ row: 1, column, color: "#cdeeea" })));
+    await key("z", { ctrlKey: true });
+    await press("siva", "Stupac");
+    expect(selectedTableState(editor)!.cellFills).toEqual([0, 1, 2].map((row) => ({ row, column: 1, color: "#e6e6e6" })));
+    await barItem("siva", "Boje");
+    expect(document.querySelector('[role="menu"]')!.textContent).toMatch(/^Zadnje korištenesivatirkizna/u);
+    await closeMenu();
+  });
+
   it("one colour, one merge and one removal go for all of them", async () => {
     await render();
     await focus(1, 1);
     await key("ArrowRight", { shiftKey: true });
-    await press("žuta");
+    await press("žuta", "Boje");
     expect(selectedTableState(editor)!.cellFills).toEqual([1, 2].map((column) => ({ row: 1, column, color: "#fff3a3" })));
     expect(chosen()).toEqual(["1,1", "1,2"]);
     await key("ArrowDown", { shiftKey: true });
     // The chosen cells differ in colour: the menu says so and marks none of the colours.
-    await barItem("žuta");
+    await barItem("žuta", "Boje");
     expect(document.querySelector('[role="menu"]')!.textContent).toContain("✓ različite");
     expect([...document.querySelectorAll('[role="menuitem"]')].filter((x) => x.textContent!.startsWith("✓"))).toEqual([]);
     await closeMenu();

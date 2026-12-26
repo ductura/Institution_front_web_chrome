@@ -1,5 +1,6 @@
 import { parseDecimalText } from "../../../../../editor-core/src/sheet/formula/number";
 import { tableHr as t } from "./messages.hr";
+import { CHART_COLORS } from "./table-fills.ts";
 
 export type ChartKind = "bar" | "line";
 export type ChartData = {
@@ -35,8 +36,7 @@ const LEFT = 90;
 const RIGHT = WIDTH - 30;
 const TOP = 40;
 const BOTTOM = HEIGHT - 110;
-const COLORS = ["#2f5d8a", "#c26a2d", "#5a8f5a", "#8b5a9e", "#7a7a7a", "#b8a03a"] as const;
-const color = (index: number) => COLORS[index % COLORS.length]!;
+const color = (index: number) => CHART_COLORS[index % CHART_COLORS.length]!;
 
 function axis(values: number[]) {
   const minimum = Math.min(0, ...values);
