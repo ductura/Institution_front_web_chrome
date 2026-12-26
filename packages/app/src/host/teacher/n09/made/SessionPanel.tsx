@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
 import { PanelTabs } from "@ductura/ui";
 
+import type { PageFormat } from "@/components/editor/pages/page-format";
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
 import { replayBlocks, replaySources } from "@/components/replay/replay-view";
 import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
@@ -32,6 +33,7 @@ const ROWS = 30;
 const PHRASE = 160;
 
 export type SessionPanelProps = {
+  format?: PageFormat;
   player: Extract<ReplayPlayer, { ok: true }>; changes: readonly ReplayPlayerChange[]; spans: readonly SessionSpan[]; place: number; onChoose: (place: number) => void;
   /** The change the page stands on: a return from the window keeps its place. */
   current: number; blocked: boolean;
@@ -90,7 +92,7 @@ export function SessionPanel(props: SessionPanelProps) {
   );
 }
 
-function Session({ player, changes, place, current, blocked, groups: all, kinds, histories, texts, paragraphs, chapterOf, onPlaySession, onOpen, onParagraph, onLocalPlay, span }: SessionPanelProps & { span: SessionSpan }) {
+function Session({ format, player, changes, place, current, blocked, groups: all, kinds, histories, texts, paragraphs, chapterOf, onPlaySession, onOpen, onParagraph, onLocalPlay, span }: SessionPanelProps & { span: SessionSpan }) {
   const { first, last, number } = span;
   const groups = useMemo(() => all.filter((g) => g.first >= first && g.last <= last), [all, first, last]);
   const stops = useMemo(() => stopsOf({ first, last }, groups, texts), [first, last, groups, texts]);
@@ -162,7 +164,7 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
           <div ref={frame} className={`${styles.frame} ${manuscript.frame}`} tabIndex={0} role="region" aria-label={m.sheet(span.number)}>
             <div className={paper.wrap} data-work-scroll="">
               {passage.size === 0 ? <p className={styles.none}>{m.noText}</p> : (
-                <PaperSheet whole notesAtFoot label={m.sheet(span.number)} nodes={sheet.nodes} highlights={sheet.marks} atoms={sheet.atoms} blocks={sheet.blocks} gone={sheet.gone} omitted={sheet.omitted}
+                <PaperSheet {...(format ? { format } : {})} notesAtFoot label={m.sheet(span.number)} nodes={sheet.nodes} highlights={sheet.marks} atoms={sheet.atoms} blocks={sheet.blocks} gone={sheet.gone} omitted={sheet.omitted}
                   sources={replaySources(document_)} touched={here} playing={playing} openHint={() => m.paragraph}
                   onOpenParagraph={(id) => { const from = frame.current?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`); if (from) onParagraph(from, id, stop ?? first); }} />
               )}

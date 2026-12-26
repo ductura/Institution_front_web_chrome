@@ -133,7 +133,7 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await expect(page.locator('[data-moment="suggestion"]')).toBeVisible();
   await page.locator('html').evaluate(root => root.setAttribute('data-theme', 'dark'));
   await expect(page.locator('[data-shell]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-  await expect(overview).toHaveCSS('background-color', 'rgb(27, 27, 27)');
+  await expect(overview).toHaveCSS('background-color', 'rgb(20, 20, 20)');
   if (process.env.REPLAY_SHOTS) {
     await page.mouse.move(0, 0);
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
@@ -221,6 +221,19 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     await signInUnenrolledStudent(student);
     const workPath = await enrolFirstCourseAndStartWork(student, code, assignmentId);
     await dismissGuide(student);
+
+    await test.step('Prazan rad ima papir i pregled bez izmišljenih sesija', async () => {
+      const blank = await studentContext.newPage();
+      await blank.goto(`${workPath}/reprodukcija`);
+      const empty = blank.locator('[data-empty-replay]');
+      await expect(empty.locator('article.sheet')).toBeVisible({ timeout: 30_000 });
+      await expect(empty.locator('[data-session-panel] [data-node-id]')).toHaveCount(0);
+      await expect(empty.locator('input[type=range], [data-moment]')).toHaveCount(0);
+      if (process.env.REPLAY_SHOTS) {
+        await blank.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + '/empty.png' });
+      }
+      await blank.close();
+    });
 
     const original = await test.step('Student zapisuje početnu v4 verziju i dobiva potvrdu spremanja', async () => {
       await editorOf(student).click();

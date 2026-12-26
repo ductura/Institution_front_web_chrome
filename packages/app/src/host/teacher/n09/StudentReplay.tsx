@@ -15,6 +15,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { ReplayLoading } from "./ReplayBeginning";
+import { EmptyReplay } from "./EmptyReplay";
 import { N09Player } from "./ReplayPage";
 import { useWorkPageFormat } from "../../editor/page-format/use-work-page-format";
 import { useSubmissions, type ReadSubmissions } from "./submissions";
@@ -35,7 +36,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = !hasPlayer
-      ? <PageState kind="empty" text={t.empty} />
+      ? <EmptyReplay format={format} />
       : <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={true} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
             <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />
@@ -47,7 +48,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
     <>
       {body}
       <p className="meta">{t.foot}</p>
-      {!hasPlayer && <RecordLimits />}
+      {outcome.kind !== "ok" && <RecordLimits />}
     </>
   );
 }

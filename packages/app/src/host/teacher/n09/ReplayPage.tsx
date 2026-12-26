@@ -78,6 +78,7 @@ import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf,
 import { newParagraphs } from "./new-paragraph";
 import { originsAt, originsBefore } from "./sheet";
 import { ReplayLoading } from "./ReplayBeginning";
+import { EmptyReplay } from "./EmptyReplay";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
 import { Rail } from "./Rail";
@@ -1456,7 +1457,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </p>
       <p aria-live="polite" className={note === "" ? "visually-hidden" : display.toast} data-rp-note="">{note}</p>
       </div>
-      {spans.length > 0 && <SessionPanel player={player} changes={allChanges} spans={spans} place={panelPlace} onChoose={chooseSession} current={positioned ? n : 0} groups={groups} kinds={kinds} histories={histories} texts={texts}
+      {spans.length > 0 && <SessionPanel {...pageFormat} player={player} changes={allChanges} spans={spans} place={panelPlace} onChoose={chooseSession} current={positioned ? n : 0} groups={groups} kinds={kinds} histories={histories} texts={texts}
         paragraphs={paragraphTexts} chapterOf={chapterOf} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
         exploring={expanded} onExplore={() => {
           const first = spans[0]?.first ?? 0;
@@ -1617,7 +1618,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
-      ? <PageState kind="empty" text={m.empty} />
+      ? <EmptyReplay />
       : (
         <>
           <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={false} current={current}
@@ -1633,7 +1634,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   else if (outcome.kind === "signedOut") body = <PageState kind="empty" text={t.signedOut} />;
   else if (withheld === null) body = <ReplayLoading label={m.loading} />;
   else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;
-  if (outcome.kind === "ok" && outcome.sessions.length && outcome.player.total > 0) {
+  if (outcome.kind === "ok" && ((outcome.sessions.length && outcome.player.total > 0) || (outcome.player.total === 0 && !outcome.player.entries.some(e => e.entry === "gap")))) {
     return <div className={styles.overviewPage}>
       <nav className={styles.views} aria-label="Prikazi rada">
         <a href="#rp-title" aria-current="page">{m.title}</a>

@@ -130,7 +130,7 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
     const first = sessions[0]!, last = sessions.at(-1)!;
     return r.fulfill({ json: {
       summaryFormat: "ductus-process-summary-v1",
-      sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: 1, items: [{ from: first.startedAt, to: last.endedAt }] },
+      sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: sessions.length ? 1 : 0, items: sessions.length ? [{ from: first.startedAt, to: last.endedAt }] : [] },
       pastes: { evidenceKind: "observed", listedAboveCharacters: PASTE_THRESHOLD, smallerCount: 0,
         listed: fixture.total === 5 ? [{ at: { from: last.startedAt, to: last.endedAt }, characters: PASTE_TEXT.length, origin: "not_observed" }] : [] },
       gaps: { evidenceKind: "observed", items: fixture.total === 2 ? [{ previousEndedAt: first.endedAt, nextStartedAt: last.startedAt }] : [] },

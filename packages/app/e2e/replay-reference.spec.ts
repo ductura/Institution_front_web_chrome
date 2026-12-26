@@ -130,8 +130,14 @@ test("dark replay aligns 11 sessions with the selected passage and its word posi
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
     await settle(page);
     await expect(page.locator("[data-record-limits]")).toBeVisible();
+    const paper = page.locator("[data-session-panel] article.sheet");
+    await expect(paper).toHaveAttribute("data-pages", width === 1440 ? "a4" : "paper");
+    if (width === 1440) {
+      await expect(paper).toHaveCSS("width", "794px");
+      expect(await paper.evaluate(el => parseFloat(getComputedStyle(el).paddingLeft))).toBeGreaterThan(70);
+    }
     await expect(page.locator("[data-shell]")).toHaveCSS("background-color", "rgb(0, 0, 0)");
-    await expect(made).toHaveCSS("background-color", "rgb(27, 27, 27)");
+    await expect(made).toHaveCSS("background-color", "rgb(20, 20, 20)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if (process.env.REPLAY_SHOTS) {
       await page.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + "/replay-" + width + ".png" });
@@ -141,3 +147,23 @@ test("dark replay aligns 11 sessions with the selected passage and its word posi
   await expect(scrubber).toHaveValue("16");
   await expect(sheet).not.toContainText(pastedSentence);
 });
+
+for (const role of ["teacher", "student"] as const) {
+  test(role + " opens a work without recorded changes on the empty sheet", async ({ page }) => {
+    const { path } = await serveReplay(page, role, {
+      workId: V4_DOCUMENT_ID, total: 0,
+      record: { startDocument: null, segments: [], head: null, resumeDocuments: {} },
+    });
+    await page.setViewportSize({ width: role === "teacher" ? 1440 : 360, height: 900 });
+    await page.goto(path);
+    const empty = page.locator("[data-empty-replay]");
+    await expect(empty.getByRole("heading", { name: "Kako je rad nastao" })).toBeVisible();
+    await expect(empty.locator("article.sheet")).toBeVisible();
+    await expect(empty.locator("[data-moment], input[type=range], [data-node-id]")).toHaveCount(0);
+    await expect(page.locator("[data-record-limits]")).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    if (process.env.REPLAY_SHOTS) {
+      await page.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + "/empty-" + role + ".png" });
+    }
+  });
+}

@@ -1093,6 +1093,7 @@
   font-size: 14px;
 }
 .video[data-overview] {
+  display: grid;
   width: 100%; margin-inline: 0; gap: 20px; grid-template-columns: minmax(0, 1fr);
 }
 .video[data-overview] > .head { margin: 0; }
@@ -1133,9 +1134,9 @@
 }
 :global(html[data-theme="dark"]:not([data-display-contrast="more"]) [data-shell]):has(.video[data-overview])::before { background: none; }
 :global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] > :is([data-made], [data-session-panel], ol) {
-  --card: #1b1b1b;
+  --card: #141414;
   --accent: #e8c589;
-  --rule-2: #393937;
+  --rule-2: #41413f;
   color: #f3f1ec;
 }
 :global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] > :is([data-made], [data-session-panel]) :global(.btn):not(:global(.secondary)) {
@@ -1168,3 +1169,15 @@
 }
 .video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
 .overviewPage > :global(.meta) { margin-top: 0; font-size: 13px; }
+
+.emptyChart {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 168px;
+  padding: 20px;
+  border-block: 1px solid var(--rule-2);
+  text-align: center;
+}
+.emptyChart p { margin: 0; max-width: 46ch; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
