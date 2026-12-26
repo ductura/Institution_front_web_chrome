@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { TableDialog } from "./TableDialog.tsx";
 import { EditTableDialog } from "./EditTableDialog.tsx";
-import { clampCell, editAtCell, tableInUse, trackUsedCell, writeTable, type CellEdit } from "./table-edit.ts";
+import { clampCell, editAtCell, moveAtCell, tableInUse, trackUsedCell, writeTable, type CellEdit, type CellMove } from "./table-edit.ts";
 import type { TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar.tsx";
 import { TableSelectionBar } from "./TableSelectionBar.tsx";
@@ -88,6 +88,14 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     closeEdit({ ...current, table: done.table, cell: clampCell(done.table, current.cell) });
     return true;
   };
+  const confirmMove = (move: CellMove): boolean => {
+    const current = tableInUse(editor);
+    const done = current && available.current ? moveAtCell(current.table, move, current.cell) : null;
+    if (!current || !done || !writeTable(editor, done.table, current.target)) return false;
+    setNotice(move === "rowUp" || move === "rowDown" ? t.rowMoved(done.cell.row + 1) : t.columnMoved(done.cell.column + 1));
+    closeEdit({ ...current, ...done });
+    return true;
+  };
   const close = () => { setOpened(false); if (editor && !editor.isDestroyed) editor.commands.focus(); };
   const confirm = (size: TableSize): boolean => {
     if (!editor || !available.current || !insertEmptyTable(editor, size)) return false;
@@ -101,7 +109,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
   const dialog = <>
     <BelowBar><TableSelectionBar editor={editor} schemaVersion={schemaVersion} /></BelowBar>
     {opened ? <TableDialog open onConfirm={confirm} onConvert={editor && !editor.state.selection.empty ? convert : undefined} onClose={close} /> : null}
-    {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onClose={() => closeEdit()} /> : null}
+    {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onMove={confirmMove} onClose={() => closeEdit()} /> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;
   // All Tools owns focus after its picker closes. Only the table dialog focuses the first cell.

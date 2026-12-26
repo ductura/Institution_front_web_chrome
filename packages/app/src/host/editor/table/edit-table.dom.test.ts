@@ -5,7 +5,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
@@ -56,6 +56,9 @@ describe("Uredi tablicu", () => {
     ["addColumn", [["a1", "b1", "", "c1"], ["a2", "b2", "", "c2"], ["a3", "b3", "", "c3"]]],
     ["removeRow", [GRID[0], GRID[2]]],
     ["removeColumn", [["a1", "c1"], ["a2", "c2"], ["a3", "c3"]]],
+    ["moveRowDown", [GRID[0], GRID[2], GRID[1]]],
+    ["moveColumnLeft", [["b1", "a1", "c1"], ["b2", "a2", "c2"], ["b3", "a3", "c3"]]],
+    ["moveColumnRight", [["a1", "c1", "b1"], ["a2", "c2", "b2"], ["a3", "c3", "b3"]]],
   ])("%s acts on the cell with the cursor, and one undo brings the table back", async (id, rows) => {
     await render(table(GRID));
     await enter(1, 1);
@@ -71,6 +74,20 @@ describe("Uredi tablicu", () => {
     await enter(0, 2);
     await choose("removeRow");
     expect(fields().rows).toEqual([GRID[1], GRID[2]]);
+  });
+
+  it("a move says where the row stands now, and one at the edge says why not", async () => {
+    await render(table(GRID));
+    await enter(2, 1);
+    await choose("moveRowUp");
+    expect(fields().rows).toEqual([GRID[0], GRID[2], GRID[1]]);
+    expect(document.body.textContent).toContain(tableHr.rowMoved(2));
+    // The cursor goes back into the moved cell once the dialog is gone.
+    await vi.waitFor(() => expect(document.activeElement).toBe(cell(1, 1)));
+    await enter(2, 1);
+    await choose("moveRowDown");
+    expect(document.body.textContent).toContain(tableHr.moveRefused);
+    expect(entry("moveRowDown")).not.toBeNull();
   });
 
   it("keeps the last row and the last column, and says why", async () => {

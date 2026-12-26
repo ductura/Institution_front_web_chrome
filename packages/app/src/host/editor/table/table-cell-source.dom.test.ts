@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // ED-CELIJA-PODRIJETLO (plan Ductus#2088): the source of each change made in a table cell, on the real table view and the
 // real observer. jsdom cannot make a trusted event, so the observer is handed each event as a trusted one unless the test
-// says otherwise; the real browser is in e2e/editor-table-source.spec.ts. Invented cells.
+// says otherwise; the real browser is in e2e/izvor-unosa-napadi.spec.ts. Invented cells.
 import { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
@@ -168,6 +168,34 @@ describe("typing in a cell", () => {
     select(at(0, 0));
     press(at(0, 0), "y", " y");
     expect(seen).toEqual(["unattributed", "unattributed"]);
+  });
+
+  it("a typed space taken back by Escape is not expected any more", async () => {
+    open();
+    select(at(0, 0));
+    await type(at(0, 0), " ");
+    fire(at(0, 0), "keydown", { key: "Escape" });
+    await endTask();
+    expect(at(0, 0).textContent).toBe("ab");
+    select(at(0, 0));
+    press(at(0, 0), "x", " x");
+    expect(seen).toEqual(["unattributed"]);
+  });
+
+  it("a typed space taken back by undo is not expected any more, one still in the cell is", async () => {
+    open([["ab"]]);
+    select(at(0, 0));
+    await type(at(0, 0), "c ");
+    fire(at(0, 0), "keydown", { key: "z", ctrlKey: true });
+    await endTask();
+    expect(at(0, 0).textContent).toBe("ab");
+    press(at(0, 0), "x", " x");
+    await endTask();
+    await type(at(0, 0), " ");
+    fire(at(0, 0), "keydown", { key: "z" });
+    await type(at(0, 0), "d");
+    expect(rowsNow()[0]![0]).toBe("ab x d");
+    expect(seen).toEqual(["editor", "unattributed", "unattributed", "editor"]);
   });
 });
 
