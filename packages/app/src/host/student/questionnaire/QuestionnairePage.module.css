@@ -20,12 +20,16 @@
 .ask b { position: absolute; left: -30px; font-weight: 500; color: var(--ink-3); font-variant-numeric: lining-nums; }
 .options { display: grid; margin-top: 4px; }
 .options label { display: flex; align-items: center; gap: 12px; min-height: 40px; font: 15px/1.4 var(--ff-ui); cursor: pointer; overflow-wrap: anywhere; }
-.question [type="radio"], .question [type="checkbox"] { flex: none; appearance: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--field-rule); border-radius: 50%; background: none; cursor: pointer; }
-.question [type="checkbox"] { border-radius: 3px; }
-.question label:hover > input { border-color: var(--ink); }
-.question :checked { border-color: var(--ink); }
-.question :checked::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
-.question [type="checkbox"]:checked::before { width: 12px; height: 12px; border-radius: 0; clip-path: polygon(12% 48%, 0 62%, 38% 100%, 100% 18%, 86% 6%, 36% 72%); }
+.question [type="radio"], .question [type="checkbox"] { flex: none; appearance: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 1px solid var(--field-rule); border-radius: 50%; background: none; cursor: pointer; }
+.question [type="checkbox"] { width: 18px; height: 18px; border-radius: 4px; }
+.question label:hover > input:not(:checked) { border-color: var(--ink); }
+.question :checked { border-color: var(--accent); }
+.question :checked::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+/* Chosen as the shared Checkbox is: gold with a tick in the ground colour. */
+.question [type="checkbox"]:checked { background: var(--accent); }
+.question [type="checkbox"]:checked::before { width: 4px; height: 9px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; border-radius: 0; background: none; transform: translateY(-1px) rotate(45deg); }
+/* Forced colours paint no fill, so the native control says the state there. */
+@media (forced-colors: active) { .question :is([type="radio"], [type="checkbox"]) { appearance: auto; } .question :checked::before { display: none; } }
 /* A scale is a ruler: the marks stand on one line, the number above each. */
 .scale { position: relative; display: flex; justify-content: space-between; max-width: 440px; margin: 8px 0 2px; }
 .scale::before { content: ""; position: absolute; left: 12px; right: 12px; bottom: 21px; height: 1px; background: var(--field-rule); opacity: .6; }
