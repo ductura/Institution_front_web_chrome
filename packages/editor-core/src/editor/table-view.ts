@@ -11,6 +11,7 @@
  *   - Ctrl+Alt+Arrow down / right: add a row / column after the current cell.
  *   - Shift+Arrow, a mouse drag or Shift+click: several cells (`table-range.ts`); Delete or Backspace empties them.
  *   - Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z): the work's own undo and redo, as everywhere else in the text.
+ *   - Alt+Shift+Arrow: move the row up or down, the column left or right (`table-edges.ts` has the mouse's way).
  *   - Ctrl+Alt+Backspace: delete the row; Ctrl+Alt+Shift+Backspace: delete the column.
  * Row and column edits are not done here: the view only announces them (`TABLE_ACTION_EVENT`), because the shared
  * table operations (merges, fills) live with the host. A refused text edit puts the old text back and announces
@@ -22,14 +23,16 @@ import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import { asRangeEmptied, registerTable } from "./cell-source";
-import { createTableRange, type TableRect } from "./table-range";
+import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, createTableEdges, type TableMoveDetail, type TableWidthsDetail } from "./table-edges";
+import { linesTogether, openBorders, type LineAxis } from "./table-lines";
+import { boxOf, createTableRange, type TableRect } from "./table-range";
 
 export const TABLE_ACTION_EVENT = "ductura-table-action";
 export const TABLE_REFUSED_EVENT = "ductura-table-refused";
 /** Several cells were emptied with one key; `detail` is their number. */
 export const TABLE_EMPTIED_EVENT = "ductura-table-emptied";
 
-export type TableViewAction = "rowAdd" | "rowDelete" | "columnAdd" | "columnDelete";
+export type TableViewAction = "rowBefore" | "rowAdd" | "rowDelete" | "columnBefore" | "columnAdd" | "columnDelete";
 export type TableActionDetail = { action: TableViewAction; row: number; column: number };
 
 export type TableViewDeps = {
@@ -98,8 +101,16 @@ export function createTableView(deps: TableViewDeps) {
         }
       });
       range.redrawn();
+      edges.redrawn();
     }
     const range = createTableRange(dom, { editable, cellFrom, neighbour, focusCell, atEdge, empty });
+    const boxes = () => cellsOf(dom).map(boxOf);
+    const size = () => ({ row: rows().length, column: rows()[0]?.length ?? 0 });
+    const edges = createTableEdges(dom, {
+      editable, cellFrom, boxes, size, header: () => fields().header === true, move: moveLines, add: addLine, choose: chooseLines,
+      widths: () => ("columnWidths" in node.attrs ? (node.attrs.columnWidths as number[] | null) : false),
+      resize: (shares) => dom.dispatchEvent(new CustomEvent<TableWidthsDetail>(TABLE_WIDTHS_EVENT, { bubbles: true, detail: { shares } })),
+    });
     // The work can become read-only (or editable) while the table stays: the cells follow.
     let wasEditable = editable();
     const onTransaction = () => { if (editable() !== wasEditable) { wasEditable = editable(); decorate(); } };
@@ -177,6 +188,45 @@ export function createTableView(deps: TableViewDeps) {
 
     const announce = (action: TableViewAction, cell: HTMLElement) =>
       dom.dispatchEvent(new CustomEvent<TableActionDetail>(TABLE_ACTION_EVENT, { bubbles: true, detail: { action, ...gridOf(cell) } }));
+
+    /** The host acts on the table with the cursor, so the cursor comes here before an action from its edges. */
+    function takeFocus(cell: HTMLElement | null): void {
+      if (!dom.contains(dom.ownerDocument.activeElement)) focusCell(cell ?? cellsOf(dom)[0] ?? null);
+    }
+    function moveLines(detail: TableMoveDetail): void {
+      const { axis, border } = detail;
+      const [from, to] = linesTogether(boxes(), axis, detail.at);
+      takeFocus(cellsOf(dom).find((c) => boxOf(c)[axis] === from) ?? null);
+      const cell = cellFrom(dom.ownerDocument.activeElement);
+      const at = cell && gridOf(cell);
+      const before = node;
+      dom.dispatchEvent(new CustomEvent<TableMoveDetail>(TABLE_MOVE_EVENT, { bubbles: true, detail }));
+      if (!at || node === before || at[axis] < from || at[axis] >= to) return;
+      // The caret goes with its cell.
+      at[axis] += (border > from ? border - (to - from) : border) - from;
+      focusCell(cellAt(at.row, at.column));
+    }
+    /** A new line at a border; the caret goes to its first cell. */
+    function addLine(axis: LineAxis, border: number): void {
+      takeFocus(null);
+      const before = size()[axis];
+      const action = axis === "row" ? (border === 0 ? "rowBefore" : "rowAdd") : border === 0 ? "columnBefore" : "columnAdd";
+      const detail: TableActionDetail = { action, row: 0, column: 0, [axis]: Math.max(border - 1, 0) };
+      dom.dispatchEvent(new CustomEvent<TableActionDetail>(TABLE_ACTION_EVENT, { bubbles: true, detail }));
+      if (size()[axis] > before) focusCell(axis === "row" ? cellAt(border, 0) : cellAt(0, border));
+    }
+    function chooseLines(axis: LineAxis, at: number): void {
+      const [from, to] = linesTogether(boxes(), axis, at);
+      const last = { row: size().row - 1, column: size().column - 1 };
+      focusCell(cellsOf(dom).find((c) => boxOf(c)[axis] === from) ?? null);
+      range.choose({ row: 0, column: 0, [axis]: from }, { ...last, [axis]: to - 1 });
+    }
+    /** Alt+Shift+arrow: past the next open border; where there is none the host says so. */
+    function step(cell: HTMLElement, axis: LineAxis, forward: boolean): void {
+      const [from, to] = linesTogether(boxes(), axis, gridOf(cell)[axis]);
+      const open = openBorders(boxes(), axis, size()[axis], fields().header === true);
+      moveLines({ axis, at: from, border: (forward ? open.find((n) => n > to) : open.filter((n) => n < from).at(-1)) ?? from });
+    }
 
     /** The cell one step away in a direction, skipping cells a merge covers (they are not drawn). */
     function neighbour(cell: HTMLElement, dRow: number, dColumn: number): HTMLElement | null {
@@ -265,6 +315,12 @@ export function createTableView(deps: TableViewDeps) {
         };
         const action = act[event.key];
         if (action && commit(cell)) { event.preventDefault(); announce(action, cell); }
+        return;
+      }
+      if (event.altKey && event.shiftKey && !event.metaKey && !event.ctrlKey && event.key.startsWith("Arrow")) {
+        event.preventDefault();
+        const down = event.key === "ArrowDown", right = event.key === "ArrowRight";
+        if (commit(cell)) step(cell, down || event.key === "ArrowUp" ? "row" : "column", down || right);
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -379,13 +435,14 @@ export function createTableView(deps: TableViewDeps) {
         return true;
       },
       stopEvent(event: Event): boolean {
-        return editable() && cellFrom(event.target) !== null;
+        return editable() && (cellFrom(event.target) !== null || (event.target instanceof Element && event.target.closest("[data-table-edges]") !== null));
       },
       ignoreMutation(): boolean {
         return true;
       },
       destroy(): void {
         range.destroy();
+        edges.destroy();
         editor.off("transaction", onTransaction);
         editor.off("update", onTransaction);
         dom.removeEventListener("copy", onCopy);

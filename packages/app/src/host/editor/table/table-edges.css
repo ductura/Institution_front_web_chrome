@@ -1,0 +1,36 @@
+/* ED-POB-87: the handles and the "+" on the edges of an editable table (table-edges.ts). They stand in the margins, take
+   no room in the sheet, cover none of its words, and never print. */
+.ProseMirror [data-atom="table"] { position: relative; }
+[data-table-edges] button {
+  position: absolute; z-index: 2; box-sizing: border-box; inline-size: 18px; block-size: 18px; margin: 0; padding: 0;
+  translate: -50% -50%; border: 1px solid #9a7530; border-radius: 5px; background: #fdfcf9; color: #5f4614; cursor: pointer;
+}
+[data-table-edges] button[hidden], [data-table-edges][hidden] { display: none; }
+[data-table-edges] button:is(:hover, :active) { background: #f1e6cd; }
+[data-table-edges] button::before {
+  content: ""; position: absolute; inset: 0; margin: auto; inline-size: 8px; block-size: 8px;
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat, linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+/* A finger, and a quick mouse, need more room than the drawing shows. */
+[data-table-edges] button::after { content: ""; position: absolute; inset: -3px; }
+[data-table-edges] [data-table-insert] { border-radius: 50%; }
+[data-table-edges] [data-table-insert="column"] { inline-size: 14px; block-size: 14px; }
+/* The "+" for a new last line is a bar along the whole edge: quiet until the mouse comes to it. */
+[data-table-edges] [data-table-add] { border-color: transparent; background: rgb(154 117 48 / 16%); }
+[data-table-edges] [data-table-add]:is(:hover, :active) { border-color: #9a7530; background: #f1e6cd; }
+[data-table-edges] [data-table-add="row"] { block-size: 10px; }
+[data-table-edges] [data-table-add="column"] { inline-size: 10px; }
+[data-table-edges] [data-table-move] { cursor: grab; touch-action: none; }
+[data-table-edges] [data-table-move]::before { background: radial-gradient(circle, currentColor 1.3px, transparent 1.6px) center / 6px 6px; }
+[data-table-edges] [data-table-move="row"] { inline-size: 16px; block-size: 24px; }
+[data-table-edges] [data-table-move="row"]::before { inline-size: 12px; block-size: 18px; }
+[data-table-edges] [data-table-move="column"] { inline-size: 28px; block-size: 6px; border-radius: 3px; }
+[data-table-edges] [data-table-move="column"]::before { inline-size: 24px; block-size: 6px; }
+@media (pointer: coarse) { [data-table-edges] button::after { inset: -8px -4px; } }
+[data-atom="table"][data-table-moving], [data-atom="table"][data-table-moving] button { cursor: grabbing; }
+[data-atom="table"][data-table-grip], [data-atom="table"][data-table-grip] :is(td, th) { cursor: col-resize; }
+[data-table-drop] { position: absolute; z-index: 1; background: #9a7530; pointer-events: none; }
+[data-table-drop="row"] { block-size: 3px; translate: 0 -50%; }
+[data-table-drop="column"] { inline-size: 3px; translate: -50% 0; }
+[data-table-drop][hidden] { display: none; }
+@media print { [data-table-edges] { display: none; } }

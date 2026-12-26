@@ -15,7 +15,7 @@ import { captionHr } from "../caption/messages.hr.ts";
 import { convertHr } from "../convert/messages.hr.ts";
 import { ToolbarMenuLayer } from "../toolbar/ToolbarBehaviour";
 import { tableHr as t } from "./messages.hr.ts";
-import { TABLE_FILLS, type selectedTableState } from "./table-edit.ts";
+import { TABLE_FILLS, type CellMove, type selectedTableState } from "./table-edit.ts";
 import styles from "./TableMenus.module.css";
 
 type Table = NonNullable<ReturnType<typeof selectedTableState>>;
@@ -73,11 +73,16 @@ function useNarrow(): boolean {
 
 const on = (active: boolean | undefined, label: string) => (active ? `✓ ${label}` : label);
 
-export function TableMenus({ table, cell, canMerge, chosenFill, picking, onAction, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview }: {
+export type WidthChange = "wider" | "narrower" | "even";
+
+export function TableMenus({ table, cell, canMerge, chosenFill, picking, canMove, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview }: {
   table: Table; cell: { row: number; column: number }; canMerge: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
   chosenFill: string | null | undefined; picking: boolean;
-  onAction: (action: TableAction) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null) => void;
+  canMove: (way: CellMove) => boolean;
+  /** Undefined where the document keeps no widths (v4). */
+  onWidth: ((way: WidthChange) => void) | undefined;
+  onAction: (action: TableAction) => void; onMove: (way: CellMove) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null) => void;
   onRange: () => void; onCaption: () => void; onConvert: () => void; onPreview: () => void;
 }) {
   const merged = (table.merges ?? []).some((m) => cell.row >= m.row && cell.row < m.row + m.rowSpan && cell.column >= m.column && cell.column < m.column + m.columnSpan);
@@ -86,6 +91,8 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
     ? (table.cellFills ?? []).find((f) => f.row === cell.row && f.column === cell.column)?.color
     : chosenFill ?? undefined;
   const item = (id: TableAction, label: string, enabled = true): MenuEntry => ({ kind: "item", id, label, disabled: !enabled });
+  const width = (way: WidthChange, label: string): MenuEntry => ({ kind: "item", id: `width:${way}`, label });
+  const move = (way: CellMove, label: string): MenuEntry => ({ kind: "item", id: `move:${way}`, label, disabled: !canMove(way) });
   const remove = (id: TableAction, label: string, enabled: boolean): MenuEntry => ({ kind: "item", id, label, disabled: !enabled, danger: true });
   const why = (show: boolean, label: string): MenuEntry[] => (show ? [{ kind: "note", label }] : []);
   const colours = (prefix: string, now: string | undefined, enabled: boolean): MenuEntry[] => [
@@ -98,6 +105,8 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
     if (id.startsWith("fill:")) onCellFill(id.slice(5) || null);
     else if (id.startsWith("headerFill:")) onHeaderFill(id.slice(11) || null);
     else if (id === "caption") onCaption();
+    else if (id.startsWith("width:")) onWidth?.(id.slice(6) as WidthChange);
+    else if (id.startsWith("move:")) onMove(id.slice(5) as CellMove);
     else if (id === "range") onRange();
     else if (id === "preview") onPreview();
     else if (id === "convert") onConvert();
@@ -116,11 +125,14 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
       <BarMenu label={t.rowMenu} icon={<Shape name="row" />} onSelect={run} entries={[
         { kind: "heading", label: t.rowAt(cell.row + 1) },
         item("rowBefore", names.rowBefore, addRow), item("rowAdd", names.rowAdd, addRow), ...why(!addRow, names.tooLarge),
+        { kind: "separator" }, move("rowUp", t.moveRowUp), move("rowDown", t.moveRowDown),
         { kind: "separator" }, ...why(!dropRow, names.lastRow), remove("rowDelete", names.rowDelete, dropRow),
       ]} />
       <BarMenu label={t.columnMenu} icon={<Shape name="column" />} onSelect={run} entries={[
         { kind: "heading", label: t.columnAt(cell.column + 1) },
         item("columnBefore", names.columnBefore, addColumn), item("columnAdd", names.columnAdd, addColumn), ...why(!addColumn, names.tooLarge),
+        { kind: "separator" }, move("columnLeft", t.moveColumnLeft), move("columnRight", t.moveColumnRight),
+        ...(onWidth && (table.rows[0]?.length ?? 0) > 1 ? [{ kind: "separator" as const }, width("wider", t.widen), width("narrower", t.narrow), width("even", t.evenWidths)] : []),
         { kind: "separator" }, ...why(!dropColumn, names.lastColumn), remove("columnDelete", names.columnDelete, dropColumn),
       ]} />
       <BarMenu label={t.cellsMenu} icon={<Shape name="cells" />} onSelect={run} entries={[

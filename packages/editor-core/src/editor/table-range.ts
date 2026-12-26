@@ -17,7 +17,8 @@ export type TableChooseDetail = { anchor: GridCell; cell: GridCell } | null;
 
 const CELLS = "td[data-row], th[data-row]";
 const MARK = "data-range-cell";
-const boxOf = (el: HTMLElement): TableRect => ({
+/** The grid lines a drawn cell stands on. */
+export const boxOf = (el: HTMLElement): TableRect => ({
   row: Number(el.getAttribute("data-row")), column: Number(el.getAttribute("data-col")),
   rowSpan: (el as HTMLTableCellElement).rowSpan || 1, columnSpan: (el as HTMLTableCellElement).colSpan || 1,
 });
@@ -198,6 +199,7 @@ export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
   return {
     onKey,
     clear,
+    choose,
     /** After the grid is drawn again: the choice stays only while its cells are the same ones and can be changed. */
     redrawn(): void {
       if (range && (!deps.editable() || layout() !== grid)) clear();

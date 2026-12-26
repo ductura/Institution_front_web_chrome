@@ -423,10 +423,20 @@ function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   })]);
   // ED-84: the title stands above the table (its caption) and the source below it, as the dialog promises.
   const caption = typeof fields.title === "string" && fields.title !== "" ? [["caption", {}, fields.title]] : [];
-  const table = ["table", {}, ...caption, ["tbody", {}, ...body]];
+  // v5: the student's own widths (contract v5 §2.5); without them the browser lays the columns out.
+  const widths = Array.isArray(fields.columnWidths) ? (fields.columnWidths as number[]) : [];
+  const total = widths.reduce((sum, one) => sum + one, 0);
+  const columns = widths.length ? [["colgroup", {}, ...widths.map((one) => ["col", { style: `width:${+((one / total) * 100).toFixed(3)}%` }])]] : [];
+  const table = ["table", widths.length ? { style: "table-layout:fixed;width:100%" } : {}, ...caption, ...columns, ["tbody", {}, ...body]];
   if (typeof fields.source !== "string" || fields.source === "") return table as unknown as DOMOutputSpec;
   return ["div", {}, table, ["p", { "data-table-source": "" }, sourceLine(fields.source)]] as unknown as DOMOutputSpec;
 }
+
+/** What the table is drawn from: its v4 fields and the widths v5 adds (they stay out of `data-fields`, which v4 judges). */
+const drawnTable = (attrs: Record<string, unknown>) => ({
+  ...blockAtomFromAttrs("table", attrs),
+  ...(Array.isArray(attrs.columnWidths) ? { columnWidths: attrs.columnWidths } : {}),
+});
 
 const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => DOMOutputSpec>> = {
   table: drawTable,
@@ -455,7 +465,7 @@ function blockAtom(type: BlockAtomType) {
       return [
         "div",
         mergeAttributes(HTMLAttributes, { "data-atom": type, "data-fields": JSON.stringify(fields) }),
-        DRAW[type](fields),
+        DRAW[type](type === "table" ? drawnTable(node.attrs) : fields),
       ];
     },
   });
@@ -466,7 +476,7 @@ export const Table = blockAtom("table").extend({
   addNodeView() {
     return createTableView({
       draw: drawTable,
-      fieldsOf: (attrs) => blockAtomFromAttrs("table", attrs),
+      fieldsOf: drawnTable,
       withRows: (attrs, rows) => {
         const node = validBlockAtom("table", tidyFields({ ...blockAtomFromAttrs("table", attrs), rows }));
         return node ? fittingAttrs({ ...attrs, ...blockAtomToAttrs(node) }) : null;
