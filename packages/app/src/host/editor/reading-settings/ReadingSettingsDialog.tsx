@@ -6,7 +6,10 @@
 // here reads or writes the document.
 // ED-OGL-7: the sample's `settings()` (tools.js:22), same markup: a `.grid2` of selects, the size range, the density select, the
 // checks, a note and the `.flex.wrap` soft buttons. Our own controls (reading mode, speed) follow the sample's in the same field form.
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+
+import { FocusModeState, toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
+import { toolbarBehaviourHr } from "../toolbar/messages.hr";
 import { OglButton, OglCheck, OglField, OglFoot, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
 import { panelSettingsOffered, requestPanelSettings } from "@/components/editor/layout-prefs/panel-settings-request";
 import { requestToolbar } from "@/components/editor/commands/toolbar-request";
@@ -95,6 +98,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);
   const typewriter = useSyncExternalStore(subscribeTypewriter, getTypewriter, () => false);
   const simple = useSyncExternalStore(subscribeSimpleView, simpleView, () => false);
+  const focus = useContext(FocusModeState);
   const [resetDone, setResetDone] = useState(false);
   const [panelsOpen, setPanelsOpen] = useState(false);
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
@@ -136,6 +140,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
           <Pick name={t.density.label} value={prefs.density} options={DENSITY_OPTIONS}
             onChange={(value) => { if (isStep("density", value)) store.set("density", value); }} />
           {view?.toggles.map((x) => <OglCheck key={x.id} label={x.label} checked={x.checked} onChange={x.onToggle} />)}
+          {view !== undefined && <OglCheck label={toolbarBehaviourHr.barFocus} checked={focus} onChange={() => toggleFocusMode()} />}
           <OglCheck label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
           <OglCheck label={t.simpleView} checked={simple} onChange={() => setSimpleView(!simple)} />
           <OglNote>{t.spacing}</OglNote>

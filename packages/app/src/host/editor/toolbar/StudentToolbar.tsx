@@ -1107,6 +1107,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           ...(!paged ? [{ id: "pageEstimate", label: marksHr.pages.toggle, checked: pageEstimate, onToggle: () => keepPageEstimate(!pageEstimate) }] : []),
           { id: "paged", label: pagedHr.menu, checked: paged, onToggle: togglePages },
           { id: "a4", label: pagedHr.print, checked: pageView === "a4", onToggle: toggleA4 },
+          ...(editor ? [{ id: "formatMarks", label: readingSettingsHr.marks, checked: writingView.marks, onToggle: writingView.toggleMarks }] : []),
+          ...(editor && paged ? [{ id: "compactGaps", label: readingSettingsHr.compact, checked: writingView.compact, onToggle: writingView.toggleCompact }] : []),
         ],
       }} />
       {v3.dialog}
