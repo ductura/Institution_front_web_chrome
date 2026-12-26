@@ -13,28 +13,37 @@ import { storyOf, type StoryDay } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 import css from "./Story.module.css";
 
-type Props = { player: Extract<ReplayPlayer, { ok: true }>; sessions: readonly ReplaySession[]; /** The title of the work, for the printed page. */ work?: string | null };
+type Jump = (button: HTMLButtonElement, first: number) => void;
+type DayProps = { day: StoryDay; prose: boolean; onOpen?: Jump | undefined };
+type Props = { onOpen?: Jump; player: Extract<ReplayPlayer, { ok: true }>; sessions: readonly ReplaySession[]; /** The title of the work, for the printed page. */ work?: string | null };
+
+function ChangeLink({ first, last, prose, onOpen }: { first: number; last: number } & Pick<DayProps, "prose" | "onOpen">) {
+  const label = prose ? t.changes(first, last) : t.range(first, last);
+  if (!onOpen) return label;
+  return <button type="button" className={css.jump} aria-label={t.jump(label, first, last)}
+    onClick={event => onOpen(event.currentTarget, first)}>{label}</button>;
+}
 
 // Read exactly the same rows as the table, including its grouped changes, excerpts and gaps.
-function DayRows({ day, prose }: { day: StoryDay; prose: boolean }) {
-  if (!prose) return <DayTable day={day} />;
+function DayRows({ day, prose, onOpen }: DayProps) {
+  if (!prose) return <DayTable day={day} onOpen={onOpen} />;
   return <div className={css.prose}>{day.rows.map((row) => row.row === "gap"
     ? <p key={row.id}>{row.text} {row.note}</p>
     : <p key={row.id}>
-      <strong>{t.changes(row.first, row.last)}</strong> {row.annotation ?? kindTitle(row.kind)}. {t.place(row)}.
+      <strong><ChangeLink first={row.first} last={row.last} prose onOpen={onOpen} /></strong> {row.annotation ?? kindTitle(row.kind)}. {t.place(row)}.
       {row.removed !== "" && <> {t.removed} <q>{row.removed}</q></>}
       {row.inserted !== "" && <> {t.inserted} <q>{row.inserted}</q></>}
     </p>)}</div>;
 }
 
 // The roles are written out because the narrow layout shows the rows as blocks, which would take them from a table.
-function DayTable({ day }: { day: StoryDay }) {
+function DayTable({ day, onOpen }: Omit<DayProps, "prose">) {
   return <div className={css.wrap}><table role="table" className={css.table} aria-label={day.date ?? t.noDate}>
     <thead role="rowgroup"><tr role="row">{[t.change, t.what, t.where, t.text].map((name) => <th key={name} role="columnheader" scope="col">{name}</th>)}</tr></thead>
     <tbody role="rowgroup">{day.rows.map((row) => row.row === "gap"
       ? <tr key={row.id} role="row"><td role="cell" colSpan={4}>{row.text}{row.note !== null && <> {row.note}</>}</td></tr>
       : <tr key={row.id} role="row">
-        <th role="rowheader" scope="row">{t.range(row.first, row.last)}</th>
+        <th role="rowheader" scope="row"><ChangeLink first={row.first} last={row.last} prose={false} onOpen={onOpen} /></th>
         <td role="cell">{row.annotation ?? kindTitle(row.kind)}</td>
         <td role="cell">{t.place(row)}</td>
         <td role="cell">
@@ -45,9 +54,9 @@ function DayTable({ day }: { day: StoryDay }) {
   </table></div>;
 }
 
-function Day({ day, prose }: { day: StoryDay; prose: boolean }) {
+function Day({ day, prose, onOpen }: DayProps) {
   const [open, setOpen] = useState(false);
-  return <Details summary={t.day(day.date, day.changes, day.kinds)} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>{open && <DayRows day={day} prose={prose} />}</Details>;
+  return <Details summary={t.day(day.date, day.changes, day.kinds)} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>{open && <DayRows day={day} prose={prose} onOpen={onOpen} />}</Details>;
 }
 
 /** Every day at once, beside the page, for as long as the print window needs it. */
@@ -66,7 +75,7 @@ function Paper({ days, work, prose, onDone }: { prose: boolean; days: readonly S
   </div>, document.body);
 }
 
-function Days({ player, sessions, work = null }: Props) {
+function Days({ player, sessions, work = null, onOpen }: Props) {
   const [prose, setProse] = useState(false);
   const days = useMemo(() => storyOf(player, sessions), [player, sessions]);
   // Counted, not switched: where `afterprint` never comes, the next press still prints.
@@ -74,7 +83,7 @@ function Days({ player, sessions, work = null }: Props) {
   const [done] = useState(() => () => setPrinting(0));
   return <div className={css.days}>
     <p>{t.lead}</p>
-    {days.map((day, i) => <Day key={i} day={day} prose={prose} />)}
+    {days.map((day, i) => <Day key={i} day={day} prose={prose} onOpen={onOpen} />)}
     {days.length > 0 && <Checkbox label={t.prose} checked={prose} onChange={(e) => setProse(e.currentTarget.checked)} />}
     <div><Button tone="secondary" onClick={() => setPrinting((n) => n + 1)}>{t.print}</Button></div>
     {printing > 0 && <Paper key={printing} days={days} prose={prose} work={work} onDone={done} />}

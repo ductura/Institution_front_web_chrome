@@ -30,7 +30,7 @@ const FIRST_ROUTES: Record<string, { second: string; readers: string[] }> = {
 const FIRST_ONLY: Record<string, string[]> = { "teacher.submission-history.get": ["src/client/replay-record/earlier-receipt.ts"] };
 /** The first route, and the files that read it: each only through askWithheld, which holds the pair. */
 const PAIRED: Record<string, string[]> = {
-  "teacher.submissions.get": [`${HOST}teacher/assignment-facts/read.ts`, `${HOST}teacher/overview.tsx`, "src/client/teacher-submissions.ts"],
+  "teacher.submissions.get": [`${HOST}teacher/assignment-facts/read.ts`, `${HOST}teacher/n17/today/port.ts`, `${HOST}teacher/overview.tsx`, "src/client/teacher-submissions.ts"],
   "teacher.submission-detail.get": ["src/client/teacher-submissions.ts"],
   "teacher.assignment-submissions.post": [`${HOST}teacher/assignment-card/dashboard-queue.ts`, `${HOST}teacher/n13/submissions.ts`],
   "teacher.assignment-overview.get": [`${HOST}teacher/assignment-facts/read.ts`, "src/client/deadline-extensions.ts", "src/client/teacher-reads.ts"],

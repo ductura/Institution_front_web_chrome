@@ -7,8 +7,6 @@ import { TextSelection, type EditorState } from "@tiptap/pm/state";
 
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
 
-import { parseStash, readJson, stashAdd, storageKey, writeJson, type StashItem } from "../left/left-model";
-
 /** A paste shorter than this is a word or two, not a passage worth asking about. */
 export const MIN_PASTE_WORDS = 3;
 
@@ -36,12 +34,3 @@ export function quotePasted(state: EditorState, range: PastedRange) {
 
 /** The paste taken out of the text ("Odloži za poslije", "Bilješka uz izvor"). */
 export const removePasted = (state: EditorState, range: PastedRange) => state.tr.delete(range.from, range.to);
-
-type Store = Parameters<typeof writeJson>[0];
-
-/** Puts `text` at the top of the work's stash on this device, as the left panel's "Odloženo" does. */
-export function stashText(store: Store | null, workId: string, text: string, id: string, at: string): StashItem[] | null {
-  const key = storageKey("stash", workId);
-  const items = stashAdd(readJson(store, key, parseStash, []), text, id, at);
-  return writeJson(store, key, items) ? items : null;
-}
