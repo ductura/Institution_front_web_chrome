@@ -26,6 +26,16 @@ export function shownDate(value: string, stamp: Stamp = DEFAULT_STAMP): string {
   return day ? stamp.date(date) : stamp.dateTime(date);
 }
 
+/** "Petak, 4. prosinca u 10:30", or without the time for a date alone, in the reader's zone and clock. */
+export function wordDate(value: string, region: { readonly region: { readonly timeZone: string }; readonly time: (instant: Date) => string }): string {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(day ? `${value}T12:00:00Z` : value);
+  if (Number.isNaN(date.getTime())) return value;
+  const words = new Intl.DateTimeFormat("hr-HR", { timeZone: day ? "UTC" : region.region.timeZone, weekday: "long", day: "numeric", month: "long" }).format(date);
+  const shown = words.charAt(0).toUpperCase() + words.slice(1);
+  return day ? shown : `${shown} u ${region.time(date)}`;
+}
+
 /** Error line for a refused note, or null when it may be sent. */
 export function noteError(file: { name: string; size: number }): string | null {
   if (file.size === 0) return text.errors.fileEmpty;
