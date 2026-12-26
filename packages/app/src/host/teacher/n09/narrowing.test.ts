@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+// R-42: the questions end on the one change that brought what the reader looks for, in as few steps as halving allows.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import { displayMessages as d } from "./display.messages.hr";
+import { FindMoment } from "./FindMoment";
+import { narrow, statesOf } from "./narrowing";
+import { narrowingMessages as t } from "./narrowing.messages.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const change = (index: number, before: string | null, after: string | null) =>
+  ({ entry: "change", index, kind: "insert", source: "editor", before, after, removed: "", inserted: "" }) as ParagraphHistoryEntry;
+const gap = (beforeIndex: number): ParagraphHistoryEntry => ({ entry: "gap", gap: "resumed", beforeIndex });
+/** Seven changes; the word looked for ("treća") comes with change 5. */
+const history = [
+  change(1, null, "Prva"), change(2, "Prva", "Prva i"), change(3, "Prva i", "Prva i"), change(4, "Prva i", "Prva i druga"), gap(5),
+  change(5, "Prva i druga", "Prva, druga i treća"), change(8, "Prva, druga i treća", "Prva, druga i treća."), change(9, "Prva, druga i treća.", "Ona, druga i treća."),
+];
+
+describe("narrowing down a change of a paragraph (R-42)", () => {
+  it("takes only the changes of its text up to the moment shown, and says where the record has a break", () => {
+    expect(statesOf(history, 8).map((s) => [s.index, s.gap])).toEqual([[1, false], [2, false], [4, false], [5, true], [8, false]]);
+    expect(statesOf(history, 4).some((s) => s.gap)).toBe(false);
+    expect(statesOf([gap(1), change(1, "a", "b")], 1)[0]?.gap).toBe(false);
+    expect(statesOf([change(1, "a", null)], 1)[0]?.after).toBe("");
+  });
+
+  it("finds every possible change, never with more questions than it promised", () => {
+    for (let states = 1; states <= 70; states++) for (let wanted = 0; wanted < states; wanted++) {
+      const answers: boolean[] = [];
+      let now = narrow(states, answers);
+      const promised = now.done ? 0 : now.left;
+      while (!now.done) { answers.push(now.ask >= wanted); now = narrow(states, answers); }
+      expect(now.found).toBe(wanted);
+      expect(answers.length).toBeLessThanOrEqual(promised);
+    }
+  });
+});
+
+let root: Root | null = null;
+afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+
+function mount(entries: readonly ParagraphHistoryEntry[], onJump = vi.fn()) {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(FindMoment, { history: entries, at: 9, onJump })));
+  const press = (name: string) => act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!.click());
+  return { host, onJump, press };
+}
+
+describe("the questions in the window of a paragraph", () => {
+  it("leads by answers to the change, says there is a break before it, and opens it", () => {
+    const { host, onJump, press } = mount(history);
+    press(t.open);
+    for (let asked = 0; host.querySelector("[data-state]") !== null; asked++) {
+      expect(asked).toBeLessThan(3);
+      press(host.querySelector("[data-state]")!.textContent!.includes("treća") ? t.yes : t.no);
+      expect(document.activeElement?.textContent).toBe(t.open);
+    }
+    expect(host.textContent).toContain(t.found(5));
+    expect(host.textContent).toContain(t.gap);
+    press(d.sentenceJump(5));
+    expect(onJump).toHaveBeenCalledWith(5);
+    press(t.again);
+    expect(host.textContent).toContain(t.intro);
+  });
+
+  it("is not offered for a paragraph with only a few changes", () => {
+    expect(mount(history.slice(0, 4)).host.textContent).toBe("");
+  });
+});

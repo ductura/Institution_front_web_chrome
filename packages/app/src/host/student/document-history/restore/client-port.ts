@@ -6,7 +6,7 @@ import {
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { postRevisionRestore } from "../../../../../../../src/client/revision-restore.ts";
 import { createOriginSegmentsPort, type OriginSegment } from "../../../../../../../src/client/origin-segments.ts";
-import { validateDocumentV4, validateVersionedDocument } from "@/domain/document";
+import { validateDocumentV4, validateDocumentV5, validateVersionedDocument } from "@/domain/document";
 import type { SheetDocument } from "@/components/editor/evidence-session";
 import type { IsolatedEditResult } from "@/components/editor/isolated-edit";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
@@ -46,12 +46,12 @@ const head = (versions: readonly { revision: number }[]): number => versions.red
 export function restorableDocument(text: string): SheetDocument | null {
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
-  const checked = parsed !== null && typeof parsed === "object" && "schemaVersion" in parsed && parsed.schemaVersion === 4
-    ? validateDocumentV4(parsed) : validateVersionedDocument(parsed);
+  const version = parsed !== null && typeof parsed === "object" && "schemaVersion" in parsed ? parsed.schemaVersion : null;
+  const checked = version === 5 ? validateDocumentV5(parsed) : version === 4 ? validateDocumentV4(parsed) : validateVersionedDocument(parsed);
   if (!checked.ok || checked.doc.schemaVersion === 2) return null;
   const document = checked.doc;
   // The committed version must enter unchanged; never repair or upgrade text before its hash is matched.
-  const stored = document.schemaVersion === 4 ? storableDocumentV4(document)
+  const stored = document.schemaVersion === 4 || document.schemaVersion === 5 ? storableDocumentV4(document)
     : document.schemaVersion === 3 ? storableDocumentV3(document) : storableDocument(document);
   return stored === document ? document : null;
 }

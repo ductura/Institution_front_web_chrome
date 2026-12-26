@@ -170,6 +170,8 @@ test("sheet lists all present V4 element types and fit at 320 px", async ({ page
   await expect(box.getByRole("heading", { name: "Popis ispisa" })).toBeVisible();
   await expect(box.getByRole("button", { name: "Ispis 1. Prosjek" })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 640 });
+  // Wait for the editor to replace desktop A4 geometry before measuring the phone layout.
+  await expect(page.locator("main > .sheet[data-pages=paper]")).toBeVisible();
   await expect.poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   const bounds = await box.boundingBox();
   expect(bounds?.width).toBeLessThanOrEqual(320);

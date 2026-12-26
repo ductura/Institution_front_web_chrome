@@ -777,7 +777,8 @@ export class AtomicDexieJournal {
         }
         const document = snapshot.document;
         const schemaVersion = (document as { schemaVersion?: unknown })?.schemaVersion;
-        const checked = schemaVersion === 4 ? validateDocumentV4(document) : validateVersionedDocument(document);
+        const checked = schemaVersion === 5 ? validateDocumentV5(document)
+          : schemaVersion === 4 ? validateDocumentV4(document) : validateVersionedDocument(document);
         if (!checked.ok) throw new JournalError("incomplete_store");
         for (const intent of intents) {
           if (!wellFormedRestore(documentId, intent)) throw new JournalError("incomplete_store");

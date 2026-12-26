@@ -7,13 +7,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
-import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import type { ReplayRecord } from "@/client/replay-record/replay-player";
-import { REVISION_ZERO_NODE_ID } from "@/domain/document/revision-zero";
+import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/revision-zero";
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
+import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
+import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
 import { barSpeed, closeSettings, openMore, openSettings, rowButton, switchOf } from "./settings.fixture";
@@ -47,7 +49,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}, start = V4_START_JCS) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -63,7 +65,7 @@ function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<Re
       head: record.head,
       from,
       next: end < record.segments.length ? end : null,
-      startDocument: from === 0 ? V4_START_JCS : null,
+      startDocument: from === 0 ? start : null,
       segments,
       resumeDocuments: {},
       ...Object.fromEntries(Object.entries(marks).map(([key, value]) => [key, Object.fromEntries(Object.entries(value ?? {}).filter(([hash]) => record.hashes.slice(from, end).includes(hash)))])),
@@ -138,6 +140,31 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("Vraćena verzija");
   });
 
+  it.each(["teacher", "student"] as const)("%s: a work of document v5 plays with its struck text, alignment and list levels", async (role) => {
+    const set = (type: string, attrs: object): V4Edit => (state) => state.tr.setNodeMarkup(0, state.schema.nodes[type], { ...state.doc.child(0).attrs, ...attrs });
+    const record = await buildRecordV4([[
+      typeAtV4(1, "Ogledni odlomak."),
+      (state) => state.tr.addMark(1, 8, state.schema.marks.strike!.create()),
+      set("paragraph", { align: "right", indent: 2 }),
+    ], [(state) => state.tr.setNodeMarkup(0, state.schema.nodes.orderedItem, { nodeId: REVISION_ZERO_NODE_ID, level: 4 })]], { version: 5 });
+    serveV4([], record, {}, REVISION_ZERO_V5_JCS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    const press = (label: string) => act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const block = () => win.querySelector<HTMLElement>(`[role=document] [data-node-id="${REVISION_ZERO_NODE_ID}"]`)!;
+    // `--in` is a part of the 21 cm of the page; one step is 0.635 cm, as in the editor and in the Word file.
+    const steps = () => (Number(/\* ([\d.]+)\)$/.exec(block().style.getPropertyValue("--in"))?.[1]) * 21) / 0.635;
+    press(m.last);
+    expect(block().querySelector("s")!.textContent).toBe("Ogledni");
+    expect(block().dataset.level).toBe("4");
+    expect(steps()).toBeCloseTo(4, 6);
+    press(m.stepBack);
+    expect(steps()).toBeCloseTo(2, 6);
+    expect([block().style.textAlign, block().dataset.level]).toEqual(["right", undefined]);
+    press(m.stepBack);
+    expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["", "Ogledni"]);
+  });
+
   it("teacher: plays the whole v4 work and lists its writing sessions", async () => {
     const replayed = serveV4(SESSIONS);
     const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
@@ -145,6 +172,8 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(replayed).toEqual([0, 1]);
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.introSessions);
+    expect(host.querySelector("nav a[aria-current=page]")?.textContent).toBe(m.title);
+    expect(host.querySelector("nav a:nth-child(2)")?.getAttribute("href")).toBe("/nastavnik/rad/x?prikaz=mentorski&alat=kriteriji");
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     expect(text).toContain("Sintetična rečenica.");
     expect(text).toContain("Druga rečenica.");
@@ -183,7 +212,8 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     }));
     summaryRead.fetch.mockResolvedValue({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
     const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
-    expect(host.textContent).toContain(m.error);
+    // R-203: the same words as for the student.
+    expect(host.textContent).toContain(messagesHr.replay.unavailable);
     expect(summaryRead.fetch).not.toHaveBeenCalled();
     const retry = [...host.querySelectorAll("button")].find((b) => b.textContent === m.retry)!;
     await act(async () => { retry.click(); });
@@ -230,6 +260,12 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).toContain(messagesHr.replay.intro);
     expect(text).toContain(messagesHr.replay.purpose);
     expect(text).toContain(messagesHr.replay.foot);
+    // R-32: what the record does not see, once below the story and closed until asked for.
+    const limits = host.querySelector<HTMLDetailsElement>("details[data-record-limits]")!;
+    expect(limits.open).toBe(false);
+    expect(host.querySelectorAll("details[data-record-limits]")).toHaveLength(1);
+    expect(limits.previousElementSibling?.hasAttribute("data-replay-story")).toBe(true);
+    for (const item of [...recordLimitsMessages.notSeenItems, ...recordLimitsMessages.notShownItems]) expect(limits.textContent).toContain(item);
     // The same deck: the play button, the transport, one speed chip and the switch.
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     for (const label of [m.first, m.stepBack, m.stepForward, m.last]) expect(host.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
@@ -242,6 +278,32 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(switchOf(settings, m.pauseAtMarks)).not.toBeNull();
     closeSettings(settings);
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
+  });
+
+  it("student: reads the record as a table by days and prints every day with what the record does not see (R-23)", async () => {
+    serveV4(SESSIONS);
+    const host = await mount(h(StudentReplay, { documentId: DOC, session: null, title: "Ogledni rad" }));
+    const story = host.querySelector<HTMLDetailsElement>("details[data-replay-story]")!;
+    const toggle = async (details: HTMLDetailsElement) => { await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); }); };
+    expect(story.querySelector("table")).toBeNull();
+    await toggle(story);
+    const days = [...story.querySelectorAll("details")].filter(day => !day.querySelector("#rp-timeline"));
+    expect(story.querySelector("#rp-timeline")).not.toBeNull();
+    expect(days.map((day) => day.querySelector("summary")!.textContent)).toEqual(["14. 10. 2026.: 2 promjene (upisano 2)", "15. 10. 2026.: 1 promjena (upisano 1)"]);
+    await toggle(days[0]!);
+    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u DucturiOdlomak\u00a01Dodano: Sintetična rečenica."]);
+    expect(days[1]!.querySelector("table")).toBeNull();
+
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    await act(async () => { [...story.querySelectorAll("button")].find((b) => b.textContent === storyMessages.print)!.click(); });
+    const paper = document.querySelector("body > [data-story-paper]")!;
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(paper.querySelectorAll("table")).toHaveLength(2);
+    expect(paper.textContent).toContain("Ogledni rad");
+    expect(paper.querySelector<HTMLDetailsElement>("details[data-record-limits]")!.open).toBe(true);
+    await act(async () => { window.dispatchEvent(new Event("afterprint")); });
+    expect(document.querySelector("[data-story-paper]")).toBeNull();
   });
 
   it("student and teacher start at the same speed", async () => {

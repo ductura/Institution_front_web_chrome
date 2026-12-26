@@ -207,10 +207,10 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   // The "Predani rad" reader sends here for what it does not have: a conversation by its number, or the tools of the review.
   const sent = useRef(false);
   useEffect(() => {
-    if (sent.current || !submitted || !readable) return;
+    if (sent.current || !readable) return;
     const params = new URLSearchParams(window.location.search), number = Number(params.get("komentar"));
-    if (params.get("alat") === "kriteriji") { sent.current = true; reveal("tools"); }
-    else if (placed.some(({ thread }) => thread.number === number)) { sent.current = true; reveal("comments", number); }
+    if (params.get("alat") === "kriteriji") { sent.current = true; reveal("criteria"); }
+    else if (submitted && placed.some(({ thread }) => thread.number === number)) { sent.current = true; reveal("comments", number); }
   });
 
   const focusComment = useRef(false);

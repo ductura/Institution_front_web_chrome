@@ -1,4 +1,4 @@
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 
 import type { EvidenceEventV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -52,6 +52,14 @@ function replayStepsOf(replayer: AsyncEvidenceStepReplayerV2<PmNode>): ReplaySte
     toCanonical: replayer.toCanonical,
     canonicalBytes: blockwiseBytes(replayer.toCanonical),
     toView: (document: PmNode) => document.toJSON() as JcsJsonValue,
+    parts: {
+      blocks: (document: PmNode) => document.children,
+      block: (block) => {
+        const node = block as PmNode;
+        return { id: typeof node.attrs.nodeId === "string" ? node.attrs.nodeId : null, text: node.textContent, view: node.toJSON() as JcsJsonValue };
+      },
+      frame: (document: PmNode) => ({ key: document.attrs, view: () => document.copy(Fragment.empty).toJSON() as JcsJsonValue }),
+    },
     async *steps(document: PmNode, event: EvidenceEventV2) {
       let current = document;
       for (const step of event.steps) {

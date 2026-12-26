@@ -1,0 +1,9 @@
+/* The colours of the kinds, those of "Tijek pisanja" (n09/uzor/stil.ograden.css); columns.test.ts holds them equal. */
+.kinds { --k-type: #a5cf8c; --k-replace: #93bbee; --k-removed: #f1a794; --k-paste: #dba9e8; --k-suggestion: #6fd0cc; --k-other: var(--ink-3); }
+:root[data-theme="light"] .kinds { --k-type: #3c6a29; --k-replace: #28599a; --k-removed: #9c3b25; --k-paste: #84359a; --k-suggestion: #0c6768; }
+.kinds [data-kind="type"] { --k: var(--k-type); }
+.kinds [data-kind="replace"] { --k: var(--k-replace); }
+.kinds [data-kind="suggestion"] { --k: var(--k-suggestion); }
+.kinds [data-kind="paste"] { --k: var(--k-paste); }
+.kinds [data-kind="removed"] { --k: var(--k-removed); }
+.kinds :is([data-kind="other"], [data-kind="plain"], [data-kind="import"], [data-kind="assistant"], [data-kind="restore"], [data-kind="review"], [data-kind="submitted"]) { --k: var(--k-other); }

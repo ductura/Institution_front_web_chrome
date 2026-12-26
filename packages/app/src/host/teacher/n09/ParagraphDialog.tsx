@@ -4,6 +4,9 @@
 // Replays only that paragraph, lists its changes (a click jumps to one) and goes back to the whole work. Only what the record
 // holds is shown: no time, no invented names. The words are whole (Daniel, 22 Dec 2026).
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import type { ReactNode } from "react";
+
+import { FindMoment } from "./FindMoment";
 import { SentenceTrail } from "./SentenceTrail";
 import { displayMessages as d } from "./display.messages.hr";
 import { kindClass, kindTitle, type LookKind } from "./kinds";
@@ -13,7 +16,9 @@ import { ReplayDialog } from "./ReplayDialog";
 
 export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null };
 
-export function ParagraphDialog({ ordinal, trail, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose }: {
+export function ParagraphDialog({ ordinal, trail, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose }: {
+  /** The insertions that can be left out of the picture of the work (R-43). */
+  without?: ReactNode;
   trail?: { history: readonly ParagraphHistoryEntry[]; at: number; text: string };
   ordinal: number | null; changes: readonly ParagraphChange[];
   /** This paragraph is the one already replayed alone, so only the way back is offered. */
@@ -37,6 +42,8 @@ export function ParagraphDialog({ ordinal, trail, changes, isScoped, narrowed, o
         )}
       </ul>
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
+      {trail && <FindMoment history={trail.history} at={trail.at} onJump={onJump} />}
+      {without}
       <h3 className="pod">{d.paragraphChanges}</h3>
       {changes.length === 0 ? <p className="nema">{d.paragraphNone}</p> : (
         <ul className="popis" data-changes="">

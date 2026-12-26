@@ -17,6 +17,9 @@ function single(params: URLSearchParams, key: string): string | null {
   return values.length === 1 ? values[0] ?? null : null;
 }
 
+const isMinute = (value: string): boolean => /^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(value)
+  && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+
 function readTarget(params: URLSearchParams): ReplayTarget | null {
   const keys = ["sesija", "mjesto", "promjena", "odlomak", "verzija"].filter((key) => params.has(key));
   const key = keys[0];
@@ -30,8 +33,7 @@ function readTarget(params: URLSearchParams): ReplayTarget | null {
   }
   if (key === "odlomak") return /^[a-zA-Z0-9_:.-]{1,160}$/.test(value) ? { kind: "paragraph", id: value } : null;
   if (key === "promjena") return /^(0|[1-9]\d{0,8})$/.test(value) ? { kind: "step", index: Number(value) } : null;
-  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(value) || !Number.isFinite(Date.parse(value))
-    || new Date(value).toISOString() !== value) return null;
+  if (!isMinute(value)) return null;
   return { kind: key === "sesija" ? "session" : "place", at: value };
 }
 
@@ -47,6 +49,12 @@ export function replayLink(replayHref: string, from: ReplayOrigin, target?: Repl
   if (target && !readTarget(params)) return replayLink(replayHref, from, undefined, reviewTab);
   const query = params.toString();
   return query ? `${replayHref}?${query}` : replayHref;
+}
+
+/** One session of the process summary. The replay's own sessions are openings of the work, so the link names the first change
+ * of the session, and the minute the session began travels with it only to choose it again on return. */
+export function sessionLink(replayHref: string, from: ReplayOrigin, at: string, firstChange: number): string {
+  return replayLink(replayHref, from, { kind: "step", index: firstChange }) + "&odsesije=" + encodeURIComponent(at);
 }
 
 /** WorkHistoryHost receives a local path, optionally carrying the history return
@@ -88,7 +96,9 @@ export function replayEntry(search: string, workHref: string, role: "student" | 
   const params = new URLSearchParams(search);
   const target = readTarget(params);
   const from = single(params, "iz");
-  const session = target?.kind === "session" ? `?sesija=${encodeURIComponent(target.at)}#odabrana-sesija` : "";
+  const left = single(params, "odsesije");
+  const chosen = target?.kind === "session" ? target.at : target?.kind === "step" && left !== null && isMinute(left) ? left : null;
+  const session = chosen === null ? "" : `?sesija=${encodeURIComponent(chosen)}#odabrana-sesija`;
   if (role === "teacher") {
     const strip = (path: string) => target?.kind === "session"
       ? path + (path.includes("?") ? "&" : "?") + "sesija=" + encodeURIComponent(target.at) + "#traka-sesije" : path;

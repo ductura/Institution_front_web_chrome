@@ -118,6 +118,27 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await expect(open).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(replayText.error, { exact: true })).toHaveCount(0);
   await expect(page.getByText(replayText.empty, { exact: true })).toHaveCount(0);
+  const overview = page.locator('[data-made]');
+  await expect(overview).toBeVisible();
+  const panel = page.locator('[data-session-panel]');
+  const lastSession = overview.locator('button[aria-pressed]').last();
+  await lastSession.click();
+  await expect(panel.locator('[data-work-scroll]')).toContainText(later.trim());
+  await page.reload();
+  await lastSession.click();
+  await expect(panel.locator('[data-work-scroll]')).toContainText(later.trim(), { timeout: 30_000 });
+  await overview.getByRole('radio', { name: 'Sesije' }).press('ArrowRight');
+  await expect(overview.getByRole('radio', { name: 'Tjedni' })).toBeChecked();
+  await overview.getByRole('radio', { name: 'Tjedni' }).press('ArrowLeft');
+  await expect(page.locator('[data-moment="suggestion"]')).toBeVisible();
+  await page.locator('html').evaluate(root => root.setAttribute('data-theme', 'dark'));
+  await expect(page.locator('[data-shell]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(overview).toHaveCSS('background-color', 'rgb(20, 20, 20)');
+  if (process.env.REPLAY_SHOTS) {
+    await page.mouse.move(0, 0);
+    await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
+    await page.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + '/' + role + '.png' });
+  }
   await open.click();
   const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
   await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible();
@@ -128,10 +149,10 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await expect(rows).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(player).toBeHidden();
-  // The timeline stands on the page, in its own fold. It starts with the session overview; its existing
-  // display-level control opens the annotated rail without changing the replay or its underlying evidence.
+  // Opening the timeline now exposes the annotated rail and its legend directly.
+  await page.locator('[data-replay-story] > summary').click();
   await page.getByRole('heading', { name: trackMessages.timeline, exact: true }).click();
-  await page.getByRole('combobox', { name: 'Razina prikaza', exact: true }).selectOption({ label: 'Oznake i legenda' });
+  await expect(page.getByRole('group', { name: railMessages.legendLabel, exact: true })).toBeVisible();
 
   // The legend seeks the annotated event through the same controls for both roles. The picker
   // also works when adjacent marks have been packed together on a narrow rail.
@@ -200,6 +221,19 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     await signInUnenrolledStudent(student);
     const workPath = await enrolFirstCourseAndStartWork(student, code, assignmentId);
     await dismissGuide(student);
+
+    await test.step('Prazan rad ima papir i pregled bez sesija', async () => {
+      const blank = await studentContext.newPage();
+      await blank.goto(`${workPath}/reprodukcija`);
+      const empty = blank.locator('[data-empty-replay]');
+      await expect(empty.locator('article.sheet')).toBeVisible({ timeout: 30_000 });
+      await expect(empty.locator('[data-session-panel] [data-node-id]')).toHaveCount(0);
+      await expect(empty.locator('input[type=range], [data-moment]')).toHaveCount(0);
+      if (process.env.REPLAY_SHOTS) {
+        await blank.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + '/empty.png' });
+      }
+      await blank.close();
+    });
 
     const original = await test.step('Student zapisuje početnu v4 verziju i dobiva potvrdu spremanja', async () => {
       await editorOf(student).click();

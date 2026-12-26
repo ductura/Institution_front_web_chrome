@@ -65,6 +65,7 @@ export const BASELINE: Readonly<Record<string, readonly string[]>> = baselineJso
  * to a listed file. PERF-6 (Daniel 8. 12.): the one file that starts the
  * evidence worker, from this origin's build file only. PERF-12 (ORKESTRATOR
  * c. 9. 12.): the same file also starts the text checks worker, the same way.
+ * REPRO-BRZINA-WEB (plan approved on Ductus#2083, c.8053225986): and the replay worker, the same way, with no network.
  * Daniel 10. 12., NF-S-OFFLINE-WEB-1: the shell service worker (sw.js: same-origin GETs under /aplikacija, keeps
  * only the static shell, never a page or an API answer) and its page side (shell-cache.ts: registers
  * /aplikacija/sw.js and deletes the "ductura-ljuska-" caches at sign-out). Only these two files, only these rules.
@@ -81,7 +82,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
   Object.freeze({
     "src/client/evidence-worker-start.ts": {
       rules: Object.freeze(["worker"]),
-      sha256: "3d5758b6b7780cfd48534af75e06fb7026a97f00c3688ed7b604fd17f1519fa7",
+      sha256: "b163e9793f3d39ce16749bbebdcb33b20e4da28bbaa040548ee9d04a22e1704a",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1; hash of NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., delegated by Daniel)
     "packages/app/public/sw.js": {
@@ -366,7 +367,7 @@ const LEKTA_WORKERS: Readonly<Record<string, string>> = {
 };
 
 /** Closed list of the workers the waived file starts, in its order: build files beside it in src/client. */
-const WORKER_FILES = ["evidence-compute.worker.ts", "checks.worker.ts"];
+const WORKER_FILES = ["evidence-compute.worker.ts", "checks.worker.ts", "replay.worker.ts"];
 
 /** The one form of a worker start: a .worker.ts file beside the starter, as a module, from this build. */
 const WORKER_START = /new Worker\(new URL\("\.\/([a-z][a-z-]*\.worker\.ts)", import\.meta\.url\), \{ type: "module" \}\)/g;

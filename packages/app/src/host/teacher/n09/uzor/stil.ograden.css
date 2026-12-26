@@ -230,6 +230,8 @@ body .rp-uzor:focus{outline:0}
 
 /* What the app's own global rules add to the same class and element names. */
 .rp-uzor h2, h2.rp-izvan, .rp-izvan h2, .rp-uzor h3, h3.rp-izvan, .rp-izvan h3{letter-spacing:normal}
+/* A dialog that shows a sheet of paper (R-43) is as wide as the sheet. */
+.rp-uzor dialog.s-listom, dialog.rp-izvan.s-listom, .rp-izvan dialog.s-listom{width:min(900px,calc(100vw - 24px))}
 .rp-uzor dialog .db input, dialog.rp-izvan .db input, .rp-izvan dialog .db input{min-width:auto;max-width:none;min-height:auto;border-radius:7px}
 .rp-uzor dialog .post input[type=checkbox], dialog.rp-izvan .post input[type=checkbox], .rp-izvan dialog .post input[type=checkbox]{flex-shrink:1;margin:3px 3px 3px 4px}
 .rp-uzor .staza:focus-visible, .rp-izvan.staza:focus-visible, .rp-izvan .staza:focus-visible{border-radius:0}

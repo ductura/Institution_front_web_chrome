@@ -288,6 +288,9 @@
 :global(:root[data-editor-look]) .dialog.sheet.wide[aria-modal="true"] {
   width: min(690px, calc(100vw - 28px));
 }
+:global(:root[data-editor-look]) .dialog.sheet.page[aria-modal="true"] {
+  width: min(1120px, calc(100vw - 28px));
+}
 
 :global(:root[data-editor-look][data-theme="dark"]) .dialog.sheet[aria-modal="true"] {
   --pk-edge: #474844;
@@ -375,6 +378,14 @@
 :global(:root[data-editor-look]) .dialog.sheet[aria-modal="true"] > .actions {
   margin-block-start: 0;
   padding: 8px 24px 20px;
+}
+
+/* Outside the editor the width of a dialog is one value, so a page of figures only raises it. */
+.page {
+  --dialog-w: 1120px;
+}
+:global(:root:not([data-editor-look])) .page > .sheetHead {
+  padding: 0 0 10px;
 }
 
 .wide {
