@@ -3,3 +3,7 @@
    such as slanted letters, \smash and \mathllap. Not `overflow: clip`: Safari knows no margin for it and would cut those off. */
 .katex .katex-base,
 .katex .katex-tag { clip-path: inset(-2em); }
+/* TEH-3: the formula's number at the right edge; the same room on the left keeps the formula in the middle,
+   and a step tag of a calculation stays inside it. */
+.ProseMirror [data-formula][data-number] { position: relative; padding-inline: 2.75em; }
+.ProseMirror [data-formula][data-number]::after { content: attr(data-number); position: absolute; inset-inline-end: 0; top: 50%; translate: 0 -50%; }
