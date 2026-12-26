@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { UsersPanel } from "../InstitutionPanels";
 import { mentorTransferMessages } from "../mentor-transfer/messages.hr";
@@ -178,6 +179,29 @@ describe("prijenos nakon odlaska", () => {
     await click(button(t.check, "dialog"));
     expect(panels()).toBe(1);
     expect(document.activeElement?.textContent).toContain(t.checked);
+  });
+  it("says after the check that duties are unknown when they could never be read", async () => {
+    preview = () => new Response(null, { status: 503 });
+    await show();
+    answer = () => new Response(null, { status: 503 });
+    await depart("Eva Zamišljena");
+    lists = { ...LISTS, confirmed: [] };
+    await click(button(t.check, "dialog"));
+    expect(document.activeElement?.textContent).toContain(`${t.checked} ${t.duties.unavailable}`);
+  });
+  it("offers one transfer when an unconfirmed departure is followed by a revocation", async () => {
+    preview = () => Response.json(HELD);
+    await show();
+    answer = () => new Response(null, { status: 503 });
+    await depart("Eva Zamišljena");
+    await click(button(t.check, "dialog"));
+    answer = () => {
+      lists = { ...LISTS, confirmed: [] };
+      return Response.json({ revoked: true, pendingTransfer: HELD });
+    };
+    await click(button(messagesHr.teacherRoles.revokeAction));
+    await click(button(messagesHr.teacherRoles.revokeAction, "dialog"));
+    expect(panels()).toBe(1);
   });
   it("offers none while the person is still confirmed", async () => {
     preview = () => Response.json(HELD);
