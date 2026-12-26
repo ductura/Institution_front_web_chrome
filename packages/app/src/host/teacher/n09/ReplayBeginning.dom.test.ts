@@ -56,6 +56,16 @@ const early = (host: HTMLElement) => host.querySelector<HTMLElement>("[data-repl
 const reading = () => readings.at(-1)!;
 
 describe("how much of the record is checked (REPRO-BRZINA-WEB, PR C)", () => {
+  it("shows a blank sheet before work starts without asking for a record", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(h(StudentReplay, { beforeStart: "Rad još nije započet." })));
+    expect(host.querySelector("[data-empty-replay] [role=status]")?.textContent).toBe("Rad još nije započet.");
+    expect(host.querySelector("[data-work-scroll]")).not.toBeNull();
+    expect(host.querySelector("[data-record-limits], input[type=range]")).toBeNull();
+    expect(readings).toHaveLength(0);
+  });
+
   const bar = (host: HTMLElement) => host.querySelector("progress");
 
   it("shows the share in words and as a named bar, never announced, beside the first part", async () => {

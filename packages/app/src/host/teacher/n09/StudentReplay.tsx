@@ -28,7 +28,9 @@ const t = messagesHr.replay;
 type StudentReplayProps = { Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null };
 
 // Scope the summary and submission reads to the session that opened the work.
-export default function StudentReplay(props: StudentReplayProps) {
+export default function StudentReplay(props: StudentReplayProps | { beforeStart: string; documentId?: never }) {
+  // An assignment without a work must not start a record or submission read.
+  if ("beforeStart" in props) return <EmptyReplay beforeStart={props.beforeStart} />;
   return <StudentReading key={JSON.stringify([props.documentId, props.session?.tag])} {...props} />;
 }
 
