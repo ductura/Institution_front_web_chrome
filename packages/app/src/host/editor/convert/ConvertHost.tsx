@@ -67,7 +67,7 @@ export function ConvertHost({ editor }: { editor: Editor }) {
     requestAnimationFrame(() => {
       if (!writable()) return;
       editor.view.focus();
-      if (tablePos !== null) askForCaption(editor.view.dom, { pos: tablePos });
+      if (tablePos !== null) askForCaption(editor.view.dom, { pos: tablePos, field: "title" });
     });
   };
 

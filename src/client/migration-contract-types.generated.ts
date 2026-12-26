@@ -136,6 +136,7 @@
 // OC-50: teacher.work-rubric-passages-for-version.put from Institution_server 50fca7e1 (API 1.471.0).
 // work.page-shape.get from Institution_server 389b5ab3 (API 1.459.0).
 // student.questionnaire-results.get and .list.get from Institution_server abdb287d (API 1.474.0).
+// work.origin-thresholds.get and work.origin-thresholds-second.get: optional rules in the answer (Institution_server API 1.483.0, R-155).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -1604,7 +1605,7 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "comparison": ({ "origin": "typed" | "assistant_inserted" | "assistant_match" | "imported_file" | "pasted_known" | "pasted_unknown"; "state": "in_line" | "for_review" | "exceeded"; "measuredPercent"?: number; "thresholdPercent"?: number })[] }; headers: {  } };
+    success: { status: 200; body: { "comparison": ({ "origin": "typed" | "assistant_inserted" | "assistant_match" | "imported_file" | "pasted_known" | "pasted_unknown"; "state": "in_line" | "for_review" | "exceeded"; "measuredPercent"?: number; "thresholdPercent"?: number })[]; "rules"?: { "basis": "current" } | { "basis": "submission"; "changedSince": boolean } | { "basis": "unknown" } }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
   "work.review.post": {
@@ -5629,7 +5630,7 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "comparison": ({ "origin": "typed" | "assistant_inserted" | "assistant_match" | "imported_file" | "pasted_known" | "pasted_unknown" | "unknown_input"; "state": "in_line" | "for_review" | "exceeded"; "measuredPercent": number; "thresholdPercent": number })[] }; headers: {  } };
+    success: { status: 200; body: { "comparison": ({ "origin": "typed" | "assistant_inserted" | "assistant_match" | "imported_file" | "pasted_known" | "pasted_unknown" | "unknown_input"; "state": "in_line" | "for_review" | "exceeded"; "measuredPercent": number; "thresholdPercent": number })[]; "rules"?: { "basis": "current" } | { "basis": "submission"; "changedSince": boolean } | { "basis": "unknown" } }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
   "work.prep.get": {
@@ -6212,5 +6213,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "page": { "font": string; "size": number; "spacing": number; "margins": { "top": number; "right": number; "bottom": number; "left": number }; "numberStart": "intro" | "all" | "body"; "numberPosition": "center" | "right"; "romanFront": boolean } | null }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "work.retention.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "deletionByRule": false; "retention": { "state": "not_submitted" } | { "state": "not_set" } | { "state": "bound"; "listName": string; "listMark": string | null; "kind": "years"; "years": number; "starts": "created" | "closed" | "not_stated" } | { "state": "bound"; "listName": string; "listMark": string | null; "kind": "permanent" | "until_graduation" | "until_academic_year_end" } }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
 };

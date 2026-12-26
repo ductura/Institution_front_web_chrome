@@ -3,8 +3,12 @@
  * c.6587093852). Pure, no I/O, no logging: the text and the query never
  * leave the function.
  *
- * - The query is literal text, never a pattern, so there is no regular
+ * - The query is literal text unless `wildcards` is on, and never a regular
  *   expression that could backtrack: the search is `indexOf` over the text.
+ * - With `wildcards` (ED-POB-134), "*" is any run of word characters, also
+ *   none, and "?" exactly one. Every place that can match is followed at the
+ *   same time, the longest match wins, and it never passes the end of a word
+ *   on its own. A query without any other character finds nothing.
  * - Matches do not overlap; each search starts after the previous match.
  * - With case off, each code point is lowercased on its own, and only when
  *   that keeps its UTF-16 length (`İ` stays `İ`), so offsets in the folded
@@ -19,7 +23,7 @@
 export const MAX_SEARCH_TEXT_LENGTH = 200;
 
 /** With `wholeWord`, a match counts only when no letter, digit or "_" stands right before or after it. */
-export type LiteralQuery = Readonly<{ text: string; matchCase: boolean; wholeWord?: boolean; ignoreDiacritics?: boolean }>;
+export type LiteralQuery = Readonly<{ text: string; matchCase: boolean; wholeWord?: boolean; ignoreDiacritics?: boolean; wildcards?: boolean }>;
 
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
 
@@ -88,6 +92,34 @@ function foldBare(text: string, matchCase: boolean) {
 const isHigh = (unit: number) => unit >= 0xd800 && unit <= 0xdbff;
 const isLow = (unit: number) => unit >= 0xdc00 && unit <= 0xdfff;
 
+/** Longest text one wildcard match may take; no word is near it, and it bounds the work on text without spaces. */
+const MAX_WILDCARD_MATCH = 2 * MAX_SEARCH_TEXT_LENGTH;
+
+/** The end of the longest match of `pattern` that starts at `from`, or -1. */
+function wildcardEnd(text: string, pattern: readonly string[], from: number): number {
+  const reach = (at: Set<number>, i: number) => {
+    at.add(i);
+    while (pattern[i] === "*") at.add(i += 1);
+  };
+  let open = new Set<number>();
+  reach(open, 0);
+  let end = -1;
+  for (let i = from; open.size > 0 && i - from < MAX_WILDCARD_MATCH;) {
+    const char = i < text.length ? String.fromCodePoint(text.codePointAt(i)!) : "";
+    if (char === "") break;
+    const word = WORD_CHAR.test(char);
+    const next = new Set<number>();
+    for (const p of open) {
+      if (pattern[p] === "*") { if (word) reach(next, p); }
+      else if (pattern[p] === "?" ? word : pattern[p] === char) reach(next, p + 1);
+    }
+    i += char.length;
+    open = next;
+    if (open.has(pattern.length)) end = i;
+  }
+  return end;
+}
+
 /**
  * Non-overlapping matches of `query` in `text`, left to right, as UTF-16
  * offsets; at most `limit` of them. A match never cuts a surrogate pair.
@@ -107,6 +139,18 @@ export function findLiteral(text: string, query: LiteralQuery, limit = Number.PO
       ? index > 0 && index < haystack.length && loose.starts[index] === loose.starts[index - 1]
       : isLow(text.charCodeAt(index)) && index > 0 && isHigh(text.charCodeAt(index - 1));
   const found: TextRange[] = [];
+  const range = (at: number, to: number): TextRange => (loose ? { from: loose.starts[at]!, to: loose.ends[to - 1]! } : { from: at, to });
+  const pattern = query.wildcards === true ? [...needle] : [];
+  if (pattern.some((char) => char === "*" || char === "?")) {
+    if (pattern.every((char) => char === "*" || char === "?" || char === " ")) return [];
+    for (let at = 0; at < haystack.length && found.length < limit;) {
+      const to = splits(at) || (query.wholeWord === true && wordBefore(words, at)) ? -1 : wildcardEnd(haystack, pattern, at);
+      if (to === -1 || splits(to) || (query.wholeWord === true && wordAt(words, to))) { at += 1; continue; }
+      found.push(range(at, to));
+      at = to;
+    }
+    return found;
+  }
   let at = haystack.indexOf(needle);
   while (at !== -1 && found.length < limit) {
     const to = at + needle.length;
@@ -114,7 +158,7 @@ export function findLiteral(text: string, query: LiteralQuery, limit = Number.PO
       at = haystack.indexOf(needle, at + 1);
       continue;
     }
-    found.push(loose ? { from: loose.starts[at]!, to: loose.ends[to - 1]! } : { from: at, to });
+    found.push(range(at, to));
     at = haystack.indexOf(needle, to);
   }
   return found;
