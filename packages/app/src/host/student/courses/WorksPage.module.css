@@ -1,6 +1,8 @@
 /* What "Moji radovi" adds to the look (../look): the line that opens the display choices, and
    the sample work. Colours are the look's variables. */
-.places{display:flex;gap:12px}
+.places{display:flex;flex-wrap:wrap;gap:0 18px}
+.places a,.open{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--ink-3);font-size:13.5px;text-decoration:none}
+.places a:hover,.open:hover{color:var(--ink);text-decoration:underline;text-underline-offset:.25em}
 .tabs{--tab-pad:9px;overflow-x:auto;scrollbar-width:none}
 .tabs button{white-space:nowrap}
 .display{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin-top:4px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--ink-3);font-size:13px;text-align:left}
@@ -15,19 +17,21 @@
 .check input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
 .prefs p{grid-column:2/-1;align-self:center}
 .enrol{padding-top:12px}
-.sample{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:34px;padding:16px 10px;border-block:1px solid var(--line)}
+.sample{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:22px;padding:8px 10px;border-block:1px solid var(--line)}
+.open{color:var(--ink);font-weight:550;white-space:nowrap}
+.open svg{width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .sample h2{font:600 14.5px/1.3 var(--ff-ui);letter-spacing:0}
 .sample p{margin-top:3px;line-height:1.5;text-wrap:pretty}
 @media(max-width:640.98px){
-.places{order:3;flex:1 1 100%}.places a{flex:1}
+.places{order:3;flex:1 1 100%;margin-block:-10px -14px}
 .tabs{--tab-pad:8px}
 .display{min-height:44px}
 .prefs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .prefs select{height:44px;font-size:max(16px,1rem)}
 .prefs .check{min-height:44px;align-self:end}
 .prefs p{grid-column:1/-1}
-.sample{grid-template-columns:38px minmax(0,1fr)}
-.sample .open{grid-column:1/-1}
+.sample{grid-template-columns:38px minmax(0,1fr);gap:2px 12px}
+.sample .open{grid-column:2;margin-top:-6px}
 }
 @media (prefers-reduced-motion: no-preference) {
 :global(html:not([data-display-motion="reduce"],[data-animation="off"],[data-animation="less"],[data-look="Focus"])) .display svg{transition:rotate var(--motion-feedback) var(--motion-ease)}
