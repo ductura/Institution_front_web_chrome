@@ -14,7 +14,7 @@ import type { Read } from "./read";
 
 /** The page of a peer review: the title, the way back and what `children` put side by side. */
 export function PeerFrame({ title, lede, back, children }: { title: string; lede: string; back: { href: string; label: string }; children?: ReactNode }) {
-  return <LookPage title={title} sub={lede} back={back}><div className={`${sheet.stack} ${sheet.full}`}>{children}</div></LookPage>;
+  return <LookPage title={title} sub={lede} back={{ ...back, inBar: true }}><div className={`${sheet.stack} ${sheet.full}`}>{children}</div></LookPage>;
 }
 
 /** The marks every peer-review screen carries: the work is anonymous and the review does not enter the grade. */

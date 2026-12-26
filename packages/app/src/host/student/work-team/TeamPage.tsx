@@ -82,7 +82,7 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
 
   const shared = team?.kind === "ok" && team.view.state !== "disabled" && team.view.documentMode === "shared_document";
   const frame = (children: ReactNode) => (
-    <LookPage title={t.title} sub={shared ? t.sharedLead : t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>
+    <LookPage title={t.title} sub={shared ? t.sharedLead : t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back, inBar: true }}>
       <div className={`${sheet.stack} ${sheet.full}`}>{children}</div>
     </LookPage>
   );

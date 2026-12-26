@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 
+import { LoadAlert } from "../../../states/States";
 import { originText as t } from "../../../shared/provenance/origin-messages.hr";
 import { shareRows, unknownLine } from "../../../shared/provenance/origin-model";
 import type { OriginRead } from "../../../shared/provenance/origin";
@@ -32,12 +33,7 @@ function Body({ read, onRetry }: { read: OriginRead | null; onRetry: () => void 
   if (read.kind === "notFound") return <p role="alert">{t.notFound}</p>;
   if (read.kind === "signedOut") return <p role="alert">{t.signedOut}</p>;
   if (read.kind === "unavailable") {
-    return (
-      <>
-        <p role="alert">{t.unavailable}</p>
-        <p><button type="button" className={look.btn} onClick={onRetry}>{t.retry}</button></p>
-      </>
-    );
+    return <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry }} />;
   }
   const unknown = unknownLine(read.composition);
   const rows = shareRows(read.composition);

@@ -40,6 +40,10 @@
 .btn:not(.main):hover{text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
 .btn[aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--accent)}
 .btn:disabled{color:var(--ink-3);cursor:default}
+/* The shared Button follows the same rule on these pages: the side actions are text, only the main one is filled. */
+.root button:is([data-tone=secondary],[data-tone=quiet]){padding-inline:0;border-color:transparent;background:none;font-weight:550}
+.root button:is([data-tone=secondary],[data-tone=quiet]):hover:not(:disabled,[aria-disabled=true]){border-color:transparent;background:none;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
+.root button:is([data-tone=secondary],[data-tone=quiet])[aria-pressed=true]{border-radius:0;box-shadow:inset 0 -2px 0 var(--accent)}
 .btn.main{background:var(--main-btn);color:var(--main-btn-ink);padding:0 22px;font-weight:600}
 .btn.main:hover{background:var(--main-btn-h)}
 
@@ -121,6 +125,7 @@
 @media(max-width:640.98px){
 .mz{padding:0}
 .mz h1{font-size:29px}
+.mz>header>div:first-child{flex-basis:100%}
 .mz>header .find{flex:1 1 190px;order:2}.mz>header .btn{order:3}
 .find input{font-size:16px}
 .paper .in,.paper.from-top .in{padding-left:28px;padding-right:28px}
@@ -138,8 +143,9 @@
 
 /* What the prototype did not have: real states of a task, its own steps and requests. The same type and spacing. */
 .root [data-slot="0"]{--c:var(--c1)}.root [data-slot="1"]{--c:var(--c2)}.root [data-slot="2"]{--c:var(--c3)}.root [data-slot="3"]{--c:var(--c4)}.root [data-slot="4"]{--c:var(--c5)}.root [data-slot="5"]{--c:var(--c6)}.root [data-slot="draft"]{--c:var(--ink-3)}
-/* The shell keeps an empty row for the recovery notice; the page starts at the top as long as it is empty. */
-:global([data-recovery-offer]:empty)+:is(.root,:has(>.root)){margin-top:calc(-1*var(--main-gap))}
+/* The shell keeps an empty row for the recovery notice; the page starts at the top as long as it is empty.
+   Only inside the shell's `main`: a page outside it (the submission) has no such gap to take back. */
+:global(main>[data-recovery-offer]:empty)+:is(.root,:has(>.root)){margin-top:calc(-1*var(--main-gap))}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .find button{display:grid;place-items:center;width:32px;height:40px;margin-right:-10px;padding:0;border:0;background:none;color:var(--ink-3)}
 a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn-ink)}

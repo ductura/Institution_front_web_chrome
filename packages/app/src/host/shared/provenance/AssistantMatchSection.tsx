@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, type DataTableColumn } from "@ductura/ui";
+import type { DataTableColumn } from "@ductura/ui";
 
+import { LoadAlert } from "../../states/States";
 import { useRegion } from "../../settings/region/use-region";
 import { RuledTable } from "../ruled-table/RuledTable";
 import { readAssistantMatch, type MatchCall } from "./contract";
@@ -50,8 +51,7 @@ export function AssistantMatchView({ read, onRetry, level = 3, shareListed = fal
   if (read.kind === "unavailable") {
     return (
       <div data-assistant-match="unavailable">
-        <p className="note" role="alert">{t.unavailable}</p>
-        <Button tone="secondary" onClick={onRetry}>{t.retry}</Button>
+        <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry }} />
       </div>
     );
   }

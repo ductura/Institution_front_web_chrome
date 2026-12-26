@@ -81,7 +81,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
   }, [attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
+  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true } as const;
 
   const unsaved = new Set([...drafts].filter(([, draft]) => hasChanges(draft)).map(([id]) => id));
   const guard = unsaved.size > 0 ? <JournalLeaveGuard /> : null;

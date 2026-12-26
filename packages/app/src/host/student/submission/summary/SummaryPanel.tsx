@@ -2,9 +2,10 @@
 
 // PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's order, the eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
-import { Button, StepDetails, StepKv, StepLoading, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
+import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { LoadAlert } from "../../../states/States";
 import { createApi } from "../../../../../../../src/client/api.ts";
 
 import type { EventDisputesPort } from "../../../../../../../src/client/event-disputes.ts";
@@ -159,10 +160,7 @@ export default function SummaryPanel(props: SummaryPanelProps) {
     return (
       <FlowPart id="sb-sum-h" title={t.title} tag={kind} busy={summary.kind === "loading"}>
         {summary.kind === "loading" && <StepLoading message={t.loading} />}
-        {summary.kind === "error" && <>
-          <p className="note" role="alert">{t.error}</p>
-          <p><Button tone="secondary" onClick={props.onRetry}>{t.retry}</Button></p>
-        </>}
+        {summary.kind === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: props.onRetry }} />}
         {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
         {summary.kind !== "loading" && <Notes {...props} />}
       </FlowPart>

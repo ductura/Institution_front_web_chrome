@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { LoadAlert } from "../../states/States";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
@@ -40,7 +41,7 @@ export default function PortfolioExport({ port, here }: { port: PortfolioPort; h
       {view === null ? <p role="status">{t.loading}</p> : null}
       {view?.kind === "empty" ? <p>{t.empty}</p> : null}
       {view?.kind === "signedOut" ? <p role="alert">{t.signedOut}</p> : null}
-      {view?.kind === "unavailable" ? <><p role="alert">{t.unavailable}</p><button type="button" className={look.btn} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></> : null}
+      {view?.kind === "unavailable" ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} /> : null}
       {view?.kind === "ready" ? (
         <ul>
           {view.entries.map((e) => (
