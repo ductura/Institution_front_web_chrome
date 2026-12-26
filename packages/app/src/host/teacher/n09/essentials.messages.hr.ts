@@ -1,0 +1,18 @@
+export const essentialsMessages = {
+  title: "Samo bitno",
+  session: (n: number) => `Sesija ${n}`,
+  first: "Prva zabilježena promjena",
+  last: "Zadnja zabilježena promjena",
+  gap: "Dio nastanka rada nije zabilježen. U tom razdoblju nije poznato što se događalo.",
+  declaration: "Izjava o uporabi umjetne inteligencije uz trenutačnu predaju",
+  read: "Prikaži izjavu",
+  hide: "Sakrij izjavu",
+  loading: "Dohvaćam izjavu…",
+  used: "U izjavi je navedena uporaba umjetne inteligencije.",
+  unused: "U izjavi je navedeno da umjetna inteligencija nije korištena.",
+  withheld: "Podaci o izjavi skriveni su u anonimnom pregledu.",
+  pending: "Uz trenutačnu predaju nema dostupne potvrđene izjave.",
+  signedOut: "Sesija je istekla. Ponovno se prijavite.",
+  unavailable: "Izjavu nije moguće dohvatiti.",
+  retry: "Pokušaj ponovno",
+};
