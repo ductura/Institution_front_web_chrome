@@ -377,6 +377,34 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
       expect(await raw(journal).table("salvage").count()).toBe(1);
     });
 
+    it("an older copy with the same sequence does not hide the choice made after a submission", async () => {
+      const { journal, serverWork } = await taken();
+      await typed(sessionFor(journal, version, [opened(serverWork)]).session, version, "Zadržano ");
+      const [copy] = await raw(journal).table("salvage").toArray();
+      await journal.discardAfterSubmission(DOC);
+      const seq = async () => (await raw(journal).table("meta").get(DOC))?.localSeq ?? 0;
+      let text: SheetDocument | null = null;
+      while (await seq() < copy.localSeq) {
+        const { session } = sessionFor(journal, version, [opened({ ...serverWork, currentRevision: 5 })]);
+        text = await typed(session, version, "Dorada ");
+        session.close();
+      }
+      expect(await seq()).toBe(copy.localSeq);
+      // Another device wrote revision 6 meanwhile.
+      await raw(journal).table("meta").update(DOC, { state: "CONFLICT", conflictRevision: 6 });
+      const newer = opened({ ...serverWork, currentRevision: 6 });
+      const { session } = sessionFor(journal, version, [newer]);
+      expect((await session.load()).kind).toBe("recovery");
+      expect(await session.adoptServer(true, 6, text!)).toMatchObject({ kind: "adopted" });
+      session.close();
+      const copies = await raw(journal).table("salvage").toArray();
+      expect(copies.map((row) => [row.localSeq, row.keep !== undefined])).toEqual([[copy.localSeq, false], [copy.localSeq, true]]);
+      const next = sessionFor(journal, version, [newer]).session;
+      expect((await next.load()).kind).toBe("ready");
+      expect(next.keptText()).toMatchObject({ document: text });
+      next.close();
+    });
+
     it("taking the server's version keeps nothing over it", async () => {
       const { journal, serverWork } = await inConflict(version);
       const { session } = sessionFor(journal, version, [opened(serverWork)]);

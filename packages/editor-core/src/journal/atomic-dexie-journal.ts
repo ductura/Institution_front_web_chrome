@@ -508,10 +508,11 @@ type StoredCopy = Omit<SalvageCopy<VersionedDocument>, "id"> & { id?: number };
  * The text the author kept that is not in the work yet: the take's own sequence is still the last one, so nothing was
  * written after it. Every later write moves the sequence, which settles the choice without a second record. An owed row
  * is such a write, and a record that starts its sequence again leaves no choice behind (`discardAfterSubmission`).
+ * Its copies stay, so one without a choice may hold the same number as a newer take and is passed over.
  */
 function owedKeep(copies: readonly StoredCopy[], meta: SyncMeta | undefined, pending: number): KeptText<VersionedDocument> | null {
   if (meta === undefined || pending !== 0 || sticky(meta.state)) return null;
-  return copies.find((copy) => copy.localSeq + 1 === meta.localSeq)?.keep ?? null;
+  return copies.find((copy) => copy.keep !== undefined && copy.localSeq + 1 === meta.localSeq)?.keep ?? null;
 }
 
 /**
