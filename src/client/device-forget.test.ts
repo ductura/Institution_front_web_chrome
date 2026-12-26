@@ -77,6 +77,7 @@ const DISPLAY = [
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
   "ductura.editor.sides.v1",
+  "ductura.editor.page-zoom",
   "ductura-traka",
   "ductura.home.v1",
   "ductura.replay.display",
