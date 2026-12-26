@@ -8,8 +8,8 @@
 .left { display: grid; align-content: start; gap: 24px; min-width: 0; }
 .told { padding: 2px 10px 8px; color: var(--ink-3); font-size: 13.5px; }
 
-.placement { --row-h: 76px; position: relative; border-radius: 10px; }
-.placement[data-open] { background: var(--picked); box-shadow: 0 1px 3px #0002; }
+.placement { --row-h: 76px; position: relative; }
+.placement[data-open] { box-shadow: inset 2px 0 0 var(--accent); }
 .placement > span > span { display: block; }
 .placement .unsaved { color: var(--accent); font-size: 13px; font-weight: 600; }
 .open::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }

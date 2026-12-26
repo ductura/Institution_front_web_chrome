@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { hrCount, PageState } from "@ductura/ui";
 
+import { LoadAlert } from "../../states/States";
 import { assignmentIdOf } from "../../../../../../src/components/editor/EditorPage.read.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -89,12 +90,7 @@ export function WorkIndex() {
   // signedOut and go leave the page in the effect; until then the page keeps loading.
   if (read === null || read.kind === "signedOut" || read.kind === "go") return frame(<div className={look.state}><PageState kind="loading" label={hostText.loading} /></div>);
   if (read.kind === "unavailable") {
-    return frame(
-      <div className={look.state}>
-        <p role="alert">{t.unavailable}</p>
-        <div className={styles.gap}><button type="button" className={look.btn} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></div>
-      </div>,
-    );
+    return frame(<div className={look.state}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} /></div>);
   }
   if (read.kind === "empty") {
     return frame(

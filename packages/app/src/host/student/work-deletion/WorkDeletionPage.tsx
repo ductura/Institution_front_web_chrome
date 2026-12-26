@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Dialog, hrCount, PageState, TextArea } from "@ductura/ui";
 
+import { LoadAlert } from "../../states/States";
 import { appHref } from "../../../../../../src/components/index.ts";
 import { signInHref } from "../../../../../../src/client/api.ts";
 import { readArchive, type ArchiveOutcome, type ArchiveWork } from "../../../../../../src/client/student-archive.ts";
@@ -135,7 +136,7 @@ export default function WorkDeletionPage({ deps = browserDeletionDeps() }: { dep
     body = (
       <div className={look.state}>
         {failure === null ? <PageState kind="loading" label={t.loading} /> : (
-          <><p role="alert">{t.unavailable}</p><div className={styles.gap}><button type="button" className={look.btn} onClick={() => { setFailure(null); setAttempt((n) => n + 1); }}>{t.retry}</button></div></>
+          <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setFailure(null); setAttempt((n) => n + 1); } }} />
         )}
       </div>
     );
@@ -144,9 +145,7 @@ export default function WorkDeletionPage({ deps = browserDeletionDeps() }: { dep
     body = (
       <>
         {failure === "unavailable" && (
-          <div role="alert" className={look.notice}>
-            {t.stale} <button type="button" className={look.link} onClick={() => { retried.current = true; setAttempt((n) => n + 1); }}>{t.retry}</button>
-          </div>
+          <LoadAlert body={t.stale} retry={{ label: t.retry, onRetry: () => { retried.current = true; setAttempt((n) => n + 1); } }} />
         )}
         <div className={styles.flow}>
           <Section title={t.drafts.title} empty={drafts.length === 0 ? t.drafts.empty : null}>
@@ -185,7 +184,7 @@ export default function WorkDeletionPage({ deps = browserDeletionDeps() }: { dep
   }
 
   return (
-    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-radovi"), label: t.back }}>
+    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-radovi"), label: t.back, inBar: true }}>
       {note !== null && <p ref={noteRef} tabIndex={-1} role={note.tone} className={`${look.notice} ${styles.note}`}>{note.text}</p>}
       {body}
       {moving !== null && (

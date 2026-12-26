@@ -72,7 +72,7 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
   }, [scope, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
+  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true } as const;
 
   const page = (children: ReactNode) => <LookPage title={t.title} sub={t.lead} back={backLink}>{children}</LookPage>;
 
@@ -122,7 +122,7 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
         {told}
         <p className={study.fine}>{t.fileNote}</p>
       </div>
-      <section className={`${study.sheet} ${styles.sheet}`} aria-label={t.countsTitle}>
+      <section className={styles.sheet} aria-label={t.countsTitle}>
         <h2>{t.countsTitle}</h2>
         <p className={study.fine}>{t.countsHint}</p>
         {/* The codebook's order, never by size (V18-8). */}
