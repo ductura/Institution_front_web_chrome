@@ -56,7 +56,7 @@ export type ReplayPage = {
   resolutions: Record<string, ReplayResolution>;
   restores: Record<string, RestoreMark>;
   suggestions: Record<string, SuggestionMark>;
-  /** R-132 (API 1.457.0): when the server accepted each segment of the page; empty from an older server. */
+  /** R-132 (API 1.463.0): when the server accepted each segment of the page; empty from an older server. */
   arrivals: Record<string, ArrivalMark>;
   /** REPRO-SESIJE-SRV (API 1.256.0): the writing sessions of the whole record, on the first page only; empty when absent or not well formed. */
   sessions: ReplaySession[];
