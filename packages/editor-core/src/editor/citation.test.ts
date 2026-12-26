@@ -110,6 +110,16 @@ describe("citation guard", () => {
     expect(e.can().undo()).toBe(false);
   });
 
+  it("redo of bold over several runs leaves a citation that came in between bare too", () => {
+    const { editor: e } = setUp();
+    e.chain().setTextSelection({ from: 1, to: 6 }).toggleBold().run();
+    e.commands.undo();
+    // Outside the history, as another writer's change comes in.
+    e.view.dispatch(e.state.tr.insert(2, citationNode(e, [])).setMeta("addToHistory", false));
+    e.commands.redo();
+    expect(inline(e)).toEqual(["A:bold", "citation:", "b:bold", "citation:", "Cd:bold"]);
+  });
+
   it("refuses bold over the citation alone and leaves no undo step", () => {
     const { editor: e, seen } = setUp();
     const before = e.state.doc;
