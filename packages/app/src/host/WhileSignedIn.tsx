@@ -1,22 +1,40 @@
 "use client";
 
 import { PageFrame, PageState } from "@ductura/ui";
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { watchSessionEnd } from "../../../../src/client/session-end";
 import { useLocale } from "../i18n";
-import { shellSession } from "./shell-session";
+import { copyStorage } from "./editor/save-status/recovery";
+import { shellScope, shellSession } from "./shell-session";
+import { unsentHr } from "./teacher/unsent/messages.hr";
+import { UnsentOffer } from "./teacher/unsent/UnsentOffer";
+import { UnsentSources } from "./teacher/unsent/unsent-source";
+import { keepUnsent, watchTyping, type UnsentSource } from "./teacher/unsent/unsent-text";
 
 /**
  * The page, for as long as the session it was opened under lasts. A sign-out in another tab, or another person signing
- * in, takes it off the screen without a reload.
+ * in, takes it off the screen without a reload. What was typed and not sent is kept for the same person's next sign-in.
  */
 export function WhileSignedIn({ title, children }: { title: string; children: ReactNode }) {
   const { t } = useLocale();
-  const [ended, setEnded] = useState(false);
+  const [ended, setEnded] = useState<"empty" | "kept" | "lost" | null>(null);
+  const [sources] = useState(() => new Set<UnsentSource>());
+  const name = useRef(title);
+  useLayoutEffect(() => { name.current = title; }, [title]);
+  // A layout effect: this part hears the end before the page's own parts, which clear what they hold.
   useLayoutEffect(() => {
-    const watch = watchSessionEnd(shellSession(), () => setEnded(true));
-    return () => watch.close();
-  }, []);
-  return ended ? <PageFrame title={title}><PageState kind="empty" text={t.liveView.connection.signedOut} /></PageFrame> : <>{children}</>;
+    const scope = shellScope();
+    const typing = watchTyping();
+    const watch = watchSessionEnd(shellSession(), () => {
+      const fields = typing.take(sources);
+      if (fields.length === 0) return setEnded("empty");
+      const copy = { path: window.location.pathname + window.location.search, title: name.current, at: Date.now(), fields };
+      setEnded(scope !== null && keepUnsent(copyStorage(), scope, copy) ? "kept" : "lost");
+    });
+    return () => { watch.close(); typing.close(); };
+  }, [sources]);
+  if (ended === null) return <UnsentSources value={sources}><UnsentOffer />{children}</UnsentSources>;
+  const signedOut = t.liveView.connection.signedOut;
+  return <PageFrame title={title}><PageState kind="empty" text={ended === "empty" ? signedOut : `${signedOut} ${unsentHr[ended]}`} /></PageFrame>;
 }

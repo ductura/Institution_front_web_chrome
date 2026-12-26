@@ -4,6 +4,7 @@ import { browserMarkStore, endAfterLogout, type MarkStore, type SessionMark } fr
 import { journalScopeOf, sessionTagOf } from "../../../../src/components/editor/EditorPage.scope.ts";
 
 let mark: SessionMark | null = null;
+let person: string | null = null;
 
 /** Whose sessions the shell last read in this browser: the person's opaque scope, that person's tags and the time of the read. */
 const PERSON_KEY = "ductus-session-person";
@@ -64,8 +65,14 @@ export async function readShellSession(transport = browserTransport): Promise<Se
     },
   });
   mark = tag !== null && read.kind === "signedIn" ? { tag, at } : null;
+  person = mark === null ? null : scope;
   if (mark !== null && scope !== null) notePerson(scope, mark);
   return read;
+}
+
+/** The opaque scope of the person this page was opened by; null without one. */
+export function shellScope(): string | null {
+  return person;
 }
 
 /** The mark of the session this page was opened under; null without one. */

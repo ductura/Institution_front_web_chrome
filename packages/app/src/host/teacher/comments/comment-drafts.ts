@@ -3,6 +3,8 @@ import type { ReplyOutcome, SuggestionCommentOutcome } from "@/client/comments";
 import type { CommentState } from "@/client/shown-versions";
 import type { TextAnchor } from "@/domain/collaboration";
 import type { BankKind } from "../comment-bank/model";
+import { unsentHr } from "../unsent/messages.hr";
+import type { UnsentSource } from "../unsent/unsent-text";
 
 type Composer = {
   dialogOpen: boolean;
@@ -54,7 +56,12 @@ export function commentDrafts(documentId: string) {
     }
     return store;
   };
-  return { documentId, inline: composer(""), whole: composer("q"), reply };
+  const inline = composer("");
+  const whole = composer("q");
+  /** Whether a comment or a reply not sent yet says this. It is only given back to copy: a field does not say its thread. */
+  const held: UnsentSource = (text) => [inline.read(), whole.read()].some(({ body, proposal }) => body === text || proposal === text)
+    || [...replies.values()].some((store) => store.read().draft === text) ? { fill: false, about: unsentHr.comment } : null;
+  return { documentId, inline, whole, reply, held };
 }
 export type CommentDrafts = ReturnType<typeof commentDrafts>;
 

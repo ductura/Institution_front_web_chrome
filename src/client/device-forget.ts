@@ -12,6 +12,12 @@
 /** The prefix of the editor's exit copies (recovery.ts); a test there holds the two together. */
 export const EXIT_COPY_KEY_PREFIX = "ductura:editor-exit:";
 
+/**
+ * What a teacher typed and did not send, kept when the session of an open page ends, for seven days and under the
+ * person's scope (packages/app/src/host/teacher/unsent/unsent-text.ts).
+ */
+export const TEACHER_COPY_KEY_PREFIX = "ductura:teacher-exit:";
+
 /** Who the open notes of this browser belong to: the person's opaque journal scope (64 hex), never an id. */
 export const DEVICE_OWNER_KEY = "ductura.device-owner";
 
@@ -110,6 +116,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   // QA-ODJAVA: a tab mark set after the sign-out, read once by the public home (./signout-incomplete); no personal data.
   "ductura:sign-out-incomplete",
   EXIT_COPY_KEY_PREFIX,
+  TEACHER_COPY_KEY_PREFIX,
   // Notes put aside per person (see PERSONAL_NOTES); the owner mark itself goes at sign-out.
   KEPT_NOTES_PREFIX,
 ];

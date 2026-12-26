@@ -12,6 +12,7 @@ import { AnnouncementList, type AnnouncementsReader } from "../../../student/cou
 import { MAX_BODY, MAX_TITLE, type Announcement } from "../../../student/courses/announcements";
 import { EMPTY_DRAFT, problemOf, releasePosted, saysOneOf, serverPort, sortedGroups, type AnnouncementsPort, type Draft, type Group, type Problem } from "./model";
 import { newAnnouncementText as t } from "./messages.hr";
+import { useUnsentSource } from "../../unsent/unsent-source";
 import ui from "./CourseAnnouncements.module.css";
 
 type Note = { readonly tone: "status" | "alert"; readonly bold: string; readonly rest: string | null };
@@ -34,7 +35,8 @@ export type CourseAnnouncementsProps = {
 
 // Keep unsent text only while this page is mounted. A filter change must not transfer
 // a draft or an open confirmation to another recipient.
-export function useAnnouncementDraft(courseId: string | undefined, groupName?: string) {
+/** `from`: the page alone does not say the recipient, so a text kept from here is named after the course and not put back by itself. */
+export function useAnnouncementDraft(courseId: string | undefined, groupName?: string, from?: { courseName: string | undefined }) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(() => new Map());
   const key = JSON.stringify([courseId, groupName]);
   const setDraft = useCallback((draft: Draft) => {
@@ -45,6 +47,8 @@ export function useAnnouncementDraft(courseId: string | undefined, groupName?: s
       return next;
     });
   }, [key]);
+  useUnsentSource((text) => [...drafts.values()].some(({ title, body }) => title === text || body === text)
+    ? { fill: from === undefined, about: from?.courseName } : null);
   return { draftKey: key, draft: drafts.get(key) ?? EMPTY_DRAFT, setDraft };
 }
 

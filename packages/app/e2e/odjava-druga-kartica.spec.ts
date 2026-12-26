@@ -1,7 +1,9 @@
 // A teacher signs out in one tab, or another person signs in there: the other tab of the same browser leaves the
 // teacher's pages without a reload.
 // The server is the VIZ "puno" scenario over the contract's vectors; every person, text and identifier is invented.
+import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
+import { unsentHr } from "../src/host/teacher/unsent/messages.hr";
 import { FIKSNI_DATUM } from "../test-fakes/viz-scenariji";
 import { messagesHr as t } from "../../../locales/hr";
 import { openAccountMenu } from "./rail-izbornik";
@@ -74,3 +76,63 @@ for (const { path, name } of [
     await expect(other.getByText(t.liveView.connection.signedOut)).toHaveCount(0);
   });
 }
+
+const ANA = { sessionTag: "a".repeat(64), journalScope: "1".repeat(64) };
+const ANA_AGAIN = { ...ANA, sessionTag: "c".repeat(64) };
+const IVO = { sessionTag: "f".repeat(64), journalScope: "9".repeat(64) };
+const TEXT = "Usporedite dva ogledna izvora.";
+
+async function opened(context: BrowserContext, person: Record<string, string>, path: string) {
+  const page = await context.newPage();
+  await serve(page, person);
+  await page.goto(path);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+  return page;
+}
+
+test("the unsent assignment leaves with its person and comes back only to that person", async ({ context }) => {
+  const path = "/aplikacija/nastavnik/zadatak/novi?kolegij=2c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e01";
+  const first = await opened(context, ANA, path);
+  await first.getByRole("textbox", { name: "Naslov zadatka", exact: true }).fill("Ogledni esej");
+  await first.getByRole("textbox", { name: "Opis zadatka", exact: true }).fill(TEXT);
+
+  const other = await opened(context, IVO, path);
+  await expect(first.getByText(unsentHr.kept)).toBeVisible();
+  await expect(first.getByText(TEXT)).toHaveCount(0);
+  await expect(other.getByText(unsentHr.title)).toHaveCount(0);
+  await expect(other.getByText(TEXT)).toHaveCount(0);
+  await expect(other.getByRole("textbox", { name: "Naslov zadatka", exact: true })).toHaveValue("");
+
+  const again = await opened(context, ANA_AGAIN, path);
+  const offer = again.getByRole("region", { name: unsentHr.title });
+  await expect(offer).toContainText(TEXT);
+  await offer.getByRole("button", { name: unsentHr.restore }).press("Enter");
+  await expect(again.getByRole("textbox", { name: "Naslov zadatka", exact: true })).toHaveValue("Ogledni esej");
+  await expect(again.getByRole("textbox", { name: "Opis zadatka", exact: true })).toHaveValue(TEXT);
+  await expect(offer).toHaveCount(0);
+  expect(await again.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("ductura:teacher-exit:")))).toEqual([]);
+});
+
+test("an announcement in a closed window is kept with its course and only offered to copy", async ({ context }) => {
+  const path = "/aplikacija/nastavnik/moji-kolegiji";
+  const first = await opened(context, ANA, path);
+  await first.getByRole("button", { name: "Nova objava" }).click();
+  const dialog = first.getByRole("dialog", { name: "Nova objava" });
+  await dialog.locator("textarea").fill(TEXT);
+  await first.keyboard.press("Escape");
+  await expect(first.getByRole("button", { name: "Nastavi objavu" })).toBeVisible();
+
+  const other = await opened(context, IVO, path);
+  await expect(first.getByText(unsentHr.kept)).toBeVisible();
+  await expect(other.getByText(TEXT)).toHaveCount(0);
+
+  const again = await opened(context, ANA_AGAIN, path);
+  const offer = again.getByRole("region", { name: unsentHr.title });
+  await expect(offer).toContainText(TEXT);
+  await expect(offer.getByRole("button", { name: unsentHr.restore })).toHaveCount(0);
+  await offer.getByRole("button", { name: unsentHr.remove }).click();
+  await expect(offer).toHaveCount(0);
+  await again.reload();
+  await expect(again.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+});
