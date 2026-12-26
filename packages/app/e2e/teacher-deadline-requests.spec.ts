@@ -97,7 +97,7 @@ test("approval: the request leaves the inbox and the extension shows at once in 
   const first = rows(page).first();
   await first.getByRole("button", { name: "Pregledaj" }).click();
   await first.getByLabel("Razlog odobrenja").selectOption("justified");
-  await first.getByLabel("Odgovor studentu (neobavezno)").fill("Dogovoreno.");
+  await first.getByLabel("Odgovor studentu").fill("Dogovoreno.");
   await first.getByRole("button", { name: "Odobri" }).click();
 
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");
@@ -114,7 +114,7 @@ test("decline: nothing is added to the extensions and the response goes with the
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const second = rows(page).nth(1);
   await second.getByRole("button", { name: "Pregledaj" }).click();
-  await second.getByLabel("Odgovor studentu (neobavezno)").fill("Rok ostaje.");
+  await second.getByLabel("Odgovor studentu").fill("Rok ostaje.");
   await second.getByRole("button", { name: "Odbij" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odbijen.");
   await expect(rows(page)).toHaveCount(1);
@@ -170,7 +170,7 @@ test("by keyboard: the reason, the response and both buttons are reached in orde
   await page.keyboard.press("Tab");
   await expect(rows(page).first().getByLabel("Razlog odobrenja")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(rows(page).first().getByLabel("Odgovor studentu (neobavezno)")).toBeFocused();
+  await expect(rows(page).first().getByLabel("Odgovor studentu")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(rows(page).first().getByRole("button", { name: "Odobri" })).toBeFocused();
   await page.keyboard.press("Tab");

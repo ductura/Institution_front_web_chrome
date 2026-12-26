@@ -25,14 +25,16 @@ import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
 
-type RecordedWork = { Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The work's assignment, whose format rules the page follows. */ assignmentId?: string; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null };
+type StudentReplayProps = { Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The work's assignment, whose format rules the page follows. */ assignmentId?: string; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null };
 
-// An assignment without a work must not start a record or submission read.
-export default function StudentReplay(props: RecordedWork | { beforeStart: string; documentId?: never }) {
-  return "beforeStart" in props ? <EmptyReplay beforeStart={props.beforeStart} /> : <RecordedReplay {...props} />;
+// Scope the summary and submission reads to the session that opened the work.
+export default function StudentReplay(props: StudentReplayProps | { beforeStart: string; documentId?: never }) {
+  // An assignment without a work must not start a record or submission read.
+  if ("beforeStart" in props) return <EmptyReplay beforeStart={props.beforeStart} />;
+  return <StudentReading key={JSON.stringify([props.documentId, props.session?.tag])} {...props} />;
 }
 
-function RecordedReplay({ Openings, documentId, title = null, session, target = null, submitted, readSubmissions, assignmentId, exit }: RecordedWork) {
+function StudentReading({ Openings, documentId, title = null, session, target = null, submitted, readSubmissions, assignmentId, exit }: StudentReplayProps) {
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
   const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);

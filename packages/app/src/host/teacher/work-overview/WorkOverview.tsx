@@ -93,7 +93,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
           </PeriodWindow>
         )}
         {!brief && <WorkShare documentId={documentId} folded />}
-        <p className={styles.quiet}>{text.timelineNote}</p>
+        <p className={styles.quiet}>{text.timelineNote}{bursts !== null && sum.perMinute !== null && ` ${text.speedNote}`}</p>
       </>}
     </section>
   );

@@ -13,6 +13,8 @@ import { useHost } from "../../context";
 import { TeacherFrame } from "../shell/TeacherPage";
 import BulkDownload from "./bulk/BulkDownload";
 import ExportActions from "../n17/ExportActions";
+import FilteredSubmissions from "./filters/FilteredSubmissions";
+import { factsReader } from "./filters/port";
 import type { BulkCall } from "./bulk/contract";
 import { GradeGate, PracticeNotice, useGradeRead } from "./grade/GradeGate";
 import { gradeSlot, type GradeCall } from "./grade/contract";
@@ -38,6 +40,7 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
   const call = useMemo(() => createApi(), []);
   const port = useMemo(() => clientSubmissionsPort(call, signIn), [call, signIn]);
   const history = useMemo(() => clientHistoryCall(call), [call]);
+  const readFacts = useMemo(() => factsReader(call), [call]);
   const skupno = useMemo(() => skupnoPort(call, signIn), [call, signIn]);
   const objava = useMemo(() => objavaPort(call, signIn), [call, signIn]);
   const workStyle = useMemo(() => workStylePort(call, signIn), [call, signIn]);
@@ -52,7 +55,11 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
     <TeacherFrame title={text.pageTitle} lead={text.pageLead}>
       <GradingSwitch call={call} assignmentId={assignmentId} submitted={submitted} onChanged={changed} onSignedOut={signIn} />
       {practice && <PracticeNotice />}
-      <TeacherSubmissions key={`predaje-${reload}`} port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} />
+      <FilteredSubmissions key={`filtri-${reload}`} port={port} assignmentId={assignmentId} names={names} readFacts={readFacts}>
+        {(filtered, view) => (
+          <TeacherSubmissions key={`predaje-${reload}-${view}`} port={filtered} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} />
+        )}
+      </FilteredSubmissions>
       {!practice && (
         <GradeGate read={grade.read} onRetry={grade.retry}>
           <BulkDownload key={`zip-${reload}`} namesHidden={hidden} call={call} assignmentId={assignmentId} onSignedOut={signIn}>
