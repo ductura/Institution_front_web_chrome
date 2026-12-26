@@ -7,7 +7,7 @@ import { RouteLoading, SideShell } from "@ductura/ui";
 
 import { appHref, HOW_IT_WORKS_HREF, homeHref } from "../../../../src/components/shell/nav.ts";
 import ErrorScreen from "../../../../src/components/shell/ErrorScreen.ts";
-import { accountsOf, goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
+import { accountsOf, goToSignIn, type SessionRead } from "../../../../src/client/api.ts";
 
 import type { Base } from "../bases";
 import { barFor, browserRoute, parentOf, placesFor, publicPage, resolve, signedInHome, type Page } from "../routes";
@@ -21,6 +21,7 @@ import { useFocusAfterNavigation } from "./focus-after-navigation";
 import { EditorSignOutSlot } from "./editor/save-status/SignOutSlot";
 import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
+import { readShellSession } from "./shell-session";
 import SignOut, { SignOutHome } from "./SignOut";
 import { TeachingDesk } from "./teacher/shell/TeachingDesk";
 import { FirstVisit } from "./teacher/first-visit/FirstVisit";
@@ -73,7 +74,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 
   const load = useCallback(() => {
     setSession(null);
-    void readSession().then(setSession);
+    void readShellSession().then(setSession);
   }, []);
   useEffect(() => {
     load();

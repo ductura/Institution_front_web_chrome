@@ -136,6 +136,7 @@
 // OC-50: teacher.work-rubric-passages-for-version.put from Institution_server 50fca7e1 (API 1.471.0).
 // work.page-shape.get from Institution_server 389b5ab3 (API 1.459.0).
 // student.questionnaire-results.get and .list.get from Institution_server abdb287d (API 1.474.0).
+// R-189: apiVersion and componentsSha256 of student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2086 (API 1.480.0), before it is in main.
 // work.origin-thresholds.get and work.origin-thresholds-second.get: optional rules in the answer (Institution_server API 1.483.0, R-155).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
@@ -6176,14 +6177,14 @@ export type MigrationOperations = {
     params: { "assignmentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "submissions": ({ "submissionId": string; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "printVersion"?: number | null })[] }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "submissions": ({ "submissionId": string; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "printVersion"?: number | null; "apiVersion"?: string | null; "componentsSha256"?: string | null })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "teacher.work-submission-citation-styles.get": {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "submissions": ({ "submissionId": string; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "printVersion"?: number | null })[] }; headers: {  } };
+    success: { status: 200; body: { "submissions": ({ "submissionId": string; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "printVersion"?: number | null; "apiVersion"?: string | null; "componentsSha256"?: string | null })[] }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
   "institution.admin-rhythm-units.get": {

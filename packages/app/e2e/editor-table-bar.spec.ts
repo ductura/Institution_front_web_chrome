@@ -298,7 +298,13 @@ test("the plate comes with the mouse and stays on the way to its tools", async (
     return seen;
   });
   const tool = (await bar(page).getByRole("button", { name: "Boje", exact: true }).boundingBox())!;
-  await page.mouse.move(tool.x + tool.width / 2, tool.y + tool.height / 2, { steps: 60 });
+  // Slowly, as a hand may: the way runs under this low table for longer than the plate waits before it goes.
+  const from = (await cell.boundingBox())!, to = { x: tool.x + tool.width / 2, y: tool.y + tool.height / 2 };
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  for (let n = 1; n <= 60; n += 1) {
+    await page.mouse.move(start.x + (to.x - start.x) * n / 60, start.y + (to.y - start.y) * n / 60);
+    await page.waitForTimeout(25);
+  }
   await page.waitForTimeout(700);
   expect((await changes.jsonValue()).filter((shown) => shown !== "true")).toEqual([]);
   await expect(bar(page)).toHaveAttribute("data-shown", "true");

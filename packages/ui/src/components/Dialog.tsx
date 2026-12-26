@@ -22,8 +22,8 @@ export type DialogProps = {
   error?: string;
   /** false: shown in the page flow, without the inert backdrop (the catalogue and previews). */
   modal?: boolean;
-  /** The prototype's `.dialog.wide` (900px): print preview. Only the editor look widens it. */
-  wide?: boolean;
+  /** The prototype's `.dialog.wide` (900px): print preview. `"paper"`: room for a true A4 sheet and almost the whole height. Only the editor look widens it. */
+  wide?: boolean | "paper";
   /** As wide as a page of figures (1120px) where there is room, with `sheet`. */
   page?: boolean;
   /** The package's modal shell (editor look): sans title row with a close X and a divider, dimmed and blurred backdrop. */
@@ -98,7 +98,7 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", page ? styles.page : "", sheet || bare ? styles.sheet : "", bare ? styles.bare : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
+    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide === "paper" ? styles.paper : wide ? styles.wide : "", page ? styles.page : "", sheet || bare ? styles.sheet : "", bare ? styles.bare : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId} aria-modal={modal || undefined}
       onCancel={onCancel} onKeyDown={onKeyDown} onPointerDown={backdrop.onPointerDown} onClick={onBackdropClick}>
       {sheet ? (
