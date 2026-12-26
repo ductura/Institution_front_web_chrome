@@ -105,13 +105,16 @@ export function useDeviceChange(key: string, onChange: () => void): void {
  * the same value on the page follows a successful write (ED-37: the dot in the chapter row follows the sheet). */
 export function useDeviceValue<T>(kind: string, workId: string, parse: (raw: unknown) => T, fallback: T, onFailure: "keep" | "discard" = "keep"): [T, (next: T) => boolean] {
   const key = storageKey(kind, workId);
-  const [value, setValue] = useState<T>(() => readJson(storage(), key, parse, fallback));
-  useDeviceChange(key, () => setValue(readJson(storage(), key, parse, fallback)));
+  const read = () => ({ key, value: readJson(storage(), key, parse, fallback) });
+  const [stored, setStored] = useState(read);
+  // A reused panel must never expose the previous work's items to the new key's writer.
+  if (stored.key !== key) setStored(read());
+  useDeviceChange(key, () => setStored(read()));
   const set = useCallback((next: T) => {
     const written = writeJson(storage(), key, next);
-    if (written || onFailure === "keep") setValue(next);
+    if (written || onFailure === "keep") setStored({ key, value: next });
     if (written) announceDeviceChange(key);
     return written;
   }, [key, onFailure]);
-  return [value, set];
+  return [stored.value, set];
 }

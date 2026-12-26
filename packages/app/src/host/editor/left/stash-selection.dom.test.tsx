@@ -29,9 +29,12 @@ async function mount(content: JSONContent[], from: number, to: number, items = [
   const root = createRoot(host);
   cleanup = () => { act(() => root.unmount()); editor.destroy(); };
   editor.commands.setTextSelection({ from, to });
-  await act(async () => { root.render(<BareEditorProvider editor={editor}><Stash workId={workId} /></BareEditorProvider>); });
+  const show = (id: string) => act(async () => {
+    root.render(<BareEditorProvider editor={editor}><Stash workId={id} /></BareEditorProvider>);
+  });
+  await show(workId);
   const click = async () => { await act(async () => { host.querySelector("button")!.click(); }); };
-  return { editor, host, click };
+  return { editor, host, click, show };
 }
 
 afterEach(() => {
@@ -117,4 +120,17 @@ it("restores a legacy snippet beyond today's limit without dropping its tail", a
   expect(editor.state.doc.textContent.length).toBe(legacy.text.length + 2);
   expect(editor.state.doc.textContent).toBe(`a${legacy.text}b`);
   expect(localStorage.getItem(key)).toBe("[]");
+});
+
+it("keeps each work's earlier snippets when the panel changes work before a cut", async () => {
+  const otherKey = storageKey("stash", "other-work");
+  const other = { ...old, id: "other", text: "Drugi isječak" };
+  const { click, show } = await mount([para(text("abc"))], 1, 4);
+  localStorage.setItem(otherKey, JSON.stringify([other]));
+  try {
+    await show("other-work");
+    await click();
+    expect(JSON.parse(localStorage.getItem(otherKey)!)).toEqual([expect.objectContaining({ text: "abc" }), other]);
+    expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
+  } finally { localStorage.removeItem(otherKey); }
 });

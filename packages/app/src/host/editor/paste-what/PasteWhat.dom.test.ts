@@ -51,10 +51,10 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     root = createRoot(host);
     await act(async () => { root?.render(h(PasteWhat, { editor: editor!, documentId: DOCUMENT, workId, create })); });
   };
-  const paste = async (text: string, copiedFrom = "") => {
+  const paste = async (text: string, copiedFrom = "", beforeOffer?: () => void) => {
     const event = new Event("paste", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "clipboardData", { value: { getData: (type: string) => (type === "text/plain" ? text : type === DUCTURA_CLIPBOARD_TYPE ? copiedFrom : ""), types: ["text/plain"], files: [] } });
-    await act(async () => { editor!.view.dom.dispatchEvent(event); await new Promise((r) => setTimeout(r, 0)); });
+    await act(async () => { editor!.view.dom.dispatchEvent(event); beforeOffer?.(); await new Promise((r) => setTimeout(r, 0)); });
   };
   const button = (start: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith(start)) as HTMLButtonElement | undefined;
   const said = () => document.querySelector('[role="status"]')?.textContent;
@@ -226,6 +226,44 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     await paste(PASTE);
     act(() => { editor!.commands.insertContent("x"); });
     expect(document.querySelector("[data-paste-what]")).toBeNull();
+  });
+
+  it("does not offer to cut text typed before the paste prompt opens", async () => {
+    await mount();
+    await paste(PASTE, "", () => { editor!.commands.insertContent(" Dodatak."); });
+    expect(button(t.stash)).toBeUndefined();
+    expect(text()).toContain(" Dodatak.");
+    expect(localStorage.getItem(storageKey("stash", "rad-1"))).toBeNull();
+  });
+
+  it("dismisses a paste when the work changes before the action", async () => {
+    await mount();
+    await paste(PASTE);
+    await act(async () => { root?.render(h(PasteWhat, { editor: editor!, documentId: DOCUMENT, workId: "rad-2" })); });
+    expect(button(t.stash)).toBeUndefined();
+    expect(text()).toBe(`Uvod. ${PASTE}`);
+    expect(localStorage.getItem(storageKey("stash", "rad-2"))).toBeNull();
+  });
+
+  it("uses the paste boundaries when the selection moves before the prompt opens", async () => {
+    await mount();
+    await paste(PASTE, "", () => { editor!.commands.setTextSelection(10); });
+    await click(t.stash);
+    expect(text()).toBe("Uvod. ");
+    expect(parseStash(JSON.parse(localStorage.getItem(storageKey("stash", "rad-1"))!))[0]?.text).toBe(PASTE);
+  });
+
+  it("does not remove text on a late note response after switching work", async () => {
+    let finish!: () => void;
+    const pending = new Promise((resolve) => { finish = () => resolve({ kind: "ok", note: {} }); });
+    await mount([garden], (() => pending) as typeof createSourceNote);
+    await paste(PASTE);
+    await click(t.note);
+    await click("Ogledni institut");
+    await act(async () => { root?.render(h(PasteWhat, { editor: editor!, documentId: DOCUMENT, workId: "rad-2" })); });
+    await act(async () => { finish(); });
+    expect(text()).toBe(`Uvod. ${PASTE}`);
+    expect(document.body.textContent).not.toContain(t.noted);
   });
 
   it("has no forbidden terms in its texts", () => {
