@@ -16,8 +16,9 @@ type Props = {
   readonly asked: PersonAction;
   /** Closes without a result. */
   readonly onClose: () => void;
-  /** The server's answer, or "check": the lists are to be read again. After a departure, what is left to transfer. */
-  readonly onDone: (line: string, left?: PendingTransfer) => void;
+  /** The server's answer, or "check": the lists are to be read again. After a departure, what is left to transfer;
+   *  `onlyIfGone` when the departure was not confirmed, so the lists decide whether it happened. */
+  readonly onDone: (line: string, left?: PendingTransfer, onlyIfGone?: boolean) => void;
 };
 
 const today = (): string => zagrebLocalMinute(new Date().toISOString()).slice(0, 10);
@@ -76,6 +77,14 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
     return kind === "unchanged" ? { line: t.expiry.unchanged } : { refused: kind };
   });
 
+  const check = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    if (!leaving) return onDone(t.checked);
+    const after = await readTransferPreview(asked.personId);
+    onDone(t.checked, (after.kind === "ok" ? after.value : held) ?? undefined, true);
+  };
+
   const set = () => {
     const at = expiryInstant(day);
     if (at === null) setProblem("day");
@@ -104,11 +113,11 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
       open
       title={leaving ? t.leave.title : t.expiry.title}
       dismissible={!working}
-      onClose={unknown ? () => onDone("") : onClose}
+      onClose={unknown ? () => void check() : onClose}
       initialFocus={safe}
-      error={refused ? t.outcome[refused] : undefined}
+      error={refused ? (leaving && refused === "forbidden" ? t.leave.forbidden : t.outcome[refused]) : undefined}
       actions={unknown ? (
-        <Button onClick={() => onDone("")}>{t.check}</Button>
+        <Button onClick={() => void check()}>{t.check}</Button>
       ) : (
         <>
           <Button busy={working} disabled={reading} onClick={leaving ? leave : set}>{leaving ? t.leave.confirm : t.expiry.set}</Button>

@@ -193,8 +193,12 @@ export function UsersPanel() {
   const lastConfirmed = useRef<TeacherRoles["confirmed"]>([]);
   // IDN-7: the end of a role on a set day, and a person leaving.
   const [asked, setAsked] = useState<PersonAction | null>(null);
-  const [personLine, setPersonLine] = useState("");
-  const [departed, setDeparted] = useState<{ personId: string; name: string; left: PendingTransfer } | null>(null);
+  const [personDone, setPersonDone] = useState<{ line: string } | null>(null);
+  // Every unfinished transfer stays: the person is no longer in the list, so this is the only way back to it.
+  const [departed, setDeparted] = useState<readonly { personId: string; name: string; left: PendingTransfer; onlyIfGone: boolean }[]>([]);
+  const personResult = useRef<HTMLDivElement>(null);
+  // The row whose button opened the dialog may be gone, so focus goes to the result.
+  useEffect(() => { personResult.current?.focus(); }, [personDone]);
 
   const send = useCallback(async () => {
     if (step.kind !== "asking" || inFlight.current) return;
@@ -235,7 +239,8 @@ export function UsersPanel() {
   ) : null;
   // NF-A-MENTOR-PRIJENOS-WEB: what the revoked person still holds, with the choice of who takes it over.
   if (state.kind === "ok") lastConfirmed.current = state.value.confirmed;
-  const personFeedback = personLine === "" ? null : <p role="status">{personLine}</p>;
+  const personFeedback = personDone === null ? null
+    : <div ref={personResult} tabIndex={-1} className={styles.roleResult}><p role="status">{personDone.line}</p></div>;
   const revoked = step.kind === "done" && step.outcome === "revoked" ? step : null;
   const openTransfer = revoked?.pendingTransfer === undefined ? null : parsePendingTransfer(revoked.pendingTransfer);
   const transferPanel = revoked !== null && openTransfer !== null && transferLine !== null ? (
@@ -244,12 +249,14 @@ export function UsersPanel() {
         candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
     </div>
   ) : null;
-  const departedPanel = departed !== null ? (
-    <div className={styles.transfer}>
-      <TransferPanel key={departed.personId} fromId={departed.personId} fromName={departed.name} initial={departed.left}
-        candidates={lastConfirmed.current.filter(p => p.personId !== departed.personId)} />
-    </div>
-  ) : null;
+  const departedPanel = departed
+    .filter(d => !d.onlyIfGone || !lastConfirmed.current.some(p => p.personId === d.personId))
+    .map(d => (
+      <div key={d.personId} className={styles.transfer}>
+        <TransferPanel fromId={d.personId} fromName={d.name} initial={d.left}
+          candidates={lastConfirmed.current.filter(p => p.personId !== d.personId && !departed.some(o => o.personId === p.personId && !o.onlyIfGone))} />
+      </div>
+    ));
   if (state.kind === "loading") return <div>{feedback}{personFeedback}{transferPanel}{departedPanel}<PlainSection title={h.loading} busy /></div>;
   if (state.kind !== "ok") return (
     <div>
@@ -358,10 +365,13 @@ export function UsersPanel() {
       </Dialog>
       {asked ? (
         <PersonActionDialog key={`${asked.action}:${asked.personId}`} asked={asked} onClose={() => setAsked(null)}
-          onDone={(line, left) => {
+          onDone={(line, left, onlyIfGone = false) => {
             setAsked(null);
-            setPersonLine(line);
-            if (left && openCount(left) > 0) setDeparted({ personId: asked.personId, name: asked.name, left });
+            setPersonDone({ line });
+            if (left && openCount(left) > 0) {
+              const { personId, name } = asked;
+              setDeparted(before => [...before.filter(d => d.personId !== personId), { personId, name, left, onlyIfGone }]);
+            }
             retry();
           }} />
       ) : null}

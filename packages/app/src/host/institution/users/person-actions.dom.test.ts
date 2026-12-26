@@ -16,6 +16,7 @@ HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogEle
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
 
 const EVA = "33333333-3333-4333-8333-333333333333";
+const IVO = "44444444-4444-4444-8444-444444444444";
 const LISTS = { pending: [], confirmed: [{ personId: EVA, name: { givenName: "Eva", familyName: "Zamišljena" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false }] };
 
 let root: Root | undefined;
@@ -25,8 +26,9 @@ const NOTHING = { mentorships: [], committees: [], courses: [] };
 const HELD = {
   mentorships: [{ mentorshipId: "66666666-6666-4666-8666-666666666666", workType: "master_thesis", startedAt: "2026-10-05T08:00:00.000Z" }],
   committees: [],
-  courses: [{ courseId: "77777777-7777-4777-8777-777777777777", name: "Izmišljeni kolegij", academicYear: "2026/2027", holder: true }],
+  courses: [{ courseId: "77777777-7777-4777-8777-777777777777", name: "Ogledni kolegij", academicYear: "2026/2027", holder: true }],
 };
+let lists = LISTS;
 let preview: () => Response = () => Response.json(NOTHING);
 let answer: () => Response = () => Response.json({ changed: true });
 
@@ -37,7 +39,7 @@ async function show() {
       writes.push({ path: new URL(String(input), "https://ductura.example.invalid").pathname, body: JSON.parse(String(init.body)) });
       return answer();
     }
-    return String(input).includes("transfer") ? preview() : Response.json(LISTS);
+    return String(input).includes("transfer") ? preview() : Response.json(lists);
   }));
   host = document.createElement("div");
   document.body.append(host);
@@ -61,6 +63,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   answer = () => Response.json({ changed: true });
   preview = () => Response.json(NOTHING);
+  lists = LISTS;
 });
 
 describe("expiryInstant", () => {
@@ -140,7 +143,55 @@ describe("obveze osobe", () => {
     await type(reason, "Kraj ugovora");
     await click(button(t.leave.confirm, "dialog"));
     expect(host.textContent).toContain(mentorTransferMessages.transfer.title);
-    expect(host.textContent).toContain("Izmišljeni kolegij");
+    expect(host.textContent).toContain("Ogledni kolegij");
+  });
+});
+
+describe("prijenos nakon odlaska", () => {
+  const gone = { offboardingId: "55555555-5555-4555-8555-555555555555", revokedRoles: 1, closedSessions: 0 };
+  const panels = () => [...host.querySelectorAll("h2")].filter((h) => h.textContent === mentorTransferMessages.transfer.title).length;
+  const depart = async (name: string) => {
+    await click(host.querySelector<HTMLButtonElement>(`button[aria-label="${t.moreFor.replace("{name}", name)}"]`)!);
+    const own = host.querySelector(`[role="group"][aria-label="${t.moreFor.replace("{name}", name)}"]`)!;
+    await click([...own.querySelectorAll("button")].find((b) => b.textContent === t.leaveAction)!);
+    await type(reason, "Kraj ugovora");
+    await click(button(t.leave.confirm, "dialog"));
+  };
+
+  it("keeps the first person's transfer when a second one leaves, and focuses the result", async () => {
+    preview = () => Response.json(HELD);
+    lists = { ...LISTS, confirmed: [...LISTS.confirmed, { ...LISTS.confirmed[0]!, personId: IVO, name: { givenName: "Ivo", familyName: "Primjer" } }] };
+    await show();
+    answer = () => Response.json(gone);
+    await depart("Eva Zamišljena");
+    await depart("Ivo Primjer");
+    expect(panels()).toBe(2);
+    expect(document.activeElement?.textContent).toContain("Odlazak je proveden");
+  });
+  it("offers the transfer once the check shows the person is gone", async () => {
+    preview = () => Response.json(HELD);
+    await show();
+    answer = () => new Response(null, { status: 503 });
+    await depart("Eva Zamišljena");
+    expect(panels()).toBe(0);
+    lists = { ...LISTS, confirmed: [] };
+    await click(button(t.check, "dialog"));
+    expect(panels()).toBe(1);
+    expect(document.activeElement?.textContent).toContain(t.checked);
+  });
+  it("offers none while the person is still confirmed", async () => {
+    preview = () => Response.json(HELD);
+    await show();
+    answer = () => new Response(null, { status: 503 });
+    await depart("Eva Zamišljena");
+    await click(button(t.check, "dialog"));
+    expect(panels()).toBe(0);
+  });
+  it("says why one's own departure is refused", async () => {
+    await show();
+    answer = () => new Response(null, { status: 403 });
+    await depart("Eva Zamišljena");
+    expect(host.textContent).toContain(t.leave.forbidden);
   });
 });
 

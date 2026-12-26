@@ -11,6 +11,7 @@ export const personActionMessages = {
   moreFor: "Više za {name}",
   close: "Zatvori",
   check: "Provjeri stanje",
+  checked: "Stanje je ponovno pročitano.",
   duties: {
     loading: "Provjeravam obveze osobe…",
     counts: "Otvorena mentorstva: {mentorships}, povjerenstva: {committees}, kolegiji: {courses}.",
@@ -39,6 +40,7 @@ export const personActionMessages = {
       "Broj ugašenih uloga i sesija vidjet ćete nakon potvrde.",
     ],
     reasonRequired: "Upišite razlog.",
+    forbidden: "Ova radnja nije dopuštena. Vlastiti odlazak ne možete evidentirati sami; to radi drugi administrator.",
     confirm: "Potvrdi odlazak",
     done: "Odlazak je proveden. Opozvanih uloga: {roles}. Zatvorenih sesija: {sessions}.",
     nothing: "Nije bilo ničega za završiti. Opozvanih uloga: {roles}. Zatvorenih sesija: {sessions}.",
