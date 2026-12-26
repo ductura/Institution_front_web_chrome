@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { forgetPersonOnDevice } from "@/client/device-forget";
 import { TOUR_STEPS } from "./tour-steps";
 import { trackTourProgress } from "./tour-progress";
 import { opensByItself, TOUR_DELAY_MS, tourKey, tourSeen, useEditorTour } from "./useEditorTour";
@@ -45,6 +46,7 @@ describe("useEditorTour by itself", () => {
     vi.useFakeTimers();
     seen = [];
     localStorage.clear();
+    sessionStorage.clear();
     const sheet = document.createElement("div");
     sheet.className = "ProseMirror";
     sheet.setAttribute("contenteditable", "true");
@@ -224,6 +226,64 @@ describe("useEditorTour by itself", () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
       expect(guide.open).toBe(false);
     } finally { blocked.mockRestore(); }
+  });
+
+  it.each(["forget", "retry"])("keeps tried tools in this tab across work switches when the device is full (%s)", async (next) => {
+    const owner = "5".repeat(64);
+    const key = tourKey(owner) + ":used:Izvori";
+    const write = Storage.prototype.setItem;
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k, v) {
+      if (this === localStorage) throw new Error("quota");
+      write.call(this, k, v);
+    });
+    try {
+      await mount(owner);
+      document.body.insertAdjacentHTML("beforeend", '<button data-dock="sources">Izvori</button>');
+      const tool = document.querySelector("button")!;
+      tool.click();
+      expect(localStorage.length).toBe(0);
+      expect(sessionStorage.getItem(key)).toBe("1");
+      act(() => root!.unmount());
+      await mount(owner);
+      await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+      expect(guide.steps).toEqual(TOUR_STEPS.filter(step => step.title !== "Izvori"));
+      act(() => guide.close("dismiss"));
+      act(() => guide.start());
+      expect(guide.steps).toEqual(TOUR_STEPS);
+      act(() => root!.unmount());
+      await mount("6".repeat(64));
+      await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+      expect(guide.steps).toEqual(TOUR_STEPS);
+      act(() => root!.unmount());
+      blocked.mockRestore();
+      if (next === "forget") forgetPersonOnDevice(localStorage, sessionStorage);
+      await mount(owner);
+      if (next === "retry") {
+        tool.click();
+        expect(localStorage.getItem(key)).toBe("1");
+      } else {
+        await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+        expect(guide.steps).toEqual(TOUR_STEPS);
+      }
+      expect(sessionStorage.getItem(key)).toBeNull();
+    } finally { blocked.mockRestore(); }
+  });
+
+  it("shortens only this visit when both stores are blocked", async () => {
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    try {
+      await mount();
+      document.body.insertAdjacentHTML("beforeend", '<div data-student-tools><button data-tool="cite">Navod</button></div>');
+      document.querySelector("button")!.click();
+      await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+      expect(guide.steps).toEqual(TOUR_STEPS.filter((step) => step.title !== "Navod"));
+      act(() => root!.unmount());
+      await mount();
+      await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+      expect(guide.steps).toEqual(TOUR_STEPS);
+    } finally {
+      blocked.mockRestore();
+    }
   });
 
   it("shortens the automatic guide even with storage blocked", async () => {

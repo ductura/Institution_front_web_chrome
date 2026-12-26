@@ -10,9 +10,9 @@ export function trackTourProgress(key: string) {
   const used = new Set<string>();
   function known(title: string) {
     if (used.has(title)) return true;
-    try {
-      return localStorage.getItem(progressKey(title)) === "1";
-    } catch { return false; }
+    const flag = progressKey(title);
+    try { if (localStorage.getItem(flag) === "1") return true; } catch { /* try this tab */ }
+    try { return sessionStorage.getItem(flag) === "1"; } catch { return false; }
   }
 
   let wrote = false;
@@ -31,9 +31,17 @@ export function trackTourProgress(key: string) {
     if (sheet) wrote = true;
     if (used.has(step.title)) return;
     used.add(step.title);
+    const flag = progressKey(step.title);
     try {
-      localStorage.setItem(progressKey(step.title), "1");
-    } catch { /* The in-memory set still shortens this visit. */ }
+      localStorage.setItem(flag, "1");
+    } catch {
+      // Carry only the tool flag to another work in this tab, under the same
+      // owner key. Forgetting the device clears both stores.
+      try { sessionStorage.setItem(flag, "1"); } catch { /* this visit only */ }
+      return;
+    }
+    // A later successful write supersedes a tab fallback, including on reset.
+    try { sessionStorage.removeItem(flag); } catch { /* the tab may block storage */ }
   }
 
   const events = ["click", "input", "change"];
