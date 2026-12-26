@@ -273006,7 +273006,11 @@
             "measuredPercent": 25,
             "thresholdPercent": 20
           }
-        ]
+        ],
+        "rules": {
+          "basis": "submission",
+          "changedSince": true
+        }
       }
     }
   },

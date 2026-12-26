@@ -48,6 +48,12 @@ export const n10Messages = {
   stateUnchanged: "Zapis je neizmijenjen od primitka na poslužitelj.",
   rulesTitle: "Pravila fakulteta",
   rulesNotice: "Ovo je izjava o skladu s pravilima fakulteta, ne ocjena studenta.",
+  /** R-155: a submitted work keeps the rules of its submission; the line says which rules the comparison follows. */
+  rulesCurrent: "Rad nije predan, pa vrijede današnja pravila.",
+  rulesAtSubmission: "Vrijede pravila iz trenutka predaje.",
+  rulesNoneAtSubmission: "U trenutku predaje fakultet nije imao pravila za podrijetlo teksta.",
+  rulesChangedSince: "Fakultet je pravila poslije promijenio, ali to ne mijenja usporedbu za ovaj rad.",
+  rulesUnknown: "Pravila u trenutku predaje nisu poznata, pa usporedbe nema.",
   rulesInLine: "u skladu",
   rulesForReview: "za pregled",
   rulesExceeded: "prekoračeno",
