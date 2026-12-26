@@ -2,8 +2,9 @@ import type { Page } from "@playwright/test";
 
 /**
  * UREDIVAC-CRNO: the grey surfaces on the screen. Every visible part of 14 px or more whose own fill is a neutral dark or
- * middle grey, a thin veil of light over the black included, and is not one of the shared colours of the editor (the ground, the hover and the chosen part). The sheet of
- * the work has its own colour, a tint of the gold is gold, light paper (a quote, a preview) is not grey, and a slider is drawn by the browser.
+ * middle grey, a thin veil of light over the black included, and is not one of the shared colours of the editor (the ground, the hover, the chosen part and the black of a quote). The sheet of
+ * the work has its own colour, a tint of the gold is gold, and a slider is drawn by the browser.
+ * Light paper in a panel or a window (a quote, a preview) counts too; only a picture or a file keeps its own white.
  */
 export const greySurfaces = (page: Page) => page.evaluate(() => {
   const read = (colour: string) => {
@@ -15,7 +16,7 @@ export const greySurfaces = (page: Page) => page.evaluate(() => {
   const shell = document.querySelector<HTMLElement>("dialog[open], .ProseMirror")?.parentElement ?? document.body;
   const probe = document.createElement("i");
   shell.append(probe);
-  const shared = ["--menu-ground", "--hover", "--selected"].map((name) => {
+  const shared = ["--menu-ground", "--hover", "--selected", "--work-paper-dark"].map((name) => {
     probe.style.background = `var(${name})`;
     return getComputedStyle(probe).backgroundColor;
   });
@@ -37,7 +38,8 @@ export const greySurfaces = (page: Page) => page.evaluate(() => {
     if (Math.max(...colour.rgb) - Math.min(...colour.rgb) >= 12) return [];
     const fill = seen(el);
     const [low, high] = [Math.min(...fill), Math.max(...fill)];
-    if (high - low >= 12 || low < 28 || low > 235) return [];
+    const paper = low > 235 && el.closest('dialog, aside, [role="dialog"], [role="menu"]') !== null && !el.matches("canvas, img, iframe, object, embed");
+    if (high - low >= 12 || low < 28 || (low > 235 && !paper)) return [];
     const box = el.getBoundingClientRect();
     if (box.width < 14 || box.height < 14 || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
     return [`${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""} ${style.backgroundColor}`];

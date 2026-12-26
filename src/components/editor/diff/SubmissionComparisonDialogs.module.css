@@ -33,8 +33,9 @@
   margin: 0;
   padding: 15px;
   border-radius: 10px;
-  background: #fdfcf8;
-  color: #282824;
+  background: var(--quote-paper, #fdfcf8);
+  color: var(--quote-ink, #282824);
+  box-shadow: inset 0 0 0 1px var(--quote-edge, transparent);
   font: 1.08rem/1.5 var(--serif, Newsreader, Georgia, serif);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -177,8 +178,9 @@
 }
 
 .sideCell {
-  background: #fdfcf8;
-  color: #282824;
+  background: var(--quote-paper, #fdfcf8);
+  color: var(--quote-ink, #282824);
+  box-shadow: inset 0 0 0 1px var(--quote-edge, transparent);
   padding: 0 clamp(14px, 3vw, 48px);
   font: 1.08rem/1.6 var(--serif, Newsreader, Georgia, serif);
   overflow-wrap: anywhere;
