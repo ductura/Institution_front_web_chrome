@@ -16,12 +16,16 @@ type Input = {
 function appendPosition(before: CanonicalDocumentV4Plus): number | null {
   const zero = before.schemaVersion === 4 ? REVISION_ZERO_V4_JCS : REVISION_ZERO_V5_JCS;
   if (canonicalizeJcs(before) === zero) return 0;
+  // The open slice rejoins only the last paragraph. Earlier blocks and
+  // inline marks affect neither the join nor the size of the imported slice.
+  const last = before.nodes.at(-1);
+  if (last?.type !== "paragraph" || last.align !== undefined || last.indent !== undefined) return null;
   let size = 0;
   for (const node of before.nodes) {
-    if (node.type !== "paragraph" || !node.children.length || node.variantGroup !== undefined ||
-        node.align !== undefined || node.indent !== undefined) return null;
+    if (node.type !== "paragraph" && node.type !== "heading") return null;
+    if (!node.children.length || (node.type === "paragraph" && node.variantGroup !== undefined)) return null;
     for (const run of node.children) {
-      if (run.type !== "text" || run.marks.length) return null;
+      if (run.type !== "text") return null;
       size += run.text.length; // ProseMirror positions count UTF-16 units.
     }
     size += 2;

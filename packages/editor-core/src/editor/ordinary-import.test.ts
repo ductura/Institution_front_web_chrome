@@ -58,6 +58,38 @@ describe.each([4, 5] as const)("ordinary M8 preview and v%i event", version => {
     expect(matchesOrdinaryImport({ before: base, content: { ...preview, nodes: [...preview.nodes].reverse() }, steps: appended })).toBe(false);
   });
 
+  it("keeps a styled heading, an earlier paragraph and all marks at the UTF-16 append boundary", async () => {
+    const heading = { type: "heading", level: 1, id: first, children: [{ type: "text", text: "Uvod", marks: ["bold"] }] };
+    const earlier = { ...paragraph(second, "I."), ...(version === 5 && { align: "center", indent: 1 }) };
+    const last = { ...base.nodes[0]!, children: [
+      { type: "text", text: "📚", marks: ["italic"] }, { type: "text", text: "!", marks: ["underline"] },
+    ] };
+    const styled = { ...before, nodes: [heading, earlier, last] };
+    // Two closed blocks (6 + 4), then the paragraph opening and three UTF-16 units.
+    const add = { ...append, from: 14, to: 14 };
+    const ids = [{ ...one, pos: 15 }, { ...two, pos: 22 }];
+    const changes = [add, ...ids];
+    expect(await replay(styled, changes)).toEqual({ ...styled, nodes: [...styled.nodes, paragraph(assigned, "Žaba."), paragraph(another, "Kraj.")] });
+    expect(matchesOrdinaryImport({ before: styled, content: preview, steps: changes })).toBe(true);
+    for (const invalid of [
+      [{ ...add, from: 13, to: 13 }, ...ids], [add, { ...one, pos: 15, value: first }, ids[1]],
+    ]) expect(matchesOrdinaryImport({ before: styled, content: preview, steps: invalid })).toBe(false);
+
+    // Keep the same positions: a refusal must come from the base, not an offset mismatch.
+    for (const nodes of [
+      [heading, earlier, { ...last, type: "heading", level: 1 }],
+      [{ ...paragraph(first, "Uvod"), type: "quote" }, earlier, last],
+      [paragraph(first, "Uvod I"), { ...earlier, children: [] }, last],
+      [heading, paragraph(second, "I.📚!"), { ...last, children: [] }],
+      [heading, earlier, { ...last, indent: 1 }],
+      [heading, earlier, { ...last, align: "right" }],
+      [heading, earlier, { ...last, variantGroup: another }],
+      [heading, { ...earlier, variantGroup: another }, last],
+      [heading, { ...earlier, children: [{ type: "text", text: "I", marks: [] }, { type: "footnote", text: "Bilješka" }] }, last],
+      [heading, earlier, { ...last, children: [last.children[0], { type: "footnote", text: "Bilješka" }] }],
+    ]) expect(matchesOrdinaryImport({ before: { ...styled, nodes }, content: preview, steps: changes })).toBe(false);
+  });
+
   it("rejects missing, reordered, extra and altered steps and reused IDs", () => {
     for (const invalid of [
       [insert, assign], [insert, assign, remove], [...steps, assign], [insert, { ...remove, removedSha256: "0".repeat(64) }, assign],
@@ -85,7 +117,7 @@ describe.each([4, 5] as const)("ordinary M8 preview and v%i event", version => {
     ]) expect(matchesOrdinaryImport({ before, content: invalid, steps })).toBe(false);
   });
 
-  it("rejects a different empty paragraph or a formatted append base", () => {
+  it("rejects a different empty paragraph or an aligned final paragraph", () => {
     expect(matchesOrdinaryImport({ before: { ...before, nodes: [{ ...before.nodes[0], id: another }] }, content, steps })).toBe(false);
     const formatted = { ...base, nodes: [{ ...base.nodes[0], align: "center" }] };
     expect(matchesOrdinaryImport({ before: formatted, steps: appended, content: preview })).toBe(false);
