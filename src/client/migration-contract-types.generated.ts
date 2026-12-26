@@ -138,7 +138,8 @@
 // student.questionnaire-results.get and .list.get from Institution_server abdb287d (API 1.474.0).
 // R-189: apiVersion and componentsSha256 of student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2086 (API 1.480.0), before it is in main.
 // work.origin-thresholds.get and work.origin-thresholds-second.get: optional rules in the answer (Institution_server API 1.483.0, R-155).
-// work.similarity.get, work.similarity.post from Institution_server API 1.487.0 (PODUDARNOST).
+// OC-55, OC-54: closing and criterion of a question in work.interview-appointment.put, work.interview-held.post, work.interview-invite.post, work.interview-questions.post, work.interview.get from Institution_server#2100 (API 1.489.0), before it is merged. Both are optional and nothing shows them yet.
+// work.similarity.get, work.similarity.post, work.similarity-exclusions.post, work.similarity-exclusion-restore.post from Institution_server API 1.491.0 (PODUDARNOST).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -1502,7 +1503,7 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: { "consultationSlotId": string } | { "place": string; "at": string };
-    success: { status: 200; body: { "invitedAt": string | null; "questions": ({ "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean })[]; "explanations": ({ "id": string; "questionId": string | null; "text": string; "createdAt": string })[]; "appointment": { "consultationSlotId": string; "startsAt": string } | { "place": string; "at": string } | null; "heldOn": string | null }; headers: {  } };
+    success: { status: 200; body: { "invitedAt": string | null; "questions": ({ "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean; "closing"?: { "closedAt": string; "systemError": boolean; "reason": string }; "criterion"?: { "rubricVersion": number; "criterionId": string; "title": string } })[]; "explanations": ({ "id": string; "questionId": string | null; "text": string; "createdAt": string })[]; "appointment": { "consultationSlotId": string; "startsAt": string } | { "place": string; "at": string } | null; "heldOn": string | null }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable" | "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unsupported_media_type" | "invalid_input" | "conflict";
   };
   "work.interview-explanations.post": {
@@ -1516,14 +1517,14 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: { "date": string };
-    success: { status: 200; body: { "invitedAt": string | null; "questions": ({ "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean })[]; "explanations": ({ "id": string; "questionId": string | null; "text": string; "createdAt": string })[]; "appointment": { "consultationSlotId": string; "startsAt": string } | { "place": string; "at": string } | null; "heldOn": string | null }; headers: {  } };
+    success: { status: 200; body: { "invitedAt": string | null; "questions": ({ "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean; "closing"?: { "closedAt": string; "systemError": boolean; "reason": string }; "criterion"?: { "rubricVersion": number; "criterionId": string; "title": string } })[]; "explanations": ({ "id": string; "questionId": string | null; "text": string; "createdAt": string })[]; "appointment": { "consultationSlotId": string; "startsAt": string } | { "place": string; "at": string } | null; "heldOn": string | null }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable" | "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unsupported_media_type" | "invalid_input" | "conflict";
   };
   "work.interview-invite.post": {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "invitedAt": string | null; "questions": ({ "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean })[]; "explanations": ({ "id": string; "questionId": string | null; "text": string; "createdAt": string })[]; "appointment": { "consultationSlotId": string; "startsAt": string } | { "place": string; "at": string } | null; "heldOn": string | null }; headers: {  } };
+    success: { status: 200; body: { "invitedAt": string | null; "questions": ({ "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean; "closing"?: { "closedAt": string; "systemError": boolean; "reason": string }; "criterion"?: { "rubricVersion": number; "criterionId": string; "title": string } })[]; "explanations": ({ "id": string; "questionId": string | null; "text": string; "createdAt": string })[]; "appointment": { "consultationSlotId": string; "startsAt": string } | { "place": string; "at": string } | null; "heldOn": string | null }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable" | "origin_missing" | "origin_mismatch" | "cross_site" | "conflict";
   };
   "work.interview-pdf.get": {
@@ -1544,14 +1545,14 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: { "paragraphRef"?: string | null; "questionText": string };
-    success: { status: 201; body: { "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean }; headers: {  } };
+    success: { status: 201; body: { "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean; "closing"?: { "closedAt": string; "systemError": boolean; "reason": string }; "criterion"?: { "rubricVersion": number; "criterionId": string; "title": string } }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable" | "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unsupported_media_type" | "invalid_input";
   };
   "work.interview.get": {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "invitedAt": string | null; "questions": ({ "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean })[]; "explanations": ({ "id": string; "questionId": string | null; "text": string; "createdAt": string })[]; "appointment": { "consultationSlotId": string; "startsAt": string } | { "place": string; "at": string } | null; "heldOn": string | null }; headers: {  } };
+    success: { status: 200; body: { "invitedAt": string | null; "questions": ({ "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean; "closing"?: { "closedAt": string; "systemError": boolean; "reason": string }; "criterion"?: { "rubricVersion": number; "criterionId": string; "title": string } })[]; "explanations": ({ "id": string; "questionId": string | null; "text": string; "createdAt": string })[]; "appointment": { "consultationSlotId": string; "startsAt": string } | { "place": string; "at": string } | null; "heldOn": string | null }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
   };
   "work.milestone-states.get": {

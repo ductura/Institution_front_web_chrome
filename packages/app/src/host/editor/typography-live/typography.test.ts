@@ -45,3 +45,17 @@ describe("typographyNotes", () => {
     expect(typographyNotes([p("Dva  razmaka , i crtica – tu..")])).toEqual([]);
   });
 });
+
+describe("a number keeps its unit and a page reference its number (EF-267)", () => {
+  const kinds = (text: string) => blockEdits(text).map((e) => [e.kind, text.slice(0, e.from).split(" ").at(-1)]);
+
+  it("offers a no-break space before a unit and after str. or s.", () => {
+    expect(kinds("Put je 5 km i traje 20 min (Horvat 2020, str. 15; s. 3).")).toEqual([
+      ["unit-space", "5"], ["unit-space", "20"], ["page-space", "str."], ["page-space", "s."],
+    ]);
+  });
+
+  it("leaves words that only look like a unit, and a space that already holds", () => {
+    expect(kinds("Došlo je 5 s juga, 3 mjeseca i 2 a ne 3, 5\u00a0km, str.\u00a07.")).toEqual([]);
+  });
+});

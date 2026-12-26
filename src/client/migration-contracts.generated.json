@@ -32714,6 +32714,54 @@
                       },
                       "mine": {
                         "type": "boolean"
+                      },
+                      "closing": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "closedAt",
+                          "systemError",
+                          "reason"
+                        ],
+                        "properties": {
+                          "closedAt": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "systemError": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "criterion": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "rubricVersion",
+                          "criterionId",
+                          "title"
+                        ],
+                        "properties": {
+                          "rubricVersion": {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          "criterionId": {
+                            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          }
+                        }
                       }
                     }
                   }
@@ -33082,6 +33130,54 @@
                       },
                       "mine": {
                         "type": "boolean"
+                      },
+                      "closing": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "closedAt",
+                          "systemError",
+                          "reason"
+                        ],
+                        "properties": {
+                          "closedAt": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "systemError": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "criterion": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "rubricVersion",
+                          "criterionId",
+                          "title"
+                        ],
+                        "properties": {
+                          "rubricVersion": {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          "criterionId": {
+                            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          }
+                        }
                       }
                     }
                   }
@@ -33310,6 +33406,54 @@
                       },
                       "mine": {
                         "type": "boolean"
+                      },
+                      "closing": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "closedAt",
+                          "systemError",
+                          "reason"
+                        ],
+                        "properties": {
+                          "closedAt": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "systemError": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "criterion": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "rubricVersion",
+                          "criterionId",
+                          "title"
+                        ],
+                        "properties": {
+                          "rubricVersion": {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          "criterionId": {
+                            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          }
+                        }
                       }
                     }
                   }
@@ -33634,6 +33778,54 @@
                 },
                 "mine": {
                   "type": "boolean"
+                },
+                "closing": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "closedAt",
+                    "systemError",
+                    "reason"
+                  ],
+                  "properties": {
+                    "closedAt": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    "systemError": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "minLength": 1,
+                      "maxLength": 2000,
+                      "type": "string"
+                    }
+                  }
+                },
+                "criterion": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "rubricVersion",
+                    "criterionId",
+                    "title"
+                  ],
+                  "properties": {
+                    "rubricVersion": {
+                      "minimum": 0,
+                      "maximum": 2147483647,
+                      "type": "integer"
+                    },
+                    "criterionId": {
+                      "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -33761,6 +33953,54 @@
                       },
                       "mine": {
                         "type": "boolean"
+                      },
+                      "closing": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "closedAt",
+                          "systemError",
+                          "reason"
+                        ],
+                        "properties": {
+                          "closedAt": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "systemError": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "criterion": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "rubricVersion",
+                          "criterionId",
+                          "title"
+                        ],
+                        "properties": {
+                          "rubricVersion": {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          "criterionId": {
+                            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          }
+                        }
                       }
                     }
                   }

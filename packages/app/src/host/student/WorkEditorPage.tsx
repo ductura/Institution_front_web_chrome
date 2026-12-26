@@ -45,6 +45,7 @@ import { EditorSessionControls } from "../editor/save-status/EditorSessionContro
 import { AssistantMatchNoticeHost } from "../editor/assistant-match-notice/AssistantMatchNoticeHost";
 import { PasteOffers } from "../editor/paste-offers/PasteOffers";
 import { PasteSourceHost } from "../editor/paste-source/PasteSourceHost";
+import { PasteImagesHost } from "../editor/paste-images/PasteImagesHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
 import { ImportHost } from "../editor/import/ImportHost";
@@ -337,6 +338,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <PasteWhatHost documentId={ctx.documentId} workId={assignmentId} />
                 {/* ED-POB-11: after a passage from a PDF, "Spoji retke" joins its printed lines into paragraphs. */}
                 <PasteLinesHost />
+                {/* ED-POB-92: after a passage from Word, the pictures it left out, each in the place of its mark. */}
+                <PasteImagesHost assignmentId={assignmentId} schemaVersion={ctx.confirmedWorkSchemaVersion} />
               </PasteOffers></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}

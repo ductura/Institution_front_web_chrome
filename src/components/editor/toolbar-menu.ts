@@ -79,7 +79,7 @@ export function splitTools<T extends { key: string }>(
 /** The prototype's special characters, in its order (U+00A0 is the last). */
 export const SPECIAL_CHARS = [
   "„", "”", "‚", "’", "»", "«", "–", "…", "°", "×", "±", "≤", "≥", "≠", "≈",
-  "§", "€", "‰", "†", "µ", "α", "β", "χ", "²", "³", "½", "→", " ",
+  "§", "€", "‰", "†", "µ", "α", "β", "χ", "²", "³", "½", "→", " ", "\u00ad", "\u2011",
 ] as const;
 
 export const RECENT_MAX = 7;
@@ -90,8 +90,8 @@ export function pushRecent(recent: readonly string[], ch: string): string[] {
   return [ch, ...recent.filter((c) => c !== ch)].slice(0, RECENT_MAX);
 }
 
-/** A non-breaking space is drawn as ⎵, as in the prototype. */
-export const glyphOf = (ch: string): string => (ch === " " ? "⎵" : ch);
+/** A non-breaking space is drawn as ⎵, as in the prototype; a soft hyphen has no shape of its own. */
+export const glyphOf = (ch: string): string => (ch === "\u00a0" ? "⎵" : ch === "\u00ad" ? "¬" : ch);
 
 /** Recent characters from this browser; empty when storage is not there. */
 export function readRecent(): string[] {

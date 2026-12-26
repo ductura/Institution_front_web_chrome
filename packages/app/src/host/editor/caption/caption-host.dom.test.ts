@@ -77,27 +77,60 @@ describe("CaptionHost", () => {
     expect(attrs("table")).toMatchObject({ title: "Stari naslov", source: "izrada autora" });
   });
 
-  it("changes a picture's caption and a listing's title in place, and Enter saves", async () => {
+  it("writes a picture's title and a listing's title on the sheet, and Enter keeps them", async () => {
     await render();
     await click("figure[data-image] figcaption");
-    expect(document.activeElement).toBe(inputs()[0]);
-    await type(inputs()[0]!, "Vrt u proljeće");
-    await act(async () => { inputs()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+    expect(windowOf()).toBeNull();
+    expect(line()!.textContent).toBe("Vrt");
+    line()!.textContent = "Vrt u proljeće";
+    await key("Enter");
+    expect(line()).toBeNull();
     expect(attrs("image")).toMatchObject({ title: "Vrt u proljeće", widthPercent: 60 });
+    expect(editor.view.dom.querySelector("figure[data-image] figcaption")!.textContent).toBe("Vrt u proljeće");
     await click("[data-code-title]");
-    expect(inputs()).toHaveLength(1);
-    await type(inputs()[0]!, "Zbroj brojeva");
-    await press("Spremi");
+    expect(line()!.textContent).toBe("Zbroj");
+    expect(line()!.parentElement!.textContent).toBe("Ispis 1. Zbroj");
+    line()!.textContent = "Zbroj brojeva";
+    await key("Enter");
     expect(attrs("codeBlock")).toMatchObject({ caption: "Zbroj brojeva", language: "c" });
+    expect(editor.view.dom.querySelector("[data-code-title]")!.innerHTML).toBe("<b>Ispis 1.</b> Zbroj brojeva");
+    expect(editor.state.selection.$from.parent.type.name).toBe("codeBlock");
+  });
+
+  it("keeps a picture's line while its words go into the work after a pause, and Esc puts the sheet back as it was", async () => {
+    await render();
+    for (const [place, attr, old] of [["figure[data-image] figcaption", "title", "Vrt"], ["[data-code-title]", "caption", "Zbroj"]] as const) {
+      const name = attr === "title" ? "image" : "codeBlock";
+      const before = editor.view.dom.querySelector(place)!.innerHTML;
+      await click(place);
+      const field = line();
+      await write("Novo");
+      await wait(450);
+      expect(attrs(name)[attr]).toBe("Novo");
+      expect(line()).toBe(field);
+      await write("");
+      await wait(450);
+      expect(line()).toBe(field);
+      await key("Escape");
+      expect(attrs(name)[attr]).toBe(old);
+      expect(editor.view.dom.querySelector(place)!.innerHTML).toBe(before);
+    }
+  });
+
+  /** The picture's window, as the button of its bar opens it. */
+  const askImage = () => act(async () => {
+    let pos = 0;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "image") pos = offset; });
+    askForCaption(editor.view.dom, { pos });
   });
 
   it("offers the picture's description only in a document that can hold it", async () => {
     await render();
-    await click("figure[data-image] figcaption");
+    await askImage();
     expect(inputs()).toHaveLength(2);
     act(() => root!.unmount()); root = null; editor.destroy(); document.body.replaceChildren();
     await render(5);
-    await click("figure[data-image] figcaption");
+    await askImage();
     expect(inputs()).toHaveLength(3);
     await type(inputs()[2]!, "Tri gredice uz zid");
     await press("Spremi");
@@ -121,7 +154,7 @@ describe("CaptionHost", () => {
     expect(editor.state.selection.from).toBe(at);
     expect(goForward(editor)).toBe(true);
     expect(editor.state.selection.from).toBe(11);
-    await click("[data-code-title]");
+    await act(async () => { editor.view.dom.querySelector("[data-code-block] button:nth-of-type(2)")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(mentions()).toBeNull();
   });
 
@@ -371,7 +404,8 @@ describe("CaptionHost", () => {
     // Given up, it holds nothing back any more.
     await press("Odustani");
     await click("figure[data-image] figcaption");
-    expect(windowOf()!.getAttribute("aria-label")).not.toBe("Natpis tablice");
+    expect(windowOf()).toBeNull();
+    expect(line()!.textContent).toBe("Vrt");
   });
 
   it("shows in the line what Undo from the bar has done to it, so Enter keeps what the student sees", async () => {

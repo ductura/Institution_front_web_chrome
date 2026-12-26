@@ -8,6 +8,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import { ICONS, LookPage } from "../look/Look";
 import look from "../look/look.module.css";
 import styles from "./QuestionnairePage.module.css";
@@ -301,6 +302,8 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
   onFinished: (outcome: Finish) => Promise<void>; onUnknown: () => Promise<boolean>;
 }) {
   const [fields, setFields] = useState<Fields>(() => Object.fromEntries(form.questions.map((q) => [q.id, emptyField(q)])));
+  // The answers stay while they are looked over; another questionnaire may be open when the page comes back.
+  useUnsentSource((text) => (Object.values(fields).includes(text) ? { fill: false, about: title } : null));
   const [error, setError] = useState<{ questionId: string | null; text: string } | null>(null);
   const [busy, setBusyState] = useState(false);
   // The page also locks its list while a sheet is on the way, so the finished request cannot close another form.
