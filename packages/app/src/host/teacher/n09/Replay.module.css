@@ -873,7 +873,7 @@
 .popIn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
 .popIn > div:not(:empty) { order: 1; }
 .popIn > :global(.btn) { order: 2; }
-.popIn .resumePosition::after { content: "→" / ""; display: inline-block; margin-inline-start: 7px; color: var(--accent); }
+.popIn .resumePosition svg { inline-size: 16px; block-size: 16px; margin-inline-start: 7px; color: var(--accent); vertical-align: -3px; }
 @media (min-width: 1100px) { .popIn { margin-top: -30px; } }
 @media (max-width: 720px) { .popIn { flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 10px; } .popIn > :global(.btn) { order: -1; width: 100%; justify-content: center; min-height: 46px; } }
 .popCard {
@@ -1121,6 +1121,7 @@ div.caps :is(a, button):hover { color: var(--ink); }
 
 .overviewPage { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: auto; width: 100%; }
 .crumb { display: inline-flex; align-items: center; min-height: 32px; margin-bottom: 6px; color: var(--ink-2); font: 400 14px/1.45 var(--ff-ui); text-decoration: none; }
+.crumb svg { inline-size: 16px; block-size: 16px; margin: 0 8px 0 0; vertical-align: -3px; color: var(--accent); transform: scaleX(-1); }
 .crumb:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
 .overviewPage > :global(.meta) { margin-top: 22px; font-size: 14px; color: var(--ink-2); }
@@ -1129,7 +1130,7 @@ div.caps :is(a, button):hover { color: var(--ink); }
 :global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) { margin-top: 18px; }
 /* The student's way to the list of openings is one more row, as the folds above it. */
 :global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) a { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink); font: 550 15.5px/1.5 var(--ff-ui); text-decoration: none; }
-:global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) a::after { content: "→" / ""; color: var(--accent); }
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) a svg { inline-size: 16px; block-size: 16px; color: var(--accent); }
 @media (max-width: 720px) {
   :global([data-page="true"]):has(.video[data-overview]) { padding-top: 14px; }
   :global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header h1, .overviewPage > header h1 { font-size: 29px; }

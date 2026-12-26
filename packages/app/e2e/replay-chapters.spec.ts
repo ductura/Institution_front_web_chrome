@@ -158,7 +158,7 @@ test("the menu and one way back stay beside the selected session", async ({ page
   const made = await open(page, "teacher");
   await made.locator("button[aria-pressed]").nth(3).click();
   await expect(page.locator("[data-shell] > aside").first()).toBeVisible();
-  const back = page.getByRole("link").filter({ hasText: /^← / });
+  const back = page.locator("a:has(+ h1)");
   await expect(back).toHaveCount(1);
   await expect(back).toBeVisible();
   await expect(page.getByRole("button", { name: /izbornik/ })).toHaveCount(0);

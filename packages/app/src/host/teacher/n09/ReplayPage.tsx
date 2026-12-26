@@ -1,6 +1,6 @@
 "use client";
 
-import { PageFrame, PageState, reducedMotion, SegmentedControl } from "@ductura/ui";
+import { PageFrame, PageState, reducedMotion, SegmentedControl, LinkArrow } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -1359,7 +1359,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           setScoped(null);
           setOnly(null);
           seek(saved);
-        }}>{m.resumePosition(saved)}</button>}
+        }}>{m.resumePosition(saved)}<LinkArrow /></button>}
       </div>
       {player.total > 0 && <QuickReview compact={spans.length > 0} start={(seconds, from) => {
         showPop(from);
@@ -1763,7 +1763,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   if (outcome.kind === "ok" && ((outcome.sessions.length && outcome.player.total > 0) || (outcome.player.total === 0 && !outcome.player.entries.some(e => e.entry === "gap")))) {
     return <div className={styles.overviewPage}>
       <header>
-        <a className={styles.crumb} href={entry.backHref}><span aria-hidden="true">← </span>{entry.label ?? crumb ?? m.backToWork}</a>
+        <a className={styles.crumb} href={entry.backHref}><LinkArrow />{entry.label ?? crumb ?? m.backToWork}</a>
         <h1 id="rp-title">{m.title}</h1>
         {crumb && <p className="visually-hidden">{crumb}</p>}
       </header>

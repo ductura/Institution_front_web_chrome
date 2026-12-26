@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LinkArrow } from "@ductura/ui";
 import { madeMessages as m } from "./messages.hr";
 import styles from "./RecordTools.module.css";
 
@@ -10,7 +11,7 @@ export function RecordTools({ compare, search }: {
   const [field, setField] = useState<HTMLInputElement | null>(null);
   return (
     <>
-      {compare && <button type="button" className="btn secondary" onClick={(event) => compare(event.currentTarget)}>{m.compareTwo}</button>}
+      {compare && <button type="button" className="btn secondary" onClick={(event) => compare(event.currentTarget)}>{m.compareTwo}<LinkArrow /></button>}
       <button type="button" className={styles.find} aria-expanded={open} onClick={() => setOpen(!open)}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />

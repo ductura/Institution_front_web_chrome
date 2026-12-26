@@ -7,6 +7,8 @@ section.card:global(.panel) { overflow: visible; display: grid; grid-template-co
 .head button, .bar .launch { min-height: 36px; gap: 7px; padding: 6px 10px; font-size: 13px; }
 .navigation button:global(.btn):global(.secondary) { border: 0; background: none; box-shadow: none; padding-inline: 4px; color: var(--ink); font-size: 14.5px; }
 .navigation button svg { color: var(--accent); }
+.navigation button svg[data-link-arrow] { inline-size: 16px; block-size: 16px; margin: 0; }
+.navigation button:not(:last-child) svg[data-link-arrow] { transform: scaleX(-1); }
 .head button svg, .launch svg { flex: none; }
 
 /* The shared tabs, without the ground and the margins they have in the editor's side panel. */

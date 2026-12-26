@@ -8,5 +8,5 @@
 .strip strong span { font-weight: 400; }
 .strip span { font: 400 13.5px/1.4 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .strip em { font: 550 14.5px/1.4 var(--ff-ui); font-style: normal; white-space: nowrap; }
-.strip b { margin-inline-start: 4px; font-weight: 400; color: var(--accent); }
+.strip em svg { display: inline-block; inline-size: 16px; block-size: 16px; margin-inline-start: 6px; color: var(--accent); vertical-align: -3px; }
 .strip svg { display: none; }

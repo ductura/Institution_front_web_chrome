@@ -131,7 +131,7 @@ export function Made({ sourceCounts, sourceHistory, changes, spans, kinds, histo
         {toolbar}
       </div>
       <div className={styles.chart}>
-        <SessionColumns columns={plot} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
+        <SessionColumns columns={plot} by="words" unit={periods.unit} chosen={bySession ? chosen : null} current={bySession ? null : column} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
           {...(under ? { under: (
             <>
             {rows.length > 0 && <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
