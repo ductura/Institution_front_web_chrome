@@ -27,6 +27,7 @@ export { SpotlightTour, type TourClose, type TourStep } from "./editor/tour/Spot
 export { AllToolsDialog as AllTools } from "./editor/commands/AllTools";
 export { CaseDialog } from "./editor/commands/CaseDialog";
 export { SideBySide } from "./editor/diff/SideBySide";
+export { EditHoldNotice } from "./editor/EditHoldNotice";
 export { FindReplaceDialog } from "./editor/find-replace/FindReplaceDialog";
 export { PrikazMenu } from "./editor/layout-prefs/PrikazMenu";
 export { OglModal } from "./editor/ogl-modal/OglModal";
