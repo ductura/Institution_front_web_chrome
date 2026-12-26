@@ -57,7 +57,11 @@ for (const format of ['docx', 'pdf'] as const) {
   });
 }
 
-async function checkImport(browser: Browser, format: 'docx' | 'pdf') {
+test('R-48: potvrđeni DOCX nakon podebljanog teksta čuva raniji sadržaj i ima svoju oznaku', async ({ browser }) => {
+  await checkImport(browser, 'docx', true);
+});
+
+async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = false) {
   test.setTimeout(240_000);
   const id = randomUUID().slice(0, 8);
   const before = 'Ogledni početak ' + id + '.';
@@ -80,10 +84,15 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf') {
     await signInUnenrolledStudent(student);
     const workPath = await enrolFirstCourseAndStartWork(student, code, assignmentId);
     await editorOf(student).click();
+    if (styled) await student.keyboard.press(process.platform === 'darwin' ? 'Meta+b' : 'Control+b');
     const [initial] = await Promise.all([waitForSave(student, before), student.keyboard.insertText(before)]);
     expect(initial.status()).toBe(200);
     await saved(student);
     const first = initial.request().postDataJSON();
+    if (styled) {
+      const base = JSON.parse(Buffer.from(first.document, 'base64').toString('utf8'));
+      expect(base.nodes[0].children[0]).toMatchObject({ type: 'text', text: before, marks: ['bold'] });
+    }
     const documentId = first.documentId as string;
     const revision = (await initial.json()).revision as number;
     expect(first.segments).toHaveLength(1);
@@ -139,6 +148,7 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf') {
       v.name === 'Prije uvoza' && v.revision === revision)).toHaveLength(1);
 
     await student.reload();
+    if (styled) await expect(editorOf(student).locator('strong').first()).toHaveText(before, { timeout });
     for (const part of [before, ...imported, after.trim()]) await expect(editorOf(student)).toContainText(part, { timeout });
     const own = await read(student, documentId);
     expect(await read(teacher, documentId)).toEqual(own);
