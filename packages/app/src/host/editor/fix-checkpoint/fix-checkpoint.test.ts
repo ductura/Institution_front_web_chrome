@@ -1,0 +1,74 @@
+import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
+import { describe, expect, it, vi } from "vitest";
+import type { IsolatedEdit, IsolatedEditContext } from "../../../../../../src/components/editor/isolated-edit";
+import type { CheckpointResult } from "../../../../../../src/client/time-machine";
+
+import { commitFixWithPoint } from "./fix-checkpoint";
+import { fixCheckpointHr as t } from "./messages.hr";
+
+function setup() {
+  const doc = {};
+  const editor = { isEditable: true, isDestroyed: false, state: { doc }, view: { composing: false } };
+  const transaction = { before: doc, docChanged: true } as Transaction;
+  const apply = vi.fn(() => true);
+  const current = vi.fn(() => true);
+  const before = { revision: 3 };
+  const context = { before, editor, apply, current: () => true };
+  const run = vi.fn(async (operation: (context: IsolatedEditContext) => Promise<boolean>) => {
+    editor.isEditable = false;
+    const value = await operation(context as unknown as IsolatedEditContext);
+    return { kind: value ? "confirmed" : "unchanged", before, value };
+  });
+  const save = vi.fn(async (): Promise<CheckpointResult> => ({ kind: "saved", revision: 3 }));
+  const commit = commitFixWithPoint(editor as unknown as Editor, "rad", { run } as unknown as IsolatedEdit, save);
+  return { editor, transaction, current, save, run, apply, before, context, commit };
+}
+
+describe("R-139 saving a correction boundary", () => {
+  it.each(["saved", "alreadySaved"] as const)("applies only after the same revision is kept (%s)", async kind => {
+    const { commit, transaction, current, save, apply } = setup();
+    save.mockResolvedValue({ kind, revision: 3 });
+    expect(await commit(transaction, current)).toEqual({ applied: true });
+    expect(save).toHaveBeenCalledWith("rad", "Prije ispravka");
+    expect(save).toHaveBeenCalledBefore(apply);
+    expect(apply).toHaveBeenCalledExactlyOnceWith(transaction);
+  });
+
+  it.each<CheckpointResult>([
+    { kind: "noSavedRevision" }, { kind: "unavailable" }, { kind: "signedOut" },
+    { kind: "saved", revision: 4 }, { kind: "alreadySaved", revision: 2 },
+  ])("rejects a missing or different checkpoint %o", async result => {
+    const { commit, transaction, current, save, apply } = setup();
+    save.mockResolvedValue(result);
+    expect(await commit(transaction, current)).toEqual({ applied: false, message: t.stopped });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it.each(["closed", "changed", "locked", "destroyed", "composing"])("checks again after saving: %s", async reason => {
+    const { commit, transaction, current, save, editor, context, apply } = setup();
+    save.mockImplementation(async () => {
+      if (reason === "closed") current.mockReturnValue(false);
+      if (reason === "changed") editor.state.doc = {};
+      if (reason === "locked") context.current = () => false;
+      if (reason === "destroyed") editor.isDestroyed = true;
+      if (reason === "composing") editor.view.composing = true;
+      return { kind: "saved", revision: 3 };
+    });
+    expect((await commit(transaction, current)).applied).toBe(false);
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("does not name an empty initial revision", async () => {
+    const { commit, transaction, current, before, save } = setup();
+    before.revision = 0;
+    expect((await commit(transaction, current)).applied).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("does not claim that a dispatched change was saved after a conflict", async () => {
+    const { commit, transaction, current, run } = setup();
+    run.mockResolvedValue({ kind: "conflict", applied: true } as never);
+    expect(await commit(transaction, current)).toEqual({ applied: true, message: t.check });
+  });
+});
