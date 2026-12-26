@@ -80,3 +80,55 @@ it("discards a stale preview after work changes or pasted text edits", async () 
   expect(host.querySelector("input[type=checkbox]")).toBeNull();
   expect(editor.state.doc.attrs.sources).toEqual([]);
 });
+
+const pair = book.replace("Primjer, A.", "Primjer, A. i Uzorak, B.");
+const trio = article.replace("Primjer, A.", "Primjer, A., Uzorak, B. i Ogled, C.");
+
+it.each([" i ", ", ", ", & ", " & ", "; "])("reads author pairs separated by %j and only matches both surnames in order", (separator) => {
+  const work = "(Primjer, 2022) (Primjer i Uzorak, 2022) (Uzorak i Primjer, 2022) (Primjer & Uzorak, 2022)";
+  const rows = previewList(pair.replace(" i ", separator), [], work, uuid)!;
+  expect(rows[0]).toMatchObject({ matches: 2, ambiguous: false, source: { authors: [
+    { kind: "person", family: "Primjer", given: "A." }, { kind: "person", family: "Uzorak", given: "B." },
+  ] } });
+});
+
+it("accepts full names in the editor's bibliography format, including a surname prefix", () => {
+  const full = "Primjer, Ana, de Uzorak, Mia i Ogled-Primjer, Ivo (2022) Naslov. Grad: Nakladnik.";
+  expect(previewList(full, [], text, uuid)?.[0]).toMatchObject({ matches: 0, source: { authors: [
+    { family: "Primjer", given: "Ana" }, { family: "de Uzorak", given: "Mia" }, { family: "Ogled-Primjer", given: "Ivo" },
+  ] } });
+});
+
+it("uses the document's author limit without truncating the byline", () => {
+  const names = Array.from({ length: 51 }, () => "Primjer, A.").join("; ");
+  expect(previewList(book.replace("Primjer, A.", names), [], text, uuid)?.[0]).toMatchObject({ problem: "invalid" });
+});
+
+it("only groups abbreviated matches for sources with three or more authors", () => {
+  const work = "(Primjer i sur., 2022) (Primjer i Uzorak, 2022) (Primjer, 2022)";
+  const second = trio.replace("Ogled, C.", "Treći, Č. Đ.").replace("Ogledni članak", "Drugi članak");
+  const rows = previewList([book, trio, second].join("\n"), [], work, uuid)!;
+  expect(rows[0]).toMatchObject({ matches: 1, ambiguous: false });
+  expect(rows[1]).toMatchObject({ matches: 1, ambiguous: true });
+  expect(rows[2]).toMatchObject({ matches: 1, ambiguous: true });
+  const existing = rows.flatMap((row) => "source" in row ? [row.source] : []);
+  expect(previewList(second, existing.slice(0, 2), work, uuid)?.[0]).toMatchObject({ ambiguous: true });
+});
+
+it.each(["Primjer, A. i sur.", "Primjer, A. et al.", "Primjer, A., Uzorak", "Primjer, A. i B. Uzorak", "Primjer, A., & Uzorak, B. i"])
+  ("refuses incomplete rather than partial contributor lists (%s)", (byline) => {
+    expect(previewList(book.replace("Primjer, A.", byline), [], text, uuid)?.[0]).toMatchObject({ problem: "unrecognized" });
+  });
+
+it("preserves all coauthors in order after the student confirms a pasted article", async () => {
+  const { host, editor, click, paste } = await mount();
+  const content = editor.getJSON().content;
+  await paste(trio);
+  await click(t.checkList);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(editor.state.doc.attrs.sources).toMatchObject([{ type: "article", authors: [
+    { family: "Primjer", given: "A." }, { family: "Uzorak", given: "B." }, { family: "Ogled", given: "C." },
+  ] }]);
+  expect(editor.getJSON().content).toEqual(content);
+});

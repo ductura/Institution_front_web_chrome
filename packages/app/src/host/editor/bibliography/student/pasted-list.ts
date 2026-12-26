@@ -1,5 +1,5 @@
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
-import { toDocumentSource, type RefRecord } from "./import-refs";
+import { toDocumentSource, type Author, type RefRecord } from "./import-refs";
 
 type Source = Record<string, unknown>;
 export type ListRow = { line: string } & (
@@ -11,18 +11,37 @@ const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("h
 const titleKey = (source: Source) => String(source.year) + "|" + normalize(String(source.title));
 const authorKey = (family: string, year: unknown) => normalize(family) + "|" + String(year);
 
-// Only accept a single named author and explicit publication details.
+// Each person must supply a complete family, given pair. Never drop a fragment
+// or turn an abbreviated contributor list into a single person's given name.
+function parseAuthors(byline: string): Author[] | null {
+  const people: Author[] = [];
+  for (const group of byline.split(/; |,? (?:i|&) /u)) {
+    const parts = group.split(", ");
+    if (parts.length % 2 !== 0) return null;
+    for (let i = 0; i < parts.length; i += 2) {
+      const family = parts[i]!;
+      const given = parts[i + 1]!;
+      if (!/^\p{L}[\p{L}\p{M}’' -]*$/u.test(family) || !/^\p{L}[\p{L}\p{M}.’' -]*$/u.test(given)) return null;
+      if (/(?:^| )(?:et al\.?|i sur\.?|and)(?: |$)/iu.test(given) || /(?:^| )i$/u.test(given)) return null;
+      people.push({ kind: "person", family, given });
+    }
+  }
+  return people;
+}
+
 // An unrecognized row stays visible and can be corrected in the original text.
 function parseLine(line: string): RefRecord | null {
   if (line.length > 2000) return null;
   const text = line.replace(/^(?:\[\d+\]|\d+[.)]|[•-])\s*/u, "").replace(/\s+/gu, " ").trim();
-  const match = /^([\p{L}\p{M}’' -]+), ([\p{L}\p{M}.’' -]+) \((\d{4})\)\.? (.+)$/u.exec(text);
+  const match = /^([^()]+) \((\d{4})\)\.? (.+)$/u.exec(text);
   if (!match) return null;
-  const [, family, given, year, rest] = match;
+  const [, byline, year, rest] = match;
+  const authors = parseAuthors(byline!);
+  if (!authors) return null;
   const parts = rest!.replace(/\.$/, "").split(". ");
   if (parts.length !== 2) return null;
   const base = {
-    authors: [{ kind: "person" as const, family: family!.trim(), given: given!.trim() }],
+    authors,
     year: Number(year), title: parts[0]!.trim(),
   };
   const publication = parts[1]!;
@@ -42,14 +61,17 @@ export function previewList(text: string, existing: readonly Source[], work: str
   const seen = new Set(existing.map(titleKey));
   const counts = new Map<string, number>();
   const authors = new Map<string, number>();
-  for (const match of work.matchAll(/\(([\p{L}\p{M}’' \u00a0-]+),[ \t\u00a0]*(\d{4})\)/gu)) {
-    const key = authorKey(match[1]!, match[2]);
+  for (const match of work.matchAll(/\(([\p{L}\p{M}’' \u00a0&-]+\.?),[ \t\u00a0]*(\d{4})\)/gu)) {
+    const key = authorKey(match[1]!.replace(/\s&\s/u, " i "), match[2]);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   function sourceKey(entry: Source) {
-    const person = Array.isArray(entry.authors) && entry.authors[0];
-    const family = person?.family ?? person?.name;
-    return typeof family === "string" ? authorKey(family, entry.year) : "";
+    if (!Array.isArray(entry.authors) || !entry.authors.length) return "";
+    const names = entry.authors.map((person) => person?.family ?? person?.name);
+    if (names.some((name) => typeof name !== "string")) return "";
+    // The local style uses both surnames for a pair, and "i sur." for three or more.
+    const label = names.length > 2 ? names[0] + " i sur." : names.join(" i ");
+    return authorKey(label, entry.year);
   }
   function countAuthor(entry: Source) {
     const key = sourceKey(entry);
