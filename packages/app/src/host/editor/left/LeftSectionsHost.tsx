@@ -38,7 +38,7 @@ import {
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
-import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
@@ -220,7 +220,7 @@ function RequirementsLine() {
 
 function Figures() {
   const editor = useLocalEditor();
-  const { figures } = useWorkSnapshot();
+  const figures = useWorkFigures(editor);
   const go = (pos: number) => {
     if (!editor || editor.isDestroyed) return;
     editor.chain().setTextSelection(Math.min(pos + 1, editor.state.doc.content.size)).scrollIntoView().focus().run();

@@ -31,12 +31,19 @@ export { TEXT_READ_DELAY_MS, useEditorRead };
 
 /** Headings, words per chapter, tables, figures and footnotes, as the editor holds them now. */
 export function useWorkSnapshot(): WorkSnapshot {
-  return useWorkSnapshotOf(useLocalEditor());
+  return useEditorRead(useLocalEditor(), snapshotOf, EMPTY);
 }
 
-/** The shared frame also shows an empty outline before a document has been opened. */
-export function useWorkSnapshotOf(editor: Editor | null): WorkSnapshot {
-  return useEditorRead(editor, snapshotOf, EMPTY);
+// IDE-B11: the list needs positions for jumps. Its badge needs only the count, never the chapter text or selection.
+const figuresOf = (editor: Editor) => snapshotOf(editor).figures;
+const figureCountOf = (editor: Editor) => figuresOf(editor).length;
+
+export function useWorkFigures(editor: Editor | null): readonly Figure[] {
+  return useEditorRead(editor, figuresOf, EMPTY.figures);
+}
+
+export function useFigureCount(editor: Editor | null): number {
+  return useEditorRead(editor, figureCountOf, 0, Object.is);
 }
 
 // About nine parts of the page read the snapshot after each transaction; it is worked out once per editor state.
