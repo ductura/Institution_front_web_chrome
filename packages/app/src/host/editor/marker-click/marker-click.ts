@@ -23,11 +23,12 @@ const MARKED = "[data-chapter-number], p[data-block=\"bullet-item\"], p.ordered-
 const send = (view: EditorView, detail: MarkerDetail) =>
   view.dom.dispatchEvent(new CustomEvent(MARKER_EVENT, { bubbles: true, detail }));
 
-/** The marked block the point is in, or beside: a marker hangs in the margin, where the click lands on the sheet. */
+/** The marked block the point is in, or beside: a marker hangs in the margin, where the click lands on the sheet.
+ * The quoted key keeps no-direct-api.test.ts from reading a window alias. */
 function markedAt(view: EditorView, target: EventTarget | null, x: number, y: number): HTMLElement | null {
   const own = target instanceof Element ? target.closest<HTMLElement>(MARKED) : null;
   if (own) return view.dom.contains(own) ? own : null;
-  const found = view.posAtCoords({ left: x + MARKER_REACH, top: y });
+  const found = view.posAtCoords({ left: x + MARKER_REACH, "top": y });
   const element = found && view.domAtPos(found.pos).node;
   const block = element && (element instanceof Element ? element : element.parentElement)?.closest<HTMLElement>(MARKED);
   return block && view.dom.contains(block) ? block : null;

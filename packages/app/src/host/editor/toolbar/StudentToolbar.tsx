@@ -58,7 +58,7 @@ import { formulaHostHr } from "../formula/messages.hr";
 import { mentorActionHr } from "../../../../../../src/components/editor/experience/work-experience.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useMarkerClick } from "../marker-click/MarkerClickHost";
-import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
+import { RICH_BLOCK_IDS, useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
 import { CaptionHost } from "../caption/CaptionHost";
@@ -538,7 +538,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const toast = useStudentToast();
   const look = useCarryLook(editor, writeOk, toast);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
-  const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open("box"));
+  const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open(RICH_BLOCK_IDS[0]));
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
   const startComment = () => {
