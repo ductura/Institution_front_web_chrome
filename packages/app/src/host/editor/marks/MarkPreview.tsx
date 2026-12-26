@@ -47,7 +47,7 @@ function posOf(editor: Editor, mark: Element): number | null {
   }
 }
 
-type Shown = Preview & { readonly box: { left: number; width: number; bottom: number }; readonly top: number; readonly left: number };
+type Shown = Preview & { readonly box: { left: number; width: number; bottom: number }; readonly place: ReturnType<typeof tipPlace> };
 
 export function MarkPreview({ editor }: { editor: Editor | null }) {
   const [shown, setShown] = useState<Shown | null>(null);
@@ -75,7 +75,7 @@ export function MarkPreview({ editor }: { editor: Editor | null }) {
         const z = cssZoomOf(dom);
         const r = mark.getBoundingClientRect();
         const box = { left: r.left / z, width: r.width / z, bottom: r.bottom / z };
-        setShown({ ...preview, box, top: box.bottom + 8, left: box.left });
+        setShown({ ...preview, box, place: tipPlace(box, { width: 0 }, { width: window.innerWidth / z }) });
       }, delay);
     };
     const over = (event: PointerEvent) => {
@@ -116,11 +116,11 @@ export function MarkPreview({ editor }: { editor: Editor | null }) {
     const el = card.current;
     if (!shown || !el) return;
     const place = tipPlace(shown.box, { width: el.offsetWidth }, { width: window.innerWidth / cssZoomOf(el) });
-    if (place.left !== shown.left || place.top !== shown.top) setShown({ ...shown, ...place });
+    if (place.left !== shown.place.left) setShown({ ...shown, place });
   }, [shown]);
 
   return shown === null ? null : (
-    <div ref={card} role="tooltip" className={tip.tip} style={{ top: shown.top, left: shown.left }}>
+    <div ref={card} role="tooltip" className={tip.tip} style={shown.place}>
       {shown.title ? <span className={tip.tipName}>{shown.title}</span> : null}
       <p className={tip.tipText}>{shown.text}</p>
     </div>
