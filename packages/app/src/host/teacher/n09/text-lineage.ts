@@ -38,6 +38,10 @@ const splits = (text: string, at: number): boolean => at > 0 && at < text.length
 
 /** What differs between two texts, never half of one character. */
 function differenceOf(before: string, after: string) {
+  // Most changes append text. Compare the prefix in one pass without splitting a surrogate pair.
+  if (after.startsWith(before) && !splits(after, before.length)) {
+    return { start: before.length, removed: 0, inserted: after.length - before.length };
+  }
   let start = 0;
   while (start < before.length && start < after.length && before[start] === after[start]) start++;
   if (splits(before, start) || splits(after, start)) start--;
@@ -116,8 +120,9 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
       const { start, removed, inserted } = differenceOf(before, after);
       return { id, entry, after, start, gone: before.slice(start, start + removed), goneWriters: now.writers.slice(start, start + removed), came: after.slice(start, start + inserted) };
     });
-    const sources = edits.filter(edit => edit.gone.length > 0);
-    const used = new Map<Edit, [number, number][]>();
+    // A move needs a second paragraph in this change, and text removed there.
+    const sources = edits.length > 1 ? edits.filter(edit => edit.gone.length > 0) : [];
+    const used = sources.length ? new Map<Edit, [number, number][]>() : null;
     for (const edit of edits) {
       const now = texts.get(edit.id)!;
       const earlier = edit.came !== "" && mayReturn(edit.entry) ? states.get(edit.id)?.get(edit.after) : undefined;
@@ -139,8 +144,11 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
       } else {
         const freshOrigin = { writer: index, block: edit.id };
         const own = new Array<Origin>(edit.came.length).fill(freshOrigin);
-        if (!traceMove(edit, sources, own, used)) continuous = false;
-        const fresh = own.reduce<number>((sum, writer) => sum + Number(writer === freshOrigin), 0);
+        let fresh = own.length;
+        if (used && edit.came) {
+          if (!traceMove(edit, sources, own, used)) continuous = false;
+          fresh = own.reduce<number>((sum, writer) => sum + Number(writer === freshOrigin), 0);
+        }
         if (fresh > 0) brought.set(index, (brought.get(index) ?? new Map<string, number>()).set(edit.id, fresh));
         now.writers.splice(edit.start, edit.gone.length, ...own);
       }
@@ -153,19 +161,25 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
   const writers = new Map<string, number[]>(), standing = new Set<number>();
   for (const [id, now] of texts) {
     if (now.text === "") continue;
-    writers.set(id, now.writers.map((origin) => {
+    // Adjacent units from one insertion share an origin. Count the run once.
+    const ids = new Array<number>(now.writers.length);
+    for (let start = 0, end; start < now.writers.length; start = end) {
+      const origin = now.writers[start]!;
       const writer = writerOf(origin);
+      end = start;
+      do { ids[end++] = writer; } while (end < now.writers.length && now.writers[end] === origin);
       standing.add(writer);
       if (origin !== 0) {
         if (origin.restored !== undefined) standing.add(origin.restored);
         if (writer !== BEFORE_RECORD) {
           const left = missing.get(origin.block) ?? 0;
-          if (!left) continuous = false;
-          else missing.set(origin.block, left - 1);
+          const count = end - start;
+          if (left < count) continuous = false;
+          else missing.set(origin.block, left - count);
         }
       }
-      return writer;
-    }));
+    }
+    writers.set(id, ids);
   }
   const fates = new Map([...byIndex.keys()].map((index): [number, Fate] =>
     [index, standing.has(index) ? "kept" : brought.has(index) || returned.has(index) ? "discarded" : "none"]));
