@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The router's query is the address, as in the app.
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 
+import { claimDevice, forgetPersonOnDevice } from "../../../../../../src/client/device-forget.ts";
+import { introStep } from "../../../../../../src/lib/intro-memory.ts";
 import { Guide } from "./Guide";
 import { homeText as t } from "./messages.hr";
 import { HOME_KEY } from "./stored";
@@ -126,5 +128,53 @@ describe("the first-visit guide (Daniel 5. 12.)", () => {
     expect(window.location.search).toBe("");
     await mount();
     expect(bubble()).not.toBeNull();
+  });
+});
+
+describe("EF-219, EF-237: going on where the guide was skipped, with as much help as asked", () => {
+  const steps = t.desk.introSteps;
+  const again = async () => {
+    window.history.pushState(null, "", "/aplikacija/student/moji-zadaci?vodic=1");
+    await mount();
+  };
+
+  it("goes on from the skipped step, and from the top after it was finished", async () => {
+    await mount();
+    await click(t.desk.introNext);
+    await click(t.desk.introNext);
+    await click(t.desk.introSkip);
+    await again();
+    expect(bubble()?.textContent).toContain(`Korak 3 od ${steps.length}`);
+    for (let n = 3; n < steps.length; n++) await click(t.desk.introNext);
+    await click(t.desk.introDone);
+    await again();
+    expect(bubble()?.textContent).toContain(`Korak 1 od ${steps.length}`);
+  });
+
+  it("offers the choice on the first step only and remembers the short one", async () => {
+    await mount();
+    expect(button(t.desk.introLevelAll)?.getAttribute("aria-pressed")).toBe("true");
+    await click(t.desk.introLevelBasic);
+    expect(bubble()?.textContent).toContain("Korak 1 od 3");
+    await click(t.desk.introNext);
+    expect(button(t.desk.introLevelBasic)).toBeUndefined();
+    expect(bubble()?.textContent).toContain(steps[3]!.title);
+    await click(t.desk.introSkip);
+    await again();
+    expect(bubble()?.textContent).toContain("Korak 2 od 3");
+  });
+
+  it("never hands one person's place to another on the same browser", async () => {
+    const mine = "a".repeat(64);
+    claimDevice(mine);
+    await mount();
+    await click(t.desk.introNext);
+    await click(t.desk.introSkip);
+    forgetPersonOnDevice();
+    claimDevice("b".repeat(64));
+    expect(introStep("student")).toBeNull();
+    forgetPersonOnDevice();
+    claimDevice(mine);
+    expect(introStep("student")).toBe(steps[1]!.title);
   });
 });

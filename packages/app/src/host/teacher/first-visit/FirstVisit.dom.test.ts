@@ -33,6 +33,15 @@ describe("ZAJ-2: the first-visit tour of the teacher and the administrator", () 
     expect(remembered()).toEqual({ [`intro-${role}`]: "done" });
   });
 
+  it("EF-219: goes on from the step it was skipped at", async () => {
+    await mount("teacher");
+    await act(async () => button(t.text.next)!.click());
+    await act(async () => button(t.text.skip)!.click());
+    window.history.pushState(null, "", "/nastavnik/moji-kolegiji?vodic=1");
+    await mount("teacher");
+    expect(bubble()?.textContent).toContain(t.teacher[1]!.title);
+  });
+
   it("does not open for a role that has closed it, and the other role is not affected", async () => {
     localStorage.setItem(HOME_KEY, JSON.stringify({ "intro-teacher": "done" }));
     await mount("teacher");

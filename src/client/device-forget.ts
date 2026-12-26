@@ -72,6 +72,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.edit-place.",
   // STE-RAD-1, STE-KOL-2: own tags of works, star and colour of courses (packages/app/src/host/student/courses/study-marks.ts).
   "ductura.study-marks.v1",
+  // EF-219, EF-237: where the first-visit guides were left and how much of them was asked for (src/lib/intro-memory.ts).
+  "ductura.intro.v1:",
 ];
 
 /**

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { introLevel, introStep, rememberIntroStep } from "../../../lib/intro-memory";
 import type { TourClose } from "./SpotlightTour";
 import { trackTourProgress } from "./tour-progress";
-import { TOUR_STEPS } from "./tour-steps";
+import { BASIC_TITLES, TOUR_STEPS } from "./tour-steps";
 
 /** The tour opens by itself this long after the sheet is ready. */
 export const TOUR_DELAY_MS = 700;
@@ -74,7 +75,9 @@ export function useEditorTour(scope: string | null) {
       timer = setTimeout(() => {
         booted.disconnect();
         if (!fromHelp.current && !tourSeen(key, store) && opensByItself(document.activeElement, document.body)) {
-          const remaining = tracker.remaining();
+          // EF-237: whoever asked for the basics on the home gets the short tour by itself; Pomoć always has every step.
+          const basic = introLevel() === "basic";
+          const remaining = tracker.remaining().filter((step) => !basic || BASIC_TITLES.includes(step.title));
           if (remaining.length) setSteps(remaining);
         }
       }, TOUR_DELAY_MS);
@@ -94,7 +97,9 @@ export function useEditorTour(scope: string | null) {
     fromHelp.current = true;
     setSteps(TOUR_STEPS);
   }, []);
-  const close = useCallback((how: TourClose) => {
+  const close = useCallback((how: TourClose, title = "") => {
+    // EF-219: a skipped or closed tour goes on from its step the next time it is shown.
+    if (title) rememberIntroStep("editor", how === "finish" ? null : title);
     if (how !== "dismiss" && key) {
       tracking.current?.stop();
       tracking.current = null;
@@ -102,5 +107,5 @@ export function useEditorTour(scope: string | null) {
     }
     setSteps(null);
   }, [key]);
-  return { open: steps !== null, steps: steps ?? [], start, close };
+  return { open: steps !== null, steps: steps ?? [], startAt: introStep("editor"), start, close };
 }

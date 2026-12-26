@@ -121,6 +121,15 @@
   text-wrap: pretty;
 }
 
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1h);
+  font-size: var(--fs-ui);
+  color: var(--ink-2);
+}
+
 .foot {
   display: flex;
   align-items: center;
