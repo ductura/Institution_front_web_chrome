@@ -67,12 +67,26 @@
 .status > div > div { display: flex; flex-wrap: wrap; }
 .status > div > p { flex: 1 1 280px; }
 
+/* As in the sample: compact rows, the name no larger than the list's text, and no visible heading over the list. */
+/* The card's title still names the region for a screen reader. */
+.main.main section > h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.list.list [data-submission-row] { min-block-size: 56px; padding-block: var(--space-2); }
+.list.list [data-submission-row] > div:first-child > span:first-child { font-size: var(--fs-ui); font-weight: 550; }
+.list.list [data-submission-row] > div:first-child > span:last-child { font-size: var(--fs-sm); }
+/* Beside the side column there is still room for the name and the time on one line. */
+@container (min-width: 480.01px) {
+  .list.list [data-submission-row] > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+}
 /* Narrow: the facts take the whole width under the name. */
-@container (max-width: 640px) {
+@container (max-width: 480px) {
   .list [data-submission-row] { row-gap: 0; overflow-wrap: anywhere; }
   .list [data-submission-row] > div:first-child { display: contents; }
   .list [data-submission-row] > div:first-child > span:first-child { grid-column: 2; grid-row: 1; align-self: center; }
-  .list [data-submission-row] > div:first-child > span:last-child { grid-column: 2 / -1; grid-row: 2; }
+  .list [data-submission-row] > div:first-child > span:last-child { grid-column: 2; grid-row: 2; }
+  /* The action stands beside both lines, so the name and the time stay together. */
+  .list.list [data-submission-row] > span:last-child:not(:has(label)),
+  .list.list [data-submission-row] > span > :has(> label) { grid-row: 1 / span 2; }
+  .list.list [data-submission-row] > div:first-child > span:first-child { align-self: end; }
 }
 /* The list first; settings and exports stand beside it, and under it on a narrow screen. */
 .page.page > div { max-inline-size: 1120px; }
@@ -85,7 +99,7 @@
 .aside { font-size: var(--fs-sm); }
 .aside :is(section, article) { padding: 0; border: 0; background: none; box-shadow: none; }
 .aside > :not(:first-child) { border-block-start: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding-block-start: var(--space-4); }
-.aside h2 { font-family: var(--ff-ui); font-size: var(--fs-ui); font-weight: 600; }
+.page.page .aside.aside :is(h2, h3) { font-family: var(--ff-ui); font-size: var(--fs-ui); font-weight: 600; }
 /* Its actions are words with the arrow. */
 .aside.aside button:not([aria-pressed], [role="radio"], [role="tab"]) {
   inline-size: auto; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); justify-self: start; text-align: start;
