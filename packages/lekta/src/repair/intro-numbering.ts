@@ -55,7 +55,7 @@ const SECT = /<w:sectPr\b[^>]*?(?:\/>|>[\s\S]*?<\/w:sectPr>)/g;
 const REF = /<w:(header|footer)Reference\b[^>]*?(?:\/>|>\s*<\/w:\1Reference>)/g;
 const TITLE_PG = /<w:titlePg\b(?![^>]*w:val="(?:0|false|off)")[^>]*?(?:\/>|>\s*<\/w:titlePg>)/;
 /** Tekst koji uz broj stranice smije nestati s naslovnice: samo oznaka samog broja. */
-const NUMBER_ONLY = /^(?:str(?:anica|\.)?|page|od|of|[\s\d.,|/\-\u2013\u2014])*$/i;
+const NUMBER_ONLY = /^(?:str(?:anica)?|page|od|of|[\s\d.,|/\-\u2013\u2014])*$/i;
 
 type Kind = 'header' | 'footer';
 interface Ref { kind: Kind; type: string; id: string; xml: string }

@@ -9,6 +9,8 @@
     "src/config/deployment.ts",
     "src/config/network.ts",
     "src/integration/katedra-capture.ts",
+    "src/repair/intro-numbering.ts",
+    "src/repair/link-doi-fixer.test.ts",
     "tests/tool-analytics.test.ts"
   ],
   "izvor": {

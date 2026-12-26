@@ -51,6 +51,8 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
     // (config/network.ts: nepostavljen prijenos je zatvoren) i bez Lektinog rjecnika i WASM-a
     // (spellcheck-default-loader.ts), bez Katedre (katedra-capture.ts, analyze-docx-client.ts) i FileReader umjesto
     // data: URL-a (analyze-docx.ts). Zadnji Codex ispravak (jedno pojavljivanje se broji jednom) Lekta ima od v2.2.28.
+    // intro-numbering.ts: izraz koji se na dugom nizu "str." zamrzne (CodeQL); link-doi-fixer.test.ts: citanje teksta
+    // iz w:t umjesto brisanja oznaka. Obje nestaju kad ih Lekta ispravi uzvodno.
     expect(pin.prilagodbe).toEqual([
       "src/analysis/analyze-docx-client.ts",
       "src/analysis/analyze-docx.ts",
@@ -58,6 +60,8 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
       "src/config/deployment.ts",
       "src/config/network.ts",
       "src/integration/katedra-capture.ts",
+      "src/repair/intro-numbering.ts",
+      "src/repair/link-doi-fixer.test.ts",
       "tests/tool-analytics.test.ts",
     ]);
   });
