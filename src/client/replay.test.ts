@@ -789,6 +789,15 @@ describe("IP-14: the active team record and its senders in one verified reading"
     expect(names).toEqual(["Ana", null, "Ana"]);
   });
 
+  it("refuses a valid chain for another document before reading further or exposing senders", async () => {
+    for (const size of [3, 1]) {
+      const { fetcher } = scripted([ok(teamPage(one, 0, size)), ok(teamPage(one, 1, 2))]);
+      const read = await loadTeamReplay("doc-other-z1", active, fetcher);
+      expect(read).toEqual({ kind: "unavailable" });
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("rejects a changed list or pin after a valid first page without a partial result", async () => {
     const next = teamPage(one, 2, 1);
     for (const later of [teamPage(one, 2, 1, "Iva"), { ...next, head: { ...next.head, segmentHash: sha("other") } }]) {

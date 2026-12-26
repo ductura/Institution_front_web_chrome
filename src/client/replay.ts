@@ -247,6 +247,16 @@ async function readPage(
   }
   const page = parseReplayPage(shared, from, pin);
   if (!page) return { kind: "unavailable" };
+  // The chain verifier checks that all segments name the same document.
+  // Bind the first one to the request before accepting any sender or following the pin.
+  if (team && from === 0 && page.segments.length > 0) {
+    try {
+      const first: unknown = JSON.parse(page.segments[0]!);
+      if (!isObject(first) || first.documentId !== documentId) return { kind: "unavailable" };
+    } catch {
+      return { kind: "unavailable" };
+    }
+  }
   const hashes = await marksOnPage(page, team !== null);
   if (!hashes || (team && !team.add(value, hashes))) return { kind: "unavailable" };
   return { kind: "page", page };
