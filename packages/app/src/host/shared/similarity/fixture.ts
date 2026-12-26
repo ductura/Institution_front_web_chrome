@@ -13,7 +13,7 @@ export const B = "b".repeat(16);
 export const REPORT: SimilarityReport = {
   text: TEXT, percent: 37.5, matchedWords: 6, countedWords: 16, checkedAt: "2026-11-02T09:00:00.000Z",
   sources: [
-    { id: B, title: "Gradska mobilnost", author: "Barišić, Tena", year: 2019, url: "javascript:alert(1)", words: 0, readAt: null },
+    { id: B, title: "Gradska mobilnost", author: "Barišić, Tena", year: 2019, url: "ftp://izvori.example.invalid/mobilnost", words: 0, readAt: null },
     { id: A, title: "Zašto građani čekaju autobus", author: null, year: null, url: "https://vijesti.example.invalid/a", words: 6, readAt: "2026-11-01T09:00:00.000Z" },
   ],
   matches: [
