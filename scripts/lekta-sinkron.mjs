@@ -145,6 +145,7 @@ const OVISE_O_IZVANA = new Map([
   ["tests/benchmark-fixture.test.ts", "čita data/benchmark/lekta-benchmark-v1.json (nije u paketu)"],
   ["tests/citation-quote-locator.test.ts", "stvarni .docx (fixtures/docx-authored), nikad stvarni radovi"],
   ["tests/citation-specs.test.ts", "čita data/sources/source-registry.json (tajni registar, ne ide u preglednik)"],
+  ["tests/pbf-predlozak-2026.test.ts", "čita službeni predložak iz data/sources/pbf (snimke izvora se ne prenose)"],
   ["tests/repair-anchor-collision.test.ts", "stvarni .docx (fixtures/docx)"],
   ["tests/repair-element-anchor.test.ts", "stvarni .docx (fixtures/docx)"],
   ["tests/repair-package-integrity.test.ts", "prolazi sve .docx fixtureove (nisu preneseni)"],

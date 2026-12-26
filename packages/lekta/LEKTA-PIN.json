@@ -1,7 +1,7 @@
 {
   "repo": "Lekta",
   "sha": "4931ad6a50b1fc46be7efa530d9906ee66122580",
-  "files": 524,
+  "files": 523,
   "prilagodbe": [
     "src/analysis/analyze-docx-client.ts",
     "src/analysis/analyze-docx.ts",
@@ -474,7 +474,6 @@
     "tests/parse-roundtrip.test.ts": "3bfe7ba0e596ba2b23984414a196037795e2a0a175347e7ab186f20414adfe46",
     "tests/parser-default-style.test.ts": "d1d494d2e9f6b7eeebdbeb97a5a9323998411f84bc436d2ed415fd6fcb5cefd1",
     "tests/parser-security.test.ts": "9ab9c3cb8d8b4f2252b3c4536ae58986a831e0f335937a61221116893ff767fd",
-    "tests/pbf-predlozak-2026.test.ts": "c0a7fa448966649f94363e2ef676015ac6c6caf7f32a3b4909a814fbda85907b",
     "tests/reframe-status-note.test.ts": "1f838a1e7420feef07f61786ee6cdcbfee2eac67965ff1443efa98ea95a9f46a",
     "tests/regex-robustness.test.ts": "339d51efa4c7e790474286a1ae9f0311f386f87b8b5d0b645a79c35fe38ac9d6",
     "tests/register.test.ts": "b777daef0c608b5fa339bab02b0a68184e84bbaf6a09204fe080c2a9b6dbf7b9",
