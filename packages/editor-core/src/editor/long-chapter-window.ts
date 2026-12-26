@@ -439,15 +439,25 @@ export const LongChapterWindow = Extension.create<Options>({
           },
         },
         props: {
+          handleDOMEvents: {
+            // A click (or an arrow) moves the browser's caret at once, but the next key can arrive before the editor hears
+            // of it, and Enter then split the paragraph the caret had left. So the caret is read before each key is handled.
+            // A key of an input method (229) is left alone, as ProseMirror itself leaves it. This runs before
+            // `keepArrowedBlock` lets go of a selected block, so a caret that strayed from it is still not believed.
+            keydown(view, event) {
+              if (!event.isComposing && event.keyCode !== 229) readSelection(view);
+              return false;
+            },
+          },
           handleKeyDown(view, event) {
-            // A native selectionchange may arrive after the next key when the
-            // viewport changes. Move the model caret in this event instead.
+            // A native selectionchange may arrive after the next key, in a short work
+            // too, and what is typed then lands at the old caret. Move the model caret
+            // in this event instead.
             if ((event.key !== "Home" && event.key !== "End") || Boolean(event.ctrlKey) === Boolean(event.metaKey) ||
                 event.altKey || event.defaultPrevented ||
                 event.isComposing || view.composing || !view.editable) return false;
             const { state } = view;
-            if (state.doc.childCount < LONG_CHAPTER_MIN_BLOCKS ||
-                !(state.selection instanceof TextSelection)) return false;
+            if (!(state.selection instanceof TextSelection)) return false;
             const target = event.key === "Home" ? Selection.atStart(state.doc) : Selection.atEnd(state.doc);
             if (!(target instanceof TextSelection)) return false;
             const selection = event.shiftKey ? TextSelection.create(state.doc, state.selection.anchor, target.head) : target;
