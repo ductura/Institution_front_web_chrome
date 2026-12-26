@@ -48,7 +48,7 @@ function History({ documentId, port }: { documentId: string; port: TimeMachinePo
     return () => { session.current++; };
   }, [documentId, port, attempt]);
 
-  const signOut = () => {
+  const clearExpiredHistory = () => {
     session.current++;
     setShown(null);
     setVersions("signedOut");
@@ -62,7 +62,7 @@ function History({ documentId, port }: { documentId: string; port: TimeMachinePo
     try {
       const read = await port.version(documentId, version.revision);
       if (current !== session.current) return;
-      if (read.kind === "signedOut") return signOut();
+      if (read.kind === "signedOut") return clearExpiredHistory();
       if (read.kind === "ready" && read.revision === version.revision) next = versionText(read.document);
     } catch {
       next = "failed";
@@ -80,7 +80,7 @@ function History({ documentId, port }: { documentId: string; port: TimeMachinePo
     try {
       const read = await port.older(documentId, before);
       if (current !== session.current) return;
-      if (read.kind === "signedOut") return signOut();
+      if (read.kind === "signedOut") return clearExpiredHistory();
       if (read.kind === "ready") {
         setVersions({ list: [...page.list, ...read.versions], more: read.more === true });
         setOlder("idle");
