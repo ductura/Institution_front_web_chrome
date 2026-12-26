@@ -13,10 +13,10 @@ import { EMPTY_CODE, formCode, fragmentCode, runCheck, type Verify } from "./mod
 
 /**
  * /provjera (WEB-2111; R-41, V-5, C-6): anyone checks a receipt without signing in.
- * The number and the fingerprint go to public.verification.post with no cookie
- * (verifyReceipt); the QR code of the record opens the page with them in the
+ * The printed code or the older number and fingerprint are checked without
+ * cookies (verifyReceipt). The QR code opens the page with them in the
  * fragment, which fills the form and checks at once. States: idle, invalid,
- * pending, matched (times and key), notMatched, rateLimited, unavailable.
+ * pending, matched or matchedByCode (times and key), notMatched, rateLimited, unavailable.
  */
 export default function VerifyPage({ verify = verifyReceipt }: { verify?: Verify }) {
   const { base } = useHost();
