@@ -154,9 +154,22 @@ export function previewList(text: string, existing: readonly Source[], work: str
   // An unsupported edition can still match the citation. Never infer that
   // the remaining book is the only one with that byline and year.
   const unresolved = new Set<string>();
+  // A line whose byline or year cannot be read ("(ur.)", "2022b") may still be the cited work.
+  const unread: string[] = [];
+  const maybeInUnread = ({ authors: people, year }: Source) => {
+    const first = Array.isArray(people) ? people[0]?.family ?? people[0]?.name : undefined;
+    if (typeof first !== "string") return false;
+    const name = normalize(first).replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    const named = new RegExp(`(?<![\\p{L}\\p{M}])${name}(?![\\p{L}\\p{M}])`, "u");
+    const dated = new RegExp(`(?<!\\d)${String(year)}(?!\\d)`, "u");
+    return unread.some((line) => named.test(line) && dated.test(line));
+  };
   const rows: ListRow[] = lines.map((line) => {
     const header = parseHeader(line);
-    if (!header) return { line, problem: "unrecognized" };
+    if (!header) {
+      unread.push(normalize(line));
+      return { line, problem: "unrecognized" };
+    }
     const record = parsePublication(header);
     if (!record) {
       unresolved.add(sourceKey(header));
@@ -177,7 +190,7 @@ export function previewList(text: string, existing: readonly Source[], work: str
   for (const row of rows) {
     if (!("source" in row)) continue;
     const key = sourceKey(row.source);
-    row.ambiguous = unresolved.has(key) || (authors.get(key)?.size ?? 0) > 1;
+    row.ambiguous = unresolved.has(key) || (authors.get(key)?.size ?? 0) > 1 || maybeInUnread(row.source);
   }
   return rows;
 }

@@ -177,6 +177,20 @@ it("refuses a stale jump after the work changes", async () => {
   expect(host.querySelector("mark")).toBeNull();
 });
 
+it.each([
+  ["Primjer, A. (ur.) (2022). Druga knjiga. Grad: Nakladnik.", true],
+  ["Primjer, A. (2022b). Druga knjiga. Grad: Nakladnik.", true],
+  ["Primjer, A. (2022, 5. svibnja). Drugi članak. Grad: Nakladnik.", true],
+  ["Primjerović, A. (ur.) (2022). Druga knjiga. Grad: Nakladnik.", false],
+  ["Primjer, A. (ur.) (2021). Druga knjiga. Grad: Nakladnik.", false],
+])("counts a line it cannot read against a citation that fits it: %s", (other, ambiguous) => {
+  for (const [lines, at] of [[[book, other], 0], [[other, book], 1]] as const) {
+    const rows = previewList(lines.join("\n"), [], text, uuid)!;
+    expect(rows[at]).toMatchObject({ matches: 1, ambiguous });
+    expect(rows[1 - at]).toMatchObject({ problem: "unrecognized" });
+  }
+});
+
 it("keeps a readable byline in the ambiguity check even if the edition cannot be imported", async () => {
   const edition = "[2] Primjer, Ivo (2022). Druga knjiga. 2. izd. Grad: Nakladnik.";
   const rows = previewList([edition, book].join("\n"), [], text, uuid)!;
