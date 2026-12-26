@@ -27,10 +27,10 @@ describe("actorOf", () => {
 describe("rowsOf", () => {
   it("newest first, a repeated seq once, the grade change in words", () => {
     const rows = rowsOf([e({ seq: 1 }), e({ seq: 3, at: "2026-12-10T12:00:00.000Z", action: "grade_changed" }), e({ seq: 1 })]);
-    expect(rows.map((r) => [r.seq, r.action])).toEqual([[3, "Ocjena promijenjena"], [1, "Otvoren vaš rad"]]);
+    expect(rows.map((r) => [r.seq, r.action])).toEqual([[3, "Ocjena promijenjena"], [1, "Otvoren Vaš rad"]]);
   });
   it("sessions viewed and grade given have their own words", () => {
-    expect(rowsOf([e({ action: "sessions_viewed" })])[0]!.action).toBe("Pregledane vaše sesije pisanja");
+    expect(rowsOf([e({ action: "sessions_viewed" })])[0]!.action).toBe("Pregledane Vaše sesije pisanja");
     expect(rowsOf([e({ action: "grade_given" })])[0]!.action).toBe("Ocjena upisana");
   });
 });

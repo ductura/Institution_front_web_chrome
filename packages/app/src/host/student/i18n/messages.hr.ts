@@ -54,7 +54,7 @@ export const studentHostHr = {
       errors: {
         malformed: "Kod ima od 8 do 32 slova i brojke. Provjerite ga i upišite ponovno.",
         tooManyAttempts: "Previše pokušaja. Pokušajte ponovno kasnije.",
-        forbidden: "Ovaj račun ne može upisati kolegij.",
+        forbidden: "AAI@EduHr za ovaj račun ne navodi studentski status, pa se kolegij ne može upisati. Javite se službi za podršku svoje matične ustanove.",
         invalid: "Upis nije prihvaćen. Ponovno učitajte stranicu.",
         unavailable: "Upis trenutačno nije moguć. Pokušajte ponovno.",
         offline: "Nema veze s poslužiteljem. Provjerite mrežu i pokušajte ponovno.",

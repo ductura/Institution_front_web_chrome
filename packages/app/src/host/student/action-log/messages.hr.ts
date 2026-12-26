@@ -4,7 +4,7 @@
  */
 export const actionLogText = {
   title: "Tko je gledao moj rad",
-  lead: "Vaše prijave i tuđe radnje na vašim radovima i ocjenama. Radnje osoblja vide i nastavnik kolegija te administrator i operater ustanove.",
+  lead: "Vaše prijave i tuđe radnje na Vašim radovima i ocjenama. Radnje osoblja vide i nastavnik kolegija te administrator i operater ustanove.",
   loading: "Učitavam zapis…",
   empty: "U zadnjih 30 dana nema zapisa.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
@@ -14,7 +14,7 @@ export const actionLogText = {
   more: "Prikaži starije",
   moreBusy: "Učitavam starije…",
   moreFailed: "Starije zapise nije moguće učitati. Pokušajte ponovno.",
-  table: "Zapis radnji nad vašim računom i radovima",
+  table: "Zapis radnji nad Vašim računom i radovima",
   you: "Vi",
   system: "Sustav",
   withRole: (name: string, role: string) => `${name} (${role})`,
@@ -35,8 +35,8 @@ export const actionLogText = {
     session_expired: "Sesija istekla",
     session_revoked: "Sesija prekinuta",
     access_denied: "Pristup odbijen",
-    work_read: "Otvoren vaš rad",
-    sessions_viewed: "Pregledane vaše sesije pisanja",
+    work_read: "Otvoren Vaš rad",
+    sessions_viewed: "Pregledane Vaše sesije pisanja",
     log_read: "Pregledan ovaj zapis",
     app_state_changed: "Promjena stanja aplikacije",
     infrastructure_permission_granted: "Dodijeljeno pravo na infrastrukturu",
