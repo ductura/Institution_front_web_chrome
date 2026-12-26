@@ -51,11 +51,23 @@ describe("Moja arhiva", () => {
     await mount(deps({ archive: async () => ({ kind: "ok", works: [work(), work({ workId: "rad-2", academicYear: "2024/2025", deletesOn: null, submissions: [] })] }) }));
     expect([...host.querySelectorAll("h2")].map((x) => x.textContent)).toEqual([t.year("2025./26."), t.year("2024./25."), t.all.title]);
     expect(host.querySelector("[data-archive-course] h3")?.textContent).toBe("Ogledni kolegij");
-    expect([...host.querySelectorAll("[data-archive-deletes]")].map((x) => x.textContent)).toEqual([t.deletesOn("15. 3. 2027."), t.noDeletion]);
+    expect([...host.querySelectorAll("[data-archive-deletes]")].map((x) => x.textContent)).toEqual([t.deletesOn("15. 3. 2027."), t.undecided]);
     expect(host.textContent).toContain(t.afterDeadline);
     expect(host.textContent).toContain(t.notSubmitted);
     // A work never submitted has nothing to export for the portfolio.
     expect([...host.querySelectorAll("button")].filter((b) => b.textContent === t.portfolio)).toHaveLength(1);
+  });
+
+  it("keeps an invalid date distinct from an undecided period even within one course", async () => {
+    await mount(deps({ archive: async () => ({ kind: "ok", works: [
+      work({ deletesOn: null }),
+      work({ workId: "rad-2", deletesOn: "2027-02-29" }),
+      work({ workId: "rad-3", deletesOn: "2028-02-29" }),
+    ] }) }));
+    const dates = [...host.querySelectorAll("li [data-archive-deletes]")].map(x => x.textContent);
+    expect(dates).toEqual([t.undecided, t.dateUnavailable, t.deletesOn("29. 2. 2028.")]);
+    expect(dates[2]).toContain("UTC");
+    expect([...host.querySelectorAll("p")].filter(p => p.textContent === t.retentionScope)).toHaveLength(1);
   });
 
   it("says a day of deletion once for a year that shares it, and for each work when they differ", async () => {
@@ -147,6 +159,7 @@ describe("archive search and export recovery", () => {
     await search("2024 esej");
     expect(visible()).toEqual([]);
     expect(host.textContent).toContain(t.noMatches);
+    expect(host.textContent).not.toContain(t.retentionScope);
     await search("");
     expect(visible()).toEqual(["2025/2026", "2024/2025"]);
     expect(host.querySelector("[data-pdf]")).not.toBeNull();
