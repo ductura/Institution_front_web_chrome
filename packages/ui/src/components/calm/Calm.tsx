@@ -73,6 +73,11 @@ export type RowActionProps = {
   readonly marks?: Record<`data-${string}`, string>;
 } & ({ readonly href: string } | { readonly onClick: () => void });
 
+/** A failure's sentence without its closing "Pokušajte ponovno.": the action beside it already says that. */
+export function besideRetry<T>(text: T): T | string {
+  return typeof text === "string" ? text.replace(/(?<=\S)\s+Pokušajte ponovno\.$/, "") : text;
+}
+
 /** The one action of a row, or of a sentence that failed: text in ink with the gold arrow, no frame and no underline. */
 export function RowAction(props: RowActionProps) {
   const { children, label, disabled = false, busy = false, marks } = props;

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { DataTableColumn } from "@ductura/ui";
+import { PageState, type DataTableColumn } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
-import { LoadAlert } from "../../states/States";
 import { protoDateTime } from "../home/format";
 import { rowsOf, type ActionLogEntry } from "./model";
 import { readActionLog } from "./read";
@@ -62,14 +61,13 @@ export default function ActionLog({ here }: { here: string }) {
   };
 
   const rows = state.kind === "ready" ? rowsOf(state.entries) : [];
-  const again = state.kind === "loading" && attempt > 0;
   return (
     <section aria-labelledby="action-log-title" className={css.log}>
       <h2 id="action-log-title">{t.title}</h2>
       <p className={look.quiet}>{t.lead}</p>
-      {state.kind === "loading" && !again ? <p role="status" className={look.quiet}>{t.loading}</p> : null}
+      {state.kind === "loading" ? <PageState kind="loading" label={t.loading} lines={2} /> : null}
       {state.kind === "signedOut" ? <p role="alert" className={css.notice}>{t.signedOut}</p> : null}
-      {state.kind === "unavailable" || again ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((x) => x + 1), busy: again ? t.loading : undefined }} /> : null}
+      {state.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={() => setAttempt((x) => x + 1)} /> : null}
       {state.kind === "ready" && rows.length === 0 ? <p className={css.notice}>{t.empty}</p> : null}
       {state.kind === "ready" && rows.length > 0 ? (
         <>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // NF-N-KAL-WEB: the teacher's calendar over createApi with a stand-in transport. Invented data only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -166,7 +167,7 @@ describe("TeacherCalendarPage in the browser", () => {
 
   it("an unavailable read is an error with a real second read, never an empty calendar", async () => {
     const { host, urls } = await mount([{ status: 503, body: { error: "unavailable" } }, { status: 200, body: { items: ITEMS } }]);
-    expect(host.textContent).toContain(t.unavailable);
+    expect(host.textContent).toContain(besideRetry(t.unavailable));
     expect(host.textContent).not.toContain(t.empty);
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.retry));
     expect(urls).toHaveLength(2);
@@ -175,7 +176,7 @@ describe("TeacherCalendarPage in the browser", () => {
 
   it("a malformed answer is unavailable", async () => {
     const { host } = await mount([{ status: 200, body: { items: [{ kind: "nonsense" }] } }]);
-    expect(host.textContent).toContain(t.unavailable);
+    expect(host.textContent).toContain(besideRetry(t.unavailable));
   });
 
   it("signed out goes to sign-in and back here; forbidden is not an error", async () => {
@@ -183,6 +184,6 @@ describe("TeacherCalendarPage in the browser", () => {
     expect(left).toEqual([signInHref("/aplikacija/nastavnik/kalendar")]);
     document.body.innerHTML = "";
     const { host } = await mount([{ status: 403, body: { error: "forbidden" } }]);
-    expect(host.textContent).not.toContain(t.unavailable);
+    expect(host.textContent).not.toContain(besideRetry(t.unavailable));
   });
 });

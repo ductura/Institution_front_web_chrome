@@ -53,7 +53,11 @@ const COLUMNS: readonly (DataTableColumn<Row> & { readonly given: (e: PassingEle
   { id: "when", header: t.columns.when, cell: (e) => whenLabel(e) ?? t.columns.none, given: (e) => whenLabel(e) !== null },
 ];
 
-export function CourseRules({ rules, slot }: { rules: PassingRules; slot: number }) {
+export function CourseRules({ rules, slot }: { rules: PassingRules | null; slot: number }) {
+  const heading = <h2 id="kolegij-polaganje" tabIndex={-1}>{t.passing}</h2>;
+  if (rules === null) {
+    return <section className={styles.section} aria-labelledby="kolegij-polaganje"><div className={styles.head}>{heading}</div><p className={look.quiet}>{t.passingEmpty}</p></section>;
+  }
   const columns = COLUMNS.filter((column) => rules.elements.some(column.given));
   const total = pointsTotal(rules.elements);
   const sum = [total === null ? null : `${t.total} ${numberHr(total)}`, rules.passThreshold === null ? null : t.toPass.replace("{v}", thresholdLabel(rules.passThreshold))].filter((x): x is string => x !== null);
@@ -63,7 +67,7 @@ export function CourseRules({ rules, slot }: { rules: PassingRules; slot: number
   const terms = ([[t.signature, rules.signatureCondition], [t.exam, rules.examCondition], [t.validity, rules.partialValidity]] as const).filter(([, text]) => text !== null);
   return (
     <section className={styles.section} aria-labelledby="kolegij-polaganje" data-slot={slot}>
-      <div className={styles.head}><h2 id="kolegij-polaganje" tabIndex={-1}>{t.passing}</h2>{entered === null ? null : <span>{entered}</span>}</div>
+      <div className={styles.head}>{heading}{entered === null ? null : <span>{entered}</span>}</div>
       <Bar rules={rules} />
       {rules.elements.length === 0 ? null : (
         <div className={styles.table}>

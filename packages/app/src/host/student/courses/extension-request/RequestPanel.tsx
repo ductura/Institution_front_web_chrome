@@ -16,7 +16,6 @@ import {
   type FileOutcome, type RequestDraft, type StudentDeadlineRequest, type StudentRequestKind, type WithdrawOutcome,
 } from "../../../../../../../src/client/student-deadline-requests";
 import type { Read } from "../../../../../../../src/client/submission";
-import { LoadAlert } from "../../../states/States";
 import { requestText as t } from "./messages.hr";
 import styles from "../coursePage.module.css";
 import { approvalPassed, approvedLine, draftFrom, pendingLine, problemText, type Problem } from "./model";
@@ -175,7 +174,12 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
           <Action onClick={() => goToSignIn(here())} opens>{t.signIn}</Action>
         </>
       )}
-      {read !== null && (read.kind === "greska" || read.kind === "nepoznato") && <LoadAlert body={read.kind === "greska" ? t.notFound : t.unavailable} retry={{ label: t.retry, onRetry: reload }} />}
+      {read !== null && (read.kind === "greska" || read.kind === "nepoznato") && (
+        <>
+          <p className="note" role="alert">{read.kind === "greska" ? t.notFound : t.unavailable}</p>
+          <Action onClick={reload}>{t.retry}</Action>
+        </>
+      )}
       {waiting !== null && (
         <div className={styles.requestState} data-testid="produljenje-stanje" data-state="pending" data-kind={waiting.kind}>
           <p className="note"><b>{t.pending}</b> {pendingLine(waiting)}</p>

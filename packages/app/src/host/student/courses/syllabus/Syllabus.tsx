@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button, hrCount } from "@ductura/ui";
 
-import { LoadAlert } from "../../../states/States";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { protoToday } from "../../home/format";
 import { hoursText, isBlank, type Syllabus as Doc } from "./model";
@@ -50,11 +49,7 @@ function Body({ s }: { s: Doc }) {
 }
 
 /** The syllabus of one course for the student; every state of the read has its own answer. */
-export function Syllabus({ courseId, port = syllabusPort, onPublished, onEmpty }: {
-  courseId: string; port?: SyllabusPort; onPublished?: (published: boolean) => void;
-  /** The course has no syllabus yet. A page that takes it says so itself, and nothing is drawn here. */
-  onEmpty?: (empty: boolean) => void;
-}) {
+export function Syllabus({ courseId, port = syllabusPort, onPublished }: { courseId: string; port?: SyllabusPort; onPublished?: (published: boolean) => void }) {
   const [read, setRead] = useState<SyllabusRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -66,23 +61,14 @@ export function Syllabus({ courseId, port = syllabusPort, onPublished, onEmpty }
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const doc = read?.kind === "ready" && !isBlank(read.syllabus) ? read.syllabus : null;
   useEffect(() => { onPublished?.(doc !== null); }, [onPublished, doc]);
-  const empty = read?.kind === "none" || (read?.kind === "ready" && doc === null);
-  useEffect(() => { onEmpty?.(empty); }, [onEmpty, empty]);
-  const again = read === null && attempt > 0;
-  if (doc !== null) {
-    return (
-      <section className={sections.section} aria-labelledby="kolegij-silabus" data-testid="silabus">
-        <div className={sections.head}><h2 id="kolegij-silabus" tabIndex={-1}>{t.title}</h2><span>{sourceLine(doc)}</span></div>
-        <Body s={doc} />
-      </section>
-    );
-  }
-  if (empty && onEmpty !== undefined) return null;
-  // Without a syllabus there is no heading: one line says what is going on with it.
   return (
-    <div className={sections.line} data-testid="silabus">
-      {read === null && !again ? <p className={look.quiet} role="status">{t.loading}</p> : null}
-      {empty ? <p className={look.quiet}>{t.empty}</p> : null}
+    <section className={sections.section} aria-labelledby="kolegij-silabus" data-testid="silabus">
+      <div className={sections.head}>
+        <h2 id="kolegij-silabus" tabIndex={-1}>{t.title}</h2>
+        {doc === null ? null : <span>{sourceLine(doc)}</span>}
+      </div>
+      {read === null ? <p className={look.quiet} role="status">{t.loading}</p> : null}
+      {read?.kind === "none" || (read?.kind === "ready" && doc === null) ? <p className={look.quiet}>{t.empty}</p> : null}
       {read?.kind === "signedOut" ? (
         <div>
           <p className={look.quiet} role="alert">{t.signedOut}</p>
@@ -91,7 +77,10 @@ export function Syllabus({ courseId, port = syllabusPort, onPublished, onEmpty }
       ) : null}
       {read?.kind === "forbidden" ? <p className={look.quiet} role="alert">{t.forbidden}</p> : null}
       {read?.kind === "missing" ? <p className={look.quiet} role="alert">{t.missing}</p> : null}
-      {read?.kind === "unavailable" || again ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry, busy: again ? t.loading : undefined }} /> : null}
-    </div>
+      {read?.kind === "unavailable" ? (
+        <div><p className={look.quiet} role="alert">{t.unavailable}</p><Button tone="secondary" onClick={retry}>{t.retry}</Button></div>
+      ) : null}
+      {doc === null ? null : <Body s={doc} />}
+    </section>
   );
 }

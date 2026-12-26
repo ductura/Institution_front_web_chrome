@@ -2,11 +2,10 @@
 
 // NF-N-OBJAVA-WEB: the list of the course's announcements, newest first as the server gives them (the page is a
 // news list in time order, not a roster, so it is not alphabetical). Used on the student's course page and on the
-// teacher's course and group pages. A failed read says "unavailable" with its action, never "no announcements".
+// teacher's course and group pages. A failed read says "unavailable" with a button, never "no announcements".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Card } from "@ductura/ui";
 
-import { LoadAlert } from "../../states/States";
 import { useRegion } from "../../settings/region/use-region";
 import look from "../look/look.module.css";
 import sections from "./CourseSections.module.css";
@@ -64,7 +63,6 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
   const [busy, setBusy] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [again, setAgain] = useState(false);
   const [anchor, setAnchor] = useState("");
   const [limit, setLimit] = useState(NEWEST);
   const visited = useRef(new Set<string>());
@@ -91,7 +89,6 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
     void read(role, courseId).then((answer) => {
       if (!current) return;
       setFirst(answer);
-      setAgain(false);
       setOlder([]);
       setMoreFailed(false);
       setNext(answer.kind === "ready" ? answer.page.nextBefore : null);
@@ -150,7 +147,10 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
         {first?.kind === "signedOut" && <p className="note" role="alert">{t.signedOut}</p>}
         {first?.kind === "denied" && <p className="note" role="alert">{t.denied}</p>}
         {first?.kind === "unavailable" && (
-          <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setAgain(true); setAttempt((n) => n + 1); }, busy: again ? t.loading : undefined }} />
+          <>
+            <p className="note" role="alert">{t.unavailable}</p>
+            <Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>
+          </>
         )}
         {missing && <p data-missing="" tabIndex={-1} role="status">{t.missing}</p>}
         {first?.kind === "ready" && !missing && shown.length === 0 && <p className="note" role="status">{t.empty}</p>}

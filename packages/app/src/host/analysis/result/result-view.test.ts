@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V15-PRIKAZ-REZULTATA: the result view for each kind. Every name and number is invented.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -74,7 +75,7 @@ describe("stanja", () => {
   it("učitavanje nije prazno ni greška", () => {
     const out = html({ kind: "loading" });
     expect(out).not.toContain(resultMessages.emptyTitle);
-    expect(out).not.toContain(resultMessages.unavailable);
+    expect(out).not.toContain(besideRetry(resultMessages.unavailable));
     expect(out).toContain("aria-busy");
   });
   it("503 (nedostupno) nije prazno i nudi ponovni pokušaj", () => {
@@ -103,7 +104,7 @@ describe("stanja", () => {
   it("uspješan izračun bez stupaca je prazan, ali ne greška", () => {
     const out = html({ kind: "ready", data: { ...descriptive, result: { kind: "descriptive", columns: [] } } });
     expect(out).toContain(resultMessages.emptyTitle);
-    expect(out).not.toContain(resultMessages.unavailable);
+    expect(out).not.toContain(besideRetry(resultMessages.unavailable));
   });
 });
 

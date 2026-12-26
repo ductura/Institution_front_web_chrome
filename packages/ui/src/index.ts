@@ -1,7 +1,7 @@
 export { Button, type ButtonProps } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
 export { ListRow, ListRows, type ListRowProps, type ListRowsProps } from "./components/list-row";
-export { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, RowAction, type CalmFilter, type CalmFiltersProps, type CalmGroupProps, type CalmRowProps, type CalmRowsProps, type HighlightProps, type RowActionProps } from "./components/calm";
+export { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, RowAction, besideRetry, type CalmFilter, type CalmFiltersProps, type CalmGroupProps, type CalmRowProps, type CalmRowsProps, type HighlightProps, type RowActionProps } from "./components/calm";
 export { TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, timeLeftOf, type TaskCardProps, type TimeLeft, type TimeLeftLabels } from "./components/task-card";
 export { SectionPanel, type SectionPanelProps } from "./components/section-panel";
 export { PageFrame, type PageFrameProps } from "./components/page-frame";

@@ -4,7 +4,7 @@
 // the state of each stage, the teacher's note after a return, and "Predaj etapu" for a stage not sent yet or returned.
 // The teacher's side (approve, return for revision) is the section "Međurokovi" of the teacher's work view.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, type RailIconName } from "@ductura/ui";
+import { Button, PageState, type RailIconName } from "@ductura/ui";
 // The Lucide set of the rail, as InstitutionLoading takes the mark: the app's icon library changes in a PR of its own.
 import { RailIcon } from "../../../../../ui/src/components/side-shell/rail-icons";
 
@@ -14,7 +14,6 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { dueText } from "../../shared/milestone-due";
 import { protoDateTime, shortDate } from "../home/format";
 import { useHost } from "../../context";
-import { LoadAlert } from "../../states/States";
 import { courseStagesText as t } from "./messages.hr";
 import { StageVersions, WorkVersions } from "../../shared/milestone-versions/StageVersions";
 import { readCourseStages, type StageWork, type StagesView } from "./read";
@@ -89,8 +88,6 @@ function Stage({ item, index, current, busy, onSubmit }: { item: StudentMileston
 
 export type CourseStagesRead = {
   readonly view: StagesView | null;
-  /** The read runs again after "Pokušaj ponovno"; a read after "Predaj etapu" is not one. */
-  readonly again: boolean;
   readonly retry: () => void;
   readonly busyId: string | null;
   readonly notice: Notice | null;
@@ -106,7 +103,6 @@ export function useCourseStages({ here, read = readCourseStages, submit }: { her
   const { base } = useHost();
   const [view, setView] = useState<StagesView | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [asked, setAsked] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   // A ref, not the state: two clicks in the same tick must send one request.
@@ -115,7 +111,7 @@ export function useCourseStages({ here, read = readCourseStages, submit }: { her
   useEffect(() => {
     let active = true;
     setView(null);
-    void read(createApi()).then((next) => { if (active) { setView(next); setAsked(false); } });
+    void read(createApi()).then((next) => { if (active) setView(next); });
     return () => { active = false; };
   }, [attempt, read]);
   useEffect(() => { if (view?.kind === "signedOut") goToSignIn(appHref(base, here)); }, [view, base, here]);
@@ -137,8 +133,8 @@ export function useCourseStages({ here, read = readCourseStages, submit }: { her
     });
   };
 
-  const retry = useCallback(() => { setAsked(true); setAttempt((x) => x + 1); }, []);
-  return { view, again: asked && view === null, retry, busyId, notice, send, versionsSessionEnded };
+  const retry = useCallback(() => setAttempt((x) => x + 1), []);
+  return { view, retry, busyId, notice, send, versionsSessionEnded };
 }
 
 /** The stages of one work, inside its card: one line each, the versions of the stage under it. */
@@ -158,12 +154,12 @@ export function WorkStages({ work, stages }: { work: StageWork; stages: CourseSt
 
 /** What the page says about the stages once, beside them: a read that did not answer and the outcome of "Predaj etapu". */
 export function StagesStatus({ stages }: { stages: CourseStagesRead }) {
-  const { view, again, notice } = stages;
+  const { view, notice } = stages;
   return (
     <>
-      {view === null && !again ? <p role="status" className="visually-hidden">{t.loading}</p> : null}
+      {view === null ? <p role="status" className="visually-hidden">{t.loading}</p> : null}
       {view?.kind === "signedOut" ? <p role="alert" className={css.notice}>{t.signedOut}</p> : null}
-      {view?.kind === "unavailable" || again ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: stages.retry, busy: again ? t.loading : undefined }} /> : null}
+      {view?.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={stages.retry} /> : null}
       {notice !== null ? <p role={notice === "saved" ? "status" : "alert"} className={css.notice}>{t.notices[notice]}</p> : null}
     </>
   );
