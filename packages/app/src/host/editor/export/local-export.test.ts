@@ -323,7 +323,10 @@ it("preserves the shared v5 fixture and actual table appearance in local DOCX an
 
   const print = await exportLocalPrint(await requestOf(doc.nodes, { doc }));
   if (!print.ok) throw new Error(print.reason);
-  expect(print.html).toContain('style="width:60%;margin:0 auto;table-layout:fixed"');
+  expect(print.html).toContain('style="width:60%;margin:0 auto;table-layout:fixed;overflow-wrap:anywhere"');
+  const columnsOnly = await exportLocalPrint(await requestOf(plain.nodes, { doc: plain }));
+  if (!columnsOnly.ok) throw new Error(columnsOnly.reason);
+  expect(columnsOnly.html).toContain('<table style="table-layout:fixed;overflow-wrap:anywhere"');
   expect(print.html).toContain('<col style="width:20%"><col style="width:80%">');
   expect(print.html).toContain('<tr style="height:24pt">');
   expect(print.html).toContain('style="text-align:right"');

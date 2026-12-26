@@ -126,8 +126,8 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
           return `<${tag}${span}${styles ? ` style="${styles}"` : ""}>${esc(cell)}</${tag}>`;
         }).join("")}</tr>`).join("");
         const margin = node.align === "center" ? "0 auto" : node.align === "right" ? "0 0 0 auto" : "0 auto 0 0";
-        const style = node.widthPercent !== undefined ? ` style="width:${percent(node.widthPercent)};margin:${margin};table-layout:fixed"`
-          : node.columnWidths ? ' style="table-layout:fixed"' : "";
+        const style = node.widthPercent !== undefined ? ` style="width:${percent(node.widthPercent)};margin:${margin};table-layout:fixed;overflow-wrap:anywhere"`
+          : node.columnWidths ? ' style="table-layout:fixed;overflow-wrap:anywhere"' : "";
         const widths = node.columnWidths;
         const total = widths?.reduce((sum, width) => sum + width, 0);
         const cols = widths && total ? `<colgroup>${widths.map((width) => `<col style="width:${percent(width / total * 100)}">`).join("")}</colgroup>` : "";
