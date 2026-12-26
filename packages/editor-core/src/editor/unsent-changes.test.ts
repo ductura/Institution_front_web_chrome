@@ -20,7 +20,9 @@ import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { budgetedPause, type MainThreadPause } from "./main-thread-pause";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 import { NO_OBSERVATION, asAiTransfer, changeOrigin, recordWithSource, type ChangeOrigin, type SourceObservation } from "./source";
-import { UnsentChanges, type Shipment } from "./unsent-changes";
+import { RepairRuns } from "./storable-input";
+import type { StoredChange } from "./stored-words";
+import { UnsentChanges, type KeptChanges, type Shipment } from "./unsent-changes";
 
 const ID = (letter: string) => `${letter.repeat(8)}-0000-4000-8000-${letter.repeat(12)}`;
 const paragraph = (letter: string, text: string) => ({ type: "paragraph", attrs: { nodeId: ID(letter) }, content: [{ type: "text", text }] });
@@ -54,12 +56,12 @@ class Server {
   }
 }
 
-function writer(name: string, server: Server, content: object = WORK, pause?: MainThreadPause, compute?: EvidenceCompute, version: 4 | 5 = 5) {
+function writer(name: string, server: Server, content: object = WORK, pause?: MainThreadPause, compute?: EvidenceCompute, version: 4 | 5 = 5, base: Pick<UnsentChanges["base"], "revision" | "head"> = { revision: 0, head: { predecessorSegmentHash: null, sequenceFrom: 1 } }) {
   const editor = new Editor({ element: null, enableCoreExtensions: V4_CORE_EXTENSIONS, content, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4() });
   open.push(editor);
   editor.view.updateState(editor.state.reconfigure({ plugins: simultaneousPlugins(editor.extensionManager.plugins, name) }));
   let made = 0;
-  const unsent = new UnsentChanges(editor, version, 0, { predecessorSegmentHash: null, sequenceFrom: 1 },
+  const unsent = new UnsentChanges(editor, version, base.revision, base.head,
     { documentId: "rad", sessionId: `sesija-${name}`, evidenceProfileId: "profil" }, () => `${name}-${made += 1}`, pause, compute);
   const clock = { now: NOON };
   let origin: Partial<ChangeOrigin> = {};
@@ -653,6 +655,197 @@ function withoutRepair(plugin: Plugin): Plugin {
   return Object.assign(new Plugin(spec), { key: (plugin as unknown as { key: string }).key });
 }
 
+describe("another tab goes on", () => {
+  /** A new tab on what the closed one kept; `change` spoils it on the way. */
+  const reopen = (person: Writer, name: string, server: Server, change: (kept: KeptChanges) => KeptChanges = (kept) => kept) => {
+    const { revision, head, document } = person.unsent.base;
+    const kept = change(structuredClone(person.unsent.kept()));
+    const next = writer(name, server, document.toJSON() as object, undefined, undefined, person.version, { revision, head });
+    person.editor.destroy();
+    next.unsent.restore(kept);
+    return next;
+  };
+  const NONE = (change: StoredChange): StoredChange => ({ ...change, steps: [{ kind: "step", json: { stepType: "replace", from: 9_000, to: 9_001 } }] });
+
+  it("4: what goes after it is byte for byte what would have gone without it: source, minute, limits and links", async () => {
+    for (const version of [4, 5] as const) {
+      const ana = writer("ana", new Server(), WORK, undefined, undefined, version);
+      ana.type("Uvod. ", 1);
+      ana.edit((tr) => tr.split(5));
+      ana.edit((tr) => tr.insertText("iz Worda ", 5), { source: "paste", paste: { kind: "external", external: "word" } });
+      ana.edit((tr) => asAiTransfer(tr.insertText("prijedlog ", 5), null), { aiTransfer: TRANSFER });
+      ana.clock.now += 90_000;
+      const { paragraph: p, table } = ana.editor.schema.nodes;
+      ana.edit((tr) => tr.insert(0, [p!.create(null, ana.editor.schema.text("uvezeno")), table!.create(TABLE)]), { source: "paste", studioImport: IMPORT });
+      ana.unsent.seal();
+      ana.type("kraj ", at(ana.doc(), 3));
+      // The end of a part with nothing in the next one yet comes along too.
+      ana.unsent.seal();
+      const [open, closed] = [new Server(), new Server()];
+      const next = writer("ana", closed, ana.unsent.base.document.toJSON() as object, undefined, undefined, version);
+      next.unsent.restore(structuredClone(ana.unsent.kept()));
+      const sent = [];
+      for (const [person, server] of [[ana, open], [next, closed]] as const) {
+        person.clock.now = NOON + 60_000;
+        person.type("poslije ", at(person.doc(), 3));
+        const out: Shipment[] = [];
+        for (let shipment = await person.unsent.next(); shipment; shipment = await person.unsent.next()) {
+          out.push(shipment);
+          person.unsent.answered(shipment.clientTransactionId, server.commit(shipment));
+        }
+        await agree(server, person);
+        sent.push(out);
+      }
+      expect(sent[1]).toEqual(sent[0]);
+      expect(sent[0]!.length).toBe(4);
+    }
+  });
+
+  it("2, 3: a shipment that was stored before the tab closed is sent as the same bytes, or known among what came", async () => {
+    for (const met of [false, true]) {
+      const { server, ana, ivo } = pair();
+      ana.type("prvo ", 1);
+      const sent = (await ana.unsent.next())!;
+      server.commit(sent);
+      ana.type("drugo ", at(ana.doc(), 1));
+      const next = reopen(ana, "ana-2", server);
+      expect(await next.unsent.next()).toEqual(sent);
+      if (met) { ivo.type("Ivo: ", at(ivo.doc(), 2)); await ivo.settle(); }
+      await next.settle();
+      await ivo.settle();
+      expect(server.events.map(texts).sort()).toEqual(met ? ["Ivo: ", "drugo ", "prvo "] : ["drugo ", "prvo "]);
+      expect(next.unsent.takeReturned()).toEqual([]);
+      await agree(server, next, ivo);
+    }
+  });
+
+  it("5: a step without a written form of the format is kept: the repair of text, and one nobody else knows as what it did", async () => {
+    const { server, ana, ivo } = pair();
+    const mark = ana.editor.schema.marks.bold!.create();
+    ana.edit((tr) => tr.step(new RepairRuns([{ from: 1, to: 4, text: "PRV", marks: [mark] }, { from: 6, to: 7, text: "", marks: [] }])));
+    class Unknown extends Step {
+      constructor(readonly inner: Step) { super(); }
+      apply(doc: PmNode) { return this.inner.apply(doc); }
+      override getMap() { return this.inner.getMap(); }
+      invert(doc: PmNode) { return this.inner.invert(doc); }
+      map(mapping: Mappable) { const moved = this.inner.map(mapping); return moved && new Unknown(moved); }
+      toJSON(): never { throw new Error("no written form"); }
+    }
+    ana.edit((tr) => tr.step(new Unknown(new ReplaceStep(at(tr.doc, 1), at(tr.doc, 1, 5), new Slice(Fragment.from(tr.doc.type.schema.text("Peti")), 0, 0)))));
+    const before = ana.doc().toJSON() as unknown;
+    const next = reopen(ana, "ana-2", server);
+    expect(next.doc().toJSON()).toEqual(before);
+    ivo.type("Ivo ", at(ivo.doc(), 2));
+    await ivo.settle();
+    await next.settle();
+    await ivo.settle();
+    expect(next.unsent.takeReturned()).toEqual([]);
+    await agree(server, next, ivo);
+  });
+
+  it("15: a change that cannot be read or does not fit gives its words back, with all after it; what came before goes on", async () => {
+    const { server, ana, ivo } = pair();
+    ana.type("dobro ", 1);
+    for (const letter of "tekst") ana.type(letter, at(ana.doc(), 1, ana.doc().child(1).textContent.indexOf("Drugi")));
+    ana.edit((tr) => tr.insert(0, tr.doc.type.schema.nodes.table!.create(TABLE)), { source: "paste" });
+    const next = reopen(ana, "ana-2", server, (kept) => ({ ...kept, changes: kept.changes.map((change, i) => (i === 1 ? { ...change, steps: [...change.steps, ...NONE(change).steps] } : change)) }));
+    expect(next.unsent.takeReturned().map(({ text, pos }) => [text, pos])).toEqual([["tekst", null], ["a\nb", null]]);
+    await next.settle();
+    await ivo.settle();
+    expect(server.events.map(texts)).toEqual(["dobro "]);
+    await agree(server, next, ivo);
+  });
+
+  it("15: a damaged change inside a shipment on its way: all words are returned, nothing is sent twice", async () => {
+    const { server, ana, ivo } = pair();
+    ana.type("prvo ", 1);
+    ana.edit((tr) => tr.insertText("drugo ", at(tr.doc, 1)), { source: "paste" });
+    server.commit((await ana.unsent.next())!);
+    const next = reopen(ana, "ana-2", server, (kept) => ({ ...kept, changes: kept.changes.map((change, i) => (i === 1 ? { ...change, steps: [...change.steps, ...NONE(change).steps] } : change)) }));
+    expect(next.unsent.takeReturned().map(({ text }) => text)).toEqual(["prvo ", "drugo "]);
+    await next.settle();
+    await ivo.settle();
+    expect(server.events.map(texts).join("")).toBe("prvo drugo ");
+    await agree(server, next, ivo);
+  });
+
+  it("16: a shipment refused for good is given up: its text is returned, what was typed after it and what others wrote go on", async () => {
+    for (const closed of [false, true]) {
+      const { server, ana, ivo } = pair();
+      ana.type("odbijeno ", 1);
+      const { clientTransactionId } = (await ana.unsent.next())!;
+      ana.unsent.answered(clientTransactionId, { status: "forbidden" });
+      ana.type("kasnije ", at(ana.doc(), 1));
+      ivo.type("Ivo: ", at(ivo.doc(), 2));
+      await ivo.settle();
+      const next = closed ? reopen(ana, "ana-2", server) : ana;
+      expect(next.unsent.refused).toBe("forbidden");
+      expect(await next.unsent.next()).toBeNull();
+      expect(next.unsent.release()).toBe(true);
+      expect(next.unsent.refused).toBeNull();
+      expect(next.unsent.takeReturned().map(({ text }) => text)).toEqual(["odbijeno "]);
+      await next.settle();
+      await ivo.settle();
+      expect(server.events.map(texts)).toEqual(["Ivo: ", "kasnije "]);
+      await agree(server, next, ivo);
+    }
+  });
+
+  it("17: a base refused while nothing newer is there is named, and goes on as soon as something is", async () => {
+    const { server, ana, ivo } = pair();
+    ana.type("prvo ", 1);
+    ana.unsent.answered((await ana.unsent.next())!.clientTransactionId, { status: "chain_conflict" });
+    expect(ana.unsent.refused).toBeNull();
+    expect(await ana.pull()).toBe("received");
+    expect(ana.unsent.refused).toBe("chain_refused");
+    expect(ana.text()).toContain("prvo ");
+    ivo.type("Ivo: ", at(ivo.doc(), 2));
+    await ivo.settle();
+    await ana.settle();
+    await ivo.settle();
+    expect(ana.unsent.refused).toBeNull();
+    expect(server.events.map(texts)).toEqual(["Ivo: ", "prvo "]);
+    await agree(server, ana, ivo);
+  });
+
+  it("18: returned text nobody took yet comes along", async () => {
+    const { server, ana, ivo } = pair();
+    ana.type("izgubljeno ", at(ana.doc(), 1));
+    removeBlock(ivo, 1);
+    await ivo.settle();
+    await ana.settle();
+    const next = reopen(ana, "ana-2", server);
+    expect(next.unsent.takeReturned().map(({ text }) => text)).toEqual(["izgubljeno "]);
+    expect(next.unsent.kept().returned).toEqual([]);
+  });
+
+  it("20: 1000 waiting changes on a work of 120 pages are kept one by one, and read back", async () => {
+    const server = new Server();
+    const words = "Probna rečenica o vrtu i vodi za ovaj pokus. ".repeat(13).trim();
+    const long = { type: "doc", content: Array.from({ length: 360 }, (_, i) => ({ type: "paragraph", attrs: { nodeId: `aaaaaaaa-0000-4000-8000-${String(i).padStart(12, "0")}` }, content: [{ type: "text", text: words }] })) };
+    const ana = writer("ana", server, long);
+    const rows: StoredChange[] = [];
+    let worst = 0;
+    for (let i = 0; i < 1_000; i++) {
+      ana.type("a", at(ana.doc(), 100, i));
+      const from = performance.now();
+      rows.push(...ana.unsent.kept(rows.length).changes);
+      worst = Math.max(worst, performance.now() - from);
+    }
+    const all = performance.now();
+    const kept = ana.unsent.kept();
+    const read = performance.now();
+    expect(rows).toEqual(kept.changes);
+    const next = writer("ana-2", server, long);
+    const put = performance.now();
+    next.unsent.restore(structuredClone(kept));
+    console.info(`1000 waiting changes, 120 pages: one more kept ${worst.toFixed(1)} ms, all kept ${(read - all).toFixed(1)} ms, put back ${(performance.now() - put).toFixed(1)} ms`);
+    expect(next.text()).toBe(ana.text());
+    // Wide, so a busy CI does not fail it and a walk over all changes for each change does.
+    expect(performance.now() - put).toBeLessThan(2_000);
+  }, 60_000);
+});
+
 describe("the server's own rules", () => {
   /** What the server does before it stores a segment. One it refuses would stop this writer's sending for good. */
   const accepts = async (server: Server, version: 4 | 5) => {
@@ -695,6 +888,22 @@ describe("the server's own rules", () => {
     expect(ivo.unsent.takeReturned()).toEqual([]);
     await agree(server, ana, ivo);
     await accepts(server, 5);
+  });
+
+  // From the middle of one letter to the middle of the next: what is left is whole, so nothing repairs it (QA of #3072).
+  it.each([4, 5] as const)("v%i: a deletion that cuts two letters in half does not stop what follows", async (version) => {
+    const server = new Server();
+    const ana = writer("ana", server, WORK, undefined, undefined, version);
+    const pos = at(ana.doc(), 1);
+    ana.type("a😀😁b", pos);
+    await ana.settle();
+    ana.edit((tr) => tr.delete(pos + 2, pos + 4));
+    ana.type("dalje ", at(ana.doc(), 0));
+    await ana.settle();
+    expect([ana.unsent.refused, ana.unsent.takeReturned(), ana.text()]).toEqual([null, [], "dalje Prvi odlomak.|a😁bDrugi odlomak.|Treći odlomak."]);
+    expect(server.events.map(texts).join("")).toContain("dalje ");
+    await agree(server, ana);
+    await accepts(server, version);
   });
 
   it("typing is sent without the replay, and any other change after it", async () => {

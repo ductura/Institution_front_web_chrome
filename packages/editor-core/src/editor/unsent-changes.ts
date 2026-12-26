@@ -3,7 +3,7 @@
 // document, so what others saved meanwhile needs no new form of the record.
 // Nothing in the app uses this yet. Until IP-5 keeps the frozen shipment in the journal, it does not outlive the tab.
 import type { Editor } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
+import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { AttrStep, ReplaceStep, type Step, type StepMap } from "@tiptap/pm/transform";
 import { sendableSteps } from "prosemirror-collab";
@@ -14,13 +14,15 @@ import { academicStepFormat, unmarkInlineAtoms } from "../document/forensics/rep
 import { CaptureError, EvidenceRecorder, type BuiltSegment, type CapturedChange, type SegmentContext, type SegmentTiming } from "./capture";
 import { computeInThread, replayerFor, type EvidenceCompute } from "./evidence-compute";
 import { foreignPart } from "./foreign-change";
-import { confirmOwnSteps, readForeignSteps, receiveForeignSteps, takeBackOwnSteps } from "./foreign-steps";
+import { confirmOwnSteps, putOwnStepsBack, readForeignSteps, receiveForeignSteps, takeBackOwnSteps } from "./foreign-steps";
 import { nodeIdFixesOf } from "./identity";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { noPause, type MainThreadPause } from "./main-thread-pause";
-import type { ChangeOrigin } from "./source";
 import { goneText } from "./returned-text";
+import type { ChangeOrigin } from "./source";
 import { RepairRuns } from "./storable-input";
+import { stepsOf, storedStep } from "./stored-change";
+import { wordsOfStored, type StoredChange } from "./stored-words";
 
 /**
  * Everything one send carries, frozen: until the server answers, exactly this is sent again. Plain values and bytes only,
@@ -43,8 +45,18 @@ export type Shipment = {
 export type ReturnedText = {
   readonly text: string;
   readonly origin: ChangeOrigin;
-  /** Where it stood, as a place in the sheet right after it went. */
-  readonly pos: number;
+  /** Where it stood, as a place in the sheet right after it went. Null: it could not be read back from the journal. */
+  readonly pos: number | null;
+};
+
+/** Everything a closed tab would take along, but the document of `revision` itself: plain values and bytes, for the journal. */
+export type KeptChanges = {
+  readonly changes: readonly StoredChange[];
+  readonly frozen: Shipment | null;
+  readonly returned: readonly ReturnedText[];
+  readonly refused: string | null;
+  readonly stale: boolean;
+  readonly part: number;
 };
 
 type Noted = ChangeOrigin & { readonly part: number; readonly whole: string | null };
@@ -54,6 +66,8 @@ type Head = Pick<SegmentContext, "predecessorSegmentHash" | "sequenceFrom">;
 
 /** Answers after which the same changes go in a new segment, once the others' are in. Nothing of this shipment is stored. */
 const REBUILD: ReadonlySet<string> = new Set(["stale_base", "chain_conflict", "not_continuous"]);
+/** The server refused the base, and holds nothing after it. */
+const NO_NEWER = "chain_refused";
 /** Answers that say nothing about the shipment itself: it stays frozen and goes again under the same key. */
 const AGAIN: ReadonlySet<string> = new Set(["transport_error", "rate_limited", "pending_signature", "unverified_receipt", "unauthenticated"]);
 
@@ -77,11 +91,16 @@ const brought = (steps: readonly Step[]): string => {
 const isWhole = ({ noted, steps }: { noted: { whole: string | null }; steps: readonly Step[] }) =>
   noted.whole === null || (noted.whole !== "" && brought(steps) === noted.whole);
 
-/** Letters put in or taken out inside one paragraph: the format has no rule they could break once they are written. */
+/** Whether a place stands between the two halves of one letter, where the format allows none. */
+const splitsLetter = ({ nodeBefore, nodeAfter }: ResolvedPos) => /[\ud800-\udbff]$/.test(nodeBefore?.text ?? "") && /^[\udc00-\udfff]/.test(nodeAfter?.text ?? "");
+/** A letter cut in half was changed whole; the difference of two documents never begins or ends inside one. */
+const wholeLetters = (doc: PmNode, from: number, to: number) => ({ from: from - Number(splitsLetter(doc.resolve(from))), to: to + Number(splitsLetter(doc.resolve(to))) });
+/** Whole letters put in or taken out inside one paragraph: the format has no rule they could break once they are written. */
 const isTyping = ({ steps, docs }: CapturedChange) => steps.every((step, i) => {
   if (!(step instanceof ReplaceStep) || step.slice.openStart + step.slice.openEnd > 0) return false;
   const $from = docs[i]!.resolve(step.from);
-  let text = $from.parent.isTextblock && $from.sameParent(docs[i]!.resolve(step.to));
+  const $to = docs[i]!.resolve(step.to);
+  let text = $from.parent.isTextblock && $from.sameParent($to) && !splitsLetter($from) && !splitsLetter($to);
   step.slice.content.forEach((node) => { text &&= node.isText; });
   return text;
 });
@@ -105,7 +124,7 @@ function asOneReplacement(change: Moving): Moving | null {
   const back = (pos: number, side: 1 | -1) => undone.reduce((at, map) => map.map(at, side), pos);
   for (const step of change.steps) {
     const map = step.getMap();
-    const replaced = (start: number, stop: number) => { touched.push({ from: back(start, 1), to: back(stop, -1) }); };
+    const replaced = (start: number, stop: number) => { touched.push(wholeLetters(before, back(start, 1), back(stop, -1))); };
     // A new attribute replaces the block's opening; an atom (a table, an image) is all of it.
     if (step instanceof AttrStep) replaced(step.pos, step.pos + 1);
     map.forEach(replaced);
@@ -128,6 +147,7 @@ export class UnsentChanges {
   private busy = false;
   private stale = false;
   private refusal: string | null = null;
+  private moves = 0;
 
   /** `editor` runs with `simultaneousPlugins` and holds exactly the document of `revision`. */
   constructor(
@@ -171,6 +191,71 @@ export class UnsentChanges {
   /** Text that left the sheet without reaching the work, each piece once. */
   takeReturned(): ReturnedText[] {
     return this.returned.splice(0);
+  }
+
+  /** Grows when the changes that wait are no longer the same ones with more after them: what is kept of them is kept anew. */
+  get moved(): number {
+    return this.moves;
+  }
+
+  /** What the waiting changes stand on: the last document known to be in the work. */
+  get base(): { readonly revision: number; readonly head: Head; readonly document: PmNode } {
+    return { revision: this.revision, head: this.head, document: this.confirmed };
+  }
+
+  /** The changes that wait, from the change `from` on, and what goes with them. Those before `from` are kept already. */
+  kept(from = 0): KeptChanges {
+    let made: Moving[] | null = null;
+    const changes = this.pending().slice(from).map(({ noted, steps }, i): StoredChange => ({
+      origin: originOf(noted), part: noted.part, whole: noted.whole,
+      steps: steps.map((step, at) => storedStep(step, () => (made ??= this.changes())[from + i]!.docs[at]!)),
+    }));
+    return { changes, frozen: this.frozen?.shipment ?? null, returned: [...this.returned], refused: this.refusal, stale: this.stale, part: this.part };
+  }
+
+  /**
+   * Puts back what another tab kept, on a sheet opened with the document of `revision`. Changes from the first that
+   * cannot be read or does not fit on are not put back: their words are returned. When that one is in the shipment,
+   * nobody can tell which of the sheet's text the shipment holds, so everything is returned and nothing is sent again.
+   */
+  restore(kept: KeptChanges): void {
+    const read = kept.changes.map((change) => stepsOf(this.editor.schema, change));
+    const readable = read.slice(0, [...read, null].indexOf(null)) as Step[][];
+    const origins = readable.map(() => this.editor.state.tr);
+    kept.changes.slice(0, readable.length).forEach(({ origin, part, whole }, i) => { this.noted.set(origins[i]!, { ...origin, part, whole }); });
+    const fit = putOwnStepsBack(this.editor, readable, origins);
+    if (fit < kept.changes.length) this.moves += 1;
+    this.returned.push(...kept.returned);
+    this.part = kept.part;
+    this.lastAt = kept.changes.at(-1)?.origin.at ?? 0;
+    const { frozen } = kept;
+    const changes = this.changes();
+    let sent = 0;
+    for (let steps = 0; frozen && steps < frozen.steps && sent < fit; sent++) steps += changes[sent]!.steps.length;
+    if (frozen && countSteps(changes.slice(0, sent)) === frozen.steps) {
+      this.frozen = { shipment: frozen, after: unmarkInlineAtoms(changes[sent - 1]!.after) };
+      this.refusal = kept.refused;
+      this.stale = kept.stale;
+    } else if (frozen && fit > 0) this.returning(() => takeBackOwnSteps(this.editor, countSteps(changes)));
+    for (const change of kept.changes.slice(fit)) {
+      const text = wordsOfStored(change);
+      const last = this.returned.at(-1);
+      if (last?.pos === null && !change.origin.alone && !last.origin.alone && last.origin.source === change.origin.source) this.returned.splice(-1, 1, { ...last, text: last.text + text });
+      else if (text !== "") this.returned.push({ text, origin: change.origin, pos: null });
+    }
+  }
+
+  /**
+   * Gives up a shipment the server refused for good: its changes leave the sheet, their text is returned, and sending
+   * and receiving go on. False: the sheet holds changes back for now, and nothing happened.
+   */
+  release(): boolean {
+    if (this.refusal === null || !this.frozen) return true;
+    if (!this.returning(() => takeBackOwnSteps(this.editor, this.frozen!.shipment.steps))) return false;
+    this.frozen = null;
+    this.refusal = null;
+    this.stale = false;
+    return true;
   }
 
   /** This writer's unconfirmed changes, each with all its steps still on the sheet. */
@@ -237,6 +322,7 @@ export class UnsentChanges {
     if (built === null) return this.takeBack(whole[0]!) ? "again" : null;
     if (built === "nothing") {
       confirmOwnSteps(this.editor, countSteps(whole.slice(0, count)));
+      this.moves += 1;
       return "again";
     }
     const sent = whole.slice(0, built.changeCount);
@@ -305,6 +391,7 @@ export class UnsentChanges {
   private settle(): void {
     const { shipment, after: doc } = this.frozen!;
     confirmOwnSteps(this.editor, shipment.steps);
+    this.moves += 1;
     this.frozen = null;
     this.refusal = null;
     this.advance(doc, 1, { predecessorSegmentHash: shipment.segmentHash, sequenceFrom: shipment.sequenceTo + 1 });
@@ -322,6 +409,7 @@ export class UnsentChanges {
    * known by its id and its hash and only confirmed; it can stand only right after the base it was made on, or the chain
    * breaks. `waiting`: ask again later, with the same segments, after the frozen shipment is answered or the sheet takes
    * changes again. `refused`: they do not continue the confirmed document.
+   * After an answer that the base is stale, `stored` is what the server held after that answer.
    */
   async receive(stored: readonly { revision: number; segment: Uint8Array }[]): Promise<"received" | "waiting" | "refused"> {
     const format = academicStepFormat[this.version];
@@ -340,7 +428,12 @@ export class UnsentChanges {
       } else events.push(...item.segment.events);
     }
     if (own) this.settle();
-    if (events.length === 0) return "received";
+    if (events.length === 0) {
+      // Refused for its base, and there is nothing newer: named, or the sheet would wait for ever without a word.
+      if (this.stale) this.refusal = NO_NEWER;
+      return "received";
+    }
+    if (this.refusal === NO_NEWER) this.refusal = null;
     // The base was stale and the shipment is not among what came: it was never stored, and its changes go in a new one.
     if (this.stale) this.frozen = null;
     if (this.frozen) return "waiting";
@@ -370,6 +463,7 @@ export class UnsentChanges {
     } finally {
       this.editor.off("transaction", seen);
     }
+    if (moved === true || moved === "received") this.moves += 1;
     if ((moved === true || moved === "received") && own && made && foreignPart(made)) this.keepText(made, own.steps, own.origins as Transaction[]);
     return moved;
   }
