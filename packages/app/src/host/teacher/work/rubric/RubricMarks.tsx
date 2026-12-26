@@ -137,7 +137,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
                 ]}
                 onChange={(value) => enter(mark, { level: value === NONE ? null : (Number(value) as Level) })} />
               {sameRubric && criterion !== null && <CriterionPassages key={read.currentVersion} passages={passages} criterionId={mark.criterionId} title={title} documentId={documentId} call={call}
-                workHref={submission.href} revision={submission.revision} onSessionEnd={onSessionEnd} />}
+                workHref={submission.href} revision={submission.revision} shown={shown} onSessionEnd={onSessionEnd} />}
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />
               <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>

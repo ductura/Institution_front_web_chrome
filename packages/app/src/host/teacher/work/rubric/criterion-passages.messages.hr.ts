@@ -15,6 +15,8 @@ export const criterionPassagesHr = {
   cancel: "Odustani",
   unavailable: "Odlomci uz kriterije trenutačno nisu dostupni.",
   retry: "Pokušaj ponovno",
+  conflict: "Predaja ili verzija rubrike promijenila se. Ponovno učitajte rad i provjerite odabir.",
+  targetUnavailable: "Prikazana predaja više nije potvrđena. Provjerite predaju prije spremanja.",
   versionMismatch: "Verzije kriterija se razlikuju. Ponovno učitajte rad prije povezivanja odlomaka.",
   otherVersion: "Odlomci se ne mogu vezati uz ovaj kriterij jer pripada drugoj verziji kriterija.",
   failed: {
