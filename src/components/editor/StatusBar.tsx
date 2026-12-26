@@ -323,6 +323,8 @@ function PackageBar({ words: count, chip, said, zoom, profile, trailing, scope, 
       <ScopeNoteMirror text={scope} />
       <StatusShortcut dialog="stats" label={count === null ? "" : words(count)}
         icon={<Icon d={["M5 21v-6", "M12 21V3", "M19 21V9"]} />} />
+      {/* IDE-R13: the hosts stand here, so the student page's counts follow the words. */}
+      <span className={packageStyles.hosts}>{children}{trailing}</span>
       <i className={packageStyles.rule} aria-hidden="true" />
       <StatusShortcut dialog={lekta ? "lekta" : "rules"} label={profile ? `${profile} Lekta` : "Lekta"}
         icon={<Icon d={["M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z", "M22 10v6", "M6 12.5V16a6 3 0 0 0 12 0v-3.5"]} />}>
@@ -332,7 +334,6 @@ function PackageBar({ words: count, chip, said, zoom, profile, trailing, scope, 
       {readOnly ? <span className={packageStyles.stat}>{chip}</span> : <div hidden data-status-details="">{chip}</div>}
       {said === null ? null : <span className={packageStyles.said} role="status">{said}</span>}
       {announce}
-      <span className={packageStyles.hosts}>{children}{trailing}</span>
       <span className={packageStyles.grow} />
       <span className={packageStyles.right}>{zoom}</span>
     </footer>
