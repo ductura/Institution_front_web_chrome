@@ -1,0 +1,24 @@
+.practice {
+  margin-block: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.practice .row {
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.row [role="timer"] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.row button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.practice [role="status"]:not(:empty) {
+  margin-top: 0.5rem;
+}
