@@ -7,11 +7,11 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { returns, assignments, history, course, literature, weekly, announcements, syllabus } = vi.hoisted(() => ({ returns: vi.fn(), assignments: vi.fn(), history: vi.fn(), course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn() }));
+const { returns, assignments, history, course, literature, weekly, announcements, syllabus, works, slots } = vi.hoisted(() => ({ returns: vi.fn(), assignments: vi.fn(), history: vi.fn(), course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn(), works: vi.fn(), slots: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string, input: unknown) => (id === "notifications.returned-for-revision.list.get" ? returns(input) : id === "student.assignments.get" ? assignments(input) : id === "student.submission-history.get" ? history(input) : id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : { ok: false, status: 500 }),
+  createApi: () => async (id: string, input: unknown) => (id === "notifications.returned-for-revision.list.get" ? returns(input) : id === "student.assignments.get" ? assignments(input) : id === "student.submission-history.get" ? history(input) : id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : id === "student-work.works.get" ? works(input) : id === "work.consultation-slot-details.get" ? slots(input) : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
@@ -44,7 +44,7 @@ const rules = {
 };
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; returns.mockReset(); assignments.mockReset(); history.mockReset(); course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; returns.mockReset(); assignments.mockReset(); history.mockReset(); course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); works.mockReset(); slots.mockReset(); localStorage.clear(); });
 
 async function page(answer: unknown) {
   course.mockResolvedValue(answer);
@@ -211,7 +211,7 @@ describe("Stranica kolegija", () => {
   it("offers keyboard destinations only for available course sections", async () => {
     const host = await page(ok({ course: full, assignments: [task(T1, "Esej", "in_progress")], passingRules: null }));
     const jumps = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav a[href^="#kolegij-"]'));
-    expect(jumps.map((link) => link.textContent)).toEqual(["Moji zadaci", "Kako se polaže", "Poveznice"]);
+    expect(jumps.map((link) => link.textContent)).toEqual(["Moji zadaci", "Nastavnici i konzultacije", "Kako se polaže", "Poveznice"]);
     for (const link of jumps) {
       const target = host.querySelector<HTMLElement>(link.hash);
       expect(target?.textContent).toBe(link.textContent);
@@ -255,7 +255,7 @@ describe("Stranica kolegija", () => {
     weekly.mockResolvedValue(ok({ courseId: ID, weeks: [] }));
     const host = await page(ok({ course: full, assignments: [], passingRules: null }));
     expect(Array.from(host.querySelectorAll('nav a[href^="#kolegij-"]')).map(a => a.getAttribute("href")))
-      .toEqual(["#kolegij-polaganje", "#kolegij-vise"]);
+      .toEqual(["#kolegij-nastavnici", "#kolegij-polaganje", "#kolegij-vise"]);
   });
 
   it("draws the syllabus of the course, read for this course only (NF-KOL-SILABUS-WEB)", async () => {
@@ -379,5 +379,56 @@ describe("Stranica kolegija", () => {
     expect(host.textContent).toContain("Ogledni esej");
     expect(host.textContent).toContain("Obavijesti kolegija trenutačno nisu dostupne.");
     expect(host.textContent).not.toContain("još nije objavio obavijest");
+  });
+});
+
+describe("Nastavnici i konzultacije, oznake kolegija", () => {
+  const tick = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+  const section = (host: HTMLElement) => host.querySelector('section[aria-labelledby="kolegij-nastavnici"]')!;
+  const tasks = [task(T1, "Ogledni esej", "in_progress")];
+  // jsdom has no modal dialog.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+
+  it("opens the slots of the student's own work from Rezerviraj", async () => {
+    works.mockResolvedValue(ok({ works: [{ workId: T3, assignmentId: T1 }, { workId: T2, assignmentId: T2 }] }));
+    slots.mockResolvedValue(ok({ slots: [] }));
+    const host = await page(ok({ course: full, assignments: tasks, passingRules: null }));
+    await tick();
+    expect(section(host).textContent).toContain("Ogledna Nastavnica");
+    expect(section(host).querySelectorAll("li")).toHaveLength(1);
+    await act(async () => section(host).querySelector<HTMLButtonElement>('button[aria-label="Rezerviraj: Ogledni esej"]')!.click());
+    await vi.waitFor(async () => { await tick(); expect(document.body.textContent).toContain("Termini konzultacija (0)"); });
+    expect(slots).toHaveBeenCalledWith({ params: { documentId: T3 }, query: undefined, body: undefined });
+  });
+
+  it("says loading, the empty case, and offers a retry after a failure", async () => {
+    works.mockReturnValue(new Promise(() => {}));
+    let host = await page(ok({ course: bare, assignments: tasks, passingRules: null }));
+    expect(section(host).textContent).toContain("Učitavanje radova za konzultacije");
+    act(() => root?.unmount()); root = undefined; document.body.innerHTML = "";
+
+    works.mockReset();
+    works.mockResolvedValue({ ok: false, status: 503 });
+    host = await page(ok({ course: bare, assignments: tasks, passingRules: null }));
+    await tick();
+    expect(section(host).textContent).toContain("trenutačno nisu dostupni");
+    works.mockResolvedValue(ok({ works: [] }));
+    await act(async () => [...section(host).querySelectorAll("button")].find((b) => b.textContent === "Pokušaj ponovno")!.click());
+    await tick();
+    expect(section(host).textContent).toContain("još nema započetog rada");
+  });
+
+  it("keeps the student's star and colour of the course", async () => {
+    works.mockResolvedValue(ok({ works: [] }));
+    const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    const star = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Označi zvjezdicom"))!;
+    await act(async () => star.click());
+    expect(star.getAttribute("aria-pressed")).toBe("true");
+    const select = host.querySelector<HTMLSelectElement>('[role=group][aria-label="Moje oznake kolegija"] select')!;
+    await act(async () => { select.value = "4"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(select.closest("[data-slot]")?.getAttribute("data-slot")).toBe("4");
+    expect(JSON.parse(localStorage.getItem("ductura.study-marks.v1")!)).toMatchObject({ stars: [ID], colors: { [ID]: 4 } });
+    expect(await violations(host)).toEqual([]);
   });
 });

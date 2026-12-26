@@ -24,6 +24,8 @@ import look from "../look/look.module.css";
 import { AnnouncementList } from "./AnnouncementList";
 import { hoursLabel, numberHr, readCourseLiterature, readCoursePage, type CourseAssignment, type CourseHeader, type CoursePageRead, type LiteratureItem } from "./courseRead";
 import { factsLine, type Returns } from "./course-tasks";
+import { CourseMarks } from "./CourseMarks";
+import { CourseMentors } from "./CourseMentors";
 import { CourseRules } from "./CourseRules";
 import { CourseTasks } from "./CourseTasks";
 import { coursesText, coursePageText as t } from "./messages.hr";
@@ -31,6 +33,7 @@ import { yearLabel } from "./model";
 import { syllabusText } from "./syllabus/messages.hr";
 import { Syllabus } from "./syllabus/Syllabus";
 import { usePendingReturns } from "./useCourseRevisions";
+import { useStudyMarks } from "./study-marks";
 import { weeklyPlanText } from "./weekly-plan/messages.hr";
 import { WeeklyPlan } from "./weekly-plan/WeeklyPlan";
 import styles from "./CourseSections.module.css";
@@ -171,7 +174,8 @@ function CourseDetail({ courseId }: { courseId: string }) {
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const literature = useLiterature(courseId, ready !== null);
   const now = useHomeClock() ?? Date.now();
-  const slot = ready === null ? 0 : courseSlot(ready.course.name);
+  const marks = useStudyMarks();
+  const slot = ready === null ? 0 : marks.colors[courseId] ?? courseSlot(ready.course.name);
   const assignments = ready?.assignments;
   const returned = assignments?.some((a) => a.workState === "returned") === true;
   const answer = usePendingReturns(returned && assignments ? assignments : null);
@@ -190,6 +194,7 @@ function CourseDetail({ courseId }: { courseId: string }) {
     hasPlan && { id: "kolegij-tjedni-plan", label: weeklyPlanText.title },
     hasMaterials && { id: "kolegij-materijali", label: weeklyPlanText.materials },
     hasSyllabus && { id: "kolegij-silabus", label: syllabusText.title },
+    { id: "kolegij-nastavnici", label: t.teachers },
     { id: "kolegij-polaganje", label: t.passing },
     literature.length > 0 && { id: "kolegij-literatura", label: t.literature },
     Object.values(ready.course.links).some((link) => link !== null) && { id: LINKS, label: t.more },
@@ -212,7 +217,8 @@ function CourseDetail({ courseId }: { courseId: string }) {
         </div>
       )}
       {ready === null ? null : (
-        <div className={styles.course}>
+        <div className={styles.course} data-slot={slot}>
+          <CourseMarks courseId={courseId} />
           <CourseTasks courseId={courseId} assignments={ready.assignments} returns={returns} settled={!returned || answer !== null} slot={slot} now={now} base={base}>
             <AnnouncementList role="student" courseId={courseId} />
           </CourseTasks>
@@ -226,6 +232,7 @@ function CourseDetail({ courseId }: { courseId: string }) {
           <div className={styles.rest}>
             <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} onMaterials={setHasMaterials} taskLinks={taskLinks} now={now} />
             <Syllabus courseId={courseId} onPublished={setHasSyllabus} />
+            <CourseMentors holder={ready.course.holder} assignments={ready.assignments} />
             <CourseRules rules={ready.passingRules} slot={slot} />
             {literature.length === 0 ? null : <Literature items={literature} />}
           </div>
