@@ -1276,7 +1276,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const practice = perspective === "student" && submitted !== null && practiceCurrent && record.end === "complete"
     && popOpen && change !== null && !held && !compare && !peek && !preview && !here.length && nodes !== null;
   // Build examples only on request, from the visible part of this receipt-bound record.
-  const examples = dialog === "practice" && practice
+  const examples = () => dialog === "practice" && practice
     ? practiceMoments(player, spans, sent, trackSteps.filter(step => {
         if (step > n || (onlySpan && (step < onlySpan.first || step > onlySpan.last))) return false;
         if (!filter.size) return true;

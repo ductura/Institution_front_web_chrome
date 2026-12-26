@@ -8,7 +8,7 @@ import { ReplayDialog } from "./ReplayDialog";
 import { practiceMessages as t } from "./practice.messages.hr";
 
 export function PracticeDialog({ step, text, moments, readStep, onClose }: {
-  step: number; text: string; moments: readonly PracticeMoment[]; readStep: (step: number) => string | null; onClose: () => void }) {
+  step: number; text: string; moments: () => readonly PracticeMoment[]; readStep: (step: number) => string | null; onClose: () => void }) {
   const note = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const [chosen, choose] = useState(step);
@@ -16,7 +16,16 @@ export function PracticeDialog({ step, text, moments, readStep, onClose }: {
   const [edited, setEdited] = useState(false);
   const [current, setCurrent] = useState(text);
   const [unavailable, setUnavailable] = useState(false);
-  const options = moments.some(m => m.step === step) ? moments : [...moments, { step, kind: "current" as const, id: "current" }];
+  const picker = useRef<HTMLSelectElement>(null);
+  const restoreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!edited && restoreFocus.current) { restoreFocus.current = false; picker.current?.focus(); }
+  }, [edited]);
+  // A late submission history must never replace a selected example under an open copy.
+  const [options] = useState(() => {
+    const list = moments();
+    return list.some(m => m.step === step) ? list : [...list, { step, kind: "current" as const, id: "current" }];
+  });
   // Only the field owns the edits. Clear them even if the browser keeps this page in its back-forward cache.
   useLayoutEffect(() => {
     const input = field.current!;
@@ -34,7 +43,7 @@ export function PracticeDialog({ step, text, moments, readStep, onClose }: {
       <p id={note}>{t.note}</p>
       <div className="post">
         <label>{t.moments}{" "}
-          <select value={chosen} disabled={edited} onChange={event => {
+          <select ref={picker} value={chosen} disabled={edited} onChange={event => {
             const next = Number(event.currentTarget.value);
             const value = next === step ? text : readStep(next);
             setUnavailable(value === null);
@@ -46,7 +55,7 @@ export function PracticeDialog({ step, text, moments, readStep, onClose }: {
       </div>
       {unavailable && <p role="status">{t.unavailable}</p>}
       {edited && options.length > 1 && <div className="izb">
-        <button type="button" onClick={() => { field.current!.value = current; setEdited(false); }}>{t.restore}</button>
+        <button type="button" onClick={() => { field.current!.value = current; restoreFocus.current = true; setEdited(false); }}>{t.restore}</button>
       </div>}
       <textarea key={chosen} ref={field} onInput={event => setEdited(event.currentTarget.value !== current)} aria-label={t.label} aria-describedby={note} autoComplete="off" spellCheck={false}
         style={{ width: "100%", height: "24dvh", marginBlock: "0.75rem", padding: "1rem", font: "1.125rem/1.6 var(--rp-serif)", color: "var(--text)", background: "var(--field)", border: "1px solid var(--line2)", borderRadius: 7 }} />

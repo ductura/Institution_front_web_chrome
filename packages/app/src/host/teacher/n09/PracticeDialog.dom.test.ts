@@ -144,9 +144,9 @@ it("clears the student's copy on another work and on sign-out in another tab", a
 
 it("changes the example only on request, protects edits and forgets the checklist on close", () => {
   const close = () => root.render(null);
-  const show = () => act(() => root.render(h(PracticeDialog, {
+  const show = (late = false) => act(() => root.render(h(PracticeDialog, {
     step: 3, text: "Treći", readStep: n => n === 1 ? "Prvi" : null, onClose: close,
-    moments: [{ id: "first", step: 1, kind: "session" }, { id: "paste", step: 2, kind: "paste" }],
+    moments: () => late ? [] : [{ id: "first", step: 1, kind: "session" }, { id: "paste", step: 2, kind: "paste" }],
   })));
   show();
   const select = () => host.querySelector("select")!;
@@ -157,6 +157,8 @@ it("changes the example only on request, protects edits and forgets the checklis
   });
   act(() => tick().click());
   choose(1);
+  show(true);
+  expect(select().value).toBe("1");
   expect(field().value).toBe("Prvi");
   expect(tick().checked).toBe(false);
   choose(2);
@@ -170,6 +172,7 @@ it("changes the example only on request, protects edits and forgets the checklis
   act(() => [...host.querySelectorAll("button")].find(b => b.textContent === t.restore)!.click());
   expect(field().value).toBe("Prvi");
   expect(select().disabled).toBe(false);
+  expect(document.activeElement).toBe(select());
   choose(3);
   expect(tick().checked).toBe(true);
   expect(field().value).toBe("Treći");
