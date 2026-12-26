@@ -223,7 +223,10 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   else if (read.kind === "empty") {
     body = (
       <WorkPanel id="pg-h" title={text.title}>
-        <p className="note">{text.empty}</p>
+        <div data-record-state="insufficient">
+          <p role="status"><strong>{text.empty}</strong></p>
+          <p className="note">{text.emptyReason}</p>
+        </div>
         {read.notes === undefined || read.notes.length === 0 ? null : <NotesSection notes={read.notes} />}
       </WorkPanel>
     );

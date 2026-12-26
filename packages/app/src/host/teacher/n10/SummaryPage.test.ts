@@ -55,9 +55,10 @@ describe("N-10 SummaryPage", () => {
     expect(host.textContent).toContain("Razdoblje rada");
   });
 
-  it("says the work is not started when nothing was recorded", async () => {
+  it("says the record is insufficient, with the reason, when nothing was recorded", async () => {
     const host = await show(fakeN10Port(FAKE_EMPTY));
-    expect(host.textContent).toContain("Rad još nije započet, pa sažetka procesa nema.");
+    expect(host.textContent).toContain("Nedovoljno zapisa za sažetak procesa.");
+    expect(host.textContent).toContain("To ne govori ništa o radu ni o studentu.");
     expect(host.textContent).not.toContain("Razdoblje rada");
   });
 

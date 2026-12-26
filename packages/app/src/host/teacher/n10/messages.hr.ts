@@ -11,7 +11,9 @@ export const n10Messages = {
   error: "Sažetak procesa trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.",
   notFound: "Sažetak ovog rada nije dostupan ovom računu.",
   retry: "Pokušaj ponovno",
-  empty: "Rad još nije započet, pa sažetka procesa nema.",
+  /** R-130: a record with nothing in it is its own state with the reason; it does not prove the work was not started. */
+  empty: "Nedovoljno zapisa za sažetak procesa.",
+  emptyReason: "Poslužitelj za ovaj rad nije primio promjene iz kojih bi se sažetak sastavio, pa se ništa ne ističe. To ne govori ništa o radu ni o studentu.",
   observed: "opaženo",
   periodTitle: "Razdoblje rada",
   periodFirst: "Prvi zabilježeni događaj",
