@@ -592,6 +592,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
       ) : null}
       {linkEdit && linkFields ? (fitsBesideText() ? <LinkPop anchor={anchor} rect={linkEdit.rect} {...linkFields} /> : <LinkDialog {...linkFields} />) : null}
       <Dialog sheet open={legend} title={t.legend.title} onClose={() => setLegend(false)}>
+        {legend && marksKey.getState(editor.state) && <WritingMarksLegend />}
         <p>{t.legend.intro}</p>
         {legend && marksKey.getState(editor.state) && <WritingMarksLegend />}
         {t.legend.groups.map((g) => (
