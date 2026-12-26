@@ -6,7 +6,7 @@ import { literatureIoHr as t } from "./messages.hr";
 import styles from "./LiteratureIo.module.css";
 
 // Load pdf.js only after checking the file. No lookup is requested here.
-const open = async (bytes: ArrayBuffer) => (await import("@/components/editor/sources/proofs/pdf-pages")).openPdf(bytes);
+const open = async (bytes: ArrayBuffer) => (await import("../../../../../../../src/components/editor/sources/proofs/pdf-pages")).openPdf(bytes);
 
 export function PdfSourcePreview({ choose }: { choose: (value: string) => void }) {
   const id = useId();
