@@ -5,11 +5,13 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Nastavi } from "../nastavi/Nastavi";
 import { Files, Rules, Run, Sheet, ToolPage, Work, figures, fill, label } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
+import look from "../../student/look/look.module.css";
 import { izvjestajMessages as t } from "./messages.hr";
 import {
   LEKTA, MAX_FILE_MB, defaultUnit, problemOf, profilesOfUnit, runReport, unitsOf,
   type Door, type Outcome, type Problem, type View,
 } from "./model";
+import { useRememberedProfile } from "../tool/remember";
 
 function problemText(problem: Problem): string {
   switch (problem.kind) {
@@ -28,10 +30,19 @@ function Detail({ text }: { text: string }) {
   return parts.length < 2 ? <p>{text}</p> : <ul className={styles.plain}>{parts.map((part) => <li key={part}>{part}</li>)}</ul>;
 }
 
+/** "Preuzmi kao PDF" is the browser's own print window over the sheet alone (tool.module.css); nothing is sent. */
+function savePdf(sheet: Element | null | undefined): void {
+  // The closed list of all checks belongs in the file too.
+  sheet?.querySelector("details")?.setAttribute("open", "");
+  window.print();
+}
+
 function Result({ view }: { view: View }) {
   const r = t.result;
+  const paper = useRef<HTMLDivElement>(null);
   const groups = (["error", "warning", "info"] as const).map((severity) => ({ severity, rows: view.findings.filter((f) => f.severity === severity) }));
   return (
+    <div ref={paper} className={styles.printable}>
     <Sheet title={r.heading}>
       <p>{fill(r.forFile, { name: view.fileName, profile: view.profile })}</p>
       <div className={styles.measure}>
@@ -90,6 +101,11 @@ function Result({ view }: { view: View }) {
       </details>
       <p className={styles.end}>{t.note}</p>
     </Sheet>
+    <div className={styles.save}>
+      <button type="button" className={look.btn} onClick={() => savePdf(paper.current)}>{r.savePdf}</button>
+      <p>{r.savePdfHint}</p>
+    </div>
+    </div>
   );
 }
 
@@ -117,6 +133,7 @@ export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA
   useEffect(() => () => { run.current += 1; door.cancel(); }, [door]);
 
   // A new choice drops the shown report; a run on the old choice is stopped, not left reading the file.
+  const keepProfile = useRememberedProfile(profiles, (unit, profile) => { setUnitId(unit); setProfileId(profile); });
   const changed = () => {
     run.current += 1;
     if (state.phase === "running") door.cancel();
@@ -147,8 +164,8 @@ export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA
             <Files name="work" text={t.work.file} hint={fill(t.work.hint, { mb: MAX_FILE_MB })} onFiles={(files) => { setFile(files[0] ?? null); changed(); }} />
           </div>
           <Rules text={t.profile} units={units} unitId={unitId} studies={studies} profileId={profileId}
-            onUnit={(id) => { setUnitId(id); setProfileId(profilesOfUnit(profiles, id)[0]?.id ?? ""); changed(); }}
-            onProfile={(id) => { setProfileId(id); changed(); }} />
+            onUnit={(id) => { const first = profilesOfUnit(profiles, id)[0]?.id ?? ""; setUnitId(id); setProfileId(first); keepProfile(first); changed(); }}
+            onProfile={(id) => { setProfileId(id); keepProfile(id); changed(); }} />
           <Run text={t.run} busy={state.phase === "running"} onRun={() => void start()} stop={t.stop} onStop={stop} status={status} />
           {continueInDuctura && file !== null && done !== null ? <Nastavi file={file} /> : null}
           <p className={styles.private}>{t.privacy}</p>
