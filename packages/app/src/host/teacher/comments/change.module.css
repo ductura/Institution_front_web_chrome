@@ -1,7 +1,7 @@
 .change {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: .9rem;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 .change.change button {
@@ -31,6 +31,6 @@
 }
 .body p { margin: .3rem 0; white-space: pre-wrap; }
 .body strong { color: var(--subtle, var(--sub)); }
-.body [role="group"] p { font: 400 1rem/1.4 "Ductura Display", Georgia, serif; color: var(--fg, var(--text)); }
+.body [role="group"] p { font: 400 var(--fs-md)/1.4 "Ductura Display", Georgia, serif; color: var(--fg, var(--text)); }
 .body :is(ins,del) { padding-inline: .12em; box-decoration-break: clone; }
 .body :is(ins,del) + :is(ins,del) { margin-inline-start: .28em; }

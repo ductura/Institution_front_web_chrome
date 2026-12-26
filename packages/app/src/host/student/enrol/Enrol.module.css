@@ -5,19 +5,19 @@
 .desk>div{display:grid;padding-top:18px}
 .step{display:grid;gap:16px;align-content:center;min-width:0}
 .step p{margin:0}
-.step h2{margin:0;font:500 24px/1.25 var(--head,var(--ff-head,inherit));letter-spacing:-.015em}
-.say{font-size:17px;line-height:1.5;max-width:44ch}
-.quiet{color:var(--ink-3);font-size:14px;line-height:1.5;max-width:52ch}
+.step h2{margin:0;font:600 var(--fs-title-sm)/1.25 var(--head,var(--ff-head,inherit));letter-spacing:-.015em}
+.say{font-size:var(--fs-title-sm);line-height:1.5;max-width:44ch}
+.quiet{color:var(--ink-3);font-size:var(--fs-ui);line-height:1.5;max-width:52ch}
 .error{color:var(--color-error)}
 .actions{display:flex;flex-wrap:wrap;gap:12px}
 .field{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.field input{min-height:68px;padding:0 20px;border-radius:12px;font-size:26px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.field input{min-height:68px;padding:0 20px;border-radius:12px;font-size:var(--fs-page);font-weight:600;text-transform:uppercase}
 .field input::placeholder{font-weight:400;opacity:.7}
 .field button{min-height:52px;--btn-inline:100%}
 .step button{font-weight:600}
 .book{display:none}
-.code{font:600 19px/1.25 var(--ff-ui);letter-spacing:.06em;text-transform:uppercase}
-.name{font:500 21px/1.25 var(--serif,Georgia,serif)}
+.code{font:600 var(--fs-ui)/1.25 var(--ff-ui);text-transform:uppercase}
+.name{font:500 var(--fs-title-lg)/1.25 var(--serif,Georgia,serif)}
 @container(min-width:640px){
 .desk>div{grid-template-columns:minmax(0,1fr) auto;gap:72px;align-items:center;padding-top:44px}
 .book{display:block}

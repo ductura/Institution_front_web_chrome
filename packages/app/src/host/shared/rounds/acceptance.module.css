@@ -10,7 +10,7 @@
   padding: 12px 14px;
   border: 1px solid var(--edge);
   border-radius: 12px;
-  font: 400 .9rem/1.45 var(--ff-ui, sans-serif);
+  font: 400 var(--fs-ui)/1.45 var(--ff-ui);
   color: var(--text, var(--ink));
   text-align: start;
   white-space: normal;
@@ -18,8 +18,8 @@
 }
 .heading, .actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .heading { justify-content: space-between; }
-.heading strong { font-weight: 650; }
-.heading span { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.heading strong { font-weight: 600; }
+.heading span { color: var(--muted); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; }
 .decision .message { margin: 0; color: var(--muted); font: inherit; }
 .decision[data-state="confirm"] { border-color: var(--accent); }
 .decision[data-state="confirm"] .message, .decision[data-state="accepted"] .message { color: inherit; }

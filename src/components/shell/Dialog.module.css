@@ -29,7 +29,7 @@
 
 .title {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-ui);
   font-weight: 600;
 }
 
@@ -41,11 +41,11 @@
 }
 
 .text {
-  font-size: 13px;
+  font-size: var(--fs-ui);
 }
 
 .note {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -59,7 +59,7 @@
   border-radius: var(--radius-control);
   background: var(--error-soft);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 
 .error::before {
@@ -71,8 +71,8 @@
   border-radius: 50%;
   background: var(--error);
   color: var(--error-soft);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
   line-height: 16px;
   text-align: center;
 }
@@ -90,7 +90,7 @@
   padding: 6px 12px;
   border-radius: var(--radius-control);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 

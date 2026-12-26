@@ -4,7 +4,7 @@
 }
 
 .exports { cursor: pointer; min-block-size: 44px; align-content: center; }
-.exports h2 { display: inline; font: 500 1rem/1.4 var(--ff-ui); }
+.exports h2 { display: inline; font: 600 var(--fs-title-sm)/1.4 var(--ff-ui); }
 .downloads { margin-block: 8px; text-align: start; }
 
 .rowDetails { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: var(--fs-ui); }
@@ -55,7 +55,7 @@
 }
 .assignment { padding: 18px 0; text-align: start; }
 .assignment + .assignment, .exportRow + .exportRow { border-top: 1px solid var(--rule-2); }
-.assignment > h2 { font: var(--fw-heading, 500) var(--fs-title)/1.25 var(--ff-display); margin: 0; text-wrap: balance; }
+.assignment > h2 { font: 600 var(--fs-title-sm)/1.25 var(--ff-display); margin: 0; text-wrap: balance; }
 .assignment > p, .exportRow p { margin: 0; color: var(--ink-2); }
 .exportRow { gap: 6px; padding-block: 4px 12px; }
 .exportRow h3 { margin: 8px 0 4px; font: 600 var(--fs-ui)/1.45 var(--ff-ui); }
@@ -114,7 +114,7 @@
   --writing: #dec18a;
   --other: #81857e;
   color: var(--ink-2);
-  font: 450 var(--fs-sm)/1.45 var(--ff-ui);
+  font: 400 var(--fs-sm)/1.45 var(--ff-ui);
 }
 :global(html[data-theme="light"]) :is(.legend,.total) {
   --submitted: #347765;

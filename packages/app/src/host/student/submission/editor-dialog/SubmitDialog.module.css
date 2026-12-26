@@ -8,7 +8,7 @@
   display: block;
   min-width: 0;
   overflow-wrap: anywhere;
-  font: 400 .9375rem/1.45 var(--ff-ui, "Ductura UI", sans-serif);
+  font: 400 var(--fs-ui)/1.45 var(--ff-ui, var(--ff-ui));
 }
 
 /* Keep the title and deadline together, without a second panel inside the sheet. */
@@ -19,14 +19,14 @@
 }
 
 .infoBox > b {
-  font-size: 1rem;
+  font-size: var(--fs-ui);
   font-weight: 600;
 }
 
 .infoBox > p {
   margin: 3px 0 0;
   color: var(--sub, var(--ink-2));
-  font-size: .875rem;
+  font-size: var(--fs-ui);
   line-height: 1.45;
   white-space: pre-wrap;
 }
@@ -37,7 +37,7 @@
 }
 
 .stack[data-submit-stage="confirm"] > p:first-child {
-  font-size: 1rem;
+  font-size: var(--fs-ui);
   font-weight: 500;
   color: var(--text, var(--ink));
 }
@@ -54,7 +54,7 @@
 .intro {
   margin: 4px 0 8px;
   color: var(--sub, var(--ink-2));
-  font-size: 14.4px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 
@@ -77,13 +77,13 @@
 /* `.entry small` of the sample: small is --muted at .855rem. */
 .sub {
   color: var(--muted, var(--ink-2));
-  font-size: 13.68px;
+  font-size: var(--fs-ui);
   line-height: 1.35;
 }
 
 .stack h3, .stack h4 {
   margin: 14px 0 6px;
-  font: 600 1rem/1.4 var(--ff-ui, "Ductura UI", sans-serif);
+  font: 600 var(--fs-ui)/1.4 var(--ff-ui, var(--ff-ui));
   color: var(--text, var(--ink));
   letter-spacing: -.015em;
 }
@@ -92,7 +92,7 @@
   display: grid;
   gap: 5px;
   color: var(--sub, var(--ink-2));
-  font-size: .875rem;
+  font-size: var(--fs-ui);
 }
 
 .q > div > b {
@@ -139,7 +139,7 @@
   width: 100%;
   margin: 0 0 6px;
   padding: 0;
-  font-size: 14.4px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   line-height: 1.45;
   color: var(--text);
@@ -157,7 +157,7 @@
 }
 
 .stack :is(p, label, ol) {
-  font-size: 14.4px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 
@@ -165,8 +165,8 @@
   display: block;
   margin: 14px 0 7px;
   color: var(--text);
-  font-size: 13.92px;
-  font-weight: 550;
+  font-size: var(--fs-ui);
+  font-weight: 600;
   letter-spacing: normal;
   text-transform: none;
 }
@@ -182,7 +182,7 @@
   border-radius: 9px;
   color: var(--text);
   font: inherit;
-  font-size: 15.2px;
+  font-size: var(--fs-ui);
   line-height: 1.45;
 }
 
@@ -203,8 +203,8 @@
   border-radius: 8px;
   color: var(--text);
   font: inherit;
-  font-size: 14.5px;
-  font-weight: 550;
+  font-size: var(--fs-ui);
+  font-weight: 500;
   line-height: 1.3;
   margin: 4px 8px 4px 0;
   /* The ui Button's gold glow (--btn-glow) is not in the sample: one gold action per dialog, the rest are soft. */
@@ -229,8 +229,8 @@
   border: 1px solid var(--line2);
   border-radius: 8px;
   color: var(--text);
-  font-size: 14.5px;
-  font-weight: 550;
+  font-size: var(--fs-ui);
+  font-weight: 500;
 }
 
 .srOnly {

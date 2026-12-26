@@ -1,6 +1,6 @@
 .measures { display: grid; gap: var(--space-3, 12px); }
-.measures h2 { margin: 0; color: var(--ink); font-family: var(--ff-display); font-size: 1.25rem; }
-.note { margin: 0; color: var(--ink-3); font-size: 0.875rem; }
+.measures h2 { margin: 0; color: var(--ink); font-family: var(--ff-display); font-size: var(--fs-title-sm); }
+.note { margin: 0; color: var(--ink-3); font-size: var(--fs-ui); }
 
 .chart {
   display: grid;

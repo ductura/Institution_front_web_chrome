@@ -4,7 +4,7 @@
   --studio-hover: #343532; --studio-ui: "Ductura UI", sans-serif; --studio-display: var(--ff-heading, "Ductura Display", Georgia, serif);
   position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
   padding: 0; margin: 0; border: 0; border-radius: 0; overflow: hidden;
-  background: var(--studio-bg); color: var(--studio-ink); font: 400 15px/1.49 var(--studio-ui);
+  background: var(--studio-bg); color: var(--studio-ink); font: 400 var(--fs-ui)/1.49 var(--studio-ui);
   letter-spacing: normal; text-align: left; overflow-wrap: anywhere;
 }
 :global([data-theme="light"]) .dialog {
@@ -18,7 +18,7 @@
 .dialog :is(button, a) {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 11px;
   min-height: 36px; border-radius: 8px; border: none; background: transparent; color: inherit;
-  font: 520 .91rem/1.28 var(--studio-ui); text-decoration: none; cursor: pointer;
+  font: 500 var(--fs-ui)/1.28 var(--studio-ui); text-decoration: none; cursor: pointer;
 }
 .dialog :is(button, a):hover { background: var(--studio-hover); color: var(--studio-ink); }
 .dialog :is(button, a):focus-visible, .search:focus-within { outline: 2px solid var(--studio-gold); outline-offset: 3px; }
@@ -26,12 +26,12 @@
   display: flex; align-items: center; gap: 18px; padding: calc(10px + env(safe-area-inset-top)) 18px 10px;
   background: var(--studio-panel); border-bottom: 1px solid var(--studio-line);
 }
-.header button, .role { padding: 8px; min-height: 39px; color: var(--studio-sub); font-size: .9rem; }
+.header button, .role { padding: 8px; min-height: 39px; color: var(--studio-sub); font-size: var(--fs-ui); }
 .role, .logo { display: inline-flex; align-items: center; gap: 9px; }
 .role { line-height: 1.28; border-radius: 8px; border: 1px solid var(--studio-border); color: inherit; padding-inline: 12px; }
-.logo { border-left: 1px solid var(--rule-2); padding-left: 17px; font: 500 1.61rem/1 var(--ff-brand); letter-spacing: -.035em; }
+.logo { border-left: 1px solid var(--rule-2); padding-left: 17px; font: 500 var(--fs-display-sm)/1 var(--ff-brand); letter-spacing: -.035em; }
 .logo svg { width: 31px; height: 28px; }
-.title { min-width: 0; flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .88rem; color: var(--studio-sub); }
+.title { min-width: 0; flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-ui); color: var(--studio-sub); }
 .title span { margin-left: 10px; color: var(--studio-muted); }
 .scroll { min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .wrap { max-width: 1450px; margin: 0 auto; padding: clamp(18px, 2.1vw, 38px) clamp(18px, 3.15vw, 56px) calc(56px + env(safe-area-inset-bottom)); }
@@ -42,12 +42,12 @@
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .hero > div:first-child { width: 60%; max-width: 660px; }
-.kicker { color: var(--studio-gold); font: 600 .7rem/1.4 var(--studio-ui); letter-spacing: .135em; text-transform: uppercase; }
-.hero h2 { font: 470 clamp(2rem, 3.3vw, 3.1rem)/1.04 var(--studio-display); letter-spacing: -.05em; margin: 10px 0 6px; text-wrap: balance; color: inherit; }
-.hero p { font: 400 1.02rem/1.5 var(--studio-ui); color: var(--studio-sub); max-width: 445px; text-wrap: pretty; margin: 0; }
+.kicker { color: var(--studio-gold); font: 600 var(--fs-ui)/1.4 var(--studio-ui); }
+.hero h2 { font: 500 var(--fs-md)/1.04 var(--studio-display); letter-spacing: -.05em; margin: 10px 0 6px; text-wrap: balance; color: inherit; }
+.hero p { font: 400 var(--fs-md)/1.5 var(--studio-ui); color: var(--studio-sub); max-width: 445px; text-wrap: pretty; margin: 0; }
 .actions, .find { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .actions { margin-top: 14px; }
-.actions :is(button, a) { font: 600 .94rem var(--studio-ui); min-height: 44px; padding: 11px 16px; }
+.actions :is(button, a) { font: 600 var(--fs-ui) var(--studio-ui); min-height: 44px; padding: 11px 16px; }
 .actions a { background: var(--studio-ink); color: var(--studio-bg); }
 .actions a svg { color: inherit; }
 .actions :is(button, a):hover { background: #43453c; color: #fff; }
@@ -57,7 +57,7 @@
 .find { margin: 23px 0 16px; justify-content: space-between; }
 .switch, .search { display: flex; align-items: center; background: var(--studio-panel); border: 1px solid var(--studio-line); border-radius: 11px; }
 .dialog .switch { gap: 3px; padding: 3px; --seg-pad-radius: 8px; }
-.dialog .switch button { font-size: .89rem; padding: 8px 14px; color: var(--studio-sub); border-radius: 8px; }
+.dialog .switch button { font-size: var(--fs-ui); padding: 8px 14px; color: var(--studio-sub); border-radius: 8px; }
 .dialog .switch > span, .dialog .switch:not([data-slide]) button[aria-pressed=true] {
   background: #e7e7e5;
 }
@@ -66,11 +66,11 @@
 .dialog .switch button[aria-pressed=true] { color: var(--studio-ink); }
 .dialog .switch[data-slide] button[aria-pressed=true] { background: transparent; }
 .search { border-color: var(--studio-border); padding: 0 12px; color: var(--studio-muted); max-width: 100%; }
-.search input[type=search] { background: none; border: none; outline: none; padding: 9px 10px; width: 232px; color: var(--studio-ink); font: 440 .94rem/1.42 var(--studio-ui); }
+.search input[type=search] { background: none; border: none; outline: none; padding: 9px 10px; width: 232px; color: var(--studio-ink); font: 400 var(--fs-ui)/1.42 var(--studio-ui); }
 .search input::placeholder { color: var(--studio-muted); }
 .directory { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 13px; }
 .directory h3 {
-  display: flex; align-items: center; gap: 10px; font: 595 .97rem/1.18 var(--studio-ui); letter-spacing: -.01em;
+  display: flex; align-items: center; gap: 10px; font: 600 var(--fs-ui)/1.18 var(--studio-ui); letter-spacing: -.01em;
   color: var(--studio-gold); padding: 9px 8px 15px; border-bottom: 1px solid var(--studio-border); margin: 0 0 6px;
 }
 .directory :is(a, button) { width: 100%; justify-content: start; padding: 10px 8px; gap: 9px; text-align: left; min-height: 42px; }
@@ -82,7 +82,7 @@
 @media (max-width: 1260px) and (min-width: 1041px) {
   .directory { gap: 7px; }
   .directory :is(a, button) svg:last-child { display: none; }
-  .directory :is(a, button) { font-size: .87rem; }
+  .directory :is(a, button) { font-size: var(--fs-ui); }
 }
 @media (max-width: 1040px) {
   .directory { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 24px; }
@@ -96,7 +96,7 @@
 @media (max-width: 760px) {
   .header { padding-inline: 10px; }
   .header button { min-width: 44px; min-height: 44px; }
-  .hero h2 { font-size: 1.85rem; }
+  .hero h2 { font-size: var(--fs-md); }
   .art, .kicker { display: none; }
   .hero > div:first-child { width: 100%; }
   .search, .switch button { min-height: 44px; }
@@ -113,16 +113,16 @@
 @media (max-width: 590px) {
   .header { gap: 5px; padding-block: calc(7px + env(safe-area-inset-top)) 7px; }
   .header button span { display: none; }
-  .logo { font-size: 1.36rem; gap: 6px; padding-left: 9px; }
+  .logo { font-size: var(--fs-title-lg); gap: 6px; padding-left: 9px; }
   .logo svg { width: 24px; }
-  .role { font-size: .81rem; padding: 8px; gap: 7px; }
+  .role { font-size: var(--fs-ui); padding: 8px; gap: 7px; }
   .hero { padding: 0 0 14px; }
-  .hero p { font-size: .927rem; }
+  .hero p { font-size: var(--fs-ui); }
   .hero h2 { margin-top: 0; }
-  .actions :is(button, a) { font-size: .83rem; padding: 10px; gap: 5px; }
+  .actions :is(button, a) { font-size: var(--fs-ui); padding: 10px; gap: 5px; }
   .directory { grid-template-columns: minmax(0, 1fr); gap: 19px; }
   .directory h3 { padding-block: 4px 11px; }
-  .directory :is(a, button) { font-size: .969rem; gap: 13px; }
+  .directory :is(a, button) { font-size: var(--fs-ui); gap: 13px; }
   .search { padding: 0 8px; }
 }
 @media (max-width: 390px) {
@@ -130,7 +130,7 @@
   .logo svg { display: none; }
   .header { gap: 2px; }
   .actions { gap: 6px; }
-  .actions :is(button, a) { padding-inline: 7px; font-size: .81rem; }
+  .actions :is(button, a) { padding-inline: 7px; font-size: var(--fs-ui); }
 }
 
 /* STUDIO-NASTAVNIK-IZGLED-WEB: Studio je prozor nad radom, kao u prototipu (prozor.css: 1240 px, radijus 19, zamućena pozadina).
@@ -169,7 +169,7 @@
 .sentence {
   position: fixed; z-index: 25; left: 50%; transform: translateX(-50%); bottom: calc(29px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--stroke);
-  box-shadow: 0 7px 45px #0003; border-radius: 12px; font-size: .86rem; width: max-content; max-width: 100%; color: var(--fg);
+  box-shadow: 0 7px 45px #0003; border-radius: 12px; font-size: var(--fs-ui); width: max-content; max-width: 100%; color: var(--fg);
 }
 .sentence button { display: inline-flex; align-items: center; justify-content: center; height: 36px; width: 36px; padding: 0; background: none; color: inherit; border: 0; }
 .sentence button:disabled { opacity: .4; }
@@ -200,7 +200,7 @@
   background: var(--surface); color: var(--fg); font: inherit; font-size: 1rem;
 }
 .sample[data-studio-replay] :is(h2,p) { margin: 0; }
-.sample[data-studio-replay] h2 { font: 500 1.85rem/1.1 var(--ff-heading, "Ductura Display", serif); }
+.sample[data-studio-replay] h2 { font: 500 var(--fs-md)/1.1 var(--ff-heading, "Ductura Display", serif); }
 .sample[data-studio-replay] p { color: var(--subtle); }
 .sample[data-studio-replay] header { display: flex; justify-content: space-between; align-items: center; }
 .sample[data-studio-replay] button { display: grid; place-items: center; padding: 0; width: 44px; height: 44px; }
@@ -224,12 +224,12 @@
   padding-bottom: calc(22px + env(safe-area-inset-bottom)); overscroll-behavior: contain;
 }
 .sample[data-practice] :is(h2,p) { margin: 0; }
-.sample[data-practice] h2 { font: 500 1.9rem/1.12 var(--ff-heading, "Ductura Display", Georgia, serif); }
+.sample[data-practice] h2 { font: 500 var(--fs-md)/1.12 var(--ff-heading, "Ductura Display", Georgia, serif); }
 .sample[data-practice] p { color: var(--subtle); line-height: 1.45; }
 .sample[data-practice] :is(a,button) { box-sizing: border-box; min-height: 44px; }
 .sample[data-practice] a {
   display: flex; align-items: center; padding: 8px 14px; border: 1px solid var(--stroke);
-  border-radius: 8px; background: var(--surface); font-weight: 550; text-decoration: none;
+  border-radius: 8px; background: var(--surface); font-weight: 500; text-decoration: none;
 }
 .sample[data-practice] a:is(:first-of-type,:hover) { background: var(--cta); color: var(--on-cta); }
 .sample[data-practice] div { margin-block-start: 6px; }

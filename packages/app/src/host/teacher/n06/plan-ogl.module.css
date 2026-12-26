@@ -24,8 +24,8 @@
 :global([data-editor-look]) .body > b {
   color: var(--text);
   grid-column: 2;
-  font-size: .94rem;
-  font-weight: 540;
+  font-size: var(--fs-ui);
+  font-weight: 500;
 }
 
 :global([data-editor-look]) .body > small {
@@ -75,7 +75,7 @@
 :global([data-editor-look]) .link {
   justify-self: start;
   min-height: 34px;
-  font-size: .88rem;
+  font-size: var(--fs-ui);
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -107,8 +107,8 @@
 }
 
 :global([data-editor-look]) .more > summary {
-  font-size: 14.96px;
-  font-weight: 560;
+  font-size: var(--fs-ui);
+  font-weight: 500;
   padding: 10px 0;
   color: var(--gold);
   line-height: 1.55;
@@ -162,7 +162,7 @@
   width: 100%;
   color: var(--gold);
   border: 0; background: transparent; padding: 0;
-  font: 500 .9rem/1.4 "Ductura UI", sans-serif;
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
   text-align: start;
 }
 .planScope[data-editor-look] .body > div:has(> textarea) { margin-bottom: 0; }
@@ -173,5 +173,5 @@
   max-height: 12em;
 }
 
-.planScope .draftHeading { margin: 18px 0 0; font: 600 1rem/1.4 "Ductura UI", sans-serif; color: var(--text); }
+.planScope .draftHeading { margin: 18px 0 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--text); }
 @media (max-width: 760px) { .planScope .draftHeading { display: none; } }

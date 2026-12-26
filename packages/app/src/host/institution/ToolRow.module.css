@@ -11,16 +11,16 @@
   min-block-size: var(--dens-row, 40px);
   padding-block: 4px;
   border-block-start: 1px solid var(--calm-line, var(--rule-2));
-  font-size: var(--dens-text, 14px);
+  font-size: var(--dens-text, var(--fs-ui));
 }
 .text { min-width: 0; }
 .text h3 {
   margin: 0;
-  font: 500 var(--dens-text, 14px)/1.4 var(--ff-ui);
+  font: 500 var(--dens-text, var(--fs-ui))/1.4 var(--ff-ui);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.text p { font-size: 13px; line-height: 1.45; }
+.text p { font-size: var(--fs-ui); line-height: 1.45; }
 .text:only-child, .tool > :nth-child(n + 3) { grid-column: 1 / -1; }
 /* The field takes the column, its button stands beside it. */
 .form {

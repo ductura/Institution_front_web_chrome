@@ -31,7 +31,7 @@
 .heading {
   margin: 0 0 8px;
   font-family: var(--ff-display);
-  font-size: 45px;
+  font-size: var(--fs-hero);
   font-weight: 500;
   line-height: 1.08;
   letter-spacing: -0.025em;
@@ -39,7 +39,7 @@
 
 .body {
   margin: 0;
-  font-size: 19px;
+  font-size: var(--fs-title-sm);
   color: var(--ink-2);
 }
 
@@ -52,7 +52,7 @@
 .codeHeading {
   margin: 0 0 16px;
   font-family: var(--ff-display);
-  font-size: 36px;
+  font-size: var(--fs-hero);
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.025em;
@@ -66,7 +66,7 @@
 .nextHeading {
   margin: 0 0 18px;
   font-family: var(--ff-display);
-  font-size: 29px;
+  font-size: var(--fs-page);
   font-weight: 500;
   line-height: 1.1;
 }
@@ -102,20 +102,20 @@
   border-radius: 50%;
   color: var(--accent);
   font-family: var(--ff-display);
-  font-size: 20px;
+  font-size: var(--fs-title);
 }
 
 .stepTitle {
   display: block;
   margin-bottom: 4px;
   font-family: var(--ff-display);
-  font-size: 20px;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 
 .stepBody {
   display: block;
-  font-size: 15px;
+  font-size: var(--fs-ui);
   color: var(--ink-2);
 }
 
@@ -148,10 +148,10 @@
   }
 
   .heading {
-    font-size: 37px;
+    font-size: var(--fs-hero);
   }
 
   .codeHeading {
-    font-size: 30px;
+    font-size: var(--fs-page);
   }
 }

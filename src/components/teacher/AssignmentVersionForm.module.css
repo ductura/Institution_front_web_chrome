@@ -38,7 +38,7 @@ div.times {
   align-items: baseline;
   padding-top: 6px;
 }
-.range h3 { margin: 0; font: 480 1.55rem/1.2 var(--ff-display); }
+.range h3 { margin: 0; font: 600 var(--fs-ui)/1.2 var(--ff-display); }
 .range p { margin: 0; font-size: var(--fs-sm); }
 .help { border-block: 1px solid var(--rule-2); }
 .help summary {
@@ -49,9 +49,9 @@ div.times {
   gap: 12px;
   cursor: pointer;
   list-style: none;
-  font-weight: 550;
+  font-weight: 500;
 }
 .help summary::-webkit-details-marker { display:none; }
-.help summary::after { content: "+" / ""; color: var(--accent); font-size: 1.25rem; }
+.help summary::after { content: "+" / ""; color: var(--accent); font-size: var(--fs-title); }
 .help[open] summary::after { content: "−" / ""; }
 .help[open] { padding-block-end: 14px; }

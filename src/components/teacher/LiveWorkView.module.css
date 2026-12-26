@@ -26,7 +26,7 @@
 .status {
   max-width: 720px;
   margin: 0 auto 10px;
-  font-size: 13px;
+  font-size: var(--fs-ui);
 }
 
 /* A word longer than the line breaks on the paper instead of leaving it. */
@@ -38,7 +38,7 @@
 .text h2,
 .text h3,
 .text h4 {
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.35;
 }
 
@@ -49,7 +49,7 @@
 .note {
   max-width: 720px;
   margin: 12px auto 0;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   color: var(--ink-3);
 }
 
@@ -58,18 +58,18 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--sheet);
-  font-size: 14px;
+  font-size: var(--fs-ui);
   line-height: 1.55;
 }
 
 .limits h2 {
   margin: 0 0 10px;
-  font-size: 16px;
+  font-size: var(--fs-title-sm);
 }
 
 .limits h3 {
   margin: 16px 0 6px;
-  font-size: 14px;
+  font-size: var(--fs-ui);
 }
 
 .limits ul {
@@ -100,7 +100,7 @@
 
 .muted {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .link {
@@ -109,7 +109,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
   text-decoration: underline;
   cursor: pointer;
@@ -135,12 +135,12 @@
   border: 1px solid var(--rule-2);
   border-radius: var(--radius);
   background: var(--chrome);
-  font-size: 13px;
+  font-size: var(--fs-ui);
 }
 
 .summaryState h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-title-sm);
 }
 
 /* WEB-34: the previous and the next work in the N-06 frame; each link is a

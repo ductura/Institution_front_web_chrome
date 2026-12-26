@@ -64,7 +64,7 @@
 }
 :global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) > header h2 {
   margin: 0;
-  font: var(--fw-heading, 480) 1.55rem/1.2 var(--ff-display);
+  font: 600 var(--fs-md)/1.2 var(--ff-display);
   letter-spacing: -.025em;
 }
 :global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) > header button {
@@ -87,7 +87,7 @@ dialog[open]:has(.composer, .surface) :is(select, input, textarea) {
   padding: 10px 12px;
   border-radius: 9px;
   background: var(--post-field);
-  font-family: var(--ff-ui, sans-serif);
+  font-family: var(--ff-ui);
   font-size: max(16px, 1rem);
   font-weight: 400;
   line-height: 1.45;
@@ -98,7 +98,7 @@ dialog[open]:has(.composer, .surface) :is(select,input,textarea):not([aria-inval
 }
 dialog[open]:has(.composer, .surface) label {
   color: var(--ink);
-  font: 450 .95rem/1.4 var(--ff-ui);
+  font: 400 var(--fs-ui)/1.4 var(--ff-ui);
 }
 dialog[open] .surface .composer form { gap: var(--post-gap); }
 dialog[open] .composer textarea { min-height: 74px; max-height: 35dvh; resize: vertical; }
@@ -118,9 +118,9 @@ dialog[open] .composer textarea { min-height: 74px; max-height: 35dvh; resize: v
 }
 .target strong { color: var(--ink); font-weight: 600; }
 .composer .preview { gap: 12px; }
-.composer .preview h3 { font: 550 1rem/1.4 var(--ff-ui); }
+.composer .preview h3 { font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
 .composer .preview h4 {
-  font: var(--fw-heading, 500) 1.45rem/1.25 var(--ff-display);
+  font: 600 var(--fs-ui)/1.25 var(--ff-display);
   padding-top: 16px;
   border-top: 1px solid var(--post-edge);
 }

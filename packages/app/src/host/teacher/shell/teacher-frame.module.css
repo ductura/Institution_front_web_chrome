@@ -2,9 +2,9 @@
 .acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); }
 .acts[data-align="start"] { justify-content: flex-start; }
 /* The page title at the size of the student's pages (as on "Radovi uz mentora"). */
-:global(html[data-look] [data-page="true"]) .compact header h1 { font-size: calc(36px * var(--appearance-zoom, 1)); line-height: 1.12; }
+:global(html[data-look] [data-page="true"]) .compact header h1 { font-size: var(--fs-title-lg); line-height: 1.12; }
 @media (max-width: 640.98px) {
-  :global(html[data-look] [data-page="true"]) .compact header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
+  :global(html[data-look] [data-page="true"]) .compact header h1 { font-size: var(--fs-title-lg); }
 }
 /* Calm actions: the gold button stays the main one; every other action is text with a gold arrow. No plates and no boxes.
    The class is doubled to stand above the button's own tones. */

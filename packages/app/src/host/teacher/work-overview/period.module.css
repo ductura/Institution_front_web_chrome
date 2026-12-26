@@ -1,10 +1,10 @@
 /* The window of one period: its tools in one row, then the columns of the sessions. */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin-bottom: 14px; font-size: 14px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin-bottom: 14px; font-size: var(--fs-ui); }
 .arrows { display: flex; gap: 6px; }
 .find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
 .find label { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
-.find input { width: 72px; min-height: 36px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: transparent; color: var(--ink); font: 400 14px/1 var(--ff-ui); font-variant-numeric: tabular-nums; }
+.find input { width: 72px; min-height: 36px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: transparent; color: var(--ink); font: 400 var(--fs-ui)/1 var(--ff-ui); font-variant-numeric: tabular-nums; }
 .find input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.find [role="alert"] { flex: 1 1 100%; font-size: 13px; color: var(--ink-2); text-align: end; }
+.find [role="alert"] { flex: 1 1 100%; font-size: var(--fs-ui); color: var(--ink-2); text-align: end; }
 .none { margin: 32px 0; color: var(--ink-3); text-align: center; }
 @media (max-width: 720px) { .bar { gap: 6px 12px; } .only { order: 1; flex: 1 1 100%; } .find { gap: 6px; } .find input { width: 56px; } }

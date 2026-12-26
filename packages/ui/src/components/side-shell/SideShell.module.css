@@ -215,7 +215,7 @@
   min-height: var(--row);
   padding: 0 var(--pad-x);
   color: var(--ink);
-  font: 500 24px / 1 var(--ff-brand);
+  font: 500 var(--fs-display-sm) / 1 var(--ff-brand);
   text-decoration: none;
 }
 
@@ -483,7 +483,7 @@ button.brand {
   border-radius: 9px;
   background: var(--rail-badge-gold);
   color: var(--rail-badge-ink);
-  font: 700 11px / 1 var(--ff-ui);
+  font: 600 var(--fs-2xs) / 1 var(--ff-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -621,7 +621,7 @@ button.brand {
   border-radius: 7px;
   background: var(--pin-tone);
   color: #fff;
-  font: 700 10px / 1 var(--ff-ui);
+  font: 600 var(--fs-2xs) / 1 var(--ff-ui);
   letter-spacing: 0.02em;
 }
 .pinMark[data-tone="indigo"] { --pin-tone: #4a3fb5; }
@@ -929,7 +929,7 @@ button.brand {
 .face[data-kind="mono"] {
   background: #3fb39a;
   color: #0f3d36;
-  font: 700 13px / 1 var(--ff-ui);
+  font: 600 var(--fs-ui) / 1 var(--ff-ui);
   letter-spacing: 0.02em;
 }
 
@@ -1049,7 +1049,7 @@ button.brand {
   width: 72px;
   height: 72px;
   border-radius: 20px;
-  font-size: 26px;
+  font-size: var(--fs-display-sm);
 }
 
 .face[data-size="large"] > svg {
@@ -1082,7 +1082,7 @@ button.brand {
   max-width: 100%;
   overflow-wrap: anywhere;
   color: var(--ink);
-  font: 600 18px / 1.25 var(--ff-display);
+  font: 600 var(--fs-title-sm) / 1.25 var(--ff-display);
 }
 
 .izbRole {
@@ -1328,7 +1328,7 @@ button.brand {
   padding: 1px 5px;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.22);
-  font: 700 11px / 16px var(--ff-ui);
+  font: 600 var(--fs-2xs) / 16px var(--ff-ui);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -1801,7 +1801,7 @@ button.brand {
   .title {
     overflow: hidden;
     color: var(--ink);
-    font: 600 15px / 18px var(--ff-ui);
+    font: 600 var(--fs-md) / 18px var(--ff-ui);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -1833,7 +1833,7 @@ button.brand {
 
   .side[data-here="true"] .menu::after {
     content: "⋯" / "";
-    font-size: 20px;
+    font-size: var(--fs-title);
     line-height: 1;
   }
 

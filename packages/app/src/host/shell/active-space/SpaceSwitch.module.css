@@ -11,4 +11,4 @@
   padding: var(--space-1h) var(--space-2h);
 }
 
-.label { color: var(--ink-3); font: 500 13px / 1.2 var(--ff-ui); }
+.label { color: var(--ink-3); font: 500 var(--fs-ui) / 1.2 var(--ff-ui); }

@@ -1,17 +1,17 @@
 /* The settings: a quiet index and one open section of rows. The page itself, its header and colours are the look's. */
 .desk{display:grid;grid-template-columns:216px minmax(0,700px);gap:56px;margin-top:22px;align-items:start}
 .desk>nav{position:sticky;top:22px;display:grid;gap:2px}
-.desk>nav a{display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:6px 12px;border-radius:10px;color:var(--ink-3);font-size:14.5px;line-height:1.3;text-decoration:none}
+.desk>nav a{display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:6px 12px;border-radius:10px;color:var(--ink-3);font-size:var(--fs-ui);line-height:1.3;text-decoration:none}
 .desk>nav a:hover{background:var(--lift);color:var(--ink)}
 .desk>nav a[aria-current]{background:var(--picked);color:var(--ink);font-weight:600}
 .desk>nav svg{display:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .desk .all{display:none}
 
 .pane{overflow-wrap:anywhere}
-.desk .pane h2{font:500 24px/1.2 var(--head);letter-spacing:-.018em}
-.desk .pane h3{margin-top:28px;font:600 14.5px/1.4 var(--ff-ui);letter-spacing:0}
+.desk .pane h2{font:600 var(--fs-title-sm)/1.2 var(--head);letter-spacing:-.018em}
+.desk .pane h3{margin-top:28px;font:600 var(--fs-ui)/1.4 var(--ff-ui);letter-spacing:0}
 .pane p{line-height:1.5}
-.desk .lead{max-width:62ch;margin-top:6px;color:var(--ink-3);font-size:14px}
+.desk .lead{max-width:62ch;margin-top:6px;color:var(--ink-3);font-size:var(--fs-ui)}
 .pane a{color:inherit;text-underline-offset:.25em;text-decoration-color:var(--ink-3)}
 .desk .pane :is([role=status],[role=alert]){margin-top:12px}
 
@@ -21,21 +21,21 @@
    lay out the shared fields, whose label, control and note are children of one element. */
 .rows{margin-top:14px;border-top:1px solid var(--line)}
 .rows>div,.own{display:grid;grid-template:"name control" auto "note control" auto/minmax(0,1fr) minmax(0,290px);gap:0 28px;align-items:center;min-height:62px;padding:9px 0;border-bottom:1px solid var(--line)}
-.rows>div>label{grid-area:name;align-self:end;color:var(--ink);font-size:14.5px;font-weight:500}
+.rows>div>label{grid-area:name;align-self:end;color:var(--ink);font-size:var(--fs-ui);font-weight:500}
 .rows>div>:is(select,input){grid-area:control}
-.rows>div>p{grid-area:note;align-self:start;max-width:52ch;font-size:13px}
+.rows>div>p{grid-area:note;align-self:start;max-width:52ch;font-size:var(--fs-ui)}
 .rows>div>label:has(input){grid-column:1/-1;flex-direction:row-reverse;justify-content:space-between}
 .rows>div>label:has(input):has(~p){grid-row:1;align-self:center;min-height:28px}
 .rows>div>label:has(input)+p{grid-column:1/-1}
 .rows>div>label>input{width:20px;height:20px;flex:none}
-.own>p:first-child{grid-area:name;align-self:end;font-size:14.5px;font-weight:500}
-.own>p[data-note]{grid-area:note;align-self:start;max-width:46ch;color:var(--ink-3);font-size:13px}
+.own>p:first-child{grid-area:name;align-self:end;font-size:var(--fs-ui);font-weight:500}
+.own>p[data-note]{grid-area:note;align-self:start;max-width:46ch;color:var(--ink-3);font-size:var(--fs-ui)}
 /* A name without a note stands in the middle of its row. */
 @media(min-width:641px){.rows>div>label:not(:has(~p)),.own>p:first-child:not(:has(~p)){grid-row:1/-1;align-self:center}}
 .own>div{grid-area:control;justify-self:end;max-width:100%}
 .own [role=group]{flex-wrap:wrap;border-radius:25px}
 .own .modes{display:flex;flex-wrap:wrap;gap:6px;border-radius:0}
-.modes button{display:grid;justify-items:center;gap:5px;min-width:74px;min-height:58px;padding:9px 8px;border:1px solid var(--line);border-radius:10px;background:none;font-size:13px}
+.modes button{display:grid;justify-items:center;gap:5px;min-width:74px;min-height:58px;padding:9px 8px;border:1px solid var(--line);border-radius:10px;background:none;font-size:var(--fs-ui)}
 .modes button:hover{background:var(--lift)}
 .modes button[aria-pressed=true]{border-color:var(--ink);background:var(--picked);font-weight:600}
 .own select{width:290px;max-width:100%}
@@ -48,27 +48,27 @@
 
 /* The preview of the region: what the chosen shapes look like, in the figures of the page. */
 .figures{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;margin:12px 0 0}
-.figures dt{color:var(--ink-3);font-size:13px}
-.figures dd{margin:2px 0 0;font:500 19px/1.35 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.figures dt{color:var(--ink-3);font-size:var(--fs-ui)}
+.figures dd{margin:2px 0 0;font:500 var(--fs-title-sm)/1.35 var(--serif);font-variant-numeric:lining-nums tabular-nums}
 
 /* The person: the picture (or the initials) beside the name. */
 .face{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 22px;align-items:center;margin-top:18px}
 .face>:is(img,b){grid-row:1/3;width:96px;height:96px;border-radius:22px;object-fit:cover}
-.face>b{display:grid;place-items:center;background:var(--c2);color:#10201c;font:600 34px/1 var(--ff-ui)}
-.face>strong{align-self:end;font:500 30px/1.15 var(--head);letter-spacing:-.02em}
-.face>p{align-self:start;color:var(--ink-3);font-size:13.5px}
+.face>b{display:grid;place-items:center;background:var(--c2);color:#10201c;font:600 var(--fs-page)/1 var(--ff-ui)}
+.face>strong{align-self:end;font:500 var(--fs-md)/1.15 var(--head);letter-spacing:-.02em}
+.face>p{align-self:start;color:var(--ink-3);font-size:var(--fs-ui)}
 .upload{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .upload>span{flex:1 1 260px}
 
 /* The notifications form is the shell's own (the bell opens the same one), so its fields are laid out from here. */
-.desk .notices>p:first-child{margin-top:6px;color:var(--ink-3);font-size:14px}
+.desk .notices>p:first-child{margin-top:6px;color:var(--ink-3);font-size:var(--fs-ui)}
 .notices :is(form,section,[role=group])>div{padding:4px 0;border-bottom:1px solid var(--line)}
 .notices{--cta-fill:var(--lift);--cta-fill-hover:var(--hover);--cta-fill-ink:var(--ink);--cta-fill-glow:transparent}
 .notices>form{margin-top:14px;border-top:1px solid var(--line)}
-.notices label:has(input){display:flex;flex-direction:row-reverse;justify-content:space-between;font-size:14.5px}
+.notices label:has(input){display:flex;flex-direction:row-reverse;justify-content:space-between;font-size:var(--fs-ui)}
 .notices label>input{width:20px;height:20px;flex:none}
 .notices form button[type=submit]{display:flex;margin:14px 0 0 auto;border-color:var(--field-rule)}
-.notices label{font-size:14.5px;font-weight:500;color:var(--ink)}
+.notices label{font-size:var(--fs-ui);font-weight:500;color:var(--ink)}
 .notices :is([role=group],form)>div:has(>:is(select,input[type=text],label+div)){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,290px);align-items:center;gap:0 28px;padding:9px 0}
 
 .code{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 26px;margin:14px 0;align-items:center}
@@ -76,12 +76,12 @@
 .codes{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin-top:14px;padding:22px 26px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade);counter-reset:code}
 .codes li{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid var(--paper-rule);counter-increment:code}
 .codes li::before{content:counter(code) ".";width:2ch;color:var(--paper-2);font-variant-numeric:tabular-nums;text-align:right}
-.codes code{font-size:15px}
+.codes code{font-size:var(--fs-ui)}
 
 @media(max-width:899.98px){
 .desk{grid-template-columns:minmax(0,1fr);gap:0}
 .desk>nav{position:static;gap:0;border-top:1px solid var(--line)}
-.desk>nav a,.desk>nav a[aria-current]{min-height:54px;padding:8px 4px;border-radius:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:16px;font-weight:500}
+.desk>nav a,.desk>nav a[aria-current]{min-height:54px;padding:8px 4px;border-radius:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:var(--fs-ui);font-weight:500}
 .desk>nav svg{display:block;color:var(--ink-3)}
 .desk:not([data-open])>div,.desk[data-open]>nav{display:none}
 .desk .all{display:inline-flex;min-height:44px;margin-bottom:6px}
@@ -101,7 +101,7 @@
 .figures{grid-template-columns:minmax(0,1fr)}
 .face{grid-template-columns:72px minmax(0,1fr);gap:4px 16px}
 .face>:is(img,b){width:72px;height:72px;border-radius:18px}
-.face>strong{font-size:25px}
+.face>strong{font-size:var(--fs-md)}
 .code{grid-template-columns:minmax(0,1fr)}
 .codes{grid-template-columns:minmax(0,1fr);padding:16px 20px}
 }

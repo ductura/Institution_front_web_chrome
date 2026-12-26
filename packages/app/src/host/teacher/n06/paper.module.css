@@ -54,7 +54,7 @@
   z-index: -1;
   overflow: hidden;
 }
-.kicker, .author { display: flex; align-items: center; gap: 10px; font-family: "Ductura UI", sans-serif; }
+.kicker, .author { display: flex; align-items: center; gap: 10px; font-family: var(--ff-ui); }
 .kicker { font-size: .765rem; letter-spacing: .16em; font-weight: 600; text-transform: uppercase; color: var(--paper-accent); line-height: 1.25; }
 .kicker::before { content: ""; width: 25px; height: 1.5px; background: var(--etched); }
 .title {
@@ -131,14 +131,14 @@
   }
   .heading { padding: 32px 0 24px; margin-bottom: 26px; }
   .engraving { width: 62%; right: -42px; }
-  .kicker { font-size: .7rem; letter-spacing: .125em; gap: 8px; }
+  .kicker { font-size: var(--fs-xs); letter-spacing: .125em; gap: 8px; }
   .kicker::before { width: 18px; }
-  .author { font-size: .815rem; gap: 6px; }
+  .author { font-size: var(--fs-ui); gap: 6px; }
   .paper :is(h1, h2)[data-node-id] { margin-bottom: 17px; font-size: calc(1.51rem * min(var(--paper-scale), 1.18)); }
   .paper p[data-node-id]:not([data-block]) { margin-bottom: 40px; }
 }
 @media (max-width: 389px) {
-  .author { font-size: .79rem; gap: 5px; }
+  .author { font-size: var(--fs-sm); gap: 5px; }
 }
 @media (max-width: 340px) {
   .author { display: grid; gap: 2px; }

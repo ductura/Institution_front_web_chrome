@@ -8,17 +8,17 @@
 .title > span:last-child:not(.heading) { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .heading { display: inline-flex; align-items: center; gap: 7px; }
 .icon { width: 14px; height: 14px; color: var(--ink-muted); flex: none; }
-.muted { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
-.legend { margin: 0; display: grid; gap: 6px; font-size: 13px; }
+.muted { margin: 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-3); }
+.legend { margin: 0; display: grid; gap: 6px; font-size: var(--fs-ui); }
 .legend div { display: flex; justify-content: space-between; gap: 8px; }
 .legend dt { color: var(--ink-3); }
 .legend dd { margin: 0; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
 .links { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 6px 0 0; padding: 0; list-style: none; }
-.links a { display: inline-flex; align-items: center; min-height: var(--target-dense, 24px); font-size: 13px; }
+.links a { display: inline-flex; align-items: center; min-height: var(--target-dense, 24px); font-size: var(--fs-ui); }
 .days { display: flex; align-items: flex-end; gap: 8px; height: 82px; margin: 0; padding: 0; list-style: none; }
 .days li {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px;
-  font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums;
+  font-size: var(--fs-2xs); color: var(--ink-3); font-variant-numeric: tabular-nums;
 }
 .days i { width: 100%; height: 4px; border-radius: 5px 5px 2px 2px; background: var(--ink-muted); opacity: 0.55; }
 .days li:last-child { color: var(--accent); }
@@ -33,7 +33,7 @@
 .days [data-level="8"] i { height: 35px; }
 .days [data-level="9"] i { height: 40px; }
 .days [data-level="10"] i { height: 44px; }
-.inserts { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.inserts { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--fs-ui); color: var(--ink-2); }
 .inserts li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .inserts b { font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .inserts + .muted { margin-top: 8px; }

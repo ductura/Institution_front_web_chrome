@@ -14,7 +14,7 @@ div.fields select {
 }
 @media (min-width: 310px) and (max-width: 375px) {
   .fields { grid-template-columns: minmax(0, 1fr) 120px; }
-  div.fields label { font-size: .85rem; }
+  div.fields label { font-size: var(--fs-ui); }
   div.fields select { padding-inline: 4px; }
 }
 

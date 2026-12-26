@@ -17,7 +17,7 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .course { padding: 22px 24px; gap: 14px; }
-.course h2 { margin: 0; font: var(--fw-heading, 500) var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
+.course h2 { margin: 0; font: 600 var(--fs-md)/1.15 var(--ff-display); letter-spacing: -0.015em; }
 @media (max-width: 640px) { .course { padding: 16px; } }
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .course { background: var(--card); } }

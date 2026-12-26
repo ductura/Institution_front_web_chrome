@@ -53,7 +53,7 @@
 /* The glass switch of the public landing page (25 Nov 2026): one choice of a few, inside `.segmented`. */
 .button[data-tone="segment"] {
   min-height: 34px; padding: 7px 16px; border: 0; border-radius: 999px;
-  background: transparent; color: var(--ink-3); font: 500 13.5px / 1.2 var(--ff-ui); box-shadow: none;
+  background: transparent; color: var(--ink-3); font: 500 var(--fs-ui) / 1.2 var(--ff-ui); box-shadow: none;
 }
 .button[data-tone="segment"]:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) { background: transparent; color: var(--ink); box-shadow: none; }
 .button[data-tone="segment"]:active:not(:disabled, [aria-disabled="true"]) { scale: none; box-shadow: none; }

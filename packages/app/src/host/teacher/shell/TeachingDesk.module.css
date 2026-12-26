@@ -53,7 +53,7 @@
   gap: 8px;
 }
 :global(html[data-look] main[data-page]) .desk > div > header h1 {
-  font: var(--fw-heading, 430) calc(clamp(2.875rem,4.6vw,4.75rem) * var(--appearance-zoom,1))/1.08 var(--ff-display);
+  font: 600 var(--fs-title-lg)/1.08 var(--ff-display);
   letter-spacing: -.043em;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -87,7 +87,7 @@
 @media(max-width:680px) {
   .desk .date {display:none}
   .desk {padding-top:30px}
-  :global(html[data-look] main[data-page]) .desk[data-teaching="courses"] > div > header h1 {font-size:calc(clamp(2rem,10vw,2.6875rem) * var(--appearance-zoom,1))}
+  :global(html[data-look] main[data-page]) .desk[data-teaching="courses"] > div > header h1 {font-size:var(--fs-title-lg)}
 }
 @media(max-width:640px) {
   :global(main[data-page="true"]):has(> .desk) { padding-inline: 18px; }
@@ -144,7 +144,7 @@
 
 @media (max-width:640px) {
   :global(html[data-look] main[data-page]) .desk[data-teaching="course"] > div > header h1 {
-    font-size:calc(clamp(2rem,9vw,2.6875rem) * var(--appearance-zoom,1));
+    font-size:var(--fs-title-lg);
   }
   .desk[data-teaching="course"] > div > header > p {font-size:var(--fs-ui)}
 }
@@ -154,7 +154,7 @@
 .desk[data-teaching="assignment"] :is(button,a,select,input,textarea) {max-inline-size:100%;box-sizing:border-box}
 @media (max-width:680px) {
   :global(html[data-look] main[data-page]) .desk[data-teaching="assignment"] > div > header h1 {
-    font-size:calc(clamp(2rem,9vw,2.6875rem) * var(--appearance-zoom,1));
+    font-size:var(--fs-title-lg);
   }
   .desk[data-teaching="assignment"] :is(select,textarea,input:not([type="checkbox"],[type="radio"])) {font-size:max(16px,var(--fs-ui))}
   .desk[data-teaching="assignment"] button {white-space:normal;overflow-wrap:anywhere}
@@ -166,13 +166,13 @@
   row-gap: 16px;
 }
 :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
-  font-size: calc(36px * var(--appearance-zoom,1));
+  font-size: var(--fs-title-lg);
 }
 .desk:has([data-task-step]) > div > header { margin-top: 6px; }
 .desk:has([data-task-step]) > div > p > a { text-decoration: none; }
 @media (max-width:680px) {
   :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
-    font-size: calc(29px * var(--appearance-zoom,1));
+    font-size: var(--fs-title-lg);
   }
   .desk:has([data-task-step]) > div > header { margin-top: 0; }
 }
@@ -206,7 +206,7 @@
 
 /* List screens: the 36 px title of the submissions list, with the page's actions beside it where there is room. */
 :global(html[data-look] main[data-page]) .desk.desk[data-list] > div > header h1 {
-  font-size: calc(36px * var(--appearance-zoom,1));
+  font-size: var(--fs-title-lg);
 }
 @media(min-width:1050px) {
   :global(html[data-look] main[data-page]) .desk.desk[data-teaching="course"][data-list] > div:has(> header + div[data-align]) {
@@ -219,6 +219,6 @@
 }
 @media(max-width:640px) {
   :global(html[data-look] main[data-page]) .desk.desk[data-list] > div > header h1 {
-    font-size: calc(29px * var(--appearance-zoom,1));
+    font-size: var(--fs-title-lg);
   }
 }

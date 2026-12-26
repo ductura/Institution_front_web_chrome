@@ -27,14 +27,14 @@
 
 .download h2 {
   position: relative;
-  font: var(--fw-heading, 400) clamp(30px, 4.4vw, 44px)/1.15 var(--ff-display);
+  font: 600 clamp(30px, 4.4vw, 44px)/1.15 var(--ff-display);
   letter-spacing: normal;
   margin: 0;
 }
 
 .download p {
   color: var(--ink-2);
-  font-size: 17.5px;
+  font-size: var(--fs-title-sm);
   line-height: 1.6;
   margin: 10px auto 0;
   max-width: 40ch;
@@ -46,7 +46,7 @@
 }
 
 .download .small {
-  font-size: 15.5px;
+  font-size: var(--fs-ui);
   color: var(--ink-3);
   margin-top: 16px;
 }
@@ -89,7 +89,7 @@
   align-items: center;
   gap: 10px;
   text-decoration: none;
-  font: 500 24px / 1 var(--ff-brand);
+  font: 500 var(--fs-display-sm) / 1 var(--ff-brand);
 }
 
 .home svg {
@@ -99,7 +99,7 @@
 
 .home small {
   margin-left: 6px;
-  font: 400 14px/1 var(--ff-ui);
+  font: 400 var(--fs-ui)/1 var(--ff-ui);
   color: var(--ink-3);
 }
 
@@ -111,7 +111,7 @@
 }
 
 .links a {
-  font-size: 14.5px;
+  font-size: var(--fs-ui);
   line-height: 1;
   color: var(--ink-2);
   text-decoration: underline;
