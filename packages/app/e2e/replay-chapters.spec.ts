@@ -100,7 +100,7 @@ test("a chapter is replayed alone, its text is opened at the heading, and a cell
 
   const cell = made.getByRole("button", { name: /^Zaključak, Sesija 3:/ });
   await cell.click();
-  await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 73, izvor ove promjene: upisano Promjena 28: umetnuto 9 znakova");
+  await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 73, izvor ove promjene: upisano Vrsta dokaza: opaženo. Promjena 28: umetnuto 9 znakova");
   await back();
   await expect(cell).toBeFocused();
 });
