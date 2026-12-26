@@ -87,6 +87,22 @@ test.describe("on a computer", () => {
     await expect(mark).toHaveAttribute("data-text", "Stara napomena.");
   });
 
+  test("hovering a mark says what it holds, without a click (ED-POB-02)", async ({ page }) => {
+    const editor = await openWork(page);
+    const card = page.getByRole("tooltip");
+    for (const [selector, said] of [["[data-footnote]", "Stara napomena."], [".cite", "Ogledna knjiga"],
+      ["[data-cross-reference]", "Prvi vrt"], ["a[href]", "https://primjer.invalid/"]] as const) {
+      await editor.locator(selector).first().hover();
+      await expect(card.filter({ hasText: said })).toBeVisible();
+    }
+    await page.mouse.move(0, 0);
+    await expect(card).toHaveCount(0);
+    // Keyboard focus says the same.
+    await page.keyboard.press("Shift");
+    await editor.locator("[data-footnote]").focus();
+    await expect(card.filter({ hasText: "Stara napomena." })).toBeVisible();
+  });
+
   test("the citation takes another source and a page beside its place", async ({ page }) => {
     const editor = await openWork(page);
     const cite = editor.locator("[data-citation]");
