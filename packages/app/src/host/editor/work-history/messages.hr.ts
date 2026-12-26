@@ -23,6 +23,8 @@ export const workHistoryHr = {
   saveFailed: "Točka nije dodana. Tekst na ovom uređaju je netaknut.",
   listTitle: "Poslane verzije",
   more: "Postoje starije verzije koje još nisu učitane.",
+  /** The comparison of submissions, which has no way to load older ones. */
+  onlyNewest: "Prikazane su samo najnovije verzije kad ih je više od stranice.",
   loadOlder: "Učitaj starije verzije",
   olderFailed: "Starije verzije nisu učitane. Pokušajte ponovno.",
   allLoaded: "Učitane su sve verzije.",
