@@ -1483,7 +1483,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
-      {spans.length > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
