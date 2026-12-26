@@ -1,7 +1,7 @@
 "use client";
 
 // The share of the work by the way its text came in, as one bar with its kinds named. A fact, not a verdict (D-317).
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { OriginComposition } from "../../shared/provenance/origin";
 import { readTeacherComposition } from "../../shared/provenance/composition-read";
@@ -11,12 +11,14 @@ import { shareSegments } from "./timeline-model";
 import styles from "./timeline.module.css";
 
 export default function WorkShare({ documentId, folded = false }: { documentId: string; /** Behind its title, where the page already shows the kinds. */ folded?: boolean }) {
-  const [composition, setComposition] = useState<OriginComposition | null>(null);
+  const request = useMemo(() => ({ documentId }), [documentId]);
+  const [read, setRead] = useState<{ request: typeof request; composition: OriginComposition } | null>(null);
   useEffect(() => {
     let live = true;
-    void readTeacherComposition(documentId).then((r) => { if (live && r.kind === "ready") setComposition(r.composition); });
+    void readTeacherComposition(request.documentId).then((r) => { if (live && r.kind === "ready") setRead({ request, composition: r.composition }); });
     return () => { live = false; };
-  }, [documentId]);
+  }, [request]);
+  const composition = read?.request === request ? read.composition : null;
   const shares = composition === null ? [] : teacherShareRows(composition);
   if (composition === null || shares.length === 0) return null;
   const typed = composition.shares.find((s) => s.kind === "typed") ?? null;

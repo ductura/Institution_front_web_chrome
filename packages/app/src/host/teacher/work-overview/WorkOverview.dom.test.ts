@@ -10,6 +10,7 @@ import { FAKE_SUMMARY } from "../n10/fake-port";
 import WorkOverview from "./WorkOverview";
 import { overviewMessages as m } from "./messages.hr";
 import { workFrameMessages as text } from "../n06/messages.hr";
+import { rhythmMessages as rhythm } from "../review/rhythm/messages.hr";
 import { readTimelineWords } from "../n06/timeline-read";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,6 +60,9 @@ it("says that a version was restored, in the session, at its share and at the to
 it("says nothing of restores when there were none, and shows the speed", async () => {
   const shown = await draw({ sessionRestores: restores(false) });
   expect(shown).toMatch(/\d+ riječi\/min/);
+  expect(shown).toContain(text.speedNote);
+  expect(host.querySelector("details:has(summary)")?.textContent).toContain(rhythm.usual);
+  expect(shown.split(rhythm.usual)).toHaveLength(2);
   expect(shown).not.toMatch(/vraćen/i);
 });
 
@@ -73,7 +77,8 @@ it("speaks of no speed at all when the rhythm is off for the work", async () => 
   const shown = await draw({ sessionRestores: restores(true) }, false);
   expect(shown).toContain(m.restoredWords);
   expect(shown).toContain(text.sRestored);
-  expect(shown).not.toMatch(/brzin|riječi\/min/i);
+  expect(shown).toContain(text.timelineNote);
+  expect(shown).not.toMatch(/brzin|riječi\/min|pauz|ritm/i);
 });
 
 it("still says that a version was restored while the words of the sessions are not known", async () => {
@@ -115,4 +120,30 @@ it("chooses the session a return from the replay names, and moves the focus to i
   await open(summary());
   expect(host.querySelector("#odabrana-sesija")!.textContent).toBe(text.sessionOf(1, 2));
   expect(document.activeElement).toBe(host.querySelector("#odabrana-sesija"));
+});
+
+it("takes the figures, the speed and the marked session away when the next reading fails, and gives them back after it (R-203)", async () => {
+  expect(await draw({ sessionRestores: restores(false) })).toMatch(/\d+ riječi\/min/);
+  const again = async (of: SummaryOutcome) => {
+    await act(async () => { root.render(h(WorkOverview, { documentId: "izmisljeni-rad", summary: of, replayHref: null })); });
+    await settle();
+  };
+  await again({ kind: "unavailable" });
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(text.timelineUnavailable);
+  expect(columns()).toHaveLength(0);
+  // The heading is the only other text left: no figure, no speed, no claim of an empty or a damaged record.
+  expect(host.textContent).toBe(`${text.timeline}${text.timelineUnavailable}`);
+  await again(summary());
+  expect(columns()).toHaveLength(items.length);
+  expect(host.textContent).toMatch(/\d+ riječi\/min/);
+});
+
+it("does not show the speed of one work at another while its rhythm is read (R-203)", async () => {
+  expect(await draw({ sessionRestores: restores(false) })).toMatch(/\d+ riječi\/min/);
+  serve({ sessionRestores: restores(false), sessionWords: words.map(row => ({ ...row, wordsAdded: 47 })) }, false);
+  await act(async () => { root.render(h(WorkOverview, { documentId: "drugi-ogledni-rad", summary: summary(), replayHref: null })); });
+  expect(host.textContent).not.toMatch(/riječi\/min/);
+  await settle();
+  expect(host.textContent).not.toMatch(/riječi\/min/);
+  expect(host.textContent).not.toContain(m.words(900));
 });

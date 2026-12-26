@@ -55,7 +55,7 @@ it("links a moment to its place in the replay; a note leads nowhere", async () =
   await act(async () => { root.render(h(Talk, { unlisted: NOTHING, replayHref: "/r", moments: [paste(1), { kind: "note", at: "2026-11-20T10:00:00.000Z", id: "n", text: "Bilješke." }] })); });
   expect(host.querySelectorAll("a")).toHaveLength(1);
   expect(host.querySelector("a")!.getAttribute("href")).toBe("/r?iz=summary&mjesto=2026-11-11T10%3A00%3A00.000Z");
-  expect(host.querySelector("a")!.textContent).toBe("Zalijepljeno 640 znakova11. 11.");
+  expect(host.querySelector("a")!.textContent).toBe("Zalijepljeno 640 znakovaPotraži sesiju11. 11.");
   expect(host.textContent).toContain("Napomena studenta: „Bilješke.”");
 });
 
@@ -83,5 +83,24 @@ it("never says there is nothing when a part was not read or the record only coun
 
 it("names the session of a moment by the number under its column", async () => {
   await act(async () => { root.render(h(Talk, { replayHref: "/r", moments: [{ kind: "import", at: "2026-11-11T10:00:00.000Z", to: "2026-11-11T10:00:00.000Z", session: 4 }], unlisted: NOTHING })); });
-  expect(host.querySelector("a")!.textContent).toBe("Uvezena datotekaSesija 4, 11. 11.");
+  expect(host.querySelector("a")!.textContent).toBe("Uvezena datotekaPotraži sesijuSesija 4, 11. 11.");
+});
+
+it("names an exact change only while its record is available and never for a gap", async () => {
+  const moments: Moment[] = [paste(1), { kind: "gap", at: "2026-11-12T10:00:00.000Z" }];
+  const show = (replayHref: string | null, changeAt: (() => number) | null) =>
+    act(async () => { root.render(h(Talk, { unlisted: NOTHING, moments, replayHref, changeAt, replayOrigin: "submitted" })); });
+  await show("/a", () => 7);
+  const links = host.querySelectorAll("a");
+  expect(links[0]!.querySelector("small")!.textContent).toBe("Prikaži promjenu");
+  expect(links[0]!.getAttribute("href")).toBe("/a?iz=submitted&promjena=7");
+  expect(links[1]!.textContent).toContain(m.findSession);
+  expect(links[1]!.getAttribute("href")).toContain("&mjesto=");
+  await show("/b", null);
+  expect(host.textContent).not.toContain(m.openChange);
+  expect(host.querySelector("a")!.getAttribute("href")).toContain("/b?iz=submitted&mjesto=");
+  await show(null, null);
+  expect(host.querySelector("a")).toBeNull();
+  expect(host.textContent).toContain(m.moment.paste(640));
+  expect(host.textContent).not.toContain(m.findSession);
 });

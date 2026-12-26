@@ -7,7 +7,7 @@ export const stepExplanationHr = {
   earlier: "Ranija objašnjenja",
   notice: "Objašnjenje je dobrovoljno. Čitaju ga nastavnici s pristupom radu. Nakon dopune raniji tekst ostaje u zapisu.",
   when: "Ovo je studentovo objašnjenje ove promjene. Može biti dodano i nakon predaje.",
-  saved: "Objašnjenje je spremljeno.",
+  saved: "Objašnjenje je spremljeno na poslužitelju.",
   loading: "Učitavam objašnjenja…",
   unavailable: "Nije moguće pročitati objašnjenja.",
   refresh: "Ponovno učitaj objašnjenja",
