@@ -18,8 +18,8 @@ it("replays the archived external paste and the edit in the following v2 segment
   const nodeId = "00000000-0000-4000-8000-000000000000";
   const evidence = { evidenceKind: "observed", blockIds: [nodeId] };
   expect(player.entries).toEqual([
-    { entry: "change", change: { ...evidence, index: 1, segment: 0, kind: "insert", source: "paste", pasteExternal: "web" } },
-    { entry: "change", change: { ...evidence, index: 2, segment: 1, kind: "delete", source: "editor" } },
+    { entry: "change", change: { ...evidence, index: 1, sequence: 1, segment: 0, kind: "insert", source: "paste", pasteExternal: "web" } },
+    { entry: "change", change: { ...evidence, index: 2, sequence: 2, segment: 1, kind: "delete", source: "editor" } },
   ]);
   for (const [index, text] of ["", "Čaj i med.", "Čaj."].entries()) {
     expect(player.documentAt(index)).toEqual({

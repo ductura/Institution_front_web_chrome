@@ -113,12 +113,8 @@ export type ReplayAnnotation = {
   studio?: "insert" | "continuation";
   restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
   suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
-  /**
-   * R-132, R-169: the change reached the server later than a live connection sends it. Both times are whole minutes: `recorded`
-   * by the clock of the device, `received` by the server's. Said only of a late change; the delay is never worked out and the
-   * order stays that of the chain.
-   */
-  late?: { recorded: string; received: string };
+  /** Whole minutes for the segment, never individual step times. Only the server determines lateness. */
+  arrival?: { recorded: string; received: string; late: boolean };
 };
 
 export type ReplayChange = ReplayAnnotation & {
@@ -295,7 +291,7 @@ export async function buildReplayTimeline<TDocument>(
   const suggestions = Object.entries(annotations.suggestions);
   const arrivals = Object.entries(annotations.arrivals);
   const atSegment = new Map<number, ReplayAnnotation>();
-  const lateAt = new Map<number, string>();
+  const arrivalAt = new Map<number, NonNullable<ReplayAnnotation["arrival"]>>();
   if (resolutions.length + restores.length + suggestions.length + arrivals.length > 0) {
     const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
     const byHash = new Map(hashes.map((hash, i) => [hash, i]));
@@ -322,7 +318,7 @@ export async function buildReplayTimeline<TDocument>(
     for (const [hash, { receivedAt, late }] of arrivals) {
       const at = byHash.get(hash);
       if (at === undefined) return { ok: false, reason: "invalid_segment" };
-      if (late) lateAt.set(at, receivedAt);
+      arrivalAt.set(at, { recorded: segments[at]!.observedEndedAt, received: receivedAt, late });
     }
   }
 
@@ -407,7 +403,7 @@ export async function buildReplayTimeline<TDocument>(
       // The accepted suggestion binds the segment's exact initial and final
       // documents. A restore describes only its final unattributed event.
       const annotation = atSegment.get(segmentIndex);
-      const received = lateAt.get(segmentIndex);
+      const arrival = arrivalAt.get(segmentIndex);
       if (annotation && !segment.events.at(-1)?.steps.length) return refused("invalid_segment");
       // ARH-R1: every event's document is still hashed and compared with its recorded hash; the digests run beside the
       // steps and are compared together, every MAX_DIGESTS_IN_FLIGHT events and at the segment's end. Nothing is given
@@ -464,7 +460,7 @@ export async function buildReplayTimeline<TDocument>(
               ...(applied.citationChanges && { citationChanges: applied.citationChanges }),
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
-              ...(received !== undefined && { late: { recorded: segment.observedEndedAt, received } }),
+              ...(arrival && { arrival }),
               ...(annotation?.restore && event === segment.events.at(-1) && { restore: annotation.restore }),
             });
           }
