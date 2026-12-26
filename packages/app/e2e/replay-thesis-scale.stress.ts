@@ -31,11 +31,11 @@ for (const count of [100, 300]) {
     const load = Date.now();
     console.log("Prepared fixture (ms)", load - started);
     await page.goto(path);
-    const tracks = page.locator("[data-session-panel]");
-    await expect(tracks).toBeVisible({ timeout: 120_000 });
+    const panel = page.locator("[data-session-panel]");
+    await expect(panel).toBeVisible({ timeout: 120_000 });
     expect(seen.pages).toEqual(Array.from({ length: count / 2 }, (_, i) => i * 2));
     const ready = Date.now();
-    console.log("Tracks ready (ms)", ready - load);
+    console.log("Session panel ready (ms)", ready - load);
     if (count === 100) {
       // These are diagnostics, not timing thresholds. Keep the final change
       // assertion independent of browser or machine speed.
@@ -49,7 +49,7 @@ for (const count of [100, 300]) {
       const modal = page.locator("[data-rp-window]");
       await modal.getByRole("button", { name: "Postavke", exact: true }).click();
       await modal.getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
-      await modal.getByLabel("Sve brzine", { exact: true }).selectOption("16");
+      await modal.getByRole("combobox", { name: "Sve brzine", exact: true }).selectOption("16");
       await modal.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
       // The settings paused the replay.
       await modal.getByRole("button", { name: "Pokreni", exact: true }).first().click();
@@ -74,22 +74,28 @@ for (const count of [100, 300]) {
       await page.keyboard.press("Escape");
       await expect(modal).toBeHidden();
     }
-    // Only the nearby tapes should be laid out. Scroll to a distant session
-    // and prove that its words become usable without losing keyboard focus.
-    const rows = tracks.locator("section");
-    await expect(rows).toHaveCount(count);
-    expect(await tracks.locator("button[data-i]").count()).toBeLessThan(count * 50);
-    const lastRow = rows.last();
-    await lastRow.scrollIntoViewIfNeeded();
-    const firstWord = lastRow.locator("button[data-i='0']");
-    await expect(firstWord).toHaveText("Poglavlje" + count);
-    await firstWord.focus();
-    await firstWord.press("End");
-    const lastWord = lastRow.locator("button[data-i='299']");
-    await expect(lastWord).toBeFocused();
-    await rows.first().scrollIntoViewIfNeeded();
-    await expect(lastWord).toBeFocused();
-    await tracks.getByRole("button", { name: "Istraži promjene" }).click();
+    // A single sheet serves every session, including the last one in a long work.
+    const periods = page.locator('[data-made] button[aria-haspopup="dialog"]');
+    await periods.first().press("Enter");
+    const period = page.getByRole("dialog").filter({ has: page.getByLabel("Broj sesije") });
+    const number = period.getByLabel("Broj sesije");
+    await number.fill(String(count));
+    await number.press("Enter");
+    await expect(period.locator('button[aria-pressed="true"]')).toContainText("Sesija " + count + " od " + count);
+    await page.keyboard.press("Escape");
+    await expect(period).toBeHidden();
+    await expect(panel.getByRole("heading", { name: "Sesija " + count, exact: true })).toBeVisible();
+    await expect(panel.locator("[data-work-scroll]")).toHaveCount(1);
+    const sessionSheet = panel.getByRole("region", { name: "Tekst sesije " + count });
+    await expect(sessionSheet).toContainText("Poglavlje" + count);
+    const sessionSlider = panel.getByLabel("Mjesto u sesiji");
+    await sessionSlider.press("Home");
+    await expect(sessionSheet).not.toContainText("Poglavlje" + count);
+    await sessionSlider.press("End");
+    await expect(sessionSheet).toContainText("Poglavlje" + count);
+    await periods.first().scrollIntoViewIfNeeded();
+    await expect(sessionSlider).toBeFocused();
+    await panel.getByRole("button", { name: "Istraži promjene" }).click();
     const view = page.locator("[data-explore]");
     await expect(view.getByLabel("Filtriraj po sesiji").locator("option")).toHaveCount(count + 1);
     await expect(view.getByText("Sesija 1, promjena 1", { exact: true })).toBeVisible();

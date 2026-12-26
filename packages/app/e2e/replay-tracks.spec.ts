@@ -3,21 +3,20 @@ import { annotatedReplay, serveReplay } from "./fixtures/replay-annotations";
 
 test.use({ hasTouch: true });
 for (const role of ["student", "teacher"] as const) {
-  test(role + ": follow a word into the shared player and return to the last session", async ({page}) => {
+  test(role + ": follow a change into the shared player and return to the last session", async ({page}) => {
     const {path} = await serveReplay(page, role, await annotatedReplay());
-    await page.setViewportSize(role === "student" ? {width:390, height:844} : {width:1440, height:900});
+    await page.setViewportSize(role === "student" ? {width:360, height:844} : {width:1440, height:900});
     await page.goto(path);
-    const tracks = page.locator("[data-tracks]");
-    const rows = tracks.locator("section");
-    await expect(rows).toHaveCount(3);
-    const start = rows.first().locator("button[aria-pressed]");
-    await start.tap();
-    await expect(start).toHaveAttribute("aria-pressed", "true");
-    await rows.nth(1).locator("button[data-i]").first().tap();
-    await expect(start).toHaveAttribute("aria-pressed", "false");
-    await tracks.getByRole("button", {name:"Povijest rečenice"}).tap();
-    await expect(tracks.getByRole("button", {name:"Zatvori povijest"})).toBeVisible();
-    const jump = tracks.getByRole("button", {name:"Otvori od riječi"});
+    const panel = page.locator("[data-session-panel]");
+    const columns = page.locator("[data-made] button[aria-pressed]");
+    await expect(columns).toHaveCount(3);
+    await panel.getByLabel("Brzina puštanja").selectOption("0.5");
+    await panel.getByRole("button", {name:"Pusti sesiju ovdje"}).tap();
+    await expect(panel.getByLabel("Mjesto u sesiji")).toHaveValue("0");
+    await columns.nth(1).tap();
+    await expect(panel.getByRole("button", {name:"Pusti sesiju ovdje"})).toHaveAttribute("aria-pressed", "false");
+    await panel.getByRole("tab", {name:/Promjene/}).tap();
+    const jump = panel.getByRole("button", {name:/Otvori u reprodukciji: .*promjena 2$/});
     await jump.tap();
     const player = page.locator("[data-rp-window]");
     await expect(player).toBeVisible();
@@ -28,8 +27,26 @@ for (const role of ["student", "teacher"] as const) {
     await player.locator("#rp-lanes button").nth(2).tap();
     await player.getByRole("button", {name:"Natrag na reprodukciju rada", exact:true}).tap();
     await expect(player).toBeHidden();
-    await expect(tracks.locator("button[aria-current=step]")).toHaveCount(1);
-    await expect(rows.last().locator("button[aria-current=step]")).toHaveCount(1);
-    await expect(jump).toBeFocused();
+    await expect(columns.last()).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.getByRole("heading", {name:"Sesija 3"})).toBeVisible();
+    await expect(page.getByRole("button", {name:"Reproduciraj cijeli rad", exact:true})).toBeFocused();
+  });
+
+  test(role + ": use the keyboard to follow a sentence on the sheet to its recorded change", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.setViewportSize(role === "student" ? { width: 360, height: 800 } : { width: 1440, height: 900 });
+    await page.goto(path);
+    const panel = page.locator("[data-session-panel]");
+    await panel.getByRole("button", { name: "Sljedeća sesija" }).press("Enter");
+    await panel.locator("[data-open-paragraph]").first().press("Enter");
+    const player = page.locator("[data-rp-window]");
+    const dialog = player.locator("#rp-paragraph");
+    await dialog.getByRole("button", { name: "Nastanak rečenice" }).press("Enter");
+    const sentence = dialog.getByLabel("Odaberite rečenicu iz prikazanog odlomka");
+    const option = sentence.locator("option").filter({ hasText: "Prvi dio prijedloga." });
+    await sentence.selectOption((await option.getAttribute("value"))!);
+    await dialog.getByRole("button", { name: "Prikaži promjenu 2 u radu" }).press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("2");
   });
 }

@@ -17,7 +17,7 @@ for (const role of ["student", "teacher"] as const) {
     await expect(details.getByRole("slider", { name: "Promjena u sesiji" })).toHaveValue("1");
     await expect(details.getByRole("button", { name: "Sesija 1", exact: true })).toHaveAttribute("aria-current", "true");
     await view.getByRole("button", { name: "Zatvori pregled" }).tap();
-    await tracks.locator("section").nth(1).locator("button[data-i]").first().tap();
+    await tracks.getByRole("button", { name: "Sljedeća sesija" }).tap();
     await toggle.tap();
     await expect(view).toBeVisible();
     await expect(view.getByText("Sesija 1, promjena 1", { exact: true })).toBeVisible();
@@ -50,7 +50,7 @@ for (const role of ["student", "teacher"] as const) {
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path);
     const tracks = page.locator("[data-session-panel]");
-    await expect(tracks.locator("section").first().locator("button[aria-current=step]")).toHaveCount(1);
+    await expect(tracks.getByRole("heading", { name: "Sesija 1" })).toBeVisible();
     await tracks.getByRole("button", { name: "Istraži promjene" }).tap();
     const view = page.locator("[data-explore]");
     const find = view.getByRole("searchbox");
@@ -83,11 +83,10 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(path);
     const player = page.locator("[data-rp-window]");
     const tracks = page.locator("[data-session-panel]");
-    await tracks.getByRole("button", { name: "Povijest rečenice" }).tap();
-    const history = tracks.locator("[data-sentence-history]");
-    await history.getByRole("button", { name: /Reproduciraj povijest/ }).tap();
-    await expect(history.getByRole("button", { name: /Pauziraj povijest/ })).toBeVisible();
-    await expect(history.getByRole("button", { name: /Reproduciraj povijest/ })).toBeVisible();
+    await tracks.getByRole("button", { name: "Pusti sesiju ovdje" }).tap();
+    await expect(tracks.getByRole("button", { name: "Zaustavi", exact: true })).toBeVisible();
+    await expect(tracks.getByRole("button", { name: "Pusti sesiju ovdje" })).toBeVisible();
+    await expect(tracks.getByRole("region", { name: "Tekst sesije 1" })).toContainText("Ogledni početak.");
     await expect(player).toBeHidden();
     await tracks.getByRole("button", { name: "Istraži promjene" }).tap();
     const details = page.locator("#rp-details > details");
@@ -105,10 +104,10 @@ for (const role of ["student", "teacher"] as const) {
       }, { once: true }));
       await jump.tap();
       await expect(player.locator("[data-rp-scope]")).toHaveText("Sesija " + number);
-      await expect(page.getByLabel("Prijeđi na sesiju")).toHaveValue(String(number));
       await expect(player.getByLabel("Položaj u zapisu")).toHaveValue(String([1, 2, 4][number - 1]));
       await player.getByRole("button", { name: "Natrag na reprodukciju rada", exact: true }).tap();
       await expect(jump).toBeFocused();
+      await expect(page.locator("[data-made] button[aria-pressed]").nth(number - 1)).toHaveAttribute("aria-pressed", "true");
       await expect.poll(() => jump.evaluate(button => Math.abs(button.getBoundingClientRect().top - Number(button.dataset.origin)))).toBeLessThan(2);
     }
     await tracks.getByRole("button", { name: "Sakrij promjene" }).tap();

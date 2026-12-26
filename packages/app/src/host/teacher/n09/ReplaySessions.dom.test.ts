@@ -107,7 +107,7 @@ describe("N09Player mobile and desktop controls", () => {
     clickOn(columns(host)[1]!);
     expect(shown(host)).toBe(m.sliderValue(3, 3));
     expect(columns(host).map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
-    const arrow = (name: string) => host.querySelector<HTMLButtonElement>(`[data-made] button[aria-label="${name}"]`)!;
+    const arrow = (name: string) => host.querySelector<HTMLButtonElement>(`[data-session-panel] button[aria-label="${name}"]`)!;
     expect(arrow(madeMessages.next).disabled).toBe(true);
     clickOn(arrow(madeMessages.previous));
     expect(shown(host)).toBe(m.sliderValue(1, 3));
@@ -529,7 +529,7 @@ it("pauses when a column of a session is chosen and goes from session one to two
 it("has one column and no way to another session when the work has only one", async () => {
   const host = await mount([{ ...SESSIONS[0]!, lastIndex: 2 }], { kind: "step", index: 1 });
   expect(columns(host)).toHaveLength(1);
-  for (const name of [madeMessages.previous, madeMessages.next]) expect(host.querySelector<HTMLButtonElement>(`[data-made] button[aria-label="${name}"]`)!.disabled).toBe(true);
+  for (const name of [madeMessages.previous, madeMessages.next]) expect(host.querySelector<HTMLButtonElement>(`[data-session-panel] button[aria-label="${name}"]`)!.disabled).toBe(true);
 });
 
 it("scrolls a chart wider than its place to the session the replay stands in", async () => {
@@ -541,26 +541,53 @@ it("scrolls a chart wider than its place to the session the replay stands in", a
   } finally { width.mockRestore(); left.mockRestore(); }
 });
 
-describe("session reading tracks", () => {
-  it("shows all sessions together, pauses on seek and opens the selected recorded change", async () => {
-    const host = await mount(SESSIONS);
-    const tracks = host.querySelector<HTMLElement>("[data-tracks]")!;
-    const runs = tracks.querySelectorAll<HTMLButtonElement>(":scope > div > section button[aria-pressed]");
-    expect(runs).toHaveLength(2);
-    act(() => runs[0]!.click());
-    expect(pop(host).hidden).toBe(true);
-    expect(runs[0]!.getAttribute("aria-pressed")).toBe("true");
-    act(() => runs[1]!.click());
-    expect(runs[0]!.getAttribute("aria-pressed")).toBe("false");
-    expect(runs[1]!.getAttribute("aria-pressed")).toBe("true");
-    const words = [...tracks.querySelectorAll<HTMLButtonElement>("button[data-i]")];
-    act(() => words.find((b) => b.textContent === "Druga.")!.click());
-    expect(runs[1]!.getAttribute("aria-pressed")).toBe("false");
-    const from = tracks.querySelector<HTMLButtonElement>("button[title]")!;
-    act(() => from.click());
+describe("session panel", () => {
+  const panel = (host: HTMLElement) => host.querySelector<HTMLElement>("[data-session-panel]")!;
+  const play = (host: HTMLElement) => panel(host).querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+  const position = (host: HTMLElement) => panel(host).querySelector<HTMLInputElement>("input[type=range]")!;
+  const sheet = (host: HTMLElement) => panel(host).querySelector("[data-work-scroll]")!.textContent;
+
+  it("plays only the selected session and pauses when seeking or changing sessions", async () => {
+    vi.useFakeTimers();
+    try {
+      const host = await mount(SESSIONS);
+      expect(columns(host)).toHaveLength(2);
+      expect(sheet(host)).toContain("Druga.");
+      expect(sheet(host)).not.toContain("Treća.");
+      clickOn(play(host));
+      expect(pop(host).hidden).toBe(true);
+      expect(play(host).getAttribute("aria-pressed")).toBe("true");
+      expect(position(host).value).toBe("0");
+      expect(sheet(host)).not.toContain("Prva.");
+      const slider = position(host);
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, slider.max);
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(play(host).getAttribute("aria-pressed")).toBe("false");
+      expect(sheet(host)).toContain("Druga.");
+      clickOn(play(host));
+      clickOn(columns(host)[1]!);
+      expect(play(host).getAttribute("aria-pressed")).toBe("false");
+      expect(sheet(host)).toContain("Treća.");
+      clickOn(play(host));
+      expect(sheet(host)).toContain("Druga.");
+      expect(sheet(host)).not.toContain("Treća.");
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(sheet(host)).toContain("Treća.");
+      expect(play(host).getAttribute("aria-pressed")).toBe("false");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("opens a listed change at its recorded position and returns focus to its button", async () => {
+    const host = await mount([{ ...SESSIONS[0]!, lastIndex: 0 }, { ...SESSIONS[1]!, firstIndex: 1 }]);
+    clickOn(columns(host)[1]!);
+    clickOn([...panel(host).querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) => b.textContent?.includes(madeMessages.list))!);
+    const from = panel(host).querySelector<HTMLButtonElement>('li button[title][aria-label$="promjena 2"]')!;
+    clickOn(from);
     expect(pop(host).hidden).toBe(false);
     expect(shown(host)).toBe(m.sliderValue(2, 3));
-    act(() => [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!.click());
+    clickOn(pop(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.popClose}"]`)!);
     expect(document.activeElement).toBe(from);
   });
 });
