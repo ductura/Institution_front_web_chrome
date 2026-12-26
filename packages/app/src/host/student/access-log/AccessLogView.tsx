@@ -94,7 +94,6 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
           <p className={styles.date} aria-hidden="true">
             <b>{day.day}</b>
             <span>{MONTHS_GENITIVE_HR[day.month - 1]}</span>
-            <span>{a.weekdays[day.weekday]}</span>
           </p>
           <ul>
             {day.entries.map((row) => <Row key={row.id} row={row} />)}

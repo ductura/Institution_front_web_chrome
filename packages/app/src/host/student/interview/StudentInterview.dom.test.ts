@@ -74,11 +74,14 @@ describe("StudentInterview in the browser", () => {
     const rows = () => [...host.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
     expect(host.querySelector("textarea")).toBeNull();
     await type(DRAFT);
-    await act(async () => { rows()[1]!.click(); });
+    await act(async () => { rows()[0]!.click(); });
     expect(host.querySelectorAll("textarea")).toHaveLength(1);
-    expect(rows()[0]!.getAttribute("aria-expanded")).toBe("false");
+    expect(rows()).toHaveLength(1);
     await act(async () => { rows()[0]!.click(); });
     expect(host.querySelector("textarea")!.value).toBe(DRAFT);
+    await act(async () => { host.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(document.activeElement).toBe(rows()[0]);
   });
 
   it("a send answered 401 goes to sign-in, 404 to not found, and 403 reads the talk again", async () => {

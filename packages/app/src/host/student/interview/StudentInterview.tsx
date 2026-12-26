@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@ductura/ui";
 
 import { interviewMessages as text } from "./messages.hr";
 import { useRegion } from "../../settings/region/use-region";
-import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, shownDate } from "./model";
+import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, wordDate } from "./model";
 import type { InterviewPort, InterviewRead } from "./port";
 import Agreements from "./Agreements";
 import { ListSkeleton } from "../../states/ListSkeleton";
@@ -33,6 +33,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
   const [read, setRead] = useState<InterviewRead | null>(initial);
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
+  const closed = useRef<string | null>(null);
   const fileId = useId();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<string | null>(null);
@@ -93,7 +94,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
 
   // The field opens on touch, one at a time, so the screen has at most one filled action; a draft stays when closed.
   const sent = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId);
-  const box = (key: string, questionId: string | null, label: string, title: string, under?: string | null, excerpt?: string, about?: string) => {
+  const box = (key: string, questionId: string | null, label: string, title: string, excerpt?: string, about?: string) => {
     const value = drafts[key] ?? "";
     const error = value.trim() === "" ? null : explanationError(value);
     const expanded = open === key;
@@ -103,16 +104,19 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
         <div className={styles.row}>
           <div>
             <p className={styles.question}>{title}</p>
-            {under && <p className={styles.sub}>{under}</p>}
+            {answered.map((e) => <p key={e.id} className={expanded ? styles.given : `${styles.given} ${styles.short}`}>{e.text}</p>)}
           </div>
           {answered.length > 0 && <span className={styles.done}>{text.answered}</span>}
-          <button type="button" className={styles.act} data-opens aria-expanded={expanded} onClick={() => setOpen(expanded ? null : key)}>
-            {answered.length > 0 ? text.more : text.explain}{about ? <span className={look.sr}>: {about}</span> : null}
-          </button>
+          {/* The open field replaces the action; Escape closes it and the action returns, focused. */}
+          {!expanded && (
+            <button type="button" className={styles.act} data-opens aria-expanded={false} ref={(node) => { if (node && closed.current === key) { closed.current = null; node.focus(); } }}
+              onClick={() => setOpen(key)}>
+              {answered.length > 0 ? text.more : text.explain}{about ? <span className={look.sr}>: {about}</span> : null}
+            </button>
+          )}
         </div>
-        {answered.map((e) => <p key={e.id} className={styles.given}>{e.text}</p>)}
         {expanded && (
-          <div className={styles.answer}>
+          <div className={styles.answer} onKeyDown={(event) => { if (event.key === "Escape") { closed.current = key; setOpen(null); } }}>
             {excerpt && <blockquote className={`${sheet.sheet} ${styles.excerpt}`}><p>{excerpt}</p></blockquote>}
             <Answer label={label} about={about} value={value} error={error} busy={pending === key} onChange={(next) => setDrafts((d) => ({ ...d, [key]: next }))} />
             <Button tone="primary" busy={pending !== null} disabled={explanationError(value) !== null} onClick={() => void send(key, questionId)}>
@@ -141,8 +145,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
           <ol className={styles.questions}>
             {orderedQuestions(read.questions).map((q) => (
               <li key={q.id}>
-                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text,
-                  q.paragraphRef !== null && !q.paragraphExcerpt ? text.paragraphQuestion : null, q.paragraphExcerpt, q.text)}
+                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, q.paragraphExcerpt, q.text)}
               </li>
             ))}
           </ol>
@@ -185,9 +188,9 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
         <h2 className={look.sr}>{text.slotTitle}</h2>
         {slot && <span className={styles.number} aria-hidden="true">{dayOfMonth(slot.at, region.region.timeZone)}</span>}
         <div>
-          <p className={styles.when}>{slot ? shownDate(slot.at, region) : text.slotNone}</p>
+          <p className={styles.when}>{slot ? wordDate(slot.at, region) : text.slotNone}</p>
           {slot?.place && <p className={styles.sub}>{slot.place}</p>}
-          {read.heldAt && <p role="status" className={styles.sub}>{text.heldNote.replace("{date}", shownDate(read.heldAt, region))}</p>}
+          {read.heldAt && <p role="status" className={styles.sub}>{text.heldNote.replace("{date}", wordDate(read.heldAt, region))}</p>}
         </div>
         {onChooseSlot && <button type="button" className={styles.act} data-opens onClick={onChooseSlot}>{text.chooseSlot}</button>}
       </section>

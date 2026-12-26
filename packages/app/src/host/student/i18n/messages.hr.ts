@@ -150,7 +150,7 @@ export const studentHostHr = {
   accessLog: {
     title: "Tko je otvorio Vaš rad",
     backToWork: "Natrag na rad",
-    note: "Ovdje vidite tko je i kada otvorio Vaš rad i što je otvoreno. Vrijeme je zaokruženo na 5 minuta.",
+    note: "Tko je i kada otvorio Vaš rad, s vremenom zaokruženim na 5 minuta.",
     /** The first line of the log: the newest opening, never a count or a duration. */
     last: "Posljednje otvaranje: {who}, {date} u {time}.",
     loading: "Učitavam dnevnik pristupa.",

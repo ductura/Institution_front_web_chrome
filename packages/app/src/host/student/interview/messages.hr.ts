@@ -6,7 +6,6 @@ export const interviewMessages = {
   title: "Nastavnik Vas poziva na razgovor o radu",
   notice: "Razgovor nije optužba. Ductura ne procjenjuje autorstvo ni korištenje AI-ja.",
   questionsTitle: "Pitanja za razgovor",
-  paragraphQuestion: "Odlomak",
   noQuestions: "Nastavnik za sada nije dodao pitanja.",
   slotTitle: "Termin razgovora",
   slotNone: "Termin još nije dogovoren.",

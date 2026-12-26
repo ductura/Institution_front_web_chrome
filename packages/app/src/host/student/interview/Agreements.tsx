@@ -10,7 +10,7 @@ import { changePlan, planSnapshot, refreshPlan, serverPlanSnapshot, subscribePla
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
 import { interviewMessages as text } from "./messages.hr";
-import { shownDate } from "./model";
+import { wordDate } from "./model";
 import type { AgreementsRead, InterviewPort } from "./port";
 import styles from "./Interview.module.css";
 
@@ -61,7 +61,7 @@ export default function Agreements({ read, documentId, assignmentId, held, onSig
               <ul>
                 {list.items.map((item) => (
                   <li key={item.id}>
-                    <p className={styles.sub}>{shownDate(item.heldOn, region)}, {item.topic}</p>
+                    <p className={styles.sub}>{wordDate(item.heldOn, region)}, {item.topic}</p>
                     {item.disputed ? (
                       <><p>{item.agreed}</p><p className={look.quiet}>{text.agreedDisputed}</p></>
                     ) : (
