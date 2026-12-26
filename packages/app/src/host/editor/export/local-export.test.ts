@@ -374,7 +374,9 @@ it("writes citations that touch as one bracket, with the semicolon right after t
   expect(/<p>(Spojeno .*?)<\/p>/u.exec(print.ok ? print.html : "")?.[1]).toMatch(shape);
   const request = await requestOf(nodes);
   const tex = buildTex(request.doc as CanonicalDocumentV4, { title: "T", citations: request.citations });
-  expect(tex.split("\n").find((line) => line.startsWith("Spojeno"))).toMatch(shape);
+  // What a reader of the typeset page sees: \navod shows its second argument.
+  const read = tex.replace(/\\navod\{[^{}]*\}\{([^{}]*)\}/gu, "$1");
+  expect(read.split("\n").find((line) => line.startsWith("Spojeno"))).toMatch(shape);
 });
 
 describe("LM-E1-WEB print page", () => {
