@@ -22,7 +22,6 @@ export const editorPanelLayoutsHr = {
   // STUD-1: the bottom dock on a phone (student package, workspace.js `dock()`).
   dock: { label: "Dijelovi radnog prostora", contents: "Sadržaj", sources: "Izvori", write: "Piši", mentor: "Mentor", check: "Provjera" },
   // ED-POB-69: the rail's way into the one window of view modes.
-  reading: "Prikaz i čitanje",
   layout: "Raspored",
   mobile: "Na mobitelu",
   same: "Kao na računalu",
