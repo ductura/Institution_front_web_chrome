@@ -121,8 +121,10 @@ test("more contrast keeps a field's edge at 3:1 or more in the dark window", asy
     const [low, high] = [light(borderTopColor), light(backgroundColor)].sort((a, b) => a - b);
     return { color: borderTopColor, ratio: (high! + 0.05) / (low! + 0.05) };
   });
-  // Without the setting the edge is the sample's --line2.
-  await expect.poll(async () => (await edge()).color).toBe("rgb(71, 72, 68)");
+  // UREDIVAC-CRNO (Daniel, 26 Dec 2026): on the one black ground a field is seen by its edge alone, so the edge is --field-rule
+  // and holds 3:1 without the setting too, against the sample's --line2.
+  await expect.poll(async () => (await edge()).color).toBe("rgb(166, 161, 150)");
+  expect((await edge()).ratio).toBeGreaterThanOrEqual(3);
   await page.evaluate(() => { document.documentElement.setAttribute("data-display-contrast", "more"); });
   await expect.poll(async () => (await edge()).ratio).toBeGreaterThanOrEqual(3);
 });

@@ -6,6 +6,8 @@ import { flushSync } from "react-dom";
 import { Button, Dialog } from "@ductura/ui";
 
 import { browserSignOutDeps, followLogoutNatively, signOutHere } from "../../../../src/client/logout-request";
+import { currentSession, endAfterLogout } from "../../../../src/client/session-marks";
+import { shellSession } from "./shell-session";
 
 import { useLocale } from "../i18n";
 import { EditorSignOutOutlet, SignOutSlot } from "./editor/save-status/SignOutSlot";
@@ -72,7 +74,12 @@ function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }
     setBusy(true);
     setFailed(false);
     // Daniel 3. 12.: signOutHere also clears the pins this browser keeps, on every sign-out path.
-    if (await signOutHere(null, browserSignOutDeps(everywhere))) {
+    const deps = browserSignOutDeps(everywhere);
+    const session = shellSession();
+    // The browser's record may still name an earlier session; the cookie holds one, so that one ends too.
+    const recorded = currentSession(deps.store)?.tag ?? null;
+    if (await signOutHere(session, deps)) {
+      if (session !== null && recorded !== session.tag) endAfterLogout(deps.store, recorded, deps.jar);
       // Commit the confirmed state before native navigation can pause React's rendering.
       flushSync(() => setConfirmed(true));
       // The provider logout is followed through the plain logout route in both
