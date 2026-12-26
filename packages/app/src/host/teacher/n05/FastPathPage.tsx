@@ -10,6 +10,8 @@ import { confirmReview, inspect, type Check } from "./review";
 import { createApi } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { readTeacherCourses, type TeacherCoursesCall } from "../../../../../../src/components/teacher/teacher-courses-read";
+// The editor's writing face, by that name.
+import "../../submitted/uzor/fontovi.css";
 import { ProcessSummaryView } from "../../../../../../src/components/summary/ProcessSummaryView";
 import { bySurname, fullName, textRuns, type FastPathRecord, type FastPathStudent } from "../../../../../../src/components/teacher/fast-path";
 import { readFastPath } from "../../../../../../src/components/teacher/fast-path/read";
@@ -167,6 +169,8 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
           <a key={s.id} ref={s.id === current.id ? selected : undefined} href="#brz-put-student" aria-current={s.id === current.id ? "true" : undefined}
             onClick={(event) => { event.preventDefault(); setChosenId(s.id); }}>
             <strong>{fullName(s)}</strong><span data-work={s.work}>{marked.has(s.id) && <em aria-label={t.marked}>✓ </em>}{stateText(s)}</span>
+            {/* The arrow keeps its place in every row, so the states stay in one column. */}
+            <span className={styles.arrow} aria-hidden="true">{s.id === current.id && <LinkArrow />}</span>
           </a>
         ))}
         <p className="meta">{fp.orderNote}</p>

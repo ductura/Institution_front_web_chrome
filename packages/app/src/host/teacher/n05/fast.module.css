@@ -37,42 +37,30 @@
 }
 .roster a span { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 400; }
 .roster a:hover { background: color-mix(in srgb,var(--ink) 4%,transparent); }
-/* The chosen student: a gold line at the edge, as in the course roster. */
-.roster a[aria-current] {
-  border-radius: 0;
-  background: color-mix(in srgb,var(--ink) 5%,transparent);
-  box-shadow: inset 2px 0 0 var(--highlight);
-}
-.roster a[aria-current] span { color: var(--ink-2); }
-.reader { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); align-content: start; }
-
-.facts > :global(.sb-kv) {
-  display: flex;
-  flex-flow: row wrap;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding: 0;
-  font: 400 var(--fs-ui)/1.45 var(--ff-ui);
-  color: var(--ink-2);
-}
-.facts > :global(.sb-kv) b { color: var(--ink); font: inherit; font-weight: 550; text-align: start; }
+.roster a strong { font-weight: 450; }
+.roster a span[data-work] { margin-inline-start: auto; }
+/* The chosen student: the name in bold and the gold arrow, no surface and no line (Daniel 26. 12.). */
+.roster a[aria-current] strong { font-weight: 700; }
+.roster a[aria-current]:hover { background: none; }
+.roster .arrow { display: flex; flex: none; width: 1em; color: var(--highlight); }
+/* The editor's sheet (shell/prototype-look.css, `main > .sheet`): its surface, lift, corners and margins, in the app's theme. */
 .reader .document {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: clamp(20px, 6cqi, 56px);
+  padding: 56px 50px 48px;
   background: var(--sheet);
-  border: 1px solid var(--rule-2);
-  border-radius: 4px;
   color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--lift);
   text-align: start;
-  font: 400 clamp(1.13rem, 2.2vw, 1.32rem)/1.68 var(--ff-work, var(--ff-display));
+  font: 400 clamp(1.09rem, 2.77cqi, 1.32rem)/1.67 Newsreader, Georgia, serif;
   overflow-wrap: anywhere;
 }
 .document > * { max-inline-size: 66ch; margin: 0; }
 .document > * + * { margin-block-start: 1em; }
 .document h3 {
-  font: 500 clamp(1.75rem, 3vw, 2.35rem)/1.13 var(--ff-work, var(--ff-display));
+  font: 500 clamp(1.75rem, 3vw, 2.35rem)/1.13 Newsreader, Georgia, serif;
   text-wrap: balance;
   margin-block-start: .7em;
 }
@@ -99,7 +87,7 @@
 }
 :global(html[data-theme="light"]) .layout { --highlight: #76551e; }
 .reader { container-type: inline-size; }
-.reader .document { max-inline-size: 690px; margin-inline: auto; }
+.reader .document { max-inline-size: 820px; margin-inline: auto; }
 .byline {
   color: var(--highlight);
   font: 600 var(--fs-sm)/1.4 var(--ff-ui);
@@ -176,6 +164,7 @@
 @media (max-width: 480px) {
   .chooser { grid-template-columns: minmax(0,1fr); }
   .chooser button { width: 100%; }
+  .reader .document { padding: 26px 20px 34px; }
 }
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.roster a,.actions > *,.toolbar button) {
