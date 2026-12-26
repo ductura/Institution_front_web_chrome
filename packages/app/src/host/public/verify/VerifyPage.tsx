@@ -10,6 +10,7 @@ import { messagesHr as app } from "../../../../../../locales/hr.ts";
 
 import { useHost } from "../../context";
 import { EMPTY_CODE, formCode, fragmentCode, runCheck, type Verify } from "./model";
+import RecordFileCheck from "./RecordFileCheck";
 
 /**
  * /provjera (WEB-2111; R-41, V-5, C-6): anyone checks a receipt without signing in.
@@ -17,6 +18,7 @@ import { EMPTY_CODE, formCode, fragmentCode, runCheck, type Verify } from "./mod
  * cookies (verifyReceipt). The QR code opens the page with them in the
  * fragment, which fills the form and checks at once. States: idle, invalid,
  * pending, matched or matchedByCode (times and key), notMatched, rateLimited, unavailable.
+ * Below it, a downloaded portable record is checked in the browser (RecordFileCheck, R-25).
  */
 export default function VerifyPage({ verify = verifyReceipt }: { verify?: Verify }) {
   const { base } = useHost();
@@ -69,7 +71,9 @@ export default function VerifyPage({ verify = verifyReceipt }: { verify?: Verify
           setState({ kind: "idle" });
         }}
         onVerify={() => { void check(formCode(code)); }}
-      />
+      >
+        <RecordFileCheck verify={verify} />
+      </VerificationForm>
     </main>
   );
 }
