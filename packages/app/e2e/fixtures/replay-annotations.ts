@@ -71,14 +71,17 @@ export async function citedReplay(): Promise<ReplayFixture> {
 }
 
 /** An actual initial gap and resume checkpoint, each sharing a position with a real paste. */
-export function interruptedReplay(): ReplayFixture {
+export function interruptedReplay(followup?: string): ReplayFixture {
   const resumed = new Transform(startNode).insert(1, startNode.type.schema.text("OBNOVLJENO ")).doc;
   const built = buildRecord(startNode, [
     { at: "10:00", events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("PRVO ")); } }] },
-    { at: "10:02", from: resumed, events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("NASTAVAK ")); } }] },
+    { at: "10:02", from: resumed, events: [
+      { source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("NASTAVAK ")); } },
+      ...(followup ? [{ edit: (tr: Transform) => { tr.insert(1, tr.doc.type.schema.text(followup)); } }] : []),
+    ] },
   ]);
   const hash = (JSON.parse(built.segments[1]!) as { initialDocumentHash: string }).initialDocumentHash;
-  return { workId: RECORD_DOCUMENT_ID, total: 2,
+  return { workId: RECORD_DOCUMENT_ID, total: followup ? 3 : 2,
     record: { startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
 }
 
@@ -128,13 +131,14 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
     seen.summaries++;
     expect(r.request().postDataJSON()).toEqual({ documentId: workId });
     const first = sessions[0]!, last = sessions.at(-1)!;
+    const hasGap = fixture.total === 2 || Object.keys(record.resumeDocuments).length > 0;
     return r.fulfill({ json: {
       summaryFormat: "ductus-process-summary-v1",
       sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: sessions.length ? 1 : 0, items: sessions.length ? [{ from: first.startedAt, to: last.endedAt }] : [] },
       pastes: { evidenceKind: "observed", listedAboveCharacters: PASTE_THRESHOLD, smallerCount: 0,
         listed: fixture.total === 5 ? [{ at: { from: last.startedAt, to: last.endedAt }, characters: PASTE_TEXT.length, origin: "not_observed" }] : [] },
-      gaps: { evidenceKind: "observed", items: fixture.total === 2 ? [{ previousEndedAt: first.endedAt, nextStartedAt: last.startedAt }] : [] },
-      recordState: fixture.total === 2 ? "has_gaps" : "complete",
+      gaps: { evidenceKind: "observed", items: hasGap ? [{ previousEndedAt: first.endedAt, nextStartedAt: last.startedAt }] : [] },
+      recordState: hasGap ? "has_gaps" : "complete",
     } });
   });
   const hashes = await Promise.all(record.segments.map(text => sha256WebCrypto(text)));
