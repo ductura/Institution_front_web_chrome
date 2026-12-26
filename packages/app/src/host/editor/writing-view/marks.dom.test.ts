@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
-import { expect, it } from "vitest";
+import { DecorationSet } from "@tiptap/pm/view";
+import { expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV5 } from "@/editor";
 import { marksKey, writingMarks } from "./marks";
@@ -65,6 +66,28 @@ it("distinguishes discretionary hyphens and zero-width spaces without splitting 
     editor.unregisterPlugin(marksKey);
     expect(marks()).toEqual([]);
     expect(editor.view.dom.textContent).toBe(text.replace("\u00ad", ""));
+  } finally {
+    editor.destroy();
+  }
+});
+
+it("maps existing marks instead of removing an entire long paragraph for each keystroke", () => {
+  const { editor } = mount("A B");
+  try {
+    editor.registerPlugin(writingMarks());
+    // Exercise the state alone so DOM layout time does not affect the regression check.
+    let state = editor.state.apply(editor.state.tr.insertText("a\u200b".repeat(2000), 2));
+    const remove = vi.spyOn(DecorationSet.prototype, "remove");
+    try {
+      for (const [from, to, text] of [[2, 2, "x"], [3, 5, "🍎\u202f\t"], [5, 6, ""], [5, 6, "\u00ad"]] as const) {
+        state = state.apply(state.tr.insertText(text, from, to));
+        const rebuilt = state.reconfigure({ plugins: [] }).reconfigure({ plugins: [writingMarks()] });
+        expect(marksKey.getState(state)!.find()).toEqual(marksKey.getState(rebuilt)!.find());
+      }
+      expect(remove).not.toHaveBeenCalled();
+    } finally {
+      remove.mockRestore();
+    }
   } finally {
     editor.destroy();
   }
