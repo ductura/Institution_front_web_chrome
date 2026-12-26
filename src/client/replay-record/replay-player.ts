@@ -24,7 +24,7 @@ import {
  * paragraph history from the same record, and nothing here takes who looks
  * as an input (PRODUCT §5 rule 5).
  *
- * Only a late arrival carries device and server minutes. No pause or
+ * Only a segment with an arrival carries both minutes. No pause or
  * distance between segments reaches its output: the timeline is built with
  * no session break at all, so the time between segments is never compared
  * (D-143, D-239; tempo is rb 262). A change is only "change n of N".
@@ -46,10 +46,12 @@ export type ReplayGap =
   /** A break with no document to resume from: what follows is not replayed. */
   | "not_resumed";
 
-/** A change in chain order. Only a late arrival carries its two minutes. */
+/** A change in chain order. */
 export type ReplayPlayerChange = ReplayAnnotation & {
   /** 1 to N, in chain order. */
   index: number;
+  /** Recorded event of the first step. Steps may share it and it can restart after a gap. */
+  sequence?: number;
   kind: ReplayChangeKind;
   source: EvidenceSourceV2;
   /** PASTE-IZVOR: as the timeline's change. */
@@ -177,10 +179,11 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, sourceChanges, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, late }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
+      sequence,
       kind,
       source,
       ...(citationChanges && { citationChanges }),
@@ -192,7 +195,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       ...(studio && { studio }),
       ...(restore && { restore }),
       ...(suggestion && { suggestion }),
-      ...(late && { late }),
+      ...(arrival && { arrival }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
     };
   });

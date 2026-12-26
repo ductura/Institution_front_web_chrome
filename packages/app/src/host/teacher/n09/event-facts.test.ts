@@ -90,7 +90,7 @@ describe("event facts", () => {
     host.remove();
   });
 
-  it("gives a late change both its times and says nothing of time on any other (R-132)", () => {
+  it("shows the first event and segment minutes without inferring lateness (R-132, R-169)", () => {
     const host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
     const when = (fields: object) => {
@@ -98,9 +98,12 @@ describe("event facts", () => {
       act(() => root.render(createElement(EventFacts, { change, edits: [], histories, onPick: () => undefined, session: "Sesija 2", what: "Promjena", work })));
       return [...host.querySelectorAll("dl > div")].find((row) => row.querySelector("dt")!.textContent === "Kada")!.querySelector("dd")!.textContent;
     };
-    expect(when({ late: { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z" } })).toBe(
-      "Promjena 3, sesija 2.Na poslužitelj je stigla naknadno. Vrijeme uređaja: 12. listopada 2026. u 10:02. Vrijeme poslužitelja: 12. listopada 2026. u 16:30.",
-    );
+    const arrival = { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z", late: false };
+    const first = "Promjena 3, sesija 2.Prvi korak pripada događaju broj 7 u odsječku 1.";
+    const both = first + "Zabilježeni kraj odsječka: 12. listopada 2026. u 10:02. Primitak na poslužitelju: 12. listopada 2026. u 16:30.";
+    expect(when({ sequence: 7, arrival })).toBe(both);
+    expect(when({ sequence: 7, arrival: { ...arrival, late: true } })).toBe(both + " Odsječak je stigao naknadno.");
+    expect(when({ sequence: 7 })).toBe(first);
     expect(when({})).toBe("Promjena 3, sesija 2.");
     act(() => root.unmount());
     host.remove();
