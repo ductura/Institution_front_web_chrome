@@ -3,7 +3,7 @@
 // rhythm nor speed are shown (owner 5. 12. and 24. 12. 2026.). The words per session give the speed.
 import { createApi } from "@/client/api";
 
-import { readRhythm } from "../review/rhythm/read";
+import { readEnabledRhythm } from "../review/rhythm/read";
 import type { RhythmBurst } from "../review/rhythm/model";
 
 /** Whether an earlier version was restored in each session; null when that cannot be known, undefined from a server that does not say. */
@@ -45,6 +45,6 @@ export async function readTimelineRhythm(documentId: string): Promise<readonly R
   } catch {
     return null;
   }
-  const rhythm = await readRhythm(documentId);
+  const rhythm = await readEnabledRhythm(documentId);
   return rhythm.kind === "ready" ? rhythm.bursts : null;
 }
