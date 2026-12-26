@@ -14,7 +14,7 @@
   :where(.proto) aside[aria-label] :global(.outline__link):hover { background: var(--hover); }
   :where(.proto) aside[aria-label] :global(.outline__link)[aria-current] { background: var(--selected); color: var(--ink); }
   :where(.proto) aside[aria-label] textarea:where(:not(dialog *)) { padding: 7px 9px; font-size: var(--fs-ui); line-height: 1.45; border-radius: var(--radius-control); }
-  :where(.proto) aside[aria-label] select:where(:not(dialog *)) { height: 32px; padding-inline: 8px; font-size: var(--fs-sm); border-radius: var(--radius-control); }
+  :where(.proto) aside[aria-label] select:where(:not(dialog *)) { height: 32px; padding: 0 8px; font-size: var(--fs-sm); border-radius: var(--radius-control); }
   :where(.proto) [role="toolbar"] button { min-height: 32px; font-size: var(--fs-sm); }
   :where(.proto) [role="toolbar"] button:not(:disabled):hover { background: var(--hover); color: var(--ink); }
   :where(.proto) [role="toolbar"] button[aria-pressed="true"] { background: var(--selected); color: var(--ink); }

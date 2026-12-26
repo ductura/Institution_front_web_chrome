@@ -133,8 +133,8 @@ test("dark replay aligns 11 sessions with the selected passage and its word posi
     const rows = made.getByRole("row");
     await expect(rows).toHaveCount(6);
     for (const row of await rows.all()) {
-      await expect(row).toHaveCSS("border-top-color", "rgb(65, 65, 63)");
-      await expect(row.getByRole("gridcell").first()).toHaveCSS("border-inline-start-width", "1px");
+      await expect(row).toHaveCSS("border-top-color", "rgb(57, 58, 56)");
+      await expect(row.getByRole("gridcell").first()).toHaveCSS("border-inline-start-width", "0px");
     }
     const paper = page.locator("[data-session-panel] article.sheet");
     await expect(paper).toHaveAttribute("data-pages", width === 1440 ? "a4" : "paper");
@@ -142,8 +142,8 @@ test("dark replay aligns 11 sessions with the selected passage and its word posi
       await expect(paper).toHaveCSS("width", "794px");
       expect(await paper.evaluate(el => parseFloat(getComputedStyle(el).paddingLeft))).toBeGreaterThan(70);
     }
-    await expect(page.locator("[data-shell]")).toHaveCSS("background-color", "rgb(0, 0, 0)");
-    await expect(made).toHaveCSS("background-color", "rgb(20, 20, 20)");
+    await expect(page.locator("[data-shell]")).toHaveCSS("background-color", "rgb(25, 26, 26)");
+    await expect(made).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if (process.env.REPLAY_SHOTS) {
       await page.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + "/replay-" + width + ".png" });

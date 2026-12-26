@@ -1,6 +1,6 @@
 "use client";
 
-import { PageFrame, PageState, reducedMotion, SegmentedControl } from "@ductura/ui";
+import { PageFrame, PageState, reducedMotion, SegmentedControl, LinkArrow } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -50,6 +50,7 @@ import {
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { ProcessPerspective } from "@/components/summary/ProcessPerspective";
+import { madeMessages } from "./made/messages.hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { replayStart, sentenceStart } from "./start";
@@ -156,7 +157,7 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, practiceCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, practiceCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
   practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
@@ -169,6 +170,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   work?: string | null;
   /** The place the replay was opened from: its name, and its address when it is another page. */
   exit?: Exit | undefined;
+  /** The other views of this work, as words above the chart. */
+  views?: ReactNode;
   /** The export page of the requested revision. Null means the read failed. */
   format?: PageFormat | null | undefined;
   /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
@@ -191,6 +194,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     return found === null ? null : { ...found, index: shownOf(found.index) };
   });
   const [n, setN] = useState(start?.index ?? player.total);
+  const [limits, setLimits] = useState<HTMLDivElement | null>(null);
   const [portion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
   const [preview, setQuick] = useState<number | "captions">(0);
   const [quickSpeed, setQuickSpeed] = useState<Speed>(1);
@@ -1161,7 +1165,6 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const pageFormat = format ? { format } : {};
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   // The session the panel shows: the one the page stands in, or the first before any is chosen.
-  const [navigation, setNavigation] = useState(false);
   const panelPlace = Math.max(0, positioned ? spans.findIndex((s) => s.number === shownLane) : 0);
   const chooseSession = (place: number) => { setPlaying(false); seekOnPage(spans[place]!.first); };
   const keysBlock = (
@@ -1356,7 +1359,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           setScoped(null);
           setOnly(null);
           seek(saved);
-        }}>{m.resumePosition(saved)}</button>}
+        }}>{m.resumePosition(saved)}<LinkArrow /></button>}
       </div>
       {player.total > 0 && <QuickReview compact={spans.length > 0} start={(seconds, from) => {
         showPop(from);
@@ -1386,29 +1389,30 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   );
   const sourceHistory = <SourceHistory record={record} events={sourceLog}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
+  // A record that breaks off is said on the page itself; a whole one is part of the introduction in the limits at the foot.
+  const damaged = checked !== null && (player.end === "stopped" || player.entries.some((e) => e.entry === "gap"));
+  const boundary = !damaged && checked && <span data-replay-boundary="">{checked}</span>;
+  const tabs = (views || perspective) && <div className={styles.caps}>
+    {views}
+    {perspective && <ProcessPerspective into={limits} initial={perspective} captions={{
+      student: `${t.intro} ${t.purpose}`,
+      teacher: sessions.length > 0 ? m.introSessions : m.intro,
+    }}>
+      {boundary}
+      {format === null && <> {m.shapeUnavailable}</>} {m.noHidden}
+    </ProcessPerspective>}
+  </div>;
   return (
-    <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-overview={spans.length ? (navigation ? "navigation" : "wide") : undefined} onKeyDown={onKeyDown}>
+    <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-overview={spans.length ? "" : undefined} onKeyDown={onKeyDown}>
       {/* A dialog asked for by a key on the page, with the window closed, stands outside the window. */}
       {!popOpen && <div className="rp-izvan">{dialogs}</div>}
-      <div className={styles.head}>
+      {(target !== null && start === null || damaged) && <div className={styles.head}>
         {target !== null && start === null && <p role="note" className={replayStyles.meta}>{m.targetMissing}</p>}
-        {perspective ? <ProcessPerspective initial={perspective} captions={{
-          student: `${t.intro} ${t.purpose}`,
-          teacher: sessions.length > 0 ? m.introSessions : m.intro,
-        }}>
-          {checked && <span data-replay-boundary="">{checked}</span>}
-          {format === null && <> {m.shapeUnavailable}</>} {m.noHidden}
-        </ProcessPerspective> : (intro !== undefined || checked !== null) && <p className={replayStyles.meta}>
-          {intro}{intro && checked && " "}{checked && <span data-replay-boundary="">{checked}</span>}
-        </p>}
-        {spans.length > 0 && <button className={styles.navigation} type="button" aria-expanded={navigation} onClick={() => setNavigation(!navigation)}>
-          {navigation ? "Sakrij izbornik" : "Prikaži izbornik"}
-        </button>}
-      </div>
-      <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
-        work={submitted === null && record.end === "complete" ? currentWork : undefined}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />
-      {spans.length === 0 ? <>{opening}{sourceHistory}</> : (
+        {damaged && <p className={replayStyles.meta}><span data-replay-boundary="">{checked}</span></p>}
+      </div>}
+      {spans.length === 0 ? <>{tabs}{opening}{sourceHistory}</> : (
+        <div className={styles.top}>
+        {tabs}
         <Made sourceHistory={sourceHistory}
           sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
           chosen={panelPlace} onChoose={chooseSession}
@@ -1424,6 +1428,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
             compareFrom(spans[right - 1]!);
           }} />}
           actions={opening} />
+        </div>
       )}
       {/* Focusable from a click only: after a click on the paper's margin the keys of the replay still work. */}
       <div tabIndex={-1} className={`rp-uzor ${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal={appearance ? undefined : "true"} aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
@@ -1689,6 +1694,9 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       {/* Announce changes even when the record and its timeline are collapsed. */}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       <div className={styles.folds}>
+        <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+          work={submitted === null && record.end === "complete" ? currentWork : undefined}
+          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />
         <Story player={record} sessions={sessions} work={work}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
@@ -1696,7 +1704,11 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
             {n > 0 && <button type="button" className="btn secondary" onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}</button>}
           </Fold>
         </Story>
-        <RecordLimits />
+        <RecordLimits>
+          <div ref={setLimits} />
+          {!perspective && (intro !== undefined || boundary) && <p>{intro}{intro && boundary && " "}{boundary}</p>}
+          {spans.length > 0 && <p>{madeMessages.derived}</p>}
+        </RecordLimits>
       </div>
     </div>
   );
@@ -1735,7 +1747,11 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
             <N09Player currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
             pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
-            exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }} />
+            exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }}
+              views={<nav className={styles.views} aria-label="Prikazi rada">
+                <a href="#rp-title" aria-current="page">{m.title}</a>
+                <a href={workHref + "?prikaz=mentorski&alat=kriteriji"}>Kriteriji rada</a>
+              </nav>} />
           </SessionContext>
           <p className="meta">{m.foot}</p>
         </>
@@ -1746,12 +1762,11 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;
   if (outcome.kind === "ok" && ((outcome.sessions.length && outcome.player.total > 0) || (outcome.player.total === 0 && !outcome.player.entries.some(e => e.entry === "gap")))) {
     return <div className={styles.overviewPage}>
-      <nav className={styles.views} aria-label="Prikazi rada">
-        <a href="#rp-title" aria-current="page">{m.title}</a>
-        <a href={workHref + "?prikaz=mentorski&alat=kriteriji"}>Kriteriji rada</a>
-        <a href={entry.backHref} className={styles.returnWork} title={crumb ?? undefined}>{entry.label ?? m.backToWork}</a>
-      </nav>
-      <header><h1 id="rp-title">{m.title}</h1>{crumb && <p className="visually-hidden">{crumb}</p>}</header>
+      <header>
+        <a className={styles.crumb} href={entry.backHref}><LinkArrow />{entry.label ?? crumb ?? m.backToWork}</a>
+        <h1 id="rp-title">{m.title}</h1>
+        {crumb && entry.label && <p className="visually-hidden">{crumb}</p>}
+      </header>
       {body}
     </div>;
   }
