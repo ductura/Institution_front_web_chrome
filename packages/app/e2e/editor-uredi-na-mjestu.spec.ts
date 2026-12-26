@@ -186,3 +186,28 @@ test.describe("on a phone", () => {
     await expect(page.locator("dialog[open]").getByLabel("Tekst")).toBeVisible();
   });
 });
+
+test.describe("the right-click menu on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("stands whole above the bottom dock (NAR-5)", async ({ page }) => {
+    const editor = await openWork(page);
+    const dock = page.locator('[data-student-dock=""]');
+    await expect(dock).toBeVisible();
+    const foot = (await dock.boundingBox())!.y;
+    const menu = page.getByRole("menu");
+    const openAt = async (y: number) => {
+      await editor.locator("p").first().evaluate((el, clientY) => el.dispatchEvent(new MouseEvent("contextmenu",
+        { bubbles: true, cancelable: true, clientX: 100, clientY })), y);
+      await expect(menu).toBeVisible();
+      await menu.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+      return (await menu.boundingBox())!;
+    };
+    // Opened where it would fit in the window but not above the dock.
+    const { height } = await openAt(100);
+    await page.keyboard.press("Escape");
+    const box = await openAt(foot - height + 20);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(foot);
+  });
+});
