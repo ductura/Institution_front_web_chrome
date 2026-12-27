@@ -79,3 +79,12 @@ describe("readPdf (WEB-2005)", () => {
     }
   });
 });
+
+describe("readPdf with uncited sources (ED-POB-106)", () => {
+  it("reads the other route's answer by the same checks and names a refusal", async () => {
+    const { call, seen } = answering(success(vector("ordinary").body));
+    expect((await readPdf(call, ASSIGNMENT, "doc-1", async () => success(vector("ordinary").body))).kind).toBe("ready");
+    expect(await readPdf(call, ASSIGNMENT, "doc-1", async () => ({ ok: false, status: 422 }))).toEqual({ kind: "refused" });
+    expect(seen).toEqual([]);
+  });
+});

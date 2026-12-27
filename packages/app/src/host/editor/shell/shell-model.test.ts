@@ -42,7 +42,7 @@ describe("shellCss", () => {
     expect(css).not.toContain("ProseMirror");
   });
   it("shows only h1–h3 in the outline view", () => {
-    expect(shellCss(withOutline(DEFAULT_VIEW, true))).toContain(".ProseMirror > :not(h1):not(h2):not(h3) { display: none !important; }");
+    expect(shellCss(withOutline(DEFAULT_VIEW, true))).toContain("#sadrzaj .ProseMirror > :not(h1):not(h2):not(h3) { display: none !important; }");
   });
   // ED-SIRINE-PANELA: the default columns are the sample's `--left`/`--right`; the wider choices keep their pixels.
   it("gives the default columns the sample's widths and keeps the wider choices", () => {

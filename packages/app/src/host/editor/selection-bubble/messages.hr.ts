@@ -9,6 +9,11 @@ export const selectionBubbleHr = {
       image: "Slika", formula: "Formula", inlineFormula: "Formula", footnote: "Fusnota", crossReference: "Unakrsna referenca", citation: "Navod", table: "Tablica",
     } as Readonly<Record<string, string>>,
     other: "Umetnuti element",
+    /** The same names after "Otvori" and "Ukloni"; "element" where the thing has no name of its own. */
+    accusative: {
+      image: "sliku", formula: "formulu", inlineFormula: "formulu", footnote: "fusnotu", crossReference: "unakrsnu referencu", table: "tablicu",
+    } as Readonly<Record<string, string>>,
+    otherAccusative: "element",
     open: "Otvori",
     remove: "Ukloni",
   },

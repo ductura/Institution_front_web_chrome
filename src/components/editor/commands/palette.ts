@@ -31,6 +31,7 @@ import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
 import { groupOf } from "./palette-groups";
 import { sampleDoorsA } from "./palette-sample-a";
+import { sheetEntries } from "./palette-sheet";
 import { SAMPLE_COMMANDS, sampleEntryId, type SampleCommand } from "./sample-commands";
 import { sampleDoorsB } from "./palette-sample-b";
 import { sampleDoorsC } from "./palette-sample-c";
@@ -185,6 +186,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // toolbar2.js CMD (tbTab): the side bar's groups, one entry each, also for a submitted work.
     ...([["sources", text.tabSources], ["comments", text.tabComments], ["review", text.tabReview], ["work", text.tabWork], ["assistant", text.tabAssistant]] as const)
       .map(([group, label]) => action(`tab:${group}`, label, later(() => { requestPanel(group); }), text.sidebar)),
+    // ED-POB-76: what the sheet offers on the chosen place, only where it applies.
+    ...(state.editable ? sheetEntries(editor).map(([id, label, run, hint]) => action(id, label, later(edit(run)), hint)) : []),
     action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }, text.printHint),
   ];
   return [

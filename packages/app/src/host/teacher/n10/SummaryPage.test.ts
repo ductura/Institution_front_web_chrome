@@ -87,12 +87,12 @@ describe("N-10 SummaryPage", () => {
     const host = await show(fakeN10Port());
     const titles = [...host.querySelectorAll("h2")].map((e) => e.textContent);
     expect(host.querySelector("h1")?.textContent).toBe("Sažetak procesa");
-    expect(titles).toEqual(["Sažetak procesa", "Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
+    expect(titles).toEqual(["O zapisu", "Sažetak procesa", "Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
       "Praznine u zapisu", "Napomene studenta", "Karta podrijetla"]);
     // DIZ-MIRNO-SAZETAK: the state of the record is the page's one highlighted surface, above the sections.
     const state = host.querySelector("[data-record-state] section")!;
     expect(document.getElementById(state.getAttribute("aria-labelledby")!)?.textContent).toBe("Stanje zapisa");
-    expect(state.compareDocumentPosition(host.querySelectorAll("h2")[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(state.compareDocumentPosition(host.querySelectorAll("h2")[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const text = host.textContent ?? "";
     expect(text).toContain("Isti sažetak vide student i nastavnik.");
     expect(text).toContain("20. 10. 2026. u 18:05");
@@ -167,9 +167,27 @@ describe("N-10 SummaryPage", () => {
         replayHref: "/w/reprodukcija" }));
     });
     expect(Array.from(host.querySelectorAll('a[href^="/w/reprodukcija"]'), a => a.getAttribute("href"))).toEqual([
+      // The bar's own "Reprodukcija", then each session.
+      "/w/reprodukcija?iz=summary",
       "/w/reprodukcija?iz=summary&sesija=2026-10-20T16%3A05%3A00.000Z",
       "/w/reprodukcija?iz=summary&sesija=2026-10-28T08%3A30%3A00.000Z",
     ]);
+  });
+
+  it("has the replay's bar with both ways off the page, and tells about the record in rows", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(h(SummaryPage, { port: fakeN10Port(), documentId: "d1", workHref: "/w", signInHref: "/x", replayHref: "/w/reprodukcija" }));
+    });
+    expect(Array.from(host.querySelectorAll("header nav a"), (a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Reprodukcija", "/w/reprodukcija?iz=summary"], ["Natrag na rad", "/w"]]);
+    const about = host.querySelector('section[aria-labelledby="o-zapisu"]')!;
+    expect(Array.from(about.querySelectorAll(":scope > div > b"), (b) => b.textContent)).toEqual(["Cjelovitost", "Prvi i posljednji događaj", "Napomene studenta"]);
+    expect(about.textContent).toContain("1 praznina");
+    expect(about.textContent).toContain("Zapis je neizmijenjen od primitka na poslužitelj.");
+    expect(about.querySelector("details[data-record-limits]")).not.toBeNull();
+    expect(about.textContent).toContain("Svi podaci");
   });
 
   it("shows neither strip nor limits before the summary is read", async () => {

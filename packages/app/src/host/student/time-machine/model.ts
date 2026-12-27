@@ -59,7 +59,10 @@ function citationText(node: Record<string, unknown>, sources: readonly unknown[]
 function inlineText(node: unknown, sources: readonly unknown[]): string {
   if (!isObject(node)) return "";
   if (node.type === "text") return str(node.text);
-  if (node.type === "footnote") return text.footnote(str(field(node, "text")));
+  if (node.type === "footnote") {
+    const content = field(node, "content");
+    return text.footnote(Array.isArray(content) ? content.map((part) => inlineText(part, sources)).join("") : str(field(node, "text")));
+  }
   if (node.type === "citation") return citationText(node, sources);
   return childrenOf(node).map((child) => inlineText(child, sources)).join("");
 }

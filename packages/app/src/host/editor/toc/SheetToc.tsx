@@ -61,7 +61,7 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
 }
 
 /** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
-function showCaptions(editor: TocEditor, items: SheetTocPrikazi) {
+export function showCaptions(view: { nodeDOM: (pos: number) => Node | null }, items: SheetTocPrikazi) {
   function show(caption: HTMLElement, label: string, item: SheetTocPrikaz) {
     // Its words are being written (caption/caption-inline.ts): only the number before them follows the work.
     const written = caption.querySelector("[data-caption-edit]");
@@ -77,13 +77,13 @@ function showCaptions(editor: TocEditor, items: SheetTocPrikazi) {
     if (caption.style.overflowWrap !== "anywhere") caption.style.overflowWrap = "anywhere";
   }
   for (const item of items.tables) {
-    const block = editor.view.nodeDOM(item.pos);
+    const block = view.nodeDOM(item.pos);
     if (!(block instanceof HTMLElement) || !block.matches('[data-atom="table"]')) continue;
     const table = block.querySelector("table");
     if (table) show(table.caption ?? table.createCaption(), t.sheetTable, item);
   }
   for (const item of items.figures) {
-    const block = editor.view.nodeDOM(item.pos);
+    const block = view.nodeDOM(item.pos);
     if (!(block instanceof HTMLElement) || !block.matches("figure[data-image]")) continue;
     const caption = block.querySelector("figcaption");
     if (caption) show(caption, t.sheetFigure, item);
@@ -115,7 +115,7 @@ function usePrikazi(editor: TocEditor | null, listVisible: boolean, refreshed: n
       if (editor.isDestroyed) return;
       typedSince.current = new Mapping();
       const next = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
-      showCaptions(editor, next);
+      showCaptions(editor.view, next);
       if (listVisible) setPrikazi((old) => (samePrikazi(old, next) ? old : next));
     };
     // Only a change of the text can change the tables and figures; a move of the caret does not.

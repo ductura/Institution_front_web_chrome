@@ -42,12 +42,12 @@
 .app.framed {
   display: grid;
   grid-template:
-    "top top top" auto
-    "note note note" auto
+    "top top top top" auto
+    "note note note note" auto
     /* WebKit can retain the previous wrapped row after the tools collapse. */
-    "rail tools panel" min-content
-    "rail stage panel" minmax(0, 1fr)
-    "rail status panel" auto / auto minmax(0, 1fr) auto;
+    "rail tools tools panel" min-content
+    "rail stage split panel" minmax(0, 1fr)
+    "rail status status panel" auto / auto minmax(0, 1fr) auto auto;
 }
 /* What the frame adds besides its regions (drawers, notices, the focus controls) shares the stage's cell, not a row. */
 .app.framed > * { grid-area: stage; }
@@ -59,6 +59,8 @@
 .app.framed > .body { display: contents; }
 .app.framed > .body > .rail { grid-area: rail; }
 .app.framed > .body > .stage { grid-area: stage; min-width: 0; min-height: 0; }
+/* ED-POB-71: the second, read-only view of the work stands between the text and the panel; closed, its column is empty. */
+.app.framed > .body > .split { grid-area: split; min-height: 0; }
 .app.framed > .body > .panel { grid-area: panel; }
 .app.framed > .status { grid-area: status; }
 /* STUD-1: on a phone the student package's bottom dock (mobile.css `#dock`) is a row of its own under the status bar. */
@@ -68,12 +70,12 @@
        Snap the phone frame to the viewport pixel so the dock meets its edge. */
     height: round(nearest, calc(100dvh / var(--editor-scale, 1)), 1px);
     grid-template:
-      "top top top" auto
-      "note note note" auto
-      "rail tools panel" auto
-      "rail stage panel" minmax(0, 1fr)
-      "rail status panel" auto
-      "dock dock dock" auto / auto minmax(0, 1fr) auto;
+      "top top top top" auto
+      "note note note note" auto
+      "rail tools tools panel" auto
+      "rail stage split panel" minmax(0, 1fr)
+      "rail status status panel" auto
+      "dock dock dock dock" auto / auto minmax(0, 1fr) auto auto;
   }
   .app.framed > :global([data-student-dock]) { grid-area: dock; }
   /* The package has no status bar on a phone; the cloud in the head says "saved", the counts live in the structure drawer. */

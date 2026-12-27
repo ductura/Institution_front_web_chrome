@@ -7,6 +7,22 @@ import { toolKey } from "./tool-key";
 
 const OPEN = "Otvori";
 export const TOOL_ABOUT: Readonly<Record<string, readonly [about: string, action: string]>> = {
+  findSource: ["Traži izvor za rečenicu na kojoj stojite ili koju ste odabrali.", "Traži izvor"],
+  editCite: ["Mijenja stranicu i potvrdu navoda na kojem stojite.", "Otvori navod"],
+  removeCite: ["Briše navod na kojem stojite, a tekst ostaje.", "Ukloni navod"],
+  quoteBack: ["Blok-citat postaje običan odlomak s navodnicima.", "Vrati u odlomak"],
+  openLink: ["Otvara adresu poveznice u novoj kartici.", "Otvori poveznicu"],
+  openObject: ["Otvara odabranu formulu, fusnotu ili uputnicu.", "Otvori"],
+  removeObject: ["Briše odabranu tablicu, sliku ili drugi predmet iz teksta.", "Ukloni"],
+  caption: ["Upisuje naslov i izvor tablice ili slike.", "Otvori natpis"],
+  imagePlacement: ["Bira gdje slika stoji u odnosu na tekst.", "Otvori položaj"],
+  imageReplace: ["Stavlja drugu sliku na mjesto odabrane.", "Zamijeni sliku"],
+  tableToText: ["Sadržaj tablice postaje običan tekst.", "Pretvori u tekst"],
+  chartBar: ["Crta stupčasti grafikon od brojeva u tablici.", "Umetni grafikon"],
+  chartLine: ["Crta linijski grafikon od brojeva u tablici.", "Umetni grafikon"],
+  variantKeep: ["Zadržava prikazanu inačicu odlomka, a ostale briše.", "Zadrži inačicu"],
+  variantAsk: ["Otvara komentar mentoru s pitanjem koja je inačica bolja.", "Pitaj mentora"],
+  saveCopy: ["Sprema verziju rada na koju se možete vratiti.", "Spremi kopiju"],
   footnote: ["Broj dolazi na mjesto kursora, a objašnjenje na dno stranice.", "Umetni fusnotu"],
   table: ["Tablica s brojem i naslovom na koju se možete pozvati u tekstu.", "Umetni tablicu"],
   image: ["Slika s brojem i opisom na koju se možete pozvati u tekstu.", "Umetni sliku"],

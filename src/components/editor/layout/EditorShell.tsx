@@ -40,10 +40,12 @@ export type EditorShellProps = {
   closeLabel: string;
 };
 
-export function EditorShellFrame({ header, headerNote, tools, rail, panel, status, dock, children, controls, className, style, focus, experience }: {
+export function EditorShellFrame({ header, headerNote, tools, rail, split, panel, status, dock, children, controls, className, style, focus, experience }: {
   header: ReactNode; headerNote?: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
   /** STUD-1: the phone's bottom dock, a grid row of its own under the status bar. */
   dock?: ReactNode;
+  /** ED-POB-71: the second view of the work, beside the stage; it draws nothing while closed. */
+  split?: ReactNode;
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
   /** Shared sample/native continuous text workspace. */
   experience?: boolean;
@@ -239,6 +241,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     <div className={styles.body}>
       {rail}
       <main id="sadrzaj" ref={stage} tabIndex={-1} className={styles.stage} data-work-scroll>{children}</main>
+      {split != null && <div className={styles.split}>{split}</div>}
       {panel}
     </div>
     <div className={styles.status}>{status}</div>

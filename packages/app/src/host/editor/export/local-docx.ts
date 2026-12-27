@@ -49,13 +49,18 @@ class Unsupported extends Error {
   constructor(readonly reason: "image" | "unsupported") { super(reason); }
 }
 
+type Relation = { id: string; type: string; target: string; external: boolean };
+
 type Ctx = {
   readonly labels: Labels;
   readonly captions: CaptionPlaces;
   readonly cite: ReturnType<typeof citer>;
   readonly images: ReadonlyMap<string, LocalImage>;
+  /** The runs of each footnote. */
   readonly footnotes: string[];
-  readonly rels: { id: string; type: string; target: string; external: boolean }[];
+  readonly rels: Relation[];
+  /** Footnotes are a part of their own, so a link in one is a relation of that part. */
+  readonly footnoteRels: Relation[];
   readonly media: { name: string; data: Uint8Array }[];
   readonly notes: Set<ExportNote>;
   textWidth: number;
@@ -109,7 +114,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
         ctx.notes.add("formula-as-tex");
         return run(c.tex, MATH_FONT);
       case "footnote": {
-        ctx.footnotes.push(c.text);
+        ctx.footnotes.push(c.content ? run(" ") + inline(c.content, { ...ctx, rels: ctx.footnoteRels }) : run(` ${c.text}`));
         return `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${ctx.footnotes.length}"/></w:r>`;
       }
       case "crossReference": {
@@ -335,10 +340,10 @@ function stylesXml(): string {
     + "</w:styles>";
 }
 
-function footnotesXml(texts: readonly string[]): string {
+function footnotesXml(footnotes: readonly string[]): string {
   const separator = (id: number, kind: string) => `<w:footnote w:type="${kind}" w:id="${id}"><w:p><w:r><w:${kind}/></w:r></w:p></w:footnote>`;
-  const notes = texts.map((text, i) =>
-    `<w:footnote w:id="${i + 1}">${styled("FootnoteText", `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>${run(` ${text}`)}`)}</w:footnote>`).join("");
+  const notes = footnotes.map((text, i) =>
+    `<w:footnote w:id="${i + 1}">${styled("FootnoteText", `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>${text}`)}</w:footnote>`).join("");
   return `${HEAD}<w:footnotes ${NS}>${separator(-1, "separator")}${separator(0, "continuationSeparator")}${notes}</w:footnotes>`;
 }
 
@@ -347,7 +352,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const margins = input.marginsCm ?? DEFAULT_MARGINS;
   const ctx: Ctx = {
     labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
-    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0, textHeight: 0, captions: input.captions ?? USUAL_CAPTIONS,
+    footnotes: [], rels: [], footnoteRels: [], media: [], notes: new Set(), textWidth: 0, textHeight: 0, captions: input.captions ?? USUAL_CAPTIONS,
   };
   for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);
   const footer = relation(ctx, "footer", "footer1.xml");
@@ -395,11 +400,13 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const overrides = [["document", "document.main"], ["styles", "styles"], ["numbering", "numbering"], ["footnotes", "footnotes"], ["footer1", "footer"]]
     .map(([name, type]) => `<Override PartName="/word/${name}.xml" ContentType="${word}${type}+xml"/>`).join("");
   const relations = (list: readonly string[]) => `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.join("")}</Relationships>`;
+  const relationXml = (r: Relation) => `<Relationship Id="${r.id}" Type="${REL}${r.type}" Target="${xmlSafe(r.target)}"${r.external ? ' TargetMode="External"' : ""}/>`;
   const bytes = await writeZip([
     part("[Content_Types].xml", `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>${overrides}</Types>`),
     part("_rels/.rels", relations([`<Relationship Id="rId1" Type="${REL}officeDocument" Target="word/document.xml"/>`])),
     part("word/document.xml", `${HEAD}<w:document ${NS}><w:body>${body}${sectionProps(landscape, sections === 0)}</w:body></w:document>`),
-    part("word/_rels/document.xml.rels", relations(ctx.rels.map((r) => `<Relationship Id="${r.id}" Type="${REL}${r.type}" Target="${xmlSafe(r.target)}"${r.external ? ' TargetMode="External"' : ""}/>`))),
+    part("word/_rels/document.xml.rels", relations(ctx.rels.map(relationXml))),
+    ...(ctx.footnoteRels.length > 0 ? [part("word/_rels/footnotes.xml.rels", relations(ctx.footnoteRels.map(relationXml)))] : []),
     part("word/styles.xml", stylesXml()),
     part("word/numbering.xml", numberingXml(lists.starts)),
     part("word/footnotes.xml", footnotesXml(ctx.footnotes)),

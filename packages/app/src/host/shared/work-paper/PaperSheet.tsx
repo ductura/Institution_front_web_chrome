@@ -7,6 +7,9 @@ import { Fragment, useMemo, useRef } from "react";
 import type { Highlight } from "./comparison";
 import type { MergedVersions } from "./merge-versions";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
+import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
+import type { FootnoteLike } from "@/domain/citation/footnote-words";
+import { citationLabel } from "@/lib/document/citation-label";
 import SheetFrame from "@/components/shell/SheetFrame";
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
 import "@/components/editor/experience/work-experience.css";
@@ -68,7 +71,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
 }) {
   // Numbered once, in document order, so the number in the text and the one at the foot are the same.
   const numbers = new Map<string, Map<number, number>>();
-  const notes: { number: number; text: string; block: string }[] = [];
+  const notes: { number: number; note: FootnoteLike; block: string }[] = [];
   if (notesAtFoot) {
     for (const node of nodes) {
       // A note the work no longer has takes no number: its words stand in the text, struck through.
@@ -76,7 +79,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
       node.children.forEach((child, i) => {
         if (child.type !== "footnote" || atoms?.get(node.id)?.get(i) === "removed") return;
         const number = notes.length + 1;
-        notes.push({ number, text: child.text, block: node.id });
+        notes.push({ number, note: child, block: node.id });
         numbers.set(node.id, (numbers.get(node.id) ?? new Map<number, number>()).set(i, number));
       });
     }
@@ -122,7 +125,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
         </div>
         {footNotes.length > 0 && (
           <div className={paper.footNotes} role="group" aria-label={m.footnotesTitle} data-sheet-footnotes="" style={end ? { marginTop: end.fill } : undefined}>
-            {footNotes.map((note) => <p key={note.number}><sup>{note.number}</sup> {note.text}</p>)}
+            {footNotes.map((note) => <p key={note.number}><sup>{note.number}</sup> <FootnoteWords note={note.note} cite={(cited) => citationLabel(cited, sources)} /></p>)}
           </div>
         )}
         {end && <PageBand end align={format.numberPosition} label={String(end.label ?? "")} fill={footNotes.length > 0 ? 0 : end.fill} />}

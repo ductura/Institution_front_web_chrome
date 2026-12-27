@@ -25,7 +25,7 @@ export default function SessionFigures({ rows, open, first, bursts, replayHref, 
     <div className={styles.session}>
       <div className={styles.sessionLine}>
         <h3 id="odabrana-sesija" ref={line} tabIndex={-1}>{text.sessionOf(open.index + 1, rows.length)}</h3>
-        <span>{open.day}, {open.time}</span>
+        <span>{open.day}, {open.time.replace(" – ", " do ")}</span>
         <span>{duration(open.minutes)}</span>
         {open.words !== null && <span>{m.words(open.words)}</span>}
       </div>

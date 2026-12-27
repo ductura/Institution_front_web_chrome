@@ -162,7 +162,7 @@ test.describe("on a computer", () => {
     await page.keyboard.type("Tlocrt vrta");
     await page.keyboard.press("Enter");
     await expect(caption).toHaveText("Slika 1. Tlocrt vrta");
-    // The picture has no source yet, so there is no line to click: the button of its bar opens the window.
+    // The window of the picture's bar writes the source too.
     await figure.locator("[data-image-status]").click();
     await page.getByRole("button", { name: "Naslov i izvor" }).click();
     const window = popover(page, "Natpis slike");
@@ -175,6 +175,37 @@ test.describe("on a computer", () => {
     await page.keyboard.type("vlastiti crtež");
     await page.keyboard.press("Enter");
     await expect(source).toHaveText("Izvor: vlastiti crtež");
+  });
+
+  test("a picture's missing source is written where it will stand, in a field without a frame", async ({ page }) => {
+    const editor = await openWork(page);
+    const figure = editor.locator("figure[data-image]");
+    const source = figure.locator("small");
+    await expect(source).toBeHidden();
+    await figure.locator("figcaption").click();
+    const title = figure.getByRole("textbox", { name: "Naslov slike" });
+    await expect(title).toBeFocused();
+    await expect(title).toHaveCSS("outline-style", "none");
+    await expect(title).toHaveCSS("border-top-width", "0px");
+    // While the title is written the source keeps its pale place, and a click on it goes straight on.
+    await page.keyboard.type("Tlocrt vrta");
+    await source.click();
+    const field = source.getByRole("textbox", { name: "Izvor" });
+    await expect(field).toBeFocused();
+    await expect(figure.locator("figcaption")).toHaveText("Slika 1. Tlocrt vrta");
+    await page.keyboard.type("gradski arhiv");
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveCount(0);
+    await expect(source).toHaveText("Izvor: gradski arhiv");
+    await page.keyboard.press("Control+z");
+    await expect(source).toHaveText("");
+    await expect(figure.locator("figcaption")).toHaveText("Slika 1. Tlocrt vrta");
+    // Emptied again, the place stays for the next words.
+    await figure.locator("figcaption").click();
+    await source.click();
+    await page.keyboard.type("arhiv");
+    await page.keyboard.press("Escape");
+    await expect(source).toHaveText("");
   });
 
   test("a listing's title is written in its header, and the table's bar opens the caption too", async ({ page }) => {
@@ -265,5 +296,16 @@ test.describe("on a phone", () => {
     await page.keyboard.press("Enter");
     await expect(sheet).toHaveCount(0);
     await expect(caption).toHaveText("Tablica 1. Stare gredice u lipnju");
+  });
+
+  test("a listing's title is not cut short while it is written", async ({ page }) => {
+    const editor = await openWork(page);
+    const block = editor.locator("[data-code-block]");
+    const title = block.locator("[data-code-title]");
+    await title.tap();
+    await expect(title.getByRole("textbox", { name: "Naslov ispisa" })).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" svih gredica u vrtu");
+    await expect.poll(() => title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 });
