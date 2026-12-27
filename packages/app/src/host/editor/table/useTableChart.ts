@@ -83,7 +83,10 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
     if (editor.isDestroyed || !imageAvailability(editor.schema, version, editor.isEditable, workId !== "").enabled) return;
     // The visible source number may refer to another table after a reorder. In v5 only the link proves the source.
     const tableId = replace && version === 5 ? linkedTableId(replace.node.attrs.chartSource) : requestedId;
-    if (!tableId || (version === 5 && !editor.schema.nodes.image?.spec.attrs?.chartSource)) return toast(t.chartChanged, "error");
+    // Never send another table's data when the control still names the previous number.
+    if (!tableId || tableId !== requestedId || (version === 5 && !editor.schema.nodes.image?.spec.attrs?.chartSource)) {
+      return toast(t.chartChanged, "error");
+    }
     if (inFlight.current.has(tableId)) return;
     const table = findTable(editor.state.doc, tableId);
     if (!table) return toast(t.chartChanged, "error");
@@ -132,6 +135,18 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       if (!target) return toast(t.chartChanged, "error");
       const { current, pos } = target;
 
+      // Dispatch has no return value. A filter may reject the transaction even after a successful upload.
+      const applyChart = (tr: Transaction, at: number, success: string) => {
+        editor.view.dispatch(tr);
+        const doc = editor.state.doc;
+        const placed = at < doc.content.size ? doc.nodeAt(at) : null;
+        if (doc === tr.before || placed?.type.name !== "image" ||
+            placed.attrs.attachmentId !== stored.value.attachmentId ||
+            placed.attrs.attachmentSha256 !== stored.value.attachmentSha256) {
+          return toast(t.chartFailed, "error");
+        }
+        toast(success);
+      };
       const named = kind === "bar" ? t.chartBar : t.chartLine;
       if (replace) {
         if (pos === null) return toast(t.chartChanged, "error");
@@ -144,8 +159,7 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
           ...was, ...stored.value, title, source, crop: null, ...(link ? { chartSource: link } : {}),
         }));
         if (!movedOn) redrawn.setSelection(NodeSelection.create(redrawn.doc, pos));
-        editor.view.dispatch(redrawn);
-        return toast(t.chartRedrawn);
+        return applyChart(redrawn, pos, t.chartRedrawn);
       }
 
       const figure = validBlockAtom("image", {
@@ -164,8 +178,7 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       if (!movedOn && editor.view.hasFocus() && ownerDocument.hasFocus()) {
         tr.setSelection(NodeSelection.create(tr.doc, at)).scrollIntoView();
       }
-      editor.view.dispatch(tr);
-      toast(t.chartDone);
+      applyChart(tr, at, t.chartDone);
     } catch {
       toast(t.chartFailed, "error");
     } finally {

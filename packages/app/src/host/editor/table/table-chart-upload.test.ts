@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { webcrypto } from "node:crypto";
 import { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -16,6 +16,8 @@ import { uploadWorkImage } from "../image/upload-work-image";
 import { tableHr } from "./messages.hr";
 import { chartSourceTable, chartTableNumber, useTableChart } from "./useTableChart";
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("../../student/toast/StudentToasts", () => ({ useStudentToast: () => toast }));
 vi.mock("../image/upload-work-image", () => ({ uploadWorkImage: vi.fn() }));
 vi.mock("./table-chart", async (original) => ({
   ...await original<typeof import("./table-chart")>(),
@@ -141,6 +143,7 @@ const oldLink = { tableId: linkedId, kind: "bar", tableSha256: "0".repeat(64) };
 const saved = { ok: true, value: { attachmentId: "00000000-0000-4000-8000-000000000017", attachmentSha256: "b".repeat(64) } } as const;
 
 async function withV5(run: (editor: Editor, draw: ReturnType<typeof useTableChart>) => Promise<void>) {
+  toast.mockClear();
   vi.stubGlobal("crypto", webcrypto);
   vi.mocked(uploadWorkImage).mockReset().mockResolvedValue(saved);
   vi.mocked(chartPng).mockClear();
@@ -180,14 +183,38 @@ async function withV5(run: (editor: Editor, draw: ReturnType<typeof useTableChar
 it("records a validated v5 chart link when inserting a picture", () => withV5(async (editor, draw) => {
   await draw("bar", linkedId);
   expect(uploadWorkImage).toHaveBeenCalledOnce();
+  expect(toast).toHaveBeenCalledWith(tableHr.chartDone);
   expect(editor.state.doc.childCount).toBe(5);
   expect(editor.state.doc.child(2).attrs.chartSource).toEqual(await chartLink("bar", linkedId, true, linkedRows));
   expect(tiptapToCanonicalV5(editor.getJSON()).ok).toBe(true);
 }));
 
+it("does not render or upload another table when the action still names the old number", () => withV5(async (editor, draw) => {
+  const before = editor.state.doc;
+  const picture = before.child(2);
+  const advertised = chartSourceTable(before, picture.attrs.source);
+  expect(advertised).toEqual({ id: firstId, number: 1 });
+  await draw("line", advertised!.id, { node: picture, at: 2 });
+  expect(chartPng).not.toHaveBeenCalled();
+  expect(uploadWorkImage).not.toHaveBeenCalled();
+  expect(editor.state.doc).toBe(before);
+  expect(toast).toHaveBeenCalledWith(tableHr.chartChanged, "error");
+}));
+
+it.each(["insert", "replace"])("reports a rejected chart %s even after upload", (action) => withV5(async (editor, draw) => {
+  editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !tr.docChanged }));
+  const before = editor.state.doc;
+  await draw("line", linkedId, action === "replace" ? { node: before.child(2), at: 2 } : undefined);
+  expect(uploadWorkImage).toHaveBeenCalledOnce();
+  expect(editor.state.doc).toBe(before);
+  expect(toast).toHaveBeenCalledOnce();
+  expect(toast).toHaveBeenCalledWith(tableHr.chartFailed, "error");
+}));
+
 it("refreshes the linked table despite renumbering and preserves the author's image fields", () => withV5(async (editor, draw) => {
   const before = editor.state.doc;
-  await draw("line", firstId, { node: before.child(2), at: 2 });
+  await draw("line", linkedId, { node: before.child(2), at: 2 });
+  expect(toast).toHaveBeenCalledWith(tableHr.chartRedrawn);
   expect(vi.mocked(chartPng).mock.calls[0]?.[1]).toMatchObject({ labels: ["Ogledni"], series: [{ values: [7] }] });
   expect(uploadWorkImage).toHaveBeenCalledOnce();
   expect(editor.state.doc.child(2).attrs).toMatchObject({
@@ -202,7 +229,7 @@ it("refreshes the linked table despite renumbering and preserves the author's im
 it("never guesses an absent v5 link or falls back to another table with the same number", () => withV5(async (editor, draw) => {
   const picture = editor.state.doc.child(2);
   editor.view.dispatch(editor.state.tr.delete(1, 2));
-  await draw("bar", firstId, { node: picture, at: 1 });
+  await draw("bar", linkedId, { node: picture, at: 1 });
   editor.view.dispatch(editor.state.tr.setNodeMarkup(1, undefined, { ...picture.attrs, chartSource: null }));
   await draw("bar", firstId, { node: editor.state.doc.child(1), at: 1 });
   expect(chartPng).not.toHaveBeenCalled();
@@ -214,7 +241,7 @@ it("does not upload a PNG whose table changed during rendering", () => withV5(as
     editor.view.dispatch(editor.state.tr.setNodeMarkup(1, undefined, { ...editor.state.doc.child(1).attrs, rows: [["Novi", "3"]] }));
     return new Blob([], { type: "image/png" });
   });
-  await draw("line", firstId, { node: editor.state.doc.child(2), at: 2 });
+  await draw("line", linkedId, { node: editor.state.doc.child(2), at: 2 });
   expect(chartPng).toHaveBeenCalledOnce();
   expect(uploadWorkImage).not.toHaveBeenCalled();
   expect(editor.state.doc.child(2).attrs.chartSource).toEqual(oldLink);
@@ -226,7 +253,7 @@ it.each(["table", "picture"])("does not replace the chart after its %s changes d
     else editor.view.dispatch(editor.state.tr.setNodeMarkup(2, undefined, { ...editor.state.doc.child(2).attrs, title: "Promijenjen" }));
     return saved;
   });
-  await draw("bar", firstId, { node: editor.state.doc.child(2), at: 2 });
+  await draw("bar", linkedId, { node: editor.state.doc.child(2), at: 2 });
   expect(uploadWorkImage).toHaveBeenCalledOnce();
   expect(editor.state.doc.child(what === "table" ? 1 : 2).attrs).toMatchObject({
     title: what === "table" ? "Moj naslov" : "Promijenjen", attachmentSha256: "a".repeat(64), chartSource: oldLink,
