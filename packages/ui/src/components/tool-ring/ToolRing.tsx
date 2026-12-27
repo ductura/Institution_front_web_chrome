@@ -151,8 +151,8 @@ function OpenRing({ label, items, place, makeRoom, open, onPreview, onPick, dot,
   };
   const back = () => {
     clearTimeout(timer.current);
-    const parent = parents.current.pop();
-    if (parent) showRing(parent.items, parent.owner);
+    const previousRing = parents.current.pop();
+    if (previousRing) showRing(previousRing.items, previousRing.owner);
     else onClosed();
   };
   const pick = (i: number) => {
