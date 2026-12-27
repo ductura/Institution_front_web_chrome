@@ -274,6 +274,10 @@ export function moveAtCell(table: TableState, move: CellMove, cell: Cell): { tab
   return next && { table: next, cell: { ...cell, [axis]: cell[axis] - from + (forward ? border! - (to - from) : border!) } };
 }
 
+/** The merged cell that the cell is a part of, whether it is the one drawn or a covered one. */
+export const mergeAt = (table: TableState, { row, column }: Cell) =>
+  (table.merges ?? []).find((m) => row >= m.row && row < m.row + m.rowSpan && column >= m.column && column < m.column + m.columnSpan);
+
 /** The adding and removing entries of "Uredi tablicu". */
 export type CellEdit = "rowAdd" | "columnAdd" | "rowDelete" | "columnDelete";
 
@@ -284,8 +288,7 @@ export type CellEdit = "rowAdd" | "columnAdd" | "rowDelete" | "columnDelete";
  */
 export function editAtCell(table: TableState, action: CellEdit, at: Cell): { table: TableState; line: number } | null {
   const inside = clampCell(table, at);
-  const merge = (table.merges ?? []).find((m) => inside.row >= m.row && inside.row < m.row + m.rowSpan
-    && inside.column >= m.column && inside.column < m.column + m.columnSpan);
+  const merge = mergeAt(table, inside);
   const row = !merge ? inside.row : action === "rowAdd" ? merge.row + merge.rowSpan - 1 : merge.row;
   const column = !merge ? inside.column : action === "columnAdd" ? merge.column + merge.columnSpan - 1 : merge.column;
   const next = tableAfter(table, action, { row, column }, { row, column, rowSpan: 1, columnSpan: 1 });

@@ -4,8 +4,10 @@ import { createHash } from "node:crypto";
 import type { BrowserContext } from "@playwright/test";
 
 import { FIXTURE_V4 } from "../../../editor-core/src/document/document/fixture-v4";
-import { REVISION_ZERO_V4_SHA256 } from "../../../editor-core/src/document/document/revision-zero";
-import { canonicalizeJcs } from "../../../editor-core/src/document/forensics/jcs";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../../editor-core/src/document/document/revision-zero";
+import { replayEvidenceSegmentsV2 } from "../../../editor-core/src/document/forensics/evidence-replay-v2";
+import { canonicalizeJcs, type JcsJsonValue } from "../../../editor-core/src/document/forensics/jcs";
+import { createBrowserAcademicReplayer } from "../../../editor-core/src/document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { generatedDefaults } from "./contract-api";
 import { skipGuide } from "./guide";
 import { me } from "./me";
@@ -32,7 +34,8 @@ export async function putOnClipboard(page: Page, text: string, html?: string) {
   }, [text, html] as const);
 }
 
-export async function openClipboardWork(page: Page, context: BrowserContext) {
+/** `nodes`: the text of a work of the fifth form, opened instead of the shared one. */
+export async function openClipboardWork(page: Page, context: BrowserContext, nodes?: readonly unknown[]) {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "b".repeat(64), sessionTag: "f".repeat(64) }),
@@ -51,16 +54,19 @@ export async function openClipboardWork(page: Page, context: BrowserContext) {
     delete node.attachmentSha256;
     delete node.crop;
   }
-  const bytes = Buffer.from(canonicalizeJcs(manuscript));
+  const initial = (nodes ? { schemaVersion: 5, sources: [], nodes } : manuscript) as unknown as JcsJsonValue;
+  const bytes = Buffer.from(canonicalizeJcs(initial));
   const { schemaVersion: _, ...answer } = JSON.parse(String(generatedDefaults().operation("POST", "/api/v1/evidence/open")!.answer!.body)) as Record<string, unknown>;
   const opened: Record<string, unknown> = { ...answer, documentId: "5b0c2f1e-7a3d-4c9b-8e2f-1a6d4b9c0e11",
     currentRevision: 1, headSegmentHash: "1".repeat(64), lastSequenceTo: 2, lastSignedAt: "2026-11-15T09:00:00.000Z",
-    workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, documentHash: sha256(bytes), document: bytes.toString("base64") };
+    workKind: "text", workSchemaVersion: nodes ? 5 : 4, revisionZeroHash: nodes ? REVISION_ZERO_V5_SHA256 : REVISION_ZERO_V4_SHA256, documentHash: sha256(bytes), document: bytes.toString("base64") };
   const seen: Seen[] = [];
-  let sent: { document?: string; clientTransactionId: string } | null = null;
+  const segments: unknown[] = [];
+  let sent: { document?: string; clientTransactionId: string; segments: string[] } | null = null;
   page.on("request", (request) => { if (request.url().includes("/api/v1/evidence/commit")) sent = request.postDataJSON(); });
   await signedCommits(page, opened, (revision, events, path) => {
     for (const event of events) seen.push({ source: event.source, external: event.pasteExternal, json: JSON.stringify(event.steps), path });
+    if (sent) segments.push(JSON.parse(Buffer.from(sent.segments[0]!, "base64").toString("utf8")));
     if (!sent?.document) return;
     Object.assign(opened, { currentRevision: revision, headSegmentHash: sent.clientTransactionId.replace(/^seg-/u, ""),
       lastSequenceTo: events.at(-1)!.sequence, lastSignedAt: "2026-11-15T10:00:00.000Z",
@@ -78,6 +84,11 @@ export async function openClipboardWork(page: Page, context: BrowserContext) {
     editor, seen,
     /** The document as the server last took it. */
     stored: () => Buffer.from(String(opened.document), "base64").toString("utf8"),
+    /** Everything the server took, replayed from the opened text as the server does it: the text it ends with, or why not. */
+    replayed: async () => {
+      const replay = await replayEvidenceSegmentsV2(initial, segments as Parameters<typeof replayEvidenceSegmentsV2>[1], createBrowserAcademicReplayer(nodes ? 5 : 4));
+      return replay.ok ? replay.canonicalDocument : JSON.stringify(replay);
+    },
     /** The last line of the text, where Control+End goes too. */
     toEnd: async () => { await editor.locator(":scope > p").last().click(); await page.keyboard.press("Control+End"); },
     reopen: open,
