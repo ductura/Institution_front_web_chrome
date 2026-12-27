@@ -39,6 +39,7 @@ it("reads the table in order as paragraphs and prints all days with the limits f
   try {
     render(days);
     open(host.querySelector("details")!);
+    expect(host.textContent).toContain(t.limit);
     open(host.querySelector<HTMLDetailsElement>("details details")!);
     expect(host.querySelectorAll("th[scope=col]")).toHaveLength(4);
     const imported = "Vrsta dokaza: uvezeno. U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.";
@@ -62,6 +63,7 @@ it("reads the table in order as paragraphs and prints all days with the limits f
     expect(print).toHaveBeenCalledOnce();
     const paper = document.querySelector("[data-story-paper]")!;
     expect(paper.querySelector("button")).toBeNull();
+    expect(paper.textContent).toContain(t.limit);
     expect(paper.querySelector("table")).toBeNull();
     expect([...paper.querySelectorAll("section p")].map(p => p.textContent)).toEqual([
       expect.stringContaining("Kišni vrt"), "Prekid. Zapis se nastavlja.", expect.stringContaining("Promjena 3. Vraćena verzija 1 kao verzija 3"),

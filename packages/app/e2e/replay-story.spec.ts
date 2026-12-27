@@ -45,6 +45,9 @@ for (const width of [1440, 360]) {
     await settle(page);
     const paper = page.locator("[data-story-paper]");
     await expect(paper).toBeVisible();
+    await expect(paper.getByText("nije isto što i proces pisanja", { exact: false })).toBeVisible();
+    await expect(paper.locator("thead").first()).toHaveCSS("display", "table-header-group");
+    await expect(paper.locator("tbody td").first()).toHaveCSS("overflow-wrap", "break-word");
     const limits = paper.locator("details[data-record-limits]");
     await expect(limits).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(limits.locator("li").first()).toHaveCSS("color", "rgb(0, 0, 0)");

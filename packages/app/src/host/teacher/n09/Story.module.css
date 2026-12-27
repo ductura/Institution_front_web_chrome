@@ -25,7 +25,10 @@
   body:has(> .paper) > :not(.paper) { display: none; }
   .paper { display: block; color: #000; background: #fff; --details-ground: #fff; --rule-2: #000; }
   .paper .wrap { overflow: visible; }
-  .paper :is(th, td) { border-color: #000; overflow-wrap: anywhere; }
+  /* On paper too a short column keeps whole words; the header row is printed again on every page. */
+  .paper :is(th, td) { border-color: #000; overflow-wrap: break-word; }
+  .paper .table td:last-child { overflow-wrap: anywhere; }
+  .paper thead { display: table-header-group; break-inside: avoid; }
   .paper .prose p { break-inside: avoid; }
   .paper :is(h1, h2) { margin-block: 12pt 6pt; break-after: avoid; }
   .table tr { break-inside: avoid; }

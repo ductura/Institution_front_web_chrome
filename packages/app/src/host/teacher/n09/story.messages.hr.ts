@@ -7,6 +7,7 @@ type ChangeRow = Extract<StoryRow, { row: "change" }>;
 export const storyMessages = {
   title: "Nastanak rada kao tekst i tablica",
   lead: "Iste promjene i isti brojevi kao u reprodukciji. Susjedne promjene spojene su u retke radi preglednosti, a njihov redoslijed ostaje kakav je u zapisu. Dulji tekst je skraćen.",
+  limit: "Zapis prikazuje što je zabilježeno, a to nije isto što i proces pisanja.",
   noDate: "Bez datuma",
   day: (date: string | null, changes: number, kinds: readonly KindCount[]): string =>
     `${date ?? storyMessages.noDate}: ${kindMessages.countChanges(changes)}${kinds.length === 0 ? "" : ` (${kinds.map((k) => `${kindMessages.done[k.kind]} ${k.count}`).join(", ")})`}`,

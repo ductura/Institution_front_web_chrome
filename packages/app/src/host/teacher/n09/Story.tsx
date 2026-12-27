@@ -72,6 +72,7 @@ function Paper({ days, work, prose, onDone }: { prose: boolean; days: readonly S
     <h1>{prose ? t.proseTitle : t.title}</h1>
     {work !== null && <p>{work}</p>}
     <p>{t.lead}</p>
+    <p>{t.limit}</p>
     {days.map((day, i) => <section key={i}><h2>{t.day(day.date, day.changes, day.kinds)}</h2><DayRows day={day} prose={prose} /></section>)}
     <RecordLimits open />
   </div>, document.body);
@@ -85,6 +86,7 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
   const [done] = useState(() => () => setPrinting(0));
   return <div className={css.days}>
     <p>{t.lead}</p>
+    <p>{t.limit}</p>
     {days.map((day, i) => <Day key={i} day={day} prose={prose} onOpen={onOpen} />)}
     {days.length > 0 && <Checkbox label={t.prose} checked={prose} onChange={(e) => setProse(e.currentTarget.checked)} />}
     <div><Button tone="secondary" onClick={() => setPrinting((n) => n + 1)}>{t.print}</Button></div>
