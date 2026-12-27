@@ -134,13 +134,16 @@ for (const width of [390, 1440]) {
     const origin = window.getByRole("region", { name: "Odakle je tekst" });
     await expect(origin.getByRole("link")).toHaveCount(6);
     await expect(origin.getByRole("link").first()).toHaveAttribute("href", /iz=submitted&odlomak=/);
-    const talk = window.getByRole("region", { name: "Za razgovor" });
-    await expect(talk.getByRole("listitem")).toHaveText([
-      "Uvezena datotekaPotraži sesijuSesija 3, 24. 10.",
-      "Zalijepljeno 1170 znakovaPrikaži promjenuSesija 4, 2. 11.",
-      "Tekst iz AI pomoćnikaPotraži sesijuSesija 6, 9. 11.",
-      "Zalijepljeno 900 znakovaPotraži sesijuSesija 9, 22. 11.",
+    // The places of the record stand as on the teacher's page: by session, each row with its kind.
+    const places = window.getByRole("region", { name: "Važna mjesta" });
+    await expect(places.getByRole("listitem")).toHaveText([
+      "UvozUvezena datotekaPotraži sesiju →",
+      "LijepljenjeZalijepljeno 1170 znakovaPrikaži mjesto u radu →",
+      "PomoćnikTekst iz AI pomoćnikaPotraži sesiju →",
+      "LijepljenjeZalijepljeno 900 znakovaPotraži sesiju →",
       /U uvodu su bilješke s predavanja/]);
+    await expect(places.getByRole("heading", { level: 3 })).toHaveText(["Sesija 324. 10.", "Sesija 42. 11.", "Sesija 69. 11.", "Sesija 922. 11.", "26. 11."]);
+    await expect(window.getByRole("region", { name: "O zapisu" }).getByText("Što zapis ne vidi i ne pokazuje")).toBeVisible();
     // The rhythm is one line until it is asked for.
     await expect(window.getByText("Razmaci pri tipkanju, zapis bez ocjene.")).toBeVisible();
     await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeHidden();
