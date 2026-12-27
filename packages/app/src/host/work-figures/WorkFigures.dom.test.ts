@@ -43,6 +43,7 @@ describe("how the submitted work came about", () => {
     await show("rad-1");
     expect(summaryRead.mock.calls).toEqual([["rad-1"]]);
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("431");
+    expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("Popisuju se umetci dulji od 200 znakova");
     expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z", "/reprodukcija"]);
   });
 
