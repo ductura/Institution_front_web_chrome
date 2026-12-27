@@ -12,7 +12,7 @@ import { confirmImport, previewImport, reviewDocxImport, type ImportPreview } fr
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
-import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, START, summarizeDocxReview, type ImportState } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
@@ -35,22 +35,30 @@ const readText = (file: Blob): Promise<string | null> =>
     reader.readAsText(file);
   });
 
+const STARTS_SHOWN = 5;
+
 function DocxReviewSummary({ review }: { review: ImportPreview["docxReview"] }) {
   const labels = t.docxReview;
-  if (!review) return <p>{labels.unavailable}</p>;
+  if (!review) return <><p>{labels.unavailable}</p><p>{labels.notSavedUnknown}</p></>;
 
-  const { present, omitted } = summarizeDocxReview(review);
+  const { present, omitted, lists } = summarizeDocxReview(review);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
+  const lost = notSaved(review);
   return (
     <>
       <h4>{labels.present}</h4>
       {elements.length === 0 ? <p>{labels.noSpecialElements}</p> : (
-        <ul>{elements.map((kind) => <li key={kind}>{labels.count(labels.names[kind], present[kind])}</li>)}</ul>
+        <ul>{elements.map((kind) => <li key={kind}>{labels.count(labels.names[kind], present[kind])}</li>)}
+          {lists.levels > 1 && <li>{labels.levels(lists.levels)}</li>}
+          {lists.styles.length > 0 && <li>{labels.styles(lists.styles.map((style) => labels.styleNames[style]))}</li>}
+          {lists.starts.length > 0 && <li>{labels.starts(lists.starts.slice(0, STARTS_SHOWN), lists.starts.length - STARTS_SHOWN)}</li>}
+        </ul>
       )}
       <h4>{labels.omitted}</h4>
       {omitted.length === 0 ? <p>{labels.noOmissions}</p> : (
         <ul>{omitted.map(({ omittedKind, count }) => <li key={omittedKind}>{labels.count(labels.omittedNames[omittedKind], count)}</li>)}</ul>
       )}
+      {lost.length > 0 && <p>{labels.notSaved(lost.map((kind) => labels.notSavedNames[kind]))}</p>}
     </>
   );
 }

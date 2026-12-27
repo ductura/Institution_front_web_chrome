@@ -10,6 +10,7 @@ const unsent = vi.hoisted(() => ({ value: false }));
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => unsent.value, edits: () => 0 }) }));
 
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
+import { DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
 import { ImportHost } from "./ImportHost";
 
 const D = "33333333-3333-4333-8333-333333333333";
@@ -33,6 +34,17 @@ const DOCX_REVIEW_BODY = {
     { type: "table", id: "t1", rows: [["Ćelija"]], header: false, stripes: false, landscape: false },
   ] },
   omitted: [{ omittedKind: "comment", count: 2 }, { omittedKind: "image", count: 1 }],
+};
+
+// A server without the v5 review.
+const NO_ROUTE = { ok: false, status: 404, code: "not_found" };
+const LISTS_REVIEW_BODY = {
+  ...DOCX_REVIEW_BODY,
+  content: { schemaVersion: 5, sources: [], nodes: [
+    { type: "paragraph", id: "p1", children: [{ type: "text", text: "Važno", marks: ["underline", "imported"] }, { type: "inlineFormula", tex: "x^2" }] },
+    ...[4, 1, 7, 9, 2, 5].map((start, at) => ({ type: "orderedItem", id: `o${at}`, level: at % 2, listStyle: "upperRomanDot", start, children: [{ type: "text", text: "Stavka", marks: ["imported"] }] })),
+  ] },
+  omitted: [{ omittedKind: "image", count: 1 }],
 };
 
 let root: Root;
@@ -61,6 +73,7 @@ function deferredDocxReview() {
   return {
     api: fakeApi({
       "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: NO_ROUTE,
       "work.imports.preview.post": pending,
       "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } },
     }),
@@ -120,6 +133,7 @@ describe("ImportHost", () => {
   it("shows DOCX counts accessibly and confirms only the text manifest", async () => {
     const answers: Record<string, unknown> = {
       "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: NO_ROUTE,
       "work.imports.preview.post": { ok: true, status: 200, body: DOCX_REVIEW_BODY },
       "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } },
       "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } },
@@ -134,8 +148,10 @@ describe("ImportHost", () => {
       "Naslovi: 1", "Fusnote: 2", "Tablice: 1", "Odlomci: 1", "Komentari: 2", "Slike i crteži: 1",
     ]);
     expect(dialog.textContent).toContain("Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.");
+    // The v4 review reads as before.
+    expect(dialog.textContent).not.toContain("Uvozom se još ne sprema");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id))
-      .toEqual(["work.imports.post", "work.imports.preview.post"]);
+      .toEqual(["work.imports.post", DOCX_REVIEW_ROUTE, "work.imports.preview.post"]);
     expect(inserted).toEqual([]);
 
     const result = await axe.run(dialog, {
@@ -151,9 +167,39 @@ describe("ImportHost", () => {
     expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Ogledni uvezeni odlomak." }] }]]);
   });
 
+  it("shows underline, formulas and lists of the v5 review and says before the confirmation what is not saved", async () => {
+    const asked: string[] = [];
+    const answers = fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: LISTS_REVIEW_BODY },
+    });
+    const api = (async (id: string, input: never) => { asked.push(id); return answers(id as never, input); }) as unknown as typeof answers;
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    const dialog = document.querySelector("dialog")!;
+    expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+      "Odlomci: 1", "Numerirane stavke popisa: 6", "Podcrtani dijelovi teksta: 1", "Formule: 1",
+      "Razine popisa: 2", "Posebne oznake popisa: I.", "Zadani početni brojevi popisa: 4, 1, 7, 9, 2 i još 1", "Slike i crteži: 1",
+    ]);
+    expect(dialog.textContent).toContain("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike.");
+    expect(button("Potvrdi uvoz").disabled).toBe(false);
+    expect(asked).not.toContain("work.imports.preview.post");
+    expect(inserted).toEqual([]);
+  });
+
+  it("names the possible losses while there is no review to read them from", async () => {
+    const api = fakeApi({ "work.imports.post": { ok: true, status: 201, body: BODY }, [DOCX_REVIEW_ROUTE]: { ok: false, status: 503, code: "unavailable" } });
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    expect(document.querySelector("dialog")!.textContent).toContain("Podcrtavanje, formule, numeriranje i razine popisa te slike uvozom se još ne spremaju.");
+  });
+
   it("handles absent DOCX groups without showing zero counts", async () => {
     const api = fakeApi({
       "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: NO_ROUTE,
       "work.imports.preview.post": { ok: true, status: 200, body: {
         ...DOCX_REVIEW_BODY, omitted: [], content: { ...DOCX_REVIEW_BODY.content, nodes: [] },
       } },

@@ -16,10 +16,21 @@ export const importHostHr = {
     noOmissions: "DOCX pregled ne navodi izostavljene elemente.",
     unavailable: "Detaljan pregled DOCX-a trenutačno nije dostupan.",
     confirmText: "Potvrdom se sprema tekst prikazan u nastavku. Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.",
+    notSaved: (names: readonly string[]) => `Uvozom se još ne sprema: ${names.join(", ")}. To u radu dodajte ručno.`,
+    notSavedUnknown: "Podcrtavanje, formule, numeriranje i razine popisa te slike uvozom se još ne spremaju.",
+    notSavedNames: { underline: "podcrtavanje", formula: "formule", lists: "numeriranje, oznake i razine popisa", image: "slike" },
+    levels: (count: number) => `Razine popisa: ${count}`,
+    styles: (names: readonly string[]) => `Posebne oznake popisa: ${names.join(", ")}`,
+    starts: (shown: readonly number[], more: number) => `Zadani početni brojevi popisa: ${shown.join(", ")}${more > 0 ? ` i još ${more}` : ""}`,
+    styleNames: {
+      disc: "točka", circle: "kružić", square: "kvadratić", dash: "crtica",
+      decimalDot: "1.", decimalParen: "1)", lowerLetterParen: "a)", upperLetterDot: "A.", lowerRomanDot: "i.", upperRomanDot: "I.",
+    },
     count: (name: string, count: number) => `${name}: ${count.toLocaleString("hr-HR")}`,
     names: {
       heading: "Naslovi", footnote: "Fusnote", table: "Tablice",
       paragraph: "Odlomci", bulletItem: "Stavke popisa", quote: "Citati",
+      orderedItem: "Numerirane stavke popisa", underline: "Podcrtani dijelovi teksta", formula: "Formule", image: "Slike",
     },
     omittedNames: {
       comment: "Komentari",
