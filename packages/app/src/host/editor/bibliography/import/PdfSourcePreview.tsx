@@ -71,8 +71,8 @@ export function PdfSourcePreview({ choose, area }: {
     const target = area?.current ?? root.current!;
     // A window opened from the literature; on a phone the whole panel is itself a dialog.
     const inWindow = (event: Event) => {
-      const window = event.target instanceof Element ? event.target.closest("dialog") : null;
-      return window !== null && window !== target && target.contains(window);
+      const dialog = event.target instanceof Element ? event.target.closest("dialog") : null;
+      return dialog !== null && dialog !== target && target.contains(dialog);
     };
     const over = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes("Files") && !inWindow(event)) event.preventDefault();
