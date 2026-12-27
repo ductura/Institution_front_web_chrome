@@ -830,6 +830,18 @@ test.describe("an empty line", () => {
     await expect(editor.locator("h2").filter({ hasText: "Berba" })).toHaveCount(1);
   });
 
+  for (const [where, keys] of [["an empty line", ["End", "ArrowRight"]], ["marked text", ["End", "Shift+Home"]]] as const) test(`a quick Tab goes to the dot of ${where} before it is shown`, async ({ page }) => {
+    await openWork(page, LINE);
+    const at = await spot(page, "Mjerenja");
+    await page.mouse.click(at.x, at.y);
+    await expect(dot(page)).toBeVisible();
+    for (const key of keys) await page.keyboard.press(key);
+    await page.keyboard.press("Tab");
+    await expect(dot(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(ring(page)).toBeVisible();
+  });
+
   test("the keyboard alone: the arrows to the line, Tab to the dot, the ring; Enter brings no dot", async ({ page }) => {
     const editor = await openWork(page, LINE);
     const at = await spot(page, "Mjerenja");
