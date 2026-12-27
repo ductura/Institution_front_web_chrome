@@ -16,8 +16,7 @@ import { StudentReplayLink } from "../StudentReplayLink";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { claimSourceHr } from "../claim-source/messages.hr";
-import { isOpenableLink } from "../marks/hole-note";
-import { removeLink } from "../link/link-commands";
+import { removeLink, openHref } from "../link/link-commands";
 import { runContextAction } from "../toolbar/StudentToolbar";
 import { objectAtMenu, opensObject, removeObject } from "./object-at-menu";
 
@@ -80,12 +79,6 @@ function placeOfSelection(editor: Editor): BubblePlaceKind {
   const { name } = $from.parent.type;
   if (name === "heading") return `heading${$from.parent.attrs.level as 1 | 2 | 3}`;
   return name === "quote" ? "quote" : name === "bulletItem" ? "list" : "text";
-}
-
-/** The address of the link the whole selection stands in, when it may be followed. */
-function openHref(editor: Editor): string | null {
-  const href = String(editor.getAttributes("link")["href"] ?? "").trim();
-  return isOpenableLink(href) ? href : null;
 }
 
 export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS }: Props) {

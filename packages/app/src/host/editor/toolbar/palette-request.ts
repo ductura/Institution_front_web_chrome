@@ -8,9 +8,12 @@ export type ToolbarPaletteRequest = "sheetToc" | "dictate" | "nextChange" | "pre
   // "Označi mjesto": ToolbarBookmarks marks the paragraph at the cursor.
   | "bookmark"
   // "Struktura": the window that adds the missing sections.
-  | "structure";
+  | "structure"
+  // ED-POB-76: the right click's chart (TextMenu), the variant choice (the toolbar) and Ctrl+S (manual-copy.ts).
+  | "chartBar" | "chartLine" | "variantKeep" | "variantAsk" | "manualCopy";
 
-const EVENT = "ductura:toolbar-palette-request";
+export const TOOLBAR_PALETTE_EVENT = "ductura:toolbar-palette-request";
+const EVENT = TOOLBAR_PALETTE_EVENT;
 const offers = new Map<ToolbarPaletteRequest, number>();
 
 /** Asks the toolbar to do one thing; false when nothing answered. */

@@ -13,6 +13,8 @@ import { ContextMenu, type MenuEntry } from "@ductura/ui";
 import { useEscLayer } from "@/components/editor/esc-layers";
 
 import { contextButton, type CursorPlace, type ContextAction } from "../toolbar/context-button";
+import { contextObject } from "../toolbar/context-object";
+import { useToolbarActionRequest } from "../toolbar/palette-request";
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { runContextAction } from "../toolbar/StudentToolbar";
 import { supportsImages } from "../image/image-view";
@@ -114,6 +116,14 @@ export function TextMenu({ editor, workId, version }: Props) {
     dom.addEventListener("contextmenu", onMenu);
     return () => dom.removeEventListener("contextmenu", onMenu);
   }, [chartsAvailable, editor, version]);
+
+  // ED-POB-76: the palette's chart of the table in use.
+  const chartInUse = (kind: "bar" | "line") => {
+    const table = contextObject(editor);
+    if (table?.kind === "table") void makeChart(kind, table.node.attrs.nodeId as string);
+  };
+  useToolbarActionRequest("chartBar", () => chartInUse("bar"), chartsAvailable);
+  useToolbarActionRequest("chartLine", () => chartInUse("line"), chartsAvailable);
 
   // ED-CIJELI: Uredi and the palette ask for the same actions (selection-action-event.ts).
   useEffect(() => {

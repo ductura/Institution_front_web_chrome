@@ -44,7 +44,7 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
   return useCallback((id: string) => {
     if (!editor || editor.isDestroyed || !editor.isEditable) return;
     // While the student writes in a cell the editor's selection is still where it was in the text: the block is the table.
-    const table = isBlockAction(id) || id === "convert" ? tableInUse(editor) : null;
+    const table = isBlockAction(id) || id === "convert" || id === "tableToText" ? tableInUse(editor) : null;
     if (table) editor.commands.setNodeSelection(table.target.pos);
     const { to } = editor.state.selection;
     const { text } = selectionFacts(editor, version);
