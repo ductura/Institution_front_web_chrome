@@ -183,10 +183,10 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   handle.addEventListener("pointerdown", (event) => {
     // The percentage always refers to the sheet, even when the figure itself floats.
     const available = () => {
-      const parent = dom.parentElement;
-      if (!dom.hasAttribute("data-wrap") || !parent) return dom.clientWidth;
-      const style = getComputedStyle(parent);
-      return parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const container = dom.parentElement;
+      if (!dom.hasAttribute("data-wrap") || !container) return dom.clientWidth;
+      const style = getComputedStyle(container);
+      return container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     };
     const full = available();
     if (cancel || !view.editable || getPos() === undefined || event.button > 0 || !full) return;
