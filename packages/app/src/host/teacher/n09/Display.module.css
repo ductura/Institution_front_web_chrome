@@ -161,3 +161,7 @@
 .changeNo::after { content: attr(data-n); }
 .changeNo:hover { color: var(--work-ink); text-decoration: underline; text-underline-offset: 2px; }
 .changeNo:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* PRIJEDLOG, R-43: where the left out text stood. Drawn by the stylesheet, so it is no text of the work. */
+:global([data-rp-window] del[data-diff="removed"]:empty) { text-decoration: none; background: none; }
+:global([data-rp-window] del[data-diff="removed"]:empty)::after { content: "[…]"; margin-inline: 0.2em; color: color-mix(in srgb, currentColor 55%, transparent); }

@@ -86,7 +86,8 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
     let start = 0;
     while (cursor < highlights.length) {
       const range = highlights[cursor]!;
-      if (range.from >= offset) break;
+      // An empty range marks a place, also the one right after the last character.
+      if (range.from >= offset && !(range.from === range.to && range.from === offset)) break;
       const a = Math.max(0, range.from - from);
       const b = Math.min(text.length, range.to - from);
       if (a > start) parts.push(text.slice(start, a));

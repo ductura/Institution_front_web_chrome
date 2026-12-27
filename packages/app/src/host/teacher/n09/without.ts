@@ -47,3 +47,28 @@ export function insertsIn(lineage: TextLineage, id: string): readonly { change: 
   writers.forEach((change, unit) => { if (change !== 0) own.set(change, (own.get(change) ?? "") + text[unit]!); });
   return [...own].filter(([, words]) => words.trim().length >= LEAST_INSERT).map(([change, words]) => ({ change, text: words })).sort((a, b) => a.change - b.change);
 }
+
+/** The places in `left` where the text of the change stood, as empty ranges the sheet draws a mark at. A paragraph left
+ *  out whole is marked at the end of the one before it, or at the start of the work. */
+export function placesOf(left: readonly DocumentNodeV3[], lineage: TextLineage, change: number) {
+  const places = new Map<string, { from: number; to: number; kind: "removed" }[]>();
+  const put = (id: string, at: number) => {
+    const own = places.get(id) ?? [];
+    if (own.at(-1)?.from !== at) places.set(id, [...own, { from: at, to: at, kind: "removed" }]);
+  };
+  const kept = new Set<string>(left.map((node) => node.id));
+  let before: DocumentNodeV3 | null = null;
+  for (const [id, writers] of lineage.writers) {
+    const node = left.find((own) => own.id === id);
+    if (!writers.includes(change)) { before = node ?? before; continue; }
+    if (!kept.has(id)) {
+      if (before) put(before.id, textsIn(before as unknown as Json).length);
+      else if (left[0]) put(left[0].id, 0);
+      continue;
+    }
+    let at = 0;
+    for (const writer of writers) if (writer === change) put(id, at); else at++;
+    before = node ?? before;
+  }
+  return places;
+}
