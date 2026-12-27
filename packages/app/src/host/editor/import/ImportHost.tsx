@@ -12,7 +12,7 @@ import { confirmImport, previewImport, reviewDocxImport, type DocxReview } from 
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
-import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, editorContent, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
@@ -38,7 +38,7 @@ const readText = (file: Blob): Promise<string | null> =>
 const STARTS_SHOWN = 5;
 
 /** Name on the left, value on the right; the space between them is for a screen reader. */
-const Row = ({ name, value }: { name: string; value: string | number }) => <li>{name} <span>{value.toLocaleString("hr-HR")}</span></li>;
+const Row = ({ name, value, className }: { name: string; value: string | number; className?: string }) => <li className={className}>{name} <span>{value.toLocaleString("hr-HR")}</span></li>;
 
 /** `undefined` while the review is being read, `null` when it could not be. */
 function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }) {
@@ -46,6 +46,7 @@ function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }
   if (!review) return <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown}</p>;
 
   const { present, omitted, lists } = summarizeDocxReview(review);
+  const { symbols, formats } = lostFormatting(review.formattingOmitted);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
   return (
     <>
@@ -58,8 +59,11 @@ function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }
         </ul>
       )}
       <h3>{labels.omitted}</h3>
-      {omitted.length === 0 ? <p>{labels.noOmissions}</p> : (
-        <ul className={styles.rows}>{omitted.map(({ omittedKind, count }) => <Row key={omittedKind} name={labels.omittedNames[omittedKind]} value={count} />)}</ul>
+      {omitted.length + symbols + formats.length === 0 ? <p>{labels.noOmissions}</p> : (
+        <ul className={styles.rows}>{omitted.map(({ omittedKind, count }) => <Row key={omittedKind} name={labels.omittedNames[omittedKind]} value={count} />)}
+          {symbols > 0 && <Row name={labels.lostSymbols} value={symbols} />}
+          {formats.length > 0 && <Row className={styles.listed} name={labels.lostFormats} value={labels.lostFormatsShown(formats)} />}
+        </ul>
       )}
       <p className={styles.apart}>{labels.notSaved(notSaved(review).map((kind) => labels.notSavedNames[kind]))}</p>
     </>

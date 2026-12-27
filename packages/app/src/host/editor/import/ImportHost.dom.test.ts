@@ -192,6 +192,33 @@ describe("ImportHost", () => {
     expect(inserted).toEqual([]);
   });
 
+  it.each([
+    ["one row for every kind of formatting and a row of its own for lost characters", [{ kind: "color", count: 2 }, { kind: "laterKind", count: 1 }, { kind: "strikethrough", count: 1 }, { kind: "symbol", count: 3 }],
+      ["Slike i crteži 1", "Znakovi iz fonta sa simbolima kojih u tekstu više nema 3", "Oblik koji se ne prenosi precrtano\u00a0(1), boja teksta\u00a0(2), drugo oblikovanje\u00a0(1)"]],
+    ["no such row when no formatting is left out", [], ["Slike i crteži 1"]],
+    ["no such row from a server that does not say", undefined, ["Slike i crteži 1"]],
+  ])("lists what is left out: %s", async (_name, formattingOmitted, rows) => {
+    act(() => root.render(h(ImportHost, { documentId: D, api: fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: { ...LISTS_REVIEW_BODY, ...(formattingOmitted && { formattingOmitted }) } },
+    }) })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    const list = [...document.querySelectorAll("dialog h3")].find((h3) => h3.textContent === "Izostavljeno ili pojednostavljeno")!.nextElementSibling!;
+    expect([...list.querySelectorAll("li")].map((li) => li.textContent)).toEqual(rows);
+  });
+
+  it("shows formatting left out of a file with no omitted element", async () => {
+    act(() => root.render(h(ImportHost, { documentId: D, api: fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: { ...LISTS_REVIEW_BODY, omitted: [], formattingOmitted: [{ kind: "link", count: 1 }] } },
+    }) })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    expect(document.querySelector("dialog")!.textContent).toContain("Oblik koji se ne prenosi odredište poveznice\u00a0(1)");
+    expect(document.querySelector("dialog")!.textContent).not.toContain("DOCX pregled ne navodi izostavljene elemente.");
+  });
+
   it("names the possible losses while there is no review to read them from", async () => {
     const api = fakeApi({ "work.imports.post": { ok: true, status: 201, body: BODY }, [DOCX_REVIEW_ROUTE]: { ok: false, status: 503, code: "unavailable" } });
     act(() => root.render(h(ImportHost, { documentId: D, api })));
