@@ -134,6 +134,7 @@ export const leftHr = {
     noFootnotes: "Još nema fusnota. Prvu dodajte kroz Umetni.",
     table: "Tablica",
     figure: "Slika",
+    dragPicture: "Povucite na list za ponovno umetanje slike.",
     footnote: "Fusnota",
     go: "Idi na mjesto u tekstu",
   },
