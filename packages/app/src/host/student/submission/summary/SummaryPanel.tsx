@@ -2,7 +2,7 @@
 
 // PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's order, the eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
-import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
+import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, ToastRegion, Tag, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
@@ -15,7 +15,7 @@ import type { NotesRead, SummaryRead } from "../../../../../../../src/components
 import type { NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 
 import { EventDisputeSlot, EventDisputesProvider } from "../../event-dispute/EventDisputes";
-import { leafOf } from "../../home/taskCard";
+import page from "../../../teacher/n10/SummaryPage.module.css";
 import { FlowPart } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
 import { summaryText as t } from "./messages.hr";
@@ -108,19 +108,18 @@ function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = fa
   );
 }
 
-/**
- * Daniel 8. 12.: every dated event and note is a task card, as on the teacher's summary; the slot tells the
- * sections apart, the leaf carries the day. Versions, conversations and the origin map stay plain lines.
- */
-const SLOT = { sessions: 0, pastes: 2, gaps: 4, notes: 5 } as const;
+type EventProps = { section: SummaryEventSection; index: number; marked: boolean; title: string; meta?: ReactNode; action?: ReactNode };
 
-type EventProps = { section: SummaryEventSection; index: number; marked: boolean; slot: number; from: string; title: string; meta?: ReactNode; action?: ReactNode };
-
-/** One event as a card and, when the panel reads marks, its supplements and disputes under it. */
-function Event({ section, index, marked, from, ...card }: EventProps) {
+/** One event as a row and, when the panel reads marks, its supplements and disputes under it. */
+function Event({ section, index, marked, title, meta, action }: EventProps) {
   const id = summaryEventId(section, index);
-  return <TaskCard as="li" marks={{ "data-event": id }} leaf={leafOf(from)} {...card}
-    foot={marked ? <EventDisputeSlot eventId={id} role="student" /> : undefined} />;
+  return (
+    <li data-event={id}>
+      <div className={styles.event}><span>{title}</span>{meta !== undefined && <small>{meta}</small>}</div>
+      {action}
+      {marked && <EventDisputeSlot eventId={id} role="student" />}
+    </li>
+  );
 }
 
 /** WEB-PREDAJA-SAZETO: a section as one line with its state; the details are folded under it. */
@@ -181,7 +180,8 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
   const body = (
-    <>
+    <div className={`${page.page} ${styles.root}`}>
+      <div className={page.main}>
       {s.intro && <p className="note">{s.intro}</p>}
       <div className={styles.made}>
       <Figures note={t.editing.note} items={[
@@ -201,24 +201,14 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.sessions.title} tag={observed} state={s.sessions.value}>
         <StepKv label={t.sessions.label}>{s.sessions.value}</StepKv>
         <p className="meta">{s.sessions.meta}</p>
-        {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><TaskCardList label={t.sessions.list}>{s.sessions.list.map((line, i) => (
-          <Event key={i} section="sessions" index={i} marked={marked} slot={SLOT.sessions} from={raw.sessions.items[i]?.from ?? ""} title={line} />
-        ))}</TaskCardList></StepDetails>}
+        {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><ul className={styles.events} aria-label={t.sessions.list}>{s.sessions.list.map((line, i) => (
+          <Event key={i} section="sessions" index={i} marked={marked} title={line} />
+        ))}</ul></StepDetails>}
       </Part>
       <Part title={t.versions.title} tag={observed}>
         <Extra read={extras?.versions} fallback={t.versions.unavailable}>{(v) => v.lines.length === 0 ? <p>{t.versions.none}</p> : (
           <><ul className="facts">{v.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>{v.more && <p className="meta">{t.versions.more}</p>}</>
         )}</Extra>
-      </Part>
-      <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}
-        state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
-        {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
-          <TaskCardList label={t.pastes.title}>{s.pastes.items.map((line, i) => (
-            <Event key={i} section="pastes" index={i} marked={marked} slot={SLOT.pastes} from={raw.pastes.listed[i]?.at.from ?? ""}
-              title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
-          ))}</TaskCardList>
-        )}
-        <p className="meta">{s.pastes.meta}</p>
       </Part>
       <Part title={t.assistant.title} state={extraState(extras?.assistant, (a) => a.enabled ? t.assistant.enabled : t.assistant.disabled)}>
         <Extra read={extras?.assistant} fallback={t.assistant.unavailable}>{(a) => (
@@ -228,13 +218,6 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           </>
         )}</Extra>
         <p className="meta">{t.assistant.meta}</p>
-      </Part>
-      <Part title={t.gaps.title} tag={observed} open={s.gaps.items.length > 0}
-        state={s.gaps.items.length === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
-        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <TaskCardList label={t.gaps.title}>{s.gaps.items.map((line, i) => (
-          <Event key={i} section="gaps" index={i} marked={marked} slot={SLOT.gaps} from={raw.gaps.items[i]?.previousEndedAt ?? ""} title={line} meta={t.gaps.why} />
-        ))}</TaskCardList>}
-        {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
       </Part>
       <Part title={t.declaration.title} state={confirmed || submitted ? t.declaration.confirmed : t.declaration.missing}>
         {confirmed || submitted ? <>
@@ -246,7 +229,6 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
             </>}</Extra>
         </> : undefined}
       </Part>
-      {notes}
       <Part title={t.record.title} tag={observed} state={s.record.state}>
         {s.record.unchanged ? <p className="meta">{s.record.unchanged}</p> : undefined}
       </Part>
@@ -264,7 +246,27 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         <a href={workHref}>{t.provenance.link}<LinkArrow /></a>
       </Part>
       </div>
-    </>
+      </div>
+      <div className={page.aside}>
+      <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}
+        state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
+        {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
+          <ul className={styles.events} aria-label={t.pastes.title}>{s.pastes.items.map((line, i) => (
+            <Event key={i} section="pastes" index={i} marked={marked} title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
+          ))}</ul>
+        )}
+        <p className="meta">{s.pastes.meta}</p>
+      </Part>
+      <Part title={t.gaps.title} tag={observed} open={s.gaps.items.length > 0}
+        state={s.gaps.items.length === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
+        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <ul className={styles.events} aria-label={t.gaps.title}>{s.gaps.items.map((line, i) => (
+          <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={t.gaps.why} />
+        ))}</ul>}
+        {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
+      </Part>
+      {notes}
+      </div>
+    </div>
   );
   return (
     <FlowPart id="sb-sum-h" title={t.title} tag={kind}>
