@@ -327,18 +327,21 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     ? filtered.filter((c) => c.id === activeId || c.id === replyFor || c.id === pinned || c.general || (!c.place.lost && c.place.from >= chapter.from && c.place.from < chapter.to))
     : filtered;
   const elsewhere = filtered.length - shown.length;
-  const at = shown.findIndex((c) => c.id === cursor);
+  // IDE-R6: a pinned card may stay visible without being new. Only matching threads
+  // are destinations, including older threads with a new reply from the other side.
+  const steps = turn === "new" ? applyFilters(shown, role, seen, turn, kindFilter, null) : shown;
+  const at = steps.findIndex((c) => c.id === cursor);
   const step = (by: 1 | -1) => {
     // Mentor filters the already scoped list without remounting cards. Read its current filter at step time.
     const filter = listRef.current?.closest("[data-mentor-tab]")?.getAttribute("data-show");
-    const next = stepTarget(shown, cursor, by, filter);
+    const next = stepTarget(steps, cursor, by, filter);
     if (!next) return;
     setCursor(next.id);
     setChosen({ id: next.id, resolved: next.resolved });
     if (!next.place.lost) onJump(next.place);
   };
   stepRef.current = step;
-  const focusId = activeId ?? (at >= 0 ? cursor : null);
+  const focusId = activeId ?? cursor;
   // Uredjivac-paneli: the student sees one comment whole and the rest wait under it. "Uz tekst" keeps every card at its line.
   const oneByOne = role === "student" && !alongside;
   const current = !oneByOne ? null : shown.find((c) => c.id === chosen?.id && c.resolved === chosen.resolved) ?? shown.find((c) => c.id === focusId && !c.resolved) ?? shown.find((c) => c.id === replyFor) ?? shown.find((c) => !c.resolved) ?? null;
@@ -346,7 +349,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const viewOf = (c: Comment) => !oneByOne ? undefined : c === current ? "current" as const : c.id === replyFor ? undefined : "waiting" as const;
   const waiting = current ? cards.find((c) => c !== current && !c.resolved) : undefined;
   // "Dalje" goes round the open comments in the list's own order.
-  const next = current && !current.resolved ? stepTarget(shown.filter((c) => !c.resolved), current.id, 1) : undefined;
+  const next = current && !current.resolved ? stepTarget(steps.filter((c) => !c.resolved), current.id, 1) : undefined;
   const openCard = (c: Comment) => {
     focusCard.current = true;
     setChosen({ id: c.id, resolved: c.resolved });
@@ -465,7 +468,9 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     setMessage(messageFor(answer.kind, t.saved));
     if (answer.kind === "ok") setLoad((l) => (l.kind === "ready" ? { ...l, templates: answer.templates } : l));
   };
-  const toWalk = walkList(comments, role, submitted);
+  // Outside "Novo", the walk still covers the whole work.
+  const walkSource = turn === "new" ? steps : comments;
+  const toWalk = walkList(walkSource, role, submitted);
   const resolveInWalk = async (c: Comment, raw: string): Promise<boolean> => {
     const fix = raw.trim();
     if (fix !== "") {
@@ -486,7 +491,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     try { await navigator.clipboard.writeText(printText(comments)); setMessage(t.copied); } catch { setMessage(t.copyFailed); }
   };
   const open = openForPrint(comments);
-  const groups = repeated(comments);
+  const groups = repeated(walkSource);
   const kindTone = (k: Kind) => (k === "must" ? "warn" : k === "praise" ? "ok" : "neutral") as "warn" | "ok" | "neutral";
 
   return (
@@ -525,7 +530,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           <b>{t.repeated(g.total)}: {g.text}</b>
           <p>({g.open})</p>
           {(() => {
-            const ids = groupWalkList(comments, g.key, role, submitted);
+            const ids = groupWalkList(walkSource, g.key, role, submitted);
             return ids.length > 0 && walk === null
               ? <Button tone="ghost" size="dense" onClick={() => setWalk({ ids, i: 0, fixes: {} })}>{t.showInOrder}</Button>
               : null;
@@ -538,10 +543,10 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           onEnd={() => setWalk(null)} onCopy={(s) => void copyWalk(s)} />
       )}
       {walk === null && shown.length === 0 && <p className={styles.empty}>{byChapter ? t.emptyHere : live.length === 0 && role === "student" && !submitted ? t.emptyAsk : t.empty}</p>}
-      {walk === null && shown.length > 1 && (
+      {walk === null && steps.length > 1 && (
         <div className={styles.actions} role="group" aria-label={t.stepGroup}>
           <Button tone="ghost" size="dense" onClick={() => step(-1)}>{t.prevComment}</Button>
-          <span role="status" className={styles.muted}>{at < 0 ? t.stepNone(shown.length) : t.stepAt(at + 1, shown.length)}</span>
+          <span role="status" className={styles.muted}>{at < 0 ? t.stepNone(steps.length) : t.stepAt(at + 1, steps.length)}</span>
           <Button tone="ghost" size="dense" onClick={() => step(1)}>{t.nextComment}</Button>
         </div>
       )}

@@ -4,10 +4,10 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CommentsPanel } from "./CommentsPanel";
+import { CommentsPanel, requestCommentStep } from "./CommentsPanel";
 import { FAKE_COMMENTS, fakeCommentsPort } from "./fake-port";
 import { commentsHr as t } from "./messages.hr";
-import { pressMore } from "./more-window.test-utils";
+import { pickMore, pressMore } from "./more-window.test-utils";
 import type { Place } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,13 +16,13 @@ describe("previous / next comment", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
-  const mount = async (comments = FAKE_COMMENTS) => {
+  const mount = async (comments = FAKE_COMMENTS, seen = 0, activeId: string | null = null) => {
     const jumps: Place[] = [];
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(h(CommentsPanel, { workId: "w", role: "student", port: fakeCommentsPort(comments), selection: () => null, docSize: () => 100, onJump: (p: Place) => { jumps.push(p); } }));
+      root?.render(h(CommentsPanel, { workId: "w", role: "student", seen, activeId, port: fakeCommentsPort(comments), selection: () => null, docSize: () => 100, onJump: (p: Place) => { jumps.push(p); } }));
     });
     return { host, jumps };
   };
@@ -60,6 +60,30 @@ describe("previous / next comment", () => {
     document.body.innerHTML = "";
     const one = await mount([FAKE_COMMENTS[0]!]);
     expect(one.host.textContent).not.toContain(t.nextComment);
+  });
+
+  it("steps in both directions through new threads and replies, past a visible old card", async () => {
+    HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
+    const [old, recent, replied] = [FAKE_COMMENTS[0]!, FAKE_COMMENTS[1]!, FAKE_COMMENTS[2]!] as const;
+    const { host, jumps } = await mount([old, recent, {
+      ...replied, replies: [{ id: "r2", role: "teacher", text: "Još jedna napomena.", ts: 2100 }],
+    }], 1500, old.id);
+    await pickMore(t.moreWindow.turn, "new");
+    expect(host.querySelectorAll("li[data-cid]")).toHaveLength(3);
+    await press(t.prevComment);
+    expect(host.textContent).toContain(t.stepAt(2, 2));
+    await press(t.nextComment);
+    await press(t.prevComment);
+    await press(t.nextWaiting);
+    expect(jumps).toEqual([replied.place, recent.place, replied.place, recent.place]);
+
+    // The old card remains visible even when the kind filter excludes all new threads.
+    await pickMore(t.moreWindow.kind, "must");
+    expect(host.querySelectorAll("li[data-cid]")).toHaveLength(1);
+    await act(async () => { requestCommentStep(1); });
+    await act(async () => { requestCommentStep(-1); });
+    expect(jumps).toHaveLength(4);
   });
 
   it("a newly published comment stays in the list and joins the stepping", async () => {
