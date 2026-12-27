@@ -1,6 +1,7 @@
 /* ED-KRUG-01: the text the ring works on, drawn over the sheet and never in it (CSS Custom Highlight API). The shade
-   is the prototype's #e6e1d6 on its paper, as a tint, so it also stands on a dark sheet. */
+   is the prototype's #e6e1d6 on its paper, as a tint. Dark paper needs a lighter shade even when the ring itself is dark. */
 ::highlight(ductura-ring-text) { background-color: color-mix(in srgb, var(--ring-shade, #8f7a4c) 22%, transparent); }
+[data-sheet-theme="dark"] ::highlight(ductura-ring-text) { background-color: var(--ring-shade-dark, #7f6a3d); }
 /* A highlight's own currentcolor is the page's, not the sheet's, so the ink comes as a variable (ring-preview.ts). */
 ::highlight(ductura-ring-rest) { color: color-mix(in srgb, var(--ring-ink, currentcolor) 30%, transparent); }
 /* A number is not in the text, so no highlight reaches it. */

@@ -16,6 +16,7 @@ async function customise(page: Page) {
 
 for (const theme of ["light", "dark"] as const) {
   test("ED-KRUG-04: ring, dot and selection keep the toolbar colour after reopening in " + theme, async ({ page, context }) => {
+    await page.addInitScript(value => localStorage.setItem("ductus.sheetTheme", value), theme);
     const text = "Mlin radi uz potok.";
     const { editor, reopen } = await openClipboardWork(page, context, [{
       type: "paragraph", id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -31,6 +32,7 @@ for (const theme of ["light", "dark"] as const) {
 
     const paragraph = editor.locator(":scope > p").first();
     await expect(paragraph).toHaveText(text);
+    await expect(page.locator("article.sheet").filter({ has: editor })).toHaveAttribute("data-sheet-theme", theme);
     const point = await paragraph.evaluate(el => {
       el.scrollIntoView({ block: "center", behavior: "instant" });
       const range = document.createRange();
@@ -46,14 +48,17 @@ for (const theme of ["light", "dark"] as const) {
     const ring = page.locator("[data-editor-ring] [role=menu]");
     await expect(ring).toBeVisible();
     await expect(ring.locator("g:not([data-hot]) > path").first()).toHaveCSS("fill", "rgb(39, 64, 88)");
-    await expect.poll(() => paragraph.evaluate(el => {
+    await expect.poll(() => paragraph.evaluate((el, paper) => {
+      if (!CSS.highlights.get("ductura-ring-text")?.size) return false;
+      const shade = getComputedStyle(el, "::highlight(ductura-ring-text)").backgroundColor;
+      if (paper === "dark") return shade === "rgb(72, 112, 150)" && getComputedStyle(el).color === "rgb(243, 239, 230)";
       const probe = document.createElement("span");
       probe.style.backgroundColor = "color-mix(in srgb, #355b81 22%, transparent)";
       el.ownerDocument.body.append(probe);
       const expected = getComputedStyle(probe).backgroundColor;
       probe.remove();
-      return getComputedStyle(el, "::highlight(ductura-ring-text)").backgroundColor === expected;
-    })).toBe(true);
+      return shade === expected;
+    }, theme)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(ring).toBeHidden();
     await expect(paragraph).toHaveText(text);
