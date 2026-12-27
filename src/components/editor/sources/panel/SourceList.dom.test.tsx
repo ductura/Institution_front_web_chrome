@@ -49,3 +49,28 @@ describe("SourceList details window", () => {
     expect(windowOpen()).not.toBeNull();
   });
 });
+
+describe("SourceList rows that can be dragged", () => {
+  const row = (editable: boolean, onDrag?: (item: { id?: string | undefined }) => void) => {
+    root = createRoot(host);
+    act(() => root!.render(createElement(SourceList, { items, editable, onCite: () => undefined, rowActions: () => [], ...(onDrag && { onDrag }) })));
+    return host.querySelector<HTMLElement>("[data-literature-entry]")!;
+  };
+  const start = (from: Element) => act(() => { from.dispatchEvent(new Event("dragstart", { bubbles: true })); });
+
+  it("says which source is dragged, and only when the row itself is", () => {
+    const dragged: unknown[] = [];
+    const element = row(true, (item) => dragged.push(item.id));
+    expect(element.getAttribute("draggable")).toBe("true");
+    start(element.querySelector("button")!);
+    expect(dragged).toEqual([]);
+    start(element);
+    expect(dragged).toEqual(["a"]);
+  });
+
+  it("is still where the work is read only or the host takes no drag", () => {
+    expect(row(false, () => undefined).hasAttribute("draggable")).toBe(false);
+    act(() => root?.unmount());
+    expect(row(true).hasAttribute("draggable")).toBe(false);
+  });
+});
