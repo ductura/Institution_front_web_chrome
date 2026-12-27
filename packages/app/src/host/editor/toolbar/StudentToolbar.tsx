@@ -1048,7 +1048,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
             else if ((id === "quote.back" || id === "citation.remove") && live(editor) && !selectionInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
-            else if (id === "object.remove" && live(editor) && !objectInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
+            else if ((id === "object.edit" || id === "object.remove") && live(editor) && !objectInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
             else if (id === "heading.xref" && overHidden()) return;
             else if (id === "citation.open") requestDialog("cite");
             else if (id === "citation.remove") {

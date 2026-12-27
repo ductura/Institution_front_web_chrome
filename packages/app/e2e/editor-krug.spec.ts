@@ -563,8 +563,31 @@ test.describe("on a computer", () => {
     await field.click();
     await clickBarTool(page, "convert", /^Uredi/u);
     await page.getByRole("menuitem", { name: /^Obriši odlomak/u }).click();
-    await page.waitForTimeout(300);
+    const alerts = page.getByRole("region", { name: "Obavijesti" }).getByRole("alert");
+    await expect(alerts.filter({ hasText: "To ovdje nije moguće." })).toHaveCount(1);
     await expect(table).toHaveCount(1);
+    // "Uredi tablicu", by the button of the table and by Umetni, opens no window for the cell left behind.
+    await field.click();
+    await chooseHere(page, "Tablica", "Uredi");
+    await refused(page, "Uredi");
+    const byInsert = async () => {
+      await clickBarTool(page, "insert", /^Umetni/u);
+      await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Uredi tablicu/u }).click();
+    };
+    await field.click();
+    await byInsert();
+    await expect(alerts.filter({ hasText: "Postavi kursor u ćeliju tablice pa otvori alat." })).toHaveCount(1);
+    await expect(page.locator("[data-edit-table]")).toHaveCount(0);
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await chooseHere(page, "Tablica", "Uredi");
+    await page.locator('[data-edit-table="addRow"]').click();
+    await expect(table.locator("tr")).toHaveCount(3);
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await byInsert();
+    await page.locator('[data-edit-table="removeRow"]').click();
+    await expect(table.locator("tr")).toHaveCount(2);
+    await expect(page.getByRole("gridcell", { name: "Uz potok" })).toHaveCount(0);
+    await page.keyboard.press("Control+z");
     await page.getByRole("gridcell", { name: "Uz potok" }).click();
     await chooseHere(page, "Tablica", "Ukloni");
     await expect(table).toHaveCount(0);
