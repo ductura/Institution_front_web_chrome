@@ -213,7 +213,7 @@ function Sections({ read, replayHref, record, overview }: {
         )}
         <p className="meta">{text.assistantNote}</p>
       </Section>
-      <Section title={text.gapsTitle} id={GAPS}>
+      <Section title={text.gapsTitle} id={GAPS} basis={steps.length === 0 ? "observed" : gaps.items.length === 0 ? "declared" : null}>
         {hasGaps ? (
           <ListRows label={text.gapsTitle}>{[...gaps.items.map((g, i) => (
             <ListRow key={i} name={text.gap(at(g.previousEndedAt), at(g.nextStartedAt))} meta={text.gapWhy}

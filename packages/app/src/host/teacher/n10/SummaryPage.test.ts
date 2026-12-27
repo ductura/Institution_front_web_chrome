@@ -298,5 +298,7 @@ describe("N-10 SummaryPage, steps not received (OS-2)", () => {
     expect(text).toContain("Vrsta dokaza: izjavljeno.");
     expect(text).toContain("Zapis ima praznine (vidi popis).");
     expect(text).not.toContain("Zapis nema praznina.");
+    // Only declared rows: the section is tagged so, never as observed.
+    expect(host.querySelector("#sm-praznine h2")!.parentElement!.textContent).toBe("Praznine u zapisuizjavljeno");
   });
 });
