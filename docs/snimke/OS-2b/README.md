@@ -7,14 +7,14 @@ Snimke su prijedlog, a ne stanje proizvoda. Postojeći prozori aplikacije snimlj
 - Naslov: Poslužitelj ne preuzima promjene s ovog uređaja
 - Uvod: **Vaš tekst je na ovom uređaju.** Odaberite s kojim tekstom nastavljate rad. Ništa se ne briše bez vašeg izbora.
 - Razlika: Istaknuto je ono što postoji samo na ovom uređaju.
-- **Zadrži moj tekst:** Tekst s ovog uređaja šalje se kao nova verzija i nastavljate pisati. U zapisu ostaje napomena da dio koraka pisanja nije zaprimljen. Vidi je i nastavnik.
-- **Uzmi verziju s poslužitelja:** Rad se nastavlja od zadnje verzije koju je poslužitelj zaprimio. Tekst s ovog uređaja ostaje samo kao kopija na uređaju.
+- **Zadrži moj tekst:** Šalje se kao nova verzija, a u zapisu ostaje napomena da dio koraka pisanja nije zaprimljen. Vidi je i nastavnik.
+- **Uzmi verziju s poslužitelja:** Rad se nastavlja od zadnje zaprimljene verzije. Tekst s ovog uređaja ostaje samo kao kopija na uređaju.
 
 ## b) Koji tekst predajete? (`b-koji-tekst-predajete-*`)
 
-- Uvod: **Na ovom uređaju je noviji tekst.** Poslužitelj ne preuzima dio promjena s ovog uređaja. Odaberite tekst, a zatim potvrdite predaju. Rad još nije predan.
-- **Zadrži moj tekst i predaj ga:** Na ovom uređaju, riječi: {n}. Tekst se najprije šalje kao verzija V{n}, a zatim se predaje. U zapisu ostaje napomena da dio koraka pisanja nije zaprimljen. Vidi je i nastavnik.
-- **Predaj verziju V{n} s poslužitelja:** Na poslužitelju, riječi: {n}. Noviji tekst s ovog uređaja nije dio predaje i ostaje na uređaju.
+- Uvod: **Na ovom uređaju je noviji tekst.** Poslužitelj ne preuzima dio promjena s ovog uređaja. Nakon izbora slijedi potvrda predaje.
+- **Zadrži moj tekst i predaj ga:** Šalje se kao verzija V{n} (riječi: {n}), a u zapisu ostaje napomena da dio koraka pisanja nije zaprimljen. Vidi je i nastavnik.
+- **Predaj verziju V{n} s poslužitelja:** Riječi: {n}. Noviji tekst ostaje na ovom uređaju i nije dio predaje.
 - Gumb: Natrag
 
 Oba izbora vode na postojeću potvrdu „Predati rad?”.
@@ -25,3 +25,5 @@ Oba izbora vode na postojeću potvrdu „Predati rad?”.
 - Upozorenje: **Predaje se verzija V{n} s poslužitelja.** Ne može se provjeriti ima li na ovom uređaju novijeg teksta. Ako ste pisali nakon te verzije, prije predaje otvorite rad i provjerite tekst.
 - Potvrda: Predaje se tekst rada „{naslov}”, s izjavom. Riječi: {n}. Nakon predaje tekst ovog rada više nije moguće mijenjati.
 - Gumbi: Natrag, Otvori rad, Predaj verziju V{n}
+
+Tekst u a) stoji izravno u prozoru, bez okvira. Izbori i gumb za predaju nemaju ikonica.
