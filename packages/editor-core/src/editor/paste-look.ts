@@ -14,7 +14,7 @@ import type { EditorView } from "@tiptap/pm/view";
 type Look = { readonly bold: boolean; readonly styled: boolean; readonly italic: boolean; readonly strike: boolean; readonly underline: boolean; readonly linked: boolean; readonly spaces: boolean; readonly raised: "sup" | "sub" | null };
 
 const PLAIN: Look = { bold: false, styled: false, italic: false, strike: false, underline: false, linked: false, spaces: false, raised: null };
-const GOOGLE = /\sid\s*=\s*["']?docs-internal-guid-/iu;
+export const GOOGLE = /\sid\s*=\s*["']?docs-internal-guid-/iu;
 const ALIGNED = /^(?:center|right|justify)$/u;
 // Stands for a space that the parser would drop or join, until the slice is made. A noncharacter: no document holds it.
 const SPACE = "\uFDD0";
@@ -155,10 +155,28 @@ function opensAligned(slice: Slice, view: EditorView): boolean {
     && ($from.pos === 1 || view.state.doc.resolve($from.before()).nodeBefore?.isTextblock === true);
 }
 
-/** Puts back the spaces that {@link pastedLook} held apart. */
-export function pastedSpaces(): Plugin {
-  return new Plugin({ props: { transformPasted: (slice, view) =>
-    new Slice(withSpaces(slice.content), opensAligned(slice, view) ? 0 : slice.openStart, slice.openEnd) } });
+// A block of the slice that joins one of the document takes its alignment: the recorded step has to say the block it
+// continues as it is, or the replay refuses it and the sending of the work stops (open_start_block, open_end_block).
+function joining(slice: Slice, view: EditorView): Fragment {
+  const { $from, $to } = view.state.selection;
+  const nodes = [...slice.content.content];
+  const take = (index: number, from: typeof $from.parent) => {
+    const node = nodes[index]!;
+    if (node.type.name !== "paragraph" || from.type !== node.type || node.attrs.align === from.attrs.align) return;
+    nodes[index] = node.type.create({ ...node.attrs, align: from.attrs.align }, node.content, node.marks);
+  };
+  if (slice.openStart === 1 && $from.parentOffset > 0) take(0, $from.parent);
+  // Text left after the paste joins the last block, and so does a second block the selection ends in.
+  if (slice.openEnd === 1 && ($to.parentOffset < $to.parent.content.size || !$from.sameParent($to))) take(nodes.length - 1, $to.parent);
+  return Fragment.from(nodes);
+}
+
+/** Puts back the spaces that {@link pastedLook} held apart, and keeps an aligned paste recordable. */
+export function pastedSpaces(fromGoogle: () => boolean = () => false): Plugin {
+  return new Plugin({ props: { transformPasted: (slice, view) => {
+    if (fromGoogle() && opensAligned(slice, view)) return new Slice(withSpaces(slice.content), 0, slice.openEnd);
+    return new Slice(withSpaces(joining(slice, view)), slice.openStart, slice.openEnd);
+  } } });
 }
 
 /** The paragraph of the v1 to v3 sheets: the Tiptap one, which reads the look of a paste first (v4 and v5 do in their own). */
