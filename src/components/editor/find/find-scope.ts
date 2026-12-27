@@ -56,7 +56,12 @@ export function matchInScope(doc: ProseMirrorNode, scope: FindScope, from: numbe
     if (!quotes) {
       // One placeholder per atom position keeps the offsets equal to ProseMirror's.
       const text = block.textBetween(0, block.content.size, "", (leaf) => "￼".repeat(leaf.nodeSize));
-      quotes = Array.from(text.matchAll(/„[^„”]*/gu), (part) => ({ from: part.index + 1, to: part.index + part[0].length }));
+      // Only complete pairs delimit a quotation. A missing closing mark must never
+      // let a scoped replacement reach the rest of the paragraph.
+      const pairs = /„[^„“”]*(?:”|“(?![\p{L}\p{N}]))|“[^„“”]*”|»[^»«]*«(?![\p{L}\p{N}])|«[^»«]*»(?![\p{L}\p{N}])|"[^"]*"(?![\p{L}\p{N}])/gu;
+      quotes = Array.from(text.matchAll(pairs))
+        .filter((part) => part[0][0] !== '"' || !/[\p{L}\p{N}]/u.test(text[part.index - 1] ?? ""))
+        .map((part) => ({ from: part.index + 1, to: part.index + part[0].length - 1 }));
       quotesByBlock.set(block, quotes);
     }
     return quotes.some((quote) => position.parentOffset >= quote.from && position.parentOffset + match.to - match.from <= quote.to);
