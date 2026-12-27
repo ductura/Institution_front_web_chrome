@@ -34,7 +34,7 @@ export function holdArrivals(hear: (event: Event) => void): () => void {
   return () => { if (arrival === hear) arrival = null; };
 }
 
-/** Called once, before the app's router adds its own listener (instrumentation-client.ts). */
-export function hearArrivals(target: EventTarget): void {
-  target.addEventListener("popstate", (event) => arrival?.(event));
+/** The page's `popstate` listener, added before the app's router adds its own (instrumentation-client.ts). */
+export function hearArrival(event: Event): void {
+  arrival?.(event);
 }
