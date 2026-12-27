@@ -37,7 +37,7 @@
 .base { fill: var(--ring-base); }
 .part { cursor: pointer; outline: 0; }
 .part path { fill: var(--ring-part); stroke: var(--ring-part); stroke-width: 7; stroke-linejoin: round; }
-.part text { fill: var(--ring-text); font: 500 20px/1 var(--ring-font); font-optical-sizing: none; font-variation-settings: "opsz" 30; letter-spacing: .005em; text-anchor: middle; dominant-baseline: central; }
+.part text { fill: var(--ring-text); font: 500 var(--fs-title)/1 var(--ring-font); font-optical-sizing: none; font-variation-settings: "opsz" 30; letter-spacing: .005em; text-anchor: middle; dominant-baseline: central; }
 .part[aria-checked="true"] text { fill: var(--ring-accent); }
 .has .part { opacity: .36; transform: scale(.955); }
 .has .part[data-hot] { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.07); }
@@ -48,8 +48,8 @@
 .picking .part[data-hot] { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.16); }
 .needle { fill: none; stroke: var(--ring-accent); stroke-width: 4; stroke-linecap: round; opacity: 0; }
 .has .needle { opacity: 1; }
-.hub { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; text-align: center; color: var(--ring-text); font: italic 500 18px/1 var(--ring-font); pointer-events: none; }
-.sample { font: 400 40px/1 var(--ring-font); }
+.hub { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; text-align: center; color: var(--ring-text); font: italic 500 var(--fs-title-sm)/1 var(--ring-font); pointer-events: none; }
+.sample { font: 400 var(--fs-hero)/1 var(--ring-font); }
 .sample mark { color: var(--ring-marked-text); padding: 2px 7px; }
 
 /* data-moves is missing with less motion: the ring is then simply there, and colour and size show the choice. */
