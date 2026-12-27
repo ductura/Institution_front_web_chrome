@@ -77,7 +77,7 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
   const assignmentId = "00000000-0000-4000-8000-0000000000a1";
   const mount = async (read: typeof fetch = async () => json(SNAPSHOT), history?: () => Response) => {
     const route = fakeRoute();
-    const fetchImpl: typeof fetch = (url, init) => {
+    const fetchImpl: typeof fetch = async (url, init) => {
       if (history && String(url) === ORIGIN + `/api/v1/student/assignments/${assignmentId}/submission/history`) return history();
       if (String(url) === ORIGIN + ROUND) return read(url, init);
       return route.fetchImpl(url, init);
