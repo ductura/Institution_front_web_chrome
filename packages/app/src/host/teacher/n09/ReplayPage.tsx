@@ -1701,7 +1701,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
             {rail}
-            {n > 0 && <button type="button" className="btn secondary" onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}</button>}
+            {n > 0 && <button type="button" className={styles.openChange} onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}<LinkArrow /></button>}
           </Fold>
         </Story>
         <RecordLimits>

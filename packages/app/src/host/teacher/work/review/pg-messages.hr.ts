@@ -48,6 +48,9 @@ export const pgMessages = {
   placesHeading: "Važna mjesta",
   placesIntro: "Mjesta u zapisu na koja se vrijedi osvrnuti. Reprodukcija se ne pokreće sama; zadana brzina je 1×.",
   placesCaption: "Važna mjesta u zapisu",
+  // R-172 with R-112: the threshold a listed paste passed, and that nothing follows from it by itself.
+  placesThreshold: (threshold: string): string =>
+    `Lijepljenje se ovdje navodi kad je u jednoj radnji dulje od ${threshold}. Popis ne kaže odakle je tekst i iz njega ništa ne slijedi samo od sebe; o radu odlučujete Vi.`,
   colWhen: "Otprilike u",
   colWhat: "Što je zabilježeno",
   colJump: "Reprodukcija",
