@@ -184,3 +184,63 @@ for (const role of ["student", "teacher"] as const) {
     }
   });
 }
+
+const moment = (n: number) => "00000000-0000-4000-8000-0000000000d" + n;
+const comment = (n: number, position: number, authorRole: "teacher" | "student", revision: number) => ({
+  threadId: moment(1), commentId: moment(n), position, authorRole, isOwn: false, body: "Ogledni komentar.", anchor: null,
+  state: "open", revision, createdWindow: "2026-12-09T10:00:00.000Z", deletedWindow: null,
+});
+
+for (const served of [true, false]) {
+  test("teacher's captioned review " + (served ? "titles the replies and declarations the server places" : "goes on without the places the server does not give"), async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { path } = await serveReplay(page, "teacher", await annotatedReplay(), "valid", [],
+      [comment(2, 1, "teacher", 1), comment(3, 2, "student", 1)]);
+    let asked = 0;
+    await page.route("**/api/v1/works/*/replay-moments", r => {
+      asked++;
+      return served ? r.fulfill({ json: {
+        comments: [{ threadId: moment(1), commentId: moment(2), revision: 1 }, { threadId: moment(1), commentId: moment(3), revision: 2 }],
+        declarations: [{ attempt: 1, revision: 3 }],
+      } }) : r.fulfill({ status: 404, json: { error: "not_found" } });
+    });
+    await page.goto(path);
+    await page.locator("[data-session-panel]").getByRole("button", { name: "Istraži promjene" }).click();
+    const details = page.locator("#rp-details > details");
+    await details.locator(":scope > summary").click();
+    await details.locator("summary").filter({ hasText: "Kontrole i napomene" }).click();
+    await details.getByRole("button", { name: "Pregled s titlovima (3 min)", exact: true }).click();
+    const player = page.locator("[data-rp-window]");
+    const caption = player.locator("[data-review-caption]");
+    const slider = player.getByLabel("Položaj u zapisu");
+    const at = async (step: number) => {
+      await slider.fill(String(step));
+      await expect(caption).toBeVisible();
+      return caption;
+    };
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    const reply = "Uz ovu verziju rada student je odgovorio na komentar.";
+    const declared = "potvrđena je izjava o uporabi umjetne inteligencije";
+    await expect(await at(1)).toContainText("Uz ovu verziju rada nastavnik je otvorio komentar.");
+    if (served) {
+      await expect(await at(3)).toContainText(reply);
+      await expect(await at(5)).toContainText(declared);
+    } else {
+      // As before: the thread stands where it was written, its reply and no declaration have a title of their own.
+      await expect(await at(3)).not.toContainText("komentar");
+      await expect(await at(5)).not.toContainText(declared);
+    }
+  });
+}
+
+test("the student's captioned review does not ask for the places of comments and declarations", async ({ page }) => {
+  const { path } = await serveReplay(page, "student", await annotatedReplay());
+  let asked = 0;
+  await page.route("**/api/v1/works/*/replay-moments", r => { asked++; return r.abort(); });
+  await page.goto(path);
+  const comments = page.waitForRequest("**/api/v1/comments/list");
+  await page.getByRole("button", { name: "30 s", exact: true }).click();
+  await comments;
+  await expect(page.locator("[data-rp-window]")).toBeVisible();
+  expect(asked).toBe(0);
+});
