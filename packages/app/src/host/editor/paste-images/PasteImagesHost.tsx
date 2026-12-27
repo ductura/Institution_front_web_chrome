@@ -15,7 +15,7 @@ import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { ACCEPTED_TYPES, type Ready } from "@/components/editor/rich/table-image/attachment";
 import { tableImageMessages } from "@/components/editor/rich/table-image/messages.hr";
 
-import type { WordPictures } from "../../../../../editor-core/src/editor/word-paste";
+import { missingPicture, type WordPictures } from "../../../../../editor-core/src/editor/word-paste";
 import { heldPictures } from "../image/held-pictures";
 import { ImageDialog, type SpaceSource } from "../image/ImageDialog";
 import { supportsImages } from "../image/image-view";
@@ -44,13 +44,14 @@ export function PasteImages({ editor, upload, space }: { editor: Editor; upload:
   const picker = useRef<HTMLInputElement>(null);
   const [shown, setShown] = useState<readonly Missing[]>([]);
   const [busy, setBusy] = useState(false);
+  const [tableHint, setTableHint] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [picked, setPicked] = useState<{ readonly id: number; readonly file: File; readonly title: string } | null>(null);
   useEffect(() => { uploadRef.current = upload; }, [upload]);
   const show = useCallback((next: readonly Missing[]) => { missing.current = next; setShown(next); }, []);
   // Esc leaves the marks in the text.
-  const close = () => { show([]); setNote(null); };
-  useEscLayer(shown.length > 0 && !busy && picked === null, close, { background: true });
+  const close = () => { show([]); setNote(null); setTableHint(false); };
+  useEscLayer((tableHint || shown.length > 0) && !busy && picked === null, close, { background: true });
 
   /** Uploads `file` and puts it in the place of its mark, with the student's title or, without one, the caption that stands under it then. The answer is what to say, or null when the student took the mark away meanwhile. */
   const add = useCallback(async (id: number, file: File, title?: string, ready?: Ready): Promise<Note> => {
@@ -101,9 +102,25 @@ export function PasteImages({ editor, upload, space }: { editor: Editor; upload:
       if (!clipboard) return;
       const pictures = leftOut(page, clipboard);
       const { from } = editor.state.selection;
+      const previous = editor.state.doc;
       afterPaste(() => {
         if (!live || editor.isDestroyed) return;
-        const found = findMissing(editor.state.doc, from, editor.state.selection.to, pictures);
+        const { doc, selection } = editor.state;
+        if (doc === previous || selection.to <= from) return;
+        // A cell can hold a text marker, but cannot host an image node. Only explain a
+        // marker actually inserted by this paste, never an old one elsewhere in the work.
+        const marks = [...new Set(pictures.filter(p => p.inTable).map(p => missingPicture(p.label)))];
+        if (marks.length) {
+          let present = false;
+          doc.nodesBetween(from, selection.to, node => {
+            if (node.type.name !== "table" || present) return false;
+            const rows = node.attrs.rows as readonly (readonly string[])[];
+            present = rows.some(row => row.some(value => value.includes("[") && marks.some(mark => value.includes(mark))));
+            return false;
+          });
+          setTableHint(present);
+        }
+        const found = findMissing(doc, from, selection.to, pictures);
         if (found.length === 0) return;
         show([...missing.current, ...found]);
         if (found.some((m) => m.file)) void addHanded();
@@ -113,7 +130,7 @@ export function PasteImages({ editor, upload, space }: { editor: Editor; upload:
       const changes = [transaction, ...appendedTransactions].filter((tr) => tr.docChanged);
       if (changes.length === 0) return;
       // Like the other offers this one lapses when the text changes; the marks stay and can be selected and replaced.
-      if (!own.current && !running.current) { show([]); setNote(null); return; }
+      if (!own.current && !running.current) { show([]); setNote(null); setTableHint(false); return; }
       if (missing.current.length > 0) show(changes.reduce(follow, missing.current as Missing[]));
     };
     // Capture: the clipboard is known here before the editor reads the page.
@@ -145,9 +162,11 @@ export function PasteImages({ editor, upload, space }: { editor: Editor; upload:
   if (busy) return <p className={styles.note} role="status">{t.uploading}</p>;
   const first = shown[0];
   const said = note && <p className={styles.note} role={note.alert ? "alert" : "status"}>{note.text}</p>;
-  if (!first) return said;
+  const hint = tableHint && <p className={styles.note} role="status">{t.tableHint}</p>;
+  if (!first) return <>{hint}{said}</>;
   return (
     <>
+      {hint}
       {said}
       <div className={styles.banner} role="status" data-paste-images="">
         <span><b>{shown.length === 1 ? t.one(first.name) : t.many(shown.length, first.name)}</b> {first.file ? null : <span className={styles.why}>{t.why}</span>}</span>
