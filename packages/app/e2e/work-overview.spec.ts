@@ -98,6 +98,9 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await glance.getByRole("link", { name: /^Cjelovit/ }).click();
     await expect(gaps).toBeFocused();
     await expect(gaps).toBeInViewport();
+    // What the fold holds loads once it opens and moves the page under axe; it is scanned when it has settled.
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("button", { name: "Isključi iz izvještaja" }).first()).toBeVisible();
     await axe(page, info, `pregled-${width}-podaci`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     // A paste in the folded data opens the replay at that very change.

@@ -243,22 +243,32 @@ function Row({ name, value, children }: { name: string; value: ReactNode; childr
   return <div className={local.row}><b>{name}</b><span>{value}</span>{children}</div>;
 }
 
-/** "O zapisu": what the page knows about the record itself, one row each, then what it cannot show and all the data. */
-function AboutRecord({ read, replayHref, children }: { read: Extract<N10Read, { kind: "ready" }>; replayHref: string | null; children: ReactNode }) {
-  const { summary, notes } = read;
+/** The rows of "O zapisu" the student reads too, from the same answers; `replayHref`, when given, adds the links. */
+export function RecordRows({ summary, notes, replayHref }: Pick<Extract<N10Read, { kind: "ready" }>, "summary" | "notes"> & { replayHref?: string | null }) {
   const gaps = summary.gaps.items.length;
   const span = period(summary.sessions.items);
+  const integrity = gaps === 0 ? text.noGaps : text.gapCount(gaps);
   return (
-    <section className={local.about} aria-labelledby="o-zapisu">
-      <h2 id="o-zapisu">{text.aboutTitle}</h2>
-      <Row name={text.integrity} value={<Explained to={GAPS}>{gaps === 0 ? text.noGaps : text.gapCount(gaps)}</Explained>}>
+    <>
+      <Row name={text.integrity} value={replayHref === undefined ? integrity : <Explained to={GAPS}>{integrity}</Explained>}>
         <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged}</p>
       </Row>
-      <Row name={text.firstAndLast} value={span === null ? text.unavailable : `${at(span.from)}, ${at(span.to)}`}><p>{text.zagrebTime}{span !== null && <>
+      <Row name={text.firstAndLast} value={span === null ? text.unavailable : `${at(span.from)}, ${at(span.to)}`}><p>{text.zagrebTime}{span !== null && replayHref !== undefined && <>
         {" "}<Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} label={text.findFirstSession} />
         {" "}<Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} label={text.findLastSession} />
       </>}</p></Row>
       <Row name={text.notesTitle} value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length} />
+    </>
+  );
+}
+
+/** "O zapisu": what the page knows about the record itself, one row each, then what it cannot show and all the data. */
+function AboutRecord({ read, replayHref, children }: { read: Extract<N10Read, { kind: "ready" }>; replayHref: string | null; children: ReactNode }) {
+  const { summary, notes } = read;
+  return (
+    <section className={local.about} aria-labelledby="o-zapisu">
+      <h2 id="o-zapisu">{text.aboutTitle}</h2>
+      <RecordRows summary={summary} notes={notes} replayHref={replayHref} />
       {children}
     </section>
   );

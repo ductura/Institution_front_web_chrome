@@ -171,6 +171,8 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   toQuote: "Quote",
   importText: "FileUp",
   findSource: "BookOpen",
+  convert: "PencilLine",
+  toTable: "Table2",
   editCite: "PencilLine",
   caption: "PencilLine",
   chartBar: "ChartNoAxesColumn",

@@ -81,6 +81,8 @@ const forksOnly = [
   "src/host/teacher/n09/ReplaySessions.dom.test.ts",
   "src/host/teacher/submissions/SubmittedReplay.dom.test.ts",
   "src/host/teacher/n09/fates.dom.test.ts",
+  // The recorder of a work with sources checks realm-local plain objects.
+  "src/host/teacher/n09/shown-record.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
   "src/host/teacher/review/event-log/blank-line.test.ts",

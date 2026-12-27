@@ -1,11 +1,11 @@
 // ED-POB-71 (E3): the second view of the student's work. It is a bare ProseMirror view over the same text, with a state
 // of its own: it only listens to the main editor and never dispatches to it. The writing record, the save, the pace and
 // the device lock are all attached to the main editor, so nothing done here can reach them.
-import type { Editor } from "@tiptap/core";
+import { getTextBetween, getTextSerializersFromSchema, type Editor } from "@tiptap/core";
 import { DOMSerializer, type Node as PmNode } from "@tiptap/pm/model";
 import { AllSelection, EditorState, Plugin, PluginKey, TextSelection, type Selection } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
-import { Decoration, DecorationSet, EditorView, type MarkView, type NodeView } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, EditorView, type DirectEditorProps, type MarkView, type NodeView } from "@tiptap/pm/view";
 
 import { footnoteWords, type FootnoteLike } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { citationLabel } from "../../../../../../src/lib/document/citation-label.ts";
@@ -13,6 +13,7 @@ import { afterTyping } from "../../../../../../src/components/editor/use-editor-
 import { codeViewPlugin } from "../code-block/code-view";
 import { formulaViewPlugin } from "../formula/formula-view";
 import { imageViewPlugin } from "../image/image-view";
+import { citationLabelKey, copySerializer, type LabelStyle } from "../sources-mention/citation-labels";
 import { sheetPrikazi, showCaptions } from "../toc/SheetToc";
 import { splitHr as t } from "./messages.hr";
 
@@ -136,6 +137,21 @@ function plugins(state: EditorState, load: LoadAttachment): Plugin[] {
   ];
 }
 
+/**
+ * A copy from here is the copy the main text would give: the texts of the citations go with it, in the style the main
+ * sheet shows at that moment, and the plain text is put together as the main editor does it (Tiptap reads its own
+ * selection for that, so its plugin cannot be used here).
+ */
+function copiesAsMain(editor: Editor, own: () => EditorView): Pick<DirectEditorProps, "clipboardSerializer" | "clipboardTextSerializer"> {
+  const { schema } = editor;
+  const shown = () => citationLabelKey.get(editor.state)?.spec.labelStyle?.() as LabelStyle | undefined;
+  return {
+    clipboardSerializer: copySerializer(schema, () => shown()!.style, () => (shown() ? own().state.doc : undefined)),
+    clipboardTextSerializer: (_slice, { state: { doc, selection } }) => getTextBetween(
+      doc, { from: selection.from, to: selection.to }, { textSerializers: getTextSerializersFromSchema(schema) }),
+  };
+}
+
 export type SplitView = { readonly view: EditorView; readonly destroy: () => void };
 
 /**
@@ -154,6 +170,7 @@ export function openSplitView(host: HTMLElement, editor: Editor, load: LoadAttac
     // A selection is this view's own; a change of the text from here is refused, whatever asks for it.
     dispatchTransaction: (tr) => { if (!tr.docChanged) view.updateState(view.state.apply(tr)); },
     markViews: { link: linkView },
+    ...copiesAsMain(editor, () => view),
     handleDOMEvents: {
       keydown: selectAll,
       copy: readSelection,
@@ -177,6 +194,8 @@ export function openSplitView(host: HTMLElement, editor: Editor, load: LoadAttac
     const tr = own.tr.setMeta(drawnKey, drawn);
     if (next.doc !== old.doc) {
       tr.replaceWith(0, own.doc.content.size, next.doc.content);
+      // The sources stand beside the text; a copy from here names them as they are now.
+      for (const [name, value] of Object.entries(next.doc.attrs)) if (own.doc.attrs[name] !== value) tr.setDocAttribute(name, value);
       tr.setSelection(place(tr.doc, own.selection, mapping));
     }
     view.updateState(own.apply(tr));

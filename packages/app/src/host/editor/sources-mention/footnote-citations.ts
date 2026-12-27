@@ -11,9 +11,12 @@ type Citation = Extract<FootnoteContentNode, { type: "citation" }>;
 const contentOf = (node: PmNode): readonly FootnoteContentNode[] =>
   node.type.name === "footnote" && Array.isArray(node.attrs.content) ? node.attrs.content as FootnoteContentNode[] : [];
 
-/** The citations of `sourceId` inside this node, when it is a footnote with formatted content. */
+/** Every citation inside this node, in order, when it is a footnote with formatted content. */
+export const citationsInFootnote = (node: PmNode): Citation[] => contentOf(node).filter((c): c is Citation => c.type === "citation");
+
+/** Those of `sourceId`. */
 export const footnoteCitations = (node: PmNode, sourceId: string): Citation[] =>
-  contentOf(node).filter((c): c is Citation => c.type === "citation" && c.sourceId === sourceId);
+  citationsInFootnote(node).filter((c) => c.sourceId === sourceId);
 
 /**
  * Puts what `change` gives in the place of each citation of `sourceId` in the footnote at `pos`; its `text` follows.

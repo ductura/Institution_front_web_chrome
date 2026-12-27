@@ -24,6 +24,7 @@ import { sourcesMentionHr as t } from "./messages.hr";
 import { readLocally } from "../quick-citation/read-entry";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { AttachedPdfReader } from "../pdf-reader/PdfReaderHost";
+import { dragSource } from "./source-drag";
 import { useSourcePdfs } from "./use-source-pdfs";
 import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
@@ -205,6 +206,7 @@ export function LiteratureList({ assignmentId, sync }: {
         if (draft) { setConfirm(null); setOpen({ kind: "edit", id: item.id, draft }); }
         return Boolean(draft);
       }}
+      onDrag={(item, event) => dragSource(editor, item.id, event.nativeEvent)}
       rowActions={(item) => editable && removeButton(item, () => undefined)} />
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
     {/* Uredjivac-paneli: the work on the whole list, under it. A work that is only read keeps "Uskladi literaturu": its window

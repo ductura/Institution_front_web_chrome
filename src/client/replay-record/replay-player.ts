@@ -58,6 +58,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
   pasteExternal?: EvidencePasteExternalV4;
   /** Verified source membership changes only. A removed id can enter again at a later index. */
   sourceChanges?: ReplaySourceChanges;
+  /** As the timeline's change: steps that only write the sources in another order are one change to a reader. */
+  sourceOrder?: "start" | "continuation";
   /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
   citationChanges?: readonly ReplayCitationChange[];
   /** R-61: as the timeline's change. */
@@ -179,7 +181,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, sourceOrder, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -189,6 +191,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       ...(citationChanges && { citationChanges }),
       ...(pasteExternal && { pasteExternal }),
       ...(sourceChanges && { sourceChanges }),
+      ...(sourceOrder && { sourceOrder }),
       ...(evidenceKind && { evidenceKind }),
       blockIds: [...blockIds],
       segment,

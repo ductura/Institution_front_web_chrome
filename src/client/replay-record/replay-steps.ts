@@ -61,6 +61,7 @@ function replayStepsOf(replayer: AsyncEvidenceStepReplayerV2<PmNode>): ReplaySte
       },
       frame: (document: PmNode) => ({ key: document.attrs, view: () => document.copy(Fragment.empty).toJSON() as JcsJsonValue }),
     },
+    sourceIds: (document: PmNode) => ((document.attrs.sources ?? []) as readonly { id: string }[]).map((source) => source.id),
     async *steps(document: PmNode, event: EvidenceEventV2) {
       let current = document;
       for (const step of event.steps) {

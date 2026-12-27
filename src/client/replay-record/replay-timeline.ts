@@ -15,6 +15,7 @@ import {
   type EditStepV4,
 } from "@/domain/document/edit-step";
 import { REVISION_ZERO_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "@/domain/document/revision-zero";
+import { sourceMoveRun, type SourceMoveRun } from "@/domain/document/source-order";
 import { sha256BytesWebCrypto, sha256WebCrypto } from "@/domain/forensics/crypto";
 import {
   verifyEvidenceChainV2,
@@ -68,6 +69,8 @@ export interface ReplayStepReplayer<TDocument> {
    * after it. Throws or rejects on any step it refuses.
    */
   steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[]; citationChanges?: readonly ReplayCitationChange[] }>;
+  /** The ids of the sources of the work, in their order. */
+  sourceIds?(document: TDocument): readonly string[];
   /**
    * The editor's JSON of any document the steps produce, for display only:
    * never hashed or compared. Inside an event a document need not be a
@@ -127,6 +130,8 @@ export type ReplayChange = ReplayAnnotation & {
   pasteExternal?: EvidencePasteExternalV4;
   /** Absent for metadata edits, citation edits and other steps that leave membership unchanged. */
   sourceChanges?: ReplaySourceChanges;
+  /** One of several steps that write the sources in another order: the first of them, or one that belongs to it. */
+  sourceOrder?: "start" | "continuation";
   /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
   citationChanges?: readonly ReplayCitationChange[];
   /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
@@ -231,7 +236,9 @@ export function revisionZeroHashOf(transactionFormat: string): string | null {
   return null;
 }
 
-function sourceChangesOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplaySourceChanges | undefined {
+function sourceChangesOf(step: EditStepV1 | EditStepV3 | EditStepV4, moved?: ReadonlySet<string>): ReplaySourceChanges | undefined {
+  // A source written in another place never left the work (`sourceMoveRun`).
+  if (moved && ((step.stepType === "sourceSet" && moved.has(step.source.id)) || (step.stepType === "sourceRemove" && moved.has(step.sourceId)))) return undefined;
   // applySourceStep has verified the old source hash for every replacement or removal.
   // Only a new id can pass sourceSet without that hash. No document scan is needed.
   if (step.stepType === "sourceSet" && !("removedSha256" in step)) return { added: [step.source.id], removed: [] };
@@ -427,11 +434,19 @@ export async function buildReplayTimeline<TDocument>(
           let assigningStudioIds = false;
           const evidenceKind = evidenceKindOf(event.source);
           let step = 0;
+          let move: SourceMoveRun | null = null;
           for await (const applied of replayer.steps(current as TDocument, event)) {
             const recorded = parsed.steps[step];
             if (recorded === undefined) return await settle(refused("step_failed"));
+            if (move !== null && step >= move.end) move = null;
+            const movedOn: boolean = move !== null;
+            // Only from the first removal of a run: the rest of one that is no move can look like a move of fewer sources.
+            const startsRun = recorded.stepType === "sourceRemove" && parsed.steps[step - 1]?.stepType !== "sourceRemove";
+            if (move === null && startsRun && replayer.sourceIds) {
+              move = sourceMoveRun(replayer.sourceIds(current as TDocument), parsed.steps, step);
+            }
             step++;
-            const sourceChanges = sourceChangesOf(recorded);
+            const sourceChanges = sourceChangesOf(recorded, move?.moved);
             const studioInsert = !annotation && isStudioInsertion(event.source, recorded);
             const studioPart: boolean = assigningStudioIds && (
               (recorded.stepType === "attr" && recorded.attr === "nodeId") ||
@@ -451,6 +466,7 @@ export async function buildReplayTimeline<TDocument>(
               sequence: event.sequence,
               kind: kindOf(recorded),
               ...(sourceChanges && { sourceChanges }),
+              ...(move && { sourceOrder: movedOn ? "continuation" as const : "start" as const }),
               source: event.source,
               ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
               ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),

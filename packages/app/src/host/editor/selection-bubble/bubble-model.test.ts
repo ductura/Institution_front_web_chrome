@@ -35,6 +35,10 @@ describe("bubblePlace", () => {
     expect(bubblePlace({ left: 500, top: 130, width: 100, bottom: 150 }, size, sheet).top).toBe(160);
     expect(bubblePlace({ left: 100, top: 300, width: 100, bottom: 320 }, size, { left: 0, top: 0, width: 600, bottom: 800 }).top).toBe(330);
   });
+  it("goes above on a narrow sheet when there is no room below, so the words stay free", () => {
+    const narrow = { left: 0, top: 100, width: 390, bottom: 780 };
+    expect(bubblePlace({ left: 100, top: 720, width: 40, bottom: 740 }, { width: 370, height: 160 }, narrow).top).toBe(554);
+  });
   it("never leaves the sheet for a column, the tools or the bottom bar", () => {
     expect(bubblePlace({ left: 250, top: 300, width: 10, bottom: 320 }, size, sheet).left).toBe(248);
     expect(bubblePlace({ left: 940, top: 300, width: 10, bottom: 320 }, size, sheet).left).toBe(752);
@@ -58,10 +62,10 @@ describe("bubbleActions by what is selected (ED-POB-01)", () => {
     expect(bubbleActions({ ...base, link: { opens: false } })).toEqual(["removeLink", ...general]);
   });
 
-  it("offers the other heading level and no styling in a heading", () => {
-    expect(bubbleActions({ ...base, place: "heading2" })).toEqual(["heading.level3", "clipboard", "comment"]);
-    expect(bubbleActions({ ...base, place: "heading3" })).toEqual(["heading.level2", "clipboard", "comment"]);
-    expect(bubbleActions({ ...base, place: "heading1" })).toEqual(["clipboard", "comment"]);
+  it("offers what the words of a heading take, never a citation", () => {
+    expect(bubbleActions({ ...base, place: "heading2" })).toEqual(["heading.level3", "bold", "italic", "stash", "clipboard", "comment"]);
+    expect(bubbleActions({ ...base, place: "heading3" })).toEqual(["heading.level2", "bold", "italic", "stash", "clipboard", "comment"]);
+    expect(bubbleActions({ ...base, place: "heading1" })).toEqual(["bold", "italic", "stash", "clipboard", "comment"]);
   });
 
   it("offers the way out of a quote and of a list", () => {
