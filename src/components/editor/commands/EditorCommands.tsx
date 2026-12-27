@@ -19,7 +19,7 @@ import { withBarEntries } from "./bar-entries";
 import { paletteActions } from "./palette";
 import { useReplayCommand } from "./replay-command";
 import { moreEntries } from "../../../../packages/app/src/host/editor/toolbar/more-entries";
-import { useDialogRequest } from "./dialog-request";
+import { PALETTE_OPENED, useDialogRequest } from "./dialog-request";
 import { withoutHidden } from "./palette-hidden";
 import { requestShortcutList } from "./shortcut-definitions";
 import { useStudentToast } from "../../../../packages/app/src/host/student/toast/StudentToasts";
@@ -125,7 +125,11 @@ export default function EditorCommands({ children, omit = NONE }: {
   const replay = useReplayCommand();
   // ED-SVI-ALATI: the bar's "⋯" opens this window, so what the bar has beyond its buttons stands here too, each in the
   // sample's group and once (bar-entries.ts). It runs after the window has closed and given the focus back.
-  const actions = editor && dialog === "palette"
+  const paletteOpen = !!editor && dialog === "palette";
+  useEffect(() => {
+    if (paletteOpen) document.dispatchEvent(new Event(PALETTE_OPENED));
+  }, [paletteOpen]);
+  const actions = editor && paletteOpen
     ? withoutHidden(editor, withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn, toast), ...replay.commands], moreEntries(), t.palette)).filter((action) => !omit.has(action.id))
     : [];
   const close = () => setDialog(null);
@@ -152,7 +156,7 @@ export default function EditorCommands({ children, omit = NONE }: {
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
       {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
       {replay.link}
-      <AllToolsDialog editor={editor} open={!!editor && dialog === "palette"} commands={actions} onClose={close}
+      <AllToolsDialog editor={editor} open={paletteOpen} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false, settings)} onClose={close} />
     </>
