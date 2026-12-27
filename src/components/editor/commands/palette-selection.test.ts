@@ -35,7 +35,7 @@ describe("palette selection actions and Čisti tekst (ED-CIJELI)", () => {
     const asked = heard(SELECTION_ACTION_EVENT);
     expect(find(editor, "stash")?.disabled).toBe(true);
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3, 12)));
-    for (const [id, action] of [["stash", "stash"], ["toFootnote", "toFootnote"]] as const) {
+    for (const [id, action] of [["stash", "stash"], ["cut", "cut"], ["toFootnote", "toFootnote"]] as const) {
       const item = find(editor, id)!;
       expect(item.disabled).toBe(false);
       item.run!();

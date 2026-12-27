@@ -40,6 +40,8 @@ const forksOnly = [
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
+  // The recorder and the document check want realm-local plain objects.
+  "src/host/editor/ring/ring-tools.dom.test.ts",
   "src/host/editor/sheet-export/SheetExport.dom.test.ts",
   "src/host/editor/sheet-import/SheetImport.dom.test.ts",
   "src/host/editor/sheet-import/plan.test.ts",

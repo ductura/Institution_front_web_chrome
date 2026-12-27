@@ -6,6 +6,7 @@
 import type { Editor } from "@tiptap/core";
 
 import { moveSentenceInEditor, planSentenceMove, type MoveDirection } from "../../../../../editor-core/src/outline/index.ts";
+import { selectionInUse } from "../text-focus";
 
 export type SentenceMenuResult = "done" | "notParagraph" | "readOnly" | "one-sentence" | "first" | "last" | "outside";
 
@@ -26,6 +27,7 @@ const ATOM = "￼";
 export function moveSentenceFromMenu(editor: Editor | null, direction: MoveDirection): SentenceMenuResult {
   if (!editor || editor.isDestroyed) return "notParagraph";
   if (!editor.isEditable) return "readOnly";
+  if (!selectionInUse(editor)) return "outside";
   const { $from, empty } = editor.state.selection;
   if (!empty || $from.parent.type.name !== "paragraph") return "notParagraph";
   const paragraph = $from.parent;

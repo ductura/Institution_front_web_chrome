@@ -24,6 +24,7 @@ export const editorCommandsHr = {
   // ED-CIJELI (toolbar2.js CMD): "Čisti tekst", "Odloži" and "U fusnotu", as the prototype lists them.
   cleanText: "Čisti tekst: sakrij ili prikaži savjete",
   stash: names.stash,
+  cut: names.cut,
   toFootnote: names.toFootnote,
   convert: "Pretvori u…",
   toTable: "Pretvori retke u tablicu",

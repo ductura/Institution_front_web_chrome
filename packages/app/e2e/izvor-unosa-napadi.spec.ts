@@ -8,7 +8,7 @@ import { signedCommits } from "./fixtures/signed-commits";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
-import { clickBarTool } from "./fixtures/bar-tool";
+import { clickBarTool, pickAllTool } from "./fixtures/bar-tool";
 import { generatedDefaults } from "./fixtures/contract-api";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
@@ -129,6 +129,35 @@ test("typed words with spaces between them are recorded as editor, the spaces to
   await page.waitForTimeout(1_500);
   const typed = seen.slice(before).filter((e) => e.json !== "");
   expect([...new Set(typed.map((e) => e.source))]).toEqual(["editor"]);
+});
+
+test("Izreži from Svi alati is the cut of Ctrl+X: the same event and the same clipboard", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { editor, seen } = await open(page);
+  await page.keyboard.type("jedan rezano");
+  await labels(page, seen, "rezano");
+  const cut = async (run: () => Promise<void>) => {
+    const from = seen.length;
+    await page.keyboard.press("Control+Shift+ArrowLeft");
+    await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe("rezano");
+    await page.evaluate(() => navigator.clipboard.writeText("staro"));
+    await run();
+    await expect(editor).not.toContainText("rezano");
+    await expect(editor).toBeFocused();
+    await expect.poll(() => seen.length, { timeout: 30_000 }).toBeGreaterThan(from);
+    const event = seen.at(-1)!;
+    const kept = await page.evaluate(async () => (await navigator.clipboard.read())[0]!.types.join() + "|" + await navigator.clipboard.readText());
+    return { source: event.source, steps: event.steps, kept };
+  };
+  const byKeys = await cut(() => page.keyboard.press("Control+X"));
+  expect(byKeys).toMatchObject({ source: "cut", kept: expect.stringMatching(/\|rezano$/u) });
+  const beforeUndo = seen.length;
+  await page.keyboard.press("Control+Z");
+  await expect(editor).toContainText("jedan rezano");
+  // The undo is sent as an event of its own: it must be in before the next cut, or it is read as that cut.
+  await expect.poll(() => seen.length, { timeout: 30_000 }).toBeGreaterThan(beforeUndo);
+  await page.keyboard.press("Control+End");
+  expect(await cut(() => pickAllTool(page, /^Izreži/u))).toEqual(byKeys);
 });
 
 test("a trusted paste is recorded as paste", async ({ page, context }) => {

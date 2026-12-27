@@ -4,7 +4,7 @@
 export const SELECTION_ACTION_EVENT = "ductura:selection-action";
 
 /** The actions the event may ask for: what the bubble offers and nothing that writes outside the selection. */
-export const REQUESTABLE_ACTIONS = ["stash", "toFootnote", "toQuote", "caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown",
+export const REQUESTABLE_ACTIONS = ["stash", "cut", "toFootnote", "toQuote", "caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown",
   "duplicateBlock", "removeBlock", "convert", "toTable", "findSource", "tableToText"] as const;
 /** ED-POB-81: what is done with the whole block or blocks the selection touches. */
 export const BLOCK_ACTIONS = ["moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock"] as const satisfies readonly (typeof REQUESTABLE_ACTIONS)[number][];

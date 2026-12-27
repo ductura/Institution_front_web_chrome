@@ -143,6 +143,7 @@ export const TOOL_ABOUT: Readonly<Record<string, readonly [about: string, action
   notes: ["Bilješke uz ovaj rad koje vidite samo vi.", "Otvori bilješke"],
   noteSelf: ["Poruka koja vas čeka kad sljedeći put otvorite rad.", "Napiši poruku"],
   "sample:bookmark": ["Oznaka uz odlomak, samo u ovom pregledniku.", "Označi mjesto"],
+  cut: ["Označeni tekst odlazi iz rada u međuspremnik, pa ga možete zalijepiti drugdje.", "Izreži tekst"],
   stash: ["Označeni tekst odlazi među isječke, da ga vratite kad zatreba.", "Odloži tekst"],
   "sample:stash": ["Tekst koji želite sačuvati izvan rada.", "Spremi isječak"],
   "sample:library": ["Vaši prilozi i odloženi isječci.", "Otvori"],

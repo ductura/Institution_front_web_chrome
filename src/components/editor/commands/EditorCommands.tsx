@@ -20,6 +20,7 @@ import { paletteActions } from "./palette";
 import { useReplayCommand } from "./replay-command";
 import { moreEntries } from "../../../../packages/app/src/host/editor/toolbar/more-entries";
 import { useDialogRequest } from "./dialog-request";
+import { withoutHidden } from "./palette-hidden";
 import { requestShortcutList } from "./shortcut-definitions";
 import { useStudentToast } from "../../../../packages/app/src/host/student/toast/StudentToasts";
 import { ariaKeyshortcuts, shellShortcutKeys } from "../../../../packages/app/src/host/shell/shortcuts/shell-shortcuts";
@@ -125,7 +126,7 @@ export default function EditorCommands({ children, omit = NONE }: {
   // ED-SVI-ALATI: the bar's "⋯" opens this window, so what the bar has beyond its buttons stands here too, each in the
   // sample's group and once (bar-entries.ts). It runs after the window has closed and given the focus back.
   const actions = editor && dialog === "palette"
-    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn, toast), ...replay.commands], moreEntries(), t.palette).filter((action) => !omit.has(action.id))
+    ? withoutHidden(editor, withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn, toast), ...replay.commands], moreEntries(), t.palette)).filter((action) => !omit.has(action.id))
     : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };
