@@ -28,6 +28,18 @@ it("lets two known DOIs decide alone and otherwise compares the year and the nor
   expect(findTwin({ title: "" }, [known({ title: "" })])).toBeNull();
 });
 
+it("prefers an exact DOI over a possible title match in either order", () => {
+  const title = known(article());
+  const exact = known(article({ id: "b", title: "Drugi naslov" }), { doi: "10.5555/a" });
+  const different = known(article({ id: "c" }), { doi: "10.5555/b" });
+  const incoming = article({ url: "https://doi.org/10.5555/A" });
+  expect(findTwin(incoming, [title, exact])).toBe(exact.raw);
+  expect(findTwin(incoming, [exact, title])).toBe(exact.raw);
+  expect(findTwin(incoming, [different, title])).toBe(title.raw);
+  expect(findTwin(incoming, [different])).toBeNull();
+  expect(findTwin(article(), [different, title])).toBe(different.raw);
+});
+
 it("fills only empty fields and names the ones that differ", () => {
   expect(compareSources(article({ volume: "4" }), article({ volume: "5", pages: "1–9", journal: "ogledni  ČASOPIS" })))
     .toEqual({ gains: { pages: "1–9" }, gained: ["stranice"], differs: ["svezak"] });
