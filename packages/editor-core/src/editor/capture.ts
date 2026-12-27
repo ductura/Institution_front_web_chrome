@@ -46,7 +46,7 @@ import { removedRangeCanonical, removesContent } from "../document/forensics/rep
 import { checkContentStepV4, removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
-import { blockSteps } from "./capture-blocks";
+import { blockSteps, putsOnlyNew } from "./capture-blocks";
 import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
 import { stepParts } from "./step-parts";
@@ -240,26 +240,37 @@ async function coverStep(before: unknown, after: unknown): Promise<JcsJsonValue 
  *   range whose hash cannot be computed (half of a surrogate pair) refuses
  *   the change.
  * - A change of the text refused in the form of its own steps is written block
- *   by block (`blockSteps`), under the same checks.
+ *   by block (`blockSteps`), under the same checks: by ids and text, or by the
+ *   maps of its own steps, so that only what the change brought is put in.
  */
 async function changeSteps(change: CapturedChange, version: CaptureVersion): Promise<JcsJsonValue[]> {
+  const inFormat = (steps: JcsJsonValue[]) => {
+    const parsed = parseEditSteps(academicStepFormat[version as AcademicSchemaVersion], steps);
+    if (!parsed.ok && parsed.code !== "too_large") throw new CaptureError("unsupported_step");
+    return steps;
+  };
   try {
     const steps = await checkedSteps(change, version);
-    if (version >= 4 && steps.some(bringsBlocks)) {
-      const parsed = parseEditSteps(academicStepFormat[version as AcademicSchemaVersion], steps);
-      if (!parsed.ok && parsed.code !== "too_large") throw new CaptureError("unsupported_step");
-    }
-    return steps;
+    return version >= 4 && steps.some(bringsBlocks) ? inFormat(steps) : steps;
   } catch (error) {
     const before = change.docs[0]!;
     if (version < 4 || !(error instanceof CaptureError) || error.code !== "unsupported_step" || !before.hasMarkup(change.after.type, change.after.attrs)) throw error;
-    let written: Record<string, unknown>[];
+    let byText: JcsJsonValue[] | null = null;
+    let refused: unknown = error;
     try {
-      written = blockSteps(before, change.after);
-    } catch {
-      throw error;
+      const written = blockSteps(before, change.after);
+      const only = putsOnlyNew(before, change.after, change.steps, written);
+      byText = await checkedSteps(change, version, written);
+      if (only) return byText;
+    } catch (failure) {
+      if (failure instanceof CaptureError) refused = failure;
     }
-    return checkedSteps(change, version, written);
+    try {
+      return inFormat(await checkedSteps(change, version, blockSteps(before, change.after, change.steps)));
+    } catch {
+      if (byText !== null) return byText;
+      throw refused;
+    }
   }
 }
 
