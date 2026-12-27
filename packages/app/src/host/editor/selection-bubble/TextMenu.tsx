@@ -25,6 +25,7 @@ import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { captionEntry, cellAtMenu, cellEntries, objectEntries, runBlockAction, type MenuCell } from "./block-menu";
 import { placeAboveDock } from "./menu-above-dock";
+import { trackTextFocus } from "../text-focus";
 import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./object-at-menu";
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
@@ -62,6 +63,8 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
   const run = useSelectionActions(editor, workId, version);
   const makeChart = useTableChart(editor, workId, version);
   const chartsAvailable = workId !== "" && supportsImages(editor.schema, version);
+
+  useEffect(() => trackTextFocus(editor), [editor]);
 
   useEffect(() => {
     const dom = editor.view.dom;

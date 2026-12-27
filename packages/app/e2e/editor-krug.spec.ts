@@ -5,6 +5,7 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
+import { allTools, clickBarTool, openAllTools } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -27,11 +28,13 @@ const written = (...fields: object[]) => canonicalizeJcs({
     ...Array.from({ length: 14 }, (_, i) => ({ type: "paragraph", id: id(20 + i), children: [plain(`Bilješka ${i + 1}. ${LONG}`)] })),
   ],
 } as never);
-/** What on the sheet has a cursor of its own: a table with its title and source, a formula and a block of code. */
+/** What on the sheet has a cursor of its own: a table with its title and source, a formula, a block of code, a picture with its title, and a footnote. */
 const FIELDS = [
   { type: "table", id: id(40), header: true, stripes: false, landscape: false, rows: [["Gredica", "Prinos"], ["Uz potok", "340"]], title: "Prinos po gredicama", source: "izrada autora" },
   { type: "formula", id: id(41), tex: "x^{2}" },
   { type: "codeBlock", id: id(42), language: "python", caption: "Zbroj", children: [plain("zbroj = 1 + 2")] },
+  { type: "image", id: id(43), align: "center", landscape: false, widthPercent: 60, title: "Kompostište u dvorištu", source: "vlastiti crtež" },
+  { type: "paragraph", id: id(44), children: [plain("Kompost se okreće svaki tjedan"), { type: "footnote", text: "Osim zimi." }, plain(" i zalijeva.")] },
 ];
 
 async function openWork(page: Page, ...fields: object[]) {
@@ -281,7 +284,7 @@ test.describe("on a computer", () => {
     expect((await marked(page)).trim()).toBe("Mjerenja");
   });
 
-  test("a click in a cell, a title, a source, a formula or code after one in the text gives no ring for the text", async ({ page }) => {
+  test("a click in a cell, a title, a source, a formula, code, a caption or a footnote after one in the text gives no ring for the text", async ({ page }) => {
     const editor = await openWork(page, ...FIELDS);
     const text = await editor.locator(":scope > p").allInnerTexts();
     const table = editor.locator('[data-atom="table"]');
@@ -289,6 +292,7 @@ test.describe("on a computer", () => {
       cell: table.getByText("340", { exact: true }), header: table.getByText("Prinos", { exact: true }),
       title: editor.getByText("Prinos po gredicama"), source: editor.getByText("izrada autora"),
       formula: editor.locator("[data-formula]"), code: editor.getByText("zbroj = 1 + 2"),
+      caption: editor.getByText("Kompostište u dvorištu"), footnote: editor.locator("[data-footnote]"),
     };
     for (const [name, place] of Object.entries(places)) {
       const at = await spot(page, "travnja");
@@ -303,7 +307,8 @@ test.describe("on a computer", () => {
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
     }
-    // Back in the text the dot is there again, for the text.
+    // Back in the text the dot is there again, for the text (the last places stand lower on the sheet).
+    await paragraph(page, "Mjerenja traju").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     const at = await spot(page, "travnja");
     await page.mouse.click(at.x, at.y);
     await openByDot(page);
@@ -323,6 +328,61 @@ test.describe("on a computer", () => {
     await page.waitForTimeout(300);
     await expect(ring(page)).toHaveCount(0);
     await expect(editor.locator("strong")).toHaveCount(0);
+  });
+
+  for (const [name, title] of [["a table", "Tablica 1. Prinos po gredicama"], ["a block of code", "Ispis 1. Zbroj"], ["a picture", "Slika 1. Kompostište u dvorištu"]] as const) {
+    test(`from the title of ${name} no command takes the text left marked elsewhere, nor the block`, async ({ page }) => {
+      const editor = await openWork(page, ...FIELDS);
+      const before = await editor.locator(":scope > *").allInnerTexts();
+      const field = editor.getByText(title).first();
+      for (const marks of [true, false]) {
+        for (const command of ["Izreži", "Odloži"]) {
+          for (const way of ["row", "keys"]) {
+            const at = await spot(page, "travnja");
+            if (marks) await page.mouse.dblclick(at.x, at.y); else await page.mouse.click(at.x, at.y);
+            await field.click();
+            await expect(editor).not.toBeFocused();
+            if (way === "row") await openAllTools(page, command);
+            else {
+              await page.keyboard.press("Control+k");
+              await allTools(page).search.fill(command);
+            }
+            const { list, dialog } = allTools(page);
+            const option = list.getByRole("option", { name: new RegExp(`^${command}`, "u") }).first();
+            await expect(option, `${command} ${way} ${marks}`).toHaveAttribute("aria-disabled", "true");
+            await option.click({ force: true });
+            await page.keyboard.press("Enter");
+            await page.keyboard.press("Escape");
+            await expect(dialog).toBeHidden();
+            expect(await editor.locator(":scope > *").allInnerTexts(), `${command} ${way} ${marks}`).toEqual(before);
+          }
+        }
+      }
+      // From the text the same two work.
+      const at = await spot(page, "travnja");
+      await page.mouse.dblclick(at.x, at.y);
+      for (const command of ["Izreži", "Odloži"]) {
+        await openAllTools(page, command);
+        await expect(allTools(page).list.getByRole("option", { name: new RegExp(`^${command}`, "u") }).first()).not.toHaveAttribute("aria-disabled", "true");
+        await page.keyboard.press("Escape");
+      }
+    });
+  }
+
+  test("from the title of a block of code Uredi moves and deletes nothing elsewhere", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    const before = await editor.locator(":scope > *").allInnerTexts();
+    for (const item of [/^Odloži/u, /^U fusnotu/u, /^Rečenica gore/u, /^Pomakni odlomak gore/u, /^Obriši odlomak/u]) {
+      const at = await spot(page, "Razlika je najveća");
+      // A sentence moves from a cursor, the rest from marked text.
+      if (item.source.includes("Rečenica")) await page.mouse.click(at.x, at.y); else await page.mouse.dblclick(at.x, at.y);
+      await editor.getByText("Ispis 1. Zbroj").click();
+      await expect(editor).not.toBeFocused();
+      await clickBarTool(page, "convert", /^Uredi/u);
+      await page.getByRole("menuitem", { name: item }).click();
+      await page.waitForTimeout(300);
+      expect(await editor.locator(":scope > *").allInnerTexts(), item.source).toEqual(before);
+    }
   });
 
   test("beside the drawn dot a click goes to the text", async ({ page }) => {

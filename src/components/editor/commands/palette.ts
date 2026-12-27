@@ -19,7 +19,6 @@ import { readingSettingsHr } from "../../../../packages/app/src/host/editor/read
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { dialogsBHr } from "../../../../packages/app/src/host/editor/dialogs-b/messages.hr";
 import { requestToolbar } from "./toolbar-request";
-import { tableInUse } from "../../../../packages/app/src/host/editor/table/table-edit";
 import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { activeSpelling } from "../../../../packages/app/src/host/editor/spelling/active-spelling";
 import { goToNext, toggleSpelling } from "../spelling";
@@ -124,8 +123,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       !state.editable || editor.state.selection.empty),
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
-    // ED-KRUG-01: the mouse's way to the cut of Ctrl+X. In a cell the editor's selection is text left elsewhere.
-    action("cut", text.cut, later(edit(() => { requestSelectionAction("cut"); })), onMac() ? "Cmd+X" : "Ctrl+X", !state.editable || !selected || tableInUse(editor) !== null),
+    // ED-KRUG-01: the mouse's way to the cut of Ctrl+X.
+    action("cut", text.cut, later(edit(() => { requestSelectionAction("cut"); })), onMac() ? "Cmd+X" : "Ctrl+X", !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
     // ED-POB-99: the whole paragraph or paragraphs as a heading, a list, a quote, a box or a table.
     action("convert", text.convert, later(edit(() => { requestSelectionAction("convert"); })), text.blockHint, !state.editable),

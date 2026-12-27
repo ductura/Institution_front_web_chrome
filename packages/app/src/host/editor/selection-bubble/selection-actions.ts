@@ -8,6 +8,7 @@ import { useCallback } from "react";
 import { changeSelectionCase } from "@/components/editor/commands/case-transform";
 import { duplicateBlocksInEditor, moveParagraphInEditor, removeBlocksInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { insertAcademicAtom } from "@/components/editor/footnotes/inline-atoms";
+import { ON_BLOCK, ON_SELECTION } from "@/components/editor/commands/palette-hidden";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { convertBlock, insertHole } from "@/components/editor/toolbar-menu";
 import { requestCiteAtCaret } from "@/components/editor/triggers/TriggerPopover";
@@ -22,6 +23,7 @@ import { askToConvert } from "../convert/ask-to-convert";
 import { leftHr } from "../left/messages.hr";
 import { keepStashRange } from "../left/use-left";
 import { tableInUse } from "../table/table-edit";
+import { blockInUse, selectionInUse } from "../text-focus";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { isBlockAction } from "./selection-action-event";
 
@@ -46,6 +48,8 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
     // While the student writes in a cell the editor's selection is still where it was in the text: the block is the table.
     const table = isBlockAction(id) || id === "convert" || id === "tableToText" ? tableInUse(editor) : null;
     if (table) editor.commands.setNodeSelection(table.target.pos);
+    // A selection left in the text while the cursor is in a title or a cell is not the student's choice: nothing of it changes.
+    if ((ON_SELECTION.has(id) && !selectionInUse(editor)) || (table === null && ON_BLOCK.has(id) && !blockInUse(editor))) return toast(t.failed, "error");
     const { to } = editor.state.selection;
     const { text } = selectionFacts(editor, version);
     const copyText = async () => {
@@ -126,8 +130,6 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         return;
       case "cut":
         // The browser's own cut, the one Ctrl+X makes: the editor fills the clipboard and the record reads it as a cut.
-        // In a cell the editor's selection is text left elsewhere, so nothing is cut.
-        if (tableInUse(editor)) return toast(t.failed, "error");
         editor.view.focus();
         if (!document.execCommand("cut")) toast(t.failed, "error");
         return;
