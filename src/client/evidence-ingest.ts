@@ -109,6 +109,11 @@ export type EvidenceCommitInput = {
    * text was written on, below `baseRevision`. A retry sends the same one.
    */
   resolution?: EvidenceCommitResolution;
+  /**
+   * OPORAVAK-SLANJA: only on the commit of a text the author kept after steps that were not received; the server
+   * keeps it beside the revision. A retry sends the same mark.
+   */
+  stepsNotReceived?: true;
 };
 
 /** A revision committed on purpose over a conflict: the local text kept over `conflictBaseRevision`. */
@@ -535,8 +540,9 @@ export async function commitEvidence(
   if (exceedsEvidenceSegmentLimit(input.segment.byteLength) || input.document.byteLength > MAX_DOCUMENT_SNAPSHOT_BYTES) {
     return { status: "too_large" };
   }
-  const { resolution } = input;
+  const { resolution, stepsNotReceived } = input;
   if (resolution !== undefined && !isCommitResolution(resolution, input.baseRevision)) return { status: "invalid" };
+  if (stepsNotReceived !== undefined && stepsNotReceived !== true) return { status: "invalid" };
   const payload = {
     documentId: input.documentId,
     clientTransactionId: input.clientTransactionId,
@@ -544,6 +550,7 @@ export async function commitEvidence(
     segments: [encodeBase64(input.segment)],
     document: encodeBase64(input.document),
     ...(resolution === undefined ? {} : { resolution: { kind: resolution.kind, conflictBaseRevision: resolution.conflictBaseRevision } }),
+    ...(stepsNotReceived === undefined ? {} : { stepsNotReceived }),
   };
   const route = commitRouteFor(input.segment);
   const release = await enterProtocol(protocol);

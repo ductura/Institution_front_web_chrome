@@ -1017,6 +1017,8 @@ export class AtomicDexieJournal {
     // KR-V4-RESOLUTION: copied before any await, so what is checked is what is stored and sent.
     const claimed: unknown = input?.resolution;
     const resolution = claimed === undefined ? undefined : { ...(claimed as object) };
+    const unreceived: unknown = input?.stepsNotReceived;
+    if (unreceived !== undefined && unreceived !== true) throw new JournalError("invalid_input");
     // Copy before verification awaits: the intent can never shift to a different source later.
     const restoreFromRevision = input?.restoreFromRevision;
     if (restoreFromRevision !== undefined && !validSeq(restoreFromRevision, 1)) throw new JournalError("invalid_input");
@@ -1042,6 +1044,7 @@ export class AtomicDexieJournal {
         if (resolution !== undefined && !isEvidenceResolution(resolution, baseRevision)) throw new JournalError("invalid_input");
         const tx: EvidenceSegmentTransaction = {
           ...verified.tx, baseRevision, ...(resolution === undefined ? {} : { resolution }),
+          ...(unreceived === undefined ? {} : { stepsNotReceived: true }),
         };
         const snapshot: JournalSnapshot<VersionedDocument> = {
           documentId, revision: snapshotBefore!.revision, document: verified.document, savedAt,
@@ -1322,10 +1325,12 @@ export class AtomicDexieJournal {
    * dropped (#166), and for a stopped document, whose text is replaced.
    * `keep` (ED-POB-16) is the text the author keeps over this version; it is
    * written with the copy, so the choice is not lost with the page (`readKept`).
+   * `decided: "refused"` (OPORAVAK-SLANJA) is the author's decision about a text whose oldest owed
+   * row the server refused for good; it always needs `confirmed`. A text kept after a refusal or a stop is marked `stepsNotReceived`.
    */
   async adoptServerEvidence(
     documentId: string, opened: EvidenceOpening, confirmed: boolean, decidedAt: string, expectedLocalSeq: number, work?: VerifiedWorkOpening,
-    keep?: Omit<KeptText<VersionedDocument>, "revision">,
+    keep?: Omit<KeptText<VersionedDocument>, "revision" | "stepsNotReceived">, decided?: "refused",
   ): Promise<SyncMeta> {
     if (!validDocumentId(documentId) || !canonicalUtc(decidedAt) || !validSeq(expectedLocalSeq) ||
         (keep?.over !== undefined && !validSeq(keep.over))) {
@@ -1345,10 +1350,11 @@ export class AtomicDexieJournal {
         }
         // A stopped document owes nothing, or the server refused its oldest
         // owed row for good and nothing is held.
-        const refused = prior.state === "ERROR" && prior.awaitingReceipt === undefined &&
+        const refused = prior.awaitingReceipt === undefined && (prior.state === "ERROR" || decided === "refused") &&
           prior.refusedLocalSeq !== undefined && prior.refusedLocalSeq === rows[0]?.localSeq;
         const stopped = prior.evidenceStopped !== undefined && (rows.length === 0 || refused);
-        if (!sticky(prior.state) && !stopped) throw new JournalError("not_in_recovery");
+        const undelivered = stopped || (refused && decided === "refused");
+        if (!sticky(prior.state) && !undelivered) throw new JournalError("not_in_recovery");
         if (expectedLocalSeq !== prior.localSeq) throw new JournalError("stale_local_sequence");
         if (prior.localSeq === Number.MAX_SAFE_INTEGER) throw new JournalError("sequence_exhausted");
         if (opening.currentRevision < Math.max(snapshot.revision, prior.conflictRevision ?? 0) ||
@@ -1357,9 +1363,12 @@ export class AtomicDexieJournal {
         }
         const held = prior.awaitingReceipt ?? null;
         // Text written after the recorder stopped is replaced only on the author's word.
-        if (confirmed !== true && (prior.evidenceStopped !== undefined || adoptDiscardsNewerRows(rows, documentId, held))) {
+        if (confirmed !== true && (prior.evidenceStopped !== undefined || undelivered || adoptDiscardsNewerRows(rows, documentId, held))) {
           throw new JournalError("confirmation_required");
         }
+        // A dropped row that carries the mark hands it to the text kept in its place.
+        const unreceived = undelivered || prior.evidenceStopped !== undefined || prior.stepsNotReceived === true ||
+          rows.some(({ tx }) => tx.kind === "EVIDENCE_SEGMENT" && tx.stepsNotReceived === true);
         const reached = prior.state === "CONFLICT"
           ? syncReducer(prior.state, { type: "CONFLICT_RESOLVED", via: "discard" })
           : prior.state === "RECOVERY_REQUIRED"
@@ -1369,10 +1378,13 @@ export class AtomicDexieJournal {
             : "SYNCED";
         await this.db.salvage.add({
           documentId, document: snapshot.document,
-          cause: sticky(prior.state) ? prior.state as SalvageCopy["cause"] : "EVIDENCE_STOPPED",
+          cause: sticky(prior.state) ? prior.state as SalvageCopy["cause"] : stopped ? "EVIDENCE_STOPPED" : "REFUSED",
           ...(prior.evidenceStopped ? { evidenceStopped: prior.evidenceStopped } : {}),
           localSeq: prior.localSeq, decidedAt,
-          ...(owed ? { keep: { document: owed.document, revision: opening.currentRevision, ...(owed.over === undefined ? {} : { over: owed.over }) } } : {}),
+          ...(owed ? { keep: {
+            document: owed.document, revision: opening.currentRevision, ...(owed.over === undefined ? {} : { over: owed.over }),
+            ...(unreceived ? { stepsNotReceived: true as const } : {}),
+          } } : {}),
         });
         await this.db.pending.bulkDelete(rows.map((row): [string, number] => [documentId, row.localSeq]));
         // The authorized recovery discards these unconfirmed segments and their labels together.
@@ -1476,7 +1488,8 @@ export class AtomicDexieJournal {
         assertWorkSchema(documentId, keep.document, work);
         if (currentRevision <= keep.revision) throw new JournalError("invalid_input");
         if (prior.localSeq === Number.MAX_SAFE_INTEGER) throw new JournalError("sequence_exhausted");
-        const meta: SyncMeta = { ...prior, localSeq: prior.localSeq + 1, state: "CONFLICT", conflictRevision: currentRevision };
+        const meta: SyncMeta = { ...prior, localSeq: prior.localSeq + 1, state: "CONFLICT", conflictRevision: currentRevision,
+          ...(keep.stepsNotReceived ? { stepsNotReceived: true } : {}) };
         await this.db.snapshots.put({ documentId, revision: keep.over ?? keep.revision, document: keep.document, savedAt: reopenedAt });
         await this.db.meta.put(meta);
         return meta;
