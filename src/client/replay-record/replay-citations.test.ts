@@ -70,9 +70,8 @@ describe("verified citation counts (R-8)", () => {
       splitAtV4(1),
     )).toEqual([
       { index: 2, rows: [at(first, 0, 1)] },
-      // At the leading edge the recorder writes the new block first, then removes the old one.
-      { index: 3, rows: [at(null, 0, 1)] },
-      { index: 4, rows: [at(first, 1, 0)] },
+      // At the leading edge too the paragraph is divided: its citation passes to the new block in one step.
+      { index: 3, rows: [at(first, 1, 0), at(null, 0, 1)] },
     ]);
   });
 
