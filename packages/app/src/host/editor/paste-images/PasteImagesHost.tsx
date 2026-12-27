@@ -9,30 +9,33 @@ import type { Transaction } from "@tiptap/pm/state";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createApi } from "@/client/api";
+import { readAttachmentUsage } from "@/client/work-attachments";
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
-import { ACCEPTED_TYPES } from "@/components/editor/rich/table-image/attachment";
+import { ACCEPTED_TYPES, type Ready } from "@/components/editor/rich/table-image/attachment";
 import { tableImageMessages } from "@/components/editor/rich/table-image/messages.hr";
 
 import type { WordPictures } from "../../../../../editor-core/src/editor/word-paste";
-import { ImageDialog } from "../image/ImageDialog";
+import { heldPictures } from "../image/held-pictures";
+import { ImageDialog, type SpaceSource } from "../image/ImageDialog";
 import { supportsImages } from "../image/image-view";
-import { uploadWorkImage } from "../image/upload-work-image";
+import { sendWorkImage, uploadWorkImage } from "../image/upload-work-image";
 import { afterPaste } from "../paste-offers/after-paste";
 import { pasteImagesHr as t } from "./messages.hr";
 import { captionTitle, findMissing, follow, leftOut, placePicture, type Missing } from "./paste-images";
 import styles from "./PasteImages.module.css";
 
 type Note = { readonly text: string; readonly alert: boolean } | null;
-type Upload = (image: Blob) => ReturnType<typeof uploadWorkImage>;
+type Upload = (image: Blob, ready?: Ready) => ReturnType<typeof uploadWorkImage>;
 
 export function PasteImagesHost({ assignmentId, schemaVersion }: { assignmentId: string; schemaVersion: number | undefined }) {
   const editor = useLocalEditor();
   return editor && supportsImages(editor.schema, schemaVersion)
-    ? <PasteImages editor={editor} upload={(image) => uploadWorkImage(createApi(), assignmentId, image)} /> : null;
+    ? <PasteImages editor={editor} upload={(image, ready) => ready ? sendWorkImage(createApi(), assignmentId, ready) : uploadWorkImage(createApi(), assignmentId, image)}
+      space={{ read: () => readAttachmentUsage(createApi(), assignmentId), held: () => heldPictures(editor) }} /> : null;
 }
 
-export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload }) {
+export function PasteImages({ editor, upload, space }: { editor: Editor; upload: Upload; space?: SpaceSource }) {
   // The marks are followed through every change, also while a picture is on its way; the state only shows them.
   const missing = useRef<readonly Missing[]>([]);
   const running = useRef(false);
@@ -50,8 +53,8 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
   useEscLayer(shown.length > 0 && !busy && picked === null, close, { background: true });
 
   /** Uploads `file` and puts it in the place of its mark, with the student's title or, without one, the caption that stands under it then. The answer is what to say, or null when the student took the mark away meanwhile. */
-  const add = useCallback(async (id: number, file: File, title?: string): Promise<Note> => {
-    const result = await uploadRef.current(file);
+  const add = useCallback(async (id: number, file: File, title?: string, ready?: Ready): Promise<Note> => {
+    const result = await uploadRef.current(file, ready);
     const now = editor.isDestroyed ? undefined : missing.current.find((m) => m.id === id);
     if (!now) return null;
     if (!result.ok) {
@@ -125,13 +128,13 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
     };
   }, [editor, addHanded, show]);
 
-  const insertPicked = async (title: string) => {
+  const insertPicked = async (title: string, ready?: Ready) => {
     if (!picked || running.current) return;
     setPicked(null);
     running.current = true;
     setBusy(true);
     setNote(null);
-    const said = await add(picked.id, picked.file, title);
+    const said = await add(picked.id, picked.file, title, ready);
     running.current = false;
     if (editor.isDestroyed) return;
     setBusy(false);
@@ -157,7 +160,7 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
         <input ref={picker} type="file" hidden tabIndex={-1} accept={ACCEPTED_TYPES.join(",")} aria-label={t.pickerLabel} data-paste-image-picker=""
           onChange={(e) => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; if (file) setPicked({ id: first.id, file, title: captionTitle(first.caption) }); }} />
       </div>
-      {picked ? <ImageDialog file={picked.file} initialTitle={picked.title} onClose={() => setPicked(null)} onInsert={(title) => void insertPicked(title)} /> : null}
+      {picked ? <ImageDialog file={picked.file} initialTitle={picked.title} onClose={() => setPicked(null)} space={space} onInsert={(title, ready) => void insertPicked(title, ready)} /> : null}
     </>
   );
 }
