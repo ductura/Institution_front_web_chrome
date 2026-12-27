@@ -4,11 +4,12 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { TABLE_COPIED_EVENT } from "../../../../../editor-core/src/editor/table-range";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { resized } from "./ColumnPreview";
 import { tableHr } from "./messages.hr";
@@ -199,6 +200,33 @@ describe("ColumnPreview", () => {
     drag("pointerup", 130);
     expect(slider.getAttribute("aria-valuenow")).toBe("100");
     await press(tableHr.previewClose);
+  });
+
+  // On a busy page an earlier drawing is committed, but its effects still wait when the command is pressed.
+  it("gives the focus back to the cell, and stays, when effects of an earlier drawing run after the command", async () => {
+    await render(4);
+    const cellAt = () => document.querySelector<HTMLElement>('[data-row="1"][data-col="1"]')!;
+    await act(async () => { cellAt().focus(); });
+    const old = cellAt(), item = (await barItem("Dodaj redak"))!;
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    // Every reading of the clock is 10 ms on, so React lets the page in between a drawing and its effects.
+    let time = performance.now();
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 10));
+    try {
+      const said = document.querySelector("[data-table-announce]")!;
+      await new Promise<void>((done) => {
+        // Runs right after the commit, before its passive effects.
+        const watch = new MutationObserver(() => { watch.disconnect(); item.click(); done(); });
+        watch.observe(said, { subtree: true, childList: true, characterData: true });
+        document.querySelector('[data-atom="table"]')!.dispatchEvent(new CustomEvent(TABLE_COPIED_EVENT, { bubbles: true, detail: false }));
+      });
+      await new Promise((done) => { setTimeout(done, 600); });
+    } finally { clock.mockRestore(); env.IS_REACT_ACT_ENVIRONMENT = true; }
+    expect(rowsNow()).toHaveLength(3);
+    expect(old.isConnected).toBe(false);
+    expect(document.activeElement).toBe(cellAt());
+    expect(document.querySelector("[data-table-bar]")!.getAttribute("data-shown")).toBe("true");
   });
 
   it("resizes by keyboard, resets and discards widths without a document transaction", async () => {

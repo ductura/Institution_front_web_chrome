@@ -147,13 +147,15 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   }, [start, at, grid, editor]);
   const [preview, setPreview] = useState<TableState | null>(null);
   // A command draws the table again and the cell that had the focus is gone: the same place takes it back.
-  const changed = useRef(false);
+  // It holds what the table was before the command: effects of an earlier drawing may still wait when a command runs,
+  // and they must leave this to the drawing that shows the new table.
+  const changed = useRef<Record<string, unknown> | null>(null);
   // A moved line takes the caret with it (ED-POB-87), also when the cell of its old place is still there.
   const moved = useRef<{ row: number; column: number } | null>(null);
   useEffect(() => {
-    if (!changed.current) return;
+    if (!changed.current || target?.attrs === changed.current) return;
     const goal = moved.current;
-    changed.current = false;
+    changed.current = null;
     moved.current = null;
     if (!table || !(grid instanceof HTMLElement) || (!goal && grid.ownerDocument.activeElement !== grid.ownerDocument.body)) return;
     const { row, column } = clampCell(table, goal ?? own);
@@ -180,7 +182,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   };
   const apply = (next: typeof table) => {
     const done = writeTable(editor, next, target);
-    changed.current = done;
+    changed.current = done ? target.attrs : null;
     setRefused(!done);
   };
   const act = (action: TableAction) => {
