@@ -338,40 +338,40 @@ html[data-theme="light"] {
   --edge: #ffffffad;
 }
 /* The default face of the light theme: headings in the interface face (tokens.css). A face the person picks wins. */
-html[data-theme="light"][data-face="Ductura"] {
+html[data-theme="light"][data-profile-face="Ductura"] {
   --appearance-head: var(--appearance-ui);
 }
-html[data-face="Newsreader"] {
+html[data-profile-face="Newsreader"] {
   --appearance-head: "Ductura Display", serif;
   --appearance-name: var(--appearance-head);
 }
-html[data-face="Instrument Sans"] {
+html[data-profile-face="Instrument Sans"] {
   --appearance-head: var(--appearance-ui);
 }
-html[data-face="Literata"] {
+html[data-profile-face="Literata"] {
   --appearance-ui: "Ductura Literata", Georgia, serif;
 }
-html[data-face="Sustav"] {
+html[data-profile-face="Sustav"] {
   --appearance-ui: system-ui, sans-serif;
   --appearance-head: var(--appearance-ui);
 }
-html[data-face="Geist"] {
+html[data-profile-face="Geist"] {
   --appearance-ui: "Geist", sans-serif;
   --appearance-head: var(--appearance-ui);
 }
-html[data-face="Manrope"] {
+html[data-profile-face="Manrope"] {
   --appearance-ui: "Manrope", sans-serif;
   --appearance-head: var(--appearance-ui);
 }
-html[data-face="IBM Plex Sans"] {
+html[data-profile-face="IBM Plex Sans"] {
   --appearance-ui: "IBM Plex Sans", sans-serif;
   --appearance-head: var(--appearance-ui);
 }
-html[data-face="Source Serif 4"] {
+html[data-profile-face="Source Serif 4"] {
   --appearance-ui: "Source Serif 4", serif;
   --appearance-head: var(--appearance-ui);
 }
-html[data-face="DM Sans"] {
+html[data-profile-face="DM Sans"] {
   --appearance-ui: "DM Sans", sans-serif;
   --appearance-head: var(--appearance-ui);
 }
@@ -690,9 +690,6 @@ html[data-display-contrast="more"] .studentBackground,
   .studentBackground { display: none; }
 }
 
-/* Keep the legacy controls for shells without page-level preferences. */
-.studentBackgroundSlot:not(:empty) + label,
-.studentBackgroundSlot:not(:empty) + label + .size { display: none; }
 html[data-page-appearance][data-page-size] [data-shell] > main[data-page] { --appearance-zoom: 1; }
 html[data-page-appearance] [data-shell] > main[data-page] {
   --ff-ui: var(--page-type-body, var(--appearance-ui));
@@ -818,7 +815,7 @@ html[data-page-appearance][data-page-face] main[data-page] :is(h1,h2,h3) { font-
 }
 
 @media (max-height: 580px) {
-  :is(.appearancePanel, .quickAppearance) .pageType .fontSamples { display:none; }
+  .quickAppearance .pageType .fontSamples { display:none; }
 }
 
 .quickAppearance button:is(.backTop,.lookToggle) {

@@ -11,6 +11,7 @@ type Props = {
 };
 
 export function SavedLooks({ names, active, choose, rename, copy, remove }: Props) {
+  const [shown, show] = useState(false);
   const [mode, set] = useState<"list" | "rename" | "copy" | "remove">("list");
   const [name, edit] = useState("");
   const id = useId();
@@ -21,13 +22,13 @@ export function SavedLooks({ names, active, choose, rename, copy, remove }: Prop
   const close = () => panel.current?.close();
   return <div className="savedLooks">
     <button className="lookName" type="button" aria-haspopup="dialog" aria-label={"Moji izgledi, aktivan " + title}
-      onClick={() => { set("list"); panel.current?.showModal(); }}>
+      onClick={() => { set("list"); show(true); panel.current?.showModal(); }}>
       <span>{title}</span>
       <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
-    <dialog ref={panel} aria-labelledby={id} onKeyDown={e => e.stopPropagation()}
+    <dialog onClose={() => show(false)} ref={panel} aria-labelledby={id} onKeyDown={e => e.stopPropagation()}
       onClick={e => { if (e.target === panel.current) close(); }}>
-      <div className="savedInner">
+      {shown && <div className="savedInner">
         <header><h3 id={id}>{mode === "list" ? "Moji izgledi" : mode === "rename" ? "Preimenuj izgled" :
           mode === "copy" ? "Novi izgled" : "Obrisati izgled?"}</h3>
           <button type="button" onClick={close} aria-label="Zatvori izglede">×</button></header>
@@ -64,7 +65,7 @@ export function SavedLooks({ names, active, choose, rename, copy, remove }: Prop
             }}>{mode === "remove" ? "Obriši izgled" : mode === "copy" ? "Stvori izgled" : "Spremi"}</button>
           <button type="button" onClick={() => set("list")}>Odustani</button>
         </>}
-      </div>
+      </div>}
     </dialog>
   </div>;
 }
