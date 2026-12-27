@@ -5,7 +5,7 @@
 .main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
 .aside { min-width: 0; }
 .lead { display: grid; gap: 10px; }
-.title { margin: 0; font: var(--fw-heading) calc(var(--fs-display-sm) * 1.33)/1.15 var(--ff-display); color: var(--ink); }
+.title { margin: 0; font: 500 var(--fs-page)/1.15 var(--ff-display); color: var(--ink); }
 .figures { border-block: 1px solid var(--rule-2); }
 .figures :global([data-work-digest]) { margin-inline: 0; }
 /* The figures in one open row, as large serif numbers: no lines between them. */
@@ -34,7 +34,7 @@
 .rule > i::after { content: ""; position: absolute; left: var(--y); top: -5px; width: 2px; height: 16px; background: var(--ink); }
 
 section.roomy { gap: 8px; padding-block: 16px 4px; }
-.main > section.roomy h2 { font: var(--fw-heading, 500) var(--fs-title-sm)/1.4 var(--ff-display); }
+.main > section.roomy h2 { font: 500 var(--fs-title-sm)/1.4 var(--ff-display); }
 .main > section.roomy h2 + * { border: 0; background: none; padding-inline: 0; }
 section.roomy:first-of-type { padding-block-start: 12px; }
 /* Daniel 24. 12.: everything else behind one line at the foot of the page: the summary, the map and the record's limits in two columns. */
