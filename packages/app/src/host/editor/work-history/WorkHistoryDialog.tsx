@@ -18,6 +18,7 @@ import type { PageFormat } from "@/components/editor/pages/page-format";
 import { savedWork, type WorkBlocks } from "../../shared/work-paper/saved-work";
 import { workHistoryHr as t } from "./messages.hr";
 import { versionChange, type VersionChange } from "./version-change";
+import { DeviceCopyRows, DeviceCopyView, type DeviceCopy } from "./DeviceCopies";
 import { ChangePaper, TextPaper } from "./VersionPaper";
 import { historyRows, refreshed, withOlder, type HistoryRow, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
@@ -49,6 +50,8 @@ export type WorkHistoryDialogProps = {
   readonly format?: PageFormat;
   /** Only while the work may be written: an opened earlier version can be restored. */
   readonly restore?: Restoring;
+  /** The texts of this device that the author replaced with the server's version. */
+  readonly deviceCopies?: readonly DeviceCopy[] | "failed";
   /** What else belongs to the work's history, under its lists (imports). */
   readonly children?: ReactNode;
 };
@@ -59,8 +62,9 @@ const again = (now: List, next: Exclude<List, null>): List =>
 
 type Compared = { readonly row: HistoryRow; readonly result: Unread | VersionChange };
 
-export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, children }: WorkHistoryDialogProps) {
+export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, deviceCopies = [], children }: WorkHistoryDialogProps) {
   const { region, date } = useRegion("hr");
+  const [device, setDevice] = useState<DeviceCopy | null>(null);
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
   const [older, setOlder] = useState<"idle" | "loading" | "failed" | "done">("idle");
@@ -93,6 +97,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     setList(null);
     setShown(null);
     setCompared(null);
+    setDevice(null);
     setNaming(null);
     setSaveNote(null);
     void readList().then((next) => { if (live) setList(next); });
@@ -239,8 +244,12 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
   const refused = restore?.refusal;
   const restored = restore === undefined ? null : <RestoredLabels restore={restore} />;
 
+  // Read from this device, so they stand here whatever the server answered about its versions.
+  const deviceRows = <DeviceCopyRows copies={deviceCopies} day={(at) => t.day(at, region)} onOpen={setDevice} />;
+
   return (
-    <Dialog open={open} sheet {...(viewed !== null ? { wide: "paper" as const } : {})} title={viewed !== null ? t.versionTitle(viewed.name, viewed.day) : t.title} onClose={onClose}
+    <Dialog open={open} sheet {...(viewed !== null || device !== null ? { wide: "paper" as const } : {})}
+      title={device !== null ? t.versionTitle(t.deviceRow, t.day(device.at, region)) : viewed !== null ? t.versionTitle(viewed.name, viewed.day) : t.title} onClose={onClose}
       actions={restorable && list !== null && typeof list !== "string" ? (
         <RestoreAnswers restore={restore} row={viewed} onLeave={leave} onRestore={() => {
           const { revision } = viewed;
@@ -256,7 +265,9 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
         {viewed === null ? restored : null}
         {viewed === null && refused != null
           ? <OglNote role={refused.kind === "unchanged" ? "status" : "alert"}>{restoreMessages.notRestored(rows.find((row) => row.revision === refused.from)?.name ?? t.checkpoint(refused.from), restoreMessages.refusal[refused.kind])}</OglNote> : null}
-        {list === null ? <p role="status" className={o.empty}>{t.loading}</p>
+        {viewed === null && device === null && (list === null || typeof list === "string") ? deviceRows : null}
+        {device !== null ? <DeviceCopyView key={device.id} copy={device} format={format} onBack={() => setDevice(null)} />
+          : list === null ? <p role="status" className={o.empty}>{t.loading}</p>
           : list === "failed" ? (
             <>
               <OglNote role="alert">{t.failed}</OglNote>
@@ -314,6 +325,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                     : <button type="button" className={o.soft} aria-disabled={older === "loading"} onClick={() => void loadOlder()}><OglIcon name="History" />{older === "loading" ? t.loading : t.loadOlder}</button>}
                 </div>
               ) : older === "done" ? <p ref={doneNote} tabIndex={-1} role="status" className={styles.saveNote}>{t.allLoaded}</p> : null}
+              {deviceRows}
               {/* The sample's `showVersionHistory`: the sent versions, then the copies: name, save, their list and one note. */}
               <section aria-labelledby="work-history-list">
                 <h3 id="work-history-list">{t.listTitle}</h3>
