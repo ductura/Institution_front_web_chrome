@@ -12,6 +12,8 @@ const include = ["src/**/*.test.{ts,tsx}", "test-fakes/**/*.test.ts", "e2e/refer
 // as before. Every file matches exactly one project.
 const forksOnly = [
   "src/host/editor/image/image-host.test.tsx",
+  // SL-1: the dialog hashes the picture with WebCrypto.
+  "src/host/editor/image/image-space.dom.test.ts",
   "src/host/addresses.test.ts",
   "src/host/institution/thesis-overview/thesis-overview.dom.test.ts",
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",

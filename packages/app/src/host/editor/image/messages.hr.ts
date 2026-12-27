@@ -37,4 +37,22 @@ export const imageHostHr = {
   cropApply: "Primijeni izrez",
   cropSliders: "Klizači",
   resizeHandle: "Povucite za promjenu veličine",
+  insertSmaller: "Umetni manju",
+  space: {
+    title: "Slike u radu",
+    used: (used: string, max: string) => `${used} od ${max} MB`,
+    count: (count: number, max: number) => `${count} od ${max} slika`,
+    adds: (size: string) => `Ova slika dodaje ${size} MB.`,
+    reducedPhoto: (size: string) => `Izvorna fotografija ima ${size} MB, pa smo je smanjili.`,
+    reducedImage: (size: string) => `Izvorna slika ima ${size} MB, pa smo je smanjili.`,
+    held: "Ova slika već je u radu i ne zauzima dodatni prostor.",
+    left: (n: number) => n === 0 ? "Nakon nje neće biti mjesta za još jednu ovakvu."
+      : `Ostaje mjesta za još otprilike ${n} ${n % 10 === 1 && n % 100 !== 11 ? "ovakvu sliku" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "ovakve slike" : "ovakvih slika"}.`,
+    short: (size: string) => `Za ovu sliku nedostaje ${size} MB.`,
+    smaller: (size: string) => `Može ući u manjoj veličini, ${size} MB, i na ispisu ostaje jasna.`,
+    smallerSoft: (size: string) => `Može ući u manjoj veličini, ${size} MB, ali na ispisu neće biti sasvim jasna.`,
+    noRoom: "Ne stane ni u manjoj veličini, pa je ne možete umetnuti.",
+    tooMany: (max: number) => `Rad već ima ${max} slika, koliko je najviše, pa ovu ne možete umetnuti.`,
+    deletedCount: "I izbrisane slike zauzimaju mjesto.",
+  },
 } as const;

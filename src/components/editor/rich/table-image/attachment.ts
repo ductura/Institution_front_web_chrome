@@ -50,7 +50,10 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 
 export type UploadResult = { ok: true; value: Uploaded } | { ok: false; reason: UploadFailure };
 
-export async function uploadImage(file: Blob, post: PostAttachment, io?: ImageIO): Promise<UploadResult> {
+/** The bytes of one picture as they will be sent, with the hash the server will compute for them. */
+export type Ready = { readonly bytes: Uint8Array; readonly type: string; readonly sha256: string };
+
+export async function prepareUpload(file: Blob, io?: ImageIO): Promise<{ ok: true; value: Ready } | { ok: false; reason: UploadFailure }> {
   const bad = checkFile(file);
   if (bad) return { ok: false, reason: bad };
   try {
@@ -67,7 +70,14 @@ export async function uploadImage(file: Blob, post: PostAttachment, io?: ImageIO
       // The server stores the image without Exif/GPS/text metadata (#692) and hashes those bytes; do the same first so the hashes agree.
       bytes = withoutMetadata(original, file.type) ?? original;
     }
-    const sha256 = await sha256Hex(bytes);
+    return { ok: true, value: { bytes, type, sha256: await sha256Hex(bytes) } };
+  } catch {
+    return { ok: false, reason: "send" };
+  }
+}
+
+export async function sendImage({ bytes, type, sha256 }: Ready, post: PostAttachment): Promise<UploadResult> {
+  try {
     const answer = await post({ bytes, type, sha256 });
     if (!isSourceId(answer.attachmentId) || (answer.attachmentSha256 !== undefined && answer.attachmentSha256 !== sha256)) return { ok: false, reason: "send" };
     return { ok: true, value: { attachmentId: answer.attachmentId, attachmentSha256: sha256 } };
@@ -75,4 +85,9 @@ export async function uploadImage(file: Blob, post: PostAttachment, io?: ImageIO
     if (error instanceof AttachmentRefused) return { ok: false, reason: error.reason };
     return { ok: false, reason: "send" };
   }
+}
+
+export async function uploadImage(file: Blob, post: PostAttachment, io?: ImageIO): Promise<UploadResult> {
+  const ready = await prepareUpload(file, io);
+  return ready.ok ? sendImage(ready.value, post) : ready;
 }

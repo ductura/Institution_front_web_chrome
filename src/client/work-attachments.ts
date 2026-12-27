@@ -3,7 +3,7 @@
  * `work.attachments.get`, both through `createApi`. The bytes travel as base64 in the body; the server
  * answers with the id and the sha256 of what it stored. Nothing here writes to a table: only the route.
  */
-import type { createApi } from "./api";
+import type { ApiOperationId, createApi } from "./api";
 import { AttachmentRefused } from "../components/editor/rich/table-image/attachment";
 
 type Call = ReturnType<typeof createApi>;
@@ -51,5 +51,26 @@ export async function readAttachment(call: Call, attachmentId: string): Promise<
     return { kind: "ready", bytes: fromBase64(b.imageBase64), mediaType: b.mediaType, sha256: b.attachmentSha256, pixelWidth: b.pixelWidth, pixelHeight: b.pixelHeight };
   } catch {
     return { kind: "unavailable" };
+  }
+}
+
+/** SL-1: how much of the work's room for pictures is taken; deleted pictures count too, so only the server knows. */
+export type AttachmentUsage = { readonly usedBytes: number; readonly count: number; readonly maxBytes: number; readonly maxCount: number };
+
+// GET …/attachments/usage (contract 1.499.0). Until the web's contract has the route, `createApi` refuses the call
+// without sending it, and the counter stays hidden.
+const USAGE_ROUTE = "work.attachments-usage.get" as ApiOperationId;
+
+/** Null whenever the numbers are not certain: no route, no answer, or an answer of another shape. Never an estimate. */
+export async function readAttachmentUsage(call: Call, assignmentId: string): Promise<AttachmentUsage | null> {
+  try {
+    const read = await call(USAGE_ROUTE, { params: { assignmentId }, query: undefined, body: undefined } as never);
+    if (!read.ok) return null;
+    const { usedBytes, count, maxBytes, maxCount } = (read as unknown as { body: Record<string, unknown> }).body;
+    const whole = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+    return whole(usedBytes) && whole(count) && whole(maxBytes) && whole(maxCount) && maxBytes > 0 && maxCount > 0
+      ? { usedBytes, count, maxBytes, maxCount } : null;
+  } catch {
+    return null;
   }
 }

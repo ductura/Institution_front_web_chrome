@@ -6,6 +6,8 @@
 import { useState, type ReactNode } from "react";
 
 import { useAssignmentNotice } from "../../../../packages/app/src/host/editor/assistant-rules/assistant-rules";
+import { ImagesRow } from "../../../../packages/app/src/host/editor/image/ImagesRow";
+import { imageHostHr } from "../../../../packages/app/src/host/editor/image/messages.hr";
 import { useOnline } from "../../../client/online-status.ts";
 import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { dialogOffered, requestDialog } from "../commands/dialog-request";
@@ -22,7 +24,7 @@ import { workHeadHr as t } from "./work-head.messages.hr";
 import styles from "./WorkHead.module.css";
 import { WorkWindows, type WorkWindow } from "./WorkWindows";
 
-type Own = "Folders" | "GraduationCap" | "Target" | "NotebookPen" | "BookCopy" | "ListTree";
+type Own = "Folders" | "GraduationCap" | "Target" | "NotebookPen" | "BookCopy" | "ListTree" | "Image";
 
 // Lucide (ISC), the ones the shared glyph sets do not hold yet; the same 24 px grid as the sample's `svg()`.
 const own: Record<Own, ReactNode> = {
@@ -31,6 +33,7 @@ const own: Record<Own, ReactNode> = {
   Target: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>,
   NotebookPen: <><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /><path d="M2 6h4" /><path d="M2 10h4" /><path d="M2 14h4" /><path d="M2 18h4" /><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /></>,
   BookCopy: <><path d="M2 16V4a2 2 0 0 1 2-2h11" /><path d="M22 18H11a2 2 0 1 0 0 4h10.5a.5.5 0 0 0 .5-.5v-15a.5.5 0 0 0-.5-.5H11a2 2 0 0 0-2 2v12" /><path d="M5 14H4a2 2 0 1 0 0 4h1" /></>,
+  Image: <><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></>,
   ListTree: <><path d="M21 12h-8" /><path d="M21 6H8" /><path d="M21 18h-8" /><path d="M3 6v4c0 1.1.9 2 2 2h3" /><path d="M3 10v6c0 1.1.9 2 2 2h3" /></>,
 };
 type Glyph = Own | OglGlyph;
@@ -44,12 +47,12 @@ function Glyph({ name, size = 18 }: { name: Glyph; size?: number }) {
 }
 
 /** `entry(...)`: the glyph, `span > b + small`, then the ChevronRight; dimmed and not a door when `onClick` is missing. */
-function CommandRow({ id, icon, title, hint, onClick }: { id: string; icon: Glyph; title: string; hint?: string; onClick?: () => void }) {
+function CommandRow({ id, icon, title, hint, meta, onClick }: { id: string; icon: Glyph; title: string; hint?: string; meta?: string; onClick?: () => void }) {
   return (
     <button type="button" className={onClick ? panel.entry : `${panel.entry} ${styles.off}`} data-command={id}
       aria-disabled={onClick ? undefined : true} onClick={onClick}>
       <Glyph name={icon} />
-      <span><b>{title}</b>{!onClick && hint ? <small>{hint}</small> : null}</span>
+      <span><b>{title}</b>{meta ? <small>{meta}</small> : !onClick && hint ? <small>{hint}</small> : null}</span>
       <Glyph name="ChevronRight" size={15} />
     </button>
   );
@@ -101,6 +104,7 @@ export function WorkHead({ assignmentId, title, readOnly = false }: WorkHeadProp
       <InnerTitle>{title || t.untitled}</InnerTitle>
       {([["work", work], ["past", past], ["handIn", handIn]] as const).map(([id, rows]) => <Group key={id} title={t.groups[id]}>
         {rows.map((r) => <CommandRow key={r.id} id={r.id} icon={r.icon} title={t.commands[r.id]} hint={r.hint} onClick={r.run} />)}
+        {id === "work" && <ImagesRow assignmentId={assignmentId} row={(meta, onClick) => <CommandRow id="images" icon="Image" title={imageHostHr.space.title} meta={meta} onClick={onClick} />} />}
       </Group>)}
       <WorkWindows assignmentId={assignmentId} open={open} onClose={() => { setOpen(null); }} />
     </div>
