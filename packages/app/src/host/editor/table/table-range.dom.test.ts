@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // ED-POB-85: several cells chosen together, then one action for all of them. Invented cells.
 import { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -215,6 +216,24 @@ describe("several cells of a table (ED-POB-85)", () => {
       rows: [["A", "", ""], ["B", "1", "2"], ["", "3", "4"]], merges, cellFills,
       columnWidths: [80, 120, 100], rowHeights: [0, 18, 0], columnAligns: ["right", "left", "left"], widthPercent: 80,
     });
+  });
+
+  it("keeps the active range and announces a paste rejected by a transaction filter", async () => {
+    await render();
+    await focus(1, 1);
+    await key("ArrowRight", { shiftKey: true });
+    const selection = chosen();
+    expect(selection).toEqual(["1,1", "1,2"]);
+    const refused = vi.fn();
+    editor!.view.dom.addEventListener("ductura-table-refused", refused);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    editor!.registerPlugin(new Plugin({ filterTransaction: (tr) => !tr.docChanged }));
+    const before = editor!.state.doc;
+    await pasteCells("X\tY");
+    expect(refused).toHaveBeenCalledOnce();
+    expect(editor!.state.doc).toBe(before);
+    expect(chosen()).toEqual(selection);
+    expect(document.activeElement).toBe(cellAt(1, 1));
   });
 
   it("refuses a range whose clipboard changed during confirmation", async () => {

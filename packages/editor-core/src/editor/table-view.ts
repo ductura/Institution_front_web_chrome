@@ -444,6 +444,8 @@ export function createTableView(deps: TableViewDeps) {
       const tr = closeHistory(view.state.tr.setNodeMarkup(pos, undefined, attrs));
       view.dispatch(asCellPaste(tr, data));
       if (view.isDestroyed) return;
+      // A filter can refuse the paste without throwing. Preserve the active range for a retry.
+      if (view.state.doc === tr.before) return refuse();
       view.dispatch(closeHistory(view.state.tr));
       range.clear();
       if (editable() && node.eq(next)) focusCell(cellAt(at.row, at.column));
