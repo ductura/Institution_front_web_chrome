@@ -18,16 +18,16 @@ it("fits the real highlights and mandatory pauses into a dense selection at norm
   expect(frames.map(f => f.index)).toEqual(expect.arrayContaining([1, 71, 121, 152, 202, 298, 306, 500, 805, 1000]));
   expect(frames.find(f => f.index === 152)).toMatchObject({ pause: true });
   const title = (n: number) => captionOf(review, changes[n - 1]!, "type", 2, false);
-  expect(title(121)).toBe("Sesija 2 – Promjena broja navoda u dijelu rada");
+  expect(title(121)).toBe("Sesija 2. Promjena broja navoda u dijelu rada.");
   expect(title(71)).toContain("Promjena popisa izvora");
   expect(title(202)).toContain("Vraćena verzija 1 kao verzija 3");
   expect(title(298)).toContain("Prihvaćen prijedlog nastavnika");
-  expect(title(805)).toContain("Predaja rada");
-  expect(title(806)).not.toContain("Predaja");
+  expect(title(805)).toContain("Ova je verzija rada predana.");
+  expect(title(806)).not.toContain("predana");
 });
 
 it("never guesses a submission at a broken end or a session without a span", () => {
   const review = captionReview([step(1)], [], new Map([[1, 3]]), [], true);
-  expect(captionOf(review, step(1), "type", undefined, true)).toBe("praznina u zapisu – Upisano u Ducturi");
+  expect(captionOf(review, step(1), "type", undefined, true)).toBe("Praznina u zapisu. Upisano u Ducturi.");
   expect(schedule(1, review, [], [], new Set())).toMatchObject([{ index: 1, ms: 4000 }]);
 });

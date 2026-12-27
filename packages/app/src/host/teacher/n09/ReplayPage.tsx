@@ -65,7 +65,8 @@ import { rowEvidence } from "./made/session-panel";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
-import { CAPTION_SECONDS, captionOf, captionReview } from "./captioned";
+import { CAPTION_SECONDS, captionOf, captionReview, sentences } from "./captioned";
+import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
 import { useQuickClock } from "./quick-clock";
@@ -297,9 +298,10 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
-  const quick = useMemo(() => preview === "captions"
-    ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped") : preview,
-  [preview, allChanges, sourceLog, sent, gaps, player.end]);
+  const placed = useReviewEvents(preview !== 0, currentWork, record, submitted, shownOf);
+  const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
+    [preview, allChanges, sourceLog, sent, gaps, player.end, placed]);
+  const quick = preview === "captions" ? titled ?? 0 : preview;
   const sourceCounts = useMemo(() => sessionSources(sourceLog, spans), [sourceLog, spans]);
   const blocksBefore = useCallback((index: number) => replayBlocks(player.documentBefore(index)), [player]);
   const blocksAt = useCallback((index: number) => replayBlocks(player.documentAt(index)), [player]);
@@ -525,8 +527,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     if (!quick) return null;
     const required = new Set(playbackStops);
     if (pauseAtMarks) markAt.forEach(index => required.add(index));
-    return schedule(player.total, quick, quickEvents(allChanges, histories), spans.map(s => s.last), required);
-  }, [quick, playbackStops, pauseAtMarks, markAt, player.total, allChanges, histories, spans]);
+    return schedule(player.total, quick, quickEvents(allChanges, histories), spans.map(s => s.last), required, titled);
+  }, [quick, titled, playbackStops, pauseAtMarks, markAt, player.total, allChanges, histories, spans]);
   const clock = useQuickClock(review, n, quickSpeed, playing, pauseAtMarks ? markAt : null, playbackStops,
     setN, setPlaying, setStoppedAt);
   useEffect(() => {
@@ -984,7 +986,9 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     else if (act === "first") seek(steps[0] ?? null);
     else seek(steps[steps.length - 1] ?? null);
   };
-  const caption = typeof quick === "number" || !change ? undefined : peeking ? compareMessages.before(n)
+  // With a length chosen only a key moment has a title; the captioned review titles every change.
+  const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
+    : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
     : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
   const spoken = change === null ? t.startLive : held ? "" : describeChange(n, change.kind, parts, change);
 
