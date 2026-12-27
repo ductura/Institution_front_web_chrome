@@ -20,12 +20,13 @@ import { tableHr } from "../table/messages.hr";
 import { convertHr } from "../convert/messages.hr";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { captionEntry, cellAtMenu, cellEntries, objectEntries, runBlockAction, type MenuCell } from "./block-menu";
 import { placeAboveDock } from "./menu-above-dock";
 import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./object-at-menu";
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 
-type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null };
+type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null; readonly cell: MenuCell | null };
 type Props = { editor: Editor; workId: string; version: number | undefined };
 
 /** The place of the table the menu was opened on; null when it is gone. */
@@ -66,8 +67,11 @@ export function TextMenu({ editor, workId, version }: Props) {
       // ED-CIJELI: Shift+F10 reports the shift key too, but it is the menu from the keyboard (no coordinates);
       // Shift + right click has coordinates and keeps the browser's own menu.
       if ((event.shiftKey && !keyboard) || editor.isDestroyed || !editor.isEditable) return;
-      const tableId = chartsAvailable ? tableAtMenu(editor, event.target, keyboard) : null;
-      const object = tableId ? null : objectAtMenu(editor, event.target, keyboard);
+      // NAR-5: in a cell the menu is the table's, from the pointer and from the keyboard alike.
+      const cell = cellAtMenu(editor, event.target);
+      const tableId = tableAtMenu(editor, event.target, keyboard && !cell);
+      // Without charts (no work yet) a table can still be taken out from here, as before.
+      const object = tableId && chartsAvailable ? null : objectAtMenu(editor, event.target, keyboard);
       if (object) editor.commands.setNodeSelection(object.pos);
       else if (!keyboard && !tableId) {
         const hit = editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY }); // ["top"]: see the API scanner
@@ -76,13 +80,15 @@ export function TextMenu({ editor, workId, version }: Props) {
       }
       const entries: readonly MenuEntry[] | null = tableId
         ? [{ kind: "heading", label: tableHr.dialogTitle },
-          { kind: "item", id: "chartBar", label: tableHr.chartBar },
-          { kind: "item", id: "chartLine", label: tableHr.chartLine },
-          { kind: "item", id: "tableToText", label: convertHr.tableToText }]
+          ...cellEntries(editor, cell), captionEntry,
+          ...(chartsAvailable ? [{ kind: "item", id: "chartBar", label: tableHr.chartBar },
+            { kind: "item", id: "chartLine", label: tableHr.chartLine }] as const : []),
+          { kind: "item", id: "tableToText", label: convertHr.tableToText },
+          ...(object ? [{ kind: "item", id: "removeObject", label: t.object.remove } as const] : [])]
         : object
         ? [{ kind: "heading", label: t.object.names[object.node.type.name] ?? t.object.other },
           ...(opensObject(editor, object) ? [{ kind: "item", id: "openObject", label: t.object.open } as const] : []),
-          ...(object.node.type.name === "table" ? [{ kind: "item", id: "tableToText", label: convertHr.tableToText } as const] : []),
+          ...objectEntries(object),
           { kind: "item", id: "removeObject", label: t.object.remove }]
         : withPlace(editor, textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
@@ -91,7 +97,10 @@ export function TextMenu({ editor, workId, version }: Props) {
       if (entries === null) return;
       event.preventDefault();
       let at = { x: event.clientX, y: event.clientY };
-      if (keyboard) {
+      if (keyboard && cell && event.target instanceof Element) {
+        const r = event.target.getBoundingClientRect();
+        at = { x: r.left, y: r.bottom };
+      } else if (keyboard) {
         try {
           const c = editor.view.coordsAtPos(editor.state.selection.from);
           at = { x: c.left, y: c.bottom };
@@ -100,7 +109,7 @@ export function TextMenu({ editor, workId, version }: Props) {
           at = { x: r.left, y: r.top };
         }
       }
-      setOpen({ at, entries, tableId, object });
+      setOpen({ at, entries, tableId, object, cell });
     };
     dom.addEventListener("contextmenu", onMenu);
     return () => dom.removeEventListener("contextmenu", onMenu);
@@ -128,6 +137,8 @@ export function TextMenu({ editor, workId, version }: Props) {
         } else if (id === "tableToText") {
           const pos = open?.object?.pos ?? tablePos(editor, open?.tableId);
           if (pos !== null && editor.commands.setNodeSelection(pos)) run(id);
+        } else if (runBlockAction(editor, id, open?.object?.pos ?? tablePos(editor, open?.tableId), open?.cell ?? null)) {
+          return;
         } else if (open?.object) {
           if (id === "openObject") opensObject(editor, open.object)?.();
           else removeObject(editor, open.object);
