@@ -81,3 +81,20 @@ describe("a paste of aligned paragraphs into v5", () => {
     });
   }
 });
+
+describe("a word copied from an aligned paragraph of the app itself", () => {
+  it.each([
+    ["from the app", '<p data-pm-slice="1 1 []" data-align="center">Rijec</p>', id(1)],
+    ["from a Google document", google(p("Rijec", "center")), null],
+  ])("into an empty paragraph, %s", (_, html, kept) => {
+    editor = new Editor({
+      element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV5(),
+      content: canonicalToTiptapV5({ ...revisionZeroDocumentV5(), nodes: [{ type: "paragraph", id: id(1), children: [] }] } as never) as JSONContent,
+    });
+    editor.view.pasteHTML(html, { type: "paste", isTrusted: true, clipboardData: { getData: () => html } } as unknown as ClipboardEvent);
+    const first = editor.state.doc.firstChild!;
+    expect(first.textContent).toBe("Rijec");
+    // The app's own copy goes into the paragraph that was there; a Google one takes its place, aligned.
+    expect([first.attrs.nodeId === id(1), first.attrs.align]).toEqual(kept ? [true, null] : [false, "center"]);
+  });
+});

@@ -32,6 +32,13 @@ export function pastedLook(html: string): string {
   const page = new DOMParser().parseFromString(html, "text/html");
   // A span of the live document that is never put into it: the one of the parsed page reads nothing.
   const probe = document.createElement("span").style;
+  // A document repeats a few styles thousands of times over: each is read once.
+  const styles = new Map<string, ReturnType<typeof said>>();
+  const said = (style: string) => {
+    probe.cssText = style;
+    const { fontWeight, fontStyle, textDecoration, textDecorationLine, verticalAlign, whiteSpace, textAlign } = probe;
+    return { fontWeight, fontStyle, textDecoration, textDecorationLine, verticalAlign, whiteSpace, textAlign };
+  };
   const texts: [Text, Look][] = [];
   let changed = false;
   const walk = (within: Element, around: Look) => {
@@ -50,26 +57,27 @@ export function pastedLook(html: string): string {
       if (tag === "I" || tag === "EM") italic = true;
       const style = el.getAttribute("style");
       if (style) {
-        probe.cssText = style;
+        let read = styles.get(style);
+        if (!read) styles.set(style, (read = said(style)));
         const before = [bold, italic];
-        if (probe.fontWeight) {
-          const says = /^(?:bold|bolder|[5-9]\d\d)$/u.test(probe.fontWeight);
+        if (read.fontWeight) {
+          const says = /^(?:bold|bolder|[5-9]\d\d)$/u.test(read.fontWeight);
           styled = says && (styled || !before[0]);
           bold = says;
         }
-        if (probe.fontStyle) italic = /^(?:italic|oblique)/u.test(probe.fontStyle);
-        const decoration = `${probe.textDecoration} ${probe.textDecorationLine}`;
+        if (read.fontStyle) italic = /^(?:italic|oblique)/u.test(read.fontStyle);
+        const decoration = `${read.textDecoration} ${read.textDecorationLine}`;
         if (decoration.includes("line-through")) strike = changed = true;
         if (google) {
           if (decoration.includes("underline")) underline = true;
-          if (probe.whiteSpace) spaces = /^(?:pre|pre-wrap|break-spaces)$/u.test(probe.whiteSpace);
-          if (tag === "P" && ALIGNED.test(probe.textAlign)) {
-            el.setAttribute("data-align", probe.textAlign);
+          if (read.whiteSpace) spaces = /^(?:pre|pre-wrap|break-spaces)$/u.test(read.whiteSpace);
+          if (tag === "P" && ALIGNED.test(read.textAlign)) {
+            el.setAttribute("data-align", read.textAlign);
             changed = true;
           }
         }
-        if (probe.verticalAlign === "super" || probe.verticalAlign === "sub") {
-          raised = probe.verticalAlign === "super" ? "sup" : "sub";
+        if (read.verticalAlign === "super" || read.verticalAlign === "sub") {
+          raised = read.verticalAlign === "super" ? "sup" : "sub";
           changed = true;
         }
         if (bold !== before[0] || italic !== before[1]) changed = true;
