@@ -55,6 +55,9 @@ export function selectionInUse(editor: Editor): boolean {
   return place === undefined || place === "text" || (!place.field && picked(editor, place));
 }
 
+/** An insertion would write over text marked elsewhere. With nothing marked it only adds, so it needs no cursor in the text. */
+export const writesOverHidden = (editor: Editor): boolean => !editor.state.selection.empty && !selectionInUse(editor);
+
 /** The same for a command on whole blocks, which from a cell or a title of the picked block acts on that block. */
 export function blockInUse(editor: Editor): boolean {
   if (selectionInUse(editor) || tableInUse(editor) !== null) return true;

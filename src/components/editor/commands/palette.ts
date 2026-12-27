@@ -124,7 +124,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
     // ED-KRUG-01: the mouse's way to the cut of Ctrl+X.
-    action("cut", text.cut, later(edit(() => { requestSelectionAction("cut"); })), onMac() ? "Cmd+X" : "Ctrl+X", !state.editable || !selected),
+    action("cut", text.cut, later(edit(() => { requestSelectionAction("cut"); })), selected ? (onMac() ? "Cmd+X" : "Ctrl+X") : text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
     // ED-POB-99: the whole paragraph or paragraphs as a heading, a list, a quote, a box or a table.
     action("convert", text.convert, later(edit(() => { requestSelectionAction("convert"); })), text.blockHint, !state.editable),

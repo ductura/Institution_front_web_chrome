@@ -350,6 +350,7 @@ test.describe("on a computer", () => {
             const { list, dialog } = allTools(page);
             const option = list.getByRole("option", { name: new RegExp(`^${command}`, "u") }).first();
             await expect(option, `${command} ${way} ${marks}`).toHaveAttribute("aria-disabled", "true");
+            if (way === "row") await expect(option).toContainText(/Prvo (?:kliknite u tekst rada|označite tekst)\./u);
             await option.click({ force: true });
             await page.keyboard.press("Enter");
             await page.keyboard.press("Escape");
@@ -384,6 +385,88 @@ test.describe("on a computer", () => {
       expect(await editor.locator(":scope > *").allInnerTexts(), item.source).toEqual(before);
     }
   });
+
+  // A variant, its other version and a quote, each in one paragraph; then the cursor goes to a field with a cursor of its own.
+  const CHOICES = [
+    { type: "paragraph", id: id(45), variantGroup: id(49), children: [plain("Prva inačica o suši.")] },
+    { type: "paragraph", id: id(46), variantGroup: id(49), children: [plain("Druga inačica o kiši.")] },
+    { type: "quote", id: id(47), children: [plain("Voda pamti put.")] },
+  ];
+  const ELSEWHERE = [["the title of a block of code", (page: Page) => page.locator(".ProseMirror").getByText("Ispis 1. Zbroj").first()], ["a cell", (page: Page) => page.getByRole("gridcell", { name: "Uz potok" })]] as const;
+  /** The editor has read the click: its selection is `text`, empty for a cursor in a paragraph with `inside`. */
+  const chosen = (page: Page, text: string, inside: string) => expect.poll(() => page.locator('.ProseMirror[contenteditable="true"]').first().evaluate((el) => {
+    const { state } = (el as unknown as { editor: { state: { doc: { textBetween(from: number, to: number): string }; selection: { from: number; to: number; $from: { parent: { textContent: string } } } } } }).editor;
+    return [state.doc.textBetween(state.selection.from, state.selection.to), state.selection.$from.parent.textContent];
+  })).toEqual([text, expect.stringContaining(inside)]);
+
+  for (const [name, field] of ELSEWHERE) {
+    test(`from ${name} Uredi keeps the other version and the quote`, async ({ page }) => {
+      test.slow();
+      const editor = await openWork(page, ...CHOICES, ...FIELDS);
+      const before = await editor.locator(":scope > *").allInnerTexts();
+      for (const [text, item] of [["Prva inačica", /^Zadrži samo ovu inačicu/u], ["Voda pamti", /^Blok-citat u odlomak/u]] as const) {
+        const choose = async () => {
+          await clickBarTool(page, "convert", /^Uredi/u);
+          await page.getByRole("menuitem", { name: item }).click();
+        };
+        await editor.getByText(text).click();
+        await chosen(page, "", text);
+        await field(page).click();
+        await choose();
+        await expect(page.getByText("Prvo kliknite u tekst rada.").first()).toBeVisible();
+        expect(await editor.locator(":scope > *").allInnerTexts(), text).toEqual(before);
+        // From the text the same item works.
+        await editor.getByText(text).click();
+        await chosen(page, "", text);
+        await choose();
+        await expect.poll(() => editor.locator(":scope > *").allInnerTexts(), { message: text }).not.toEqual(before);
+        await editor.press("Control+z");
+        await expect.poll(() => editor.locator(":scope > *").allInnerTexts(), { message: text }).toEqual(before);
+      }
+    });
+
+    test(`from ${name} the row and Umetni write over no word marked in the text`, async ({ page }) => {
+      test.slow();
+      const editor = await openWork(page, ...FIELDS);
+      const before = await editor.locator(":scope > *").allInnerTexts();
+      const row = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
+      const leave = async () => {
+        const at = await spot(page, "travnja");
+        // Two double clicks closer than half a second would mark the paragraph.
+        await page.waitForTimeout(600);
+        await page.mouse.dblclick(at.x, at.y);
+        await chosen(page, "travnja", "Mjerenja");
+        await field(page).click();
+      };
+      const untouched = async (what: string) => {
+        await expect(page.getByText("Prvo kliknite u tekst rada.").first(), what).toBeVisible();
+        await expect(page.getByRole("dialog"), what).toHaveCount(0);
+        expect(await editor.locator(":scope > *").allInnerTexts(), what).toEqual(before);
+      };
+      for (const tool of ["footnote", "table", "char", "hole"]) {
+        const button = row.locator(`button[data-tool="${tool}"]`).first();
+        // On a narrower row the tool is in "Svi alati", where it is grey (the tests above).
+        if (!await button.isVisible()) continue;
+        await leave();
+        await button.click();
+        await untouched(tool);
+      }
+      for (const label of [/^Za provjeru/u, /^Znakovi/u, /^Fusnota/u, /^Tablica/u, /^Formula$/u, /^Vlastite fraze/u]) {
+        await leave();
+        await clickBarTool(page, "insert", /^Umetni/u);
+        await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: label }).click();
+        await untouched(label.source);
+      }
+      // With nothing marked an insertion only adds, so it still opens.
+      const at = await spot(page, "rujna");
+      await page.mouse.click(at.x, at.y);
+      await chosen(page, "", "Mjerenja");
+      await field(page).click();
+      await clickBarTool(page, "insert", /^Umetni/u);
+      await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Znakovi/u }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    });
+  }
 
   test("beside the drawn dot a click goes to the text", async ({ page }) => {
     await openWork(page);

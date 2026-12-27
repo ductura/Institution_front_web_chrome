@@ -166,6 +166,7 @@ import { ExportTocDialog } from "../toc/ExportTocDialog";
 import { requestTocExport } from "../toc/toc-export-request";
 import { requestPregledView } from "../right/pregled-view";
 import { useSelectionActions } from "../selection-bubble/selection-actions";
+import { selectionInUse, writesOverHidden } from "../text-focus";
 import { requestSelfNote } from "../status/SelfNoteStatus";
 import { statusHostHr } from "../status/messages.hr";
 import { countTextWords } from "@/lib/i18n/length-line";
@@ -288,6 +289,9 @@ export function cursorPlaceOf(s: EditorState): CursorPlace {
 export function hiddenContextActions(canCrossReference: boolean): ContextAction[] {
   return canCrossReference ? [] : ["heading.xref"];
 }
+
+/** The entries of Umetni that put something in place of the marked text (palette-hidden.ts has the same for "Svi alati"). */
+const WRITES_OVER: ReadonlySet<string> = new Set(["footnote", "xref", "table", "image", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "characters"]);
 
 /** Runs a context action over the editor; the cross-reference dialog comes from the shell. */
 export function runContextAction(editor: Editor | null, id: ContextAction, openCrossReference?: () => void): void {
@@ -561,9 +565,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     requestPanel("comments");
     askComment("");
   };
+  // ED-KRUG-01: an insertion waits for a cursor in the text while something is marked there (text-focus.ts).
+  const overHidden = () => {
+    if (!live(editor) || !writesOverHidden(editor)) return false;
+    toast(editorCommandsHr.allTools.caret, "error");
+    return true;
+  };
   const editVariant = (keep: boolean) => {
     if (!live(editor)) return;
     if (keep) {
+      if (!selectionInUse(editor)) { toast(editorCommandsHr.allTools.caret, "error"); return; }
       if (keepParagraphVariant(editor)) toast("Zadržana je prikazana inačica. Ostale su obrisane.");
       return;
     }
@@ -855,15 +866,15 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <Button tone="quiet" data-tool="cite" title={needsAssignment ?? toolbarBehaviourHr.barCiteTip} disabled={!writeOk || personal}
         onClick={() => { if (writeOk) insertSourceAction(editor, "cite"); }}>{toolbarBehaviourHr.barCite}</Button>
       <Button tone="quiet" data-tool="footnote" title={t.toolbar.insertItems.footnote} disabled={!writeOk || !v3.openInsert}
-        onClick={() => v3.openInsert?.("footnote")}>{t.toolbar.insertItems.footnote}</Button>
+        onClick={() => { if (!overHidden()) v3.openInsert?.("footnote"); }}>{t.toolbar.insertItems.footnote}</Button>
       <Button tone="quiet" data-tool="table" title={table.availability.enabled ? t.toolbar.insertItems.table : table.availability.reason} disabled={!writeOk || !table.availability.enabled}
-        onClick={() => table.open()}>{t.toolbar.insertItems.table}</Button>
+        onClick={() => { if (!overHidden()) table.open(); }}>{t.toolbar.insertItems.table}</Button>
       {!personal && <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
         onClick={startComment}>{toolbarBehaviourHr.barComment}</Button>}
       <Button tone="quiet" data-tool="char" title={t.toolbar.specialChar} disabled={!writeOk}
-        onClick={() => setDialog("characters")}>{t.toolbar.specialChar}</Button>
+        onClick={() => { if (!overHidden()) setDialog("characters"); }}>{t.toolbar.specialChar}</Button>
       <Button tone="quiet" data-tool="hole" title={toolbarBehaviourHr.barHoleTip} disabled={!writeOk}
-        onClick={() => { if (writeOk) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
+        onClick={() => { if (writeOk && !overHidden()) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       {!inBar && <span data-tool-sep="" aria-hidden="true" />}
@@ -871,6 +882,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         items={[]} onSelect={() => {}} />
       <InsertPalette open={insertOpen} title={t.toolbar.insert} onClose={() => setInsertOpen(false)}
         entries={insert.filter((r): r is Item => !("kind" in r))} onPick={(id) => {
+        if (WRITES_OVER.has(id) && overHidden()) return;
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "chapter" && writeOk) requestDialog("chapter");
         else if (id === "footnote") v3.openInsert?.("footnote");
@@ -935,7 +947,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "next-change") stepChange(1);
         else if (id === "prev-change") stepChange(-1);
         else if (id === "keep-variant" || id === "ask-variant") editVariant(id === "keep-variant");
-        else if (id === "fromQuote" && live(editor) && !quoteToParagraph(editor)) toast("Postavite kursor u blok-citat.");
+        else if (id === "fromQuote" && live(editor)) {
+          if (!selectionInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
+          else if (!quoteToParagraph(editor)) toast("Postavite kursor u blok-citat.");
+        }
         // ED-POB-76: the same action as the right click and the palette, once the menu has given the focus back.
         else if ((id === "toQuote" || id === "toFootnote") && writeOk) setTimeout(() => runSelectionAction(id), 0);
         else if (isBlockAction(id) && writeOk) setTimeout(() => { requestSelectionAction(id); }, 0);
@@ -1032,6 +1047,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
+            else if (id === "quote.back" && live(editor) && !selectionInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
             else if (id === "citation.open") requestDialog("cite");
             else if (id === "citation.remove") {
               if (live(editor)) removeCitationAtCursor(editor);

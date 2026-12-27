@@ -8,10 +8,12 @@ import { createEditorExtensionsV2 } from "@/editor";
 
 import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
 import { blockInUse, selectionInUse, trackTextFocus } from "../../../../packages/app/src/host/editor/text-focus";
+import { DEFAULT_SHORTCUT_SETTINGS } from "../../../../packages/app/src/host/shell/shortcuts/shell-shortcuts";
 import { EDIT_ACTIONS } from "./edit-actions";
 import { paletteActions } from "./palette";
 import { ON_BLOCK, ON_SELECTION, OVER_SELECTION, withoutHidden } from "./palette-hidden";
 import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
+import { toolLine } from "./tool-line";
 
 let editor: Editor;
 let stop: () => void;
@@ -58,6 +60,20 @@ describe("the selection a command may change (ED-KRUG-01)", () => {
     mark(3, 3);
     expect(listed().get("hole")).toBe(false);
     expect(listed().get("removeBlock")).toBe(true);
+  });
+
+  it("says why a tool is grey, and never that the work is only for reading", () => {
+    const line = (id: string) => toolLine(withoutHidden(editor as never, paletteActions(editor as never, () => {})).find((a) => a.id === id)!, DEFAULT_SHORTCUT_SETTINGS, false).line;
+    mark(3, 3);
+    editor.view.dom.focus();
+    expect(line("cut")).toBe("Prvo označite tekst.");
+    mark(1, 7);
+    for (const id of ["cut", "stash", "removeBlock", "hole"]) {
+      editor.view.dom.focus();
+      expect(line(id), id).not.toBe("Prvo kliknite u tekst rada.");
+      focus("#note");
+      expect(line(id), id).toBe("Prvo kliknite u tekst rada.");
+    }
   });
 
   it("moves no sentence from a field", () => {
