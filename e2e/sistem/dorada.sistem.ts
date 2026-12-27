@@ -386,9 +386,9 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
         const changeNumber = (await choice.textContent())?.match(/^Promjena (\d+):/)?.[1];
         expect(changeNumber).toBeDefined();
         await choice.press('Enter');
-        const imagined = page.getByRole('dialog', { name: 'Rad bez umetka iz promjene ' + changeNumber, exact: true });
-        await expect(imagined.getByText(/^Zamišljeni prikaz\./)).toBeVisible();
-        await expect(imagined.getByRole('document').locator('[data-node-id]')).toHaveText([opening + addition]);
+        const imagined = player.locator('[data-imagined]');
+        await expect(imagined).toContainText('Zamišljeni prikaz bez umetka iz promjene ' + changeNumber + '.');
+        await expect(acceptedText).toHaveText([opening + addition]);
         await page.keyboard.press('Escape');
         await expect(player.locator('dialog')).toHaveCount(0);
         await expect(acceptedText).toHaveText([original + addition]);

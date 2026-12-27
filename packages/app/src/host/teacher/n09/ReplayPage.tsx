@@ -79,7 +79,10 @@ import { SelectionReplay } from "./SelectionReplay";
 import { Made } from "./made/Made";
 import { fateScopes } from "./fates";
 import { lineageOf } from "./text-lineage";
-import { WithoutChoice, WithoutDialog } from "./WithoutInsert";
+import { placesOf, withoutChange } from "./without";
+import { withoutMessages } from "./without.messages.hr";
+import { WithoutBar, WithoutChoice } from "./WithoutInsert";
+import { Hunt } from "./Hunt";
 import { chaptersOf, type Portion } from "./portions";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
@@ -617,7 +620,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   // frame follows the app's own theme.
   const { tint, setTint, zoom, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [paragraphId, setParagraphId] = useState<string | null>(null);
-  const [without, setWithout] = useState<{ change: number; paragraph: string } | null>(null);
+  const [hunt, setHunt] = useState<string | null>(null);
+  const [without, setWithout] = useState<{ change: number; at: number } | null>(null);
   const lineage = useMemo(() => (paragraphId !== null || without !== null ? lineageOf(histories, n) : null), [paragraphId, without, histories, n]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerButton = useRef<HTMLButtonElement>(null);
@@ -1020,6 +1024,11 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
+  // R-43: the sheet without one insertion. Any move in the record turns it off.
+  const left = useMemo(() => (without !== null && lineage !== null && nodes !== null ? withoutChange(nodes, lineage, without.change) : null), [without, lineage, nodes]);
+  const places = useMemo(() => (left !== null && lineage !== null && without !== null && nodes !== null ? placesOf(left, lineage, without.change, nodes) : null), [left, lineage, without, nodes]);
+  if (hunt !== null && (scoped !== hunt || compare || !popOpen)) setHunt(null);
+  if (without !== null && (without.at !== n || playing || compare || peekAt !== null || !popOpen || left === null)) setWithout(null);
   const closeDialog = useCallback(() => { setDialog(null); setLinkHref(null); setParagraphId(null); setWithout(null); }, []);
   const openDialog = (which: NonNullable<typeof dialog>) => { setPlaying(false); setDialog(which); };
   const repeatPart = (part: Loop | null) => {
@@ -1081,7 +1090,13 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     toDifference.current = false;
     placeBefore.current = null;
   };
+  const exitAnalysis = () => {
+    if (hunt !== null) { setHunt(null); choose(null); }
+    setWithout(null);
+    playRef.current?.focus({ preventScroll: true });
+  };
   const closePop = () => {
+    if (hunt !== null) { setHunt(null); choose(null); }
     const place = placeBefore.current;
     setQuick(0);
     setLoop(null);
@@ -1369,13 +1384,11 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
         <ParagraphDialog key={paragraphId} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
           links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph }}
           trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "", levelOf }}
-          without={lineage !== null && !peeking && <WithoutChoice lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setWithout({ change: index, paragraph: paragraphId }); }} />}
+          without={lineage !== null && nodes !== null && !compare && !peeking && !gaps.length && player.end === "complete" && <WithoutChoice nodes={nodes} lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setHunt(null); setPlaying(false); setWithout({ change: index, at: n }); }} />}
+          huntTotal={player.total} onHunt={() => { setPlaying(false); setCompare(false); setHunt(paragraphId); choose(paragraphId); closeDialog(); }}
           isScoped={scoped === paragraphId} narrowed={scoped !== null}
           onOnly={() => { choose(paragraphId); closeDialog(); }} onWhole={() => { choose(null); closeDialog(); }}
           onJump={(index) => { setPeekAt(null); setScoped(paragraphId); setExpanded(true); seek(index); closeDialog(); }} onClose={closeDialog} />
-      )}
-      {without !== null && lineage !== null && nodes !== null && (
-        <WithoutDialog {...without} {...pageFormat} lineage={lineage} nodes={nodes} sources={replaySources(currentDocument)} omitted={omitted} zoom={zoom} onClose={closeDialog} />
       )}
     </>
   );
@@ -1477,6 +1490,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           if (e.key !== "Escape") return;
           // Escape closes a dialog first (its own key, ReplayDialog), then the drawer, then "Samo tekst", and only then the window.
           if (drawerOpen) closeDrawer();
+          else if (without !== null || hunt !== null) { e.preventDefault(); e.stopPropagation(); exitAnalysis(); }
           else if (textOnly) setTextOnly(false);
           else closePop();
         }}>
@@ -1524,14 +1538,15 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
         </Stage>
       </section>}
       <div className={compare ? display.version : display.single}>
-      <Stage stageRef={stageRef} style={sheetStyle}>
+      <Stage stageRef={stageRef} style={sheetStyle} {...(left && without ? { previewLabel: withoutMessages.imagined(without.change) } : {})}>
           <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: peeking ? compareMessages.before(n) : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
-            edits={sheetEdits()} />
+            edits={sheetEdits()}
+            {...(left !== null && places !== null ? { nodes: left, highlights: places, touched: new Set<string>(), origins: new Map<string, never>(), edits: new Map<string, never>(), pasteNow: false, onChange: undefined, onOpenParagraph: undefined, onPaged: undefined } : {})} />
       </Stage>
-      {popOpen && !peek && <SelectionReplay key={n} stage={stageRef} nodes={nodes} histories={histories} at={n} pause={setPlaying}
+      {popOpen && without === null && !peek && <SelectionReplay key={n} stage={stageRef} nodes={nodes} histories={histories} at={n} pause={setPlaying}
         play={(indices, partial) => beginPortion("selection", partial ? "Odabir (djelomično)" : "Označeni tekst", indices)} />}
       {popOpen && playing && !follow && (
         <button type="button" className={display.follow} onClick={() => setFollow(true)}>
@@ -1560,6 +1575,16 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       </div>
       {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
       </div>
+      {hunt !== null && popOpen && (
+        <Hunt key={hunt} history={histories.get(hunt) ?? []} ordinal={ordinal(hunt)} at={n} total={player.total}
+          timeOf={(index) => {
+            const span = spans.find((s) => index >= s.first && index <= s.last);
+            const at = sessions.find((s) => s.number === span?.number);
+            return at ? `${formatDateTimeHr(at.startedAt)}` : null;
+          }}
+          onShow={seek} onClose={exitAnalysis} />
+      )}
+      {left !== null && without !== null && popOpen && <WithoutBar key={without.change} hasText={left.some(node => nodeText(node).trim().length > 0)} change={without.change} onBack={exitAnalysis} />}
       <Deck row={(
           <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
             chapter={shownId === null ? null : chapterOf?.(shownId) ?? null} open={drawerOpen} onOpen={() => setDrawerOpen(true)} />

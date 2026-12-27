@@ -21,6 +21,7 @@ import { apartPieces, blockPieces, WORD, type Origin, type SheetPiece } from "./
 /** The classes of what only the replay draws on the sheet, from its own stylesheet, and the words of its numbers. */
 export type SheetLook = Partial<Record<"caption" | "typed" | "replaced" | "pasted" | "gone" | "caret" | "changeNo", string>> & {
   readonly jumpToChange?: (change: number) => string;
+  readonly omissionLabel?: string;
 };
 const NO_LOOK: SheetLook = {};
 
@@ -86,10 +87,19 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
     let start = 0;
     while (cursor < highlights.length) {
       const range = highlights[cursor]!;
-      if (range.from >= offset) break;
+      // An empty range marks a place, also the one right after the last character.
+      const omitted = look.omissionLabel !== undefined && range.kind === "removed" && range.from === range.to;
+      if (range.from >= offset && !(omitted && range.from === offset)) break;
       const a = Math.max(0, range.from - from);
       const b = Math.min(text.length, range.to - from);
       if (a > start) parts.push(text.slice(start, a));
+      if (omitted) {
+        // Give the marker a name without adding a text node to pagination or selection offsets.
+        parts.push(<span key={cursor} data-omission="" role="img" aria-label={look.omissionLabel} />);
+        start = a;
+        cursor++;
+        continue;
+      }
       // The number stands once, after the last piece of its change; it is drawn by the stylesheet and is no text of the work.
       const no = range.to <= offset && range.change !== undefined && highlights[cursor + 1]?.change !== range.change ? range.change : undefined;
       // Inside the shown change the piece itself is already the inserted text.

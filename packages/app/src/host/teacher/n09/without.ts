@@ -1,49 +1,101 @@
-// The work as it would read without the text of one change (R-43). It makes a picture for the reader and nothing else: the
-// record and the documents it was read from are never written to.
-import type { DocumentNodeV3 } from "@/domain/document";
+// R-43. The sheet is a projection. Never modify the verified nodes or the recorded origins.
+import { nodeText, replayBlockWith, replayListWith, replayRichBlock } from "@/components/replay/replay-view";
+import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
 import type { TextLineage } from "./text-lineage";
 
-type Json = null | string | number | boolean | Json[] | { [key: string]: Json };
-
-/** The text pieces of a block, in the order its text is read in. */
-function textsIn(value: Json): string {
-  if (Array.isArray(value)) return value.map(textsIn).join("");
-  if (value === null || typeof value !== "object") return "";
-  return value.type === "text" && typeof value.text === "string" ? value.text : Object.values(value).map(textsIn).join("");
-}
-
-/** A copy without the units `gone` says; a piece left with no text goes with it. */
-function strip(value: Json, gone: (unit: number) => boolean, place: { at: number }): Json | undefined {
-  if (Array.isArray(value)) return value.flatMap((item) => { const left = strip(item, gone, place); return left === undefined ? [] : [left]; });
-  if (value === null || typeof value !== "object") return value;
-  if (value.type === "text" && typeof value.text === "string") {
-    let text = "";
-    for (const unit of value.text.split("")) if (!gone(place.at++)) text += unit;
-    return text === "" ? undefined : { ...value, text };
+/** A change may span several blocks. Never present a partial removal as the whole change. */
+function uncertain(nodes: readonly DocumentNodeV3[], lineage: TextLineage) {
+  const byId = new Map<string, DocumentNodeV3 | null>();
+  for (const node of nodes) byId.set(node.id, byId.has(node.id) ? null : node);
+  const blocked = new Set<number>();
+  for (const [id, writers] of lineage.writers) {
+    const node = byId.get(id);
+    const text = lineage.texts.get(id);
+    if (!node || text?.length !== writers.length || nodeText(node) !== text) {
+      for (const writer of writers) blocked.add(writer);
+    }
   }
-  return Object.fromEntries(Object.entries(value).flatMap(([key, own]) => { const left = strip(own, gone, place); return left === undefined ? [] : [[key, left]]; }));
+  return blocked;
 }
 
-/** Null when the work holds no text of that change. A paragraph all of whose text it brought is left out whole. */
-export function withoutChange(nodes: readonly DocumentNodeV3[], lineage: TextLineage, change: number): DocumentNodeV3[] | null {
+// Only the paragraph's own text contributes offsets. A citation in a formatted
+// footnote, for example, has no position in this paragraph's text lineage.
+function filterRuns(writers: readonly number[], change: number) {
+  let offset = 0;
+  return function keep<T extends { type: string; text?: string }>(runs: readonly T[]): T[] {
+    const kept: T[] = [];
+    for (const run of runs) {
+      if (run.type !== "text" || !run.text) { kept.push(run); continue; }
+      let text = "";
+      for (let i = 0; i < run.text.length; i++) if (writers[offset++] !== change) text += run.text[i]!;
+      if (text) kept.push({ ...run, text });
+    }
+    return kept;
+  };
+}
+
+function copyRich(block: DocumentNodeV4, writers: readonly number[], change: number): DocumentNodeV4 {
+  const keep = filterRuns(writers, change);
+  if (block.type === "box") return { ...block, children: block.children.map(p => ({ ...p, children: keep(p.children) })) };
+  if (block.type === "heading" || block.type === "codeBlock") return { ...block, children: keep(block.children) };
+  return "children" in block ? { ...block, children: keep(block.children) } : block;
+}
+
+export function withoutChange(nodes: readonly DocumentNodeV3[], lineage: TextLineage, change: number) {
+  if (change <= 0 || lineage.missing === null || uncertain(nodes, lineage).has(change)) return null;
   let found = false;
-  const left = nodes.flatMap((node) => {
+  const left: DocumentNodeV3[] = [];
+  for (const node of nodes) {
     const writers = lineage.writers.get(node.id);
-    if (writers === undefined || !writers.includes(change) || textsIn(node as unknown as Json) !== lineage.texts.get(node.id)) return [node];
+    if (!writers?.includes(change)) { left.push(node); continue; }
     found = true;
-    if (writers.every((writer) => writer === change)) return [];
-    return [strip(node as unknown as Json, (unit) => writers[unit] === change, { at: 0 }) as unknown as DocumentNodeV3];
-  });
-  return found ? left : null;
+    const children = filterRuns(writers, change)(node.children);
+    if (!children.length) continue;
+    const rich = replayRichBlock(node);
+    left.push(replayBlockWith(node, children, rich && copyRich(rich, writers, change)));
+  }
+  return found ? replayListWith(nodes, left) : null;
 }
 
-/** An insertion of at least this many characters is offered to be left out; a letter or a word is no "insert". */
 export const LEAST_INSERT = 20;
 
-/** The changes that stand in this paragraph with enough text to be left out, each with the start of its text here. */
-export function insertsIn(lineage: TextLineage, id: string): readonly { change: number; text: string }[] {
+export function insertsIn(lineage: TextLineage, id: string, nodes?: readonly DocumentNodeV3[]) {
+  if (lineage.missing === null) return [];
   const writers = lineage.writers.get(id) ?? [], text = lineage.texts.get(id) ?? "";
+  if (text.length !== writers.length) return [];
   const own = new Map<number, string>();
   writers.forEach((change, unit) => { if (change !== 0) own.set(change, (own.get(change) ?? "") + text[unit]!); });
-  return [...own].filter(([, words]) => words.trim().length >= LEAST_INSERT).map(([change, words]) => ({ change, text: words })).sort((a, b) => a.change - b.change);
+  const blocked = nodes && uncertain(nodes, lineage);
+  return [...own].filter(([change, words]) => !blocked?.has(change) && [...words.trim()].length >= LEAST_INSERT)
+    .map(([change, words]) => ({ change, text: words })).sort((a, b) => a.change - b.change);
+}
+
+/** Zero-width marks, in sheet order (history order can differ after a move).
+ * A whole missing paragraph is marked at the nearest preceding text boundary. */
+export function placesOf(left: readonly DocumentNodeV3[], lineage: TextLineage, change: number, nodes: readonly DocumentNodeV3[]) {
+  const places = new Map<string, { from: number; to: number; kind: "removed" }[]>();
+  const put = (id: string, at: number) => {
+    let own = places.get(id);
+    if (!own) places.set(id, own = []);
+    if (own.at(-1)?.from !== at) own.push({ from: at, to: at, kind: "removed" });
+  };
+  const kept = new Map<string, DocumentNodeV3>(left.map(node => [node.id, node]));
+  let before: DocumentNodeV3 | undefined;
+  let leading = false;
+  for (const { id } of nodes) {
+    const node = kept.get(id);
+    if (!node) {
+      if (before) put(before.id, nodeText(before).length);
+      else leading = true;
+      continue;
+    }
+    const writers = lineage.writers.get(id);
+    if (leading && nodeText(node)) { put(id, 0); leading = false; }
+    let at = 0;
+    for (const writer of writers ?? []) {
+      if (writer === change) put(id, at); else at++;
+    }
+    if (at || (!writers && nodeText(node))) before = node;
+  }
+  return places;
 }

@@ -51,14 +51,35 @@ for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) {
     dialog = await openParagraph();
     await dialog.getByRole("button", { name: "Rad bez jednog umetka" }).press("Enter");
     await dialog.getByRole("button", { name: /^Promjena 4: / }).press("Enter");
-    const imagined = pop.getByRole("dialog", { name: "Rad bez umetka iz promjene 4" });
-    await expect(imagined).toContainText("Zamišljeni prikaz.");
-    await expect(imagined.getByRole("document")).toContainText("Mediji oblikuju javnu raspravu.");
-    await expect(imagined.getByRole("document")).not.toContainText("anketi");
+    const imagined = pop.locator("[data-imagined]");
+    await expect(imagined).toContainText("Zamišljeni prikaz bez umetka iz promjene 4.");
+    await expect(pop.getByRole("document")).toContainText("Mediji oblikuju javnu raspravu.");
+    await expect(pop.getByRole("document")).not.toContainText("anketi");
+    await expect(imagined.getByRole("button")).toBeFocused();
     await check("r43-bez-umetka");
     await page.keyboard.press("Escape");
     await expect(pop.locator("dialog")).toHaveCount(0);
     await expect(pop.getByRole("document")).toContainText("anketi");
+
+    await expect(imagined).toHaveCount(0);
+    dialog = await openParagraph();
+    await dialog.getByRole("button", { name: "Označi dva mjesta na traci" }).press("Enter");
+    const hunt = pop.locator("[data-hunt]");
+    await hunt.getByRole("button", { name: "Ovdje je već drukčiji" }).press("Enter");
+    const track = pop.getByLabel("Položaj u zapisu");
+    await track.press("Home");
+    await hunt.getByRole("button", { name: "Ovdje je još takav" }).press("Enter");
+    await check("r42-traka");
+    for (let step = 0; step < 3 && await hunt.getByRole("button", { name: "Ovdje je još takav" }).count(); step++) {
+      const now = await pop.getByRole("document").innerText();
+      await hunt.getByRole("button", { name: now.includes("anketi") ? "Ovdje je već drukčiji" : "Ovdje je još takav" }).press("Enter");
+    }
+    await expect(hunt.getByRole("status")).toContainText("tražena je promjena 4");
+    await expect(hunt.getByRole("status")).toContainText("anketi");
+    await check("r42-usporedba");
+    await page.keyboard.press("Escape");
+    await expect(hunt).toHaveCount(0);
+    await expect(pop).toBeVisible();
 
     const scope = pop.locator("[data-rp-scope]");
     await scope.press("Enter");

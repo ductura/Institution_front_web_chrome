@@ -1152,3 +1152,9 @@ div.caps :is(a, button):hover { color: var(--ink); }
 .emptyChart p { margin: 0; max-width: 46ch; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
 
 
+
+/* With history, the extra back control needs the mark's space on small phones. */
+@media (max-width: 380px) {
+  .pop :global(.top):has(nav > :nth-child(6)) :global(.brand) { display: none; }
+}
+.pop :global(.naslov) h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

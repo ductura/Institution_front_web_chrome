@@ -117,3 +117,21 @@ describe("the blocks the pages are cut between", () => {
     expect(q.textContent).toBe("Okupljaju susjedestanovnike brzo.");
   });
 });
+
+it.each([0, 2, 4])("names the omitted place at offset %i without adding text to the work", at => {
+  const omissionLabel = "Ovdje je izostavljen tekst.";
+  const block = mount({ node: paragraph("Uvod"), look: { omissionLabel }, highlights: [{ from: at, to: at, kind: "removed" }] });
+  expect(block.textContent).toBe("Uvod");
+  expect(drawnText(block).text).toBe("Uvod");
+  const marker = block.querySelector('[data-omission][role="img"]')!;
+  expect(marker.getAttribute("aria-label")).toBe(omissionLabel);
+  expect(marker.hasAttribute("aria-hidden")).toBe(false);
+  expect(marker.previousSibling?.textContent ?? "").toBe("Uvod".slice(0, at));
+  expect(marker.nextSibling?.textContent ?? "").toBe("Uvod".slice(at));
+});
+
+it("keeps an actual removal in a comparison readable as deleted text", () => {
+  const block = mount({ node: paragraph("Uvod"), look: { omissionLabel: "Izostavljeno" }, highlights: [{ from: 0, to: 4, kind: "removed" }] });
+  expect(block.querySelector("del")?.textContent).toBe("Uvod");
+  expect(block.querySelector("[data-omission]")).toBeNull();
+});

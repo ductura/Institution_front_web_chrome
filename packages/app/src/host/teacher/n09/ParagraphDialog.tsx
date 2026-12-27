@@ -6,7 +6,10 @@
 import { nodeText } from "@/components/replay/replay-view";
 import type { ComponentProps, ReactNode } from "react";
 
+import { canHunt } from "./narrowing";
 import { FindMoment } from "./FindMoment";
+import { huntMessages } from "./hunt.messages.hr";
+import trailStyles from "./SentenceTrail.module.css";
 import { SentenceTrail } from "./SentenceTrail";
 import { displayMessages as d } from "./display.messages.hr";
 import { kindClass, kindTitle, type LookKind } from "./kinds";
@@ -47,7 +50,9 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
   </>;
 }
 
-export function ParagraphDialog({ ordinal, links, trail, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose }: {
+export function ParagraphDialog({ ordinal, links, trail, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
+  huntTotal?: number;
+  onHunt?: () => void;
   links?: Links;
   /** The insertions that can be left out of the picture of the work (R-43). */
   without?: ReactNode;
@@ -75,6 +80,9 @@ export function ParagraphDialog({ ordinal, links, trail, without, changes, isSco
       </ul>
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
       {trail && <FindMoment history={trail.history} at={trail.at} onJump={onJump} />}
+      {trail && onHunt && canHunt(trail.history, huntTotal ?? changes.at(-1)?.index ?? trail.at) && (
+        <div className={trailStyles.trail} data-hunt-open=""><button type="button" onClick={onHunt}>{huntMessages.open}</button></div>
+      )}
       {without}
       {links && <ParagraphLinks snapshot={links} />}
       <h3 className="pod">{d.paragraphChanges}</h3>
