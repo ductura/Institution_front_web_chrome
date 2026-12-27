@@ -18,21 +18,30 @@ const PLAIN = { "text/plain": "x" };
 const word = { source: "paste", paste: { kind: "external", external: "word" } };
 const other = { source: "paste", paste: { kind: "external", external: "other" } };
 
-/** A field as the browser drives it: the text changes first and `input` says how. */
+/**
+ * A field as the browser drives it: `beforeinput` with what is selected, the text changes, and `input` says how. An
+ * input given as a text alone (`input`) comes without the selection.
+ */
 function open(initial = "") {
   const field = new FieldText(initial);
   let text = initial;
   const input = (now: string, inputType: string, isTrusted = true) => { text = now; field.input(now, { inputType, isTrusted }); };
-  const over = (value: string, start: number, end: number) => text.slice(0, start) + value + text.slice(end);
+  const change = (inputType: string, value: string, start: number, end: number, selected = [start, end] as const, trusted = true) => {
+    field.before({ inputType, isTrusted: trusted }, ...selected);
+    input(text.slice(0, start) + value + text.slice(end), inputType, trusted);
+  };
   return {
-    type: (value: string, start = text.length, end = start) => input(over(value, start, end), "insertText"),
-    remove: (start: number, end: number) => input(over("", start, end), "deleteContentBackward"),
+    type: (value: string, start = text.length, end = start) => change("insertText", value, start, end),
+    remove: (start: number, end: number) => change("deleteContentBackward", "", start, end),
+    backspace: (at: number, count = 1) => change(count === 1 ? "deleteContentBackward" : "deleteWordBackward", "", at - count, at, [at, at]),
+    del: (at: number) => change("deleteContentForward", "", at, at + 1, [at, at]),
+    cut: (start: number, end: number) => change("deleteByCut", "", start, end),
     paste: (value: string, { start = text.length, end = start, from = PLAIN, trusted = true }: { start?: number; end?: number; from?: Record<string, string>; trusted?: boolean } = {}) => {
-      field.paste({ clipboardData: { getData: (type: string) => from[type] ?? "" } as DataTransfer, isTrusted: trusted }, start, end);
-      input(over(value, start, end), "insertFromPaste", trusted);
+      field.paste({ clipboardData: { getData: (type: string) => from[type] ?? "" } as DataTransfer, isTrusted: trusted });
+      change("insertFromPaste", value, start, end, [start, end], trusted);
     },
-    drop: (value: string, at = text.length) => input(over(value, at, at), "insertFromDrop"),
-    dragOut: (start: number, end: number) => input(over("", start, end), "deleteByDrag"),
+    drop: (value: string, at = text.length) => change("insertFromDrop", value, at, at, [0, 0]),
+    dragOut: (start: number, end: number) => change("deleteByDrag", "", start, end),
     undo: (to: string) => input(to, "historyUndo"),
     redo: (to: string) => input(to, "historyRedo"),
     input,
@@ -94,7 +103,7 @@ describe("where the whole text of a field came from", () => {
 
   it("follows Undo and Redo of the field", () => {
     const field = open();
-    field.type("Isto");
+    field.type("Prvo");
     field.remove(0, 4);
     field.paste("Isto");
     field.undo("");
@@ -104,6 +113,62 @@ describe("where the whole text of a field came from", () => {
     field.type("!");
     field.undo("Isto");
     expect(field.whole()).toEqual(other);
+    field.undo("Nikad viđeno");
+    expect(field.whole()).toBeNull();
+  });
+
+  it("says nothing of a text that Undo brings back when it was once typed and once pasted", () => {
+    const over = open();
+    over.type("Isto");
+    over.paste("Isto", { start: 0, end: 4 });
+    over.undo("Isto");
+    expect(over.whole()).toBeNull();
+    const cut = open();
+    cut.type("Isto");
+    cut.cut(0, 4);
+    cut.paste("Isto");
+    cut.undo("");
+    cut.undo("Isto");
+    expect(cut.whole()).toBeNull();
+    cut.type("!");
+    cut.remove(4, 5);
+    expect(cut.whole()).toBeNull();
+    // Pasted both times, from two places: pasted, and no place is named.
+    const twice = open();
+    twice.paste("Isto", { from: WORD });
+    twice.paste("Isto", { start: 0, end: 4 });
+    twice.undo("Isto");
+    expect(twice.whole()).toEqual({ source: "paste" });
+  });
+
+  it("takes out the letters that were selected and not their like beside them", () => {
+    const both = () => { const field = open(); field.paste("Isto"); field.type("Isto"); return field; };
+    const first = both();
+    first.remove(0, 4);
+    expect(first.whole()).toBeNull();
+    const second = both();
+    second.remove(4, 8);
+    expect(second.whole()).toEqual(other);
+    const word = both();
+    word.backspace(4, 4);
+    expect(word.whole()).toBeNull();
+    const letters = open();
+    letters.paste("aa");
+    letters.type("a");
+    letters.del(0);
+    letters.backspace(1);
+    expect(letters.whole()).toBeNull();
+    // Without the selection the two cannot be told apart.
+    const unseen = both();
+    unseen.input("Isto", "deleteContentBackward");
+    expect(unseen.whole()).toBeNull();
+  });
+
+  it("counts a letter typed over the same pasted one as typed", () => {
+    const field = open();
+    field.paste("Isto");
+    field.type("s", 1, 2);
+    expect(field.whole()).toBeNull();
   });
 
   it("keeps the old words of an edited note as they were", () => {
@@ -133,8 +198,13 @@ describe("where the whole text of a field came from", () => {
     pasted.paste("Prva druga", { from: WORD });
     pasted.dragOut(0, 5);
     pasted.drop(" Prva", 5);
-    // Not the letters that were dragged out, so a drop: two sources, and nothing is said.
+    // The browser moved the space too, so the letters cannot be told.
     expect(pasted.whole()).toBeNull();
+    const all = open();
+    all.type(" Prva druga ");
+    all.dragOut(0, 12);
+    all.drop("Prva druga");
+    expect(all.whole()).toBeNull();
   });
 
   it("names no place for a text pasted from two, and does for two pastes from one", () => {

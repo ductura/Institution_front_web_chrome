@@ -55,7 +55,6 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const [editing, setEditing] = useState(props.mode === "insert" || props.preview?.edit === true);
   const [text, setText] = useState(note?.text ?? "");
   const [error, setError] = useState<string>();
-  const field = useRef<HTMLTextAreaElement>(null);
   const written = useNoteField(text);
   const locked = note?.words !== undefined;
   const showField = props.mode !== "read" && editing && !locked;
@@ -64,7 +63,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const title = note ? `${t.title} ${note.number}` : t.title;
   const edit = () => { setText(note?.text ?? ""); written.restart(note?.text ?? ""); setError(undefined); setEditing(true); };
   const textarea = <label className={ogl.field}><span>{t.text}</span>
-    <textarea ref={field} data-work-text="" rows={4} value={text} aria-invalid={prepared === null || undefined} {...written.events}
+    <textarea data-work-text="" rows={4} value={text} aria-invalid={prepared === null || undefined} {...written.events}
       onChange={(event) => { setText(event.target.value); setError(undefined); }} />
     {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>;
 
@@ -89,7 +88,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
       if (prepared === "" || prepared === note?.text || onSave(prepared, written.whole())) preview.onDismiss();
       else setError(t.unavailable);
     };
-    return <FootnotePreview key="edit" target={preview} title={title} focus={field} onLeave={leave}>
+    return <FootnotePreview key="edit" target={preview} title={title} focus={written.element} onLeave={leave}>
       {textarea}
       <div className={styles.actions}>
         <Button size="small" disabled={prepared === null}
@@ -103,7 +102,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   }
 
   return (
-    <Dialog open sheet initialFocus={field} title={showField ? t.title : title} error={error} onClose={props.onClose}
+    <Dialog open sheet initialFocus={written.element} title={showField ? t.title : title} error={error} onClose={props.onClose}
       actions={<>
         {showField && <Button tone="quiet" onClick={props.onClose}>{t.cancel}</Button>}
         {showField &&

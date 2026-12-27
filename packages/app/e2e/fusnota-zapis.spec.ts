@@ -59,6 +59,42 @@ test("in the dialog: a typed note with a pasted link is not called pasted", asyn
   expect((await recorded(work, "Vidi https://primjer.invalid/mlin")).map(([source, external]) => [source, external])).toEqual([["unattributed", undefined]]);
 });
 
+const TYPED = "Mlin je sagradio Ogledni.";
+for (const [name, keys] of [
+  ["typed, copied, pasted over itself and undone", ["A", "C", "V", "Z"]],
+  ["typed, cut, pasted back and undone twice", ["A", "X", "V", "Z", "Z"]],
+] as const) {
+  test(`in the dialog: a note ${name} is not called pasted`, async ({ page, context }) => {
+    const work = await openClipboardWork(page, context);
+    await work.toEnd();
+    const { field, save } = await openField(page);
+    await field.click();
+    await page.keyboard.type(TYPED);
+    for (const key of keys) await field.press(`ControlOrMeta+${key}`);
+    await expect(field).toHaveValue(TYPED);
+    await save();
+    expect((await recorded(work, TYPED)).map(([source, external]) => [source, external])).toEqual([["unattributed", undefined]]);
+  });
+}
+
+test("in the dialog: of two same texts, one pasted and one typed, the one that stays says where it came from", async ({ page, context }) => {
+  const work = await openClipboardWork(page, context);
+  for (const [text, leave, expected] of [["Mlin na rijeci.", "typed", ["unattributed", undefined]], ["Vodenica na potoku.", "pasted", ["paste", "other"]]] as const) {
+    await work.toEnd();
+    const { field, save } = await openField(page);
+    await field.click();
+    await putOnClipboard(page, text);
+    await field.press(PASTE);
+    await page.keyboard.type(text);
+    await field.press(leave === "typed" ? "Home" : "End");
+    for (let left = text.length; left > 0; left -= 1) await field.press(leave === "typed" ? "Shift+ArrowRight" : "Shift+ArrowLeft");
+    await field.press("Delete");
+    await expect(field).toHaveValue(text);
+    await save();
+    expect((await recorded(work, text)).map(([source, external]) => [source, external])).toEqual([expected]);
+  }
+});
+
 test("in the small window beside the mark: an addition stays not observed, a whole new text is a paste", async ({ page, context }) => {
   const work = await openClipboardWork(page, context);
   await work.toEnd();
