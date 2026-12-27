@@ -8,7 +8,7 @@
 // unreadable kind, a missing sign-in and a sticky state each have their own card;
 // none of them is shown as "no data". F4-V13-R03: under the editor, "Preuzmi .pptx" and "Preuzmi PDF" (the
 // WEB-V13-IZVOZ buttons), on only while the session holds a verified receipt for the state shown.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { SavedVersions } from "../../shared/revision-playback/SavedVersions";
 import { Button, Card, Dialog, DiffView } from "@ductura/ui";
 import { createPortal } from "react-dom";
@@ -25,7 +25,7 @@ import { useHost } from "../../context";
 import { LoadAlert } from "../../states/States";
 import EditorPage from "../../../../../../src/components/editor/EditorPage.tsx";
 import StatusBar, { type StatusSave } from "../../../../../../src/components/editor/StatusBar.tsx";
-import { SlideEditor, type SlideEditorSource } from "./SlideEditor.tsx";
+import { SlideEditor, type EditorLock, type SlideEditorSource } from "./SlideEditor.tsx";
 import { useSlidesSession, type SlidesSession } from "../sync/use-slides-session.ts";
 import SlidesExport from "../export/SlidesExport.tsx";
 import { slidesSyncText as sync } from "../sync/messages.hr.ts";
@@ -82,6 +82,7 @@ function SignedOut({ assignmentId }: { assignmentId: string }) {
 }
 
 function Body({ session, retry, title, here, assignmentId }: { session: SlidesSession; retry: () => void; title: string | null; here: string; assignmentId: string }) {
+  const editor = useRef<EditorLock | null>(null);
   switch (session.phase) {
     case "loading": return <SlideEditor source={{ kind: "loading" }} />;
     case "blocked": return <Card title={sync.blockedTitle}><p role="status">{sync.blockedBody}</p></Card>;
@@ -98,10 +99,10 @@ function Body({ session, retry, title, here, assignmentId }: { session: SlidesSe
       return (
         <>
           {session.snapshot.undelivered
-            ? <Undelivered session={session} retry={retry} />
+            ? <Undelivered editor={editor} session={session} retry={retry} />
             : session.snapshot.stopped ? <LoadAlert body={sync.stoppedNote} />
             : session.snapshot.refused ? <LoadAlert body={sync.refusedNote} /> : null}
-          <SlideEditor source={source} onSteps={session.onSteps} unsavedNote={false} />
+          <SlideEditor editorLock={editor} source={source} onSteps={session.onSteps} unsavedNote={false} />
           <SavedVersions key={session.documentId} documentId={session.documentId} path={here} kind="slides" />
           <SlidesExport documentId={session.documentId} title={title} confirmed={session.snapshot.receiptVerified} here={here} />
         </>
@@ -169,26 +170,46 @@ function SlideDifferences({ shown }: { shown: SlidesOffer }) {
   </>;
 }
 
-function Undelivered({ session, retry }: { session: Extract<SlidesSession, { phase: "ready" }>; retry: () => void }) {
+function Undelivered({ session, retry, editor }: { editor: RefObject<EditorLock | null>; session: Extract<SlidesSession, { phase: "ready" }>; retry: () => void }) {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<SlidesOffer | null | undefined>();
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
   const reading = useRef(0);
   const chosen = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const lock = editor.current;
+    return () => {
+      // A late confirmation can remove the dialog without a close event.
+      ++reading.current;
+      if (editor.current === lock) lock?.resume();
+    };
+  }, [open, editor]);
   const read = async () => {
     const id = ++reading.current;
     setShown(undefined);
+    // The saver can only flush edits that have reached it. Keep the editor paused
+    // from this comparison through adoption, including retries after a stale offer.
+    const lock = editor.current;
+    if (!lock) { setShown(null); return; }
+    await lock.pause();
+    if (id !== reading.current || editor.current !== lock) return;
     const next = await session.offer().catch(() => null);
     if (id === reading.current) setShown(next);
   };
   const choose = async (choice: "mine" | "server", button: HTMLButtonElement) => {
-    if (!shown || working) return;
+    const id = reading.current;
+    const lock = editor.current;
+    if (!shown || working || !lock) return;
     chosen.current = button;
     setWorking(true);
     setFailed(false);
+    await lock.pause();
+    if (id !== reading.current || editor.current !== lock) return;
     const result = await session.resolve(shown, choice).catch(() => null);
     if (result?.kind === "adopted") { retry(); return; }
+    if (id !== reading.current) return;
     setWorking(false);
     setFailed(true);
     void read();
