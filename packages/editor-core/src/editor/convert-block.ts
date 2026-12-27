@@ -11,7 +11,7 @@ import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { AllSelection, NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
-import { BOX_KINDS, MAX_TABLE_CELLS, type BoxKind } from "../document/document/schema";
+import { BOX_KINDS, MAX_TABLE_CELLS, TABLE_LOOK_FIELDS, type BoxKind } from "../document/document/schema";
 import { canBeHeading } from "./citation";
 import { commentHighlightKey } from "./comment-anchor";
 import { crossReferenceTargets } from "./cross-references";
@@ -19,7 +19,7 @@ import { validBlockAtom } from "./extensions-v4";
 import { blockAtomToAttrs } from "./interop-v4";
 
 export type ConvertTarget = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletItem" | "orderedItem" | "quote" | "table" | `box:${BoxKind}`;
-export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableOrigin" | "cellOrigin";
+export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableSizes" | "tableOrigin" | "cellOrigin";
 export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "tableInvalid";
 /** Where the text of a range came from, as the sheet's record says. The cells of a table keep no such record. */
 export type OriginIn = (from: number, to: number) => "typed" | "other" | "unknown";
@@ -165,7 +165,10 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
   const from = origin(span.from, span.to);
   if (from !== "typed") return { blocked: from === "other" ? "origin" : "originUnknown" };
   const separator = asked ?? separatorOf(lines.map((line) => line.textContent));
-  const cells = lines.map((line) => (separator === "line" ? [line.textContent] : line.textContent.split(BETWEEN[separator])).map((cell) => cell.trim()));
+  const cut = lines.map((line) => (separator === "line" ? [line.textContent] : line.textContent.split(BETWEEN[separator])).map((cell) => cell.trim()));
+  // "| a | b |": when every line is closed by the sign on both sides, the outer signs are its frame and not two empty columns.
+  const framed = separator === "pipe" && cut.every((row) => row.length > 2 && row[0] === "" && row.at(-1) === "");
+  const cells = framed ? cut.map((row) => row.slice(1, -1)) : cut;
   const width = Math.max(...cells.map((row) => row.length));
   if (cells.length * width > MAX_TABLE_CELLS) return { blocked: "tableInvalid" };
   const rows = cells.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
@@ -184,15 +187,25 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
   return { blocked: null, losses, tr, tablePos: span.from, split: { separator, rows } };
 }
 
-/** Each row becomes a paragraph "a | b", the title a paragraph above and the source one below. */
+/** What a table of schema v5 says of its measures and alignment; an older one has none of these attributes. */
+const SIZES: readonly string[] = ["columnWidths", ...TABLE_LOOK_FIELDS];
+
+/**
+ * Each row becomes a paragraph "a | b", the title a paragraph above and the source one below. When a cell itself holds
+ * the sign |, a tab stands between the cells, so the edges of the columns can still be told.
+ */
 function tableToText(state: EditorState, span: Span): Conversion {
   const { attrs } = span.blocks[0]!;
   const { paragraph } = state.schema.nodes;
   const line = (text: string) => paragraph!.create(null, text === "" ? null : state.schema.text(text));
-  const texts = [attrs.title, ...(attrs.rows as string[][]).map((row) => row.join(` ${CELL} `)), attrs.source]
+  const rows = attrs.rows as string[][];
+  const holds = (sign: string) => rows.some((row) => row.some((cell) => cell.includes(sign)));
+  const between = holds(CELL) && !holds(BETWEEN.tab) ? BETWEEN.tab : ` ${CELL} `;
+  const texts = [attrs.title, ...rows.map((row) => row.join(between)), attrs.source]
     .filter((text): text is string => typeof text === "string" && text !== "");
   const losses: Loss[] = ["tableOrigin"];
   if (attrs.headerFill || attrs.stripes || attrs.landscape || (attrs.cellFills as unknown[] | null)?.length || (attrs.merges as unknown[] | null)?.length) losses.unshift("tableLook");
+  if (SIZES.some((name) => attrs[name] !== undefined && attrs[name] !== null)) losses.unshift("tableSizes");
   if (losesReferences(state, span, false)) losses.push("references");
   const tr = closeHistory(state.tr);
   tr.replaceWith(span.from, span.to, (texts.length > 0 ? texts : [""]).map(line));

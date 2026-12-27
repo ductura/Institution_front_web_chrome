@@ -24,6 +24,7 @@ export const convertHr = {
     references: "mjesto na koje upućuje unakrsna referenca, pa je poslije treba ponovno povezati",
     comments: "mjesto komentara na ovom tekstu",
     tableLook: "boje, spojene ćelije i položaj tablice",
+    tableSizes: "širinu i poravnanje tablice i stupaca te visinu redaka",
     tableOrigin: "zapis o tome kako je tekst nastao: nastavnik će ga vidjeti kao unos bez potvrđenog izvora",
     cellOrigin: "zapis o tome kako je tekst nastao: ćelije ga ne čuvaju, pa tekst vraćen iz tablice nastavnik vidi kao unos bez potvrđenog izvora",
   },

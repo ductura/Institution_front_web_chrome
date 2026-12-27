@@ -181,6 +181,84 @@ describe("what a conversion cannot carry", () => {
     expect(split([""])).toEqual({ blocked: "nothing" });
   });
 
+  it("reads | round every line as a frame, and keeps the empty columns when a line has none", () => {
+    const rows = (...lines: string[]) => {
+      const sheet = open();
+      sheet.lines(...lines);
+      sheet.editor.commands.selectAll();
+      const plan = planConversion(sheet.editor.state, "table");
+      return plan.blocked === null ? plan.split!.rows : plan.blocked;
+    };
+    expect(rows("| Grad | Broj |", "| Zadar | |")).toEqual([["Grad", "Broj"], ["Zadar", ""]]);
+    expect(rows("| Grad | Broj |", "Zadar | 2")).toEqual([["", "Grad", "Broj", ""], ["Zadar", "2", "", ""]]);
+    expect(rows("|", "|")).toEqual([["", ""], ["", ""]]);
+    expect(rows("Grad | Broj", "", "Zadar | 2 | luka", "")).toEqual([["Grad", "Broj", ""], ["Zadar", "2", "luka"]]);
+  });
+
+  it("takes a heading and list items as rows, with all their text and one step of undo", async () => {
+    const sheet = open();
+    sheet.lines("Grad | Broj", "Zadar | 2");
+    sheet.editor.commands.setTextSelection(2);
+    expect(sheet.to("heading2")).toEqual([]);
+    sheet.editor.commands.setTextSelection(sheet.editor.state.doc.content.size - 1);
+    expect(sheet.to("bulletItem")).toEqual([]);
+    sheet.all();
+    const before = sheet.editor.getJSON();
+    expect(sheet.to("table")).toEqual(["cellOrigin"]);
+    expect(sheet.editor.state.doc.firstChild!.attrs.rows).toEqual([["Grad", "Broj"], ["Zadar", "2"]]);
+    sheet.editor.commands.undo();
+    expect(sheet.editor.getJSON()).toEqual(before);
+    sheet.editor.commands.redo();
+    await sheet.replays();
+  });
+
+  it("puts a tab between cells that hold |, so the columns come back as they were", async () => {
+    const sheet = open();
+    sheet.lines("Skup;Oznaka", "A;a | b", ";");
+    sheet.editor.commands.selectAll();
+    expect(sheet.to("table")).toEqual(["cellOrigin"]);
+    sheet.pick("table");
+    const rows = [["Skup", "Oznaka"], ["A", "a | b"], ["", ""]];
+    sheet.editor.commands.updateBlockAtom({ rows });
+    sheet.pick("table");
+    const before = sheet.editor.getJSON();
+    expect(sheet.to("paragraph")).toEqual(["tableOrigin"]);
+    expect(sheet.kinds()).toEqual(["paragraph:Skup\tOznaka", "paragraph:A\ta | b", "paragraph:\t", "paragraph"]);
+    sheet.editor.commands.selectAll();
+    expect(planConversion(sheet.editor.state, "table")).toMatchObject({ split: { separator: "tab", rows } });
+    sheet.editor.commands.undo();
+    expect(sheet.editor.getJSON()).toEqual(before);
+    sheet.editor.commands.redo();
+    await sheet.replays();
+  });
+
+  it("tells that a v5 table loses its measures and alignment, each on its own", () => {
+    const looks = { columnWidths: [140, 60], widthPercent: 60, align: "center", columnAligns: ["left", "right"], rowHeights: [20, 30] };
+    for (const [name, value] of Object.entries(looks)) {
+      const sheet = open(5);
+      sheet.lines("Grad | Broj", "Zadar | 2");
+      sheet.all();
+      sheet.to("table");
+      sheet.pick("table");
+      expect(planConversion(sheet.editor.state, "paragraph"), name).toMatchObject({ losses: ["tableOrigin"] });
+      const pos = sheet.editor.state.selection.from;
+      sheet.editor.view.dispatch(sheet.editor.state.tr.setNodeAttribute(pos, name, value));
+      sheet.pick("table");
+      expect(planConversion(sheet.editor.state, "paragraph"), name).toMatchObject({ losses: ["tableSizes", "tableOrigin"] });
+    }
+  });
+
+  it("refuses a table chosen together with the text beside it, and changes nothing", () => {
+    const sheet = open();
+    sheet.lines("Uvod", "Grad | Broj");
+    expect(sheet.to("table")).toEqual(["cellOrigin"]);
+    sheet.editor.commands.selectAll();
+    const before = sheet.editor.state.doc;
+    expect(sheet.to("paragraph")).toBe("otherBlock");
+    expect(sheet.to("table")).toBe("otherBlock");
+    expect(sheet.editor.state.doc).toBe(before);
+  });
+
   it("leaves one empty paragraph where a table held no text", () => {
     const sheet = open();
     sheet.lines("a |");
