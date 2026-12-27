@@ -54,6 +54,48 @@ const type = async (value: string) => {
 };
 
 describe("useFormulaHost", () => {
+  it("does not reopen the field when the pending load fails after closing", async () => {
+    let fail!: (reason: Error) => void;
+    const load = vi.fn(() => new Promise<never>((_, reject) => { fail = reject; }));
+    vi.doMock("./FormulaDialog.tsx", load);
+    try {
+      const { api } = await render(4, ["formula"]);
+      const before = editor!.state.doc;
+      await act(async () => { api().open("block"); });
+      await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+      await type("x+y");
+      await act(async () => { document.querySelector<HTMLButtonElement>('dialog button[aria-label="Zatvori"]')!.click(); });
+      await act(async () => { fail(new Error("offline")); await vi.dynamicImportSettled(); });
+      expect(document.querySelector("dialog[open]")).toBeNull();
+      expect(editor!.state.doc.eq(before)).toBe(true);
+    } finally {
+      vi.doUnmock("./FormulaDialog.tsx");
+    }
+  });
+
+  it("validates and confirms a new formula without downloading the full dialog", async () => {
+    vi.doMock("./FormulaDialog.tsx", () => { throw new Error("offline"); });
+    try {
+      const { api } = await render(4, ["formula"]);
+      await act(async () => { api().open("block"); });
+      await act(async () => { await vi.dynamicImportSettled(); });
+      expect(button("Pokušaj ponovno")).toBeTruthy();
+      for (const invalid of [" ", "\\frac{", "x+□", "x".repeat(4001)]) {
+        await type(invalid);
+        expect(button("Potvrdi")!.disabled).toBe(true);
+      }
+      await type(" x+y ");
+      expect(button("Potvrdi")!.disabled).toBe(false);
+      await act(async () => { button("Potvrdi")!.click(); });
+      expect(document.querySelector("dialog[open]")).toBeNull();
+      const found: string[] = [];
+      editor!.state.doc.descendants((node) => { if (node.type.name === "formula") found.push(String(node.attrs.tex)); });
+      expect(found).toEqual(["x+y"]);
+    } finally {
+      vi.doUnmock("./FormulaDialog.tsx");
+    }
+  });
+
   it("loads the full editor only on demand and keeps a draft through a failed load and retry", async () => {
     let fail!: (reason: Error) => void;
     const load = vi.fn(() => new Promise<never>((_, reject) => { fail = reject; }));

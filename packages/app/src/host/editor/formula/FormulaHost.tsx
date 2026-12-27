@@ -20,7 +20,10 @@ import {
   CHEM_EXAMPLE, chemAvailability, formulaAvailability, formulaAt, formulaViewPlugin, formulaViewKey, supportsFormulas,
   type FormulaAvailability, type FormulaTarget,
 } from "./formula-view.ts";
-import type { FormulaKind } from "./limits.ts";
+import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
+import { drawable } from "./FormulaMath.tsx";
+import { renderTex } from "./render.ts";
+import { countHoles } from "./templates.ts";
 
 // Keep the small field immediate. Only the full window needs the gallery and shape editor.
 // Cache successful loads, never a rejected promise: a failed chunk can be requested again.
@@ -32,6 +35,7 @@ function FormulaWindow({ loaded, onLoad, ...props }: FormulaDialogProps & {
 }) {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [refused, setRefused] = useState(false);
   const [draft, setDraft] = useState<string>();
   const input = useRef<HTMLTextAreaElement>(null);
   const english = useUiLocale() === "en";
@@ -46,15 +50,31 @@ function FormulaWindow({ loaded, onLoad, ...props }: FormulaDialogProps & {
   }, [attempt, loaded, onLoad]);
 
   if (loaded) return <loaded.FormulaDialog {...props} initialTex={draft ?? props.initialTex ?? ""} />;
+  // The small formula field already ships the renderer. It can validate TeX offline
+  // even when the gallery chunk has never been cached.
+  const tex = draft ?? props.initialTex ?? "";
+  const limit = checkFormulaLimit(tex, props.kind);
+  const holes = countHoles(tex);
+  const valid = failed && limit.ok && !holes && renderTex(drawable(tex), props.kind === "block").ok;
+  const message = refused ? t.refused : limit.reason === "too-long" ? t.tooLong(limit.length, limit.max)
+    : holes ? t.blanks(holes) : limit.ok && !valid ? t.broken : "";
   return (
     <Dialog open sheet title={props.kind === "inline" ? t.inlineTitle : t.title} initialFocus={input}
       onClose={props.onClose} closeLabel={t.close}
-      actions={failed && <button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); input.current?.focus(); }}>
-        {english ? "Try again" : "Pokušaj ponovno"}
-      </button>}>
-      <label>{t.field}<textarea ref={input} value={draft ?? props.initialTex ?? ""} onChange={(e) => setDraft(e.target.value)} /></label>
+      actions={failed && <>
+        <button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); input.current?.focus(); }}>
+          {english ? "Try again" : "Pokušaj ponovno"}
+        </button>
+        <button type="button" disabled={!valid} onClick={() => {
+          if (valid && props.onConfirm({ kind: props.kind, tex: tex.trim() }) === false) setRefused(true);
+        }}>{t.confirm}</button>
+      </>}>
+      <label>{t.field}<textarea ref={input} data-work-text="" spellCheck={false} value={tex}
+        aria-invalid={failed && message ? true : undefined}
+        onChange={(e) => { setRefused(false); setDraft(e.target.value); }} /></label>
+      {failed && message && <p role="alert">{message}</p>}
       {failed
-        ? <p role="alert">{english ? "Could not load the formula editor." : "Uređivač formula nije se učitao."}</p>
+        ? <p role="alert">{english ? "The gallery is unavailable. You can still enter TeX." : "Galerija se nije učitala. Formulu i dalje možete unijeti zapisom TeX."}</p>
         : <p role="status">{english ? "Loading…" : "Učitavanje…"}</p>}
     </Dialog>
   );
