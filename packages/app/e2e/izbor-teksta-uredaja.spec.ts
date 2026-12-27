@@ -11,7 +11,7 @@ import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const START = "Zajednički početak";
-const MINE = "Zaključak donosi usporedbu triju izmišljenih gradova";
+const MINE = "Zaključak donosi usporedbu triju oglednih gradova";
 const NEWER = "Novija rečenica s drugog uređaja";
 const KEEP = "Zadrži moj tekst";
 const TAKE = "Uzmi verziju s poslužitelja";
