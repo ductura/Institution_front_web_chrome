@@ -100,6 +100,15 @@ describe("UndeliveredDialog", () => {
     expect(value.resolve.mock.calls).toEqual([["mine", 4], ["mine", 5]]);
   });
 
+  it.each([t.keepMine, t.takeServer])("%s, not applied: the focus goes back to that button once it opens again", async (name) => {
+    // A browser drops the focus of a button that closes; jsdom does not.
+    const drop = () => { (document.activeElement as HTMLElement).blur(); };
+    await open(offer({ resolve: vi.fn(async () => { drop(); return "refused" as const; }) }));
+    await act(async () => { button(name).focus(); button(name).click(); });
+    expect(alerts()).toContain(shared.refused);
+    expect(document.activeElement).toBe(button(name));
+  });
+
   it("a choice that broke off is reported and can be repeated", async () => {
     const value = offer({ resolve: vi.fn(async () => { throw new Error("prekid"); }) });
     await open(value);

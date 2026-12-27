@@ -77,6 +77,12 @@ function allOf<T>(items: readonly unknown[], read: (item: unknown) => T | null):
   return out;
 }
 
+/** The blocks with words of a document, or null when it is not one. */
+export function blocksIn(document: unknown): TextNode[] | null {
+  const nodes = isObject(document) ? document.nodes : undefined;
+  return Array.isArray(nodes) ? allOf(nodes, blocksOf)?.flat() ?? null : null;
+}
+
 /** The blocks with words of a snapshot, or null when its bytes do not hash to `documentHash` or it is not a document. */
 export async function textOf(document: string, documentHash: string): Promise<TextNode[] | null> {
   try {
@@ -84,8 +90,7 @@ export async function textOf(document: string, documentHash: string): Promise<Te
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     if ([...digest].map((b) => b.toString(16).padStart(2, "0")).join("") !== documentHash) return null;
     const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    const nodes = isObject(parsed) ? parsed.nodes : undefined;
-    return Array.isArray(nodes) ? allOf(nodes, blocksOf)?.flat() ?? null : null;
+    return blocksIn(parsed);
   } catch {
     return null;
   }

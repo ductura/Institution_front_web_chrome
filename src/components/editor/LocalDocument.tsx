@@ -262,6 +262,11 @@ export function useLocalSignedOut(): boolean {
   return value !== null && value.phase === "signed-out";
 }
 
+/** OPORAVAK-SLANJA: the author's choice while the server takes no more of this device's text; null when there is none to make. */
+export function useLocalUndeliveredIfAny(): UndeliveredOffer | null {
+  return useContext(LocalDocumentContext)?.undelivered ?? null;
+}
+
 /** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
 export function useLocalSignedOutIfAny(): boolean {
   return useContext(LocalDocumentContext)?.phase === "signed-out";

@@ -515,6 +515,10 @@ function owedKeep(copies: readonly StoredCopy[], meta: SyncMeta | undefined, pen
   return copies.find((copy) => copy.keep !== undefined && copy.localSeq + 1 === meta.localSeq)?.keep ?? null;
 }
 
+/** What one read of a document's rows tells; `undelivered`: the text the server does not take, null when there is none. */
+export type DocumentPeek = { readonly held: boolean; readonly undelivered: VersionedDocument | null };
+const NO_TEXT_HELD: DocumentPeek = { held: false, undelivered: null };
+
 /**
  * One document's share of `holdsUnsynced` (DAN-699): rows owed, a record not
  * settled, or a snapshot and record that do not match. A kept copy is left
@@ -610,12 +614,21 @@ export class AtomicDexieJournal {
    * not sent while it is true. A fenced journal holds nothing.
    */
   static async peekDocumentHold(scopeHash: string, documentId: string, options?: DexieOptions): Promise<boolean> {
+    return (await AtomicDexieJournal.peekDocumentText(scopeHash, documentId, options)).held;
+  }
+
+  /**
+   * OPORAVAK-SLANJA: `peekDocumentHold`, and the text of this device when the server takes no more of it until the
+   * author chooses (`adoptDivergence` with "refused"): the oldest owed row was refused for good, or the recorder
+   * stopped and nothing is owed.
+   */
+  static async peekDocumentText(scopeHash: string, documentId: string, options?: DexieOptions): Promise<DocumentPeek> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
     const db = await openForPeek(scopeHash, options);
-    if (!db) return false;
+    if (!db) return NO_TEXT_HELD;
     try {
       const names = new Set(Array.from(db.objectStoreNames));
-      if (!["snapshots", "pending", "meta"].every((name) => names.has(name))) return false;
+      if (!["snapshots", "pending", "meta"].every((name) => names.has(name))) return NO_TEXT_HELD;
       const tx = db.transaction([...names], "readonly");
       const ask = <T,>(name: string, read: (store: IDBObjectStore) => IDBRequest<T>, none: T): Promise<T> =>
         !names.has(name) ? Promise.resolve(none) : new Promise<T>((resolve, reject) => {
@@ -623,16 +636,18 @@ export class AtomicDexieJournal {
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
-      const [fence, pending, snapshots, meta, intents, copies] = await Promise.all([
+      const [fence, rows, snapshot, meta, intents, copies] = await Promise.all([
         ask<JournalControl[]>("control", (store) => store.getAll() as IDBRequest<JournalControl[]>, []),
-        ask("pending", (store) => store.index("documentId").count(documentId), 0),
-        ask("snapshots", (store) => store.count(documentId), 0),
+        ask<{ localSeq: number }[]>("pending", (store) => store.index("documentId").getAll(documentId) as IDBRequest<{ localSeq: number }[]>, []),
+        ask<{ document: VersionedDocument } | undefined>("snapshots", (store) => store.get(documentId) as IDBRequest<{ document: VersionedDocument } | undefined>, undefined),
         ask<SyncMeta | undefined>("meta", (store) => store.get(documentId) as IDBRequest<SyncMeta | undefined>, undefined),
         ask("restoreIntents", (store) => store.index("documentId").count(documentId), 0),
         ask<StoredCopy[]>("salvage", (store) => store.index("documentId").getAll(documentId) as IDBRequest<StoredCopy[]>, []),
       ]);
-      if (fence.some((row) => row.key === "logout")) return false;
-      return documentHolds(pending + intents, snapshots !== 0, meta, copies);
+      if (fence.some((row) => row.key === "logout")) return NO_TEXT_HELD;
+      const undelivered = rows.length === 0 ? meta?.evidenceStopped !== undefined
+        : meta?.refusedLocalSeq !== undefined && meta.refusedLocalSeq === Math.min(...rows.map((row) => row.localSeq));
+      return { held: documentHolds(rows.length + intents, snapshot !== undefined, meta, copies), undelivered: undelivered && snapshot ? snapshot.document : null };
     } finally {
       db.close();
     }
