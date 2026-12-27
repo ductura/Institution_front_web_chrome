@@ -8,9 +8,11 @@ export const quickReviewMessages = {
   resolution: "Riješen sukob verzija",
   submitted: "Ova je verzija rada predana.",
   cited: (n: number) => n === 1 ? "U ovoj promjeni dodan je navod." : "U ovoj promjeni dodani su navodi.",
-  commented: (roles: readonly ("teacher" | "student")[]) => roles.length === 1
-    ? `Uz ovu verziju rada ${roles[0] === "teacher" ? "nastavnik" : "student"} je otvorio komentar.`
-    : "Uz ovu verziju rada otvoreni su komentari.",
+  commented: (comments: readonly { role: "teacher" | "student"; reply?: boolean }[]) => {
+    const [first] = comments;
+    if (comments.length === 1) return `Uz ovu verziju rada ${first!.role === "teacher" ? "nastavnik" : "student"} je ${first!.reply ? "odgovorio na" : "otvorio"} komentar.`;
+    return comments.some(c => c.reply) ? "Uz ovu verziju rada dodani su komentari." : "Uz ovu verziju rada otvoreni su komentari.";
+  },
   declared: "Uz ovu verziju rada potvrđena je izjava o uporabi umjetne inteligencije.",
   compactTitle: "Ukratko",
   hint: "Izbor promjena od početka do kraja. Kratki radovi mogu završiti ranije.",

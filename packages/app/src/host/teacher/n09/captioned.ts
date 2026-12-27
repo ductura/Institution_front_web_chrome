@@ -27,14 +27,19 @@ export function captionReview(
   // One sentence per kind and change, always in this order; the submission is said last.
   const added = addedCitations(sources);
   for (const [index, count] of added) say(index, text.cited(count));
-  const roles = new Map<number, ("teacher" | "student")[]>();
-  for (const { index, role } of placed.comments ?? []) roles.set(index, [...roles.get(index) ?? [], role]);
-  for (const [index, row] of roles) say(index, text.commented(row));
-  if (placed.declaration !== undefined) say(placed.declaration, text.declared);
+  // A stopped reconstruction cannot place what names its last readable change or one after it.
+  const readable = (index: number) => !stopped || index < changes.length;
+  const comments = new Map<number, Comment[]>();
+  for (const comment of placed.comments ?? []) {
+    if (readable(comment.index)) comments.set(comment.index, [...comments.get(comment.index) ?? [], comment]);
+  }
+  for (const [index, row] of comments) say(index, text.commented(row));
+  const declarations = (placed.declarations ?? []).filter(readable);
+  for (const index of declarations) say(index, text.declared);
   for (const index of submissions) say(index, text.submitted);
   const priority = [
-    ...submissions, placed.declaration,
-    ...[...roles.keys()].sort((a, b) => a - b),
+    ...submissions, ...declarations,
+    ...[...comments.keys()].sort((a, b) => a - b),
     ...spread([...added.keys()].sort((a, b) => a - b), 12),
     citations.values().next().value, references.values().next().value,
     changes.find(c => c.restore)?.index, changes.find(c => c.suggestion)?.index,
@@ -45,7 +50,8 @@ export function captionReview(
 
 type Source = { index: number; source?: string; citation?: { beforeCount?: number; afterCount?: number } | undefined };
 /** What the server's other reads say about the work, already placed on the record's shown changes. */
-export type Placed = { comments?: readonly { index: number; role: "teacher" | "student" }[]; declaration?: number | undefined };
+export type Placed = { comments?: readonly Comment[]; declarations?: readonly number[] };
+type Comment = { index: number; role: "teacher" | "student"; reply?: boolean };
 
 /** Citations gained in one change, per source. A split paragraph takes from one row and gives to another, so it adds none. */
 function addedCitations(sources: readonly Source[]): Map<number, number> {
