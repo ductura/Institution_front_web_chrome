@@ -22,16 +22,29 @@ export function SpellingPopover({ editor, controller, onMessage }: Props) {
     if (!editor) return;
     const dom = editor.view.dom;
     const onClick = (event: MouseEvent) => {
-      const el = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-spell]");
+      const context = event.type === "contextmenu";
+      if (context && (event.defaultPrevented || event.shiftKey || event.button !== 2 ||
+          (!event.clientX && !event.clientY) || ("pointerType" in event && event.pointerType === "touch"))) return;
+      if (editor.isDestroyed || !editor.isEditable) { setOpen(null); return; }
+      const el = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-spell]") : null;
       if (!el || !controller.speller) { setOpen(null); return; }
       const hit = hitAt(editor.state, editor.view.posAtDOM(el, 0));
       if (!hit) { setOpen(null); return; }
+      // ED-POB-12: claim only a live hit, before the general text menu's bubble listener.
+      if (context) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
       let suggestions: string[] = [];
       try { suggestions = controller.speller.suggest(hit.word).slice(0, 5); } catch { /* no suggestions */ }
       setOpen({ hit, suggestions, rect: el.getBoundingClientRect() });
     };
     dom.addEventListener("click", onClick);
-    return () => dom.removeEventListener("click", onClick);
+    dom.addEventListener("contextmenu", onClick, true);
+    return () => {
+      dom.removeEventListener("click", onClick);
+      dom.removeEventListener("contextmenu", onClick, true);
+    };
   }, [editor, controller]);
 
   useEffect(() => {
@@ -42,7 +55,7 @@ export function SpellingPopover({ editor, controller, onMessage }: Props) {
     Object.assign(a.style, { top: `${open.rect.top / z}px`, left: `${open.rect.left / z}px`, width: `${open.rect.width / z}px`, height: `${open.rect.height / z}px` });
   }, [open]);
 
-  const close = () => { setOpen(null); editor?.view.focus(); };
+  const close = () => { setOpen(null); if (editor && !editor.isDestroyed) editor.view.focus(); };
   useEscLayer(open !== null, close, { popover: true });
   const run = (fn: () => void) => { if (open) { fn(); } close(); };
   return <>
@@ -53,7 +66,11 @@ export function SpellingPopover({ editor, controller, onMessage }: Props) {
         {open.suggestions.length ? <>
           <div className={styles.heading}>{t.replaceWith}</div>
           {open.suggestions.map((s) => <button key={s} type="button" className={styles.item}
-            onClick={() => run(() => { if (editor) editor.view.dispatch(replaceHit(editor.state, open.hit, s)); })}>{s}</button>)}
+            onClick={() => run(() => {
+              if (!editor || editor.isDestroyed || !editor.isEditable) return;
+              const hit = hitAt(editor.state, open.hit.pos);
+              if (hit?.pos === open.hit.pos && hit.word === open.hit.word) editor.view.dispatch(replaceHit(editor.state, hit, s));
+            })}>{s}</button>)}
         </> : <p className={styles.none}>{t.noSuggestions}</p>}
         <button type="button" className={styles.item} onClick={() => run(() => { controller.addToMine(open.hit.word); onMessage?.(t.toastAdded); })}>
           {t.addToMine}<small>{t.addToMineHint}</small></button>
