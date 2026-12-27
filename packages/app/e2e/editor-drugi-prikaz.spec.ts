@@ -1,0 +1,187 @@
+// ED-POB-71 (E3): "Prikaz, Drugi dio rada" shows another part of the same work beside the place of writing, read only.
+// Reading, selecting and trying to type there leaves no event in the writing record. Every value is invented.
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { axe, setTheme } from "./a11y/check";
+import { SCREENS } from "./a11y/screens";
+import { clickBarTool } from "./fixtures/bar-tool";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+let next = 100;
+const id = () => `00000000-0000-4000-8000-000000000${next++}`;
+const words = (text: string) => [{ type: "text", text, marks: [] as object[] }];
+const chapter = (title: string, start: string) => [
+  { type: "heading", id: id(), level: 1, children: words(title) },
+  ...Array.from({ length: 9 }, (_, n) => ({ type: "paragraph", id: id(), children: words(`${start}, odlomak ${n + 1}. Vrt uz potok zalijeva se dvaput tjedno, a gredice se obilaze svako jutro i bilježe u dnevnik.`) })),
+];
+const document = {
+  ...FIXTURE_V4,
+  sources: [],
+  nodes: [
+    ...chapter("Uvod", "Uvodni dio"),
+    ...chapter("Metoda", "Opis metode"),
+    { type: "table", id: id(), rows: [["Gredica", "Broj"], ["Sjeverna", "2"]], header: true, stripes: false, landscape: false, title: "Gredice", source: "izrada autora" },
+    ...chapter("Rasprava", "Rasprava o vrtu"),
+  ],
+};
+
+async function openWork(page: Page) {
+  const jcs = canonicalizeJcs(document);
+  const fake = generatedServer("puno");
+  const records: string[] = [];
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    // The comments and requests are read by POST from time to time; everything else that is sent counts.
+    if (request.method() !== "GET" && !path.endsWith("/list")) records.push(`${request.method()} ${path}`);
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return { editor, records };
+}
+
+/** Everything this browser keeps of the work: the text, the journal of the writing record and what waits to be sent. */
+const kept = (page: Page) => page.evaluate(async () => {
+  const wait = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+  const plain = (_key: string, value: unknown) => value instanceof CryptoKey ? "key" : value instanceof ArrayBuffer ? [...new Uint8Array(value)] : value;
+  const all: string[] = [];
+  for (const { name } of await indexedDB.databases()) {
+    const db = await wait(indexedDB.open(name!));
+    for (const store of db.objectStoreNames) all.push(`${name}/${store} ${JSON.stringify(await wait(db.transaction(store).objectStore(store).getAll()), plain)}`);
+    db.close();
+  }
+  return all.sort();
+});
+
+const second = (page: Page) => page.locator("[data-split-view]");
+const openSecond = async (page: Page) => {
+  await clickBarTool(page, "view", /^Prikaz ›/u);
+  await page.getByRole("menuitem", { name: /Drugi dio rada/u }).click();
+  await expect(second(page)).toBeVisible();
+};
+
+test.describe("on a computer", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("reading, selecting and typing in the second view leave no event in the writing record", async ({ page }) => {
+    const { editor, records } = await openWork(page);
+    await editor.locator("p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Prva dopuna.");
+    const start = await kept(page);
+    await expect.poll(async () => JSON.stringify(await kept(page))).toContain("Prva dopuna.");
+    // The control: writing in the main text does change what is kept.
+    expect(await kept(page)).not.toEqual(start);
+
+    await openSecond(page);
+    const pane = second(page);
+    const text = pane.locator(".ProseMirror");
+    const pick = pane.getByLabel("Dio rada", { exact: true });
+    await expect(pick).toBeFocused();
+    await expect(text).toContainText("Prva dopuna.");
+    await page.waitForTimeout(2500); // the save after the last letter is over
+    const before = await kept(page);
+    const sent = records.length;
+    const written = await editor.innerHTML();
+
+    await pick.selectOption({ label: "3 Rasprava" });
+    const heading = text.getByRole("heading", { name: "Rasprava" });
+    await expect(heading).toBeInViewport();
+    await expect(pick).toHaveValue("2");
+    await expect(text.locator("table caption")).toHaveText("Tablica 1. Gredice");
+
+    await text.locator("p").filter({ hasText: "Rasprava o vrtu, odlomak 1." }).dblclick();
+    expect(await page.evaluate(() => String(getSelection()))).not.toBe("");
+    await page.keyboard.type("Ovo se ne smije upisati");
+    for (const key of ["Enter", "Backspace", "Delete", "Control+b", "Control+z", "Control+Shift+z", "Control+y", "Control+c", "Control+x", "Control+v", "Control+a", "Control+v"]) await page.keyboard.press(key);
+    await pick.focus();
+    await page.keyboard.press("Control+z");
+    await text.hover();
+    await page.mouse.wheel(0, -900);
+    await expect(pick).not.toHaveValue("2");
+    await page.waitForTimeout(2500);
+
+    expect(await editor.innerHTML()).toBe(written);
+    expect(await kept(page)).toEqual(before);
+    expect(records.slice(sent)).toEqual([]);
+    await expect(text).not.toContainText("Ovo se ne smije upisati");
+
+    // Back in the main text the person goes on where they were, and the second view follows.
+    await page.keyboard.press("Escape");
+    await expect(pane).toHaveCount(0);
+    await openSecond(page);
+    await editor.locator("p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Druga dopuna.");
+    await expect(text).toContainText("Druga dopuna.");
+    await expect.poll(async () => JSON.stringify(await kept(page))).toContain("Druga dopuna.");
+  });
+
+  test("the keyboard alone reads the second view, and it has no axe finding in either theme", async ({ page }, info) => {
+    const { editor } = await openWork(page);
+    // The sheet gets smaller beside the column; the paragraph with the caret stays where it was, also after closing.
+    const own = editor.locator("p").filter({ hasText: "Opis metode, odlomak 5." });
+    await own.click();
+    const place = () => own.evaluate((element) => element.getBoundingClientRect().top);
+    const start = await place();
+    const same = () => expect.poll(async () => Math.abs(await place() - start)).toBeLessThan(6);
+    await openSecond(page);
+    await same();
+    await page.keyboard.press("Escape");
+    await expect(second(page)).toHaveCount(0);
+    await same();
+    await openSecond(page);
+    const pane = second(page);
+    const box = pane.locator("[data-work-scroll]");
+    await pane.getByLabel("Dio rada", { exact: true }).press("Tab");
+    await expect(pane.getByRole("textbox", { name: "Drugi dio rada, tekst samo za čitanje" })).toBeFocused();
+    const top = await box.evaluate((element) => element.scrollTop);
+    await page.keyboard.press("PageDown");
+    await expect.poll(() => box.evaluate((element) => element.scrollTop)).toBeGreaterThan(top);
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `second-view-${theme}`);
+    }
+    const [sheet, column] = [await editor.boundingBox(), await pane.boundingBox()];
+    expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(column!.x);
+    expect(await page.evaluate(() => window.document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the second view is a drawer over the text, and closing it returns to the text", async ({ page }, info) => {
+    const { editor, records } = await openWork(page);
+    await openSecond(page);
+    const drawer = page.getByRole("dialog", { name: "Drugi dio rada", exact: true });
+    await expect(drawer).toBeVisible();
+    await expect(page.locator("section[data-split-view]")).toHaveCount(0);
+    const sent = records.length;
+    await drawer.getByLabel("Dio rada", { exact: true }).selectOption({ label: "3 Rasprava" });
+    await expect(drawer.getByRole("heading", { name: "Rasprava" })).toBeInViewport();
+    await axe(page, info, "second-view-phone");
+    expect((await drawer.boundingBox())!.width).toBeLessThanOrEqual(390);
+    await drawer.getByRole("button", { name: "Zatvori drugi dio rada" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(editor).toBeVisible();
+    expect(records.slice(sent)).toEqual([]);
+  });
+});
