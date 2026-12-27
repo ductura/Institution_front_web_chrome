@@ -860,13 +860,31 @@ const EXITS: readonly (readonly [string, (page: Page) => Promise<unknown>])[] = 
   // As the page locks it: without an event.
   ["the work locked", (page) => page.locator(".ProseMirror").first().evaluate((el) => (el as unknown as { editor: { setEditable(on: boolean, tell: boolean): void } }).editor.setEditable(false, false))],
 ];
-for (const [where, tool, drawing] of [["an empty line", "Tablica", ".ring-ghost"], ["the text", "Podebljano", '[style*="font-weight"]']] as const) test.describe(`the preview over ${where}`, () => {
+/** In a cell the real table is unseen while the preview stands: it must come back with every way out. */
+const PLACES = [["an empty line", "Tablica", ".ring-ghost"], ["the text", "Podebljano", '[style*="font-weight"]'], ["a cell", "Novi redak", ".ring-ghost"]] as const;
+for (const [where, tool, drawing] of PLACES) test.describe(`the preview over ${where}`, () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+  const inCell = where === "a cell";
+  const enter = async (page: Page) => {
+    await openWork(page, inCell ? FIELDS[0]! : LINE);
+    if (inCell) await page.getByText("340", { exact: true }).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, inCell ? "340" : "potok");
+    await page.mouse.click(at.x, at.y);
+  };
+  /** Nothing drawn is left, nothing was written, and the student's own table is there to see and to press. */
+  const asBefore = async (page: Page) => {
+    await expect(page.locator(".ProseMirror").first().locator(drawing)).toHaveCount(0);
+    await expect(page.locator(".ProseMirror strong")).toHaveCount(0);
+    const table = page.locator(".ProseMirror [data-atom=table]");
+    await expect(table).toHaveCount(inCell ? 1 : 0);
+    if (!inCell) return;
+    await expect(table.locator("tr")).toHaveCount(2);
+    await expect(table).toHaveCSS("opacity", "1");
+    await expect(table).toHaveCSS("pointer-events", "auto");
+  };
 
   for (const [name, leave] of EXITS) test(`goes with the ring: ${name}`, async ({ page }) => {
-    await openWork(page, LINE);
-    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, "potok");
-    await page.mouse.click(at.x, at.y);
+    await enter(page);
     await openByDot(page);
     await pointAt(page, tool);
     const drawn = page.locator(".ProseMirror").first().locator(drawing);
@@ -879,14 +897,11 @@ for (const [where, tool, drawing] of [["an empty line", "Tablica", ".ring-ghost"
       await page.keyboard.press("Escape");
     }
     await expect(ring(page)).toHaveCount(0);
-    await expect(drawn).toHaveCount(0);
-    await expect(page.locator(".ProseMirror [data-atom=table], .ProseMirror strong")).toHaveCount(0);
+    await asBefore(page);
   });
 
   test("goes with the ring opened by the keyboard when a window takes the focus", async ({ page }) => {
-    await openWork(page, LINE);
-    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, "potok");
-    await page.mouse.click(at.x, at.y);
+    await enter(page);
     await centre(page);
     await dot(page).focus();
     await page.keyboard.press("Enter");
@@ -896,7 +911,7 @@ for (const [where, tool, drawing] of [["an empty line", "Tablica", ".ring-ghost"
     await expect(drawn).not.toHaveCount(0);
     await page.keyboard.press("Control+f");
     await expect(ring(page)).toHaveCount(0);
-    await expect(drawn).toHaveCount(0);
+    await asBefore(page);
   });
 });
 

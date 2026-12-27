@@ -15,7 +15,7 @@ import { unitRange, type Span } from "../selection-bubble/selection-unit";
 import { slashCommandsOf } from "../slash-commands";
 import { tableHr } from "../table/messages.hr";
 import { emptyTable, tableBeforeCaret } from "../table/table-commands";
-import { clampCell, editAtCell, tableInUse, writeTable, type CellEdit } from "../table/table-edit";
+import { clampCell, editAtCell, mergeAt, tableInUse, writeTable, type CellEdit } from "../table/table-edit";
 import { requestToolbarAction, toolbarActionOffered } from "../toolbar/palette-request";
 import { hasUnderline } from "../toolbar/underline-tool";
 import { ringHr as t } from "./messages.hr";
@@ -210,8 +210,9 @@ export function applyCellTool(editor: Editor, opened: RingTools, { id }: RingIte
   const action = CELL_EDITS[id];
   const done = action && editAtCell(used.table, action, used.cell);
   if (!done || !writeTable(editor, done.table, used.target)) return null;
-  // The writing goes on in the same cell, or in the one that took its place.
-  const { row, column } = clampCell(done.table, used.cell);
+  // The writing goes on in the same cell, or in the one that took its place; one under a merged cell is not drawn, that cell is.
+  const next = clampCell(done.table, used.cell);
+  const { row, column } = mergeAt(done.table, next) ?? next;
   const at = used.grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`);
   if (at && document.activeElement !== at) at.focus({ preventScroll: true });
   const said = { rowAdd: tableHr.rowAdded, columnAdd: tableHr.columnAdded, rowDelete: tableHr.rowDeleted, columnDelete: tableHr.columnDeleted }[action];

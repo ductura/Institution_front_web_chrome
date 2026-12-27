@@ -405,6 +405,20 @@ describe("a cell of a table (ED-KRUG-02)", () => {
     expect(rows()).toEqual([ROWS[0], ROWS[1], ["", "210"], ["", ""]]);
   });
 
+  it.each([
+    ["row-remove", 2, 1, { row: 0, column: 0, rowSpan: 2, columnSpan: 2 }],
+    ["column-remove", 1, 1, { row: 0, column: 0, rowSpan: 3, columnSpan: 1 }],
+  ])("%s of the last line, with a covered cell beside it, leaves the cursor in the merged cell", (name, row, column, merge) => {
+    const covered = (r: number, c: number) => (r > 0 || c > 0) && r < merge.rowSpan && c < merge.columnSpan;
+    inCell(row, column, table(ROWS.map((cells, r) => cells.map((one, c) => (covered(r, c) ? "" : one))), { merges: [merge] }));
+    const before = editor.getJSON();
+    expect(choose(name)).not.toBeNull();
+    expect(cell(row - (name === "row-remove" ? 1 : 0), column - (name === "column-remove" ? 1 : 0))).toBeNull();
+    expect(document.activeElement).toBe(cell(0, 0));
+    editor.commands.undo();
+    expect(editor.getJSON()).toEqual(before);
+  });
+
   it("does nothing once the cursor is in another cell or out of the table", () => {
     inCell(1, 1);
     const opened = cellTools(editor)!;

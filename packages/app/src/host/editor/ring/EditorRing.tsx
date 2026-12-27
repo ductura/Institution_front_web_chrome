@@ -191,7 +191,14 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       if (!press.cell || document.activeElement === event.target || (event.relatedTarget instanceof Node && host.current?.contains(event.relatedTarget))) return;
       clearNow();
     }, { signal });
-    dom.addEventListener("keydown", () => { if (press.cell) clearNow(); press = { pos: null, touch: false, cell: false }; pointer = null; keyed = true; mouse = false; held = false; }, { signal, capture: true });
+    dom.addEventListener("keydown", (event) => {
+      if (press.cell) {
+        // As in the text: a key that neither writes nor moves the cursor leaves the ring, and its preview, as they are.
+        if (["Shift", "Control", "Alt", "Meta"].includes(event.key) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c")) return;
+        clearNow();
+      }
+      press = { pos: null, touch: false, cell: false }; pointer = null; keyed = true; mouse = false; held = false;
+    }, { signal, capture: true });
     // After the sheet's own keys: Tab goes to the dot of a selection made with the keys, where the text has no use for
     // it. After a click it does what it did without the ring.
     // On an empty line the sheet only holds the focus on Tab (`blockStartTab`) and nothing is written.
@@ -277,14 +284,16 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   }, [editor, range, cell, open, looked]);
 
   const status = <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{said}</p>;
-  if (!spot || editor.isDestroyed) return said === "" ? null : createPortal(status, document.body);
-  return createPortal(
-    <div ref={host} data-editor-ring=""
+  if (editor.isDestroyed || (!spot && said === "")) return null;
+  // The status stands, empty, before there is something to say: a reader hears a change, not a new line that is already full.
+  return createPortal(<>
+    {status}
+    {spot && <div ref={host} data-editor-ring=""
       // The ring opened with the keyboard holds the focus: when that goes to another part of the page, the ring goes too.
       onBlur={({ relatedTarget: to }) => { if (to instanceof Node && !host.current?.contains(to) && !editor.view.dom.contains(to)) clear(); }}>
       <ToolRing key={spot.id} label={t.label} items={spot.items} place={place} touch={spot.press?.touch} open={open} onOpenChange={change} onPreview={setLooked} onPick={pick}
         makeRoom={(px) => { const box = scrollBoxOf(editor.view.dom); if (box) box.scrollTop += px; else window.scrollBy(0, px); }} />
-    </div>,
-    document.body,
+    </div>}
+  </>, document.body,
   );
 }
