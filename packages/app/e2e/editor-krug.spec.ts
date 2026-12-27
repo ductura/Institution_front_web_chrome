@@ -240,6 +240,7 @@ test.describe("on a computer", () => {
     await expect(mark).toHaveCount(0);
 
     await openByDot(page);
+    await pick(page, "Svi alati");
     await pick(page, "Naslov");
     await pick(page, "Naslov 2");
     await expect(editor.locator("h2").filter({ hasText: FIRST })).toHaveCount(1);
@@ -270,6 +271,54 @@ test.describe("on a computer", () => {
     await page.keyboard.press("Shift+F10");
     await expect(page.getByRole("menu", { name: "Izbornik teksta" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Pretvori u…" })).toBeVisible();
+  });
+
+  test("the keyboard customises a text ring, keeps the full menu and restores the default after reopening", async ({ page }) => {
+    await openWork(page);
+    const openFromText = async () => {
+      const at = await spot(page, "Mjerenja");
+      await page.mouse.click(at.x, at.y);
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await centre(page);
+      await page.keyboard.press("Tab");
+      await expect(dot(page)).toBeFocused();
+      await page.keyboard.press("Enter");
+    };
+    const settings = page.getByRole("dialog", { name: "Krug za tekst" });
+    const customise = async () => {
+      await page.keyboard.press("ArrowLeft");
+      await expect(part(page, "Svi alati")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(part(page, "Podebljano")).toBeFocused();
+      await page.keyboard.press("ArrowLeft");
+      await expect(part(page, "Prilagodi")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(settings).toBeVisible();
+    };
+    await openFromText();
+    await expect(part(page, "Podebljano")).toBeFocused();
+    await customise();
+    const first = settings.getByRole("combobox", { name: "Mjesto 1" });
+    await first.selectOption({ label: "Naslov" });
+    await settings.getByRole("button", { name: "Spremi" }).click();
+    await expect(settings).toBeHidden();
+
+    await page.reload();
+    await skipGuide(page);
+    const line = paragraph(page, "Mjerenja traju");
+    await line.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await openFromText();
+    await expect(part(page, "Naslov")).toBeFocused();
+    await expect(part(page, "Podebljano")).toHaveCount(0);
+    await customise();
+    await expect(first).toHaveValue("heading");
+    await settings.getByRole("button", { name: "Vrati zadano" }).click();
+    await expect(settings).toBeHidden();
+    await openFromText();
+    await expect(part(page, "Podebljano")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(line).toHaveText("Mjerenja traju od travnja do rujna.");
   });
 
   test("the keyboard alone: mark, Tab to the dot, the ring by arrows, and back to the text", async ({ page }) => {
@@ -709,7 +758,7 @@ test.describe("a cell of a table", () => {
       await enter(page);
       await expect(cell(page, "340"), "only the caret until the ring opens").toHaveCSS("box-shadow", "none");
       await openByDot(page);
-      expect(await ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Novi redak", "Novi stupac", "Ukloni"]);
+      expect(await ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Novi redak", "Novi stupac", "Ukloni", "Svi alati"]);
       await expect(cell(page, "340")).toHaveCSS("box-shadow", /inset/);
       await pointAt(page, name);
       await expect(editor.locator(".ring-ghost tr")).toHaveCount(after.length);
@@ -803,7 +852,7 @@ test.describe("an empty line", () => {
     await beside(page, at);
     await openByDot(page);
     await expect.poll(() => ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((el) => el.getAttribute("aria-label"))))
-      .toEqual(["Naslov", "Tablica", "Slika", "Formula", "Popis"]);
+      .toEqual(["Naslov", "Tablica", "Slika", "Formula", "Popis", "Svi alati"]);
     await pointAt(page, "Tablica");
     await expect(editor.locator(".ring-ghost[data-atom=table] tr")).toHaveCount(3);
     // The drawing stands out: only the student's own text is quieted.
