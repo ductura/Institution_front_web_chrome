@@ -154851,6 +154851,30 @@
                       "type": "null"
                     }
                   ]
+                },
+                "formattingOmitted": {
+                  "maxItems": 32,
+                  "description": "Since API 1.511.0: the formatting of the DOCX the content does not carry, each kind at most once, in code unit order of kind; [] when there is none. Absent from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "count"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "pattern": "^[a-z][A-Za-z0-9]{0,63}$",
+                        "type": "string"
+                      },
+                      "count": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
                 }
               }
             }

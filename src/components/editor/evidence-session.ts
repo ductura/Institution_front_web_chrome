@@ -49,6 +49,10 @@ import type { DrainRunner } from "@/lib/sync/drain-runner";
 import { canonicalizeJcs } from "../../../packages/editor-core/src/document/forensics/jcs";
 import type { EditBoundary } from "./isolated-edit";
 
+/** A document without its block ids, which differ when the same text came another way; anything else that differs counts. */
+const contentOf = (document: unknown): string =>
+  JSON.stringify(JSON.parse(canonicalizeJcs(document)), (key, value: unknown) => (key === "id" ? undefined : value));
+
 /** How long a choice between two texts waits for the server's own version before the author may decide again. */
 const SERVER_ANSWER_LIMIT_MS = 30_000;
 
@@ -316,7 +320,7 @@ export class EvidenceSession {
     // Tied to the held row, not to ERROR: a later local save writes
     // LOCAL_DURABLE while the same row is still refused (review #811 c.6419592134).
     const refused = !this.closedBy && this.owed > 0 && (this.refused || this.manualOnly);
-    const submitted = this.closedBy === "submission" || this.work?.submitted === true;
+    const submitted = this.submitted;
     const stopped = !this.closedBy && this.stopped !== null;
     const state = this.state();
     const waiting = state === "ERROR" && this.waitingSeq === this.seq && this.loaded && !this.ended && !this.halted &&
@@ -1228,16 +1232,26 @@ export class EvidenceSession {
     }
   }
 
+  /** The work is submitted: closed by its submission here, or the server said so when it opened. */
+  private get submitted(): boolean {
+    return this.closedBy === "submission" || this.work?.submitted === true;
+  }
+
   /**
    * The copies `adoptServer` kept, newest first, read as the session reads
    * its journal: a v3 session's only under its verified opening. Null when
-   * they cannot be read (no verified v3 opening, a journal error).
+   * they cannot be read (no verified v3 opening, a journal error). A kept text
+   * the submitted document already is, whatever way it got there, is not told
+   * as `unreceived` (OPORAVAK-SLANJA).
    */
   async salvage(): Promise<SalvageCopy<VersionedDocument>[] | null> {
     const { journal } = this.deps;
     if (!journal.readSalvage || (this.deps.schemaVersion !== undefined && !this.verified)) return null;
     try {
-      return this.verified ? await journal.readSalvage(this.id, this.verified) : await journal.readSalvage(this.id);
+      const copies = await journal.readSalvage(this.id, this.verified ?? undefined, this.submitted);
+      const submitted = this.work?.submitted ? contentOf(JSON.parse(new TextDecoder().decode(this.work.document))) : null;
+      return submitted === null ? copies : copies.map(({ unreceived, ...copy }) =>
+        unreceived === undefined || contentOf(unreceived) === submitted ? copy : { ...copy, unreceived });
     } catch {
       return null;
     }

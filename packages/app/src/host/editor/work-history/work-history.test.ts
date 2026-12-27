@@ -476,7 +476,7 @@ describe("WorkHistoryHost", () => {
 it("closes the device preview when the current reader no longer owns that copy, even with the same id", async () => {
   const port = fakeTimeMachinePort();
   const copy = (text: string) => ({
-    id: 1, at: "2026-12-01T10:00:00Z",
+    id: 1, at: "2026-12-01T10:00:00Z", keptByAuthor: false,
     document: JSON.stringify({ schemaVersion: 1, nodes: [{ type: "paragraph", id: "cccccccc-cccc-4ccc-8ccc-000000000001", children: [{ type: "text", text, marks: [] }] }] }),
   });
   const first = copy("Prvi primjer.");

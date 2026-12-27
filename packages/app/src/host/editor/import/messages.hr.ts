@@ -46,6 +46,18 @@ export const importHostHr = {
       table: "Tablice (pojednostavljene)",
       textBox: "Tekstni okviri",
     },
+    lostSymbols: "Znakovi iz fonta sa simbolima koji se ne prenose ispravno",
+    lostFormats: "Oblik koji se ne prenosi, među ostalim",
+    lostFormatsShown: (formats: readonly (readonly [name: string, count: number])[]) =>
+      formats.map(([name, count]) => `${name}\u00a0(${count.toLocaleString("hr-HR")})`).join(", "),
+    formatNames: {
+      bold: "podebljano", italic: "kurziv", underline: "podcrtano", underlineStyle: "dvostruko i drugo posebno podcrtavanje",
+      strikethrough: "precrtano", highlight: "isticanje", color: "boja teksta", fontSize: "veličina slova", caps: "velika slova",
+      superscript: "eksponent", subscript: "indeks", headingLevel: "razina naslova", headingNumber: "broj naslova",
+      listMarker: "oznaka stavke", alignment: "poravnanje", indent: "uvlaka", tab: "tabulator", lineBreak: "prijelom retka",
+      pageBreak: "prijelom stranice", link: "odredište poveznice",
+    },
+    otherFormat: "drugo oblikovanje",
   },
   waiting: "Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.",
   confirm: "Potvrdi uvoz",

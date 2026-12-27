@@ -32,9 +32,9 @@ const CONFIRMED: Reply = { status: 200, json: { importId: IMPORT, eventId: "izmi
 // What the server read from an invented Word file with underline, formulas and lists, without its picture.
 const run = (text: string, ...marks: string[]) => ({ type: "text", text, marks: [...marks, "imported"] });
 const id = (n: number) => `66666666-6666-4666-8666-66666666666${n}`;
-const reviewOf = (content: unknown, omitted: unknown[]): Reply => ({ status: 200, json: {
+const reviewOf = (content: unknown, omitted: unknown[], formattingOmitted?: unknown[]): Reply => ({ status: 200, json: {
   importId: "77777777-7777-4777-8777-777777777777", manifestSha256: "c".repeat(64), source: "import", evidenceKind: "imported",
-  fileFormat: "docx", content, omitted, traces: [], rawByteLength: 12, fileName: "izmisljeni-rad.docx",
+  fileFormat: "docx", content, omitted, ...(formattingOmitted && { formattingOmitted }), traces: [], rawByteLength: 12, fileName: "izmisljeni-rad.docx",
 } });
 const REVIEW = reviewOf({ schemaVersion: 5, sources: [], nodes: [
   { type: "paragraph", id: id(1), children: [run("Ogledni "), run("podcrtani", "underline"), run(" dio i "), { type: "inlineFormula", tex: "x^2" }] },
@@ -219,6 +219,36 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
         await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-pregled-${width}-kraj.png` });
       }
       expect(await page.evaluate(() => (window as unknown as { __importCsp: string[] }).__importCsp)).toEqual([]);
+    });
+  }
+
+  // UVOZ-IZOSTAVLJENO-WEB
+  const KINDS = ["alignment", "bold", "caps", "color", "fontSize", "headingLevel", "headingNumber", "highlight", "indent", "italic", "laterKind", "lineBreak",
+    "link", "listMarker", "pageBreak", "strikethrough", "subscript", "superscript", "symbol", "tab", "underline", "underlineStyle"];
+  for (const { name, left, rows } of [
+    { name: "jedan", left: [{ kind: "strikethrough", count: 2 }], rows: ["Oblik koji se ne prenosi, među ostalim precrtano (2)"] },
+    { name: "mnogo", left: KINDS.map((kind, n) => ({ kind, count: n + 1 })), rows: [
+      "Znakovi iz fonta sa simbolima koji se ne prenose ispravno 19",
+      "Oblik koji se ne prenosi, među ostalim podebljano (2), kurziv (10), podcrtano (21), dvostruko i drugo posebno podcrtavanje (22), precrtano (16), isticanje (8), boja teksta (4), veličina slova (5), velika slova (3), eksponent (18), indeks (17), razina naslova (6), broj naslova (7), oznaka stavke (14), poravnanje (1), uvlaka (9), tabulator (20), prijelom retka (12), prijelom stranice (15), odredište poveznice (13), drugo oblikovanje (11)",
+    ] },
+  ]) for (const width of [1440, 390]) {
+    test(`names the formatting left out in one row, ${name}, ${width} px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      const { content } = REVIEW.json as { content: unknown };
+      const { dialog } = await openEditor(page, { preview: LONGER, review: reviewOf(content, [{ omittedKind: "image", count: 1 }], left), confirm: CONFIRMED });
+      await setTheme(page, "dark");
+      await fromMenu(page, "Uvezi Word ili tekst");
+      await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+      await press(page, "Pregledaj uvoz");
+      const list = dialog.getByRole("heading", { name: "Izostavljeno ili pojednostavljeno" }).locator("xpath=following-sibling::*[1]");
+      await expect(list.getByRole("listitem")).toHaveText(["Slike i crteži 1", ...rows]);
+      expect(await page.evaluate(cssTies)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await axe(page, info, `import-formatting-${name}-${width}-dark`);
+      if (process.env.IMPORT_SHOTS) {
+        await list.evaluate((element) => element.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-izostavljeno-${name}-${width}.png` });
+      }
     });
   }
 

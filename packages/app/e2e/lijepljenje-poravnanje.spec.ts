@@ -73,8 +73,8 @@ test("a heading and a paragraph dragged with the mouse to a justified one: only 
   const work = await openClipboardWork(page, context, [heading, paragraph(2, "Kratki", {}), ...between, paragraph(9, "Zadnji odlomak rada", { align: "justify" })]);
   await work.editor.locator(":scope > h2").first().click();
   await atStart(page);
-  for (let i = 0; i < 13; i += 1) await page.keyboard.press("Shift+ArrowRight");
-  await expect.poll(() => page.evaluate(() => getSelection()?.toString().replace(/\s+/gu, " "))).toBe("Naslov Kratki");
+  for (let i = 0; i < 14; i += 1) await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString().replace(/\s+/gu, " ").trim())).toBe("Naslov Kratki");
   const middle = (text: string, at: number) => work.editor.getByText(text).first().evaluate((block, offset) => {
     const range = document.createRange();
     range.setStart(document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode()!, offset);

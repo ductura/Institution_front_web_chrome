@@ -12,7 +12,7 @@ import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import { besidePointer, cssZoomOf, ToolRing, type RingItem, type RingOpen, type RingPlace } from "@ductura/ui";
 
@@ -43,6 +43,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   const [said, setSaid] = useState("");
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<RingPreview | null>(null);
+  const count = useRef(0);
 
   const clear = () => {
     setSpot(null);
@@ -76,7 +77,10 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     const { dom } = editor.view;
     const sheet = dom.getBoundingClientRect();
     const zoom = cssZoomOf(dom);
-    setSpot((old) => ({ ...tools, press, x: (at.x - sheet.x) / zoom, y: (at.y - sheet.y) / zoom, id: (old?.id ?? 0) + (same && old ? 0 : 1) }));
+    // Counted here, not from the old dot: React may draw this one before it takes the old one away, and a number that
+    // then changed would make a new button, without the focus.
+    const next = count.current += 1;
+    setSpot((old) => ({ ...tools, press, x: (at.x - sheet.x) / zoom, y: (at.y - sheet.y) / zoom, id: same && old ? old.id : next }));
     return true;
   };
   const change = (next: RingOpen) => {
@@ -134,11 +138,14 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   useEffect(() => {
     if (editor.isDestroyed) return;
     const { dom } = editor.view;
-    const drawn = ringPreview(editor, () => { if (hasSpot()) { clearTimeout(timer); clearNow(); } });
+    const drawn = ringPreview(editor, () => { if (hasSpot()) { stop(); clearNow(); } });
     preview.current = drawn;
     const on = new AbortController();
     const { signal } = on;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /** Puts the dot of a selection made with the keys, while it waits for the timer. */
+    let due: (() => void) | null = null;
+    const stop = () => { clearTimeout(timer); due = null; };
     let down = false;
     /** Where the mouse was let go; null once the keys move the selection. */
     let pointer: Point | null = null;
@@ -153,14 +160,14 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     let keyed = false;
     openAt.current = (event) => {
       if (!mouse) return false;
-      clearTimeout(timer);
+      stop();
       pointer = besidePointer(event);
       press = pressAt(event, false);
       return byRightClick(pointer, press);
     };
 
     dom.addEventListener("pointerdown", (event) => {
-      clearTimeout(timer);
+      stop();
       pointer = null;
       keyed = false;
       held = false;
@@ -173,7 +180,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       if (mouse || !down) return;
       held = true;
       down = false;
-      clearTimeout(timer);
+      stop();
       clearNow();
     }, { signal, capture: true });
     window.addEventListener("pointerup", (event) => {
@@ -204,8 +211,15 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     // On an empty line the sheet only holds the focus on Tab (`blockStartTab`) and nothing is written.
     const idle = () => { const { parent } = editor.state.selection.$from; return parent.type.name === "paragraph" && parent.content.size === 0; };
     window.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey) return;
+      // A Tab pressed before the dot is shown is for that dot too: without this it would do nothing.
+      if (due && !event.shiftKey && (!event.defaultPrevented || idle()) && event.target === dom) {
+        const put = due;
+        stop();
+        flushSync(put);
+      }
       const dot = host.current?.querySelector("button");
-      if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey || !dot) return;
+      if (!dot) return;
       if (document.activeElement === dot) {
         // The dot stands at the end of the page, but in the order of keys it follows the text.
         dom.focus({ preventScroll: true });
@@ -218,31 +232,33 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
 
     const moved = () => {
       if (down || held) return;
-      clearTimeout(timer);
+      stop();
       if (pointer) { putNow(pointer, press, hasSpot()); return; }
       clearNow();
       const { empty, $from } = editor.state.selection;
       if (empty && !(keyed && $from.parent.content.size === 0)) return;
-      timer = setTimeout(() => {
+      due = () => {
+        due = null;
         if (editor.isDestroyed || !editor.view.hasFocus()) return;
         try {
           const end = editor.view.coordsAtPos(editor.state.selection.to, -1);
           putNow({ x: end.right + 16, y: end.bottom + 16 }, null);
         } catch { /* not drawn yet: no dot */ }
-      }, DELAY_MS);
+      };
+      timer = setTimeout(due, DELAY_MS);
     };
     const changed = ({ transaction }: { transaction: Transaction }) => {
       const jump = transaction.getMeta(QUIET_SELECTION);
       // Marks and kinds of blocks leave every letter in its place; anything else is writing.
       if (!jump && !transaction.steps.some((step) => step instanceof ReplaceStep)) return;
-      clearTimeout(timer);
+      stop();
       pointer = null;
       keyed = false;
       clearNow();
     };
     const blur = ({ event }: { event: FocusEvent }) => {
       if (document.activeElement === dom || (event.relatedTarget instanceof Node && host.current?.contains(event.relatedTarget))) return;
-      clearTimeout(timer);
+      stop();
       clearNow();
     };
     // A tap gives the focus only after the finger is lifted, and may leave the caret where it was.
@@ -253,7 +269,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     editor.on("blur", blur);
     return () => {
       on.abort();
-      clearTimeout(timer);
+      stop();
       editor.off("selectionUpdate", moved);
       editor.off("focus", focus);
       editor.off("transaction", changed);

@@ -515,6 +515,26 @@ function owedKeep(copies: readonly StoredCopy[], meta: SyncMeta | undefined, pen
   return copies.find((copy) => copy.keep !== undefined && copy.localSeq + 1 === meta.localSeq)?.keep ?? null;
 }
 
+/**
+ * OPORAVAK-SLANJA: the newest copy when the text the author kept over it is not on the server, with the author's last
+ * text; null otherwise. While the take is the last write that text is the kept one; after a later write it is the
+ * document of this device, until the server confirms a revision past the one the author decided about. An older
+ * copy's choice was settled by the newer take.
+ */
+function unreceivedKeep(
+  copies: readonly StoredCopy[], meta: SyncMeta | undefined, snapshot: { revision: number; document: VersionedDocument } | undefined,
+): { id: number; document: VersionedDocument } | null {
+  const last = copies.reduce<StoredCopy | null>((newest, copy) => (newest === null || copy.id! > newest.id! ? copy : newest), null);
+  if (last?.keep === undefined || meta === undefined) return null;
+  if (last.localSeq + 1 === meta.localSeq) return { id: last.id!, document: last.keep.document };
+  return snapshot !== undefined && snapshot.revision <= last.keep.revision ? { id: last.id!, document: snapshot.document } : null;
+}
+
+/** Whether a copy is the author's only sight of its text: replaced by the server's version, or kept and never received. */
+export function outsideWork(copy: Pick<StoredCopy, "keep" | "kept" | "unreceived">): boolean {
+  return copy.unreceived !== undefined || (copy.keep === undefined && copy.kept === undefined);
+}
+
 /** What one read of a document's rows tells; `undelivered`: the text the server does not take, null when there is none. */
 export type DocumentPeek = { readonly held: boolean; readonly undelivered: VersionedDocument | null };
 const NO_TEXT_HELD: DocumentPeek = { held: false, undelivered: null };
@@ -648,6 +668,32 @@ export class AtomicDexieJournal {
       const undelivered = rows.length === 0 ? meta?.evidenceStopped !== undefined
         : meta?.refusedLocalSeq !== undefined && meta.refusedLocalSeq === Math.min(...rows.map((row) => row.localSeq));
       return { held: documentHolds(rows.length + intents, snapshot !== undefined, meta, copies), undelivered: undelivered && snapshot ? snapshot.document : null };
+    } finally {
+      db.close();
+    }
+  }
+
+  /**
+   * OPORAVAK-SLANJA: whether this device keeps a copy of `documentId` that "Povijest rada" would list (`outsideWork`),
+   * for a tab that cannot read the copies themselves. The same peek as above; a fenced journal holds nothing.
+   */
+  static async peekCopies(scopeHash: string, documentId: string, options?: DexieOptions): Promise<boolean> {
+    if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
+    const db = await openForPeek(scopeHash, options);
+    if (!db) return false;
+    try {
+      const names = new Set(Array.from(db.objectStoreNames));
+      if (!names.has("salvage")) return false;
+      const tx = db.transaction([...names], "readonly");
+      const ask = <T,>(request: IDBRequest<T>): Promise<T> => new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const [fence, copies] = await Promise.all([
+        names.has("control") ? ask(tx.objectStore("control").getAll() as IDBRequest<JournalControl[]>) : [],
+        ask(tx.objectStore("salvage").index("documentId").getAll(documentId) as IDBRequest<StoredCopy[]>),
+      ]);
+      return !fence.some((row) => row.key === "logout") && copies.some(outsideWork);
     } finally {
       db.close();
     }
@@ -1513,16 +1559,21 @@ export class AtomicDexieJournal {
     ));
   }
 
-  /** The copies kept for `documentId`, newest first. */
+  /** The copies kept for `documentId`, newest first; for a `submitted` work with the kept text the server did not receive. */
   async readSalvage(documentId: string): Promise<SalvageCopy[]>;
-  async readSalvage(documentId: string, work: VerifiedWorkOpening): Promise<SalvageCopy<VersionedDocument>[]>;
-  async readSalvage(documentId: string, work?: VerifiedWorkOpening): Promise<SalvageCopy<VersionedDocument>[]> {
+  async readSalvage(documentId: string, work: VerifiedWorkOpening | undefined, submitted?: boolean): Promise<SalvageCopy<VersionedDocument>[]>;
+  async readSalvage(documentId: string, work?: VerifiedWorkOpening, submitted = false): Promise<SalvageCopy<VersionedDocument>[]> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
-    return this.whileUsable(async () => {
+    return this.whileUsable(() => this.db.transaction("r", this.db.salvage, this.db.meta, this.db.snapshots, async () => {
       const copies = await this.db.salvage.where("documentId").equals(documentId).toArray();
-      for (const copy of copies) assertWorkSchema(documentId, copy.document, work);
+      const late = submitted ? unreceivedKeep(copies, await this.db.meta.get(documentId), await this.db.snapshots.get(documentId)) : null;
+      for (const copy of copies) {
+        if (copy.id === late?.id) copy.unreceived = late?.document;
+        assertWorkSchema(documentId, copy.document, work);
+        assertWorkSchema(documentId, copy.unreceived, work);
+      }
       return (copies as SalvageCopy<VersionedDocument>[]).sort((a, b) => b.id - a.id);
-    });
+    }));
   }
 
   /**
@@ -1547,7 +1598,9 @@ export class AtomicDexieJournal {
    * session (the caller's rule); sign-out itself never calls it (D-118).
    * Copies kept outside the work and every other document stay as they are;
    * a copy only loses its settled choice (`keep`), because the sequence that
-   * settled it starts again when the work goes on (ED-POB-16).
+   * settled it starts again when the work goes on (ED-POB-16). A kept text the
+   * server did not receive stays with its copy (`unreceived`) as the author chose
+   * it; what was written after that choice is deleted with the rest.
    */
   async discardAfterSubmission(documentId: string): Promise<void> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
@@ -1555,7 +1608,10 @@ export class AtomicDexieJournal {
       "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents, this.db.salvage],
       async () => {
         if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
-        await this.db.salvage.where("documentId").equals(documentId).modify((copy) => {
+        const own = this.db.salvage.where("documentId").equals(documentId);
+        const late = unreceivedKeep(await own.toArray(), await this.db.meta.get(documentId), await this.db.snapshots.get(documentId));
+        await own.modify((copy) => {
+          if (copy.keep !== undefined && copy.id === late?.id) copy.unreceived = copy.keep.document;
           if (copy.keep !== undefined) copy.kept = true;
           delete copy.keep;
         });

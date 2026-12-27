@@ -4,6 +4,8 @@ import { annotatedReplay, interruptedReplay, serveReplay } from "./fixtures/repl
 import { expect, test } from "./fixtures/test";
 
 const SHOTS = process.env.STORY_SHOTS;
+// The sheets Chromium actually wrote: one "/Type /Page" object each ("/Pages" is their list).
+const sheets = (pdf: Buffer) => pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length ?? 0;
 test.use({ deviceScaleFactor: SHOTS ? 2 : 1 });
 
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
@@ -64,6 +66,8 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await expect(page.locator("main").first()).toBeHidden();
     const pdf = await page.pdf({ path: SHOTS && width > 1000 ? `${SHOTS}/ispis.pdf` : undefined, format: "A4", margin: { top: "18mm", bottom: "18mm", left: "16mm", right: "16mm" } });
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    // Two changes fit one sheet: no empty second one.
+    expect(sheets(pdf)).toBe(1);
     expect(await page.evaluate(() => (window as unknown as { refused: string[] }).refused)).toEqual([]);
   });
 }
@@ -79,4 +83,16 @@ test("a break inside the chosen part is printed", async ({ page }) => {
   await story.getByRole("checkbox", { name: /cijeli dan/ }).first().check();
   await story.getByRole("button", { name: "Ispiši odabrano" }).click();
   await expect(page.locator("[data-story-paper]")).toContainText(gap);
+});
+
+test("a short whole story prints on one sheet", async ({ page }) => {
+  await page.addInitScript(() => { window.print = () => {}; });
+  const { path } = await serveReplay(page, "teacher", interruptedReplay());
+  await page.goto(path);
+  const story = page.locator("details[data-replay-story]");
+  await story.locator("summary").first().click();
+  await story.getByRole("button", { name: "Ispiši", exact: true }).click();
+  await expect(page.locator("[data-story-paper]")).toHaveCount(1);
+  await page.emulateMedia({ media: "print" });
+  expect(sheets(await page.pdf({ format: "A4", margin: { top: "18mm", bottom: "18mm", left: "16mm", right: "16mm" } }))).toBe(1);
 });

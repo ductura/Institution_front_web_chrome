@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { useTableHost, type TableHostApi } from "./TableHost";
+import { trackTextFocus } from "../text-focus";
 import { tableHr } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -118,6 +119,27 @@ describe("Uredi tablicu", () => {
     await choose("removeRow");
     expect(fields(0).rows).toEqual(GRID);
     expect(fields(1).rows).toEqual([["x2", "y2"]]);
+  });
+
+  it("changes nothing from a field beside the sheet, neither opened there nor with the window already open", async () => {
+    await render(table(GRID));
+    const stop = trackTextFocus(editor);
+    const field = document.body.appendChild(document.createElement("textarea"));
+    await enter(1, 1);
+    await act(async () => { field.focus(); });
+    expect(api.edit()).toBe(false);
+    expect(entry("addRow")).toBeNull();
+    await enter(1, 1);
+    await act(async () => { api.edit(); });
+    await act(async () => { field.focus(); });
+    for (const id of ["removeRow", "addColumn", "moveRowUp"]) await act(async () => { entry(id)!.click(); });
+    expect(fields().rows).toEqual(GRID);
+    expect(document.body.textContent).toContain(tableHr.moveRefused);
+    // Back in the cell the same window works.
+    await enter(1, 1);
+    await act(async () => { entry("removeRow")!.click(); });
+    expect(fields().rows).toEqual([GRID[0], GRID[2]]);
+    stop();
   });
 
   it("stays on the cell for the next change, and says what it did", async () => {
