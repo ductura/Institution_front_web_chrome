@@ -10,6 +10,7 @@ import { zagrebEpochMs } from "../../lib/i18n/zagreb";
 import styles from "./ProcessSummaryView.module.css";
 import { overviewHr as overview } from "./ProcessSummaryView.messages.hr";
 import { ProcessPerspective } from "./ProcessPerspective";
+import { stepsNotReceivedLine, stepsNotReceivedOf } from "./steps-not-received";
 import { zagrebParts } from "./zagreb-time";
 
 const t = messagesHr.summary;
@@ -152,6 +153,7 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
   const period = workPeriod(sessions.items);
   const minutes = period === null ? null : details?.activeEditingMinutes ?? editingMinutes(sessions.items, gaps.items);
   const transfers = details?.assistantTransfers;
+  const steps = stepsNotReceivedOf(summary);
   const sessionThreshold = `${t.sessions.threshold} ${count(sessions.breakAboveMinutes, t.units.minutesGenitive)}`;
   const listedAbove = `${t.pastes.listedThreshold} ${count(pastes.listedAboveCharacters, t.units.charactersGenitive)}`;
 
@@ -254,14 +256,18 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
       "gaps",
       t.gaps.heading,
       h("p", { className: styles.explain }, t.gaps.explanation),
-      gaps.items.length === 0
+      gaps.items.length + steps.length === 0
         ? h("p", { className: styles.empty }, t.gaps.none)
-        : list(
-            gaps.items.map((gap) => [
+        : list([
+            ...gaps.items.map((gap) => [
               `${t.gaps.item}: ${spanText(gap.previousEndedAt, gap.nextStartedAt)} `,
               evidenceKind(gaps.evidenceKind),
             ]),
-          ),
+            ...steps.map((step) => [
+              `${stepsNotReceivedLine(step, instantText)} ${t.gaps.stepsNotReceived.note} `,
+              evidenceKind("declared"),
+            ]),
+          ]),
     ),
     h(
       "p",

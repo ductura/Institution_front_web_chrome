@@ -14,6 +14,7 @@ import { withFootnoteContent } from "../../../../../editor-core/src/document/cit
 import { bodyWords } from "../../../../../lekta/ductura/jezgra.mjs";
 import type { CoreBlock, CoreBlockKind, CoreDoc, CoreReport } from "../../editor/lekta-core/types";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
+import { gapCount } from "../../../../../../src/components/summary/steps-not-received";
 import { duration, period, sessionsCount, at, type SummaryDetails } from "../n10/model";
 import type { Facts } from "../n06/model";
 import { workDigestMessages as t } from "./messages.hr";
@@ -112,7 +113,7 @@ function lektaRow(doc: LiveTextDocument | null, range: WordRange | null): Indica
 }
 
 function recordRow(summary: ProcessSummaryV1, receipt: Facts["receipt"] | undefined): Indicator {
-  const gaps = summary.gaps.items.length;
+  const gaps = gapCount(summary);
   const value = gaps === 0 ? t.record.complete : t.record.gaps(gaps);
   const detail = receipt === undefined ? t.record.receiptUnknown
     : receipt === null ? t.record.noReceipt
@@ -142,7 +143,7 @@ export function glanceOf({ document, summary, range }: DigestInput): Glance {
     sessions: summary.sessions.items.map((s) => Math.max(1, Math.round((Date.parse(s.to) - Date.parse(s.from)) / 60_000))),
     sources: document === null ? null : sourcesOf(document),
     deviations: document === null ? null : lektaOf(document, range).deviations,
-    gaps: summary.gaps.items.length,
+    gaps: gapCount(summary),
   };
 }
 

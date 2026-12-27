@@ -36,7 +36,7 @@ function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHr
       {moment.kind === "note" ? <KindIcon name="replace" size={16} /> : moment.kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={moment.kind} />}
     </span>
     {moment.kind === "note" ? <span className={styles.note}><span className="visually-hidden">{m.note}: </span>„{moment.text}”</span>
-      : <span>{moment.kind === "paste" ? m.moment.paste(moment.characters) : m.moment[moment.kind]}
+      : <span>{moment.kind === "paste" ? m.moment.paste(moment.characters) : moment.kind === "gap" && moment.line ? moment.line : m.moment[moment.kind]}
         {destination && <><br /><small>{destination.kind === "step" ? m.openChange : m.findSession}</small></>}
       </span>}
     <span className={styles.day}>{moment.kind !== "note" && typeof moment.session === "number" && <>{m.session(moment.session)}, </>}{dayOf(moment.at)}</span>
@@ -59,7 +59,7 @@ function Place({ entry, replayHref, from, changeAt }: { entry: Entry; replayHref
   const destination = isSent(entry) || entry.kind === "note" || replayHref === null ? null : target(entry, changeAt);
   const line = isSent(entry) ? overviewMessages.events[entry.kind]
     : entry.kind === "note" ? <span className={styles.note}>„{entry.text}”</span>
-    : entry.kind === "paste" ? m.moment.paste(entry.characters) : m.moment[entry.kind];
+    : entry.kind === "paste" ? m.moment.paste(entry.characters) : entry.kind === "gap" && entry.line ? entry.line : m.moment[entry.kind];
   return <li className={styles.place} data-kind={entry.kind}>
     <span className={styles.sign} aria-hidden="true">
       {isSent(entry) ? <EventIcon kind={entry.kind} /> : entry.kind === "note" ? <KindIcon name="replace" size={16} />

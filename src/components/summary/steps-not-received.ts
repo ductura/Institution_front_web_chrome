@@ -1,0 +1,34 @@
+// OS-2: the optional `stepsNotReceived` of the process summary, the same break the replay marks. It is declared by
+// the browser, not observed, and it says only when: no cause, no number of steps, nothing about the student. Every
+// reader that lists or counts the gaps of the record goes through here, so a list and its state never disagree.
+import { messagesHr } from "../../lib/i18n/messages.hr";
+
+export type StepsNotReceived = { readonly previousEndedAt?: string; readonly nextStartedAt: string };
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+const isItem = (value: unknown): value is StepsNotReceived =>
+  isRecord(value) && typeof value.nextStartedAt === "string"
+  && (value.previousEndedAt === undefined || typeof value.previousEndedAt === "string");
+
+/** The items of the field; none without it. Null for a value of any other shape. */
+export function readStepsNotReceived(summary: object): readonly StepsNotReceived[] | null {
+  const field = (summary as { readonly stepsNotReceived?: unknown }).stepsNotReceived;
+  if (field === undefined) return [];
+  if (!isRecord(field) || field.evidenceKind !== "declared" || !Array.isArray(field.items)) return null;
+  return field.items.every(isItem) ? field.items : null;
+}
+
+export const stepsNotReceivedOf = (summary: object): readonly StepsNotReceived[] => readStepsNotReceived(summary) ?? [];
+
+/** Every gap the record states: the observed ones and the declared ones. */
+export const gapCount = (summary: { readonly gaps: { readonly items: readonly unknown[] } }): number =>
+  summary.gaps.items.length + stepsNotReceivedOf(summary).length;
+
+/** The row of one item; `at` writes an instant the way the list around it does. */
+export function stepsNotReceivedLine(step: StepsNotReceived, at: (iso: string) => string): string {
+  const t = messagesHr.summary.gaps.stepsNotReceived;
+  return step.previousEndedAt === undefined
+    ? t.before.replace("{to}", at(step.nextStartedAt))
+    : t.between.replace("{from}", at(step.previousEndedAt)).replace("{to}", at(step.nextStartedAt));
+}

@@ -13,6 +13,7 @@
  * `unavailable` and never reaches the screen.
  */
 
+import { gapCount, readStepsNotReceived } from "../components/summary/steps-not-received";
 import { browserTransport, createApi, type ApiOptions, type ApiResult } from "./api";
 
 /** The summary exactly as the contract gives it (the same type as ProcessSummaryView in #120). */
@@ -27,11 +28,13 @@ const forward = (span: { from: string; to: string }) => span.from <= span.to;
 /** True when a summary that matches the schema also agrees with itself. */
 export function summaryAgrees(summary: ProcessSummaryV1): boolean {
   const { sessions, pastes, gaps, recordState } = summary;
+  const steps = readStepsNotReceived(summary);
   return sessions.count === sessions.items.length
     && sessions.items.every(forward)
     && pastes.listed.every((paste) => forward(paste.at) && paste.characters > pastes.listedAboveCharacters)
     && gaps.items.every((gap) => gap.previousEndedAt <= gap.nextStartedAt)
-    && recordState === (gaps.items.length === 0 ? "complete" : "has_gaps");
+    && steps !== null && steps.every((step) => step.previousEndedAt === undefined || step.previousEndedAt <= step.nextStartedAt)
+    && recordState === (gapCount(summary) === 0 ? "complete" : "has_gaps");
 }
 
 /**

@@ -38,6 +38,7 @@ export const originMessages = {
     assistant: "Tekst iz AI pomoćnika",
     gap: "Praznina u zapisu",
   },
+  declared: "Vrsta dokaza: izjavljeno.",
   note: "Napomena studenta",
   all: (n: number): string => `Prikaži svih ${n}`,
   count: (n: number): string => countHr(n, "stavka", "stavke", "stavki"),
