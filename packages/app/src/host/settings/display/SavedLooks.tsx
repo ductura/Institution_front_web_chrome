@@ -32,7 +32,7 @@ export function SavedLooks({ names, active, choose, rename, copy, remove }: Prop
           mode === "copy" ? "Novi izgled" : "Obrisati izgled?"}</h3>
           <button type="button" onClick={close} aria-label="Zatvori izglede">×</button></header>
         {mode === "list" ? <>
-          <small>{names.length} od 10 · Do odjave u ovom pregledniku</small>
+          <small>{names.length} od 10. Do odjave u ovom pregledniku</small>
           <div className="lookList">
             {names.map((n, i) => <button key={i} type="button" aria-pressed={i === active}
               onClick={() => { choose(i); close(); }}>{n}</button>)}
