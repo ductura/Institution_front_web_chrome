@@ -26,4 +26,6 @@ export const storyMessages = {
   proseTitle: "Nastanak rada",
   prose: "Čitaj i ispiši kao tekst bez tablice",
   print: "Ispiši",
+  unlessRow: "Iznimke su navedene u retku.",
+  noLevel: "Vrsta dokaza nije navedena.",
 };

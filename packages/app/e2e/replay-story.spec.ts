@@ -14,7 +14,8 @@ for (const width of [1440, 360]) {
     await story.locator("summary").first().focus();
     await page.keyboard.press("Enter");
     await expect(story.getByText("5 promjena", { exact: false })).toBeVisible();
-    await page.keyboard.press("Tab");
+    // The reading and printing controls stand above the days: the checkbox, "Ispiši", then the first day.
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     const rows = story.getByRole("row");
     await expect(rows.filter({ hasText: OWN_TEXT })).toHaveCount(1);
