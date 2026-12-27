@@ -119,20 +119,20 @@ for (const role of ["student", "teacher"] as const) {
     };
 
     // The verified record begins late, then has a second break before step 2.
-    await expectFrame(1, "praznina u zapisu");
+    await expectFrame(1, "Praznina u zapisu");
     await expect(play).toHaveAttribute("aria-pressed", "false");
     await play.click();
     await expect(play).toHaveAttribute("aria-pressed", "true");
     await page.clock.fastForward(4000);
-    await expectFrame(2, "praznina u zapisu");
+    await expectFrame(2, "Praznina u zapisu");
     await expect(play).toHaveAttribute("aria-pressed", "false");
     await page.clock.fastForward(8000);
-    await expectFrame(2, "praznina u zapisu");
+    await expectFrame(2, "Praznina u zapisu");
 
     await play.click();
     await page.clock.fastForward(4000);
     await expectFrame(3, "Sesija 2");
-    await expect(caption).not.toContainText("praznina u zapisu");
+    await expect(caption).not.toContainText("Praznina u zapisu");
     await page.clock.fastForward(4000);
     await expect(play).toHaveAttribute("aria-pressed", "false");
     await expectFrame(3, "Sesija 2");

@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Dialog, TextArea } from "@ductura/ui";
 
 import { footnoteText } from "./footnote-text";
 import { footnoteMessages as t } from "./messages.hr";
 import { firstField } from "../ogl-modal/first-field";
 
-type Footnote = { readonly number: number; readonly text: string };
+/** `words`: the note as it reads when it holds formatted text or a citation. The field writes plain text only, so such a note is only read. */
+type Footnote = { readonly number: number; readonly text: string; readonly words?: ReactNode };
 
 type FootnoteDialogProps = {
   onClose: () => void;
@@ -24,7 +25,8 @@ export function FootnoteDialog(props: FootnoteDialogProps) {
   const [text, setText] = useState(note?.text ?? "");
   const [error, setError] = useState<string>();
   const canWrite = props.mode !== "read";
-  const showField = canWrite && editing;
+  const locked = note?.words !== undefined;
+  const showField = canWrite && editing && !locked;
   const prepared = showField ? footnoteText(text) : null;
 
   function finish(applied: boolean) {
@@ -47,13 +49,16 @@ export function FootnoteDialog(props: FootnoteDialogProps) {
           </Button>}
         {props.mode === "edit" && !showField && <>
           <Button tone="quiet" onClick={() => finish(props.onRemove())}>{t.remove}</Button>
-          <Button onClick={() => { setText(props.note.text); setError(undefined); setEditing(true); }}>{t.edit}</Button>
+          {!locked && <Button onClick={() => { setText(props.note.text); setError(undefined); setEditing(true); }}>{t.edit}</Button>}
         </>}
       </>}>
       {showField
         ? <TextArea autoFocus label={t.text} hint={t.hint} error={prepared === null ? t.invalidText : undefined} value={text}
             onChange={(event) => { setText(event.target.value); setError(undefined); }} />
-        : <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note?.text || t.empty}</p>}
+        : <>
+            <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note?.words ?? (note?.text || t.empty)}</p>
+            {locked && canWrite && <p>{t.formatted}</p>}
+          </>}
     </Dialog>
   );
 }

@@ -7,17 +7,17 @@ export const recordLimitsMessages = {
   notSeen: "U zapis ne ulazi",
   notSeenItems: [
     "koja je tipka pritisnuta ni koliko je držana",
-    "druge kartice, aplikacije i zaslon",
+    "druge kartice, aplikacije i zaslon, ni je li prozor preko cijelog zaslona",
     "međuspremnik, osim onoga što student zalijepi",
     "IP adresa i podaci o uređaju",
     "razgovori s AI pomoćnikom dok ih student ne priloži izjavi",
-    "kamera ni mikrofon, osim diktiranja koje student sam uključi",
+    "slika s kamere ni zvuk s mikrofona. Mikrofon radi za diktiranje koje student sam uključi, a u rad ulazi samo tekst",
   ],
   notShown: "Zapis ne pokazuje",
   notShownItems: [
-    "tko je sjedio za uređajem",
+    "tko je sjedio za uređajem. Ductura ne prepoznaje osobu po glasu ni rukopisu",
     "zašto je nešto promijenjeno ni koliko je truda uloženo",
-    "što znači stanka, brzina pisanja ili velik umetak",
+    "što znači stanka, brzina pisanja ili velik umetak. Stanka i nalet teksta nisu znak da je nešto pogrešno",
   ],
-  person: "Zaključak donosi nastavnik, nakon razgovora sa studentom.",
+  person: "Odluku donosi čovjek: nastavnik, nakon razgovora sa studentom.",
 };

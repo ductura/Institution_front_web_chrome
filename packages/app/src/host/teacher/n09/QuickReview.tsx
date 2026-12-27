@@ -4,7 +4,7 @@ import { quickReviewMessages as m } from "./quick-review/messages.hr";
 import css from "./QuickReview.module.css";
 
 export function QuickReview({ start, compact = false }: { /** Beside the main button: the name and the lengths in one line. */ compact?: boolean; start: (seconds: number, from: HTMLButtonElement) => void }) {
-  const durations = compact ? m.compactSeconds.map(seconds => [seconds, m.duration(seconds)] as const) : m.durations;
+  const durations = compact ? m.durations.map(([seconds]) => [seconds, m.duration(seconds)] as const) : m.durations;
   return <div className={compact ? css.compact : css.quick} role="group" aria-label={m.title} title={compact ? m.hint : undefined}>
     <div className={css.options}>
       <strong>{compact ? m.compactTitle : m.title}</strong>

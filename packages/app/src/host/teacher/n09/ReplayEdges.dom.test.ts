@@ -61,6 +61,21 @@ const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
 
 describe("N09Player: the edges of the replay's window", () => {
+  it("offers 30 s, 2 min and 10 min without sessions and ends a short record early", async () => {
+    const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]);
+    const host = show(built);
+    const group = host.querySelector('[role=group][aria-label="Brzi pregled"]')!;
+    expect([...group.querySelectorAll("button")].map(b => b.textContent)).toEqual(["30 sekundi", "2 minute", "10 minuta"]);
+    vi.useFakeTimers();
+    act(() => byText(group, "10 minuta").click());
+    expect(win(host).textContent).toContain("10 min");
+    expect(win(host).textContent).toContain("Sve promjene");
+    // Three changes take 3,6 s of the ten minutes: the review ends there.
+    for (let i = 0; i < 3; i++) act(() => { vi.advanceTimersByTime(1500); });
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("plays captions from the closed tools, pauses at a gap and announces the submitted change once", async () => {
     const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]);
     const player: Player = { ...built, entries: [...built.entries, { entry: "gap", gap: "resumed", beforeIndex: 2 }] };
@@ -85,14 +100,14 @@ describe("N09Player: the edges of the replay's window", () => {
     act(() => { vi.advanceTimersByTime(3999); });
     expect(shown(host)).toBe(m.sliderValue(1, 3));
     act(() => { vi.advanceTimersByTime(1); });
-    expect(caption()).toContain(m.sourceGap);
+    expect(caption()).toContain("Praznina u zapisu.");
     expect(play.getAttribute("aria-pressed")).toBe("false");
     act(() => { vi.advanceTimersByTime(20000); });
     expect(shown(host)).toBe(m.sliderValue(2, 3));
     act(() => play.click());
     act(() => { vi.advanceTimersByTime(4000); });
     expect(caption()).toContain("Sesija 2");
-    expect(caption()).toContain("Predaja rada");
+    expect(caption()).toContain("Ova je verzija rada predana.");
     expect(window.querySelector("[data-review-caption]")?.getAttribute("aria-hidden")).toBe("true");
     expect(window.querySelector("[role=status]")!.textContent).toBe(m.sliderValue(3, 3) + " " + caption());
     act(() => byText(window, "Nastavi cijeli rad").click());
@@ -109,7 +124,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const play = win(host).querySelector<HTMLButtonElement>("[data-play]")!;
     const held = () => {
       expect(shown(host)).toBe(m.sliderValue(1, 2));
-      expect(win(host).querySelector("[data-review-caption]")?.textContent).toContain(m.sourceGap);
+      expect(win(host).querySelector("[data-review-caption]")?.textContent).toContain("Praznina u zapisu.");
       expect(play.getAttribute("aria-pressed")).toBe("false");
     };
     held();

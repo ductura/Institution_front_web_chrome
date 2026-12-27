@@ -11,6 +11,13 @@ import { pasteSourceHr as t } from "./messages.hr";
 import { PasteSource } from "./PasteSourceHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom measures nothing; once the editor has the focus, which comes a frame after the citation, ProseMirror asks
+// the text where it stands to scroll to it. Without these the undo below throws whenever that frame comes first.
+const rect = () => ({ x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect;
+for (const proto of [Range.prototype, Element.prototype] as { getClientRects: unknown; getBoundingClientRect: unknown }[]) {
+  proto.getClientRects ??= () => [rect()] as unknown as DOMRectList;
+  proto.getBoundingClientRect ??= rect;
+}
 
 const SOURCE = "00000000-0000-4000-8000-00000000c0a1";
 const QUOTE = "Kišni vrt zadržava vodu s krova i polako je vraća u tlo kroz slojeve pijeska.";
@@ -71,6 +78,9 @@ describe("ED-76 Prepoznat izvor", () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
     try { await act(async () => { button(t.add)!.click(); }); } finally { clock.mockRestore(); }
     expect(children()).toHaveLength(3);
+    // The focus has arrived, as it has for a person who undoes.
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(editor!.view.hasFocus()).toBe(true);
     editor!.commands.undo();
     expect(children()).toEqual(before);
   });

@@ -131,6 +131,9 @@ export const VALIDATION_ERROR_CODES = [
   "TABLE_ALIGN_INVALID",
   "TABLE_ROW_HEIGHTS_INVALID",
   "TABLE_COLUMN_ALIGNS_INVALID",
+  // Formatted footnote content (contract v4 §3.3), appended likewise.
+  "FOOTNOTE_CONTENT_INVALID",
+  "FOOTNOTE_TEXT_MISMATCH",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

@@ -94,7 +94,7 @@ export const isBlockAtomType = (type: string): type is BlockAtomType => Object.h
 /** Attributes of each inline atom (contract v3 §3, v4 §4.1). */
 const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
   citation: ["sourceId", "locator", "via", "rq"],
-  footnote: ["text"],
+  footnote: ["text", "content"],
   crossReference: ["targetId"],
   inlineFormula: ["tex"],
 };
@@ -143,7 +143,7 @@ function inlineToTiptapV4(child: InlineNodeV4): TiptapNodeJSON {
         attrs: { sourceId: child.sourceId, locator: child.locator ?? null, via: child.via ?? null, rq: child.rq ?? null },
       };
     case "footnote":
-      return { type: "footnote", attrs: { text: child.text } };
+      return { type: "footnote", attrs: { text: child.text, content: child.content ? structuredClone(child.content) : null } };
     case "crossReference":
       return { type: "crossReference", attrs: { targetId: child.targetId } };
     case "inlineFormula":
@@ -374,8 +374,8 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
   }
   const atom: Record<string, unknown> = { type };
   for (const key of allowed) {
-    // `locator`, `via` and `rq` of a citation are optional; the rest required.
-    const optional = type === "citation" && key !== "sourceId";
+    // `locator`, `via` and `rq` of a citation and `content` of a footnote are optional; the rest required.
+    const optional = (type === "citation" && key !== "sourceId") || (type === "footnote" && key === "content");
     if (optional ? !isEmpty(attrs[key]) : attrs[key] !== undefined) atom[key] = attrs[key];
   }
   return atom as InlineNodeV4;

@@ -50,6 +50,10 @@ describe("other programs' names", () => {
     ["margine", "sample:page"], ["Navigation pane", "outline"], ["track changes", "sample:changes"],
     ["bold", "bold"], ["numbering", "numberedList"], ["find and replace", "find"],
     ["underline", "sample:underline"], ["nadji i zamijeni", "find"], ["automatska provjera pravopisa", "spellingToggle"], ["format painter", "bar:look"],
+    ["heading 1", "heading1"], ["heading 2", "heading2"], ["Heading 3", "heading3"], ["new comment", "comment"],
+    ["record changes", "sample:changes"], ["evidentiraj promjene", "sample:changes"], ["popis slika", "sheetToc"], ["table of figures", "sheetToc"],
+    ["find & replace", "find"], ["header and footer", "sample:page"], ["umetni natpis", "table"], ["outline", "outline"],
+    ["clear direct formatting", "sample:clean"], ["format paintbrush", "bar:look"], ["obostrano", "sample:style"],
   ])("%s marks %s", (query, id) => { expect(marked(query)).toBe(id); });
 
   it("lists every tool of Word's Reference tab for that word", () => {

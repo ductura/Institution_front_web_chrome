@@ -5,6 +5,7 @@ import type {
   CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, InlineNodeV4, VersionedDocument,
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { blockCitations, withVia } from "../sources-mention/citation-text";
 import type { TexCitations } from "../stem/latex";
 import { localExportText as t } from "./messages.hr";
@@ -80,6 +81,12 @@ export function citer(doc: ExportDocument, citations: TexCitations) {
   return {
     /** The citations of one block as the sheet shows them; null for a source the work does not list. */
     inBlock(children: readonly InlineNodeV4[]): ReadonlyMap<InlineNodeV4, string | null> {
+      // A numeric style numbers a source when it is first asked for, so the ones inside a footnote are asked for in their place.
+      const inOrder = withFootnoteContent(children);
+      if (inOrder !== children) for (const c of inOrder) {
+        const source = c.type === "citation" ? sources.get(c.sourceId) : undefined;
+        if (source !== undefined) citations.inText(source);
+      }
       return blockCitations(children, (c): c is Extract<InlineNodeV4, { type: "citation" }> => c.type === "citation", (citation) => {
         const { sourceId, locator } = citation;
         const source = sources.get(sourceId);

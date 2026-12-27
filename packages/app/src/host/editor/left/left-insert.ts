@@ -2,6 +2,8 @@
 // keep no kind of origin; a stash item put back is text restored from the device's storage, so it deliberately stays
 // `unknown_input` (it is not typed here and the application cannot vouch for it).
 import type { Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
+import { Fragment, Slice } from "@tiptap/pm/model";
 
 import { appChange } from "@/components/editor/origin/origin-tracker";
 
@@ -24,7 +26,20 @@ export function insertSkeleton(editor: Editor, skeleton: Skeleton): boolean {
   return chain.run();
 }
 
-/** "Vrati": puts a stashed text at the caret. Deliberately without a kind: it comes back from the device's storage. */
+/**
+ * "Vrati": puts a stashed text at the caret, as an undo step of its own. Deliberately without a kind: it comes back from
+ * the device's storage. The text is literal, never HTML, and each of its lines is a paragraph, as it was when it was set
+ * aside; only code keeps the lines in its one block.
+ */
 export function restoreStashed(editor: Editor, text: string): boolean {
-  return editor.chain().insertContent(text).focus().run();
+  if (editor.isDestroyed || !editor.isEditable) return false;
+  const { state, schema } = editor;
+  const lines = text.split(/\r?\n/u);
+  const tr = closeHistory(state.tr);
+  if (lines.length === 1 || state.selection.$from.parent.type.spec.code) tr.insertText(text);
+  else tr.replaceSelection(new Slice(Fragment.from(lines.map((line) => schema.nodes.paragraph!.create(null, line === "" ? null : schema.text(line)))), 1, 1));
+  editor.view.dispatch(tr);
+  if (editor.state.doc.eq(state.doc)) return false;
+  editor.commands.focus();
+  return true;
 }

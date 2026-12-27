@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
 import styles from "./work-page.module.css";
@@ -24,13 +25,17 @@ export function WorkPage({ back, backLabel, crumb, two = false, wide = false, fu
   );
 }
 
+/** A page without cards: its panels, those of the parts it mounts too, take no glass and no side padding. */
+export const PlainPanels = createContext(false);
+
 /** The prototype's `panel()`: a `.panel.sb-panel` with the `.sb-top` heading row (title and optional tag) and `.sb-body`. */
 export function WorkPanel({ id, title, tag, level = 1, busy = false, children }: {
   id: string; title: ReactNode; tag?: ReactNode; level?: 1 | 2; busy?: boolean; children: ReactNode;
 }) {
   const Heading = level === 1 ? "h1" : "h2";
+  const plain = useContext(PlainPanels);
   return (
-    <section className={`panel ${styles.panel}`} aria-labelledby={id} aria-busy={busy || undefined}>
+    <section className={plain ? `${styles.panel} ${styles.plain}` : `panel ${styles.panel}`} aria-labelledby={id} aria-busy={busy || undefined}>
       <div className={styles.top}>
         <Heading id={id}>{title}</Heading>
         {tag !== undefined && tag !== null && <span className="tag">{tag}</span>}

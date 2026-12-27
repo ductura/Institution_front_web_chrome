@@ -77,7 +77,6 @@ import { similarityMessages } from "../../shared/similarity/messages.hr";
 import TextOrigin from "../work-origin/TextOrigin";
 import Talk from "../work-origin/Talk";
 import { momentsOf, unlistedOf } from "../work-origin/moments";
-import originStyles from "../work-origin/origin.module.css";
 import { readMarkedText } from "../../shared/provenance/text-read";
 import { readOnce } from "../../shared/provenance/text-once";
 import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
@@ -226,12 +225,10 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   // The chapters and the map in "Svi podaci" draw the same text: one read for both.
   const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief about={<TaskLine documentId={documentId} />} />}
-    below={(read) => <div className={originStyles.pair}>
-      <TextOrigin documentId={documentId} call={text} replayHref={replayHref} />
-      <Talk changeAt={changeAt} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
-    </div>}
+    digest={(read) => <WorkDigest plain port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
+    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
+    below={() => <TextOrigin plain documentId={documentId} call={text} replayHref={replayHref} />}
+    aside={(read) => <Talk plain changeAt={changeAt} versions={read.versions ?? []} sessions={read.summary.sessions.items} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
     after={<><WorkShare documentId={documentId} folded /><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
