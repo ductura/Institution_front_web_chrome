@@ -151,8 +151,11 @@ test("Izreži from Svi alati is the cut of Ctrl+X: the same event and the same c
   };
   const byKeys = await cut(() => page.keyboard.press("Control+X"));
   expect(byKeys).toMatchObject({ source: "cut", kept: expect.stringMatching(/\|rezano$/u) });
+  const beforeUndo = seen.length;
   await page.keyboard.press("Control+Z");
   await expect(editor).toContainText("jedan rezano");
+  // The undo is sent as an event of its own: it must be in before the next cut, or it is read as that cut.
+  await expect.poll(() => seen.length, { timeout: 30_000 }).toBeGreaterThan(beforeUndo);
   await page.keyboard.press("Control+End");
   expect(await cut(() => pickAllTool(page, /^Izreži/u))).toEqual(byKeys);
 });
