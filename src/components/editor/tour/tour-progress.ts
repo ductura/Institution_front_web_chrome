@@ -1,6 +1,6 @@
+import { PALETTE_OPENED } from "../commands/dialog-request";
 import { TOUR_STEPS } from "./tour-steps";
 
-export const PALETTE_OPENED = "ductura:palette-opened";
 const paletteStep = TOUR_STEPS.find((step) => step.target === 'button[data-rail-row="find"]');
 const targets = TOUR_STEPS.map((step) => step.target).join(", ");
 

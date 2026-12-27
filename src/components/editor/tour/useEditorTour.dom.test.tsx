@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetPersonOnDevice } from "@/client/device-forget";
 import { rememberIntroLevel } from "../../../lib/intro-memory";
 import { BASIC_TITLES, TOUR_STEPS } from "./tour-steps";
+import { PALETTE_OPENED } from "../commands/dialog-request";
 import { trackTourProgress } from "./tour-progress";
 import { opensByItself, TOUR_DELAY_MS, tourKey, tourSeen, useEditorTour } from "./useEditorTour";
 
@@ -157,7 +158,7 @@ describe("useEditorTour by itself", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
     expect(guide.steps).toEqual(TOUR_STEPS);
     act(() => guide.close("dismiss"));
-    document.dispatchEvent(new Event("ductura:palette-opened"));
+    document.dispatchEvent(new Event(PALETTE_OPENED));
     act(() => root!.unmount());
     await mount();
     await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
