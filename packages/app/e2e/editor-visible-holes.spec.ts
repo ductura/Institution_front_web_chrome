@@ -3,7 +3,7 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
-import { expect, test } from "./fixtures/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
@@ -24,8 +24,7 @@ const jcs = canonicalizeJcs({
   ],
 });
 
-test("IDE-S2: Provjera cycles only through the visible chapter until the whole work is shown", async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 950 });
+async function openWork(page: Page) {
   const commits: string[] = [];
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
@@ -52,6 +51,12 @@ test("IDE-S2: Provjera cycles only through the visible chapter until the whole w
   await expect(editor).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
 
+  return { editor, commits };
+}
+
+test("IDE-S2: Provjera cycles only through the visible chapter until the whole work is shown", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const { editor, commits } = await openWork(page);
   const rail = page.locator('aside[aria-label="Struktura rada"]');
   const row = page.locator('[data-provjera-row="praznine"]');
   await page.getByRole("tab", { name: /Pregled/ }).click();
@@ -74,4 +79,43 @@ test("IDE-S2: Provjera cycles only through the visible chapter until the whole w
   await expect(row).toContainText("4 mjesta čekaju dopunu");
   await expect(after).toBeVisible();
   expect(commits).toEqual([]);
+});
+
+test.describe("IDE-S2 on a phone", () => {
+  test.use({ viewport: { width: 430, height: 900 }, hasTouch: true, isMobile: true });
+
+  test("closing the structure drawer restores jumps outside the chapter", async ({ page }) => {
+    const { editor, commits } = await openWork(page);
+    const after = editor.locator('[data-node-id="' + id(8) + '"]');
+    const dock = page.locator('[data-student-dock=""]');
+    await dock.locator('[data-dock="contents"]').tap();
+    const left = page.locator('dialog[data-drawer-side="left"]');
+    await left.getByRole("button", { name: /^Radnje za poglavlje: .*Vidljivo poglavlje/u }).tap();
+    const menu = left.locator("[data-chapter-sheet]");
+    await menu.getByRole("menuitem", { name: "Prikaži samo ovo poglavlje" }).tap();
+    await expect(menu).toBeHidden();
+    await expect(after).toHaveAttribute("aria-hidden", "true");
+
+    // Closing this drawer unmounts ChapterPanel and removes its visibility filter.
+    await left.getByRole("button", { name: "Zatvori panel", exact: true }).tap();
+    await expect(left).toHaveCount(0);
+    await expect(after).not.toHaveAttribute("aria-hidden", "true");
+    await expect(after).toBeVisible();
+
+    await editor.locator('[data-node-id="' + id(7) + '"]').tap();
+    const dismiss = dock.getByRole("button", { name: "Spusti tipkovnicu" });
+    if (await dismiss.isVisible()) await dismiss.tap();
+    await dock.locator('[data-dock="check"]').tap();
+    const right = page.locator('dialog[data-drawer-side="right"]');
+    const row = right.locator('[data-provjera-row="praznine"]');
+    await expect(row).toContainText("4 mjesta čekaju dopunu");
+    await row.tap();
+    await expect(right).toHaveCount(0);
+    await expect(editor).toBeFocused();
+    expect(await after.evaluate((node) => {
+      const selection = node.ownerDocument.getSelection();
+      return selection && node.contains(selection.anchorNode) ? selection.toString() : null;
+    })).toBe("[?]");
+    expect(commits).toEqual([]);
+  });
 });
