@@ -1,6 +1,7 @@
 // ORIG-VRSTA-WEB: text of a file or a paste the student imports goes in at the end of the work and takes the kind
 // "imported_file", never `unknown_input`. The three ways in (a file, the notebook, pasted text) share this one call.
 import type { Content, Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 
 import { asOrdinaryImport } from "@/editor";
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
@@ -9,8 +10,13 @@ import { asAppChange } from "@/components/editor/origin/origin-tracker";
 export function insertImported(editor: Editor, content: Content): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;
   const before = editor.state.doc;
-  const ran = editor.chain().focus("end").insertContent(content).command(({ tr }) => {
-    if (tr.docChanged) asAppChange(asOrdinaryImport(tr), "imported_file");
+  // Selection.atEnd may select a final image or table. Append at the document
+  // boundary instead. Only the initial empty paragraph is a placeholder.
+  const first = before.firstChild;
+  const empty = before.childCount === 1 && first?.type.name === "paragraph" && first.content.size === 0;
+  const at = empty ? 1 : before.content.size;
+  const ran = editor.chain().focus().insertContentAt(at, content).command(({ tr }) => {
+    if (tr.docChanged) asAppChange(asOrdinaryImport(closeHistory(tr)), "imported_file");
     return true;
   }).run();
   // Tiptap reports command results even when a ProseMirror filter refuses
