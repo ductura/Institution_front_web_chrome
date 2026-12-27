@@ -93,6 +93,27 @@ async function toDecision(page: Page) {
   return both;
 }
 
+test("mine asks again if the server changed between the comparison and the click", async ({ page }) => {
+  const server = await serve(page);
+  await toDecision(page);
+  const dialog = dialogOf(page);
+  const mine = dialog.getByRole("button", { name: "Zadrži tekst s ovog uređaja" });
+  await expect(dialog).toContainText("drugog");
+  await expect(dialog).not.toContainText("novija");
+  const before = server.calls.length;
+  server.revision += 1;
+  await mine.click();
+  await expect(dialog.getByRole("alert")).toContainText("Odluka nije primijenjena");
+  await expect(dialog).toContainText("novija", { timeout: 20_000 });
+  await expect(page.locator(".ProseMirror").first()).toContainText(MINE);
+  expect(server.calls.slice(before)).toEqual([]);
+  await mine.click();
+  await expect.poll(() => server.calls.slice(before).map(({ path }) => path), { timeout: 20_000 }).toEqual(["commit"]);
+  const commit = server.calls[before]!.body;
+  expect(commit.baseRevision).toBe((server.calls[0]!.body.baseRevision as number) + 2);
+  expect(Buffer.from(String(commit.document), "base64").toString("utf8")).toContain(MINE);
+});
+
 test("both versions stay: the server's by name in the history, this device's as the new version", async ({ page }) => {
   const server = await serve(page);
   const both = await toDecision(page);

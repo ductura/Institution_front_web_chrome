@@ -74,6 +74,8 @@ export const TOOL_ABOUT: Readonly<Record<string, readonly [about: string, action
   "sample:variant": ["Napišite isti odlomak na drugi način pa zadržite bolji.", "Dodaj varijantu"],
   duplicateBlock: ["Isti odlomak, tablica ili slika dolazi još jednom odmah ispod.", "Dupliciraj"],
   removeBlock: ["Briše cijeli odlomak, tablicu ili sliku. Možete poništiti.", "Obriši"],
+  sortBlocksUp: ["Označeni odlomci ili stavke s podstavkama nižu se po hrvatskoj abecedi, od manjeg broja ili od ranijeg datuma.", "Poredaj uzlazno"],
+  sortBlocksDown: ["Označeni odlomci ili stavke s podstavkama nižu se obrnutom abecedom, od većeg broja ili od kasnijeg datuma.", "Poredaj silazno"],
   moveParagraphUp: ["Odlomak, tablica ili slika mijenja mjesto s onim iznad.", "Pomakni gore"],
   moveParagraphDown: ["Odlomak, tablica ili slika mijenja mjesto s onim ispod.", "Pomakni dolje"],
   "sample:sentenceUp": ["Rečenica u kojoj je kursor ide ispred prethodne.", "Pomakni gore"],

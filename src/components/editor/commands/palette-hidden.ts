@@ -9,7 +9,7 @@ import { blockInUse, objectInUse, selectionInUse } from "../../../../packages/ap
 import { editorCommandsHr as text } from "./messages.hr";
 
 /** They take away, move or rewrite the selected text, or what stands at the cursor. */
-export const ON_SELECTION: ReadonlySet<string> = new Set(["cut", "stash", "toFootnote", "toQuote", "toTable", "caseUp", "caseLow", "caseFirst",
+export const ON_SELECTION: ReadonlySet<string> = new Set(["cut", "stash", "toFootnote", "toQuote", "toTable", "sortBlocksUp", "sortBlocksDown", "caseUp", "caseLow", "caseFirst",
   "sample:transform", "sample:sentenceUp", "sample:sentenceDown", "quoteBack", "removeCite", "variantKeep"]);
 /** They act on whole blocks: from a cell on its table (ED-POB-81), from a title on the picked block it belongs to. */
 export const ON_BLOCK: ReadonlySet<string> = new Set(["moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock", "convert", "tableToText"]);

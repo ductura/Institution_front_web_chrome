@@ -15,7 +15,8 @@
  *      and both demand the *same block*, not just the same attribute:
  *        - move: the transaction removed exactly one such block, leaving none
  *          of its text behind, and inserted exactly one block with identical
- *          type, attributes and content;
+ *          type, attributes and content. For a declared block permutation each
+ *          arrival must instead be the very same node at its declared source;
  *        - restore (undo, redo): the block carries the id of a block this
  *          state saw removed, and is identical to it as it was then.
  *   3. Content coming through the clipboard or a drop has its ids removed
@@ -60,6 +61,7 @@ import {
   type ValidationError,
 } from "../document/document";
 
+import { movedTextOf } from "./moved-text";
 import { isForeign } from "./foreign-change";
 import { canonicalToTiptap, NODE_ID_ATTRIBUTE } from "./interop";
 import { canonicalToTiptapV3 } from "./interop-v3";
@@ -562,6 +564,50 @@ function applyFixes(tr: Transaction, fixes: readonly Fix[]): Transaction {
   return tr.step(new SetNodeIds(fixes));
 }
 
+/** A sort can move identical paragraphs. Their original node objects, not their written ids, distinguish them.
+ * Prove a bijection of a closed range before keeping its ids. Other moves still go through plan(). */
+function exactTextPermutation(tr: Transaction): boolean {
+  const move = movedTextOf(tr);
+  const [step] = tr.steps;
+  if (!move || move.cut !== null || isForeign(tr) || tr.steps.length !== 1 || !(step instanceof ReplaceStep)) return false;
+  const { from, to, slice } = step;
+  if (slice.openStart || slice.openEnd || slice.size !== to - from || move.spans.length < 2 ||
+      slice.content.childCount !== move.spans.length) return false;
+  const start = tr.before.resolve(from), end = tr.before.resolve(to);
+  if (start.depth || end.depth || end.index() - start.index() !== move.spans.length) return false;
+
+  if (tr.doc.childCount !== tr.before.childCount || !tr.doc.sameMarkup(tr.before)) return false;
+  for (let i = 0; i < tr.doc.childCount; i++) {
+    if ((i < start.index() || i >= end.index()) && tr.doc.child(i) !== tr.before.child(i)) return false;
+  }
+
+  const originals = new Map<number, PmNode>();
+  let pos = from;
+  for (let i = start.index(); i < end.index(); i++) {
+    const node = tr.before.child(i);
+    if (!node.isTextblock || !carriesId(node) || !["paragraph", "bulletItem", "orderedItem"].includes(node.type.name)) return false;
+    originals.set(pos, node);
+    pos += node.nodeSize;
+  }
+  let at = from;
+  for (let i = 0; i < move.spans.length; i++) {
+    const span = move.spans[i]!;
+    const node = originals.get(span.from);
+    if (!node || span.to !== span.from + node.nodeSize || span.at !== at ||
+        slice.content.child(i) !== node || tr.doc.child(start.index() + i) !== node) return false;
+    originals.delete(span.from);
+    at += node.nodeSize;
+  }
+  // An unvalidated initial document must still get the normal repairs, even outside the selection.
+  const seen = new Set<string>();
+  for (const { node } of blocksOf(tr.before)) {
+    const id = idOf(node);
+    if (!isNodeId(id) || seen.has(id.toLowerCase())) return false;
+    seen.add(id.toLowerCase());
+  }
+  return originals.size === 0 && at === to;
+}
+
 /** The plugin that keeps block identity. One per editor state. */
 export function createNodeIdentityPlugin(mint: NodeIdMinter = newNodeId): Plugin<Removed> {
   return new Plugin<Removed>({
@@ -590,6 +636,10 @@ export function createNodeIdentityPlugin(mint: NodeIdMinter = newNodeId): Plugin
       let traced: Trace;
       const [only] = transactions;
       if (transactions.length === 1 && only !== undefined && only.before === oldState.doc) {
+        if (only.doc === newState.doc && exactTextPermutation(only)) {
+          settledDocs.add(newState.doc);
+          return null;
+        }
         traced = traceOf(only);
       } else {
         const mapping = new Mapping();
