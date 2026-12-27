@@ -2,6 +2,7 @@
 // F4-PM2-R05: Slika u studentskom editoru. Samo v4 rad nudi odabir slike; uspješan prijenos umeće čvor s id-em priloga,
 // odbijanje i mrežna greška javljaju poruku u role="alert" i ne mijenjaju dokument, a slika se prikazuje kroz readAttachment.
 import { Editor, type JSONContent } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { StepMap } from "@tiptap/pm/transform";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -89,6 +90,17 @@ const insertFromDialog = async () => {
   await settled();
 };
 const pickAndInsert = async (file: File) => { await pick(file); await insertFromDialog(); };
+function refuseDocumentEdits() {
+  const refused = vi.fn();
+  editor!.registerPlugin(new Plugin({
+    filterTransaction(tr) {
+      if (!tr.docChanged) return true;
+      refused();
+      return false;
+    },
+  }));
+  return refused;
+}
 const png = () => new File([BYTES], "a.png", { type: "image/png" });
 const message = () => document.querySelector("[data-image-message]")!;
 const imageNodes = () => (editor!.getJSON().content ?? []).filter((n) => n.type === "image");
@@ -162,6 +174,24 @@ describe("useImageHost", () => {
     await typeInto(dialogInputs()[1]!, alt);
     await insertFromDialog();
     expect(imageNodes()[0]!.attrs?.alt).toBe(alt);
+  });
+
+  it("reports a refused v5 insertion after uploading the file and keeps the original document", async () => {
+    const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
+    await render(5, api, ASSIGNMENT, { type: "doc", content: [
+      { type: "paragraph", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } },
+    ] });
+    const before = editor!.state.doc;
+    const refused = refuseDocumentEdits();
+    await pick(png());
+    await typeInto(dialogInputs()[1]!, "Ogledni vrt");
+    await insertFromDialog();
+    expect(calls.filter((c) => c.id === "work.attachments.post")).toHaveLength(1);
+    expect(refused).toHaveBeenCalledOnce();
+    expect(editor!.state.doc).toBe(before);
+    expect(imageNodes()).toHaveLength(0);
+    expect(message().getAttribute("role")).toBe("alert");
+    expect(message().textContent).toBe(imageHostHr.insertRefused);
   });
 
   it("does not dispatch a partial insertion when the new image cannot be located", async () => {
@@ -538,6 +568,21 @@ describe("ImagePlacement", () => {
     }
     expect(editor!.state.doc).toBe(before);
     vi.unstubAllGlobals();
+  });
+
+  it("reports a refused replacement and keeps the old attachment, crop and caption", async () => {
+    try {
+      const { calls } = await cuttable();
+      const before = editor!.state.doc;
+      const refused = refuseDocumentEdits();
+      await press(imageHostHr.replace);
+      await pick(png());
+      expect(calls.filter((c) => c.id === "work.attachments.post")).toHaveLength(1);
+      expect(refused).toHaveBeenCalledOnce();
+      expect(editor!.state.doc).toBe(before);
+      expect(message().getAttribute("role")).toBe("alert");
+      expect(message().textContent).toBe(imageHostHr.changed);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("replaces the file of a picture, keeping its caption and width, in one undoable step", async () => {

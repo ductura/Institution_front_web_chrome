@@ -70,6 +70,7 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
     if (editor.isDestroyed) return;
     if (!editor.isEditable) { setMessage({ text: t.disabledReadOnly, alert: true }); return; }
     const { attachmentId, attachmentSha256 } = result.value;
+    const before = editor.state.doc;
     let failure: string = t.insertRefused;
     const inserted = editor.chain().focus().command(({ commands, tr }) => {
       // A false command result alone does not stop Tiptap from dispatching the chain.
@@ -102,14 +103,19 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
       }
       return true;
     }).run();
-    setMessage(inserted ? { text: t.uploaded, alert: false } : { text: failure, alert: true });
+    // A successful command can still be refused by a transaction filter.
+    if (editor.isDestroyed) return;
+    setMessage(inserted && editor.state.doc !== before
+      ? { text: t.uploaded, alert: false }
+      : { text: failure, alert: true });
   };
   const replaceWith = async (file: File, old: NodeSelection) => {
     if (!editor || assignmentId === null) return;
     setMessage({ text: t.uploading, alert: false });
     const result = await uploadWorkImage(call(), assignmentId, file);
     if (!result.ok) { setMessage({ text: tableImageMessages.failed[result.reason satisfies UploadFailure], alert: true }); return; }
-    if (editor.isDestroyed || !editor.isEditable) return;
+    if (editor.isDestroyed) return;
+    if (!editor.isEditable) { setMessage({ text: t.disabledReadOnly, alert: true }); return; }
     // The text may have moved the picture while it was uploading; the node itself says which one it is.
     let at: number | null = null;
     editor.state.doc.descendants((node, pos) => { if (node === old.node) at = pos; return at === null; });
@@ -121,6 +127,15 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
       crop: null, ...("alt" in old.node.attrs ? { alt: null } : {}),
     }));
     editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+    if (editor.isDestroyed) return;
+    const doc = editor.state.doc;
+    const applied = at < doc.content.size ? doc.nodeAt(at) : null;
+    if (doc === tr.before || applied?.type.name !== "image" ||
+        applied.attrs.attachmentId !== result.value.attachmentId ||
+        applied.attrs.attachmentSha256 !== result.value.attachmentSha256) {
+      setMessage({ text: t.changed, alert: true });
+      return;
+    }
     setMessage({ text: t.replaced, alert: false });
   };
   const replace = (selection: NodeSelection) => {
