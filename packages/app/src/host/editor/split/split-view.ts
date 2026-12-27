@@ -1,7 +1,7 @@
 // ED-POB-71 (E3): the second view of the student's work. It is a bare ProseMirror view over the same text, with a state
 // of its own: it only listens to the main editor and never dispatches to it. The writing record, the save, the pace and
 // the device lock are all attached to the main editor, so nothing done here can reach them.
-import { getTextBetween, getTextSerializersFromSchema, type Editor } from "@tiptap/core";
+import type { Editor } from "@tiptap/core";
 import { DOMSerializer, type Node as PmNode } from "@tiptap/pm/model";
 import { AllSelection, EditorState, Plugin, PluginKey, TextSelection, type Selection } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
@@ -13,7 +13,7 @@ import { afterTyping } from "../../../../../../src/components/editor/use-editor-
 import { codeViewPlugin } from "../code-block/code-view";
 import { formulaViewPlugin } from "../formula/formula-view";
 import { imageViewPlugin } from "../image/image-view";
-import { citationLabelKey, copySerializer, type LabelStyle } from "../sources-mention/citation-labels";
+import { citationLabelKey, copyFieldText, copySerializer, type LabelStyle } from "../sources-mention/citation-labels";
 import { sheetPrikazi, showCaptions } from "../toc/SheetToc";
 import { splitHr as t } from "./messages.hr";
 
@@ -147,8 +147,7 @@ function copiesAsMain(editor: Editor, own: () => EditorView): Pick<DirectEditorP
   const shown = () => citationLabelKey.get(editor.state)?.spec.labelStyle?.() as LabelStyle | undefined;
   return {
     clipboardSerializer: copySerializer(schema, () => shown()!.style, () => (shown() ? own().state.doc : undefined)),
-    clipboardTextSerializer: (_slice, { state: { doc, selection } }) => getTextBetween(
-      doc, { from: selection.from, to: selection.to }, { textSerializers: getTextSerializersFromSchema(schema) }),
+    clipboardTextSerializer: (_slice, { state }) => copyFieldText(state, shown()?.style),
   };
 }
 

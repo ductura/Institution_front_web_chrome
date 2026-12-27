@@ -8,6 +8,8 @@ import { insertCitationAt } from "@/components/editor/citations/citation-documen
 import type { CanonicalDocumentV4 } from "@/domain/document/schema";
 import { canonicalToTiptapV4, createEditorExtensionsV4 } from "@/editor";
 
+import { storageKey } from "../left/left-model";
+import { dragStash } from "../left/stash-restore";
 import { dragSource, dropOf, placeUnder, SOURCE_DRAG_TYPE } from "./source-drag";
 
 const ID = "00000000-0000-4000-8000-00000000c0a1";
@@ -95,7 +97,7 @@ describe("what a drop writes", () => {
 describe("the drag", () => {
   type Handler = (event: unknown) => void;
   /** Starts a drag and answers with a way to send its next events; `data` is what the browser carries. */
-  function start(sourceId = ID, isTrusted = true) {
+  function start(sourceId = ID, isTrusted = true, begin = (event: DragEvent) => dragSource(editor, sourceId, event)) {
     const handlers = new Map<string, Handler>();
     const signals: AbortSignal[] = [];
     vi.spyOn(document, "addEventListener").mockImplementation((type: string, handler: unknown, options: unknown) => {
@@ -107,7 +109,7 @@ describe("the drag", () => {
     const data = new Map<string, string>();
     const dataTransfer = { effectAllowed: "", dropEffect: "", get types() { return [...data.keys()]; },
       setData: (type: string, value: string) => data.set(type, value), getData: (type: string) => data.get(type) ?? "" };
-    dragSource(editor, sourceId, { isTrusted, dataTransfer } as unknown as DragEvent);
+    begin({ isTrusted, dataTransfer } as unknown as DragEvent);
     const send = (type: string, more: object) => {
       const event = { isTrusted: true, dataTransfer, preventDefault: vi.fn(), ...more };
       handlers.get(type)?.(event);
@@ -116,6 +118,46 @@ describe("the drag", () => {
     return { data, dataTransfer, handlers, send, signals };
   }
   const line = () => document.querySelector<HTMLElement>("[data-source-drop]");
+
+  describe("a stashed paragraph", () => {
+    const key = storageKey("stash", "w");
+    const item = { id: "piece", text: " i trg\nProlaz", at: "t" };
+    const saved = JSON.stringify([item]);
+    const begin = () => {
+      localStorage.setItem(key, saved);
+      const restored = vi.fn();
+      const drag = start(ID, true, (event) => dragStash(editor, "w", item, event, restored));
+      return { ...drag, restored };
+    };
+    afterEach(() => localStorage.removeItem(key));
+
+    it("inserts at the pointer without deleting the selection and follows undo and redo", () => {
+      editor.commands.setTextSelection({ from: 6, to: 11 });
+      const { data, send, restored } = begin();
+      expect([...data]).toEqual([["application/x-ductura-stash", item.id]]);
+      send("drop", pointer(4, 0));
+      expect(editor.state.doc.child(0).textContent).toBe("Vrt i trg");
+      expect(editor.state.doc.child(1).textContent).toBe("Prolaz okuplja susjede.");
+      expect(restored).toHaveBeenCalledOnce();
+      expect(localStorage.getItem(key)).toBe("[]");
+      editor.commands.undo();
+      expect(editor.state.doc.child(0).textContent).toBe("Vrt okuplja susjede.");
+      expect(localStorage.getItem(key)).toBe(saved);
+      editor.commands.redo();
+      expect(localStorage.getItem(key)).toBe("[]");
+    });
+
+    it.each(["removed", "readonly", "formula"])("leaves the document and stash alone when %s", (reason) => {
+      const { send, restored } = begin();
+      if (reason === "removed") localStorage.removeItem(key);
+      if (reason === "readonly") editor.setEditable(false);
+      const before = editor.state.doc;
+      send("drop", reason === "formula" ? pointer(find("formula"), find("formula")) : pointer(4, 0));
+      expect(editor.state.doc.eq(before)).toBe(true);
+      expect(restored).not.toHaveBeenCalled();
+      expect(localStorage.getItem(key)).toBe(reason === "removed" ? null : saved);
+    });
+  });
 
   it("carries the id under its own type only, shows the place, and cites there once", () => {
     const { data, dataTransfer, send, signals } = start();

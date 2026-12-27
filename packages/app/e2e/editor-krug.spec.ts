@@ -547,6 +547,27 @@ test.describe("on a computer", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
+  test("from a field beside the sheet the button of the table removes nothing", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    const table = editor.locator('[data-atom="table"]');
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await page.getByRole("button", { name: "Odgovori", exact: true }).first().click();
+    const field = page.getByRole("textbox", { name: /odgovor/iu }).first();
+    await field.click();
+    await expect(field).toBeFocused();
+    await chooseHere(page, "Tablica", "Ukloni");
+    await refused(page, "Ukloni");
+    await expect(table).toHaveCount(1);
+    await field.click();
+    await clickBarTool(page, "convert", /^Uredi/u);
+    await page.getByRole("menuitem", { name: /^Obriši odlomak/u }).click();
+    await page.waitForTimeout(300);
+    await expect(table).toHaveCount(1);
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await chooseHere(page, "Tablica", "Ukloni");
+    await expect(table).toHaveCount(0);
+  });
+
   test("from a cell the button of its table removes that table", async ({ page }) => {
     const editor = await openWork(page, ...FIELDS);
     await page.getByRole("gridcell", { name: "Uz potok" }).click();
@@ -595,8 +616,9 @@ test.describe("on a computer", () => {
     const at = await spot(page, "potok");
     await page.mouse.click(at.x, at.y);
     await openByDot(page);
-    await editor.evaluate((el) => { (el as unknown as { editor: { setEditable(on: boolean): void } }).editor.setEditable(false); });
+    await pointAt(page, "Podebljano");
     const box = (await part(page, "Podebljano").locator("text").boundingBox())!;
+    await editor.evaluate((el) => { (el as unknown as { editor: { setEditable(on: boolean): void } }).editor.setEditable(false); });
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(ring(page)).toHaveCount(0);
     await expect(page.locator(".ProseMirror strong")).toHaveCount(0);
@@ -828,6 +850,53 @@ test.describe("an empty line", () => {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(700);
     await expect(dot(page)).toHaveCount(0);
+  });
+});
+
+/** Ways out of an open ring that are no press on it: a key of the sheet or the browser, the focus gone, the work locked. */
+const EXITS: readonly (readonly [string, (page: Page) => Promise<unknown>])[] = [
+  ...["Control+Home", "Control+End", "End", "PageDown", "Shift", "Control+c", "Control+f", "Control+k"].map((key) => [key, (page: Page) => page.keyboard.press(key)] as const),
+  ["the focus gone", (page) => page.evaluate(() => (document.activeElement as HTMLElement).blur())],
+  // As the page locks it: without an event.
+  ["the work locked", (page) => page.locator(".ProseMirror").first().evaluate((el) => (el as unknown as { editor: { setEditable(on: boolean, tell: boolean): void } }).editor.setEditable(false, false))],
+];
+for (const [where, tool, drawing] of [["an empty line", "Tablica", ".ring-ghost"], ["the text", "Podebljano", '[style*="font-weight"]']] as const) test.describe(`the preview over ${where}`, () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const [name, leave] of EXITS) test(`goes with the ring: ${name}`, async ({ page }) => {
+    await openWork(page, LINE);
+    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    await pointAt(page, tool);
+    const drawn = page.locator(".ProseMirror").first().locator(drawing);
+    await expect(drawn).not.toHaveCount(0);
+    await leave(page);
+    // These move no cursor and take no focus: the ring stays, with its preview, until Esc.
+    if (["Shift", "Control+c"].includes(name) || (name === "End" && tool === "Tablica")) {
+      await expect(ring(page)).toBeVisible();
+      await expect(drawn).not.toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
+    await expect(ring(page)).toHaveCount(0);
+    await expect(drawn).toHaveCount(0);
+    await expect(page.locator(".ProseMirror [data-atom=table], .ProseMirror strong")).toHaveCount(0);
+  });
+
+  test("goes with the ring opened by the keyboard when a window takes the focus", async ({ page }) => {
+    await openWork(page, LINE);
+    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    await centre(page);
+    await dot(page).focus();
+    await page.keyboard.press("Enter");
+    if (tool === "Tablica") await page.keyboard.press("ArrowRight");
+    await expect(part(page, tool)).toBeFocused();
+    const drawn = page.locator(".ProseMirror").first().locator(drawing);
+    await expect(drawn).not.toHaveCount(0);
+    await page.keyboard.press("Control+f");
+    await expect(ring(page)).toHaveCount(0);
+    await expect(drawn).toHaveCount(0);
   });
 });
 

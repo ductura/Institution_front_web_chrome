@@ -133,12 +133,13 @@ export function ChangePaper({ change, name, revision, format, tools }: { change:
   );
 }
 
-export function TextPaper({ work, name, revision, format }: { work: WorkBlocks; name: string; revision: number; format: PageFormat | undefined }) {
+/** `flat`: one run of text on the window itself, with no page drawn around it. */
+export function TextPaper({ work, name, revision, format, flat = false }: { work: WorkBlocks; name: string; revision: number; format: PageFormat | undefined; flat?: boolean }) {
   return (
     <div data-version-text={revision}>
       {work.nodes.length === 0 || (work.nodes.length === 1 && nodeText(work.nodes[0]!) === "" && work.nodes[0]!.children.length === 0)
         ? <p className={o.empty}>{t.blank}</p>
-        : <div className={styles.stage}><WorkPaper label={t.readOnly(name)} work={work} sources={work.sources} {...(format === undefined ? {} : { format })} /></div>}
+        : <div className={flat ? styles.flat : styles.stage}><WorkPaper whole={flat} label={t.readOnly(name)} work={work} sources={work.sources} {...(format === undefined ? {} : { format })} /></div>}
     </div>
   );
 }

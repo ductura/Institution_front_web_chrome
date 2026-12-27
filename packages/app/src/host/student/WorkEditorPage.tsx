@@ -44,6 +44,7 @@ import { AssistantMatchNoticeHost } from "../editor/assistant-match-notice/Assis
 import { PasteOffers } from "../editor/paste-offers/PasteOffers";
 import { PasteSourceHost } from "../editor/paste-source/PasteSourceHost";
 import { PasteImagesHost } from "../editor/paste-images/PasteImagesHost";
+import { PasteFormatHost } from "../editor/paste-format/PasteFormatHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
 import { ImportHost } from "../editor/import/ImportHost";
@@ -339,6 +340,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <PasteLinesHost />
                 {/* ED-POB-92: after a passage from Word, the pictures it left out, each in the place of its mark. */}
                 <PasteImagesHost assignmentId={assignmentId} schemaVersion={ctx.confirmedWorkSchemaVersion} />
+                {/* ED-POB-11: a paste that lost a part of its look says so in one line. */}
+                <PasteFormatHost />
               </PasteOffers></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}

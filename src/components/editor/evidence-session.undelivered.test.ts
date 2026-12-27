@@ -216,6 +216,11 @@ describe.each([["the server refused a change for good", refusedAfterOne], ["the 
       expect(sheetNow.text()).toBe(`${ALL} Nastavak.`);
       expect(await journal.readKept(DOC)).toBeNull();
       expect((await journal.readSalvage(DOC)).map((copy) => documentText(copy.document))).toEqual([ALL]);
+      // The copy says that its text was kept, also once the device holds nothing more of the submitted work.
+      await journal.discardAfterSubmission(DOC);
+      const [copy] = await journal.readSalvage(DOC);
+      expect(copy).toMatchObject({ kept: true });
+      expect(copy).not.toHaveProperty("keep");
     });
 
     it("nothing changes without the confirmation, with another version than the one shown, or with no server", async () => {

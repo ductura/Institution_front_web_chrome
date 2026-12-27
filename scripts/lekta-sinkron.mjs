@@ -49,6 +49,8 @@ const FILES = [
   "src/mentor/comment-tasks.ts",
   // Čisti tipovi i sanitizacija spremljene revizije (bez pohrane); history/revision-snapshot.ts ih izvozi.
   "src/session/revision-storage.ts",
+  // Nazivi ustanova izvan Hrvatske, za profile pravila tih zemalja (postavke ih imenuju).
+  "data/catalog/svijet-catalog.json",
 ];
 const CODE = /\.(ts|json)$/;
 

@@ -102,3 +102,26 @@ test("a formatted footnote pasted into another work follows the same rule, and a
   await expect(pasted).toHaveCount(0);
   await expect(sheet).toContainText("Drugi rad ima svoj uvod.");
 });
+
+test("the plain footnote field keeps the cited author, page and note on paste", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const first = work([LISTED], [run("Vrt "), cite(LISTED.id, "12"), run(" raste"), { type: "footnote", text: "Ogledni vrt." }]);
+  const sheet = await openInEditor(page, first);
+  await expect(sheet.locator("[data-citation]")).toHaveAttribute("data-cite-label", "(Oglednić, 2019, str. 12)");
+  await sheet.click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  await page.keyboard.press("Control+End");
+  await clickBarTool(page, "insert", /^Umetni\b/u);
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Fusnota/u }).click();
+  const dialog = page.getByRole("dialog", { name: "Fusnota" });
+  const field = dialog.getByLabel("Tekst fusnote");
+  await field.press("Control+V");
+  const words = "Vrt (Oglednić, 2019, str. 12) raste[Ogledni vrt.]";
+  await expect(field).toHaveValue(words);
+  await dialog.getByRole("button", { name: "Umetni" }).click();
+  await expect(sheet.locator("[data-footnote]").last()).toHaveAttribute("data-text", words);
+  await sheet.press("Control+Z");
+  await expect(sheet.locator("[data-footnote]")).toHaveCount(1);
+});

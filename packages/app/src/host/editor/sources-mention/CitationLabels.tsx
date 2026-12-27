@@ -8,7 +8,7 @@ import { styleNameOf } from "../citation-styles/catalog";
 import { citationStyleText } from "../citation-styles/messages.hr";
 import { useInstitutionStyle } from "../citation-styles/use-institution-style";
 import "./citation-labels.css";
-import { citationLabelKey, citationLabelPlugin } from "./citation-labels";
+import { beforePlainCopy, citationLabelKey, citationLabelPlugin } from "./citation-labels";
 import { footnoteSystemKey } from "../../../../../editor-core/src/editor/atoms-v3.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 
@@ -16,7 +16,7 @@ import type { CitationStyle } from "../../../../../editor-core/src/document/cita
 function Labels({ editor, style, footnote, name }: { editor: Editor; style: CitationStyle; footnote: boolean; name: string | null }) {
   useEffect(() => {
     if (editor.isDestroyed) return;
-    editor.registerPlugin(citationLabelPlugin(() => style, () => footnote, () => name, editor.schema));
+    editor.registerPlugin(citationLabelPlugin(() => style, () => footnote, () => name, editor.schema), beforePlainCopy);
     // The core footnote numbers join the citations' numbers in the footnote system (display only, see atoms-v3).
     editor.view.dispatch(editor.state.tr.setMeta(footnoteSystemKey, footnote).setMeta("addToHistory", false));
     return () => {

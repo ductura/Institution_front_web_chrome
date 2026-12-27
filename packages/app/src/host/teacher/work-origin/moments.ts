@@ -2,7 +2,7 @@
 // states, without an order of weight.
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
-import { stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
+import { inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
 import { at as momentAt, type N10Note, type SummaryDetails } from "../n10/model";
 import { originMessages } from "./messages.hr";
 
@@ -30,9 +30,10 @@ export function momentsOf(summary: ProcessSummaryV1, details: SummaryDetails | n
   const all: Moment[] = [
     ...summary.pastes.listed.map((p) => ({ kind: "paste" as const, at: p.at.from, to: p.at.to, characters: p.characters })),
     ...(details?.keyEvents ?? []).map((e) => ({ kind: e.kind === "import" ? "import" as const : "assistant" as const, at: e.at.from, to: e.at.to })),
-    ...summary.gaps.items.map((g) => ({ kind: "gap" as const, at: g.previousEndedAt })),
+    ...summary.gaps.items.map((g) => ({ kind: "gap" as const, at: inOrder(g.previousEndedAt, g.nextStartedAt) ? g.previousEndedAt : g.nextStartedAt })),
     ...stepsNotReceivedOf(summary).map((step) => ({
-      kind: "gap" as const, at: step.previousEndedAt ?? step.nextStartedAt,
+      kind: "gap" as const,
+      at: step.previousEndedAt !== undefined && inOrder(step.previousEndedAt, step.nextStartedAt) ? step.previousEndedAt : step.nextStartedAt,
       line: `${stepsNotReceivedLine(step, momentAt)} ${originMessages.declared}`,
     })),
     ...notes.map((n) => ({ kind: "note" as const, at: n.createdAt, id: n.id, text: n.text })),
