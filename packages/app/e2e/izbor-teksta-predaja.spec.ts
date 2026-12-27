@@ -15,7 +15,7 @@ import { generatedServer } from "./viz/server";
 
 const WORK = `/aplikacija/student/radni-prostor/${T1}`;
 const START = "Zajednički početak";
-const MINE = "Zaključak donosi usporedbu triju izmišljenih gradova";
+const MINE = "Zaključak donosi usporedbu triju oglednih gradova";
 const KEEP = /^Zadrži moj tekst i predaj ga/;
 const TAKE = /^Predaj verziju V\d+ s poslužitelja/;
 const UNKNOWN = "Ne može se provjeriti ima li na ovom uređaju novijeg teksta.";
@@ -94,7 +94,7 @@ async function askInEditor(page: Page) {
   await goOn(page);
 }
 /** From here on the device's own storage cannot be opened. */
-const breakJournal = (page: Page) => page.evaluate(() => { indexedDB.open = () => { throw new Error("izmišljeni kvar"); }; });
+const breakJournal = (page: Page) => page.evaluate(() => { indexedDB.open = () => { throw new Error("ogledni kvar"); }; });
 const snap = async (page: Page, name: string) => { if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/${name}.png`, animations: "disabled" }); };
 
 test("the text of this device: one version with the note, confirmed, and only then submitted", async ({ page }) => {

@@ -46,7 +46,7 @@ it("returns a newer confirmed revision after local changes reach the server", as
 it.each([
   [{ held: false, undelivered: null }, { kind: "clear" }],
   [{ held: true, undelivered: null }, { kind: "pending" }],
-  [{ held: true, undelivered: { nodes: [{ type: "paragraph", children: [{ text: "Tri izmišljene riječi", marks: [] }] }] } }, { kind: "undelivered", words: 3 }],
+  [{ held: true, undelivered: { nodes: [{ type: "paragraph", children: [{ text: "Tri ogledne riječi", marks: [] }] }] } }, { kind: "undelivered", words: 3 }],
   [{ held: true, undelivered: { nodes: "nečitljivo" } }, { kind: "unknown" }],
 ])("says what the device holds beside the server's version: %j", async (read, expected) => {
   text.mockResolvedValue(read);
