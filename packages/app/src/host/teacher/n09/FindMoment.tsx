@@ -5,11 +5,12 @@ import { useMemo, useRef, useState } from "react";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import { displayMessages as d } from "./display.messages.hr";
-import { LEAST_STATES, narrow, statesOf } from "./narrowing";
+import { firstReport, LEAST_STATES, narrow, statesOf } from "./narrowing";
 import { narrowingMessages as t } from "./narrowing.messages.hr";
 import styles from "./SentenceTrail.module.css";
 
-export function FindMoment({ history, at, onJump }: {
+export function FindMoment({ history, reports = [], at, onJump }: {
+  reports?: readonly number[];
   history: readonly ParagraphHistoryEntry[]; at: number; onJump: (index: number) => void;
 }) {
   const states = useMemo(() => statesOf(history, at), [history, at]);
@@ -18,6 +19,7 @@ export function FindMoment({ history, at, onJump }: {
   if (states.length < LEAST_STATES) return null;
   const now = answers && narrow(states.length, answers);
   const found = now?.done ? states[now.found]! : null;
+  const report = now?.done ? firstReport(reports, states[now.found - 1]?.index ?? 0, states[now.found]!.index) : undefined;
   const asked = now && !now.done ? states[now.ask]! : null;
   // The first control stays in place through the whole search, so the focus is never lost when the answers give way to the result.
   const answer = (has: boolean) => { setAnswers([...(answers ?? []), has]); first.current?.focus(); };
@@ -35,11 +37,12 @@ export function FindMoment({ history, at, onJump }: {
           )}
           {found && (
             <>
-              <p><b>{t.found(found.index)}</b></p>
+              <p><b>{report === undefined ? t.found(found.index) : t.recorded(found.index)}</b></p>
+              {report !== undefined && <p>{t.reported(report)}</p>}
               {found.before !== "" && <p><b>{d.sentenceBefore}</b> {found.before}</p>}
               <p><b>{d.sentenceAfter}</b> {found.after === "" ? t.none : found.after}</p>
               {found.gap && <p>{t.gap}</p>}
-              <p>{t.more}</p>
+              {report === undefined && <p>{t.more}</p>}
             </>
           )}
           {!now.done && <p>{t.left(now.left)}</p>}

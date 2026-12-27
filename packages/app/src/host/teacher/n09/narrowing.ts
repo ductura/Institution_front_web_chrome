@@ -33,6 +33,11 @@ export function canHunt(history: readonly ParagraphHistoryEntry[], total: number
   return statesOf(history, total).some((state, index, states) => follows(states[index - 1], state));
 }
 
+/** Reports refer to the whole record, including changes to other paragraphs. The earlier mark is already known. */
+export function firstReport(reports: readonly number[], after: number, through: number): number | undefined {
+  return reports.find(index => index > after && index <= through);
+}
+
 export type Narrowing =
   | { readonly done: false; readonly ask: number; readonly left: number }
   | { readonly done: true; readonly found: number };

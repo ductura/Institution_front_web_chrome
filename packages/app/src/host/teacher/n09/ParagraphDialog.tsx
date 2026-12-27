@@ -66,7 +66,8 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
   </>;
 }
 
-export function ParagraphDialog({ ordinal, links, trail, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
+export function ParagraphDialog({ ordinal, links, trail, reports = [], without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
+  reports?: readonly number[];
   huntTotal?: number;
   onHunt?: () => void;
   links?: Links;
@@ -95,7 +96,7 @@ export function ParagraphDialog({ ordinal, links, trail, without, changes, isSco
         )}
       </ul>
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
-      {trail && <FindMoment history={trail.history} at={trail.at} onJump={onJump} />}
+      {trail && <FindMoment history={trail.history} reports={reports} at={trail.at} onJump={onJump} />}
       {trail && onHunt && canHunt(trail.history, huntTotal ?? changes.at(-1)?.index ?? trail.at) && (
         <div className={trailStyles.trail} data-hunt-open=""><button type="button" onClick={onHunt}>{huntMessages.open}</button></div>
       )}

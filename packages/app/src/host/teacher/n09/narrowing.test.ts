@@ -44,10 +44,10 @@ describe("narrowing down a change of a paragraph (R-42)", () => {
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
 
-function mount(entries: readonly ParagraphHistoryEntry[], onJump = vi.fn()) {
+function mount(entries: readonly ParagraphHistoryEntry[], onJump = vi.fn(), reports: readonly number[] = []) {
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  act(() => root!.render(h(FindMoment, { history: entries, at: 9, onJump })));
+  act(() => root!.render(h(FindMoment, { history: entries, at: 9, onJump, reports })));
   const press = (name: string) => act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!.click());
   return { host, onJump, press };
 }
@@ -72,4 +72,47 @@ describe("the questions in the window of a paragraph", () => {
   it("is not offered for a paragraph with only a few changes", () => {
     expect(mount(history.slice(0, 4)).host.textContent).toBe("");
   });
+});
+
+it.each([3, 4])("keeps the recorded change at 4 but qualifies the result after a report before %i", (index) => {
+  const { host, press, onJump } = mount(history, vi.fn(), [index]);
+  press(t.open);
+  press(t.yes);
+  press(t.no);
+  press(t.no);
+  const result = host.querySelector('[role="status"]')!.textContent!;
+  expect(result).toContain(`Dio koraka pisanja prije promjene ${index} nije zaprimljen.`);
+  expect(result).toContain("Točan trenutak promjene nije poznat.");
+  expect(result).not.toContain(t.found(4));
+  expect(result).not.toContain(t.gap);
+  expect(result).toContain("Prva i druga");
+  press(d.sentenceJump(4));
+  expect(onJump).toHaveBeenCalledWith(4);
+});
+
+it("distinguishes a browser report from an observed gap at the same boundary", () => {
+  const { host, press } = mount(history, vi.fn(), [5]);
+  press(t.open);
+  press(t.no);
+  press(t.yes);
+  expect(host.textContent).toContain(t.gap);
+  expect(host.textContent).toContain("Dio koraka pisanja prije promjene 5 nije zaprimljen.");
+});
+
+it("includes a report before the very first recorded change", () => {
+  const { host, press } = mount(history, vi.fn(), [1]);
+  press(t.open);
+  press(t.yes);
+  press(t.yes);
+  expect(host.textContent).toContain("Dio koraka pisanja prije promjene 1 nije zaprimljen.");
+});
+
+it("does not qualify a later result once the report is outside the narrowed interval", () => {
+  const { host, press } = mount(history, vi.fn(), [1, 2, 5]);
+  press(t.open);
+  press(t.yes);
+  press(t.no);
+  press(t.no);
+  expect(host.textContent).toContain(t.found(4));
+  expect(host.textContent).not.toContain("nije zaprimljen");
 });
