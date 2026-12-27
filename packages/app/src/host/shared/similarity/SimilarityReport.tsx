@@ -76,6 +76,21 @@ function Chosen({ place, source, documentId, report, children }: { place: Place;
   </>;
 }
 
+/** The works of the bibliography found in the list of works. How many are not there is said, never which: the list is not complete. */
+function References({ references: { entries, found } }: { references: NonNullable<Report["references"]> }) {
+  return <section className={styles.references} aria-labelledby="podudarnost-literatura" data-similarity-references="">
+    <h2 id="podudarnost-literatura">{t.references}</h2>
+    <p>{t.referencesFound(found.length, entries)}</p>
+    {found.length > 0 && <ul>{found.map((work, i) => {
+      const address = sourceAddress(work.url);
+      return <li key={i}>{address === null ? work.title : <a href={address} target="_blank" rel="noopener noreferrer">{work.title}<New /></a>}
+        <small>{[work.author, work.year].filter(Boolean).join(", ")}</small>
+        {work.otherYear && work.year !== null && <small data-other-year="">{t.otherYear(work.year)}</small>}</li>;
+    })}</ul>}
+    <p className={styles.quiet}>{t.referencesNote}</p>
+  </section>;
+}
+
 /** What a teacher may do with a source; the answer arrives after the report is read again. */
 export type SourceActions = {
   readonly exclude: (sourceId: string, reason: SimilarityExclusionReason, text: string) => Promise<ActionOutcome>;
@@ -132,6 +147,7 @@ export default function SimilarityReport({ report, exclusions, share, documentId
   const position = chosen === null ? 0 : visible.indexOf(chosen) + 1;
 
   const searching = report.internet?.running === true;
+  const references = report.references !== null && report.references.entries > 0 ? <References references={report.references} /> : null;
   return <div className={styles.report} data-similarity-report="">
     {searching && <p role="status" className={styles.first} data-similarity-first="">{t.firstResult}</p>}
     <Head report={report} share={share} left={excluded.size} sources={counted} count={places.filter(({ sourceId }) => !excluded.has(sourceId)).length} action={action} onSource={onlySource} />
@@ -163,7 +179,7 @@ export default function SimilarityReport({ report, exclusions, share, documentId
     </>}
     <div className={styles.columns}>
       <section aria-label={t.work} className={styles.sheet} ref={sheet} lang="hr"><Text lines={lines} chosen={chosenIndex} onChoose={chooseHere} /></section>
-      {places.length > 0 && <div className={styles.side}>
+      {places.length === 0 ? references !== null && <div className={styles.side}>{references}</div> : <div className={styles.side}>
         <section aria-label={t.chosen} className={styles.chosen} data-similarity-chosen="">
           {chosen === null ? counted.length === 0 && filter === EVERYTHING ? <p>{t.allExcluded}</p> : <p>{t.nothingShown} <button type="button" className={styles.act} onClick={() => setFilter(EVERYTHING)}>{t.showAll}</button></p>
             : <Chosen place={chosen} source={sources[chosen.number - 1]!} documentId={documentId} report={report}>
@@ -183,6 +199,7 @@ export default function SimilarityReport({ report, exclusions, share, documentId
         </section>
         <ExcludedSources exclusions={exclusions} chosen={filter.sourceId} onSource={onlySource}
           onRestore={actions === null ? null : (id, text) => said(actions.restore(id, text), "restored")} />
+        {references}
       </div>}
     </div>
   </div>;

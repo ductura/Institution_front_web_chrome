@@ -78,6 +78,11 @@ export const similarityMessages = {
   sourceFacts: (percent: number, count: number) => `${number.format(percent)} %, ${places(count)}`,
   read: (iso: string) => `pročitano ${new Intl.DateTimeFormat("hr-HR", { dateStyle: "short", timeZone: "Europe/Zagreb" }).format(new Date(iso))}`,
   notCompared: "Siva mjesta nisu uspoređena s izvorima: popis literature, bilješke samo s podacima o izvoru i predložak zadatka.",
+  // The cited works against the list of works of Hrčak and Dabar (PODUDARNOST-LITERATURA). Nothing is concluded of the others.
+  references: "Navedeni radovi u Hrčku i Dabru",
+  referencesFound: (found: number, entries: number) => `Pronađeno: ${found} od ${entries} stavki popisa literature.`,
+  referencesNote: "Popis nema knjiga, većine stranih izvora ni svih novijih radova. Izvor kojeg ovdje nema može postojati.",
+  otherYear: (year: number) => `U popisu je godina ${year}, a u radu druga.`,
   newWindow: "(otvara se u novoj kartici)",
   // Leaving a source out of the share (PODUDARNOST-IZUZIMANJE). The teacher writes, both read the same.
   exclude: "Izuzmi izvor iz postotka",

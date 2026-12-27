@@ -153821,7 +153821,8 @@
                         "sources",
                         "matches",
                         "notCompared",
-                        "internet"
+                        "internet",
+                        "references"
                       ],
                       "properties": {
                         "text": {
@@ -154182,6 +154183,93 @@
                                 },
                                 "wholeWeb": {
                                   "type": "boolean"
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "references": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "entries",
+                                "found"
+                              ],
+                              "properties": {
+                                "entries": {
+                                  "minimum": 0,
+                                  "maximum": 4194304,
+                                  "type": "integer"
+                                },
+                                "found": {
+                                  "maxItems": 5000,
+                                  "type": "array",
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "start",
+                                      "end",
+                                      "title",
+                                      "author",
+                                      "year",
+                                      "url",
+                                      "otherYear"
+                                    ],
+                                    "properties": {
+                                      "start": {
+                                        "minimum": 0,
+                                        "maximum": 4194304,
+                                        "type": "integer"
+                                      },
+                                      "end": {
+                                        "minimum": 0,
+                                        "maximum": 4194304,
+                                        "type": "integer"
+                                      },
+                                      "title": {
+                                        "minLength": 1,
+                                        "maxLength": 2000,
+                                        "type": "string"
+                                      },
+                                      "author": {
+                                        "anyOf": [
+                                          {
+                                            "maxLength": 2000,
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "year": {
+                                        "anyOf": [
+                                          {
+                                            "minimum": 0,
+                                            "maximum": 9999,
+                                            "type": "integer"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "url": {
+                                        "pattern": "^https?://",
+                                        "maxLength": 4096,
+                                        "type": "string"
+                                      },
+                                      "otherYear": {
+                                        "type": "boolean"
+                                      }
+                                    }
+                                  }
                                 }
                               }
                             },

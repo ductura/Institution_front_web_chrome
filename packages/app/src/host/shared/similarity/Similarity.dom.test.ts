@@ -32,6 +32,28 @@ async function show(reads: SimilarityRead[], role: "student" | "teacher" = "stud
 const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.startsWith(label) || one.getAttribute("aria-label") === label)!;
 const click = (one: Element) => act(async () => { one.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
 
+describe("the cited works", () => {
+  const section = () => host.querySelector("[data-similarity-references]");
+  it("lists those found in Hrčak and Dabar, and only counts the others", async () => {
+    await show([DONE]);
+    expect(section()!.textContent).toContain(t.referencesFound(2, 3));
+    expect(section()!.textContent).toContain(t.referencesNote);
+    expect([...section()!.querySelectorAll("a")].map((one) => [one.getAttribute("href"), one.rel])).toEqual([
+      ["https://hrcak.example.invalid/mobilnost", "noopener noreferrer"], ["https://dabar.example.invalid/navike", "noopener noreferrer"]]);
+    expect([...section()!.querySelectorAll("[data-other-year]")].map((one) => one.textContent)).toEqual([t.otherYear(2015)]);
+  });
+  it("stands without any match, and is not there when nothing was compared", async () => {
+    await show([ready({ state: "done", ...DRAFT, report: { ...REPORT, matches: [], sources: [] }, exclusions: [], share: LESS })]);
+    expect(section()).not.toBeNull();
+    for (const references of [null, { entries: 0, found: [] }]) {
+      act(() => root.unmount());
+      root = createRoot(host);
+      await show([ready({ state: "done", ...DRAFT, report: { ...REPORT, references }, exclusions: [], share: SHARE })]);
+      expect(section()).toBeNull();
+    }
+  });
+});
+
 describe("the state of the check", () => {
   it("says it plainly when there is no check and when the work is not submitted", async () => {
     await show([ready({ state: "off" })]);
