@@ -32,6 +32,12 @@ export function SpellingPopover({ editor, controller, onMessage }: Props) {
       if (!hit) { setOpen(null); return; }
       // ED-POB-12: claim only a live hit, before the general text menu's bubble listener.
       if (context) {
+        // Leave selected text to the normal menu so Copy and Cut remain available.
+        const { empty, from, to } = editor.state.selection;
+        if (!empty && from < hit.pos + hit.word.length && to > hit.pos) {
+          setOpen(null);
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
       }
