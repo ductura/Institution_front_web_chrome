@@ -33,7 +33,8 @@ export function usePageType({ face, size, weight }: PageType) {
     const root = document.documentElement;
     const font = fonts.find(([name]) => name === face);
     if (font) {
-      root.dataset.pageFace = "true";
+      root.dataset.pageFace = face;
+      root.dataset.face = face;
       root.style.setProperty("--page-type-body", font[1]);
       root.style.setProperty("--page-type-head", font[2] ?? font[1]);
     }
@@ -47,6 +48,7 @@ export function usePageType({ face, size, weight }: PageType) {
     }
     return () => {
       delete root.dataset.pageFace;
+      if (root.dataset.profileFace) root.dataset.face = root.dataset.profileFace;
       delete root.dataset.pageWeight;
       delete root.dataset.pageSize;
       for (const key of ["body", "head", "weight", "size"]) root.style.removeProperty("--page-type-" + key);
