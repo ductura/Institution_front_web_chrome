@@ -73,7 +73,8 @@ describe("askedFor", () => {
     expect(askedFor(offered, new Set(offered.slice(0, 101))).tooMany).toBe(true);
   });
   it("says how many go in, in Croatian", () => {
-    expect([0, 1, 2, 11, 21].map(oglAlatiHr.export.uncited.added)).toEqual(
-      ["Bez dodatnih izvora", "S 1 dodatnim izvorom", "S 2 dodatnih izvora", "S 11 dodatnih izvora", "S 21 dodatnim izvorom"]);
+    expect([0, 1, 2, 4, 5, 11, 12, 21, 22].map(oglAlatiHr.export.uncited.added)).toEqual(
+      ["Bez dodatnih izvora", "S 1 dodatnim izvorom", "S 2 dodatna izvora", "S 4 dodatna izvora", "S 5 dodatnih izvora",
+        "S 11 dodatnih izvora", "S 12 dodatnih izvora", "S 21 dodatnim izvorom", "S 22 dodatna izvora"]);
   });
 });

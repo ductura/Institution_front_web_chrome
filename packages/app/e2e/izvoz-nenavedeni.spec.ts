@@ -94,7 +94,13 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       await expect(rowOf(page, /^Word dokument/u)).toContainText("S 1 dodatnim izvorom");
       await expect(rowOf(page, /^Ispis i PDF/u)).toContainText("S 1 dodatnim izvorom");
       await expect(rowOf(page, /^Običan tekst/u)).toContainText("Bez dodatnih izvora");
+      // The box stands at the heading's left edge.
+      const left = async (of: ReturnType<typeof exportWindow>) => (await of.boundingBox())!.x;
+      expect(Math.abs(await left(boxes.first()) - await left(exportWindow(page).getByRole("heading", { level: 3 })))).toBeLessThan(1);
+      // Shown without the keyboard's focus ring.
+      await boxes.first().blur();
       await shot(page, `odabir-${width}-${theme}`);
+      await rowOf(page, /^Word dokument/u).focus();
 
       const download = page.waitForEvent("download");
       await rowOf(page, /^Word dokument/u).press("Enter");
