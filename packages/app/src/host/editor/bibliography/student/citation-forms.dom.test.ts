@@ -80,3 +80,30 @@ it("only shows a group or a note in parentheses, and skips code, headings and th
   ]);
   editor.destroy();
 });
+
+it("finds the narrative form and a year without a comma", () => {
+  const work = "Primjer (2022) piše. Primjer i Uzorak (2023: 9) dodaju, a Primjer et al. (2024) i Primjer i sur. (2024) potvrđuju (Primjer 2022) (Primjer et al. 2024).";
+  expect(found([one, two, three], work)).toEqual([
+    ["Primjer (2022)", "(Primjer 2022)"],
+    ["Primjer i Uzorak (2023: 9)"],
+    ["Primjer et al. (2024)", "Primjer i sur. (2024)", "(Primjer et al. 2024)"],
+  ]);
+});
+
+it("only shows a narrative citation, so the name is never written twice", () => {
+  const [row] = previewList(one, [], "Primjer (2022) piše.", uuid)!;
+  expect(row && "source" in row && row.positions).toEqual([{ from: 0, to: 14 }]);
+});
+
+it.each([
+  "Uzorak i Primjer (2022) pišu.",
+  "Uzorak, Primjer (2022) i drugi.",
+  "Primjerak (2022) nije autor.",
+  "Model-Primjer (2022) je drugi.",
+  "Riječ primjer (2022) nije ime.",
+  "Primjer (2021) je druga godina.",
+  "Primjer (u 2022) ništa, Primjer (2022 godine) isto.",
+  "Primjer je (2022) daleko od imena.",
+])("suggests no narrative citation in %j", (work) => {
+  expect(found([one], work)).toEqual([[]]);
+});

@@ -179,7 +179,7 @@ export const toolbarBehaviourHr = {
   markAdd: "Označi ovaj odlomak",
   markAddNote: "vratite se poslije",
   markRemove: "Ukloni oznaku",
-  marksEmpty: "Još nema oznaka. Vidite ih samo Vi.",
+  marksEmpty: "Još nema oznaka. Prvu dodajte gumbom „Označi ovaj odlomak”. Vidite ih samo Vi.",
   markAdded: "Odlomak je označen. Oznake su pod gumbom Oznake.",
   markAlready: "Taj je odlomak već označen.",
   markNone: "Stavite pokazivač u odlomak koji želite označiti.",

@@ -69,7 +69,7 @@ function citationGroup(inner: string, open: number) {
   for (const raw of members) {
     const member = raw.trim();
     const label = member.replace(/\s+/gu, " ");
-    const match = /^([\p{L}\p{M}’' &-]+\.?), ?(\d{4})(?:(?:: ?|, ?str\. ?)(\d+(?: ?[–-] ?\d+)?))?$/u.exec(label);
+    const match = /^([\p{L}\p{M}’' &-]+?\.?)(?:, ?| )(\d{4})(?:(?:: ?|, ?str\. ?)(\d+(?: ?[–-] ?\d+)?))?$/u.exec(label);
     if (!match) return [];
     const names = match[1]!.replace(/ (?:&|and) /u, " i ").replace(/ (?:et al|i sur)\.?$/u, " i sur.");
     const key = authorKey(names, match[2]);
@@ -80,6 +80,26 @@ function citationGroup(inner: string, open: number) {
     cursor += raw.length + 1;
   }
   return results;
+}
+
+// "Kos (2022)": the name stands before parentheses that hold only the year and perhaps a page.
+type Narrative = { before: string; start: number; end: number; year: string };
+const YEAR_ONLY = /^(\d{4})(?:(?:: ?|, ?str\. ?)\d+(?: ?[–-] ?\d+)?)?$/u;
+
+// There is no citation node for this form, so it is only shown: linking it would write the name twice.
+// A name that follows another author ("Marić i Kos", "Marić, Kos") is part of a longer byline.
+function narrativeHits(found: readonly Narrative[], key: string): CitationPosition[] {
+  const at = key.lastIndexOf("|");
+  if (at < 1) return [];
+  const name = key.slice(0, at).replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")
+    .replace(/ i sur\\\.$/u, " (?:et al\\.?|i sur\\.?)").replace(/ i (?!sur)/u, " (?:i|&|and) ").replace(/ /gu, "\\s+");
+  const written = new RegExp(`(?<![\\p{L}\\p{M}’'-])${name}\\s*$`, "iu");
+  return found.flatMap(({ before, start, end, year }) => {
+    const match = year === key.slice(at + 1) ? written.exec(before) : null;
+    if (!match || !/^(?:\p{Ll}+\s+)?\p{Lu}/u.test(match[0])) return [];
+    if (/\p{Lu}[\p{L}\p{M}’'-]*(?:,|\s+(?:i|&|and))\s+$/u.test(before.slice(0, match.index))) return [];
+    return [{ from: start + match.index, to: end }];
+  });
 }
 
 // The number a list writes before its entry: "[1]", "1." or "1)". Never counted from the order of the lines.
@@ -106,6 +126,7 @@ function numberedGroup(text: string, match: RegExpExecArray, known: ReadonlySet<
 function citationPositions(work: string | Node, known: ReadonlySet<number>) {
   const positions = new Map<string, CitationPosition[]>();
   const numbered = new Map<number, CitationPosition[]>();
+  const narrative: Narrative[] = [];
   function scanNumbers(text: string, start: number, canLink: boolean) {
     for (const match of text.matchAll(NUMBERED)) {
       const numbers = numberedGroup(text, match, known);
@@ -131,6 +152,8 @@ function citationPositions(work: string | Node, known: ReadonlySet<number>) {
         if (text[cursor] === ")") depth = Math.max(0, depth - 1);
       }
       cursor += group[0].length;
+      const year = numbers ? YEAR_ONLY.exec(group[1]!.trim())?.[1] : undefined;
+      if (year) narrative.push({ before: text.slice(0, group.index), start, end: start + cursor, year });
       for (const { key, from, to, page } of citationGroup(group[1]!, start + group.index)) {
         const hits = positions.get(key) ?? [];
         hits.push(canLink && !depth && page !== undefined ? { from, to, page } : { from, to });
@@ -138,7 +161,7 @@ function citationPositions(work: string | Node, known: ReadonlySet<number>) {
       }
     }
   }
-  if (typeof work === "string") { scan(work, 0); return { positions, numbered }; }
+  if (typeof work === "string") { scan(work, 0); return { positions, numbered, narrative }; }
   const references = referencesHeading(work.children.map((node) => ({
     kind: node.type.name, text: node.type.name === "heading" ? node.textContent : "",
   })));
@@ -156,7 +179,7 @@ function citationPositions(work: string | Node, known: ReadonlySet<number>) {
     scan(text, pos + 1, canLink, numbers);
     return false;
   });
-  return { positions, numbered };
+  return { positions, numbered, narrative };
 }
 
 export function previewList(text: string, existing: readonly Source[], work: string | Node, newId: () => string) {
@@ -170,7 +193,7 @@ export function previewList(text: string, existing: readonly Source[], work: str
   const labels = lines.map(listNumber);
   // A number written twice names no entry.
   const known = new Set(labels.filter((n): n is number => n !== null && labels.indexOf(n) === labels.lastIndexOf(n)));
-  const { positions, numbered } = citationPositions(work, known);
+  const { positions, numbered, narrative } = citationPositions(work, known);
   const authors = new Map<string, Set<string>>();
   function sourceKey(entry: Source) {
     if (!Array.isArray(entry.authors) || !entry.authors.length) return "";
@@ -227,7 +250,8 @@ export function previewList(text: string, existing: readonly Source[], work: str
     countAuthor(source);
     if (seen.has(title)) return { line, problem: "duplicate" };
     seen.add(title);
-    const hits = positions.get(sourceKey(source)) ?? [];
+    const key = sourceKey(source);
+    const hits = [...(positions.get(key) ?? []), ...narrativeHits(narrative, key)].sort((a, b) => a.from - b.from);
     const number = labels[i];
     const byNumber = number == null ? [] : numbered.get(number) ?? [];
     return { line, source, matches: hits.length + byNumber.length, positions: hits, numbered: byNumber, ambiguous: false };

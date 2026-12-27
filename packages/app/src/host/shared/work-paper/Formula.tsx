@@ -1,3 +1,4 @@
+import { isSubNumbered } from "../../editor/formula/align.ts";
 import { FormulaHtml } from "../../editor/formula/FormulaHtml.tsx";
 import { renderTex } from "../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
@@ -9,9 +10,9 @@ export function Formula({ tex, display, itemId, number }: {
 }) {
   const item = {
     ...(itemId ? { "data-studio-item": itemId, "data-kind": "formula", "data-caption": tex } : {}),
-    ...(number ? { "data-sheet-formula": "", "data-number": number } : {}),
+    ...(number ? { "data-sheet-formula": "", "data-number": number, ...(isSubNumbered(tex) ? { "data-subnumbered": "" } : {}) } : {}),
   };
-  const out = renderTex(tex, display);
+  const out = renderTex(tex, display, number);
   if (out.html === "") return number ? <div {...item}><code>{tex}</code></div> : <code {...item}>{tex}</code>;
   const body = <FormulaHtml html={out.html} />;
   if (out.ok) // No role/aria-label on the wrapper: it would hide the MathML that KaTeX writes for screen readers.

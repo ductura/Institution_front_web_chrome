@@ -2,9 +2,11 @@
 
 // ED-POB-02: what a citation, a footnote, a link or a cross-reference holds, shown beside it on hover or on keyboard
 // focus, without a click. It only reads: a click still opens the small window where the thing is changed, and that
-// click, a key or a scroll takes this away. Touch has no hover, so a tap goes straight to that window.
+// click, a key or a scroll takes this away. Touch has no hover, so a tap goes straight to that window and a long press
+// shows the card instead. An atom picked with the arrow keys is the keyboard's focus too.
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { NodeSelection } from "@tiptap/pm/state";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { cssZoomOf } from "@ductura/ui";
@@ -16,6 +18,10 @@ import tip from "../toolbar/ToolbarBehaviour.module.css";
 import { linkedCiteAt } from "./cite-source";
 
 const MARKS = "[data-footnote], [data-cross-reference], .cite, a[href]";
+const ATOMS = new Set(["citation", "footnote", "crossReference"]);
+export const LONG_PRESS_MS = 500;
+/** A finger that moved further than this is scrolling, not pressing. */
+const PRESS_SLACK_PX = 10;
 
 export type Preview = { readonly title: string; readonly text: string };
 
@@ -82,7 +88,42 @@ export function MarkPreview({ editor }: { editor: Editor | null }) {
       const mark = event.pointerType === "mouse" ? markOf(event) : null;
       if (mark) show(mark, TIP_DELAY_MS);
     };
+    // The long press: the card while the finger rests on the mark. The click and the menu that follow it are not sent on.
+    let press: { id: number; x: number; y: number; timer: number } | null = null;
+    let held = false;
+    let touched = false;
+    const lift = () => { if (press) window.clearTimeout(press.timer); press = null; };
+    const down = (event: PointerEvent) => {
+      lift();
+      held = false;
+      typed = false;
+      touched = event.pointerType === "touch" || event.pointerType === "pen";
+      const mark = touched ? markOf(event) : null;
+      if (!mark) return;
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY,
+        timer: window.setTimeout(() => { press = null; held = true; show(mark, 0); }, LONG_PRESS_MS) };
+    };
+    const move = (event: PointerEvent) => {
+      if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > PRESS_SLACK_PX) lift();
+    };
+    const swallow = (event: Event) => {
+      // The mouse press and click a lifted finger sends on would move the focus, which takes the card away.
+      if (!(event.type === "contextmenu" ? touched && markOf(event) : held)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === "click") held = false;
+    };
+    let typed = false;
+    const keyed = () => { typed = true; hide(); };
+    const picked = () => {
+      const { selection } = editor.state;
+      if (!typed || !(selection instanceof NodeSelection) || !ATOMS.has(selection.node.type.name)) return;
+      const mark = editor.view.nodeDOM(selection.from);
+      if (mark instanceof Element) show(mark, 0);
+    };
     const out = (event: PointerEvent) => {
+      // A lifted finger leaves too; its card stays until the next press.
+      if (event.pointerType === "touch" || event.pointerType === "pen") return;
       if (current && !(event.relatedTarget instanceof Node && current.contains(event.relatedTarget))) hide();
     };
     const focus = (event: FocusEvent) => {
@@ -92,21 +133,38 @@ export function MarkPreview({ editor }: { editor: Editor | null }) {
     // A scroll moves a shown card off its mark. A card still waiting is measured when it is drawn, so it stays: the
     // page can settle by a few pixels just as the pointer arrives.
     const scroll = () => setShown(null);
+    dom.addEventListener("pointerdown", down);
+    dom.addEventListener("pointermove", move);
+    dom.addEventListener("pointerup", lift);
+    dom.addEventListener("pointercancel", lift);
+    dom.addEventListener("mousedown", swallow, true);
+    dom.addEventListener("click", swallow, true);
+    dom.addEventListener("contextmenu", swallow, true);
+    editor.on("selectionUpdate", picked);
     dom.addEventListener("pointerover", over);
     dom.addEventListener("pointerout", out);
     dom.addEventListener("focusin", focus);
     dom.addEventListener("focusout", hide);
     document.addEventListener("pointerdown", hide, true);
-    document.addEventListener("keydown", hide, true);
+    document.addEventListener("keydown", keyed, true);
     window.addEventListener("scroll", scroll, true);
     return () => {
       hide();
+      lift();
+      dom.removeEventListener("pointerdown", down);
+      dom.removeEventListener("pointermove", move);
+      dom.removeEventListener("pointerup", lift);
+      dom.removeEventListener("pointercancel", lift);
+      dom.removeEventListener("mousedown", swallow, true);
+      dom.removeEventListener("click", swallow, true);
+      dom.removeEventListener("contextmenu", swallow, true);
+      editor.off("selectionUpdate", picked);
       dom.removeEventListener("pointerover", over);
       dom.removeEventListener("pointerout", out);
       dom.removeEventListener("focusin", focus);
       dom.removeEventListener("focusout", hide);
       document.removeEventListener("pointerdown", hide, true);
-      document.removeEventListener("keydown", hide, true);
+      document.removeEventListener("keydown", keyed, true);
       window.removeEventListener("scroll", scroll, true);
     };
   }, [editor]);

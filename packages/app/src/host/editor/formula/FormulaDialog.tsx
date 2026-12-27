@@ -15,6 +15,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { OglIcon } from "@/components/editor/ogl-dialog/parts";
 
 import ogl from "../shell/ogl-dialog.module.css";
+import { BalanceNote } from "./BalanceNote.tsx";
 import { offerTex, tabOfShape, type FormulaTab, type ShapeOffer } from "./catalogue.ts";
 import styles from "./FormulaDialog.module.css";
 import { isPicturePaste } from "./copy.ts";
@@ -273,6 +274,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
             ? <FormulaHtml html={stretchBars(preview.html)} />
             : <span className={styles.empty}>{t.previewEmpty}</span>}
         </div>
+        <BalanceNote tex={tex} t={t} className={ogl.note} />
         <div className={styles.bar} data-empty={typed || past.length ? undefined : ""}>
           <span id={blanksId} role="status">{hasHoles(tex) ? t.blanks(holes) : ""}</span>
           {holes ? (

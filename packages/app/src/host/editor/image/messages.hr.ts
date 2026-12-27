@@ -31,5 +31,10 @@ export const imageHostHr = {
   captionField: "Opis i izvor ispod slike",
   cancel: "Odustani",
   insertLabel: "Umetni",
+  replace: "Zamijeni sliku",
+  replaced: "Slika je zamijenjena.",
+  cropHint: "Povucite rubove slike.",
+  cropApply: "Primijeni izrez",
+  cropSliders: "Klizači",
   resizeHandle: "Povucite za promjenu veličine",
 } as const;
