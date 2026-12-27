@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { confirmImport, countWords, fileBase64, importFormatOf, previewImport, type ImportPreview, type ImportText } from "./import";
+import { createApi, responseMatches } from "./api";
+import { confirmImport, countWords, DOCX_REVIEW_ROUTE, fileBase64, importFormatOf, previewImport, reviewDocxImport, type ImportPreview, type ImportText } from "./import";
 
 // ED-20 (NF2-P19): the import client over the generated contract, with a fake api. Invented ids and text.
 const D = "33333333-3333-4333-8333-333333333333";
@@ -23,6 +24,77 @@ const PREVIEW_BODY = {
   ] },
   traces: [], rawByteLength: 10, fileName: "rad.docx", baseRevision: 3, expiresAt: "2026-11-25T12:00:00.000Z",
 };
+
+describe("reviewDocxImport", () => {
+  const OLD = "work.imports.preview.post";
+  const V4 = { ok: true, status: 200, body: { importId: I, content: { schemaVersion: 4, sources: [], nodes: [] }, omitted: [] } };
+  /** Answers per route; an Error is a request that never got an answer. */
+  function routes(answers: Record<string, unknown>) {
+    const asked: string[] = [];
+    const inputs: unknown[] = [];
+    const api = async (id: string, input: unknown) => {
+      asked.push(id);
+      inputs.push(input);
+      if (answers[id] instanceof Error) throw answers[id];
+      return answers[id];
+    };
+    return { asked, inputs, api: api as unknown as Parameters<typeof reviewDocxImport>[2] };
+  }
+  const refusal = (status: number, code: string) => ({ ok: false, status, code });
+
+  it("asks the v5 route once and keeps only the content and the omissions", async () => {
+    const content = { schemaVersion: 5, sources: [], nodes: [{ type: "formula", id: "f1", tex: "a+b" }] };
+    const { api, asked, inputs } = routes({ [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: { importId: I, manifestSha256: SHA, content, omitted: [] } }, [OLD]: V4 });
+    expect(await reviewDocxImport(D, file("rad.docx", 3), api)).toEqual({ content, omitted: [] });
+    expect(asked).toEqual([DOCX_REVIEW_ROUTE]);
+    expect(inputs).toEqual([{ params: { documentId: D }, query: undefined, body: { fileBase64: "AAAA", fileName: "rad.docx" } }]);
+  });
+  it("asks the v4 route with the same file when the server has no v5 route", async () => {
+    const { api, asked, inputs } = routes({ [DOCX_REVIEW_ROUTE]: refusal(404, "not_found"), [OLD]: V4 });
+    expect(await reviewDocxImport(D, file("rad.docx", 3), api)).toEqual({ content: V4.body.content, omitted: [] });
+    expect(asked).toEqual([DOCX_REVIEW_ROUTE, OLD]);
+    expect(inputs[1]).toEqual(inputs[0]);
+  });
+  it.each([
+    ["401", refusal(401, "unauthorized")], ["403", refusal(403, "import_not_allowed")], ["another 404", refusal(404, "unexpected")],
+    ["413", refusal(413, "body_too_large")], ["422", refusal(422, "invalid_document")], ["503", refusal(503, "unavailable")],
+    ["an answer outside the contract", refusal(200, "unexpected")], ["a lost connection", new TypeError("Failed to fetch")],
+  ])("does not ask the v4 route after %s", async (_name, answer) => {
+    const { api, asked } = routes({ [DOCX_REVIEW_ROUTE]: answer, [OLD]: V4 });
+    expect(await reviewDocxImport(D, file("rad.docx"), api)).toBeUndefined();
+    expect(asked).toEqual([DOCX_REVIEW_ROUTE]);
+  });
+  it("takes underline, formulas and lists through the closed answer check, and nothing beside them", async () => {
+    const node = (n: number) => `66666666-6666-4666-8666-66666666666${n}`;
+    const content = { schemaVersion: 5, sources: [], nodes: [
+      { type: "paragraph", id: node(1), children: [{ type: "text", text: "Podcrtano", marks: ["underline", "imported"] }, { type: "inlineFormula", tex: "x^2" }] },
+      { type: "formula", id: node(2), tex: "a+b" },
+      { type: "orderedItem", id: node(3), level: 1, listStyle: "lowerLetterParen", start: 3, children: [{ type: "text", text: "Stavka", marks: ["imported"] }] },
+    ] };
+    const omitted = [{ omittedKind: "image", count: 2 }];
+    const body = { importId: I, manifestSha256: SHA, source: "import", evidenceKind: "imported", fileFormat: "docx", content, traces: [], omitted, rawByteLength: 10, fileName: "rad.docx" };
+    const matches = (value: object) => responseMatches(DOCX_REVIEW_ROUTE, 200, value, JSON.stringify(value).length);
+    expect(matches(body)).toBe(true);
+    expect(matches({ ...body, invented: true })).toBe(false);
+    const { fileName: _left, ...short } = body;
+    expect(matches(short)).toBe(false);
+    const api = createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async () => Response.json(body) });
+    expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content, omitted });
+  });
+  it("tells a missing route from an invalid answer through the real client", async () => {
+    const paths: string[] = [];
+    const through = (status: number, body: unknown) => createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async (url) => {
+      paths.push(new URL(url instanceof Request ? url.url : url).pathname.split("/").at(-1)!);
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    } });
+    expect(await reviewDocxImport(D, file("rad.docx"), through(200, { invented: true }))).toBeUndefined();
+    expect(paths).toHaveLength(1);
+    paths.length = 0;
+    expect(await reviewDocxImport(D, file("rad.docx"), through(404, { error: "not_found" }))).toBeUndefined();
+    expect(paths).toHaveLength(2);
+    expect(paths[1]).toBe("preview");
+  });
+});
 
 describe("previewImport", () => {
   it("sends the file as base64 and keeps the blocks with their marks, without empty ones", async () => {
