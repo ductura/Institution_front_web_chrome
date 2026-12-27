@@ -1,6 +1,9 @@
-import { play, type Part } from "./motion-catalogue";
+import { play, standard, type Part } from "./motion-catalogue";
 
 const choices: Record<Part, string[]> = {
+  focus: ['input:not([type=hidden],[type=checkbox],[type=radio]),textarea,select'],
+  expand: ['button[aria-expanded],summary'],
+  check: ['[role=checkbox],[role=switch],input[type=checkbox],input[type=radio]'],
   page: ["h1"],
   tabs: ['[role=group] button[aria-pressed], [role=tab]', 'button[aria-pressed],button[aria-selected]'],
   hover: ["a[href],button:not(:disabled)"],
@@ -26,7 +29,7 @@ export function targets(part: Part) {
       if (el.closest('.appearancePanel,.quickAppearance,[inert],[hidden],.editor-surface,[contenteditable=true],aside') ||
           results.some(item => item.el === el) || el.offsetWidth < 4 || el.offsetHeight < 2) continue;
       const labelled = document.getElementById(el.getAttribute("aria-labelledby") || "");
-      const name = (el.getAttribute("aria-label") || labelled?.textContent || el.getAttribute("title") ||
+      const name = (el.getAttribute("aria-label") || labelled?.textContent || el.getAttribute("title") || el.getAttribute("placeholder") ||
         el.querySelector("h2,h3")?.textContent || el.firstChild?.nodeValue?.trim() || el.innerText ||
         (part === "loading" ? "Traka napretka" : "")).trim().replace(/\s+/g," ").slice(0,58);
       if (name) results.push({ el, name });
@@ -35,7 +38,7 @@ export function targets(part: Part) {
   return results;
 }
 
-export function previewOnPage(el: HTMLElement, part: Part, index: number) {
+export function previewOnPage(el: HTMLElement, part: Part, index: number, tuning = standard) {
   const panel = document.querySelector(".appearancePanel")?.getBoundingClientRect();
   const limit = panel && panel.top > 1 ? panel.top : window.innerHeight;
   const rect = el.getBoundingClientRect();
@@ -48,8 +51,8 @@ export function previewOnPage(el: HTMLElement, part: Part, index: number) {
       main.scrollBy({top:delta,behavior:"instant"});
     } else window.scrollBy({top:delta,behavior:"instant"});
   }
-  const motion = play(el, part, index);
-  if (motion) motion.playbackRate = .65;
+  const motion = play(el, part, index, tuning);
+
   const highlight = part !== "page" && el.animate ? el.animate([
     { boxShadow:"0 0 0 2px var(--accent)", backgroundColor:"color-mix(in srgb, var(--accent) 12%, transparent)" },
     { boxShadow:"0 0 0 5px transparent" }
@@ -64,7 +67,7 @@ export function previewOnPage(el: HTMLElement, part: Part, index: number) {
       for (const opened of document.querySelectorAll(selector)) {
         if (seen.has(opened) || opened.closest("aside,.appearancePanel,.quickAppearance,[hidden]")) continue;
         seen.add(opened);
-        actual = play(opened, part, index);
+        actual = play(opened, part, index, tuning);
       }
     });
     observer.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:["open","hidden"] });
