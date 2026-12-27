@@ -76,6 +76,21 @@ describe("ED-POB-135: selected paragraphs and list items", () => {
     expect(editor.state.doc.eq(sorted)).toBe(true);
   });
 
+  it("undoes immediate typing over the sorted selection before undoing the sort", () => {
+    const editor = sheet([block(1, "Žir"), block(2, "Čaj")]);
+    const original = editor.state.doc;
+    expect(sortBlocks(editor, false)).toBe(true);
+    const sorted = editor.state.doc;
+    expect(ids(editor)).toEqual([id(2), id(1)]);
+    editor.view.dispatch(editor.state.tr.insertText("Novo"));
+    expect(editor.state.doc.textContent).toBe("Novo");
+    expect(undoDepth(editor.state)).toBe(2);
+    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.state.doc.eq(sorted)).toBe(true);
+    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.state.doc.eq(original)).toBe(true);
+  });
+
   it("offers one complete replacement to the filter and loses nothing when it refuses", () => {
     const editor = sheet([block(1, "Ž"), block(2, "Č"), block(3, "Č")]);
     const original = editor.state.doc;

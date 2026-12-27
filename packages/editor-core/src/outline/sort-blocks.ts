@@ -116,5 +116,8 @@ export function sortBlocks(editor: Editor, descending: boolean): boolean {
   const backward = state.selection.anchor > state.selection.head;
   tr.setSelection(TextSelection.create(tr.doc, backward ? right : left, backward ? left : right));
   editor.view.dispatch(asMovedText(tr, spans).scrollIntoView());
-  return editor.state.doc !== state.doc;
+  if (editor.state.doc === state.doc) return false;
+  // Typing over the still-selected range is a separate undo step, even immediately after sorting.
+  if (!editor.isDestroyed) editor.view.dispatch(closeHistory(editor.state.tr));
+  return true;
 }
