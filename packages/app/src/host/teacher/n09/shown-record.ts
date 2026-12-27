@@ -109,7 +109,7 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
       const previous = out[out.length - 1];
       if (e.entry === "gap") out.push({ ...e, beforeIndex: shownOf(e.beforeIndex) });
       // The joined step moved no text of the paragraph: its last wording is its own, and the footnotes a named paragraph came with.
-      else if (previous?.entry === "change" && previous.index === shownOf(e.index)) out[out.length - 1] = { ...previous, after: e.after, ...(e.footnotes && { footnotes: together(previous.footnotes, e.footnotes) }) };
+      else if (previous?.entry === "change" && previous.index === shownOf(e.index)) out[out.length - 1] = { ...previous, after: e.after, ...(e.footnotes && { footnotes: together(previous.footnotes, e.footnotes) }), ...(e.cells && { cells: [...(previous.cells ?? []), ...e.cells] }) };
       else out.push({ ...e, index: shownOf(e.index) });
     }
     return out;
