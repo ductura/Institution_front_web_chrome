@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { revisionZeroDocumentV4 } from "@/domain/document/revision-zero";
 import { canonicalToTiptapV4, createEditorExtensionsV4, EvidenceRecorder, NO_OBSERVATION, recordWithSource, sourceOfChange } from "@/editor";
-import { insertImported } from "../import/insert-imported";
-import { CODE_FILE_BYTES, codeLines, codeSlice } from "./code-file";
+import { CODE_FILE_BYTES, codeLines, codeSlice, importCodeBlock } from "./code-file";
 
 const decode = (text: string) => codeLines(new TextEncoder().encode(text).buffer);
 
@@ -37,6 +37,26 @@ describe("local code files", () => {
     expect(codeSlice(["a".repeat(20001)], 1, 1, null, null)).toHaveProperty("error");
   });
 
+  it("reports a refused import when a transaction filter prevents the insertion", () => {
+    const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV4(""),
+      content: canonicalToTiptapV4(revisionZeroDocumentV4()) });
+    try {
+      let refused = false;
+      editor.registerPlugin(new Plugin({
+        filterTransaction(tr) {
+          if (tr.docChanged) refused = true;
+          return !tr.docChanged;
+        },
+      }));
+      const before = editor.state.doc;
+      const slice = codeSlice(["let sample = 1;"], 1, 1, null, "javascript");
+      if ("error" in slice) throw new Error(slice.error);
+      expect(importCodeBlock(editor, slice.content)).toBe(false);
+      expect(refused).toBe(true);
+      expect(editor.state.doc.eq(before)).toBe(true);
+    } finally { editor.destroy(); }
+  });
+
   it("records only the chosen text as one ordinary file import without a Studio receipt", async () => {
     const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV4(""),
       content: canonicalToTiptapV4(revisionZeroDocumentV4()) });
@@ -49,7 +69,7 @@ describe("local code files", () => {
       });
       const slice = codeSlice(["omitted", "<b>Primjer</b>", "omitted"], 2, 2, null, "html");
       if ("error" in slice) throw new Error(slice.error);
-      expect(insertImported(editor, [slice.content])).toBe(true);
+      expect(importCodeBlock(editor, slice.content)).toBe(true);
       recorder.close();
       const result = await recorder.takeSegment({
         documentId: "rad", sessionId: "sesija", segmentId: "odsjecak", evidenceProfileId: "standard-v1", sequenceFrom: 1, predecessorSegmentHash: null,

@@ -47,7 +47,7 @@ export function CodeBlockDialog({ open, newBlockEditor, initial, onConfirm, onCl
     return <Dialog open={open} sheet title={t.dialogTitle} onClose={onClose}
       actions={<Button type="button" tone="quiet" onClick={onClose}>{t.cancel}</Button>}>
       {open && canImport && target.editor === local && target.documentId === documentId
-        ? <CodeFile editor={target.editor} documentId={documentId} initialLanguage={language} onDone={onClose} />
+        ? <CodeFile editor={target.editor} documentId={documentId} initialLanguage={result.language} onDone={onClose} />
         : <p role="alert">{codeFileHr.refused}</p>}
     </Dialog>;
   }

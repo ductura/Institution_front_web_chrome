@@ -5,9 +5,8 @@ import type { Editor } from "@tiptap/core";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useImportPoint } from "../import/import-point";
 import { importPointHr } from "../import/import-point.messages.hr";
-import { insertImported } from "../import/insert-imported";
 import styles from "../shell/ogl-dialog.module.css";
-import { CODE_FILE_BYTES, codeLines, codeSlice } from "./code-file";
+import { CODE_FILE_BYTES, codeLines, codeSlice, importCodeBlock } from "./code-file";
 import { CODE_LANGUAGES, isCodeLanguage, type CodeLanguage } from "./highlight";
 import { codeBlockHr, codeFileHr as t } from "./messages.hr";
 
@@ -58,7 +57,7 @@ export function CodeFile({ editor, documentId, initialLanguage, onDone }: Props)
       const stopped = await point(current);
       if (mine !== latest.current) return;
       if (stopped || !current()) return setError(stopped ?? importPointHr.changed);
-      if (!insertImported(editor, [slice.content])) return setError(t.refused);
+      if (!importCodeBlock(editor, slice.content)) return setError(t.refused);
       onDone();
     } catch {
       if (mine === latest.current) setError(t.refused);

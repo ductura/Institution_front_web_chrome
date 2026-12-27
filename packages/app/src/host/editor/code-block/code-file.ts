@@ -1,5 +1,6 @@
-import type { JSONContent } from "@tiptap/core";
+import type { Editor, JSONContent } from "@tiptap/core";
 import { isAllowedTrimmedText } from "../../../../../editor-core/src/document/document/forbidden";
+import { insertImported } from "../import/insert-imported";
 import { MAX_NUMBERED_LINES } from "./code-view";
 import { MAX_CODE_CAPTION_CODE_POINTS, MAX_HIGHLIGHT_CODE_UNITS, type CodeLanguage } from "./highlight";
 import { codeFileHr as t } from "./messages.hr";
@@ -33,4 +34,10 @@ export function codeSlice(lines: readonly string[], from: number, to: number, na
   return { caption, text, content: {
     type: "codeBlock", attrs: { language, caption }, content: [{ type: "text", text, marks: [{ type: "imported" }] }],
   } };
+}
+
+// Tiptap may return true even if a ProseMirror filter rejected the transaction.
+export function importCodeBlock(editor: Editor, content: JSONContent): boolean {
+  const before = editor.state.doc;
+  return insertImported(editor, [content]) && !editor.isDestroyed && !editor.state.doc.eq(before);
 }
