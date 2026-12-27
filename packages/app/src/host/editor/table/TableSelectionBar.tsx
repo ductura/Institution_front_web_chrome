@@ -149,17 +149,19 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   // A command draws the table again and the cell that had the focus is gone: the same place takes it back.
   // It holds what the table was before the command: effects of an earlier drawing may still wait when a command runs,
   // and they must leave this to the drawing that shows the new table.
-  const changed = useRef<Record<string, unknown> | null>(null);
+  const changed = useRef<{ grid: HTMLElement; attrs: Record<string, unknown> } | null>(null);
   // A moved line takes the caret with it (ED-POB-87), also when the cell of its old place is still there.
   const moved = useRef<{ row: number; column: number } | null>(null);
   useEffect(() => {
-    if (!changed.current || target?.attrs === changed.current) return;
+    const pending = changed.current;
+    if (!pending || (grid === pending.grid && target?.attrs === pending.attrs)) return;
     const goal = moved.current;
     changed.current = null;
     moved.current = null;
-    if (!table || !(grid instanceof HTMLElement) || (!goal && grid.ownerDocument.activeElement !== grid.ownerDocument.body)) return;
+    // A move in one table must never carry its caret into another.
+    if (!table || grid !== pending.grid || (!goal && pending.grid.ownerDocument.activeElement !== pending.grid.ownerDocument.body)) return;
     const { row, column } = clampCell(table, goal ?? own);
-    grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)?.focus({ preventScroll: true });
+    pending.grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)?.focus({ preventScroll: true });
   });
   if (!editor || editor.isDestroyed) return null;
   const plate = { root: editor.view.dom, selector: '[data-atom="table"]', onNear: setNear };
@@ -182,7 +184,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   };
   const apply = (next: typeof table) => {
     const done = writeTable(editor, next, target);
-    changed.current = done ? target.attrs : null;
+    changed.current = done ? { grid, attrs: target.attrs } : null;
     setRefused(!done);
   };
   const act = (action: TableAction) => {
