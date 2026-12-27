@@ -145,6 +145,8 @@ test.describe("chapter depth on a phone", () => {
     const before = await editor.textContent();
     await page.locator('[data-editor-chrome] button[data-shell-icon="rail"]').tap();
     const drawer = page.locator('dialog[data-drawer-side="left"]');
+    // The outline starts folded. Reveal level three without navigating away from the drawer.
+    await drawer.getByRole("button", { name: "Rasklopi sve", exact: true }).tap();
     await drawer.getByRole("button", { name: /Radnje za poglavlje: .*Treća razina pokusa/u }).tap();
     const menu = drawer.locator("[data-chapter-sheet]");
     const note = menu.getByRole("note").filter({ hasText: "Četvrta razina naslova nije dostupna." });
