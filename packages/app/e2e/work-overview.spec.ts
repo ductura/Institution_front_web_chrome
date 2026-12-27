@@ -10,6 +10,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     const region = await openOverview(page);
     const columns = region.getByRole("group", { name: "Sesije pisanja" }).getByRole("button");
     await expect(columns).toHaveCount(11);
+    // Whose work it is stands once, as text, at every width: in the bar, on a phone under the title.
+    await expect(page.getByText(/^Student Ogledni, Seminarski rad/)).toBeVisible();
     // Every column stands whole inside the chart, the last one too.
     expect(await region.getByRole("group", { name: "Sesije pisanja" }).evaluate((group) => group.scrollWidth - group.clientWidth)).toBe(0);
     const edges = await columns.last().evaluate((column) => [...column.querySelectorAll("i")].map((i) => i.getBoundingClientRect().right - column.getBoundingClientRect().right));
@@ -31,6 +33,9 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await columns.nth(3).focus();
     await page.keyboard.press("Enter");
     await expect(columns.nth(3)).toHaveAttribute("aria-pressed", "true");
+    // No surface behind the chosen session; the ring of the keyboard stays.
+    await expect(columns.nth(3)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(columns.nth(3)).toHaveCSS("outline-style", "solid");
     await expect(region.getByRole("heading", { name: "Sesija 4 od 11" })).toBeVisible();
     await expect(region.locator('[data-kind="paste"]').filter({ hasText: "+" })).toHaveText("Zalijepljeno+90");
     await expect(region.getByRole("link", { name: "Pokreni ovu sesiju" })).toHaveAttribute("href", /reprodukcija\?iz=summary&promjena=[1-9]\d*&odsesije=2026-11-02T18%3A00%3A00\.000Z$/);
@@ -45,13 +50,15 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     const origin = page.getByRole("region", { name: "Odakle je tekst" });
     await expect(origin.getByRole("link")).toHaveCount(6);
     await expect(origin.getByRole("link", { name: /^2\. Teorijski okvir 485 riječi, Zalijepljeno u 1 odlomku$/ })).toHaveAttribute("href", /iz=summary&odlomak=44444444-/);
-    const talk = page.getByRole("region", { name: "Za razgovor" });
+    // "Važna mjesta": grouped by session, each place under its number and date; a note stands under its own day.
+    const talk = page.getByRole("region", { name: "Važna mjesta" });
+    await expect(talk.getByRole("heading", { level: 3 })).toHaveText(["Sesija 324. 10.", "Sesija 42. 11.", "Sesija 69. 11.", "Sesija 922. 11.", "26. 11."]);
     await expect(talk.getByRole("listitem")).toHaveText([
-      "Uvezena datotekaPotraži sesijuSesija 3, 24. 10.",
-      "Zalijepljeno 1170 znakovaPrikaži promjenuSesija 4, 2. 11.",
-      "Tekst iz AI pomoćnikaPotraži sesijuSesija 6, 9. 11.",
-      "Zalijepljeno 900 znakovaPotraži sesijuSesija 9, 22. 11.",
-      /U uvodu su bilješke s predavanja\.”26\. 11\.$/]);
+      "UvozUvezena datotekaPotraži sesiju →",
+      "LijepljenjeZalijepljeno 1170 znakovaPrikaži mjesto u radu →",
+      "PomoćnikTekst iz AI pomoćnikaPotraži sesiju →",
+      "LijepljenjeZalijepljeno 900 znakovaPotraži sesiju →",
+      /U uvodu su bilješke s predavanja\.”$/]);
     await expect(page.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([/^2\.030riječi, traži se 1\.500 do 2\.500$/, /^12 h 45 minpisanja, 11 sesija$/, /^12 od 14/, /oblik rada, Lekta$/, /^Cjelovit/]);
     await page.getByText("Svi podaci", { exact: true }).click();
     await page.getByText("Udio rada", { exact: true }).first().click();
@@ -59,8 +66,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await axe(page, info, `pregled-${width}-udio`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     // The replay opens at the first change of that session, though its own sessions are openings of the work, and leads back to it.
-    // "Za razgovor" leads to the paste itself, not to the start of its session; what the record does not name stays at its minute.
-    const lines = page.getByRole("region", { name: "Za razgovor" }).getByRole("link");
+    // "Važna mjesta" leads to the paste itself, not to the start of its session; what the record does not name stays at its minute.
+    const lines = page.getByRole("region", { name: "Važna mjesta" }).getByRole("link");
     const paste = await lines.nth(1).getAttribute("href");
     expect(paste).toMatch(/reprodukcija\?iz=summary&promjena=[1-9]\d*$/);
     await expect(lines.first()).toHaveAttribute("href", /&mjesto=2026-10-24T/);
