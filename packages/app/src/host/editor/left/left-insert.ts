@@ -4,6 +4,7 @@
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Slice } from "@tiptap/pm/model";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
 
 import { appChange } from "@/components/editor/origin/origin-tracker";
 
@@ -33,13 +34,20 @@ export function insertSkeleton(editor: Editor, skeleton: Skeleton): boolean {
  */
 export function restoreStashed(editor: Editor, text: string): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;
-  const { state, schema } = editor;
-  const lines = text.split(/\r?\n/u);
-  const tr = closeHistory(state.tr);
-  if (lines.length === 1 || state.selection.$from.parent.type.spec.code) tr.insertText(text);
-  else tr.replaceSelection(new Slice(Fragment.from(lines.map((line) => schema.nodes.paragraph!.create(null, line === "" ? null : schema.text(line)))), 1, 1));
-  editor.view.dispatch(tr);
+  const { state } = editor;
+  editor.view.dispatch(stashTransaction(editor, text));
   if (editor.state.doc.eq(state.doc)) return false;
   editor.commands.focus();
   return true;
+}
+
+/** A drop always inserts at the pointer, even when a selection elsewhere is still active. */
+export function stashTransaction(editor: Editor, text: string, at?: number): Transaction {
+  const { state, schema } = editor;
+  const lines = text.split(/\r?\n/u);
+  const tr = closeHistory(state.tr);
+  if (at !== undefined) tr.setSelection(TextSelection.create(state.doc, at));
+  if (lines.length === 1 || tr.selection.$from.parent.type.spec.code) tr.insertText(text);
+  else tr.replaceSelection(new Slice(Fragment.from(lines.map((line) => schema.nodes.paragraph!.create(null, line === "" ? null : schema.text(line)))), 1, 1));
+  return tr;
 }
