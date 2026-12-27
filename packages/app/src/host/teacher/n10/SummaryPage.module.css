@@ -1,11 +1,46 @@
-/* Daniel 8. 12.: the summary breathes; each section stands apart, and its text sits clear of its cards. */
+/* "Kako je rad nastao" (Daniel 27. 12. 2026.): like the replay, without cards: a title and rows parted by 1 px rules,
+   the places of the record beside them on a desktop and after them on a phone. */
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; min-width: 0; }
+@media (min-width: 1200px) { .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(300px, 356px); gap: 56px; align-items: start; } }
+.main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
+.aside { min-width: 0; }
+.lead { display: grid; gap: 10px; }
+.title { margin: 0; font: var(--fw-heading) calc(var(--fs-display-sm) * 1.33)/1.15 var(--ff-display); color: var(--ink); }
+.figures { border-block: 1px solid var(--rule-2); }
+.figures :global([data-work-digest]) { margin-inline: 0; }
+/* The figures in one open row, as large serif numbers: no lines between them. */
+.figures ul { display: flex; flex-wrap: wrap; gap: 0 40px; }
+.figures ul > li:nth-child(n):nth-child(n) { flex: 0 1 auto; padding: 16px 0 14px; border: 0; }
+.figures ul b { font-family: var(--ff-display); }
+.figures ul + details { padding-inline: 0; }
+/* "Pogled studenta" and "Pogled nastavnika": two words, a line under the chosen one. */
+.lead [role="group"] > button { padding-inline: 0; margin-inline-end: 16px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; text-decoration: none; }
+.lead [role="group"] > button[aria-pressed="true"] { border-bottom-color: var(--accent); text-decoration: none; }
+.overview { min-width: 0; }
+
+/* Nothing on the page stands on a surface of its own. */
+.main :global(.panel), .main details[data-record-limits] { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }
+.main :global(.panel) { padding-inline: 0; }
+.main :global(.panel) > div { padding-inline: 0; }
+.main details[data-record-limits] { border-block: 1px solid var(--rule-2); padding-inline: 0; }
+.main details[data-record-limits] > summary { padding-inline: 0; }
+.main [data-record-state] section { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; padding-inline: 0; }
+
+.rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--rule-2); }
+/* The label of a row is plain words at its end, without a frame. */
+.rule > span:not(.measured) { padding: 0; border: 0; border-radius: 0; background: none; font-weight: 600; color: var(--ink); }
+.measured { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--ink-3); }
+.rule > i { grid-column: 1 / -1; position: relative; height: 6px; margin-block: 8px 4px; background: linear-gradient(90deg, var(--accent) var(--x), var(--rule-2) var(--x)); }
+.rule > i::after { content: ""; position: absolute; left: var(--y); top: -5px; width: 2px; height: 16px; background: var(--ink); }
+
 section.roomy { gap: 8px; padding-block: 16px 4px; }
+.main > section.roomy h2 { font: var(--fw-heading, 500) var(--fs-title-sm)/1.4 var(--ff-display); }
+.main > section.roomy h2 + * { border: 0; background: none; padding-inline: 0; }
 section.roomy:first-of-type { padding-block-start: 12px; }
 /* Daniel 24. 12.: everything else behind one line at the foot of the page: the summary, the map and the record's limits in two columns. */
-.all > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; width: fit-content; min-height: 44px; padding: 10px 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-3); cursor: pointer; }
+.all > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: 44px; padding: 10px 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-3); cursor: pointer; }
 .all > summary b { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.two details > summary { min-block-size: 44px; }
 .two { display: grid; gap: 20px; align-items: start; min-width: 0; }
-@media (min-width: 1051px) { .two { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); } }
 .side { min-width: 0; display: grid; gap: 18px; align-content: start; }
-/* DIZ-MIRNO-SAZETAK: the state of the record, the page's one highlighted surface, sits clear above the sections. */
 .state { margin-block: 4px 8px; }

@@ -20,6 +20,8 @@ export const originMessages = {
   unavailable: "Tekst rada trenutačno nije dostupan.",
   retry: "Pokušaj ponovno",
   talk: "Za razgovor",
+  filters: "Prikaži",
+  filter: { all: "Sve", paste: "Lijepljenja", assistant: "Pomoćnik", versions: "Verzije" },
   openChange: "Prikaži promjenu",
   findSession: "Potraži sesiju",
   talkEmpty: "Nema zabilježenih umetaka, uvoza, praznina ni napomena.",

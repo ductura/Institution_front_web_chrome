@@ -78,3 +78,26 @@
   .legend { gap: 8px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .stack i, .down i { transition: none; } }
+
+/* Daniel 27. 12. 2026.: no pills and no rounded corners; the number on a band of the replay, the mix under it. */
+.columns[data-band] .column { grid-template-rows: 250px 32px 6px 34px 22px; border-radius: 0; }
+.columns[data-band] .up { grid-row: 1; border-bottom: 0; padding-top: 44px; }
+.columns[data-band] .number { grid-row: 2; align-items: center; background: color-mix(in oklch, var(--ink) 9%, transparent); color: var(--ink); font: 600 var(--fs-sm)/1 var(--ff-ui); }
+.columns[data-band] .column[aria-pressed="true"] .number { background: color-mix(in oklch, var(--accent) 34%, transparent); box-shadow: inset 3px 0 var(--accent); }
+.mix { grid-row: 3; display: flex; gap: 2px; margin: 2px 3px 0; }
+.mix i { display: block; flex: 1 1 0; min-width: 2px; background: var(--k); }
+.columns[data-band] .down { grid-row: 4; }
+.columns[data-band] .day { grid-row: 5; }
+/* A date runs from the left of its band only where the column holds it; narrower ones stay inside the chart. */
+@container (min-width: 45px) {
+  .columns[data-band] .number { justify-content: flex-start; margin-inline: 3px; padding-inline: 10px; }
+  .columns[data-band] .day { justify-content: flex-start; margin-inline: 3px; }
+}
+.columns[data-band] .column[aria-pressed="true"] .day { box-shadow: none; }
+.columns[data-band] :is(.stack i, .down i) { border-radius: 0; }
+.columns[data-band] .down i { background: repeating-linear-gradient(135deg, var(--k) 0 3px, transparent 3px 6px); }
+.columns[data-band] .mark { border: 0; border-radius: 0; background: none; padding: 0; }
+.columns[data-band] .mark > span { display: none; }
+@media (max-width: 720px) {
+  .columns[data-band] .column { grid-template-rows: 180px 30px 6px 30px 22px; }
+}

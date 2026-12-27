@@ -71,7 +71,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   const open = chosen === null ? null : rows[chosen] ?? null;
   const first = open === null ? null : columns[open.index]?.first ?? null;
   return (
-    <section className={plain ? styles.plain : `panel ${styles.card}`} aria-labelledby="kako-je-nastao">
+    <section className={plain ? styles.plain : styles.flat} aria-labelledby="kako-je-nastao">
       <header className={styles.head}>
         <h2 id="kako-je-nastao">{text.timeline}</h2>
         {sum !== null && <ul className={styles.totals}>
@@ -85,7 +85,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
       </header>
       {sum !== null && about}
       {sum === null ? <p className={styles.quiet} role="status">{noSessionsText(summary)}</p> : <>
-        <SessionColumns columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration}>
+        <SessionColumns band={!plain} columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration}>
           {unit === "session" && open !== null && (
             <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />
           )}
