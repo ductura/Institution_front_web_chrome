@@ -35,6 +35,7 @@ const measured = {
     { type: "heading", id: id(10), level: 1, children: [plain("Ogledni rad")] },
     { type: "table", id: id(16), rows: [["Skup", "Oznaka"], ["Sjeverni", "a | b"]], header: true, stripes: false, landscape: false, title: "Oznake gredica", columnWidths: [140, 60] },
     { type: "paragraph", id: id(17), children: [plain("| Gredica | Broj |")] },
+    { type: "paragraph", id: id(19), children: [plain("|---|---|")] },
     { type: "paragraph", id: id(18), children: [plain("| Južna | 4 |")] },
     { type: "paragraph", id: id(15), children: [plain("Kraj rada.")] },
   ],
@@ -246,10 +247,12 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await line(page, "| Gredica | Broj |").click();
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Shift+End");
     await run("Pretvori retke u tablicu");
     const toTable = page.getByRole("dialog", { name: "Pretvori u tablicu" });
     await expect(toTable.getByRole("status")).toHaveText("2 × 2");
+    await expect(toTable).toContainText("redak crtica ispod zaglavlja");
     await toTable.getByRole("button", { name: "Odustani" }).click();
     await expect(line(page, "| Južna | 4 |")).toHaveCount(1);
 
@@ -257,7 +260,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await editor.locator('[data-atom="table"] td').first().click();
     await run("Pretvori u tekst");
     const losses = page.getByRole("dialog", { name: "Prije pretvaranja" });
-    await expect(losses).toContainText("širinu i poravnanje tablice i stupaca");
+    for (const lost of ["istaknuti redak zaglavlja", "natpis i broj tablice", "širinu i poravnanje tablice i stupaca"]) await expect(losses).toContainText(lost);
     await losses.getByRole("button", { name: "Pretvori" }).click();
     await expect(editor.locator('[data-atom="table"]')).toHaveCount(0);
     await expect(line(page, "Sjeverni\ta | b")).toHaveCount(1);

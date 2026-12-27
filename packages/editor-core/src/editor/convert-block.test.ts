@@ -103,7 +103,7 @@ describe.each([4, 5] as const)("a conversion in a v%i work", (version) => {
     sheet.editor.commands.redo();
     sheet.pick("table");
     sheet.editor.commands.updateBlockAtom({ title: "Gradovi", source: "izrada autora" });
-    expect(sheet.to("paragraph")).toEqual(["tableOrigin"]);
+    expect(sheet.to("paragraph")).toEqual(["tableHeader", "tableCaption", "tableOrigin"]);
     expect(sheet.kinds()).toEqual(["paragraph:Uvod", "paragraph:Gradovi", "paragraph:Grad | Broj | ", "paragraph:Zadar | 2 | luka", "paragraph:izrada autora", "paragraph:Kraj"]);
     await sheet.replays();
   });
@@ -195,6 +195,34 @@ describe("what a conversion cannot carry", () => {
     expect(rows("Grad | Broj", "", "Zadar | 2 | luka", "")).toEqual([["Grad", "Broj", ""], ["Zadar", "2", "luka"]]);
   });
 
+  it("leaves out the line of dashes under a header, says so, and keeps dashes that are data", async () => {
+    const plan = (...lines: string[]) => {
+      const sheet = open();
+      sheet.lines(...lines);
+      sheet.editor.commands.selectAll();
+      const made = planConversion(sheet.editor.state, "table");
+      return made.blocked === null ? { rows: made.split!.rows.length, told: made.losses.includes("divider") } : made.blocked;
+    };
+    expect(plan("| Grad | Broj |", "|---|:---:|", "| Zadar | 2 |")).toEqual({ rows: 2, told: true });
+    expect(plan("Grad | Broj", "--- | ---", "Zadar | 2")).toEqual({ rows: 2, told: true });
+    // Not under the header, narrower than it, a dash for "no data", nothing below, or another separator.
+    expect(plan("Grad | Broj", "Zadar | 2", "--- | ---")).toEqual({ rows: 3, told: false });
+    expect(plan("Grad | Broj | Luka", "--- | ---", "Zadar | 2 | da")).toEqual({ rows: 3, told: false });
+    expect(plan("Grad | Broj", "- | -", "Zadar | 2")).toEqual({ rows: 3, told: false });
+    expect(plan("Grad | Broj", "--- | ---")).toEqual({ rows: 2, told: false });
+    expect(plan("Grad\tBroj", "---\t---", "Zadar\t2")).toEqual({ rows: 3, told: false });
+
+    const sheet = open();
+    sheet.lines("| Grad |  Broj |", "|---|---|", "| Zadar | 2 |");
+    sheet.all();
+    const before = sheet.editor.getJSON();
+    expect(sheet.to("table")).toEqual(["divider", "cellOrigin"]);
+    sheet.editor.commands.undo();
+    expect(sheet.editor.getJSON()).toEqual(before);
+    sheet.editor.commands.redo();
+    await sheet.replays();
+  });
+
   it("takes a heading and list items as rows, with all their text and one step of undo", async () => {
     const sheet = open();
     sheet.lines("Grad | Broj", "Zadar | 2");
@@ -222,7 +250,7 @@ describe("what a conversion cannot carry", () => {
     sheet.editor.commands.updateBlockAtom({ rows });
     sheet.pick("table");
     const before = sheet.editor.getJSON();
-    expect(sheet.to("paragraph")).toEqual(["tableOrigin"]);
+    expect(sheet.to("paragraph")).toEqual(["tableHeader", "tableOrigin"]);
     expect(sheet.kinds()).toEqual(["paragraph:Skup\tOznaka", "paragraph:A\ta | b", "paragraph:\t", "paragraph"]);
     sheet.editor.commands.selectAll();
     expect(planConversion(sheet.editor.state, "table")).toMatchObject({ split: { separator: "tab", rows } });
@@ -240,11 +268,11 @@ describe("what a conversion cannot carry", () => {
       sheet.all();
       sheet.to("table");
       sheet.pick("table");
-      expect(planConversion(sheet.editor.state, "paragraph"), name).toMatchObject({ losses: ["tableOrigin"] });
+      expect(planConversion(sheet.editor.state, "paragraph"), name).toMatchObject({ losses: ["tableHeader", "tableOrigin"] });
       const pos = sheet.editor.state.selection.from;
       sheet.editor.view.dispatch(sheet.editor.state.tr.setNodeAttribute(pos, name, value));
       sheet.pick("table");
-      expect(planConversion(sheet.editor.state, "paragraph"), name).toMatchObject({ losses: ["tableSizes", "tableOrigin"] });
+      expect(planConversion(sheet.editor.state, "paragraph"), name).toMatchObject({ losses: ["tableHeader", "tableSizes", "tableOrigin"] });
     }
   });
 

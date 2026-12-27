@@ -19,7 +19,7 @@ import { validBlockAtom } from "./extensions-v4";
 import { blockAtomToAttrs } from "./interop-v4";
 
 export type ConvertTarget = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletItem" | "orderedItem" | "quote" | "table" | `box:${BoxKind}`;
-export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableSizes" | "tableOrigin" | "cellOrigin";
+export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableSizes" | "tableHeader" | "tableCaption" | "divider" | "tableOrigin" | "cellOrigin";
 export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "tableInvalid";
 /** Where the text of a range came from, as the sheet's record says. The cells of a table keep no such record. */
 export type OriginIn = (from: number, to: number) => "typed" | "other" | "unknown";
@@ -154,6 +154,10 @@ function separatorOf(texts: readonly string[]): Separator {
   return texts.length > 0 && texts.every((text) => text.includes(BETWEEN.semicolon)) ? "semicolon" : "line";
 }
 
+/** The Markdown line "|---|:---:|": only right under the header, as wide as it and with rows below. Elsewhere dashes are data. */
+const isDivider = ([header, second, ...body]: readonly (readonly string[])[]): boolean =>
+  body.length > 0 && second?.length === header?.length && second!.every((cell) => /^:?-{3,}:?$/u.test(cell));
+
 /** Each line becomes a row, cut at the separator; a shorter line gets empty cells at its end. */
 function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], origin: OriginIn, asked?: Separator): Conversion {
   const type = state.schema.nodes.table;
@@ -168,13 +172,15 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
   const cut = lines.map((line) => (separator === "line" ? [line.textContent] : line.textContent.split(BETWEEN[separator])).map((cell) => cell.trim()));
   // "| a | b |": when every line is closed by the sign on both sides, the outer signs are its frame and not two empty columns.
   const framed = separator === "pipe" && cut.every((row) => row.length > 2 && row[0] === "" && row.at(-1) === "");
-  const cells = framed ? cut.map((row) => row.slice(1, -1)) : cut;
+  const inner = framed ? cut.map((row) => row.slice(1, -1)) : cut;
+  const divided = separator === "pipe" && isDivider(inner);
+  const cells = divided ? inner.filter((_, index) => index !== 1) : inner;
   const width = Math.max(...cells.map((row) => row.length));
   if (cells.length * width > MAX_TABLE_CELLS) return { blocked: "tableInvalid" };
   const rows = cells.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
   const valid = validBlockAtom("table", { rows, header: rows.length > 1, stripes: false, landscape: false });
   if (!valid) return { blocked: "tableInvalid" };
-  const losses: Loss[] = ["cellOrigin"];
+  const losses: Loss[] = divided ? ["divider", "cellOrigin"] : ["cellOrigin"];
   if (lines.some((line) => some(line, (child) => child.marks.length > 0))) losses.push("marks");
   if (losesReferences(state, span, false)) losses.push("references");
   if (commentHighlightKey.getState(state)?.find(span.from, span.to).length) losses.push("comments");
@@ -206,6 +212,8 @@ function tableToText(state: EditorState, span: Span): Conversion {
   const losses: Loss[] = ["tableOrigin"];
   if (attrs.headerFill || attrs.stripes || attrs.landscape || (attrs.cellFills as unknown[] | null)?.length || (attrs.merges as unknown[] | null)?.length) losses.unshift("tableLook");
   if (SIZES.some((name) => attrs[name] !== undefined && attrs[name] !== null)) losses.unshift("tableSizes");
+  if (attrs.title || attrs.source) losses.unshift("tableCaption");
+  if (attrs.header) losses.unshift("tableHeader");
   if (losesReferences(state, span, false)) losses.push("references");
   const tr = closeHistory(state.tr);
   tr.replaceWith(span.from, span.to, (texts.length > 0 ? texts : [""]).map(line));
