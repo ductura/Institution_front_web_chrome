@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { searchLibrary } from "./search-library";
 const auth = vi.hoisted(() => vi.fn());
-vi.mock("../../../../../src/client/api", () => ({ createApi: () => auth }));
+vi.mock("../../../../../src/client/api", async (original) => ({ ...await original<object>(), createApi: () => auth }));
 vi.mock("../../../../../src/client/server", () => ({
   currentRequestHeaders: async () => new Headers({cookie: "session=test"}),
   institutionServerUrl: () => "https://institution.test", serverTransport: () => undefined,

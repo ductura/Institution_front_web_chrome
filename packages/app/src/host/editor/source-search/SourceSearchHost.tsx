@@ -10,7 +10,8 @@ import { loadNotebook } from "../source-notebook/notebook";
 import { sourceSearchHr as t } from "./messages.hr";
 import { openWithPdfJs, pdfKey, readPdf, type PdfOpener } from "./read-pdf";
 import { searchSources, type Hit, type PdfDoc } from "./search-model";
-import { searchLibrary, type LibraryHit } from "../search-library";
+import { searchLibrary, type LibraryHit } from "../../../../../../src/client/api";
+import { BASE_PATH } from "../../../bases";
 import styles from "./SourceSearch.module.css";
 
 type Props = {
@@ -95,7 +96,7 @@ function Search({ documentId, sources, supported, open = openWithPdfJs }: Props)
   const busy = library?.hits === undefined && library !== null;
   async function lookup() {
     setLibrary({ term: query, hits: undefined });
-    const hits = await searchLibrary(query).catch(() => null);
+    const hits = await searchLibrary(query, BASE_PATH).catch(() => null);
     setLibrary({ term: query, hits });
   }
   const asked = deferred.trim() !== "";
