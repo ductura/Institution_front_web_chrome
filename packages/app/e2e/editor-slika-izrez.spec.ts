@@ -1,5 +1,7 @@
 // NOVO-1: "Izreži" on a picture of the work. The sheet shows only the kept part, the change is one step that Ctrl+Z
 // takes back, and the commit carries the crop. The manuscript and the picture are invented in this test.
+import type { Editor } from "@tiptap/core";
+import type { Plugin } from "@tiptap/pm/state";
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
@@ -272,4 +274,38 @@ test("v4 still offers a preview only and never adds a wrap field", async ({ page
   await dialog.getByRole("button", { name: "Primijeni položaj i širinu" }).click();
   await expect.poll(() => savedImage(commits.at(-1)), { timeout: 15_000 }).toMatchObject({ align: "left" });
   expect(savedImage(commits.at(-1))).not.toHaveProperty("wrap");
+});
+
+test("a refused v5 wrap leaves the layout dialog open and the picture unchanged", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const commits: string[] = [];
+  const editor = await openPicture(page, commits, 5);
+  // Use the page's ProseMirror instance. A second copy could generate an already registered plugin key.
+  const filter = await editor.evaluateHandle((dom) => {
+    const instance = (dom as HTMLElement & { editor: Editor }).editor;
+    const Filter = instance.state.plugins[0]!.constructor as typeof Plugin;
+    const stats = { refused: 0 };
+    instance.registerPlugin(new Filter({
+      filterTransaction(tr) {
+        if (!tr.docChanged) return true;
+        stats.refused += 1;
+        return false;
+      },
+    }));
+    return stats;
+  });
+  const figure = editor.locator("figure[data-image]");
+  await figure.locator("canvas").click();
+  await page.getByRole("button", { name: "Položaj slike", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Položaj slike" });
+  await dialog.getByRole("checkbox", { name: "Tekst uz sliku" }).check();
+  await dialog.getByRole("button", { name: "Lijevo", exact: true }).click();
+  const apply = dialog.getByRole("button", { name: "Primijeni raspored" });
+  await apply.click();
+  expect(await filter.evaluate((stats) => stats.refused)).toBe(1);
+  await filter.dispose();
+  await expect(dialog).toContainText("Odabir se promijenio. Ponovno odaberite sliku.");
+  await expect(apply).toBeDisabled();
+  await expect(figure).toHaveCSS("float", "none");
+  expect(commits).toEqual([]);
 });

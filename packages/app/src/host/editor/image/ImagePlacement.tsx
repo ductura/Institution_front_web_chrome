@@ -36,14 +36,19 @@ function pictureOf(editor: Editor, selection: NodeSelection): HTMLCanvasElement 
   return block instanceof HTMLElement ? block.querySelector("canvas") : null;
 }
 
-/** Changes the picture in one step of its own, so one Ctrl+Z takes it back. False when the selection has moved on. */
+/** Changes the picture in one step of its own, so one Ctrl+Z takes it back. A filter can refuse the dispatch. */
 function change(editor: Editor, selection: NodeSelection, attrs: Record<string, unknown>): boolean {
   if (current(editor) !== selection) return false;
   const tr = closeHistory(editor.state.tr);
   tr.setNodeMarkup(selection.from, undefined, fittingAttrs({ ...selection.node.attrs, ...attrs }));
   tr.setSelection(NodeSelection.create(tr.doc, selection.from));
   editor.view.dispatch(tr);
-  return true;
+  const doc = editor.state.doc;
+  if (doc === tr.before || selection.from >= doc.content.size) return false;
+  const applied = doc.nodeAt(selection.from);
+  // A previously unidentified block can receive its ID in an appended transaction.
+  return !!applied && applied.hasMarkup(selection.node.type, { ...applied.attrs, ...attrs }, selection.node.marks)
+    && (!selection.node.attrs.nodeId || applied.attrs.nodeId === selection.node.attrs.nodeId);
 }
 
 function Crop({ editor, selection, close }: { editor: Editor; selection: NodeSelection; close: () => void }) {
@@ -129,12 +134,13 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
   }, () => current(editor), () => null);
   const [target, setTarget] = useState<NodeSelection | null>(null);
   const [cropping, setCropping] = useState<NodeSelection | null>(null);
-  const [onSheet, setOnSheet] = useState<{ selection: NodeSelection; crop: SheetCrop } | null>(null);
+  const [onSheet, setOnSheet] = useState<{ selection: NodeSelection; crop: SheetCrop; refused?: boolean } | null>(null);
   // The frame belongs to one chosen picture: any other selection, a change of the picture or leaving takes it away.
   useEffect(() => {
     if (onSheet && onSheet.selection !== selected) setOnSheet(null);
   }, [onSheet, selected]);
-  useEffect(() => () => onSheet?.crop.stop(), [onSheet]);
+  const activeCrop = onSheet?.crop;
+  useEffect(() => () => activeCrop?.stop(), [activeCrop]);
   // NAR-5: the same two buttons, asked for from the right-click menu.
   useEffect(() => {
     if (editor.isDestroyed) return undefined;
@@ -156,10 +162,10 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
   };
   if (onSheet && onSheet.selection === selected) {
     return <BelowBar>
-      <span role="status">{t.cropHint}</span>
+      {onSheet.refused ? <span role="alert">{t.changed}</span> : <span role="status">{t.cropHint}</span>}
       <Button onPointerDown={(e) => e.preventDefault()} onClick={() => {
-        change(editor, onSheet.selection, { crop: normalizeCrop(onSheet.crop.value()) });
-        leaveCrop();
+        if (change(editor, onSheet.selection, { crop: normalizeCrop(onSheet.crop.value()) })) leaveCrop();
+        else setOnSheet({ ...onSheet, refused: true });
       }}>{t.cropApply}</Button>
       <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={() => onSheet.crop.reset()}>{tableImageMessages.cropReset}</Button>
       <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => { setOnSheet(null); setCropping(onSheet.selection); }}>{t.cropSliders}</Button>
