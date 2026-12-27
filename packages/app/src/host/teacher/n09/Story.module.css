@@ -55,8 +55,10 @@
   .paper thead { display: table-header-group; break-inside: avoid; }
   .paper .prose p { break-inside: avoid; }
   /* What the record does not see is a heading and a list, set apart from the last table. */
-  .paper details { margin-block-start: 18pt; border: 0; border-radius: 0; --details-pad: 0px; --details-rule: 0px; }
+  .paper details { margin-block-start: 12pt; border: 0; border-radius: 0; --details-pad: 0px; --details-rule: 0px; }
   .paper :is(h1, h2) { margin-block: 12pt 6pt; break-after: avoid; }
+  /* The sheet's own margin is above the title; without this two changes fill it to the last pixel. */
+  .paper h1 { margin-block-start: 0; }
   /* The last heading is a day's heading in size and weight. */
   .paper :is(h2, details > summary) { font: 700 14pt/1.3 var(--ff-ui); }
   .table tr { break-inside: avoid; }
