@@ -424,7 +424,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <DialogsBHost workId={assignmentId} />
-              <ExportDialog title={read.title} />
+              <ExportDialog title={read.title} assignmentId={assignmentId} />
               <SentenceLengthDialog />
               {/* ED-OGL-3a: Stil odlomka, Redoslijed poglavlja, Podaci o radu and Što vidi mentor? of the palette. */}
               <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
