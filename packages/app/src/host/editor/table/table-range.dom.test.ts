@@ -4,10 +4,10 @@ import { Editor } from "@tiptap/core";
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
-import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { rectAround } from "../../../../../editor-core/src/editor/table-range";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { tableHr } from "./messages.hr";
@@ -24,17 +24,17 @@ const ROWS = [["Skupina", "Prije", "Poslije"], ["Prva", "12", "15"], ["Druga", "
 let editor: Editor | null = null;
 let root: Root | null = null;
 let mount: HTMLDivElement | null = null;
-afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; document.body.innerHTML = ""; });
+afterEach(() => { vi.restoreAllMocks(); act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; document.body.innerHTML = ""; });
 
-async function render(attrs: Record<string, unknown> = {}, editable = true) {
+async function render(attrs: Record<string, unknown> = {}, editable = true, version: 4 | 5 = 4) {
   const element = document.createElement("div");
   document.body.append(element);
-  editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), editable,
+  editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(), editable,
     content: { type: "doc", content: [{ type: "table", attrs: { rows: ROWS, header: true, stripes: false, landscape: false, ...attrs } }, { type: "paragraph" }] } });
   mount = document.createElement("div");
   document.body.append(mount);
   root = createRoot(mount);
-  await act(async () => { root!.render(createElement(TableSelectionBar, { editor, schemaVersion: 4 })); });
+  await act(async () => { root!.render(createElement(TableSelectionBar, { editor, schemaVersion: version })); });
 }
 const cellAt = (row: number, column: number) => editor!.view.dom.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)!;
 const chosen = () => [...editor!.view.dom.querySelectorAll<HTMLElement>("[data-range-cell]")].map((c) => `${c.dataset.row},${c.dataset.col}`);
@@ -157,6 +157,101 @@ describe("several cells of a table (ED-POB-85)", () => {
     expect(document.querySelector("[data-table-announce]")!.textContent).toBe(tableHr.cut);
     await key("z", { ctrlKey: true });
     expect(rowsNow()).toEqual(before);
+  });
+
+  const pasteCells = async (raw: string) => {
+    const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), {
+      clipboardData: { getData: (type: string) => type === "text/plain" ? raw : "" },
+    });
+    await act(async () => { document.activeElement!.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+  };
+
+  it("pastes from B2, extends the grid once and preserves the earlier edit through undo and redo", async () => {
+    await render();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const end = editor!.state.doc.content.size - 1;
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.insertText("Ranije.", end)); });
+    const before = editor!.getJSON();
+    await focus(1, 1);
+    await pasteCells('Mjera (kg)\t"Naziv\r\nuzorka"\t\r\n12,5\tA\tB\r\n1\t2\t3\r\n');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(rowsNow()).toEqual([
+      [...ROWS[0]!, ""], ["Prva", "Mjera (kg)", "Naziv uzorka", ""], ["Druga", "12,5", "A", "B"], ["", "1", "2", "3"],
+    ]);
+    const after = editor!.getJSON();
+    expect(document.activeElement).toBe(cellAt(1, 1));
+    await key("z", { ctrlKey: true });
+    expect(editor!.getJSON()).toEqual(before);
+    await key("y", { ctrlKey: true });
+    expect(editor!.getJSON()).toEqual(after);
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it("keeps quoted spaces through blur and a single undo restores both cells", async () => {
+    await render();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const before = editor!.getJSON();
+    await focus(1, 1);
+    await pasteCells('"  Mjera  "\t  Broj  ');
+    expect(cellAt(1, 1).textContent).toBe("  Mjera  ");
+    await act(async () => { cellAt(1, 1).blur(); });
+    expect(rowsNow()[1]).toEqual(["Prva", "  Mjera  ", "Broj"]);
+    await focus(1, 1);
+    await key("z", { ctrlKey: true });
+    expect(editor!.getJSON()).toEqual(before);
+  });
+
+  it("extends v5 dimensions around a merge without changing the existing cells' look", async () => {
+    const merges = [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }];
+    const cellFills = [{ row: 1, column: 0, color: "#f2f2f2" }];
+    await render({ rows: [["A", ""], ["B", ""]], merges, cellFills, columnWidths: [80, 120],
+      rowHeights: [0, 18], columnAligns: ["right", "left"], widthPercent: 80 }, true, 5);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await focus(1, 1);
+    await pasteCells("1\t2\n3\t4");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(editor!.state.doc.firstChild!.attrs).toMatchObject({
+      rows: [["A", "", ""], ["B", "1", "2"], ["", "3", "4"]], merges, cellFills,
+      columnWidths: [80, 120, 100], rowHeights: [0, 18, 0], columnAligns: ["right", "left", "left"], widthPercent: 80,
+    });
+  });
+
+  it("refuses a range whose clipboard changed during confirmation", async () => {
+    await render();
+    await focus(1, 1);
+    let value = "1\t2";
+    const confirm = vi.spyOn(window, "confirm").mockImplementation(() => { value = "3\t4"; return true; });
+    const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), {
+      clipboardData: { getData: (type: string) => type === "text/plain" ? value : "" },
+    });
+    await act(async () => { cellAt(1, 1).dispatchEvent(event); });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(rowsNow()).toEqual(ROWS);
+  });
+
+  it("keeps all text when confirmation is declined or unavailable", async () => {
+    await render();
+    await focus(1, 1);
+    const before = rowsNow();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockImplementationOnce(() => { throw new Error("unavailable"); });
+    await pasteCells("1\t2");
+    expect(rowsNow()).toEqual(before);
+    await pasteCells("3\t4");
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(rowsNow()).toEqual(before);
+  });
+
+  it("reports a refused paste without changing a merged cell or a neighbour", async () => {
+    await render({ rows: [["A", "B", ""], ["1", "2", "3"]], merges: [{ row: 0, column: 1, rowSpan: 1, columnSpan: 2 }] });
+    await focus(0, 0);
+    const refused = vi.fn();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    editor!.view.dom.addEventListener("ductura-table-refused", refused);
+    await pasteCells("X\tY");
+    expect(refused).toHaveBeenCalledOnce();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(rowsNow()).toEqual([["A", "B", ""], ["1", "2", "3"]]);
   });
 
   it("a pasted text is its own step: undo leaves the change made before it, redo brings the text back", async () => {

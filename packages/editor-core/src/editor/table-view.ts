@@ -23,7 +23,8 @@ import type { DOMOutputSpec, Node as PmNode } from "@tiptap/pm/model";
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
-import { asRangeEmptied, registerTable } from "./cell-source";
+import { planCellPaste } from "./cell-paste";
+import { asCellPaste, asRangeEmptied, registerTable } from "./cell-source";
 import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, createTableEdges, type TableMoveDetail, type TableWidthsDetail } from "./table-edges";
 import { linesTogether, openBorders, type LineAxis } from "./table-lines";
 import { boxOf, createTableRange, type TableRect } from "./table-range";
@@ -195,13 +196,19 @@ export function createTableView(deps: TableViewDeps) {
       selection.addRange(range);
     }
 
+    // A quoted TSV cell may include edge spaces. Merely visiting it must not trim the stored value.
+    function cellText(cell: HTMLElement, stored: string | undefined): string {
+      const raw = cell.textContent ?? "";
+      return raw === stored ? raw : deps.tidy(raw);
+    }
+
     /** Writes the text of one cell into the document; false (old text restored) when the document refuses it. */
     function commit(cell: HTMLElement, live = false): boolean {
       const { row, column } = gridOf(cell);
       const current = rows();
       const old = current[row]?.[column];
       if (old === undefined) return true;
-      const text = deps.tidy(cell.textContent ?? "");
+      const text = cellText(cell, old);
       if (text === old) { if (!live && (cell.textContent ?? "") !== old) cell.textContent = old; return true; }
       const next = current.map((r) => r.slice());
       next[row]![column] = text;
@@ -341,7 +348,7 @@ export function createTableView(deps: TableViewDeps) {
         // Text the document has not taken (it refused it) goes first: undo must not reach past it to an older change.
         const { row, column } = gridOf(cell);
         const stored = rows()[row]?.[column] ?? "";
-        if (deps.tidy(cell.textContent ?? "") !== stored) {
+        if (cellText(cell, stored) !== stored) {
           if (letter === "y" || event.shiftKey) return;
           cell.textContent = stored;
           cell.removeAttribute("aria-invalid");
@@ -406,12 +413,51 @@ export function createTableView(deps: TableViewDeps) {
       if (cell) cellsOf(dom).forEach((c) => c.setAttribute("tabindex", c === cell ? "0" : "-1"));
     }
 
-    // A cell takes plain text only: formatting and line breaks of the clipboard are dropped.
+    // A TSV range starts at the active cell. Confirm synchronously so the same clipboard
+    // event can still account for the entire change; never fall back to a partial paste.
+    function pasteRange(cell: HTMLElement, data: DataTransfer, raw: string): void {
+      const at = gridOf(cell);
+      const refuse = () => { dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: at })); };
+      const before = node;
+      const clean = () => {
+        const stored = rows()[at.row]?.[at.column];
+        return !cell.hasAttribute("aria-invalid") && cellText(cell, stored) === stored;
+      };
+      if (!clean()) return refuse();
+      const plan = planCellPaste(before.attrs, at, raw);
+      if (!plan) return refuse();
+      const attrs = deps.withRows(plan.attrs, plan.rows);
+      const next = before.type.create(plan.attrs, null, before.marks);
+      if (!attrs || !next.eq(before.type.create(attrs, null, before.marks))) return refuse();
+      if (before.eq(next)) return;
+      if (plan.replace) {
+        try {
+          if (!cell.ownerDocument.defaultView?.confirm("Neke ćelije već imaju sadržaj. Želite li ga zamijeniti zalijepljenim podacima?")) return;
+        } catch { return refuse(); }
+      }
+      if (view.isDestroyed || !editable() || node !== before || !dom.contains(cell) || !clean()) return;
+      const pos = getPos();
+      if (pos === undefined || view.state.doc.nodeAt(pos) !== before) return refuse();
+      try {
+        if (data.getData("text/plain") !== raw) return refuse();
+      } catch { return refuse(); }
+      const tr = closeHistory(view.state.tr.setNodeMarkup(pos, undefined, attrs));
+      view.dispatch(asCellPaste(tr, data));
+      if (view.isDestroyed) return;
+      view.dispatch(closeHistory(view.state.tr));
+      range.clear();
+      if (editable() && node.eq(next)) focusCell(cellAt(at.row, at.column));
+    }
+
+    // Ordinary plain text, including paragraphs without tab separators, stays in one cell.
     function onPaste(event: ClipboardEvent): void {
       const cell = cellFrom(event.target);
       if (!cell || !editable()) return;
       event.preventDefault();
-      const text = deps.tidy(event.clipboardData?.getData("text/plain") ?? "");
+      const data = event.clipboardData;
+      const raw = data?.getData("text/plain") ?? "";
+      if (data && raw.includes("\t")) return pasteRange(cell, data, raw);
+      const text = deps.tidy(raw);
       const selection = cell.ownerDocument.getSelection();
       if (!selection || selection.rangeCount === 0 || text === "") return;
       const range = selection.getRangeAt(0);
