@@ -5,6 +5,7 @@ import { readTimeMachineVersion, readTimeMachineVersions } from "@/client/time-m
 import { CITATION_MARK, readReviewDoc } from "@/components/editor/review/model";
 import { savedJson } from "../../shared/work-paper/saved-work";
 import { versionText } from "../../student/time-machine/model";
+import { ONLY_CHAPTER_KEY } from "../left/only-chapter";
 import { workHistoryHr } from "../work-history/messages.hr";
 import { historyRows } from "../work-history/work-history";
 import { submittedChangeJump } from "./submitted-change-highlight";
@@ -112,6 +113,10 @@ export function jumpToChangedBlock(editor: Editor, block: Block): void {
   if (!found) return;
   const at = landingOf(doc, found);
   const chain = submittedChangeJump(editor, found.pos);
+  // Reveal the destination in the same selection-only transaction. A jump
+  // inside the visible chapter must leave the student's filter in place.
+  const hidden = ONLY_CHAPTER_KEY.getState(editor.state)?.set.find(found.pos, found.pos);
+  if (hidden?.some((range) => found.pos < range.to)) chain.setMeta(ONLY_CHAPTER_KEY, { key: null });
   (at === found.pos ? chain.setNodeSelection(at) : chain.setTextSelection(at)).scrollIntoView().run();
 }
 
