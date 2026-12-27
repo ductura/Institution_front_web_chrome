@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
 import { tiptapToCanonical } from "../editor/interop";
+import { movedTextOf } from "../editor/moved-text";
 import { createEditorExtensions, NODE_ID_ATTRIBUTE } from "../editor/schema";
 
 import {
@@ -162,6 +164,39 @@ describe("createTocStore: the table of contents refreshes live", () => {
 });
 
 describe("a chapter move keeps every id and the export numbers follow", () => {
+  it("never inserts a copy if a filter refuses the cut", () => {
+    const editor = editorOf(WORK);
+    const before = editor.state.doc;
+    const attempts: number[] = [];
+    editor.registerPlugin(new Plugin({
+      filterTransaction(tr) {
+        if (!tr.docChanged) return true;
+        const delta = tr.doc.content.size - tr.before.content.size;
+        attempts.push(delta);
+        return delta >= 0;
+      },
+    }));
+    expect(moveChapterInEditor(editor, "down", ID(1))).toBe(false);
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toBeLessThan(0);
+    expect(editor.state.doc).toBe(before);
+    expect(editor.commands.undo()).toBe(false);
+    editor.destroy();
+  });
+
+  it("reports an independently refused insert and keeps the accepted cut recoverable by undo", () => {
+    const editor = editorOf(WORK);
+    const before = editor.state.doc;
+    editor.registerPlugin(new Plugin({
+      filterTransaction: (tr) => !movedTextOf(tr)?.cut,
+    }));
+    expect(moveChapterInEditor(editor, "down", ID(1))).toBe(false);
+    expect(blockIds(editor)).toEqual([ID(5), ID(6), ID(7)]);
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.eq(before)).toBe(true);
+    editor.destroy();
+  });
+
   it("moves the chapter with its subchapters and paragraphs, and undo brings it back", () => {
     const editor = editorOf(WORK);
     const start = blockIds(editor);

@@ -143,6 +143,9 @@ function dispatchChapterMove(editor: Editor, direction: MoveDirection, key?: str
   const cut = state.tr.delete(from, to);
   const target = cut.mapping.map(blockPos(plan.insertAt));
   editor.view.dispatch(cut);
+  // A transaction filter can refuse the cut without throwing. Its mapped target
+  // is invalid in the original document and inserting there would copy the chapter.
+  if (editor.state.doc === doc) return false;
   // The identity plugin may append a fix after the cut; its steps only set ids
   // and move no position (identity.ts applyFixes), so `target` still holds.
   const at = target;
@@ -151,7 +154,8 @@ function dispatchChapterMove(editor: Editor, direction: MoveDirection, key?: str
   // One undo step for the cut and the insert (prosemirror-history merges an appended transaction).
   insert.setMeta("appendedTransaction", cut);
   editor.view.dispatch(asMovedText(insert, [{ from, to, at }], cut).scrollIntoView());
-  return true;
+  // A refused insert leaves the cut on the undo stack. Never claim a completed move.
+  return editor.state.doc !== insert.before;
 }
 
 /**
