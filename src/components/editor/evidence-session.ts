@@ -1107,7 +1107,7 @@ export class EvidenceSession {
     // Review c.7099657848: only a record stopped at entry, in a session that
     // still writes, keeps a late text without evidence; a halted session
     // (CONFLICT, RECOVERY_REQUIRED) writes none and its held text is stale.
-    const keepsLate = this.stopped !== null && !this.halted;
+    const keepsLate = (this.stopped !== null || decided === "undelivered") && !this.halted;
     let result: AdoptResult = { kind: "unavailable" };
     try {
       await this.settled();
@@ -1125,6 +1125,17 @@ export class EvidenceSession {
         if (!fresh) return result;
       }
       if (this.closed) return result;
+      if (keepsLate && decided === "undelivered") {
+        // The copy holds the last words too: a text proposed meanwhile is written before the take, and an edit not
+        // proposed yet makes the author decide again.
+        while (this.next && !this.ended && !this.halted) {
+          const waiting: Candidate = this.next;
+          this.next = null;
+          await this.save(waiting);
+        }
+        if (this.closed) return result;
+        if (this.gen !== this.cleanGen) return (result = { kind: "refused", code: "pending_write" });
+      }
       // A text proposed meanwhile is written first (in `finally`); the author decides again.
       if (keepsLate && (this.flight || this.next || this.unsaved)) return (result = { kind: "refused", code: "pending_write" });
       const decidedAt = this.now().toISOString();
