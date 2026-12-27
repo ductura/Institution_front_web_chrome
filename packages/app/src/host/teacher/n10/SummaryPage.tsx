@@ -9,7 +9,7 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties, type Mou
 import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
-import { replayLink, sessionLink, type ReplayTarget } from "../../shared/replay-entry/entry";
+import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
@@ -43,7 +43,7 @@ function jump(id: string) {
 }
 
 /** One handler for every in-page link marked `data-jump`, so the shared parts of the page need none of their own. */
-function onJump(event: MouseEvent) {
+export function onJump(event: MouseEvent) {
   const link = (event.target as Element).closest("a[data-jump]");
   if (link === null) return;
   event.preventDefault();
@@ -60,11 +60,11 @@ const Explained = ({ to, children }: { to: string | null; children: ReactNode })
  * The way from a claim to the replay. It says "Prikaži mjesto u radu" only for the very change; a minute alone finds the
  * session around it ("Potraži sesiju"); without a place there is no link.
  */
-function Moment({ replayHref, name, target, label }: { replayHref: string | null; name: string; target: ReplayTarget; label?: string }) {
+function Moment({ replayHref, name, target, label, from = "summary" }: { replayHref: string | null; name: string; target: ReplayTarget; label?: string; from?: ReplayOrigin }) {
   if (replayHref === null) return null;
-  const href = replayLink(replayHref, "summary", target);
+  const href = replayLink(replayHref, from, target);
   // A time the replay cannot take gives its plain address, which is no way to this claim.
-  if (href === replayLink(replayHref, "summary")) return null;
+  if (href === replayLink(replayHref, from)) return null;
   const words = label ?? (target.kind === "step" ? text.jump : text.findSession);
   return <a href={href} aria-label={`${words}, ${name}`}>{words}</a>;
 }
@@ -244,18 +244,22 @@ function Row({ name, value, children }: { name: string; value: ReactNode; childr
 }
 
 /** The rows of "O zapisu" the student reads too, from the same answers; `replayHref`, when given, adds the links. */
-export function RecordRows({ summary, notes, replayHref }: Pick<Extract<N10Read, { kind: "ready" }>, "summary" | "notes"> & { replayHref?: string | null }) {
+export function RecordRows({ summary, notes, replayHref, from, gapsId = GAPS }: Pick<Extract<N10Read, { kind: "ready" }>, "summary" | "notes"> & {
+  replayHref?: string | null; from?: ReplayOrigin;
+  /** Null where the page has no list of the gaps. */
+  gapsId?: string | null;
+}) {
   const gaps = summary.gaps.items.length;
   const span = period(summary.sessions.items);
   const integrity = gaps === 0 ? text.noGaps : text.gapCount(gaps);
   return (
     <>
-      <Row name={text.integrity} value={replayHref === undefined ? integrity : <Explained to={GAPS}>{integrity}</Explained>}>
+      <Row name={text.integrity} value={replayHref === undefined ? integrity : <Explained to={gapsId}>{integrity}</Explained>}>
         <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged}</p>
       </Row>
       <Row name={text.firstAndLast} value={span === null ? text.unavailable : `${at(span.from)}, ${at(span.to)}`}><p>{text.zagrebTime}{span !== null && replayHref !== undefined && <>
-        {" "}<Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} label={text.findFirstSession} />
-        {" "}<Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} label={text.findLastSession} />
+        {" "}<Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} label={text.findFirstSession} from={from} />
+        {" "}<Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} label={text.findLastSession} from={from} />
       </>}</p></Row>
       <Row name={text.notesTitle} value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length} />
     </>
