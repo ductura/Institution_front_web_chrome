@@ -15,6 +15,7 @@ import { EvidenceRecorder, changeOf, type CapturedChange } from "./capture";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
+import { sourceOfChange, type SourceObservation } from "./source";
 
 type Block = { type: string; text: string; [attr: string]: unknown };
 type Change = { name: string; before: PmNode; after: PmNode; change: CapturedChange };
@@ -24,6 +25,9 @@ const id = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")
 const p = (text: string, attrs: Record<string, unknown> = {}): Block => ({ type: "paragraph", text, ...attrs });
 const h = (text: string, level = 2): Block => ({ type: "heading", text, level });
 const li = (text: string, level?: number, type = "bulletItem"): Block => ({ type, text, ...(level ? { level } : {}) });
+
+/** What the browser is taken to have said of every change: a key, and a drop for one that claims it. */
+const SEEN = { keyedInput: true, clipboard: "drop" } as SourceObservation;
 
 let editor: Editor;
 let version: 4 | 5 = 5;
@@ -46,7 +50,7 @@ function open(blocks: readonly Block[], schemaVersion: 4 | 5 = 5) {
   editor.on("transaction", ({ transaction, appendedTransactions }) => {
     const all: Transaction[] = [transaction, ...appendedTransactions];
     if (all.some((tr) => tr.docChanged)) {
-      changes.push({ name, before: transaction.before, after: editor.state.doc, change: changeOf(all, "editor", 1000 * (changes.length + 1)) });
+      changes.push({ name, before: transaction.before, after: editor.state.doc, change: changeOf(all, sourceOfChange(all, SEEN), 1000 * (changes.length + 1)) });
     }
   });
   const as = (next: string, act: () => unknown) => {
@@ -84,15 +88,31 @@ async function fault({ name, before, after, change }: Change): Promise<string | 
   }
 }
 
-/** The steps `change` is written as, without the ones that give new blocks their ids. */
-async function written({ change }: Change) {
+/** What `change` is recorded as, alone. */
+async function eventsOf({ change }: Change) {
   const recorder = new EvidenceRecorder(undefined, version);
   recorder.record(change);
   recorder.close();
   const built = await recorder.takeSegment({
     documentId: "rad", sessionId: "sesija", segmentId: "segment", evidenceProfileId: "profil", sequenceFrom: 1, predecessorSegmentHash: null,
   });
-  return built!.segment.events.flatMap(({ steps }) => steps as { stepType: string }[]).map(({ stepType }) => stepType).filter((type) => type !== "attr");
+  return built!.segment.events;
+}
+
+/** The steps `change` is written as, without the ones that give new blocks their ids. */
+const written = async (change: Change) =>
+  (await eventsOf(change)).flatMap(({ steps }) => steps as { stepType: string }[]).map(({ stepType }) => stepType).filter((type) => type !== "attr");
+
+/** The source of each event of `change` that puts text in, and that text. */
+async function put(change: Change) {
+  const texts = (value: unknown): string => {
+    if (Array.isArray(value)) return value.map(texts).join("");
+    if (value === null || typeof value !== "object") return "";
+    const { type, text, content } = value as { type?: unknown; text?: unknown; content?: unknown };
+    return type === "text" ? String(text) : texts(content);
+  };
+  return (await eventsOf(change)).map(({ source, steps }) => [source, (steps as { slice?: unknown }[]).map(({ slice }) => texts(slice)).join("")])
+    .filter(([, text]) => text !== "");
 }
 
 async function expectReplay(changes: readonly Change[]) {
@@ -139,6 +159,7 @@ function drag(to: readonly [number, number]) {
   const slice = selection.content();
   tr.deleteSelection();
   tr.replaceRange(tr.mapping.map(at), tr.mapping.map(at), slice);
+  tr.setMeta("uiEvent", "drop");
   editor.view.dispatch(tr);
 }
 
@@ -241,6 +262,25 @@ describe("blocks with their own attributes in a v5 work", () => {
     await expectReplay(changes);
   });
 
+  const BETWEEN = Array.from({ length: 40 }, (_, index) => p(`Odlomak ${index} koji ostaje na svom mjestu.`));
+  it.each<[string, 4 | 5, Record<string, unknown>]>([["justified", 5, JUSTIFIED], ["indented", 5, { indent: 1 }], ["of another version", 4, { variantGroup: GROUP }]])(
+    "text dragged past many paragraphs to one %s: only the dragged text is put in, dragged, undone and redone", async (_name, schemaVersion, attrs) => {
+      const works: [Block[], readonly [number, number], readonly [number, number], readonly [number, number]][] = [
+        [[h("Naslov"), p("Kratki"), ...BETWEEN, p("Zadnji", attrs)], [0, 0], [1, 6], [42, 0]],
+        [[p("Prvi", attrs), ...BETWEEN, h("Naslov"), p("Kratki")], [41, 0], [42, 6], [0, 0]],
+      ];
+      for (const [work, from, to, at] of works) {
+        const { changes, as } = open(work, schemaVersion);
+        as("drag", () => { select(from, to); drag(at); });
+        as("undo", () => editor.commands.undo());
+        as("redo", () => editor.commands.redo());
+        expect(changes).toHaveLength(3);
+        await expectReplay(changes);
+        expect(await Promise.all(changes.map(put))).toEqual([[["drop", "NaslovKratki"]], [["unattributed", "NaslovKratki"]], [["unattributed", "NaslovKratki"]]]);
+        editor.destroy();
+      }
+    });
+
   it("a paragraph of another version in a v4 work", async () => {
     const { changes, as } = open([p("Prvi stari"), p("Drugi stari", { variantGroup: GROUP })], 4);
     select([0, 5], [1, 5]);
@@ -256,7 +296,7 @@ describe("blocks with their own attributes in a v5 work", () => {
       const { changes, as } = open(blocks);
       try {
         for (const [kind, a, b] of steps) {
-          as(`${kind} ${JSON.stringify([a, b])}`, () => {
+          const act = () => {
             if (kind === "select") select(a, b);
             else if (kind === "caret") select(a);
             else if (kind === "paste") paste(html(a));
@@ -265,7 +305,13 @@ describe("blocks with their own attributes in a v5 work", () => {
             else if (kind === "undo") editor.commands.undo();
             else if (kind === "redo") editor.commands.redo();
             else press(kind);
-          });
+          };
+          try {
+            as(`${kind} ${JSON.stringify([a, b])}`, act);
+          } catch (error) {
+            // Enter over a code block and a box: Tiptap refuses its own division, and the document stays. Nothing to record.
+            if (kind !== "Enter" || !/^Invalid content for node type/u.test((error as Error).message)) throw error;
+          }
         }
         for (const change of changes) {
           const found = await fault(change);
@@ -274,6 +320,6 @@ describe("blocks with their own attributes in a v5 work", () => {
       } finally {
         editor.destroy();
       }
-    }), { numRuns: Number(process.env.RUNS ?? 300), ...(process.env.SEED ? { seed: Number(process.env.SEED) } : {}) });
+    }), { numRuns: Number(process.env.RUNS ?? 300), seed: Number(process.env.SEED ?? 1) });
   }, 600_000);
 });

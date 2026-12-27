@@ -1,5 +1,5 @@
-// ZAPIS-PORAVNANJE: a real Ctrl+V between paragraphs of different alignment or indent in a v5 work. What reaches the server
-// replays to the text on the sheet, and what is typed afterwards reaches it too. Invented texts and server.
+// ZAPIS-PORAVNANJE: a real Ctrl+V, and a drag with the mouse, between paragraphs of different alignment or
+// indent in a v5 work. What reaches the server replays to the text on the sheet, and what is typed afterwards reaches it too. Invented texts and server.
 import { openClipboardWork, putOnClipboard } from "./fixtures/clipboard-work";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -65,3 +65,40 @@ for (const [name, attrs, html, place, texts] of [
     expect(await work.replayed()).toBe(work.stored());
   });
 }
+
+test("a heading and a paragraph dragged with the mouse to a justified one: only their text is recorded as dropped", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const between = Array.from({ length: 6 }, (_, index) => paragraph(index + 3, `Odlomak ${index} koji ostaje.`, {}));
+  const heading = { ...paragraph(1, "Naslov", {}), type: "heading", level: 2 };
+  const work = await openClipboardWork(page, context, [heading, paragraph(2, "Kratki", {}), ...between, paragraph(9, "Zadnji odlomak rada", { align: "justify" })]);
+  await work.editor.locator(":scope > h2").first().click();
+  await atStart(page);
+  for (let i = 0; i < 13; i += 1) await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString().replace(/\s+/gu, " "))).toBe("Naslov Kratki");
+  const middle = (text: string, at: number) => work.editor.getByText(text).first().evaluate((block, offset) => {
+    const range = document.createRange();
+    range.setStart(document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode()!, offset);
+    const box = range.getBoundingClientRect();
+    return [box.left, box.top + box.height / 2] as const;
+  }, at);
+  const [from, to] = [await middle("Naslov", 2), await middle("Zadnji odlomak rada", 0)];
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 10, from[1] + 10, { steps: 3 });
+  await page.mouse.move(to[0] + 1, to[1], { steps: 10 });
+  await page.mouse.up();
+  await expect(work.editor).toContainText("KratkiZadnji odlomak rada");
+  const dropped = () => work.seen.filter(({ source }) => source === "drop");
+  await expect.poll(() => dropped().length, { timeout: 30_000 }).toBe(1);
+  const texts = [...dropped()[0]!.json.matchAll(/"text":"([^"]*)"/gu)].map((match) => match[1]);
+  expect(texts).toEqual(["Naslov", "Kratki"]);
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(work.editor).not.toContainText("KratkiZadnji");
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect(work.editor).toContainText("KratkiZadnji");
+  await work.toEnd();
+  await page.keyboard.type(" Nastavak.");
+  await expect.poll(() => work.stored().includes("Nastavak."), { timeout: 30_000 }).toBe(true);
+  expect(work.seen.map(({ json }) => json).join("")).not.toContain("koji ostaje");
+  expect(await work.replayed()).toBe(work.stored());
+});
