@@ -22,7 +22,9 @@ import {
   isRequestId,
   MAX_CITATION_VIA_CODE_POINTS,
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
+  type FootnoteContentNode,
 } from "../document/document/schema";
+import { validateFootnoteV4 } from "../document/document/validate-v4";
 import { Citation, citationAttrs } from "./citation";
 import { crossReferenceTargets } from "./cross-references";
 import { changesPlainTextOnly } from "./text-only-edit";
@@ -207,6 +209,36 @@ function referenceDecorations(doc: PmNode): DecorationSet {
     }, { text: text ?? MISSING_REFERENCE });
   }));
 }
+
+/** The formatted content of a copied footnote, or null when it does not hold with its text. */
+function copiedContent(element: HTMLElement): FootnoteContentNode[] | null {
+  const json = element.getAttribute("data-content");
+  if (json === null) return null;
+  try {
+    const raw = { type: "footnote", text: element.getAttribute("data-text"), content: JSON.parse(json) as unknown };
+    return validateFootnoteV4(raw, "$", [], 4)?.content ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The footnote of v4 and v5: `content` (contract v4 §3.3) rides along as it was read, `null` while the note is plain
+ * text. No command writes it; the HTML carries it so that a note moved or copied in the sheet keeps its formatting.
+ */
+export const FootnoteV4 = Footnote.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      content: {
+        default: null,
+        parseHTML: copiedContent,
+        renderHTML: (attributes: Record<string, unknown>) =>
+          attributes.content ? { "data-content": JSON.stringify(attributes.content) } : {},
+      },
+    };
+  },
+});
 
 export const CrossReference = Node.create({
   name: CROSS_REFERENCE,

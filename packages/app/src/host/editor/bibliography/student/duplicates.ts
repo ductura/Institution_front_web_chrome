@@ -3,6 +3,7 @@
  * alone; otherwise the year and the normalised title only make a possible double, which the student settles. Pure.
  */
 import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { changeFootnoteCitations } from "../../sources-mention/footnote-citations";
 import { bibliographyStudentHr as t } from "./messages.hr";
 
 type Raw = Record<string, unknown>;
@@ -63,8 +64,8 @@ export const sourceDetails = (raw: Raw): string => (FIELDS[String(raw.type)] ?? 
   .filter(([key]) => literal(raw[key])).map(([key, name]) => `${name}: ${String(raw[key])}`).join(", ");
 
 /**
- * Joins two sources of the work in one step that undo takes back whole: the citations of `dropId` point at `keepId`
- * (their pages stay), its empty fields are filled, and `dropId` leaves the list. Null when either is no longer there.
+ * Joins two sources of the work in one step that undo takes back whole: the citations of `dropId`, those in footnotes too,
+ * point at `keepId` (their pages stay), its empty fields are filled, and `dropId` leaves the list. Null when either is no longer there.
  */
 export function mergeSourcesTransaction(state: EditorState, keepId: string, dropId: string): Transaction | null {
   const sources: unknown = state.doc.attrs.sources;
@@ -76,6 +77,7 @@ export function mergeSourcesTransaction(state: EditorState, keepId: string, drop
   const tr = state.tr;
   state.doc.descendants((node, pos) => {
     if (node.type.name === "citation" && node.attrs.sourceId === dropId) tr.setNodeMarkup(pos, null, { ...node.attrs, sourceId: keepId });
+    changeFootnoteCitations(tr, pos, node, dropId, (citation) => ({ ...citation, sourceId: keepId as typeof citation.sourceId }));
   });
   const joined = { ...keep, ...compareSources(keep, drop).gains };
   return tr.setDocAttribute("sources", (sources as (Raw | null)[]).filter((s) => s?.id !== dropId).map((s) => (s?.id === keepId ? joined : s)));

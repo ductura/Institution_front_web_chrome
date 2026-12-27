@@ -1,12 +1,22 @@
+import { countHr } from "../../../../../../src/lib/i18n/hr";
 // N-10 "Sažetak procesa" (WEB-2157, PARITET N-10 br. 17): interface text as in the prototype
 // (Ductura_nastavnik.html, screen "sazetak", function summary) and INVENTAR-nastavnik 3.9.
 // The "nije dostupno" lines are not in the prototype: the server does not yet give those parts to the teacher.
 export const n10Messages = {
   title: "Sažetak procesa",
+  heading: "Kako je rad nastao",
   allData: "Svi podaci",
   allDataNote: "razdoblje, sesije, verzije, umetci, karta podrijetla i granice zapisa",
   backToWork: "Natrag na rad",
-  intro: "Isti sažetak vide student i nastavnik. Vremena su po zagrebačkom vremenu, zaokružena na minutu.",
+  aboutTitle: "O zapisu",
+  integrity: "Cjelovitost",
+  noGaps: "bez praznina",
+  gapCount: (n: number): string => countHr(n, "praznina", "praznine", "praznina"),
+  firstAndLast: "Prvi i posljednji događaj",
+  zagrebTime: "Vremena su po zagrebačkom vremenu, zaokružena na minutu.",
+  notesNone: "nema ih",
+  notesUnread: "nisu dostupne",
+  intro: "Isti sažetak vide student i nastavnik.",
   loading: "Učitavam sažetak procesa…",
   error: "Sažetak procesa trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.",
   notFound: "Sažetak ovog rada nije dostupan ovom računu.",

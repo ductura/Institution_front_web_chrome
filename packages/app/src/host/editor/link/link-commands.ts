@@ -3,6 +3,8 @@
 // validMark); a v3 work offers the item off, with the reason beside it.
 import type { Editor } from "@tiptap/core";
 
+import { isOpenableLink } from "../marks/hole-note";
+
 export type LinkOutcome = "done" | "noSelection" | "invalid" | "unavailable";
 
 /** True when the editor's schema has the link mark (a v4 work). */
@@ -12,6 +14,19 @@ export const linkAvailable = (editor: Editor | null): boolean =>
 /** True when the caret or the selection is in a link. */
 export const linkActive = (editor: Editor | null): boolean =>
   linkAvailable(editor) && editor!.isActive("link");
+
+/** The address of the link the whole selection stands in, when it may be followed. */
+export function openHref(editor: Editor): string | null {
+  const href = String(editor.getAttributes("link")["href"] ?? "").trim();
+  return isOpenableLink(href) ? href : null;
+}
+
+/** Follows an address `openHref` allowed, as the bubble's own link does: in a new tab that knows nothing of the work. */
+export function followLink(href: string): void {
+  const link = document.createElement("a");
+  Object.assign(link, { href, target: "_blank", rel: "noopener noreferrer" });
+  link.click();
+}
 
 /** The address as typed, made whole: "primjer.hr" gets https://, "netko@primjer.hr" gets mailto:. */
 export function normalizeHref(typed: string): string {

@@ -16,7 +16,7 @@ import type { CitationStyle } from "../../../../../editor-core/src/document/cita
 function Labels({ editor, style, footnote, name }: { editor: Editor; style: CitationStyle; footnote: boolean; name: string | null }) {
   useEffect(() => {
     if (editor.isDestroyed) return;
-    editor.registerPlugin(citationLabelPlugin(() => style, () => footnote, () => name));
+    editor.registerPlugin(citationLabelPlugin(() => style, () => footnote, () => name, editor.schema));
     // The core footnote numbers join the citations' numbers in the footnote system (display only, see atoms-v3).
     editor.view.dispatch(editor.state.tr.setMeta(footnoteSystemKey, footnote).setMeta("addToHistory", false));
     return () => {

@@ -15,7 +15,8 @@ import { crossReferenceHr as cr, footnoteHr as t } from "./messages.hr";
 import styles from "./FootnoteHost.module.css";
 import ogl from "../shell/ogl-dialog.module.css";
 
-type Note = { readonly number: number; readonly text: string };
+/** `words`: the note as it reads when it holds formatted text or a citation. The field writes plain text only, so such a note is only read. */
+type Note = { readonly number: number; readonly text: string; readonly words?: ReactNode };
 
 export type FootnoteDialogHostProps = { onClose: () => void } & FootnotePreviewTarget & (
   | { mode: "insert"; onSave: (text: string) => boolean }
@@ -53,7 +54,8 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const [text, setText] = useState(note?.text ?? "");
   const [error, setError] = useState<string>();
   const field = useRef<HTMLTextAreaElement>(null);
-  const showField = props.mode !== "read" && editing;
+  const locked = note?.words !== undefined;
+  const showField = props.mode !== "read" && editing && !locked;
   const prepared = showField ? prepareFootnoteText(text) : null;
   const finish = (applied: boolean) => (applied ? props.onClose() : setError(t.unavailable));
   const title = note ? `${t.title} ${note.number}` : t.title;
@@ -65,9 +67,10 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
 
   if (!showField && note && props.preview) {
     return <FootnotePreview target={props.preview} title={title}>
-      <p className={styles.note}>{note.text || <em>{t.empty}</em>}</p>
+      <p className={styles.note}>{note.words ?? (note.text || <em>{t.empty}</em>)}</p>
+      {locked && props.mode === "edit" && <p>{t.formatted}</p>}
       {props.mode === "edit" && <div className={styles.actions}>
-        <Button size="small" tone="secondary" onClick={edit}>{t.edit}</Button>
+        {!locked && <Button size="small" tone="secondary" onClick={edit}>{t.edit}</Button>}
         <Button size="small" tone="ghost" onClick={() => finish(props.onRemove())}>{t.remove}</Button>
       </div>}
       {error && <p role="alert">{error}</p>}
@@ -111,12 +114,15 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
           </Button>}
         {props.mode === "edit" && !showField && <>
           <Button tone="quiet" onClick={() => finish(props.onRemove())}>{t.remove}</Button>
-          <Button onClick={edit}>{t.edit}</Button>
+          {!locked && <Button onClick={edit}>{t.edit}</Button>}
         </>}
       </>}>
       {showField
         ? textarea
-        : <p className={styles.note}>{note?.text || t.empty}</p>}
+        : <>
+            <p className={styles.note}>{note?.words ?? (note?.text || t.empty)}</p>
+            {locked && props.mode === "edit" && <p>{t.formatted}</p>}
+          </>}
     </Dialog>
   );
 }

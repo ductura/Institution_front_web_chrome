@@ -11,6 +11,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { cssZoomOf } from "@ductura/ui";
 import { crossReferenceTargets } from "@/editor/cross-references";
+import { footnoteWords, type FootnoteLike } from "@/domain/citation/footnote-words";
+import { citationLabel } from "@/lib/document/citation-label";
 import { crossReferenceMessages } from "@/components/editor/crossref/messages.hr";
 
 import { TIP_DELAY_MS, tipPlace } from "../toolbar/tool-tip";
@@ -28,7 +30,7 @@ export type Preview = { readonly title: string; readonly text: string };
 /** What the mark at `pos` holds; null when there is nothing more to say than the page already does. */
 export function previewAt(doc: PmNode, pos: number): Preview | null {
   const node = doc.nodeAt(pos);
-  if (node?.type.name === "footnote") return { title: "", text: String(node.attrs.text) };
+  if (node?.type.name === "footnote") return { title: "", text: footnoteWords(node.attrs as FootnoteLike, (cited) => citationLabel(cited, (doc.attrs.sources ?? []) as unknown[])) };
   if (node?.type.name === "crossReference") {
     const target = crossReferenceTargets(doc).find(({ id }) => id === node.attrs.targetId);
     return { title: crossReferenceMessages.title, text: target ? target.label : crossReferenceMessages.missing };

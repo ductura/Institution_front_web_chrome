@@ -130,6 +130,7 @@ export const editorCommandsHr = {
     select: "Prvo označite tekst.",
     inLink: "Prvo kliknite u poveznicu.",
     inTable: "Prvo kliknite u tablicu.",
+    inCell: "Prvo kliknite u ćeliju tablice.",
     caret: "Prvo kliknite u tekst rada.",
     addon: "Prvo ga uključite u Dodacima editora.",
     older: "U ovom radu ovog alata još nema.",

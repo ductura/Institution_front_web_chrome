@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { CanonicalDocumentV4, CanonicalDocumentV5 } from "../../../../../editor-core/src/document/document/schema.ts";
 import { validateDocumentV4 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
 import { createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
-import { canonicalToTiptapV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
+import { canonicalToTiptapV5, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import { referencesOf } from "../../teacher/submissions/v4-view/references";
 import { footnoteList } from "../bibliography/student/footnote-list";
 import { styledLiterature } from "../bibliography/student/styled-entries";
@@ -32,8 +32,9 @@ type Printed = { readonly citations: readonly { readonly text: string; readonly 
 type Example = { readonly name: string; readonly document: CanonicalDocumentV4 | CanonicalDocumentV5; readonly expected: Readonly<Record<string, Printed>> };
 const { cases } = JSON.parse(readFileSync(new URL("citation-examples/examples.json", ROOT), "utf8")) as { readonly cases: readonly Example[] };
 
-// The editor has no citation inside a footnote (its footnote is plain text), so no student can write this one.
-const NOT_IN_EDITOR = "navod unutar fusnote";
+// ED-POB-38: the editor reads and keeps a citation inside a footnote. The teacher's view shows it as the server prints
+// it; the student's own list does not count it yet, and no command of the editor writes one.
+const IN_FOOTNOTE = "navod unutar fusnote";
 const schema = getSchema(createEditorExtensionsV5());
 
 describe("shared citation examples", () => {
@@ -41,23 +42,35 @@ describe("shared citation examples", () => {
     expect(createHash("sha256").update(readFileSync(new URL(file, ROOT))).digest("hex")).toBe(sha256);
   });
 
-  // Both fail when the editor learns to hold such a citation: then the example belongs below, with the others.
-  it("leaves out only the example the editor cannot hold", () => {
-    expect(cases.filter((item) => JSON.stringify(item.document).includes('"content"')).map((item) => item.name)).toEqual([NOT_IN_EDITOR]);
-    const footnote = schema.nodes.footnote!;
-    expect(footnote.isLeaf).toBe(true);
-    expect(Object.keys(footnote.spec.attrs ?? {})).toEqual(["text"]);
+  it("has one example with a citation inside a footnote, and the editor gives it back as it came", () => {
+    expect(cases.filter((item) => JSON.stringify(item.document).includes('"content"')).map((item) => item.name)).toEqual([IN_FOOTNOTE]);
+    const { document } = cases.find((item) => item.name === IN_FOOTNOTE)!;
+    expect(validateDocumentV4(document)).toEqual({ ok: true, doc: document });
+    const node = schema.nodeFromJSON(canonicalToTiptapV5(document as CanonicalDocumentV5));
+    const back = tiptapToCanonicalV5(node.toJSON());
+    expect(back.ok && back.doc.nodes).toEqual(document.nodes);
   });
 
-  it("and the document check of the app refuses that example", () => {
-    const { document } = cases.find((item) => item.name === NOT_IN_EDITOR)!;
-    const outcome = validateDocumentV4(document);
-    expect(outcome.ok).toBe(false);
-    expect(JSON.stringify(outcome)).toContain("UNKNOWN_FIELD");
+  describe("a citation inside a footnote, in the teacher's view", () => {
+    const { document, expected } = cases.find((item) => item.name === IN_FOOTNOTE)!;
+    it.each(SERVER_STYLE_IDS)("%s", (id) => {
+      const teacher = styleOf(id);
+      if (teacher.kind === "failed") throw new Error(id);
+      const { citations, entries } = expected[id]!;
+      const [inside, ...rest] = citations.map((citation) => citation.text);
+      const submitted = referencesOf(document, teacher.style);
+      const note = `Usporedi ${inside}i dalje.`;
+      expect(submitted.literature).toEqual(entries);
+      if (id === FOOTNOTE_STYLE_ID) expect(submitted.footnotes).toEqual([note, ...rest.map((text, i) => (i === 1 ? [text, "Obična bilješka."] : [text])).flat()]);
+      else {
+        expect(submitted.footnotes).toEqual([note, "Obična bilješka."]);
+        expect([...submitted.citations.values()].sort()).toEqual([inside, ...rest].sort());
+      }
+    });
   });
 
   // The styles come from the two readers of the server's answer: the student's sheet and the teacher's view.
-  describe.each(cases.filter((item) => item.name !== NOT_IN_EDITOR))("$name", ({ document, expected }) => {
+  describe.each(cases.filter((item) => item.name !== IN_FOOTNOTE))("$name", ({ document, expected }) => {
     it.each(SERVER_STYLE_IDS)("%s", (id) => {
       const student = institutionStyleOf(id);
       const teacher = styleOf(id);
