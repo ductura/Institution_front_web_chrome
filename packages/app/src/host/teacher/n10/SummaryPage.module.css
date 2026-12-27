@@ -21,7 +21,12 @@
 .who { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
 @media (max-width: 900px) { .page .figures ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .body { padding: 16px var(--gutter-r) 40px var(--gutter-l); } }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; min-width: 0; }
-@media (min-width: 1200px) { .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(300px, 356px); gap: 56px; align-items: start; } }
+/* Side by side the two columns are parted by a 1 px rule over their whole height, 28 px on each side (Daniel 27. 12. 2026.). */
+@media (min-width: 1200px) {
+  .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(329px, 385px); gap: 28px; }
+  .page > .main { align-content: start; }
+  .page > .aside { padding-inline-start: 28px; border-inline-start: 1px solid var(--rule-2); }
+}
 .main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
 .aside { min-width: 0; }
 .lead { display: grid; gap: 10px; }
