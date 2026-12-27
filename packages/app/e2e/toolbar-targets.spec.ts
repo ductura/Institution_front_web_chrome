@@ -52,6 +52,14 @@ async function sizes(targets: Locator) {
   return out;
 }
 
+// ED-STUD-KONTROLE-IMENA: check the computed accessible name, including
+// names supplied by a label or aria-labelledby, not just visible button text.
+async function expectNamedTools(surface: Locator) {
+  for (const role of ["button", "combobox", "option", "searchbox", "textbox"] as const) {
+    await expect(surface.getByRole(role, { name: /^\s*$/u }), `Unnamed ${role} in the writing tools`).toHaveCount(0);
+  }
+}
+
 const barButtons = (page: Page) => page.getByRole("toolbar").first().getByRole("button");
 
 test("at 390 px every toolbar target is 44 px high to touch and at least 36 px wide", async ({ page }) => {
@@ -74,6 +82,7 @@ test("at 390 px every toolbar target is 44 px high to touch and at least 36 px w
       overflow: Math.max(...boxes.map((b) => b.right)) > window.innerWidth,
     };
   })).toEqual({ wraps: false, overflow: false });
+  await expectNamedTools(row);
   expect(bar.filter((s) => s.width < 35.5 || s.height < 43.5)).toEqual([]);
   // The whole 44 px answers a touch: 1 px inside each edge the point still belongs to that button, not to its neighbour.
   const missed = await row.evaluate((el) => [...el.querySelectorAll("button")]
@@ -112,6 +121,7 @@ test("phone Više opens by keyboard, restores focus on Escape, closes outside an
   await more.press("Enter");
   await expect(menu).toBeVisible();
   await expect(palette.search).toBeVisible();
+  await expectNamedTools(menu);
   await expect(palette.list.getByRole("option", { name: "Naredbe", exact: true })).toHaveCount(0);
   await expect(palette.list.getByRole("option", { name: /^Pronađi/u }).first()).toBeVisible();
   await page.keyboard.press("Escape");
@@ -141,6 +151,8 @@ test("the wider toolbar keeps the user's tools at 768, 1100 and 1280 px", async 
     await page.setViewportSize({ width, height: 900 });
     await expect(toolbar.getByRole("button", { name: "Kurziv", exact: true })).toHaveCount(0);
     const more = toolbar.getByRole("button", { name: "Svi alati i naredbe", exact: true });
+    await expect(more).toBeVisible();
+    await expectNamedTools(toolbar);
     await more.click();
     const list = allTools(page).list;
     await expect(list.getByRole("option", { name: /^Kurziv\b/u }).first()).toBeVisible();
@@ -221,6 +233,7 @@ test("at 1280 px the bar stays dense", async ({ page }) => {
   await openEditor(page, 1280);
   const bar = await sizes(barButtons(page));
   expect(bar.length).toBeGreaterThan(3);
+  await expectNamedTools(page.getByRole("toolbar").first());
   expect(bar.every((s) => s.height < 40)).toBe(true);
 });
 

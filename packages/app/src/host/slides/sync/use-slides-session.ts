@@ -86,6 +86,7 @@ export type SlidesSession =
   | {
       /** `documentId` is the opened work's own, for the reads that name it (the slides export). */
       phase: "ready"; documentId: string; document: SlidesDocument; readOnly: boolean; snapshot: SlidesSnapshot;
+      offer: SlidesSaver["offer"]; resolve: SlidesSaver["resolve"];
       onSteps: (steps: SlideStep[], after: SlidesDocument) => void;
     };
 
@@ -126,6 +127,7 @@ export function useSlidesSession(assignmentId: string, attempt = 0): SlidesSessi
       } else {
         setSession({
           phase: "ready", documentId, document: result.document, readOnly: result.readOnly, snapshot: mine.snapshot(),
+          offer: () => mine.offer(), resolve: (shown, choice) => mine.resolve(shown, choice),
           onSteps: (steps, after) => mine.record(steps, after),
         });
         unsubscribe = mine.subscribe((snapshot) => {

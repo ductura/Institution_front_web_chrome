@@ -1,11 +1,12 @@
 "use client";
 
 // ED-OGL-21: "Umetni sliku" as in the sample paper (app.js uploadImage, tools.js putImage): the picture, "Opis i izvor ispod slike"
-// (the caption, our `title`), then "Umetni". The sample's "Alternativni tekst" waits until the server accepts `alt` on an image.
+// (the caption, our `title`), then "Umetni". IDE-P7 adds the screen reader description in work that supports it.
 import { Dialog } from "@ductura/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { MAX_FIGURE_TEXT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
+import { isAllowedTrimmedText } from "../../../../../editor-core/src/document/document/forbidden";
+import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
 import type { AttachmentUsage } from "../../../../../../src/client/work-attachments.ts";
 import { checkFile, type Ready } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
 import { scaledSize, type ImageIO } from "../../../../../../src/components/editor/rich/table-image/image-downscale.ts";
@@ -46,16 +47,19 @@ async function drawPreview(canvas: HTMLCanvasElement, file: File, closed: () => 
 /** SL-1: where the room for pictures is read, and the hashes of the pictures already in the text. */
 export type SpaceSource = { read: () => Promise<AttachmentUsage | null>; held: () => ReadonlySet<string>; io?: ImageIO };
 
-export function ImageDialog({ file, initialTitle = "", space, onInsert, onClose }: {
+export function ImageDialog({ file, initialTitle = "", allowAlt = false, space, onInsert, onClose }: {
   file: File;
   /** What the student already wrote as the caption (ED-POB-92). */
   initialTitle?: string;
+  allowAlt?: boolean;
   space?: SpaceSource;
   /** `ready`: the bytes already prepared, whose size the dialog showed. */
-  onInsert: (title: string, ready?: Ready) => void;
+  onInsert: (title: string, ready?: Ready, alt?: string) => void;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(initialTitle);
+  const [alt, setAlt] = useState("");
+  const hint = useId();
   const picture = useRef<HTMLCanvasElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -66,11 +70,14 @@ export function ImageDialog({ file, initialTitle = "", space, onInsert, onClose 
     return () => { closed = true; canvas.hidden = true; };
   }, [file]);
   const room = useImageSpace(file, space);
-  const refused = room !== null && room.verdict.send === null;
+  const description = allowAlt ? alt.trim() : "";
+  const invalidAlt = description !== "" && !isAllowedTrimmedText(description, MAX_IMAGE_ALT_CODE_POINTS);
+  const refused = invalidAlt || (room !== null && room.verdict.send === null);
   const submit = () => {
     if (refused) return;
     const ready = room?.verdict.send;
-    if (ready) onInsert(title.trim(), ready);
+    if (description) onInsert(title.trim(), ready ?? undefined, description);
+    else if (ready) onInsert(title.trim(), ready);
     else onInsert(title.trim());
   };
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
@@ -79,6 +86,12 @@ export function ImageDialog({ file, initialTitle = "", space, onInsert, onClose 
       <canvas ref={picture} className={`${styles.exerciseImage} ${spaceStyles.preview}`} aria-hidden="true" data-image-preview="" hidden />
       <label className={styles.field}><span>{t.captionField}</span>
         <input ref={first} type="text" value={title} maxLength={MAX_FIGURE_TEXT_CODE_POINTS} autoComplete="off" onChange={(event) => setTitle(event.target.value)} onKeyDown={onEnter} /></label>
+      {allowAlt && <>
+        <label className={styles.field}><span>{t.altField}</span>
+          <input type="text" value={alt} aria-invalid={invalidAlt} autoComplete="off" aria-describedby={hint}
+            onChange={(event) => setAlt(event.target.value)} onKeyDown={onEnter} /></label>
+        <p id={hint} className={styles.note} aria-live="polite">{invalidAlt ? t.altInvalid(MAX_IMAGE_ALT_CODE_POINTS) : t.altHint}</p>
+      </>}
       {room ? <ImageSpace usage={room.usage} state={room.verdict.state} text={room.verdict.text} /> : null}
       <Foot cancel={t.cancel} onCancel={onClose} label={room?.verdict.smaller ? t.insertSmaller : t.insertLabel} icon="Image" disabled={refused} onPrimary={submit} />
     </Dialog>

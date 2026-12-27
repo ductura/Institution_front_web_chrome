@@ -1,5 +1,10 @@
 export const ringHr = {
   label: "Alati za pisanje",
+  all: "Svi alati", customise: "Prilagodi",
+  titles: { text: "Krug za tekst", line: "Krug za prazan redak", cell: "Krug za ćeliju" },
+  help: "Odaberite do pet alata. Ako odaberete alat koji je već u krugu, zamijenit će mjesta. Ostali su uvijek pod „Svi alati”.",
+  slot: (n: number) => `Mjesto ${n}`,
+  unused: "Bez alata", reset: "Vrati zadano", save: "Spremi", atLeastOne: "Odaberite barem jedan alat.",
   gone: "Tekst se u međuvremenu promijenio. Označite ga ponovno.",
   goneCell: "Tablica se u međuvremenu promijenila. Kliknite ponovno u ćeliju.",
   bold: "Podebljano", italic: "Kurziv", underline: "Podcrtano",

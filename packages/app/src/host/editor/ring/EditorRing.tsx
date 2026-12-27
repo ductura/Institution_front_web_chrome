@@ -11,17 +11,19 @@ import "./ring.css";
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 
 import { besidePointer, cssZoomOf, ToolRing, type RingItem, type RingOpen, type RingPlace } from "@ductura/ui";
 
+import { OglButton, OglField, OglFoot, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { DELAY_MS, QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import type { Span } from "../selection-bubble/selection-unit";
 import { cellOfTarget, tableInUse } from "../table/table-edit";
 import { ringHr as t } from "./messages.hr";
+import { ALL, CUSTOMISE, chooseSlot, defaultTools, favourites, firstRing, readPreferences, ringContext, savePreferences, type RingPreferences } from "./ring-preferences";
 import { ringPreview, shade, type RingPreview } from "./ring-preview";
 import { applyCellTool, applyTool, cellTools, ringRange, ringTools, type RingTools, type RingWork } from "./ring-tools";
 
@@ -36,9 +38,41 @@ const cellAt = (editor: Editor, { cell }: RingTools) =>
   cell && (tableInUse(editor)?.grid.querySelector<HTMLElement>(`[data-row="${cell.row}"][data-col="${cell.column}"]`) ?? null);
 type Props = { editor: Editor; work: RingWork; open: RingOpen; onOpenChange: (open: RingOpen) => void; openAt: RefObject<OpenRingAt | null> };
 
+function RingSettings({ tools, prefs, onSave, onClose }: {
+  tools: RingTools; prefs: RingPreferences; onSave: (ids: string[]) => void; onClose: () => void;
+}) {
+  const defaults = defaultTools(tools);
+  const [slots, setSlots] = useState(() => {
+    const current = favourites(tools, prefs);
+    return defaults.map((_, i) => current[i]?.id ?? "");
+  });
+  const chosen = slots.filter(Boolean);
+  return (
+    <OglModal title={t.titles[ringContext(tools)]} onClose={onClose}>
+      <OglNote>{t.help}</OglNote>
+      {slots.map((id, i) => (
+        <OglField key={i} name={t.slot(i + 1)}>
+          <select value={id} onChange={event => setSlots(chooseSlot(slots, i, event.currentTarget.value))}>
+            <option value="">{t.unused}</option>
+            {tools.items.map(item => <option key={item.id} value={item.id}>{item.name ?? item.label}</option>)}
+          </select>
+        </OglField>
+      ))}
+      <p role="status">{chosen.length ? "" : t.atLeastOne}</p>
+      <OglFoot>
+        <OglButton kind="quiet" onClick={() => onSave([])}>{t.reset}</OglButton>
+        <OglButton kind="primary" disabled={!chosen.length} onClick={() => onSave(chosen)}>{t.save}</OglButton>
+      </OglFoot>
+    </OglModal>
+  );
+}
+
 export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) {
   const toast = useStudentToast();
   const [spot, setSpot] = useState<Spot | null>(null);
+  const [prefs, setPrefs] = useState(() => readPreferences());
+  const [settings, setSettings] = useState<RingTools | null>(null);
+  const items = useMemo(() => spot ? firstRing(spot, prefs) : [], [spot, prefs]);
   const [looked, setLooked] = useState<RingItem | null>(null);
   const [said, setSaid] = useState("");
   const host = useRef<HTMLDivElement>(null);
@@ -95,6 +129,16 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     if (!spot) return;
     preview.current?.show(spot.range, null);
     setLooked(null);
+    if (item.id === CUSTOMISE) {
+      const current = toolsAt(spot.press);
+      if (current && ringContext(current) === ringContext(spot)) {
+        // A keyboard-opened ring takes focus with it when unmounted. Return to the editing surface first.
+        if (host.current?.contains(document.activeElement)) (cellAt(editor, spot) ?? editor.view.dom).focus({ preventScroll: true });
+        setSettings(current);
+      }
+      clear();
+      return;
+    }
     if (spot.cell) {
       const done = toolsAt(spot.press) && applyCellTool(editor, spot, item);
       if (done) setSaid(done); else toast(t.goneCell, "error");
@@ -300,7 +344,13 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   }, [editor, range, cell, open, looked]);
 
   const status = <p role="status" style={{ position: "fixed", insetBlockStart: 0, inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{said}</p>;
-  if (editor.isDestroyed || (!spot && said === "")) return null;
+  if (editor.isDestroyed) return null;
+  if (settings) return <RingSettings tools={settings} prefs={prefs} onClose={() => setSettings(null)}
+    onSave={ids => {
+      setPrefs(savePreferences(ringContext(settings), ids, prefs));
+      setSettings(null);
+    }} />;
+  if (!spot && said === "") return null;
   // The status stands, empty, before there is something to say: a reader hears a change, not a new line that is already full.
   // Fixed at the top: under the page it would make the page longer, and the sheet would move.
   return createPortal(<>
@@ -308,7 +358,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     {spot && <div ref={host} data-editor-ring=""
       // The ring opened with the keyboard holds the focus: when that goes to another part of the page, the ring goes too.
       onBlur={({ relatedTarget: to }) => { if (to instanceof Node && !host.current?.contains(to) && !editor.view.dom.contains(to)) clear(); }}>
-      <ToolRing key={spot.id} label={t.label} items={spot.items} place={place} touch={spot.press?.touch} open={open} onOpenChange={change} onPreview={setLooked} onPick={pick}
+      <ToolRing key={spot.id} label={t.label} items={items} place={place} touch={spot.press?.touch} open={open} onOpenChange={change} onPreview={item => setLooked(item?.id === ALL || item?.id === CUSTOMISE ? null : item)} onPick={pick}
         makeRoom={(px) => { const box = scrollBoxOf(editor.view.dom); if (box) box.scrollTop += px; else window.scrollBy(0, px); }} />
     </div>}
   </>, document.body,

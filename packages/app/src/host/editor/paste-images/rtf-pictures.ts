@@ -34,6 +34,8 @@ export function rtfPictures(rtf: string): (RtfPicture | null)[] {
         const bytes = picture.type && !picture.cropped ? bytesOf(rtf.slice(picture.from, mark.index)) : null;
         found.push(bytes && { type: picture.type!, bytes });
       }
+      // Ignore groups after the document, and never match an incomplete list to the HTML.
+      if (open.length === 0) return found;
       // The bytes follow the last inner group of the picture.
       const outer = open.at(-1)?.picture;
       if (outer) outer.from = next.lastIndex;
@@ -55,5 +57,5 @@ export function rtfPictures(rtf: string): (RtfPicture | null)[] {
       group.picture.from = next.lastIndex;
     }
   }
-  return found;
+  return [];
 }

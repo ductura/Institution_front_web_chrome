@@ -1,3 +1,4 @@
+import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering";
 import { referencesHeading } from "../../lekta-core/references-heading";
 import type { Node } from "@tiptap/pm/model";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
@@ -11,6 +12,32 @@ export type ListRow = { line: string } & (
   // `positions` are found by author and year, `numbered` by the number the list itself writes before the entry.
   | { source: Source; matches: number; positions: CitationPosition[]; numbered: CitationPosition[]; ambiguous: boolean }
 );
+
+// ED-POB-110: a Word import can retain the bibliography as a heading and ordinary
+// paragraphs. Read it only on request, never flatten objects or guess between sections.
+export function bibliographyText(doc: Node, limit: number): string | null {
+  let found = false;
+  let reading = false;
+  let size = 0;
+  const entries: { type: string; text: string }[] = [];
+  for (const block of doc.children) {
+    if (block.type.name === "heading") {
+      reading = referencesHeading([{ kind: "heading", text: block.textContent.trim() }]) === 0;
+      if (reading && found) return null;
+      if (reading) found = true;
+    } else if (reading) {
+      const type = block.type.name;
+      size += block.content.size + (entries.length ? 1 : 0);
+      if (size > limit || block.attrs.level > 0 || !["paragraph", "bulletItem", "orderedItem"].includes(type)) return null;
+      if (block.children.some((child) => !child.isText)) return null;
+      entries.push({ type, text: block.textContent });
+    }
+  }
+  // Imported numbered items store no literal prefix. Use the same numbering as export.
+  const numbers = orderedListNumbers(entries);
+  const text = entries.map((entry, i) => numbers[i] ? numbers[i] + " " + entry.text : entry.text).join("\n").trim();
+  return text && text.length <= limit ? text : null;
+}
 
 const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("hr").replace(/\s+/gu, " ").trim();
 const titleKey = (source: Source) => String(source.year) + "|" + normalize(String(source.title));

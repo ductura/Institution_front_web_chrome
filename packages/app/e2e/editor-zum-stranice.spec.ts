@@ -39,6 +39,47 @@ async function choose(page: Page, label: string) {
   await expect(settings).toBeHidden();
 }
 
+// ED-STUD-LIST-VELICINA: measure the default view before choosing any zoom. Report the
+// 16 px reading target separately from the geometry checks so a smaller size is never a baseline.
+for (const width of [1440, 1250, 1050]) {
+  test(`initial sheet and displayed paragraph size at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { editor } = await openDraft(page);
+    await expect(paper(page)).toHaveAttribute("data-pages", "a4");
+    await expect.poll(() => stage(page).evaluate((el) => getComputedStyle(el).getPropertyValue("--sheet-fit"))).not.toBe("");
+    const paragraph = editor.locator(":scope > p").first();
+    await expect(paragraph).toBeVisible();
+    const metrics = await paragraph.evaluate(async (p) => {
+      await document.fonts.ready;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const sheet = p.closest("article[data-sheet-theme]")!.getBoundingClientRect();
+      const host = p.closest("[data-work-scroll]")!;
+      const room = host.getBoundingClientRect();
+      const side = (el: Element | null) => el?.matches("aside") ? el.getBoundingClientRect().width : 0;
+      const fontPx = parseFloat(getComputedStyle(p).fontSize);
+      // Computed font-size excludes CSS zoom. Transform a vertical em vector to include
+      // any additional transforms on the paragraph or its ancestors, ignoring translations.
+      const zoom = (p as HTMLElement & { currentCSSZoom: number }).currentCSSZoom;
+      let em = new DOMPoint(0, fontPx * zoom, 0, 0);
+      for (let node: Element | null = p; node; node = node.parentElement) {
+        const transform = getComputedStyle(node).transform;
+        if (transform !== "none") em = new DOMMatrixReadOnly(transform).transformPoint(em);
+      }
+      return {
+        fontPx, zoom, displayedPx: Math.hypot(em.x, em.y), sheetPx: sheet.width, stagePx: room.width,
+        leftPx: side(host.previousElementSibling), rightPx: side(host.nextElementSibling),
+        fits: sheet.left >= room.left && sheet.right <= room.right,
+      };
+    });
+    console.log("ED-STUD-LIST-VELICINA", JSON.stringify({ width, ...metrics, meets16px: metrics.displayedPx >= 16 }));
+    expect(Number.isFinite(metrics.displayedPx)).toBe(true);
+    expect(metrics.displayedPx).toBeGreaterThan(0);
+    expect(metrics.fits).toBe(true);
+    expect(metrics.sheetPx).toBeGreaterThan(Math.max(metrics.leftPx, metrics.rightPx));
+    if (width === 1050) expect(metrics.rightPx).toBeLessThanOrEqual(width / 3);
+  });
+}
+
 test.describe("1440px", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
