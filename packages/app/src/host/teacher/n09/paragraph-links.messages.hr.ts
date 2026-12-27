@@ -1,6 +1,10 @@
 export const linkMessages = {
   title: "Upućivanja u prikazanom stanju",
-  scope: "Prikazane su izravne poveznice iz teksta, bez sadržaja ćelija tablica. Iz njih se ne može zaključiti ovisnost tvrdnji.",
+  scope: "Prikazane su izravne poveznice iz teksta i komentari s potvrđenim mjestom u ovoj verziji, bez sadržaja ćelija tablica. Iz njih se ne može zaključiti ovisnost tvrdnji.",
+  citations: "Navedeni izvori",
+  notes: "Fusnote",
+  comments: "Komentari uz ovu verziju odlomka",
+  comment: (n: number) => `Komentar broj ${n}`,
   incoming: "Odakle se upućuje ovamo",
   outgoing: "Kamo se upućuje odavde",
   position: (n: number) => `Redni broj bloka u radu: ${n}`,
