@@ -70,13 +70,19 @@ describe("OPORAVAK-SLANJA: a kept text the server did not receive", () => {
     expect(await unreceived(journal)).toEqual([kept]);
   });
 
-  it("is the author's last text when more was written and none of it was received", async () => {
+  it("is the author's last text while the device holds it, and only the chosen text once the rest is deleted", async () => {
     const journal = await keptText();
     for (const [at, built] of NEXT.entries()) await journal.saveSegment(DOC, built, UTC, 3 + at);
     const last = await textOf(journal);
     expect(last).not.toEqual(kept);
     expect(await unreceived(journal)).toEqual([last]);
-    expect(await discarded(journal)).toEqual(last);
+    // Deleted by the author, the later words are nowhere on the device; the text of the choice stays.
+    const words = JSON.stringify((last as { nodes: { children: unknown }[] }).nodes.map(({ children }) => children));
+    const device = async () => JSON.stringify(await Promise.all(raw(journal).tables.map((table) => table.toArray())));
+    expect(await device()).toContain(words.slice(1, -1));
+    expect(await discarded(journal)).toEqual(kept);
+    expect(await device()).not.toContain(words.slice(1, -1));
+    expect(await unreceived(journal)).toEqual([kept]);
   });
 
   it("is not told once the server confirmed it, also with newer rows still to send", async () => {

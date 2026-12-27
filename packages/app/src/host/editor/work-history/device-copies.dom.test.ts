@@ -46,11 +46,15 @@ it("lists only the replaced texts: one the author kept is not called replaced, b
   expect(rows()).toEqual([expect.stringContaining(t.deviceSmall("2026-12-04"))]);
 });
 
-it("lists a kept text the submitted work does not have, with the author's last words", async () => {
+it("lists a kept text this device has no receipt for, and says no more than that", async () => {
   local.read = async () => [copy(2, { kept: true, unreceived: doc("Zadnji tekst.") }), copy(1)];
   await draw();
   expect(rows()).toEqual([expect.stringContaining(t.deviceKeptSmall("2026-12-02")), expect.stringContaining(t.deviceSmall("2026-12-01"))]);
+  expect(document.body.textContent).toContain(t.deviceKeptInfo);
+  expect(document.body.textContent).not.toContain("nije dio rada");
   await press(t.deviceKeptSmall("2026-12-02"));
+  expect(document.body.textContent).toContain(t.deviceKeptHelp);
+  expect(document.body.textContent).not.toMatch(/nije dio rada|zalijepite/u);
   expect(document.querySelector("[role=document]")!.textContent).toContain("Zadnji tekst.");
 });
 

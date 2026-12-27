@@ -1,7 +1,7 @@
 "use client";
 
 // OPORAVAK-SLANJA: the texts of this device that are not in the work, in "Povijest rada": those the author replaced with
-// the server's version, and those the author kept that a submitted work does not have. A row for each, its text only for reading. The text goes back into the work only by the author's own paste.
+// the server's version, and those the author kept that this device has no receipt for in a submitted work. A row for each, its text only for reading. The text goes back into the work only by the author's own paste.
 import type { Editor } from "@tiptap/core";
 import { useEffect, useMemo, useState } from "react";
 
@@ -16,7 +16,7 @@ import { workHistoryHr as t } from "./messages.hr";
 import { TextPaper } from "./VersionPaper";
 import styles from "./WorkHistory.module.css";
 
-/** `keptByAuthor`: the author kept this text, and the work was submitted without it. */
+/** `keptByAuthor`: the author kept this text, and this device has no receipt that the submitted work has it. */
 export type DeviceCopy = { readonly id: number; readonly at: string; readonly document: string; readonly keptByAuthor: boolean };
 /** "failed": the device does not give them; "elsewhere": the tab that has the work open does. */
 export type DeviceCopies = readonly DeviceCopy[] | "failed" | "elsewhere";
@@ -63,7 +63,7 @@ export function DeviceCopyRows({ copies, day, onOpen }: { copies: DeviceCopies; 
           <li key={copy.id}><OglEntry icon="FileText" title={t.deviceRow} small={(copy.keptByAuthor ? t.deviceKeptSmall : t.deviceSmall)(day(copy.at))} onClick={() => onOpen(copy)} /></li>
         ))}
       </ul>
-      <OglNote>{t.deviceInfo}</OglNote>
+      <OglNote>{copies.some((copy) => copy.keptByAuthor) ? t.deviceKeptInfo : t.deviceInfo}</OglNote>
     </section>
   );
 }
@@ -85,7 +85,7 @@ export function DeviceCopyView({ copy, format, onBack }: { copy: DeviceCopy; for
         </div>
         {said === null ? null : <p role={said.ok ? "status" : "alert"}>{said.text}</p>}
       </div>
-      <OglNote>{t.deviceHelp}</OglNote>
+      <OglNote>{copy.keptByAuthor ? t.deviceKeptHelp : t.deviceHelp}</OglNote>
       {work === null ? <OglNote role="alert">{t.deviceUnreadable}</OglNote> : <TextPaper work={work} name={t.deviceRow} revision={copy.id} format={format} flat />}
       <div className={o.foot}><button type="button" className={o.quiet} onClick={onBack}><OglIcon name="History" />{t.back}</button></div>
     </>

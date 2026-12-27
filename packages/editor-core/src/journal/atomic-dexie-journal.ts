@@ -1599,7 +1599,8 @@ export class AtomicDexieJournal {
    * Copies kept outside the work and every other document stay as they are;
    * a copy only loses its settled choice (`keep`), because the sequence that
    * settled it starts again when the work goes on (ED-POB-16). A kept text the
-   * server did not receive is written to its copy first (`unreceived`).
+   * server did not receive stays with its copy (`unreceived`) as the author chose
+   * it; what was written after that choice is deleted with the rest.
    */
   async discardAfterSubmission(documentId: string): Promise<void> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
@@ -1610,7 +1611,7 @@ export class AtomicDexieJournal {
         const own = this.db.salvage.where("documentId").equals(documentId);
         const late = unreceivedKeep(await own.toArray(), await this.db.meta.get(documentId), await this.db.snapshots.get(documentId));
         await own.modify((copy) => {
-          if (late !== null && copy.id === late.id) copy.unreceived = late.document;
+          if (copy.keep !== undefined && copy.id === late?.id) copy.unreceived = copy.keep.document;
           if (copy.keep !== undefined) copy.kept = true;
           delete copy.keep;
         });

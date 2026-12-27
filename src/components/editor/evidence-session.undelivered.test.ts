@@ -14,8 +14,9 @@ import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
 import { conflict, DOC, DOMAIN, journalKit, json, PROFILE, server, sha256, trusted, type Answer } from "@/lib/sync/evidence-test-kit";
 
+import { canonicalizeJcs } from "../../../packages/editor-core/src/document/forensics/jcs";
 import { applyKeptDocument, documentText } from "./conflict-resolution";
-import { EvidenceSession } from "./evidence-session";
+import { EvidenceSession, type SheetDocument } from "./evidence-session";
 import { sheetCandidate } from "./LocalDocument";
 
 /**
@@ -171,7 +172,64 @@ it("OPORAVAK-SLANJA: a kept text a submitted work does not have is told with its
   choosing.close();
   const elsewhere = sessionFor(journal, server(1, refuse), () => ({ ...work, submitted: true }));
   await elsewhere.load();
-  expect((await elsewhere.salvage())!.map((copy) => documentText(copy.unreceived!))).toEqual([ALL]);
+  expect((await elsewhere.salvage())!.map((copy) => documentText(copy.unreceived as SheetDocument))).toEqual([ALL]);
+});
+
+it("OPORAVAK-SLANJA: the answer that the server has the kept text was lost: it is told unless the submitted document is that text", async () => {
+  const { journal, session, work } = await refusedAfterOne();
+  session.close();
+  const choosing = sessionFor(journal, server(1, refuse), () => work);
+  const page = await sheet(choosing);
+  await vi.waitFor(() => expect(choosing.snapshot().undelivered).toBe(true));
+  const kept = page.document();
+  expect(await choosing.adoptServer(true, 1, kept, "undelivered")).toMatchObject({ kind: "adopted" });
+  choosing.close();
+  const told = async (submitted: unknown) => {
+    const document = new TextEncoder().encode(canonicalizeJcs(submitted));
+    const opened = sessionFor(journal, server(1, refuse), () => ({ ...work, currentRevision: 3, document, documentHash: sha256(document), submitted: true }));
+    await opened.load();
+    const copies = (await opened.salvage())!.map((copy) => copy.unreceived && documentText(copy.unreceived as SheetDocument));
+    opened.close();
+    return copies;
+  };
+  const renamed = (text: string) => ({ ...kept, nodes: kept.nodes.map((node, at) => ({ ...node, id: `dddddddd-dddd-4ddd-8ddd-00000000000${at}`, children: [{ type: "text", text, marks: [] }] })) });
+  expect(await told(kept)).toEqual([undefined]);
+  // The same text that came another way has other block ids.
+  expect(await told(renamed(ALL))).toEqual([undefined]);
+  expect(await told(renamed(`${ALL} Nastavak.`))).toEqual([ALL]);
+});
+
+it("OPORAVAK-SLANJA: once the author deletes the changes of a submitted work, the next opening tells only the chosen text", async () => {
+  const { journal, session, work } = await refusedAfterOne();
+  session.close();
+  const choosing = sessionFor(journal, server(1, refuse), () => work);
+  const page = await sheet(choosing);
+  await vi.waitFor(() => expect(choosing.snapshot().undelivered).toBe(true));
+  expect(await choosing.adoptServer(true, 1, page.document(), "undelivered")).toMatchObject({ kind: "adopted" });
+  choosing.close();
+  // The server never answers, so nothing written from here on is received.
+  const silent: Net = { ...server(1), fetchImpl: () => new Promise<Response>(() => {}) };
+  const writing = sessionFor(journal, silent, () => work);
+  const sheetNow = await sheet(writing);
+  sheetNow.keep();
+  for (const words of ["", " Kasnije riječi."]) {
+    if (words !== "") sheetNow.write(words);
+    writing.edit();
+    void writing.propose(sheetNow.document());
+    await writing.locallySettled();
+  }
+  expect((await journal.readEvidence(DOC)).pending).toHaveLength(2);
+  writing.close();
+  const told = async () => {
+    const opened = sessionFor(journal, server(1, refuse), () => ({ ...work, submitted: true }));
+    await opened.load();
+    const copies = (await opened.salvage())!.map((copy) => copy.unreceived && documentText(copy.unreceived as SheetDocument));
+    opened.close();
+    return copies;
+  };
+  expect(await told()).toEqual([`${ALL} Kasnije riječi.`]);
+  await journal.discardAfterSubmission(DOC);
+  expect(await told()).toEqual([ALL]);
 });
 
 describe.each([["the server refused a change for good", refusedAfterOne], ["the recorder stopped", stoppedAfterOne]] as const)(

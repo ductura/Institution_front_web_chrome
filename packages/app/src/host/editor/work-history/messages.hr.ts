@@ -57,9 +57,12 @@ export const workHistoryHr = {
   deviceTitle: "Tekst s ovog uređaja",
   deviceRow: "Kopija teksta s ovog uređaja",
   deviceSmall: (day: string) => `Zamijenjena verzijom s poslužitelja ${day}`,
-  deviceKeptSmall: (day: string) => `Tekst koji ste zadržali ${day}. Nije ušao u predani rad.`,
+  deviceKeptSmall: (day: string) => `Tekst koji ste zadržali ${day}. Ovaj uređaj nema potvrdu da je ušao u predani rad.`,
   deviceElsewhere: "Kopije teksta s ovog uređaja možete otvoriti u kartici u kojoj je rad već otvoren.",
   deviceInfo: "Kopija se čuva samo u ovom pregledniku na ovom uređaju i nije dio rada.",
+  // A kept text of a submitted work: the device knows only that it has no receipt for it.
+  deviceKeptInfo: "Kopije se čuvaju samo u ovom pregledniku na ovom uređaju.",
+  deviceKeptHelp: "Ovaj uređaj nema potvrdu da je ovaj tekst ušao u predani rad. Što Vam treba, stavite u međuspremnik.",
   deviceFailed: "Kopije teksta s ovog uređaja trenutačno nije moguće pročitati. Zatvorite prozor i otvorite ga ponovno.",
   deviceHelp: "Ovaj tekst nije dio rada. Što Vam treba, stavite u međuspremnik i zalijepite u rad. Bilježi se kao i svako drugo lijepljenje.",
   deviceCopy: "Stavi u međuspremnik",

@@ -55,7 +55,7 @@ async function endElsewhere(page: Page, attach: (page: Page) => Promise<void>) {
 }
 
 for (const width of [1440, 390]) {
-  test(`a kept text the submitted work does not have is listed and read (${width})`, async ({ page }) => {
+  test(`a kept text of a submitted work without a receipt is listed and read (${width})`, async ({ page }) => {
     test.slow();
     await page.setViewportSize({ width, height: 900 });
     const shot = async (name: string) => {
@@ -73,7 +73,7 @@ for (const width of [1440, 390]) {
     server.revision += 1;
     await page.goto(`${WORK}?povijest=1`);
     await expect(copyRow(page)).toHaveCount(1, { timeout: 20_000 });
-    await expect(copyRow(page)).toContainText(/Tekst koji ste zadržali .+\. Nije ušao u predani rad\./u);
+    await expect(copyRow(page)).toContainText(/Tekst koji ste zadržali .+\. Ovaj uređaj nema potvrdu da je ušao u predani rad\./u);
     await expect(list(page)).toBeVisible({ timeout: 20_000 });
     await setTheme(page, "dark");
     await axe(page, test.info(), `zadrzani-popis-${width}`);
@@ -87,6 +87,52 @@ for (const width of [1440, 390]) {
     expect(server.commits).toEqual([]);
   });
 }
+
+/** The author keeps the text of this device; `lost`: the server took it, and its answer did not come. Then the work is submitted elsewhere. */
+async function keptThenSubmitted(page: Page, { lost = false, later = "" }) {
+  const server = await serve(page);
+  await choosing(page);
+  const keep = page.getByRole("button", { name: "Zadrži moj tekst" });
+  await expect(keep).toBeEnabled({ timeout: 20_000 });
+  let taken: string | null = null;
+  await page.route("**/api/v1/evidence/commit**", (route) => { taken ??= (route.request().postDataJSON() as { document: string }).document; });
+  await keep.click();
+  await expect(keep).toHaveCount(0, { timeout: 20_000 });
+  await expect.poll(() => taken, { timeout: 20_000 }).not.toBeNull();
+  if (later !== "") {
+    await editorOf(page).focus();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(later);
+    // Written on this device as a second change behind the unanswered one.
+    await expect.poll(() => page.evaluate(async () => {
+      const name = (await indexedDB.databases()).find((one) => one.name?.startsWith("ductus-journal-v1-"))!.name!;
+      const db = await new Promise<IDBDatabase>((done) => { const open = indexedDB.open(name); open.onsuccess = () => done(open.result); });
+      const rows = await new Promise<number>((done) => { const count = db.transaction("pending").objectStore("pending").count(); count.onsuccess = () => done(count.result); });
+      db.close();
+      return rows;
+    }), { timeout: 20_000 }).toBe(2);
+  }
+  if (lost) server.document = taken!;
+  server.closed = true;
+  server.revision += 1;
+  await page.goto(`${WORK}?povijest=1`);
+  await expect(list(page)).toBeVisible({ timeout: 20_000 });
+}
+
+test("the server took the kept text and its answer was lost: the submitted text is not listed again", async ({ page }) => {
+  test.slow();
+  await keptThenSubmitted(page, { lost: true });
+  await expect(page.locator(".ProseMirror").first()).toContainText(MINE);
+  await expect(copyRow(page)).toHaveCount(0);
+});
+
+test("what was written after the choice stands in the listed text", async ({ page }) => {
+  test.slow();
+  const LATER = "Dopisano nakon odluke";
+  await keptThenSubmitted(page, { later: ` ${LATER}.` });
+  await copyRow(page).click();
+  await expect(page.getByRole("dialog", { name: /^Kopija teksta s ovog uređaja/u })).toContainText(LATER);
+});
 
 for (const what of ["copy", "version"] as const) {
   test(`the session ends in another tab: the opened ${what} goes from the screen`, async ({ page }) => {
