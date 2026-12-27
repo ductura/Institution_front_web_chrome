@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { BackToTop } from "./BackToTop";
 import { ThemeSwitch } from "@ductura/ui";
 import { useLockedTheme } from "./theme-lock";
 
 type Props = {
   background: ReactNode;
   type: ReactNode;
-  selected: number;
-  choose: (index: number) => void;
+  saved: ReactNode;
 };
 
-export function QuickAppearance({ background, type, selected, choose }: Props) {
+export function QuickAppearance({ background, type, saved }: Props) {
   const [open, toggle] = useState(false);
   const [text, showText] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -40,6 +40,7 @@ export function QuickAppearance({ background, type, selected, choose }: Props) {
     };
   }, [open]);
   return <div ref={box} className="quickAppearance" role="region" aria-label="Brze postavke izgleda">
+    {!open && <BackToTop />}
     <button ref={opener} type="button" className="lookToggle" aria-expanded={open} aria-controls={id} onClick={() => toggle(!open)}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
         <path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>
@@ -48,9 +49,7 @@ export function QuickAppearance({ background, type, selected, choose }: Props) {
     {open && <div id={id} className="lookPopover">
       <div className="lookTop">
         {locked === null ? <ThemeSwitch compact /> : <span>Tema ustanove</span>}
-        <div role="group" aria-label="Usporedi postavke">
-          {["A", "B"].map((name, i) => <button key={name} type="button" aria-pressed={i === selected} onClick={() => choose(i)}>{name}</button>)}
-        </div>
+        {saved}
       </div>
       <div className="lookTabs" role="group" aria-label="Dio izgleda">
         <button type="button" aria-pressed={!text} onClick={() => showText(false)}>Pozadina</button>

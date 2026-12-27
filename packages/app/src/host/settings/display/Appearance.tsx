@@ -365,7 +365,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
           ["less", "Smanjena"],
           ["off", "Isključena"],
         ])}
-        <p>Promjene vrijede za sve uloge i pamte se u ovom pregledniku.</p>
+        <p>Postavke vrijede za sve uloge. Osobni izgledi čuvaju se u ovom pregledniku do odjave.</p>
         <button className="reset" onClick={() => reset()}>
           Vrati zadani izgled
         </button>
