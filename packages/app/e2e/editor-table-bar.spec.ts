@@ -223,10 +223,15 @@ const covered = (page: Page) => bar(page).evaluate((plate) => {
 
 test("in a table taller than the window the colours open in sight, with the cell they paint", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 520 });
-  await openWork(page);
+  // Prepare the tall table before opening the work. The insertion test above exercises Add row.
+  const tall = structuredClone(manuscript);
+  const data = tall.nodes.find((node) => node.type === "table");
+  if (!data) throw new Error("Missing table in fixture");
+  while (data.rows.length < 17) data.rows.push(data.rows[0]!.map(() => ""));
+  await openWork(page, undefined, 4, tall);
   const table = page.locator('[data-atom="table"]').first();
+  await expect(rowsOf(page, 0)).toHaveCount(17);
   await cellOf(page, 0, 2, 1).click();
-  for (let n = 0; n < 14; n += 1) await pressBarItem(page, "Redak", "Dodaj redak");
   const cell = cellOf(page, 0, 16, 1);
   await cell.click();
   // At once: the stage scrolls smoothly on its own, and the menu would open while it still moves.
