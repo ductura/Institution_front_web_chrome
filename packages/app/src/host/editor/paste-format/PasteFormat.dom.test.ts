@@ -59,6 +59,7 @@ describe("a paste that kept its look", () => {
     ["a list of Word", word("<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='font-family:Symbol'><span style='mso-list:Ignore'>·<span style='font:7.0pt \"Times New Roman\"'>&nbsp;</span></span></span>Ogledni mlin</p>")],
     ["a link with its colour and line", '<p>Ogledni <a href="https://primjer.hr/"><span style="color:#0563C1"><u>mlin</u></span></a></p>'],
     ["a centred paragraph from Word", word("<p class=MsoNormal align=center style='text-align:center'>Ogledni mlin</p>")],
+    ["a justified paragraph from Word", word("<p class=MsoNormal style='text-align:justify'>Ogledni mlin</p>")],
     ["struck words", "<p>Ogledni <s>stari</s> mlin</p>"],
     ["a table, its numbers to the right", '<table><tr><td>Mlin</td><td align="right">Godina</td></tr><tr><td>Ogledni</td><td align="right">1890</td></tr></table>'],
     ["a picture, which has an offer of its own", '<p>Ogledni mlin</p><img src="https://primjer.hr/mlin.png">'],
@@ -100,6 +101,21 @@ describe("a paste that lost a part of its look", () => {
     await mount(line());
     await paste(html);
     expect(said()).toBe(t.lost);
+  });
+
+  it("says nothing of justified paragraphs in a work without alignment, and does of centred and right ones", async () => {
+    await mount(line(), createEditorExtensionsV4());
+    const paragraph = (align: string) => `<p class=MsoNormal style='text-align:${align}'>Ogledni mlin</p>`;
+    for (const html of [word(paragraph("justify")), '<p align="justify">Ogledni mlin</p>', '<div style="text-align:center"><p style="text-align:justify">Ogledni mlin</p></div>']) {
+      await paste(html);
+      expect(said()).toBeNull();
+    }
+    for (const align of ["center", "right"]) {
+      await paste(word(paragraph("justify") + paragraph(align)));
+      expect(said()).toBe(t.lost);
+      await paste(word(paragraph("justify")));
+      expect(said()).toBeNull();
+    }
   });
 
   it("struck words and the alignment of a work that has neither", async () => {

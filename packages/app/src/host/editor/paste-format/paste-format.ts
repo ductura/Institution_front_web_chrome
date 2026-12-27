@@ -14,6 +14,9 @@ const add = (counts: Counts, kind: Kind, count: number) => { if (count > 0) coun
 const MARKS: ReadonlySet<string> = new Set<Kind>(["bold", "italic", "underline", "strike", "sup", "sub", "link", "highlight"]);
 const BLOCKS: Readonly<Record<string, Kind>> = { heading: "heading", bulletItem: "list", orderedItem: "list", quote: "quote", codeBlock: "code" };
 
+// Justified text is not one of them: the sheet justifies its paragraphs by itself (prototype-look.css).
+const ALIGNED: ReadonlySet<string> = new Set(["center", "right"]);
+
 /** The formatted letters of the work between two places. */
 export function keptFormat(doc: PmNode, from = 0, to = doc.content.size): Counts {
   const counts: Counts = new Map();
@@ -29,7 +32,7 @@ export function keptFormat(doc: PmNode, from = 0, to = doc.content.size): Counts
     for (const mark of node.marks) if (MARKS.has(mark.type.name)) add(counts, mark.type.name as Kind, count);
     const block = holder && BLOCKS[holder.type.name];
     if (block) add(counts, block, count);
-    if (typeof holder?.attrs.align === "string" && holder.attrs.align !== "left") add(counts, "align", count);
+    if (ALIGNED.has(holder?.attrs.align as string)) add(counts, "align", count);
   });
   return counts;
 }
@@ -79,7 +82,7 @@ function lookOf(el: HTMLElement, style: CSSStyleDeclaration, around: Look): Look
   // A link is blue and underlined by itself, and the cells of a table are aligned by the table.
   if (kinds.has("link")) kinds.delete("underline");
   const align = (el.getAttribute("data-align") ?? (style.textAlign || el.getAttribute("align")) ?? "").toLowerCase();
-  if (align !== "" && !inTable && !INLINE.has(tag)) kinds[["center", "right", "justify"].includes(align) ? "add" : "delete"]("align");
+  if (align !== "" && !inTable && !INLINE.has(tag)) kinds[ALIGNED.has(align) ? "add" : "delete"]("align");
   if (kinds.has("table")) kinds.delete("align");
   return {
     kinds,

@@ -70,6 +70,23 @@ test("nothing is said when all of it came over, when plain text was asked for an
   await expect(note(page)).toHaveCount(0);
 });
 
+test("a justified paragraph from Word says nothing, as the sheet justifies it too; a centred one does", async ({ page, context }) => {
+  const work = await openClipboardWork(page, context);
+  const paste = async (align: string) => {
+    await work.toEnd();
+    await page.keyboard.press("Enter");
+    await putOnClipboard(page, LINES[0], WORD_HTML.replace(/<p class=MsoNormal>.*<\/p>/su, `<p class=MsoNormal style='text-align:${align}'>${LINES[0]}</p>`));
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect(work.editor.locator(":scope > p").last()).toHaveText(LINES[0]);
+    await page.waitForTimeout(300);
+  };
+  await paste("justify");
+  await expect(work.editor.locator(":scope > p").last()).toHaveCSS("text-align", "justify");
+  await expect(note(page)).toHaveCount(0);
+  await paste("center");
+  await expect(note(page)).toHaveText(LOST);
+});
+
 test("in a list and in a cell of a table", async ({ page, context }) => {
   const work = await openClipboardWork(page, context);
   await work.toEnd();
