@@ -5,7 +5,7 @@
 .figure { display: grid; gap: 8px; margin: 0; min-width: 0; }
 .title { font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); }
 .ground { --paste: var(--paste-ink, #d19a2a); position: relative; height: 56px; border-block: 1px solid var(--rule-2); }
-:global(:root[data-theme="light"]) .figure { --paste-ink: #9a6c0c; }
+:global(:root[data-theme="light"]) .figure { --paste-ink: #6b4a05; }
 .lane, .marks { position: absolute; inset: 6px 0; margin: 0; padding: 0; list-style: none; }
 .marks { pointer-events: none; }
 .lane li { position: absolute; top: 0; bottom: 0; }
@@ -13,6 +13,7 @@
   display: block; width: 100%; height: 100%; min-width: 6px; padding: 0; border: 0; border-radius: 6px; cursor: pointer;
   background: var(--hue); opacity: 0.88; transition: opacity 120ms ease, transform 120ms ease;
 }
+:global(:root[data-theme="light"]) .session { background: var(--hue-light); }
 .session:hover, .session[data-shown] { opacity: 1; transform: scaleY(1.08); }
 .session:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; opacity: 1; }
 .paste, .gap { position: absolute; top: -3px; bottom: -3px; width: 0; pointer-events: none; }
@@ -23,6 +24,8 @@
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .legend li::before { content: ""; flex: none; }
 .legend li[data-kind="session"]::before { width: 18px; height: 8px; border-radius: 3px; background: linear-gradient(90deg, #6f9f86 0 50%, #8b7fd0 50%); }
+/* The legend's sample takes the track's two first hues. */
+:global(:root[data-theme="light"]) .legend li[data-kind="session"]::before { background: linear-gradient(90deg, #4f7d67 0 50%, #7163bd 50%); }
 .legend li[data-kind="paste"]::before { width: 0; height: 12px; border-left: 3px solid var(--paste-ink, #d19a2a); border-radius: 2px; }
 .legend li[data-kind="gap"]::before { width: 0; height: 12px; border-left: 2px dashed var(--ink-3); }
 .replay { justify-self: start; }

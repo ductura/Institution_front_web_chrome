@@ -1,6 +1,6 @@
 "use client";
 
-// PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's order, the eleven
+// PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary's eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
 import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, ToastRegion, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -201,7 +201,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.sessions.title} tag={observed} state={s.sessions.value}>
         <StepKv label={t.sessions.label}>{s.sessions.value}</StepKv>
         <p className="meta">{s.sessions.meta}</p>
-        {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><ul className={styles.events} aria-label={t.sessions.list}>{s.sessions.list.map((line, i) => (
+        {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><ul className={styles.events} role="list" aria-label={t.sessions.list}>{s.sessions.list.map((line, i) => (
           <Event key={i} section="sessions" index={i} marked={marked} title={line} />
         ))}</ul></StepDetails>}
       </Part>
@@ -251,7 +251,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}
         state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
         {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
-          <ul className={styles.events} aria-label={t.pastes.title}>{s.pastes.items.map((line, i) => (
+          <ul className={styles.events} role="list" aria-label={t.pastes.title}>{s.pastes.items.map((line, i) => (
             <Event key={i} section="pastes" index={i} marked={marked} title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
           ))}</ul>
         )}
@@ -259,7 +259,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       </Part>
       <Part title={t.gaps.title} tag={observed} open={s.gaps.items.length > 0}
         state={s.gaps.items.length === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
-        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <ul className={styles.events} aria-label={t.gaps.title}>{s.gaps.items.map((line, i) => (
+        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <ul className={styles.events} role="list" aria-label={t.gaps.title}>{s.gaps.items.map((line, i) => (
           <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={t.gaps.why} />
         ))}</ul>}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
