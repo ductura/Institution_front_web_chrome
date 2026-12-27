@@ -7,6 +7,8 @@ export const tableHr = {
   equal: "Izjednači stupce",
   previewClose: "Zatvori pregled",
   insert: "Tablica…",
+  quick: "Brzo umetanje tablice",
+  quickCaret: "Postavite kursor u tekst bez označavanja.",
   dialogTitle: "Tablica",
   size: (rows: number, columns: number) => `${rows} × ${columns}`,
   insertSize: (rows: number, columns: number) => `Umetni tablicu ${rows} × ${columns}`,
