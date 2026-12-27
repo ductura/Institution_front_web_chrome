@@ -305,3 +305,25 @@ test("a picture Word keeps to itself is asked for by its caption and put in its 
   await page.keyboard.press("Control+z");
   await expect(editor.locator("p", { hasText: "Slika 1. Ogledno kretanje cijena" })).toHaveCount(1);
 });
+
+test("a Word picture inside a cell keeps its marker and explains where a picture can be added", async ({ page }) => {
+  const editor = await openWork(page);
+  const state = { online: true, posts: 0 };
+  await serveUploads(page, state);
+  const before = await editor.locator("table").count();
+  const html = `<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><!--StartFragment-->
+    <p class="MsoNormal">Ogledna tablica.</p>
+    <table class="MsoTableGrid"><tr><td>Opis</td><td>Prilog</td></tr>
+    <tr><td>Mlin</td><td>${wordPicture("Kotač mlina")}</td></tr></table>
+    <p class="MsoNormal">Nastavak.</p><!--EndFragment--></body></html>`;
+  await pasteWord(page, editor, html, [PNG]);
+  await expect(editor.locator("table")).toHaveCount(before + 1);
+  const hint = page.getByText(/^U ćeliji je ostala oznaka slike/u);
+  await expect(hint).toBeVisible();
+  await expect(editor.locator("td").filter({ hasText: "[Slika nije umetnuta – Kotač mlina]" })).toHaveCount(1);
+  await expect(page.locator("[data-paste-images]")).toHaveCount(0);
+  expect(state.posts).toBe(0);
+  await page.keyboard.press("Control+z");
+  await expect(hint).toHaveCount(0);
+  await expect(editor.locator("table")).toHaveCount(before);
+});

@@ -54,6 +54,7 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     text: first ? bodyOf(first) : "",
     place,
     general: isGeneral(thread),
+    ...(!thread.anchor && thread.place ? { subject: thread.place.type } : {}),
     also: (thread.also ?? []).map(placeOf),
     resolved: thread.state === "resolved",
     answered: thread.state === "answered",

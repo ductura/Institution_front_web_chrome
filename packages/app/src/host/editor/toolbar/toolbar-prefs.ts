@@ -2,9 +2,10 @@
 // in the "Više" menu and the order of the rest. Kept in this browser only; a stored value that does not fit is
 // ignored so the toolbar never fails to draw. The toolbar's right-hand side and the block style cannot be rearranged.
 import type { EditorToolbarGroup } from "@ductura/ui";
+import { ringColour, type RingColour } from "../ring/ring-colour";
 
 export type ToolbarLook = "icons" | "both" | "words";
-export type ToolbarPrefs = { look: ToolbarLook; off: string[]; order: string[] };
+export type ToolbarPrefs = { look: ToolbarLook; off: string[]; order: string[]; ringColour?: RingColour };
 
 // ED-DIZ (alatna traka, Daniel 9. 12.): the default look is "both": the writing tools stay icons, cite, comment and insert
 // (and, on a very wide bar, the counters) carry their word; "icons" shows no word at all, "words" shows them everywhere.
@@ -22,7 +23,10 @@ export function sanitizePrefs(value: unknown): ToolbarPrefs {
   if (typeof value !== "object" || value === null) return { ...DEFAULT_PREFS };
   const raw = value as Record<string, unknown>;
   const look = LOOKS.find((l) => l === raw["look"]) ?? DEFAULT_PREFS.look;
-  return { look, off: ids(raw["off"]), order: ids(raw["order"]) };
+  const prefs: ToolbarPrefs = { look, off: ids(raw["off"]), order: ids(raw["order"]) };
+  const colour = ringColour(raw["ringColour"]);
+  if (colour.id !== "black") prefs.ringColour = colour.id;
+  return prefs;
 }
 
 export function loadPrefs(storage: Pick<Storage, "getItem"> | null = safeStorage()): ToolbarPrefs {

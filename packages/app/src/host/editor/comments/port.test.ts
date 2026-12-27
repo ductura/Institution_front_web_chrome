@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
+import { commentExcerpt } from "./model";
 import { commentOf, commentsPort } from "./port";
 import { ANCHOR, fakeRoute } from "./fake-route.test";
 
@@ -23,18 +24,25 @@ describe("commentsPort over src/client/comments", () => {
     expect(read.comments[1]!.place.lost).toBe(true);
     // T2 has no anchor: it is a general comment, not a comment whose passage was deleted.
     expect(read.comments.map((c) => c.general)).toEqual([false, true]);
+    expect(read.comments.map(commentExcerpt)).toEqual(["„kućno kompostiranje”", null]);
     expect(route.calls).toEqual([{ action: "list", body: { documentId: "doc-demo-1" } }]);
   });
 
   it("keeps a title or node quote without inventing a text range or treating it as general", () => {
     for (const place of [{ type: "title", quote: "Mlin" }, { type: "node", nodeId: ANCHOR.nodeId, quote: "Tablica 1" },
-      { type: "node", nodeId: ANCHOR.nodeId, quote: "" }] as const) {
+      { type: "node", nodeId: ANCHOR.nodeId, quote: "" }, { type: "node", nodeId: ANCHOR.nodeId, quote: "   " }] as const) {
       const comment = commentOf({ id: T1, number: 1, state: "open", anchor: null, place, revision: 1, comments: [] },
         { locate: () => { throw new Error("a node has no text anchor"); } });
       expect(comment.general).toBe(false);
+      expect(comment.subject).toBe(place.type);
+      expect(commentExcerpt(comment)).toBe(place.type === "title" ? "Komentar uz naslov rada „Mlin”"
+        : place.quote.trim() ? "Komentar uz blok rada „Tablica 1”" : "Komentar uz blok rada");
       expect(comment.place).toEqual({ from: 0, to: 0, quote: place.quote, lost: true });
     }
-    expect(commentOf({ id: T1, number: 1, state: "open", anchor: null, invalidAnchor: true, revision: 1, comments: [] }, {}).general).toBe(false);
+    const invalid = commentOf({ id: T1, number: 1, state: "open", anchor: null, invalidAnchor: true, revision: 1, comments: [] }, {});
+    expect(invalid.general).toBe(false);
+    expect(invalid.subject).toBeUndefined();
+    expect(commentExcerpt(invalid)).toBeNull();
   });
 
   it("does not confirm a general write from a newer node comment with the same body", async () => {
