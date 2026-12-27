@@ -2,6 +2,14 @@ export const oglAlatiHr = {
   export: {
     menuEntry: "Izvoz rada",
     title: "Izvoz rada",
+    uncited: {
+      title: "Izvori koje niste naveli u tekstu",
+      note: "Ne ulaze u popis literature. Označite one koje ipak želite u Wordu i PDF-u.",
+      once: "Vrijedi samo za ovaj izvoz. Rad se ne mijenja.",
+      tooMany: "Možete dodati najviše 100 izvora. Odznačite neke ili označite sve.",
+      added: (count: number) => count === 0 ? "Bez dodatnih izvora"
+        : count % 10 === 1 && count % 100 !== 11 ? `S ${count} dodatnim izvorom` : `S ${count} dodatnih izvora`,
+    },
     docx: { title: "Word dokument", note: "DOCX, naslovi, slike, tablice i fusnote" },
     print: { title: "Ispis i PDF", note: "Odaberi spremanje PDF-a u prozoru za ispis" },
     txt: { title: "Običan tekst", note: "TXT" },
