@@ -144,6 +144,8 @@ export const submitText = {
     serverHelp: "Riječi: {words}. Noviji tekst ostaje na ovom uređaju i nije dio predaje.",
     unknownTitle: "Predaje se verzija V{n} s poslužitelja",
     unknown: "Ne može se provjeriti ima li na ovom uređaju novijeg teksta. Ako ste pisali nakon te verzije, prije predaje otvorite rad i provjerite tekst.",
+    // The open sheet holds words neither the device nor the server has.
+    unkept: "Zadnje promjene iz otvorenog rada nisu spremljene na uređaju i nisu dio ove verzije, pa prije predaje izvezite tekst da ih ne izgubite.",
     openWork: "Otvori rad",
     submitVersion: "Predaj verziju V{n}",
   },

@@ -5,6 +5,7 @@ import { Dialog, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef } from "react";
 import { OglScope, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
 import styles from "../editor-dialog/SubmitDialog.module.css";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { submitText } from "./messages.hr";
 import { fill, thousands } from "./model";
 import type { TextAsked } from "./use-submit";
@@ -54,4 +55,15 @@ export function TextChoice({ asked, busy, sendingMine, onChoose, onBack, onClose
 /** The device could not be read: which version goes, above the confirmation's own words. */
 export function UnknownText({ revision }: { readonly revision: number }) {
   return <div className={styles.infoBox}><b>{fill(t.unknownTitle, { n: revision })}</b><p>{t.unknown}</p></div>;
+}
+
+/** Only the open sheet holds the last words: which version goes, and the way to keep them. */
+export function UnkeptText({ revision, onExport }: { readonly revision: number; readonly onExport: (() => void) | undefined }) {
+  return (
+    <div className={styles.infoBox}>
+      <b>{fill(t.unknownTitle, { n: revision })}</b>
+      <p>{t.unkept}</p>
+      {onExport !== undefined && <button type="button" className={og.soft} onClick={onExport}>{messagesHr.editor.exportText}</button>}
+    </div>
+  );
 }

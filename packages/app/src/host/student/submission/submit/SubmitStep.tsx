@@ -36,6 +36,7 @@ import { LengthLine } from "../length/LengthNote";
 import type { RequirementsRead } from "../length/use-requirements";
 import { deadlineNow } from "./time-left";
 import type { ConflictOutcome } from "../../../../../../../src/components/editor/conflict-resolution";
+import type { SheetText } from "../../../../../../../src/components/editor/sheet-text";
 import { TextChoice, UnknownText } from "./TextChoice";
 import TimeLeft from "./TimeLeft";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "./use-submit";
@@ -82,6 +83,8 @@ export type SubmitStepProps = {
   readonly readRequirements?: RequirementsRead;
   /** OPORAVAK-SLANJA: puts the text of this device over the version named; without it (this page) the choice opens the work. */
   readonly takeText?: (revision: number) => Promise<ConflictOutcome>;
+  /** OPORAVAK-SLANJA: whether the device has every word of the open sheet, after one more save; without a sheet (this page) only the device is read. */
+  readonly keepText?: () => Promise<SheetText>;
   /** Where the deadline stands once the student chose a text. */
   readonly refreshTiming?: () => Promise<Timing>;
   /** NF-S-PRODULJ-WEB: the calls behind "Zatraži kasnu predaju"; the server's by default, a recorded one in tests. */
