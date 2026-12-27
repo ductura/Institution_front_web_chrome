@@ -2,9 +2,11 @@
 // as the player, so its numbers, kinds and places are the player's own. Nothing here is counted by characters or by source.
 import type { ReplaySession } from "@/client/replay";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
-import { gapWords, replayBlocks } from "@/components/replay/replay-view";
+import { fill, gapWords, replayBlocks } from "@/components/replay/replay-view";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { placesOf } from "./event-facts";
+import { eventMessages } from "./event.messages.hr";
 import { kindCounts, lookKinds, type KindCount, type LookKind } from "./kinds";
 import { rowEvidence } from "./made/session-panel";
 import { sessionDate, sessionSpans } from "./model";
@@ -16,7 +18,7 @@ import { historiesOf } from "./video";
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
 export type StoryRow =
-  | { row: "gap"; id: string; text: string; /** Whether the replay goes on after the break. */ note: string | null }
+  | { row: "gap"; id: string; text: string; note: string | null; /** The change row carrying a browser report. */ declaredFor?: string }
   | {
       row: "change"; id: string; first: number; last: number; kind: LookKind;
       /** The record's own name of an event (a restored version, an accepted suggestion). */
@@ -44,7 +46,8 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
   const kinds = lookKinds(changes, texts, paragraphs);
   const places = placesOf(replayBlocks(player.documentAt(player.total)) ?? []);
   // A break ends a row, so it always stands between the changes it parts.
-  const breaks = new Map(gaps.map((g) => [g.beforeIndex - 1, g]));
+  const breaks = new Map(gaps.map((g) => [g.beforeIndex - 1, true]));
+  for (const change of changes) if (change.stepsNotReceived) breaks.set(change.index - 1, true);
   const dates = new Map(spans.map((s) => [s.number, sessionDate(s.startedAt)]));
 
   const days: (StoryDay & { from: number; to: number })[] = [];
@@ -63,8 +66,17 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
     let day = days.at(-1);
     if (day === undefined || day.date !== date) days.push(day = { date, changes: 0, kinds: [], rows: [], from: g.first, to: g.last });
     day.to = g.last;
-    day.rows.push(...gapRows(g.first), {
-      row: "change", id: `c${g.first}`, first: g.first, last: g.last, kind: kinds.get(g.first) ?? "format", annotation: g.annotation ?? null,
+    const id = `c${g.first}`;
+    day.rows.push(...gapRows(g.first));
+    if (changes[g.first - 1]?.stepsNotReceived) {
+      day.rows.push({
+        row: "gap", id: `d${g.first}`, declaredFor: id,
+        text: fill(messagesHr.replay.stepsNotReceivedText, { n: g.first }),
+        note: `${messagesHr.replay.stepsNotReceivedNote} ${eventMessages.level("declared")}`,
+      });
+    }
+    day.rows.push({
+      row: "change", id, first: g.first, last: g.last, kind: kinds.get(g.first) ?? "format", annotation: g.annotation ?? null,
       evidence: rowEvidence(recorded, { first: stepOf(g.first), last: g.last === player.total ? record.total : stepOf(g.last + 1) - 1 }),
       place: g.blockId === null ? null : places.get(g.blockId) ?? null,
       removed: brief(g.removed, STORY_TEXT), inserted: brief(g.inserted, STORY_TEXT),
