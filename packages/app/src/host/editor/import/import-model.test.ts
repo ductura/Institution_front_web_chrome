@@ -47,7 +47,7 @@ describe("DOCX review summary", () => {
       .toEqual({ present: { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0 }, lists: { levels: 0, styles: [], starts: [] }, omitted: [] });
   });
 
-  it("names the formatting left out, adds up kinds it does not know and keeps lost characters apart", () => {
+  it("names the formatting left out, adds up kinds it does not know and keeps characters of a symbol font apart", () => {
     expect(lostFormatting([
       { kind: "alignment", count: 1 }, { kind: "color", count: 1200 }, { kind: "constructor", count: 2 },
       { kind: "laterKind", count: 3 }, { kind: "strikethrough", count: 4 }, { kind: "symbol", count: 5 },

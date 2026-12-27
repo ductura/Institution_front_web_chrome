@@ -46,7 +46,7 @@ export const importHostHr = {
       table: "Tablice (pojednostavljene)",
       textBox: "Tekstni okviri",
     },
-    lostSymbols: "Znakovi iz fonta sa simbolima kojih u tekstu više nema",
+    lostSymbols: "Znakovi iz fonta sa simbolima koji se ne prenose ispravno",
     lostFormats: "Oblik koji se ne prenosi, među ostalim",
     lostFormatsShown: (formats: readonly (readonly [name: string, count: number])[]) =>
       formats.map(([name, count]) => `${name}\u00a0(${count.toLocaleString("hr-HR")})`).join(", "),

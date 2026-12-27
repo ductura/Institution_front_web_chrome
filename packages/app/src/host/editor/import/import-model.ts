@@ -81,8 +81,8 @@ export function notSaved(review: DocxReview): (keyof typeof t.docxReview.notSave
 type LostFormat = keyof typeof t.docxReview.formatNames;
 
 /**
- * What of the look of the file the review says is left out, in the order of the names. Characters of a symbol font are
- * text that is gone, so they stand apart; a kind without a name here is counted, never dropped.
+ * What of the look of the file the review says is left out, in the order of the names. Characters of a symbol font,
+ * gone or left without their font, change what is read, so they stand apart; a kind without a name here is counted, never dropped.
  */
 export function lostFormatting(found: DocxReview["formattingOmitted"] = []) {
   const counts = new Map<LostFormat | "other" | "symbol", number>();

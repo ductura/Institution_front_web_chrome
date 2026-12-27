@@ -193,8 +193,8 @@ describe("ImportHost", () => {
   });
 
   it.each([
-    ["one row for every kind of formatting and a row of its own for lost characters", [{ kind: "color", count: 2 }, { kind: "laterKind", count: 1 }, { kind: "strikethrough", count: 1 }, { kind: "symbol", count: 3 }],
-      ["Slike i crteži 1", "Znakovi iz fonta sa simbolima kojih u tekstu više nema 3", "Oblik koji se ne prenosi, među ostalim precrtano\u00a0(1), boja teksta\u00a0(2), drugo oblikovanje\u00a0(1)"]],
+    ["one row for every kind of formatting and a row of its own for characters of a symbol font", [{ kind: "color", count: 2 }, { kind: "laterKind", count: 1 }, { kind: "strikethrough", count: 1 }, { kind: "symbol", count: 3 }],
+      ["Slike i crteži 1", "Znakovi iz fonta sa simbolima koji se ne prenose ispravno 3", "Oblik koji se ne prenosi, među ostalim precrtano\u00a0(1), boja teksta\u00a0(2), drugo oblikovanje\u00a0(1)"]],
     ["no such row when no formatting is left out", [], ["Slike i crteži 1"]],
     ["no such row from a server that does not say", undefined, ["Slike i crteži 1"]],
   ])("lists what is left out: %s", async (_name, formattingOmitted, rows) => {

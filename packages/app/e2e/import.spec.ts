@@ -228,7 +228,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
   for (const { name, left, rows } of [
     { name: "jedan", left: [{ kind: "strikethrough", count: 2 }], rows: ["Oblik koji se ne prenosi, među ostalim precrtano (2)"] },
     { name: "mnogo", left: KINDS.map((kind, n) => ({ kind, count: n + 1 })), rows: [
-      "Znakovi iz fonta sa simbolima kojih u tekstu više nema 19",
+      "Znakovi iz fonta sa simbolima koji se ne prenose ispravno 19",
       "Oblik koji se ne prenosi, među ostalim podebljano (2), kurziv (10), podcrtano (21), dvostruko i drugo posebno podcrtavanje (22), precrtano (16), isticanje (8), boja teksta (4), veličina slova (5), velika slova (3), eksponent (18), indeks (17), razina naslova (6), broj naslova (7), oznaka stavke (14), poravnanje (1), uvlaka (9), tabulator (20), prijelom retka (12), prijelom stranice (15), odredište poveznice (13), drugo oblikovanje (11)",
     ] },
   ]) for (const width of [1440, 390]) {
