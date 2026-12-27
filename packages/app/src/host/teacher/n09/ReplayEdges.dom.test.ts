@@ -61,6 +61,21 @@ const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
 
 describe("N09Player: the edges of the replay's window", () => {
+  it("offers 30 s, 2 min and 10 min without sessions and ends a short record early", async () => {
+    const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]);
+    const host = show(built);
+    const group = host.querySelector('[role=group][aria-label="Brzi pregled"]')!;
+    expect([...group.querySelectorAll("button")].map(b => b.textContent)).toEqual(["30 sekundi", "2 minute", "10 minuta"]);
+    vi.useFakeTimers();
+    act(() => byText(group, "10 minuta").click());
+    expect(win(host).textContent).toContain("10 min");
+    expect(win(host).textContent).toContain("Sve promjene");
+    // Three changes take 3,6 s of the ten minutes: the review ends there.
+    for (let i = 0; i < 3; i++) act(() => { vi.advanceTimersByTime(1500); });
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("plays captions from the closed tools, pauses at a gap and announces the submitted change once", async () => {
     const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]);
     const player: Player = { ...built, entries: [...built.entries, { entry: "gap", gap: "resumed", beforeIndex: 2 }] };
