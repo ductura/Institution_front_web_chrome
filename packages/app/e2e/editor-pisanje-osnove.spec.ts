@@ -336,7 +336,7 @@ for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
     await expect.poll(() => page.evaluate(() => String(getSelection()))).toBe(quoted);
     if (way === "Uredi") {
       await clickBarTool(page, "convert", /^Uredi$/u);
-      await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
+      await page.getByRole("menuitem", { name: /^U blok-citat/u }).click();
     } else if (way === "desni klik") {
       await page.keyboard.press("Shift+F10");
       await page.getByRole("menuitem", { name: "U blok-citat" }).click();
