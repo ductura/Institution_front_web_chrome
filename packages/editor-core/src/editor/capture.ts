@@ -531,7 +531,7 @@ export class EvidenceRecorder {
         this.open.paste !== undefined ||
         timed.paste !== undefined ||
         timed.studioImport !== undefined ||
-        // Its steps name sources that only move: never beside a removal the author made (`sourceMoveRun`).
+        // Its steps name sources that only move: kept apart from a removal made before it (`sourceMoveRun`).
         movesSources(timed) ||
         at - lastAt(this.open) > this.quietMs ||
         at - firstAt(this.open) >= MAX_SEGMENT_SPAN_MS)

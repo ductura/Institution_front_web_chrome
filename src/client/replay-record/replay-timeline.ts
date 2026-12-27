@@ -440,7 +440,9 @@ export async function buildReplayTimeline<TDocument>(
             if (recorded === undefined) return await settle(refused("step_failed"));
             if (move !== null && step >= move.end) move = null;
             const movedOn: boolean = move !== null;
-            if (move === null && recorded.stepType === "sourceRemove" && replayer.sourceIds) {
+            // Only from the first removal of a run: the rest of one that is no move can look like a move of fewer sources.
+            const startsRun = recorded.stepType === "sourceRemove" && parsed.steps[step - 1]?.stepType !== "sourceRemove";
+            if (move === null && startsRun && replayer.sourceIds) {
               move = sourceMoveRun(replayer.sourceIds(current as TDocument), parsed.steps, step);
             }
             step++;

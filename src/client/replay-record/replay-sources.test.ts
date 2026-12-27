@@ -61,6 +61,22 @@ describe("source membership at verified replay steps (R-8)", () => {
     ]);
   });
 
+  it("names every source when an import of several is undone and redone within one event", async () => {
+    const all = [V3_SOURCE, other, ...["dddddddd-dddd-4ddd-8ddd-dddddddddddd", "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"].map((id) => ({ ...V3_SOURCE, id }))];
+    const list = (sources: unknown[]): V3Edit => (s) => s.tr.setDocAttribute("sources", sources);
+    const { segments, head } = await buildRecordV3([[list(all), [list([]), list(all)]]]);
+    expect(JSON.parse(segments[0]!).events).toHaveLength(2);
+    const ids = all.map(({ id }) => id);
+    expect(await history({ startDocument: V3_START_JCS, segments, head, resumeDocuments: {} })).toEqual({
+      end: "complete",
+      events: [
+        ...ids.map((id, i) => ({ index: i + 1, added: [id], removed: [] })),
+        ...ids.map((id, i) => ({ index: i + 5, added: [], removed: [id] })),
+        ...ids.map((id, i) => ({ index: i + 9, added: [id], removed: [] })),
+      ],
+    });
+  });
+
   it("counts the source step alone when a citation and footnote follow in the same event", async () => {
     const { segments, head } = await buildRecordV3([[citeAndFootnote]]);
     expect((await history({ startDocument: V3_START_JCS, segments, head, resumeDocuments: {} })).events)
