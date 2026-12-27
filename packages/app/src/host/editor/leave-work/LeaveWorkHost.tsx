@@ -6,7 +6,7 @@
 import { Dialog } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { exportText, useLocalEditorIfAny, useLocalKeepTextIfAny, useLocalLacksTextIfAny } from "@/components/editor/LocalDocument";
+import { exportText, useLocalEditorIfAny, useLocalKeepTextIfAny, useLocalLacksTextIfAny, useLocalSignedOutIfAny } from "@/components/editor/LocalDocument";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { OglScope, oglStyles as og } from "../../../../../../src/components/editor/ogl-dialog/parts";
 import { holdArrivals, holdLeaving } from "../../leave-work";
@@ -26,12 +26,14 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
   const editor = useLocalEditorIfAny();
   const keepText = useLocalKeepTextIfAny();
   const lacksText = useLocalLacksTextIfAny();
+  // Once the session has ended the sheet is gone; the question and its export go with it, and every step is free.
+  const signedOut = useLocalSignedOutIfAny();
   const [asked, setAsked] = useState(false);
   // The last step asked for; a later one replaces it, and "Ostani" drops it.
   const step = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (keepText === null || lacksText === null) return undefined;
+    if (keepText === null || lacksText === null || signedOut) return undefined;
     let mounted = true;
     let saving = false;
     const hold = (go: () => void) => {
@@ -92,9 +94,9 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
       history?.removeEventListener("navigate", traverse);
       releaseArrivals();
     };
-  }, [assignmentId, keepText, lacksText]);
+  }, [assignmentId, keepText, lacksText, signedOut]);
 
-  if (!asked) return null;
+  if (!asked || signedOut) return null;
   const stay = () => { step.current = null; setAsked(false); };
   return (
     <Dialog open sheet title={t.title} onClose={stay}>
