@@ -41,10 +41,10 @@ export function QuickAppearance({ background, type, saved }: Props) {
   }, [open]);
   return <div ref={box} className="quickAppearance" role="region" aria-label="Brze postavke izgleda">
     {!open && <BackToTop />}
-    <button ref={opener} type="button" className="lookToggle" aria-expanded={open} aria-controls={id} onClick={() => toggle(!open)}>
+    <button ref={opener} type="button" className="lookToggle" aria-label="Izgled" title="Izgled" aria-expanded={open} aria-controls={id} onClick={() => toggle(!open)}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
         <path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>
-      </svg>Izgled
+      </svg>
     </button>
     {open && <div id={id} className="lookPopover">
       <div className="lookTop">
@@ -66,7 +66,7 @@ export function QuickAppearance({ background, type, saved }: Props) {
           }
         });
       }}>
-        <span aria-hidden="true" />Boje i postavke izgleda
+        <span aria-hidden="true" />Boje, animacije i izgled
       </button>
     </div>}
   </div>;
