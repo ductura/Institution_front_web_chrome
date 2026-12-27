@@ -31,12 +31,29 @@
 .presets button{min-height:44px;padding:0 14px;border:1px solid var(--field-rule);border-radius:8px;background:none;font:inherit;font-weight:500}
 .presets button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
 .presets span{color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
-.settings fieldset{display:flex;flex-wrap:wrap;gap:0 24px;min-width:0;margin:14px 0 0;padding:0;border:0}
+.settings fieldset{display:flex;flex-wrap:wrap;gap:0 24px;min-width:0;margin:14px 0 0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 .settings legend{padding:0;color:var(--ink-3);font-size:var(--fs-sm);font-weight:600}
 .settings fieldset label{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer}
 .settings input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}
 .settings small{display:block;color:var(--ink-3);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 .limits{display:flex;flex-wrap:wrap;gap:8px 24px;padding:14px 0}
+
+.lead{margin-top:18px}
+.lead h2{font:600 var(--fs-ui)/1.5 var(--ff-ui)}
+.lead ol{margin:6px 0 0;padding:0;list-style:none}
+.lead li{border-bottom:1px solid var(--line)}
+.lead button{display:flex;gap:10px;align-items:start;width:100%;min-height:52px;padding:8px 0;border:0;background:none;font:inherit;text-align:left}
+.lead button>span:last-child{min-width:0;overflow-wrap:anywhere}
+.lead small{display:block;color:var(--ink-3);font-size:var(--fs-sm)}
+.lead button[aria-pressed=true]{font-weight:600}
+.lead button:hover{text-decoration:underline;text-underline-offset:.25em}
+.why h3,.fix h3{margin:10px 0 4px;font:600 var(--fs-sm)/1.5 var(--ff-ui);color:var(--ink-3)}
+.why ul{margin:0;padding:0;list-style:none}
+.why li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:4px 0;overflow-wrap:anywhere}
+.why mark{background:var(--well);color:inherit;padding:0 4px;border-radius:3px}
+.fix{margin:10px 0}
+.fix summary{display:list-item;min-height:44px;padding:10px 0;font-weight:500;cursor:pointer}
+.record{padding:10px 12px;border-radius:6px;background:var(--well);overflow-wrap:anywhere}
 
 .tools{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:18px;border-bottom:1px solid var(--line);background:var(--ground)}
 .filters{display:flex;flex-wrap:wrap;gap:0 4px;flex:1 1 auto}
@@ -127,7 +144,7 @@
   .length{flex-wrap:wrap}
 }
 @media print{
-  .tools,.settings,.changed button,.map,.actions,.open,.reason,.done{display:none}
+  .tools,.settings,.lead,.changed button,.map,.actions,.open,.reason,.done{display:none}
   .columns{display:block}
   .side{position:static;max-height:none;overflow:visible}
   .sheet{padding:0;box-shadow:none}

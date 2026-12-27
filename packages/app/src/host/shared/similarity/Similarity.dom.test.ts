@@ -253,3 +253,38 @@ describe("the settings of the report", () => {
     expect(host.querySelector("[data-similarity-settings]")).toBeNull();
   });
 });
+
+describe("the explanation of a place", () => {
+  const chosen = () => host.querySelector("[data-similarity-chosen]")!;
+
+  it("says why it is marked, pairs the replaced words and takes over the record of the source", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await show([DONE]);
+    const why = chosen().querySelector("[data-similarity-why]")!.textContent;
+    expect(why).toContain(t.explain.words(6, 7, true));
+    expect(why).toContain(t.categories.uncited.about);
+    expect(why).toContain("koriste");
+    expect(why).toContain("biraju");
+    expect(chosen().textContent).toContain(t.explain.fixes.uncited);
+    await click(button(t.explain.take));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Zašto građani čekaju autobus. https://vijesti.example.invalid/a"));
+    expect(chosen().textContent).toContain(t.explain.taken);
+    await click(button(t.next));
+    expect(chosen().textContent).not.toContain(t.explain.fix);
+  });
+  it("puts the places to look at first above the work, only when there is more than one", async () => {
+    await show([DONE]);
+    expect(host.querySelector("[data-similarity-first-places]")).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    const [cited, uncited] = REPORT.matches;
+    const report = { ...REPORT, matches: [{ ...cited!, category: "cited-without-quotes" as const }, uncited!] };
+    await show([ready({ state: "done", ...DRAFT, report, exclusions: [], share: SHARE })]);
+    const list = [...host.querySelectorAll("[data-similarity-first-places] button")];
+    expect(list.map((one) => one.querySelector("small")!.textContent)).toEqual([
+      `${t.categories.uncited.name}, ${t.words(6)}`, `${t.categories["cited-without-quotes"].name}, ${t.words(4)}`]);
+    await click(list[1]!);
+    expect(chosen().textContent).toContain("Gradska mobilnost");
+  });
+});

@@ -8,6 +8,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { similarityCopyHref, sourceAddress, type SimilarityDone, type SimilarityExclusionReason, type SimilarityReport as Report } from "../../../../../../src/client/work-similarity";
 import type { ActionOutcome } from "../report-exclusions/port";
 import { ExcludedSources, ExcludeSource } from "./Exclusions";
+import { First, Fix, Why } from "./Explanation";
 import { similarityMessages as t } from "./messages.hr";
 import { changes, SettingsPanel } from "./SettingsPanel";
 import { calculator, DEFAULT, sameSettings, sourceKind, type Settings, type SourceKind } from "./settings";
@@ -63,12 +64,14 @@ function Head({ report, share, left, sources, count, action, onSource, changed }
   </div>;
 }
 
-function Chosen({ place, source, documentId, report, children }: { place: Place; source: NumberedSource; documentId: string; report: Report; children: ReactNode }) {
+function Chosen({ place, source, documentId, report, counted, children }: {
+  place: Place; source: NumberedSource; documentId: string; report: Report; counted: boolean; children: ReactNode;
+}) {
   const kind = t.categories[place.category];
   const address = sourceAddress(source.url);
   const excerpt = place.source;
   return <>
-    <p className={styles.kind} data-category={place.category}><strong>{kind.name}</strong> <span>{kind.about}</span></p>
+    <p className={styles.kind} data-category={place.category}><strong>{kind.name}</strong></p>
     <h2><span className={styles.number}>{source.number}</span>{source.title}</h2>
     <p className={styles.quiet}>{[source.author, source.year, excerpt?.page ? t.page(excerpt.page) : null, t.words(place.words)].filter(Boolean).join(", ")}</p>
     <dl className={styles.pair}>
@@ -77,6 +80,8 @@ function Chosen({ place, source, documentId, report, children }: { place: Place;
       <div data-source=""><dt>{t.inSource}</dt><dd>{excerpt === null ? t.noPassage : <>
         <span className={styles.around}>{excerpt.before}</span><Passage all={parts(excerpt.text, excerpt.same)} /><span className={styles.around}>{excerpt.after}</span></>}</dd></div>
     </dl>
+    <Why text={report.text} place={place} counted={counted} />
+    <Fix place={place} source={source} />
     {place.copy !== null && <p><a className={styles.open} href={similarityCopyHref(documentId, source.id, place.copy)} target="_blank" rel="noopener">{t.openCopy}<New /></a></p>}
     <p className={styles.quiet}>{place.copy !== null && `${t.openCopyHint} `}{address !== null && <a href={address} target="_blank" rel="noopener noreferrer">{t.address}<New /></a>}</p>
     {children}
@@ -211,12 +216,15 @@ export default function SimilarityReport({ report, exclusions, share, documentId
         <span key={place.index} data-category={place.category} data-chosen={place.index === chosenIndex || undefined} onClick={() => choose(place.index, true)}
           style={{ left: `${(100 * place.start) / report.text.length}%`, width: `${(100 * (place.end - place.start)) / report.text.length}%` }} />)}</div>
     </>}
+    <First report={report} places={current.places.filter(({ sourceId }) => !excluded.has(sourceId))} chosen={chosenIndex}
+      onChoose={(index) => { setFilter(EVERYTHING); choose(index, true); }} />
     <div className={styles.columns}>
       <section aria-label={t.work} className={styles.sheet} ref={sheet} lang="hr"><Text lines={lines} chosen={chosenIndex} onChoose={chooseHere} /></section>
       {places.length === 0 ? references !== null && <div className={styles.side}>{references}</div> : <div className={styles.side}>
         <section aria-label={t.chosen} className={styles.chosen} data-similarity-chosen="">
           {chosen === null ? counted.length === 0 && excluded.size > 0 && !changedNow && filter === EVERYTHING ? <p>{t.allExcluded}</p> : <p>{t.nothingShown} <button type="button" className={styles.act} onClick={showAll}>{t.showAll}</button></p>
-            : <Chosen place={chosen} source={sources[chosen.number - 1]!} documentId={documentId} report={report}>
+            : <Chosen place={chosen} source={sources[chosen.number - 1]!} documentId={documentId} report={report}
+              counted={settings.categories.includes(chosen.category) && !excluded.has(chosen.sourceId)}>
               {excluded.has(chosen.sourceId) ? <p className={styles.quiet}>{t.isExcluded}</p> : actions !== null
                 && <ExcludeSource key={chosen.sourceId} title={sources[chosen.number - 1]!.title} onExclude={(reason, text) => said(actions.exclude(chosen.sourceId, reason, text), "excluded")} />}
             </Chosen>}

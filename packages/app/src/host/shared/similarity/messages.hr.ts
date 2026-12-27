@@ -73,6 +73,28 @@ export const similarityMessages = {
     changedMinSource: (n: number) => `Bez izvora ispod ${number.format(n)} %.`,
     reset: "Vrati zadane postavke",
   },
+  explain: {
+    why: "Zašto je označeno:",
+    words: (same: number, total: number, ordered: boolean) => (same === total
+      ? `Sve riječi u odlomku (${total}) jednake su kao u izvoru${ordered ? " i istim redom" : ""}.`
+      : `Jednake kao u izvoru${ordered ? " i istim redom" : ""}: ${same} od ${total} riječi u odlomku.`),
+    citedCounts: "Tekst je u navodnicima i ima navod. Uz ove postavke ulazi u postotak.",
+    replaced: "Zamijenjene riječi",
+    more: (n: number) => `Još zamjena: ${n}.`,
+    fix: "Kako urediti",
+    fixes: {
+      uncited: "Ako je tekst preuzet doslovno, stavite ga u navodnike i navedite izvor. Ako je misao prepričana, uz nju navedite izvor.",
+      "cited-without-quotes": "Doslovno preuzet tekst stavite u navodnike. Navod koji već stoji ostaje.",
+      "own-earlier": "Navedite raniji rad i s nastavnikom provjerite smije li se isti tekst ponovno predati.",
+    },
+    record: "Podaci o izvoru za popis literature",
+    recordHint: "Oblik zapisa uskladite s uputama fakulteta.",
+    take: "Prenesi u međuspremnik",
+    taken: "Preneseno",
+    day: (date: Date) => new Intl.DateTimeFormat("hr-HR", { dateStyle: "short", timeZone: "Europe/Zagreb" }).format(date),
+    first: "Prvo pogledajte",
+    firstAbout: "Najdulja podudaranja, s prednošću onih bez navoda.",
+  },
   nothingShown: "Nijedno mjesto ne odgovara odabiru.",
   showAll: "Prikaži sve",
   previous: "Prethodno mjesto",
