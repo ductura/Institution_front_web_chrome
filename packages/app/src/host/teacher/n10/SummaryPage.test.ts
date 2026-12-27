@@ -301,4 +301,20 @@ describe("N-10 SummaryPage, steps not received (OS-2)", () => {
     // Only declared rows: the section is tagged so, never as observed.
     expect(host.querySelector("#sm-praznine h2")!.parentElement!.textContent).toBe("Praznine u zapisuizjavljeno");
   });
+
+  it("writes a reversed pair as before the later time, for both kinds", async () => {
+    const pair = { previousEndedAt: "2026-10-19T12:05:00.000Z", nextStartedAt: "2026-10-19T08:41:00.000Z" };
+    const summary = {
+      ...FAKE_COMPLETE, recordState: "has_gaps" as const,
+      gaps: { evidenceKind: "observed" as const, items: [pair] },
+      stepsNotReceived: { evidenceKind: "declared" as const, items: [pair] },
+    };
+    const port: N10Port = { ...fakeN10Port(FAKE_COMPLETE), summary: async () => ({ kind: "ok", summary }) };
+    const rows = [...(await show(port)).querySelector("#sm-praznine")!.querySelectorAll("li")].map((li) => li.textContent!);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatch(/prije/i);
+      expect(row).not.toContain("14:05");
+    }
+  });
 });

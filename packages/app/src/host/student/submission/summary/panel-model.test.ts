@@ -141,6 +141,20 @@ describe("NoteForm", () => {
   });
 });
 
+describe("a reversed pair of times", () => {
+  it("is written as before the later time, for both kinds", () => {
+    const pair = { previousEndedAt: "2026-10-19T12:05:00.000Z", nextStartedAt: "2026-10-19T08:41:00.000Z" };
+    const s = panelSections({
+      ...SUMMARY, gaps: { evidenceKind: "observed", items: [pair] }, stepsNotReceived: { evidenceKind: "declared", items: [pair] },
+    }, { submitted: false });
+    for (const row of [...s.gaps.items, ...s.gaps.declared]) {
+      expect(row).toMatch(/prije/i);
+      expect(row).not.toContain("14:05");
+    }
+    expect([...s.gaps.items, ...s.gaps.declared]).toHaveLength(2);
+  });
+});
+
 describe("steps not received (OS-2)", () => {
   const summary = {
     ...COMPLETE, recordState: "has_gaps",
