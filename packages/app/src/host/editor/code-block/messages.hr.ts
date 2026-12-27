@@ -44,7 +44,7 @@ export const codeFileHr = {
   notice: "Potvrdom se prikazani kod i naslov dodaju na kraj rada i spremaju kao uvezeni sadržaj. Provjerite sadrži li odabir lozinke ili osobne podatke.",
   confirm: "Dodaj na kraj rada",
   busy: "Pripremam uvoz…",
-  invalid: "Odaberite tekstualnu datoteku u zapisu UTF-8 bez skrivenih upravljačkih znakova.",
+  invalid: "Odaberite tekstualnu datoteku u zapisu UTF-8 bez nedopuštenih upravljačkih znakova.",
   tooLarge: "Datoteka prelazi 1 MiB. Odaberite manju datoteku.",
   range: "Odaberite postojeće retke od prvog do posljednjeg, uključujući oba.",
   shorter: "Odaberite kraći isječak, do 400 redaka i 20 000 jedinica UTF-16.",

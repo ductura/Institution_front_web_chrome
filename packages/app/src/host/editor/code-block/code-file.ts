@@ -27,7 +27,7 @@ export function codeSlice(lines: readonly string[], from: number, to: number, na
   const text = lines.slice(from - 1, to).join("\n");
   if (text.length > MAX_HIGHLIGHT_CODE_UNITS) return { error: t.shorter };
   if (!text.trim()) return { error: t.empty };
-  const caption = (name === null ? "" : name + " · ") + t.caption(from, to);
+  const caption = (name === null ? "" : name + " – ") + t.caption(from, to);
   if ((name !== null && (!name.trim() || /[/\\]/u.test(name))) || !isAllowedTrimmedText(caption, MAX_CODE_CAPTION_CODE_POINTS)) {
     return { error: t.name };
   }

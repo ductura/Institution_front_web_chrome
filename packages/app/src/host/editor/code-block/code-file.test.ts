@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { webcrypto } from "node:crypto";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { Editor } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { revisionZeroDocumentV4 } from "@/domain/document/revision-zero";
 import { canonicalToTiptapV4, createEditorExtensionsV4, EvidenceRecorder, NO_OBSERVATION, recordWithSource, sourceOfChange } from "@/editor";
@@ -16,7 +18,7 @@ describe("local code files", () => {
     expect(codeSlice(lines, 2, 3, null, "javascript")).toMatchObject({
       text: "\tlet a = 1;\n  let b = a;", caption: "Uvoz iz datoteke, retci 2–3",
     });
-    expect(codeSlice(lines, 2, 2, "mlin.js", null)).toMatchObject({ caption: "mlin.js · Uvoz iz datoteke, redak 2" });
+    expect(codeSlice(lines, 2, 2, "mlin.js", null)).toMatchObject({ caption: "mlin.js – Uvoz iz datoteke, redak 2" });
   });
 
   it("refuses malformed UTF-8, binary or direction controls and oversized input", () => {
@@ -38,7 +40,7 @@ describe("local code files", () => {
   });
 
   it("reports a refused import when a transaction filter prevents the insertion", () => {
-    const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV4(""),
+    const editor = new Editor({ element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(""),
       content: canonicalToTiptapV4(revisionZeroDocumentV4()) });
     try {
       let refused = false;
@@ -58,9 +60,11 @@ describe("local code files", () => {
   });
 
   it("records only the chosen text as one ordinary file import without a Studio receipt", async () => {
-    const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV4(""),
+    const editor = new Editor({ element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(""),
       content: canonicalToTiptapV4(revisionZeroDocumentV4()) });
     try {
+      // jsdom has no SubtleCrypto. Exercise the real segment digest with Node Web Crypto.
+      vi.stubGlobal("crypto", webcrypto);
       const recorder = new EvidenceRecorder(undefined, 4);
       const kinds: (string | null)[] = [];
       editor.on("transaction", ({ transaction, appendedTransactions }) => {
@@ -84,6 +88,6 @@ describe("local code files", () => {
       expect(steps).toContain(slice.text);
       expect(steps).not.toContain("omitted");
       expect(editor.view.dom.querySelector("code b")).toBeNull();
-    } finally { editor.destroy(); }
+    } finally { vi.unstubAllGlobals(); editor.destroy(); }
   });
 });
