@@ -56,6 +56,10 @@ export const n10Messages = {
   rulesNoneAtSubmission: "U trenutku predaje fakultet nije imao pravila za podrijetlo teksta.",
   rulesChangedSince: "Fakultet je pravila poslije promijenio, ali to ne mijenja usporedbu za ovaj rad.",
   rulesUnknown: "Pravila u trenutku predaje nisu poznata, pa usporedbe nema.",
+  /** R-112, R-113: how the label is reached and how far it can be trusted. */
+  rulesMethod: "Udio je dio svih zabilježenih unosa u radu koji pripada toj vrsti, brojen po znakovima. Prag za vrstu upisuje administrator ustanove.",
+  rulesLimits: "Udio do praga je „u skladu”, a iznad njega oznaka ovisi o vrsti praga. Zaštitnog pojasa nema, pa i mala razlika oko praga mijenja oznaku. Oznaka ne blokira predaju.",
+  rulesAtEdge: "Prikazani udio jednak je pragu, a o oznaci odlučuje razlika manja od desetine postotka, pa je ovo granično područje.",
   rulesInLine: "u skladu",
   rulesForReview: "za pregled",
   rulesExceeded: "prekoračeno",

@@ -43,7 +43,8 @@ describe("Svi alati", () => {
     expect(keys.length).toBeGreaterThan(100);
     // Every name of the sample is still there.
     const labels = new Set(actions.map((a) => a.label));
-    for (const entry of SAMPLE_COMMANDS) expect(labels, entry.name).toContain(entry.name);
+    // NAR-4: a command the sample names otherwise is listed under the one name of the command.
+    for (const entry of SAMPLE_COMMANDS) expect(labels, entry.name).toContain(sampleTitle(entry.ours ?? "", entry.name));
   });
 
   it("knows the place, the sentence and the button of every tool the palette may ever list", () => {

@@ -301,7 +301,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   // The bar refits as the block style changes: Uredi is taken from the bar or from Više, as a student would.
   const edit = { click: () => clickBarTool(page, "convert", /^Uredi$/u) };
   await edit.click();
-  await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
+  await page.getByRole("menuitem", { name: /^U blok-citat/u }).click();
   const quote = editor.locator('[data-block="quote"]');
   await expect(quote).toHaveText("Primjer citata");
   await quote.click();

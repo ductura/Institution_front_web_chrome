@@ -15,7 +15,7 @@ export type SummaryFacts = {
 };
 
 export type PreSubmit = {
-  readonly pasted: { readonly rows: readonly string[]; readonly none: string | null };
+  readonly pasted: { readonly rows: readonly string[]; readonly none: string | null; readonly basis: string | null };
   readonly form: string;
 };
 
@@ -27,6 +27,7 @@ export function preSubmit(summary: SummaryFacts, stamp: Stamp = DEFAULT_STAMP): 
     pasted: {
       rows: listed.map((p) => `${stamp.dateTime(p.at.from)}, ${characters(p.characters)}`),
       none: listed.length === 0 ? text.pastedNone(characters(listedAboveCharacters)) : null,
+      basis: listed.length === 0 ? null : text.pastedBasis(`${listedAboveCharacters} znakova`),
     },
     form: text.formNotRun,
   };

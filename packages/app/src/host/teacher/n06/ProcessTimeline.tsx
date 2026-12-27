@@ -7,7 +7,6 @@ import { useEffect, useRef, useState } from "react";
 import { LinkArrow, reducedMotion } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
-import { readAssignmentVersion } from "@/client/teacher-assignment";
 import { rhythmMessages as rhythm } from "../review/rhythm/messages.hr";
 import { duration } from "../n10/model";
 import { WORK_TYPES, type Context } from "../work/review/model";
@@ -15,6 +14,7 @@ import { workFrameMessages as text } from "./messages.hr";
 import { totals } from "./timeline-model";
 import styles from "./timeline.module.css";
 import MiniSessions from "./MiniSessions";
+import { useAiRule } from "./use-ai-rule";
 import { noSessionsText, useTimeline } from "./useTimeline";
 import WorkShare from "./WorkShare";
 
@@ -35,19 +35,6 @@ function Count({ n }: { n: number }) {
     return () => { cancelAnimationFrame(frame); node.textContent = String(n); };
   }, [n]);
   return <b ref={ref}>{n}</b>;
-}
-
-/** The AI rule of the assignment's current version; null until read, and when this teacher cannot read it. */
-function useAiRule(assignmentId: string | null): keyof typeof text.aiRule | null {
-  const [rule, setRule] = useState<keyof typeof text.aiRule | null>(null);
-  useEffect(() => {
-    setRule(null);
-    if (assignmentId === null) return;
-    let live = true;
-    void readAssignmentVersion(assignmentId).then((read) => { if (live && read.kind === "ready") setRule(read.value.aiPolicy); });
-    return () => { live = false; };
-  }, [assignmentId]);
-  return rule;
 }
 
 export default function ProcessTimeline({ documentId, summary, replayHref, summaryHref, context = null, assignmentId = null }: {

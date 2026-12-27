@@ -42,7 +42,7 @@ export default function SessionFigures({ rows, open, first, bursts, replayHref, 
           {open.pastes.map((p, i) => <li key={i}>{m.events.paste}: {at(p.at.from)}, {characters(p.characters)}</li>)}
           {open.restored && <li>{bursts === null || open.inserted ? text.sRestored : text.sRestoredSpeed}</li>}
         </ul>
-        {bursts !== null && <p className={styles.quiet}>{rhythmText.usual}</p>}
+        {bursts !== null && <p className={styles.quiet}>{speed !== null && !open.inserted && `${text.speedSessionBasis} `}{open.pauseBefore !== null && `${text.pauseBasis} `}{rhythm !== null && rhythm.bursts > 0 && `${text.rhythmBasis} `}{rhythmText.usual}</p>}
       </details>
     </div>
   );

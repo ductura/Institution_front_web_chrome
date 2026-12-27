@@ -47,6 +47,7 @@ export function PreSubmitPanel({ outcome, summaryHref, onReload, documentId, rev
           <StateBlock title={text.pastedHeading}>
             {body.pasted.none !== null ? <span>{body.pasted.none}</span>
               : <ul className={styles.places}>{body.pasted.rows.map((row, i) => <li key={i}>{row}</li>)}</ul>}
+            {body.pasted.basis !== null && <p className="meta">{body.pasted.basis}</p>}
           </StateBlock>
           <StateBlock title={text.formHeading}><span>{body.form}</span></StateBlock>
         </>
