@@ -10,9 +10,9 @@ import type { Page } from "./test";
 
 const START = "Zajednički početak";
 
-export const version = (first: string) => {
+export const version = (first: string, atoms: Record<string, unknown>[] = [], blocks: Record<string, unknown>[] = []) => {
   const doc = structuredClone(FIXTURE_V4) as { nodes: Record<string, unknown>[] };
-  doc.nodes = [{ type: "paragraph", id: "10000000-0000-4000-8000-000000000001", children: [{ type: "text", text: first, marks: [] }] }];
+  doc.nodes = [{ type: "paragraph", id: "10000000-0000-4000-8000-000000000001", children: [{ type: "text", text: first, marks: [] }, ...atoms] }, ...blocks];
   return Buffer.from(canonicalizeJcs(doc)).toString("base64");
 };
 const hashOf = (document: string) => createHash("sha256").update(Buffer.from(document, "base64")).digest("hex");

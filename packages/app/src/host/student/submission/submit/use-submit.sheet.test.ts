@@ -22,7 +22,7 @@ vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () 
 vi.mock("./local-hold", () => ({ deviceHasNewer: async () => device.now.kind === "pending", deviceText: async () => device.now, sendLatestFromDevice: async () => latest() }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
-  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: device.revision, nodes: [{ type: "paragraph", children: [{ text: "Ogledni tekst rada.", marks: [] }] }] }),
+  readWork: async () => (await held, { kind: "ready", documentId: "izmisljeni-dokument-1", revision: device.revision, nodes: [{ type: "paragraph", children: [{ text: "Ogledni tekst rada.", marks: [] }] }] }),
 }));
 vi.mock("../../../../../../../src/client/submission", async (actual) => ({
   ...(await actual<object>()),
@@ -31,6 +31,8 @@ vi.mock("../../../../../../../src/client/submission", async (actual) => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let sheet: SheetText;
+/** The answer of the server waits for it. */
+let held: Promise<void> | undefined;
 let step: ReturnType<typeof useSubmit>;
 let root: Root | null = null;
 const settle = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
@@ -50,7 +52,7 @@ const requirements = async () => ({ kind: "unavailable" }) as never;
 
 beforeEach(async () => {
   push.mockReset(); latest.mockReset().mockResolvedValue(null); submitWork.mockReset().mockResolvedValue({ kind: "nepoznato" });
-  sheet = "kept"; device.now = { kind: "clear" }; device.revision = 2;
+  held = undefined; sheet = "kept"; device.now = { kind: "clear" }; device.revision = 2;
   root = createRoot(document.createElement("div"));
   await act(async () => { root?.render(h(Step)); });
   await settle();
@@ -109,6 +111,53 @@ describe("the open sheet before a submission", () => {
     expect(sent()).toEqual([]);
     await press();
     expect(sent()).toEqual([3]);
+  });
+
+  it("last words only in the sheet beside a text on its way: V2 is not sent past it, the student chooses", async () => {
+    sheet = "unkept"; device.now = { kind: "pending" };
+    await open();
+    expect(step.unkept).toBe(true);
+    await press();
+    expect(sent()).toEqual([]);
+    expect(step.newer).toMatchObject({ notSent: false, confirmed: { revision: 2 } });
+    arrives();
+    await act(async () => { step.pick("latest"); });
+    await settle();
+    expect(sent()).toEqual([3]);
+  });
+
+  it("last words only in the sheet, and an earlier text arrives after the agreement to V2: the student is asked about V3", async () => {
+    sheet = "unkept"; device.now = { kind: "pending" };
+    await open();
+    device.now = { kind: "clear" }; device.revision = 3;
+    await press();
+    expect(sent()).toEqual([]);
+    expect([step.unkept, step.dialog, step.ready?.revision]).toEqual([true, true, 3]);
+    await press();
+    expect(sent()).toEqual([3]);
+  });
+
+  it("last words only in the sheet beside a text the server refused: both are said, and the server's version goes by choice", async () => {
+    sheet = "unkept"; device.now = { kind: "undelivered", words: 9 };
+    await open();
+    expect([step.asked?.revision, step.unkept]).toEqual([2, true]);
+    await act(async () => { await step.chooseText("server"); });
+    await settle();
+    expect([step.asked, step.unkept, step.dialog]).toEqual([null, true, true]);
+    expect(sent()).toEqual([]);
+    await press();
+    expect(sent()).toEqual([2]);
+  });
+
+  it("says that it reads the work before the confirmation, until the answer is here", async () => {
+    let answer = () => {};
+    held = new Promise<void>((resolve) => { answer = resolve; });
+    let opened: Promise<boolean> | undefined;
+    act(() => { opened = step.openDialog(); });
+    await settle();
+    expect([step.opening, step.dialog]).toEqual([true, false]);
+    await act(async () => { expect(await step.openDialog()).toBe(false); answer(); await opened; });
+    expect([step.opening, step.dialog]).toEqual([false, true]);
   });
 
   it("text received between the opening and the confirmation is submitted in its own version", async () => {

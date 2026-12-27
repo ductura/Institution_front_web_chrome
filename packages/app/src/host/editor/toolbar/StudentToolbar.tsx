@@ -51,7 +51,7 @@ import { askPrintPreview, askWordDownload } from "@/components/editor/print-expo
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { insertSourceAction } from "../sources-mention/new-source-request";
 import { exportText } from "@/components/editor/EarlierDraft";
-import { textWithFootnotes } from "@/lib/document/text-with-footnotes";
+import { workText } from "@/components/editor/work-text";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
@@ -180,11 +180,11 @@ import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 /** The browser's storage, reached lazily: even reaching it can throw. */
 const localStore = () => window.localStorage;
 
-/** "Stavi tekst rada u međuspremnik": text with [n] marks and the footnote list (v3). False when refused. */
+/** "Stavi tekst rada u međuspremnik": the whole work as plain text (work-text.ts). False when refused. */
 async function copyWorkText(editor: Editor | null): Promise<boolean> {
   if (!editor || editor.isDestroyed) return false;
   try {
-    await globalThis.navigator.clipboard.writeText(textWithFootnotes(editor));
+    await globalThis.navigator.clipboard.writeText(workText(editor.state.doc));
     return true;
   } catch {
     return false;
@@ -194,11 +194,11 @@ async function copyWorkText(editor: Editor | null): Promise<boolean> {
 /** What the toast says after "Stavi tekst rada u međuspremnik" (prototype ACT.copy). */
 export const copyToastText = (ok: boolean): string => ok ? toolbarBehaviourHr.copyDone : toolbarBehaviourHr.copyFailed;
 
-/** Read the current draft locally, including unsubmitted edits and numbered footnotes. */
+/** Read the current draft locally, including unsubmitted edits and the text of tables and footnotes. */
 function downloadWorkText(editor: Editor | null): boolean {
   if (!editor || editor.isDestroyed) return false;
   try {
-    exportText(textWithFootnotes(editor), "rad.txt");
+    exportText(workText(editor.state.doc), "rad.txt");
     return true;
   } catch {
     return false;

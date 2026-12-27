@@ -209,9 +209,9 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     };
     const ready = notRequired && decl.ready?.declared === null ? null : decl.ready;
     const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
-    const blockedNow = stop || !proceed;
+    const blockedNow = stop || !proceed || s.opening;
     // Keep the reason attached even when a long revision review puts it off screen.
-    const reason = blocks.length ? BLOCK_ID : loading ? LOADING_ID : proceed ? undefined
+    const reason = blocks.length ? BLOCK_ID : loading || s.opening ? LOADING_ID : proceed ? undefined
       : s.canSend && ready ? CONFIRM_LINE_ID : s.describedBy;
     return (
       <Dialog open sheet wide title={st.submit} onClose={close} initialFocus={intro} dismissible={!held}
@@ -272,11 +272,13 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {!s.offline && s.gate.kind === "unavailable" && (
           <Button tone="secondary" size="small" onClick={() => { s.readGate(); decl.reload(); }}>{st.declarationRetry}</Button>
         )}
+        {/* The open sheet and the server are read before the confirmation: said beside the button that waits for them. */}
+        {s.opening && !loading && <p id={LOADING_ID} className="note" role="status"><StepSpinner /> {st.loading}</p>}
         {/* The sample's `footer(...)`: .foot with the quiet "Odustani" and the one gold .primary, at the end of the body. */}
         <div className={og.foot}>
           <button type="button" className={og.quiet} onClick={close}>{t.cancel}</button>
           <button type="button" className={`${og.primary} ${blockedNow ? styles.held : ""}`} aria-disabled={blockedNow || undefined}
-            aria-describedby={reason} onClick={() => { if (!stop) toConfirm(); }}>
+            aria-busy={s.opening || undefined} aria-describedby={reason} onClick={() => { if (!stop) toConfirm(); }}>
             <OglIcon name="Send" />{t.confirmSubmit}
           </button>
         </div>

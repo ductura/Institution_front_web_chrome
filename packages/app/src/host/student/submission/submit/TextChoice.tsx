@@ -63,7 +63,9 @@ export function UnkeptText({ revision, onExport }: { readonly revision: number; 
     <div className={styles.infoBox}>
       <b>{fill(t.unknownTitle, { n: revision })}</b>
       <p>{t.unkept}</p>
-      {onExport !== undefined && <button type="button" className={og.soft} onClick={onExport}>{messagesHr.editor.exportText}</button>}
+      {onExport !== undefined && (
+        <div className={styles.choices}><button type="button" className={og.entry} onClick={onExport}><span><b>{messagesHr.editor.exportText}</b></span></button></div>
+      )}
     </div>
   );
 }

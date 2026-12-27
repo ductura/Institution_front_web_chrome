@@ -99,6 +99,7 @@ import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
 import { scheduleOpeningPreview } from "./opening-preview";
 import { keepSheetText, type SheetText } from "./sheet-text";
+import { workText } from "./work-text";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
 import { trackManuscriptEntry } from "./manuscript-entry";
 
@@ -1196,7 +1197,7 @@ const EVIDENCE_TEXT = {
 } as const;
 
 export function exportText(editor: Editor): void {
-  const text = editor.getText({ blockSeparator: "\n\n" });
+  const text = workText(editor.state.doc);
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;

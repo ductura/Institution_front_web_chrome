@@ -74,8 +74,6 @@
   outline-offset: 2px;
 }
 
-.infoBox > button { margin-top: 10px; }
-
 /* OPORAVAK-SLANJA: the two texts as rows in line with the intro; the rule under the last one is the foot's own. */
 .choices > button[type="button"] { padding-inline: 0; }
 .choices > button[type="button"]:last-child { margin-top: 4px; border-bottom: 0; }
