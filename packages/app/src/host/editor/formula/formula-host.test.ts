@@ -26,7 +26,9 @@ let root: Root | null = null;
 let mount: HTMLDivElement | null = null;
 afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; root = null; mount = null; });
 
-const content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni odlomak." }] }] } as JSONContent;
+// Start with an identified paragraph so the asynchronous onCreate hook cannot mint
+// an id between the before/after snapshots of an otherwise unchanged document.
+const content = { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, content: [{ type: "text", text: "Ogledni odlomak." }] }] } as JSONContent;
 
 async function render(version: 3 | 4, tools: Parameters<typeof useFormulaHost>[2]): Promise<{ api: () => FormulaHostApi }> {
   const element = document.createElement("div");
