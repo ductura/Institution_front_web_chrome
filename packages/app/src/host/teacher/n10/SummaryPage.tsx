@@ -13,7 +13,7 @@ import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from ".
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
-import { gapCount, stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
+import { gapCount, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
@@ -222,7 +222,7 @@ function Sections({ read, replayHref, record, overview }: {
           )), ...steps.map((step, i) => {
             const line = stepsNotReceivedLine(step, at);
             const from = step.previousEndedAt;
-            return <ListRow key={`steps:${i}`} name={line} meta={text.stepsNotReceivedMeta}
+            return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
               action={from !== undefined && inSession(from) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: from }} /> : null} />;
           })]}</ListRows>
         )

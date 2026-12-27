@@ -25,6 +25,12 @@ export const stepsNotReceivedOf = (summary: object): readonly StepsNotReceived[]
 export const gapCount = (summary: { readonly gaps: { readonly items: readonly unknown[] } }): number =>
   summary.gaps.items.length + stepsNotReceivedOf(summary).length;
 
+/** The second line of a row: the kind of evidence and where the statement comes from. */
+export const stepsNotReceivedMeta = (): string => {
+  const t = messagesHr.summary;
+  return `${t.evidenceKind}: ${t.evidenceKinds.declared}. ${t.gaps.stepsNotReceived.note}`;
+};
+
 /** The row of one item; `at` writes an instant the way the list around it does. */
 export function stepsNotReceivedLine(step: StepsNotReceived, at: (iso: string) => string): string {
   const t = messagesHr.summary.gaps.stepsNotReceived;

@@ -1,5 +1,5 @@
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
-
+import { stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { countHr } from "../../../../../../../src/lib/i18n/hr.ts";
 
 import { atOf, clockOf, dayOf } from "../steps/time";
@@ -85,7 +85,8 @@ export type PanelSections = {
   readonly sessions: { readonly value: string; readonly meta: string; readonly list: readonly string[] };
   readonly editing: { readonly label: string; readonly value: string };
   readonly pastes: { readonly items: readonly string[]; readonly meta: string };
-  readonly gaps: { readonly items: readonly string[]; readonly hint?: string };
+  /** `declared`: breaks the browser reported (OS-2), listed after the observed ones; no supplement or dispute on them. */
+  readonly gaps: { readonly items: readonly string[]; readonly declared: readonly string[]; readonly hint?: string };
   readonly record: { readonly state: string; readonly unchanged?: string };
 };
 
@@ -106,7 +107,7 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
     period,
     sessions: {
       value: count(sessions.count, t.sessions.forms),
-      meta: fill(t.sessions.meta, { n: sessions.breakAboveMinutes }) + (hasGaps ? t.sessions.gapNotCounted : ""),
+      meta: fill(t.sessions.meta, { n: sessions.breakAboveMinutes }) + (gaps.items.length > 0 ? t.sessions.gapNotCounted : ""),
       list: items.map(spanText),
     },
     editing: {
@@ -119,7 +120,8 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
     },
     gaps: {
       items: gaps.items.map((g) => fill(t.gaps.item, { from: at(g.previousEndedAt), to: at(g.nextStartedAt) })),
-      hint: hasGaps && !submitted ? t.gaps.noteHint : undefined,
+      declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, at)),
+      hint: gaps.items.length > 0 && !submitted ? t.gaps.noteHint : undefined,
     },
     record: { state: hasGaps ? t.record.hasGaps : t.record.complete, unchanged: submitted ? t.record.unchanged : undefined },
   };

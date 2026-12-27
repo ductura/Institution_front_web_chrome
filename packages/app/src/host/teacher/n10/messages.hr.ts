@@ -54,7 +54,6 @@ export const n10Messages = {
   assistantDetailsMissing: "Pružatelj, model, svrha i preneseni tekst nisu dostupni.",
   gapsTitle: "Praznine u zapisu",
   gapsNone: "Zapis nema praznina.",
-  stepsNotReceivedMeta: "Vrsta dokaza: izjavljeno. Tako je javio preglednik pri slanju. Uzrok nepoznat.",
   notesTitle: "Napomene studenta",
   notesEmpty: "Student uz predaju nije ostavio napomenu.",
   notesNote: "Napomene je student napisao uz predaju; prikazane su kako ih je zapisao.",
