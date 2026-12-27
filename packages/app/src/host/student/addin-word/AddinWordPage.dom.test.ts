@@ -6,6 +6,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recordLimitsMessages as limits } from "../../shared/record-limits/messages.hr";
 import { addinWordText as t } from "./messages.hr";
 
 const signIn = vi.hoisted(() => vi.fn());
@@ -69,6 +70,15 @@ async function click(name: string | RegExp) {
 const stateText = () => host.querySelector("[data-testid=addin-state]")?.textContent;
 
 describe("Poveži dokument iz Worda", () => {
+  it("ends with what the record does not see or show, closed until asked for (R-32)", async () => {
+    const { call } = apiOf({ "student.addin-link.get": () => ok({ link: PAIRED, records: [RECORD], recordCount: 1 }) });
+    await render(call);
+    const section = host.querySelector("[data-record-limits]")!;
+    expect(section.textContent).toContain(limits.title);
+    expect(section.textContent).toContain(limits.person);
+    expect(section.hasAttribute("open")).toBe(false);
+  });
+
   it("plays only snapshots of this pairing, oldest first, and stops on a manual selection", async () => {
     vi.useFakeTimers();
     const newer = { ...RECORD, recordId: "r2", receivedAt: "2026-12-13T10:03:00.000Z" };
