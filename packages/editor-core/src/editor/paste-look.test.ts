@@ -55,3 +55,22 @@ describe("the look of a pasted passage, said with elements", () => {
     expect(pastedLook(html)).toBe(html);
   });
 });
+
+describe("what only a Google document says by style", () => {
+  const under = '<p style="text-align: center;"><span style="text-decoration:underline">a</span><a href="https://primjer.hr/"><span style="text-decoration:underline">b</span></a></p>';
+
+  it("marks the underline, not of a link, and the paragraph's alignment", () => {
+    expect(body(google(under))).toBe('<p style="text-align: center;" data-align="center"><span style="text-decoration:underline"><u data-carried="">a</u></span><a href="https://primjer.hr/"><span style="text-decoration:underline">b</span></a></p>');
+  });
+
+  it("says neither for another page", () => {
+    expect(pastedLook(under)).toBe(under);
+  });
+
+  it("holds apart the spaces the parser would drop or join, and only those", () => {
+    const span = (text: string) => `<span style="white-space:pre-wrap">${text}</span>`;
+    const held = body(google(`<p>${span(" a  b c ")}${span(" d ")}</p><p>${span("e f")}</p>`));
+    const text = new DOMParser().parseFromString(held, "text/html").body.textContent!;
+    expect(text).toBe("\uFDD0a\uFDD0\uFDD0b c\uFDD0\uFDD0d\uFDD0e f");
+  });
+});

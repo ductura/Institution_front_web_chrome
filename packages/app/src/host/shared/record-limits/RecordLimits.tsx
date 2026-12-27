@@ -5,11 +5,11 @@ import { recordLimitsMessages as t } from "./messages.hr";
 import styles from "./record-limits.module.css";
 
 /** The end of every view of a record: closed until asked for, so the view itself stays the first thing seen. */
-export function RecordLimits({ open, children }: { /** Printed whole. */ open?: true; /** What the page says about this record before the limits of every record. */ children?: ReactNode }) {
+export function RecordLimits({ open, flat, saysClipboard, children }: { /** Printed whole. */ open?: true; /** A heading with rows and no box. */ flat?: true; /** The page already says what is taken from the clipboard. */ saysClipboard?: true; /** What the page says about this record before the limits of every record. */ children?: ReactNode }) {
   return (
-    <Details summary={t.title} data-record-limits="" open={open}>
+    <Details summary={t.title} data-record-limits="" open={open} className={flat ? styles.flat : undefined}>
       {children}
-      {([[t.notSeen, t.notSeenItems], [t.notShown, t.notShownItems]] as const).map(([lead, items]) => (
+      {([[t.notSeen, saysClipboard ? t.notSeenItems.filter((item) => item !== t.clipboard) : t.notSeenItems], [t.notShown, t.notShownItems]] as const).map(([lead, items]) => (
         <div key={lead}><p><strong>{lead}:</strong></p><ul className={styles.rows}>{items.map((item) => <li key={item}>{item}</li>)}</ul></div>
       ))}
       <p>{t.person}</p>

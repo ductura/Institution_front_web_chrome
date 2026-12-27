@@ -33,7 +33,9 @@
  *     block edge the editor's step takes out and puts back;
  *   - an atom block put in inside a box, which holds only paragraphs: the box
  *     is divided around it (`atBoxEdge`, `insideBox`);
- *   - text blocks put in where no text block stands in front (`insertBlocks`).
+ *   - text blocks put in where no text block stands in front (`insertBlocks`);
+ *   - blocks whose last one takes in the text of a later block with other attributes (alignment, indent, level,
+ *     version): written as the block that stood there, then its new attributes (`intoLaterBlock`).
  * Every other step keeps its form and only gets the ids the format asks for:
  * the id of the block it continues on an open side of a slice or around a
  * `replaceAround` (`open_start_block`, `open_end_block`,
@@ -122,7 +124,8 @@ export function writtenSteps(doc: PmNode, json: Json): Json[] {
     insideBox($from, $to, slice) ??
     fromBlockStart($from, $to, slice) ??
     blocksAtBlockStart($from, $to, slice) ??
-    closedBlocksAfterBlock($from, to, slice) ?? [withSliceIds(json, $from, $to, slice)]
+    closedBlocksAfterBlock($from, to, slice) ??
+    intoLaterBlock(json, $from, $to, slice) ?? [withSliceIds(json, $from, $to, slice)]
   );
 }
 
@@ -449,6 +452,27 @@ function fromBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJson |
   steps.push(...typeChange(last, markup(blockAt($from)!, null), start, last.content.size - $to.parentOffset));
   if (slice) steps.push({ stepType: "replace", from: start + 1, to: start + 1, slice });
   return steps;
+}
+
+/**
+ * Blocks put over a range that ends in the text of a later block of the same kind: that text takes the attributes of
+ * the last new block (two plain paragraphs pasted over the end of one justified paragraph and the start of the next).
+ * An open end continues the block it ends in, attributes included, so it is written with those and the new ones come
+ * in a step of their own, like any other change of a block's attributes.
+ */
+function intoLaterBlock(json: Json, $from: ResolvedPos, $to: ResolvedPos, slice: SliceJson | undefined): Json[] | null {
+  if (!isBlockSlice(slice, $from) || slice.openEnd !== 1 || (slice.openStart && slice.content.length < 2)) return null;
+  const block = blockAt($to);
+  const last = slice.content.at(-1)!;
+  if (!block || (blockAt($from) && $from.before() === $to.before()) || !sameKind(last, block)) return null;
+  const kept = markup(block, null);
+  const { schema } = block.type;
+  const size = schema.nodeFromJSON(last).content.size + block.content.size - $to.parentOffset;
+  const at = $from.pos + sizeOf(slice.content.slice(0, -1), schema) - (slice.openStart ?? 0);
+  const change = typeChange(block, last, at, size);
+  if (change.length === 0) return null;
+  const content = [...slice.content.slice(0, -1), { ...last, attrs: kept.attrs }];
+  return [withSliceIds(json, $from, $to, { ...slice, content }), ...change];
 }
 
 /**

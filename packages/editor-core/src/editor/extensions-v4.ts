@@ -53,7 +53,7 @@ import { markerInk } from "./marker-ink";
 import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedCitations } from "./paste-citations";
-import { pastedLook } from "./paste-look";
+import { GOOGLE, pastedLook, pastedSpaces } from "./paste-look";
 import { pastedTables } from "./paste-tables";
 import { wordPaste, type WordPictures } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
@@ -208,7 +208,15 @@ export const ParagraphV4 = Paragraph.extend({
   addKeyboardShortcuts() {
     return { ...this.parent?.(), Tab: () => flatListTab(this.editor) || blockStartTab(this.editor), "Shift-Enter": () => plainEnter(this.editor) };
   },
+  // Whether the last pasted HTML was a Google document's: only its alignment may replace an empty paragraph.
+  addStorage() {
+    return { ...this.parent?.(), google: false };
+  },
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), pastedSpaces(() => this.storage.google)];
+  },
   transformPastedHTML(html) {
+    this.storage.google = GOOGLE.test(html);
     const { empty, $from } = this.editor.state.selection;
     const blank = empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
     // A closed paste after an atom has no preceding text block for the evidence rewrite.

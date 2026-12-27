@@ -269,6 +269,28 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
     }
   });
 
+  it("OPORAVAK-SLANJA: a server that does not answer lets the author decide again, writing nothing", async () => {
+    const { journal, serverWork } = await inConflict(3);
+    let silent = false;
+    const { session } = sessionFor(journal, 3, [], { open: async () => silent ? new Promise<never>(() => {}) : opened(serverWork) });
+    expect((await session.load()).kind).toBe("recovery");
+    const before = await everything(journal);
+    silent = true;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const taken = session.adoptServer(true);
+      const read = session.readServerVersion();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect([await taken, await read]).toEqual([{ kind: "unavailable" }, { kind: "none" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await everything(journal)).toEqual(before);
+    silent = false;
+    expect(await session.adoptServer(true)).toMatchObject({ kind: "adopted", keptOver: 0 });
+    session.close();
+  });
+
   it("ED-86: an ended sign-in comes back as signed-out, writes nothing, and the author can still decide later", async () => {
     const { journal, serverWork } = await inConflict(3);
     const { session } = sessionFor(journal, 3, [opened(serverWork), { status: "unauthenticated" } as const, opened(serverWork)]);

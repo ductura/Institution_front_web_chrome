@@ -8,11 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, FileInput } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import { confirmImport, previewImport, reviewDocxImport, type ImportPreview } from "../../../../../../src/client/import.ts";
+import { confirmImport, previewImport, reviewDocxImport, type DocxReview } from "../../../../../../src/client/import.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
-import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, START, summarizeDocxReview, type ImportState } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
@@ -35,22 +35,33 @@ const readText = (file: Blob): Promise<string | null> =>
     reader.readAsText(file);
   });
 
-function DocxReviewSummary({ review }: { review: ImportPreview["docxReview"] }) {
-  const labels = t.docxReview;
-  if (!review) return <p>{labels.unavailable}</p>;
+const STARTS_SHOWN = 5;
 
-  const { present, omitted } = summarizeDocxReview(review);
+/** Name on the left, value on the right; the space between them is for a screen reader. */
+const Row = ({ name, value }: { name: string; value: string | number }) => <li>{name} <span>{value.toLocaleString("hr-HR")}</span></li>;
+
+/** `undefined` while the review is being read, `null` when it could not be. */
+function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }) {
+  const labels = t.docxReview;
+  if (!review) return <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown}</p>;
+
+  const { present, omitted, lists } = summarizeDocxReview(review);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
   return (
     <>
-      <h4>{labels.present}</h4>
+      <h3>{labels.present}</h3>
       {elements.length === 0 ? <p>{labels.noSpecialElements}</p> : (
-        <ul>{elements.map((kind) => <li key={kind}>{labels.count(labels.names[kind], present[kind])}</li>)}</ul>
+        <ul className={styles.rows}>{elements.map((kind) => <Row key={kind} name={labels.names[kind]} value={present[kind]} />)}
+          {lists.levels > 1 && <Row name={labels.levels} value={lists.levels} />}
+          {lists.styles.length > 0 && <Row name={labels.styles} value={lists.styles.map((style) => labels.styleNames[style]).join(", ")} />}
+          {lists.starts.length > 0 && <Row name={labels.starts} value={labels.startsShown(lists.starts.slice(0, STARTS_SHOWN), lists.starts.length - STARTS_SHOWN)} />}
+        </ul>
       )}
-      <h4>{labels.omitted}</h4>
+      <h3>{labels.omitted}</h3>
       {omitted.length === 0 ? <p>{labels.noOmissions}</p> : (
-        <ul>{omitted.map(({ omittedKind, count }) => <li key={omittedKind}>{labels.count(labels.omittedNames[omittedKind], count)}</li>)}</ul>
+        <ul className={styles.rows}>{omitted.map(({ omittedKind, count }) => <Row key={omittedKind} name={labels.omittedNames[omittedKind]} value={count} />)}</ul>
       )}
+      <p className={styles.apart}>{labels.notSaved(notSaved(review).map((kind) => labels.notSavedNames[kind]))}</p>
     </>
   );
 }
@@ -63,6 +74,8 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   const point = useImportPoint(documentId, client);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ImportState>(START);
+  /** The detailed review and the import it is of; an import it was never asked for (a cloud version) has none. */
+  const [review, setReview] = useState<{ importId: string; found: DocxReview | null | undefined } | null>(null);
   const [done, setDone] = useState("");
   const [studio, setStudio] = useState<{ file?: File } | null>(null);
   const [target, setTarget] = useState<ReturnType<typeof captureStudioTarget> | null>(null);
@@ -100,11 +113,11 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     if (mine !== latest.current) return;
     setState(afterPreview(result));
     if (result.kind === "preview" && result.preview.format === "docx") {
-      const docxReview = await reviewDocxImport(documentId, file, client);
-      if (mine !== latest.current || !docxReview) return;
-      setState((current) => current.step === "preview" && current.preview === result.preview
-        ? { ...current, preview: { ...current.preview, docxReview } }
-        : current);
+      const { importId } = result.preview;
+      setReview({ importId, found: undefined });
+      // Kept apart from the preview, so a confirmation started meanwhile and refused does not lose it.
+      const found = await reviewDocxImport(documentId, file, client) ?? null;
+      setReview((current) => current?.importId === importId ? { importId, found } : current);
     }
   };
   const confirm = async () => {
@@ -196,11 +209,9 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
-              {preview.format === "docx" && <>
-                <DocxReviewSummary review={preview.docxReview} />
-                <p>{t.docxReview.confirmText}</p>
-              </>}
-              <div tabIndex={0} role="region" aria-label={t.previewHeading}>
+              {preview.format === "docx" && <DocxReviewSummary review={review?.importId === preview.importId ? review.found : null} />}
+              <h3 id="uvoz-tekst">{t.textHeading}</h3>
+              <div className={styles.text} tabIndex={0} role="region" aria-labelledby="uvoz-tekst">
                 {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}
               </div>
             </section>

@@ -625,6 +625,12 @@ function unreadableStatus(status: number): number {
 /** The browser's own transport, for a caller that wraps it before handing it to createApi (WEB-38). */
 export const browserTransport: typeof fetch = (input, init) => fetch(input, init);
 
+/** The same transport, ended after `limitMs`: a server that does not answer reads as a request that failed. */
+export const transportWithin = (limitMs: number): typeof fetch => (input, init) => {
+  const limit = AbortSignal.timeout(limitMs);
+  return browserTransport(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit });
+};
+
 /** Request a confirmation only for the teacher's current first page of versions.
  * Keep the fingerprint off unrelated API calls and the live channel. */
 export function shownVersionsApi(

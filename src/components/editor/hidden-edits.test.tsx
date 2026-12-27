@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { LocalDocumentSaver } from "@/lib/journal/local-document-saver";
-import { LocalDocumentProvider, useLocalEditor } from "./LocalDocument";
+import { CURRENT_KEY } from "@/client/session-marks";
+import { LocalDocumentProvider, useLocalEditor, useLocalKeptCopies } from "./LocalDocument";
 
 /** False when the browser would ask before closing the page. */
 const leaves = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
@@ -88,6 +89,40 @@ it("proposes the last input delivered after the phone hides the sheet, before ti
     root.unmount();
     Reflect.deleteProperty(navigator, "locks");
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("retires the device reader when another session takes over and changes it for a new journal of the same work", async () => {
+  const root = createRoot(document.createElement("div"));
+  vi.stubGlobal("crypto", webcrypto);
+  Object.defineProperty(navigator, "locks", { configurable: true, value: {
+    request: async (_key: string, _opts: unknown, run: (lock: object) => Promise<void>) => run({}),
+  } });
+  let read: ReturnType<typeof useLocalKeptCopies> = null;
+  function Probe() {
+    read = useLocalKeptCopies();
+    return null;
+  }
+  const render = (person: string, at: number) => {
+    root.render(<LocalDocumentProvider scope={person.repeat(64)} session={{ tag: person.repeat(32), at }} documentId="33333333-3333-4333-8333-333333333333">
+      <Probe />
+    </LocalDocumentProvider>);
+  };
+  try {
+    render("c", 1);
+    await vi.waitFor(() => expect(read).toBeTypeOf("function"));
+    const first = read;
+    localStorage.setItem(CURRENT_KEY, JSON.stringify({ tag: "d".repeat(32), at: 2 }));
+    window.dispatchEvent(new Event("storage"));
+    await vi.waitFor(() => expect(read).toBeNull());
+    render("d", 2);
+    await vi.waitFor(() => expect(read).toBeTypeOf("function"));
+    expect(read).not.toBe(first);
+  } finally {
+    root.unmount();
+    localStorage.removeItem(CURRENT_KEY);
+    Reflect.deleteProperty(navigator, "locks");
     vi.unstubAllGlobals();
   }
 });

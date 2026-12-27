@@ -9,17 +9,31 @@ export const importHostHr = {
   reading: "Čitam datoteku…",
   previewHeading: "Pregled uvoza",
   previewMeta: (name: string, words: number) => `${name}, ${words.toLocaleString("hr-HR")} riječi`,
+  textHeading: "Tekst koji ulazi u rad",
   docxReview: {
-    present: "Prepoznato u DOCX pregledu",
-    omitted: "Izostavljeno ili preneseno u pojednostavljenom obliku",
+    present: "Prepoznato u dokumentu",
+    omitted: "Izostavljeno ili pojednostavljeno",
     noSpecialElements: "U detaljnom pregledu nema elemenata za prikaz.",
     noOmissions: "DOCX pregled ne navodi izostavljene elemente.",
+    loading: "Učitavam detaljan pregled DOCX-a…",
     unavailable: "Detaljan pregled DOCX-a trenutačno nije dostupan.",
-    confirmText: "Potvrdom se sprema tekst prikazan u nastavku. Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.",
-    count: (name: string, count: number) => `${name}: ${count.toLocaleString("hr-HR")}`,
+    notSaved: (names: readonly string[]) => names.length > 0
+      ? `Uvozom se još ne sprema: ${[...names, "fusnote", "struktura tablica"].join(", ")}. To u radu dodajte ručno.`
+      : "Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.",
+    notSavedUnknown: "Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.",
+    notSavedNames: { underline: "podcrtavanje", formula: "formule", lists: "numeriranje, oznake i razine popisa", image: "slike" },
+    levels: "Razine popisa",
+    styles: "Posebne oznake popisa",
+    starts: "Zadani početni brojevi popisa",
+    startsShown: (shown: readonly number[], more: number) => `${shown.join(", ")}${more > 0 ? ` i još ${more}` : ""}`,
+    styleNames: {
+      disc: "točka", circle: "kružić", square: "kvadratić", dash: "crtica",
+      decimalDot: "1.", decimalParen: "1)", lowerLetterParen: "a)", upperLetterDot: "A.", lowerRomanDot: "i.", upperRomanDot: "I.",
+    },
     names: {
       heading: "Naslovi", footnote: "Fusnote", table: "Tablice",
       paragraph: "Odlomci", bulletItem: "Stavke popisa", quote: "Citati",
+      orderedItem: "Numerirane stavke popisa", underline: "Podcrtani dijelovi teksta", formula: "Formule", image: "Slike",
     },
     omittedNames: {
       comment: "Komentari",

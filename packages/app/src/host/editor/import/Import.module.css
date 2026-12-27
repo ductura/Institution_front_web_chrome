@@ -9,3 +9,12 @@
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Empty status and error lines stay for screen readers and take no room. */
 .stack > p:empty { position: absolute; }
+/* The review of a Word file: the name on the left, the number on the right, a line between two rows. */
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows > li { display: flex; justify-content: space-between; gap: 16px; padding-block: 6px; }
+.rows > li + li { border-top: 1px solid var(--line); }
+.rows > li > span { text-align: end; font-variant-numeric: tabular-nums; }
+.apart { margin-top: 14px; }
+.text { display: grid; gap: 9px; }
+/* On a phone the last sentence of the scrolled part stands apart from the buttons. */
+@media (max-width: 760px) { .stack { padding-bottom: 12px; } }
