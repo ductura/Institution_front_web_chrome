@@ -37,6 +37,8 @@ type Answers = { post?: unknown; get?: unknown; throwOn?: "post" | "get" };
 function fakeApi(answers: Answers) {
   const calls: { id: string; input: { params: Record<string, string> } }[] = [];
   const api = (async (id: string, input: { params: Record<string, string> }) => {
+    // SL-1: the usage route is not in the contract yet, so the real client refuses it without a request.
+    if (id === "work.attachments-usage.get") return { ok: false };
     calls.push({ id, input });
     if (answers.throwOn === (id.endsWith("post") ? "post" : "get")) throw new Error("offline");
     return id === "work.attachments.post" ? answers.post : answers.get;

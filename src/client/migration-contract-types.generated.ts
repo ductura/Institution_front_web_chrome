@@ -1,3 +1,4 @@
+// SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
 // f2507b621172abf47a5ddca1050fca85adfc25ae (API 1.350.0). Existing legacy vectors remain regression fixtures.
 // evidence.replay.post from Institution_server 5e51ed5906ef285ef819a2fe4a4a7899799ffaca (API 1.350.0): optional restore and suggestion events.
@@ -1400,6 +1401,13 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "days": ({ "date": string; "entries": ({ "id": string; "at": string; "role": "teacher" | "mentor" | "seminar_teacher" | "unknown"; "surface": "live_view" | "process_summary" | "fast_path" | "replay" | "submitted_text" | "declaration" | "unknown"; "reader": { "givenName": string; "familyName": string } | null })[] })[]; "next": { "beforeAt": string; "beforeId": string } | null; "continued": boolean }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "work.attachments-usage.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "usedBytes": number; "count": number; "maxBytes": number; "maxCount": number }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "work.attachments.get": {
     params: { "attachmentId": string };

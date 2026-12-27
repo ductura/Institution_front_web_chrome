@@ -1257,3 +1257,34 @@ export function assistantRequestCall(transport: typeof fetch = browserTransport,
     body: JSON.stringify(body),
   });
 }
+
+export type LibraryHit = { title: string; url: string; authors: string; doi: string };
+
+/** Called by the host route only. No cookie crosses the library boundary. */
+export async function libraryLookup(input: string, token: string): Promise<LibraryHit[] | null> {
+  try {
+    const response = await fetch("https://ductura-library-26358956.onrender.com/v1/search", {
+      method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ q: input.trim() }),
+    });
+    if (!response.ok) return null;
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) return null;
+    const hits: LibraryHit[] = [];
+    for (const row of data.slice(0, 12)) {
+      if (typeof row?.title !== "string" || typeof row.url !== "string" || !row.url.startsWith("https://")) continue;
+      hits.push({ title: row.title, url: row.url, authors: typeof row.authors === "string" ? row.authors : "",
+        doi: typeof row.doi === "string" ? row.doi : "" });
+    }
+    return hits;
+  } catch { return null; }
+}
+
+export async function searchLibrary(input: string, base: string): Promise<LibraryHit[] | null> {
+  const response = await browserTransport(new URL(base + "/knjiznica/pretraga", globalThis.location.origin), {
+    method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: input }),
+  });
+  return response.ok ? response.json() : null;
+}
