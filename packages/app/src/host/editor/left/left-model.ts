@@ -124,9 +124,6 @@ export function parseStash(raw: unknown): StashItem[] {
   return raw.flatMap((item): StashItem[] => isRecord(item) && typeof item.id === "string" && typeof item.text === "string" && typeof item.at === "string" && item.text !== ""
     ? [{ id: item.id, text: item.text, at: item.at }] : []).slice(0, MAX_STASH * 2);
 }
-export function stashAdd(items: readonly StashItem[], text: string, id: string, at: string): StashItem[] {
-  return text.trim() === "" ? [...items] : [{ id, text, at }, ...items].slice(0, MAX_STASH);
-}
 /** A replacement must keep the original in full, without evicting any earlier snippet.
  * Read at the point of replacement: the dialog can outlive a change in another tab. */
 export function keepVariant(store: Store, key: string, original: StashItem): "kept" | "full" | "notKept" {
