@@ -44,6 +44,9 @@
 @media print {
   /* Only the text goes on paper, not the page it was opened from. */
   body:has(> .paper) > :not(.paper) { display: none; }
+  /* The app's body is at least a screen tall; with the first heading's margin above it that is more than one sheet,
+     and a short story printed an empty second page. */
+  body:has(> .paper) { min-height: 0; }
   .paper { display: block; color: #000; background: #fff; --details-ground: #fff; --rule-2: #000; }
   .paper .wrap { overflow: visible; }
   /* On paper too a short column keeps whole words; the header row is printed again on every page. */
