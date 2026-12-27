@@ -88,3 +88,18 @@ it("a delayed pointer preview cannot override a newer keyboard choice", () => {
     expect(onRun).toHaveBeenCalledWith("c");
   } finally { vi.useRealTimers(); }
 });
+
+it("takes a letter typed on another control into the search field, and leaves a space and a shortcut where they are", () => {
+  render({ tabs: [{ id: "t", label: "Sve" }], tab: "t" });
+  const field = host.querySelector<HTMLElement>("input")!;
+  const type = (from: HTMLElement, key: string, init: KeyboardEventInit = {}) => {
+    act(() => { from.focus(); from.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })); });
+    return document.activeElement;
+  };
+  const shut = [...host.querySelectorAll("button")].find((one) => one.textContent!.startsWith("Zatvori"))!;
+  for (const from of [shut, host.querySelector<HTMLElement>('[role="tab"]')!, host.querySelector<HTMLElement>('[role="tabpanel"]')!]) {
+    expect(type(from, "č")).toBe(field);
+    expect(type(from, " ")).toBe(from);
+    expect(type(from, "c", { ctrlKey: true })).toBe(from);
+  }
+});
