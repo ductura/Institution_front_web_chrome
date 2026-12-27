@@ -7,8 +7,13 @@ import { asAppChange } from "@/components/editor/origin/origin-tracker";
 
 /** Puts `content` at the end of the work as imported text; false when the editor refuses it. */
 export function insertImported(editor: Editor, content: Content): boolean {
-  return editor.chain().focus("end").insertContent(content).command(({ tr }) => {
+  if (editor.isDestroyed || !editor.isEditable) return false;
+  const before = editor.state.doc;
+  const ran = editor.chain().focus("end").insertContent(content).command(({ tr }) => {
     if (tr.docChanged) asAppChange(asOrdinaryImport(tr), "imported_file");
     return true;
   }).run();
+  // Tiptap reports command results even when a ProseMirror filter refuses
+  // the dispatch, or the input is empty and only the selection moved.
+  return ran && !editor.state.doc.eq(before);
 }

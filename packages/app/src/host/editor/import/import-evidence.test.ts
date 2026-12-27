@@ -2,6 +2,7 @@
 // R-48: an ordinary import is one event, apart from the program changes beside it.
 // Its local kind is imported_file. Only the Studio path binds a receipt to the event.
 import { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
@@ -75,6 +76,33 @@ describe("ordinary imports in the signed writing record", () => {
     expect(all.map(event => event.source)).toEqual(["unattributed", "unattributed", "unattributed"]);
     expect(all.map(event => ["Prije.", TEXT, "Poslije."].filter(text => JSON.stringify(event.steps).includes(text))))
       .toEqual([["Prije."], [TEXT], ["Poslije."]]);
+  });
+
+  it("reports a filtered import as refused and records only the accepted retry", async () => {
+    const { editor, kinds, events } = recorded();
+    const before = editor.state.doc;
+    let attempts = 0;
+    editor.registerPlugin(new Plugin({
+      filterTransaction(tr) {
+        if (!tr.docChanged) return true;
+        attempts++;
+        return attempts > 1;
+      },
+    }));
+
+    expect(insertImported(editor, served)).toBe(false);
+    expect(attempts).toBe(1);
+    expect(editor.state.doc).toBe(before);
+    expect(kinds).toEqual([]);
+
+    expect(insertImported(editor, served)).toBe(true);
+    expect(editor.state.doc.textContent).toBe(TEXT);
+    expect(kinds).toEqual(["imported_file"]);
+    const all = await events();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.source).toBe("unattributed");
+    expect(all[0]).not.toHaveProperty("importId");
+    expect(JSON.stringify(all[0]!.steps)).toContain(TEXT);
   });
 
   it("a rejected insertion leaves the sheet and the record untouched", async () => {

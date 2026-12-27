@@ -33,6 +33,27 @@ describe("insertImported", () => {
     editor.destroy();
   });
 
+  it("does not mistake focusing the end for inserting empty content", () => {
+    const { editor, seen } = sheet();
+    const before = editor.state.doc;
+    try {
+      expect(insertImported(editor, [])).toBe(false);
+      expect(editor.state.doc.eq(before)).toBe(true);
+      expect(seen).toEqual([]);
+    } finally { editor.destroy(); }
+  });
+
+  it("leaves a locked sheet untouched", () => {
+    const { editor, seen } = sheet();
+    editor.setEditable(false, false);
+    const before = editor.state.doc;
+    try {
+      expect(insertImported(editor, [{ type: "paragraph", content: [{ type: "text", text: "Ogledni unos." }] }])).toBe(false);
+      expect(editor.state.doc).toBe(before);
+      expect(seen).toEqual([]);
+    } finally { editor.destroy(); }
+  });
+
   it("control: a plain insert with no key is unknown_input", () => {
     const { editor, seen } = sheet();
     editor.view.dispatch(editor.state.tr.insertText("Uvezeni ogledni odlomak.", 1));
