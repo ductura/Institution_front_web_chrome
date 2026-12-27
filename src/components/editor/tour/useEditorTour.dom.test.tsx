@@ -151,6 +151,21 @@ describe("useEditorTour by itself", () => {
     expect(guide.steps).toEqual(TOUR_STEPS);
   });
 
+  it("omits Find tool after the palette opens without a rail click, but keeps it in Help", async () => {
+    await mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.steps).toEqual(TOUR_STEPS);
+    act(() => guide.close("dismiss"));
+    document.dispatchEvent(new Event("ductura:palette-opened"));
+    act(() => root!.unmount());
+    await mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.steps).toEqual(TOUR_STEPS.filter((step) => step.title !== "Pronađi alat"));
+    act(() => guide.start());
+    expect(guide.steps).toEqual(TOUR_STEPS);
+  });
+
   it("counts writing once, without remembering the text or hiding a step for another student", () => {
     const tracker = trackTourProgress(tourKey(SCOPE));
     const sheet = document.querySelector<HTMLElement>(".ProseMirror")!;

@@ -1,5 +1,7 @@
 import { TOUR_STEPS } from "./tour-steps";
 
+export const PALETTE_OPENED = "ductura:palette-opened";
+const paletteStep = TOUR_STEPS.find((step) => step.target === 'button[data-rail-row="find"]');
 const targets = TOUR_STEPS.map((step) => step.target).join(", ");
 
 // IDE-R15: only remember which parts were used, never a field value or document content.
@@ -29,6 +31,10 @@ export function trackTourProgress(key: string) {
     const step = TOUR_STEPS.find((item) => part.matches(item.target));
     if (!step) return;
     if (sheet) wrote = true;
+    remember(step);
+  }
+
+  function remember(step: typeof TOUR_STEPS[number]) {
     if (used.has(step.title)) return;
     used.add(step.title);
     const flag = progressKey(step.title);
@@ -44,11 +50,15 @@ export function trackTourProgress(key: string) {
     try { sessionStorage.removeItem(flag); } catch { /* the tab may block storage */ }
   }
 
+  // Other entry points (including a remapped shortcut) open the same tool as the rail.
+  const paletteOpened = () => { if (paletteStep) remember(paletteStep); };
+  document.addEventListener(PALETTE_OPENED, paletteOpened);
   const events = ["click", "input", "change"];
   for (const name of events) document.addEventListener(name, record, true);
   return {
     remaining: () => TOUR_STEPS.filter((step) => !known(step.title)),
     stop() {
+      document.removeEventListener(PALETTE_OPENED, paletteOpened);
       for (const name of events) document.removeEventListener(name, record, true);
     },
   };
