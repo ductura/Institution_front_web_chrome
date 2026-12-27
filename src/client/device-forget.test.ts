@@ -59,6 +59,8 @@ const PERSONAL = [
   "ductura.writing-session:s-1:rad-1",
   "ductura.comments.seen.rad-1",
   "ductura.pins.v1.student.abc",
+  "ductura.student.background.v1.student.abc",
+  "ductura.student.background.v1.teacher.abc.light",
   "ductura.obavijesti.abc",
   "ductura.outline.v1:rad-1",
   "ductura:editor:addons:rad-1",
@@ -310,6 +312,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.dodatak-word.v1",
   // ARH-B3: the active space chosen per person (packages/app/src/host/shell/active-space): tied to the person, so it goes.
   "ductura.aktivni-prostor.v1",
+  // User-scoped appearance profiles can contain names typed on a shared device.
+  "ductura.student.background.v1.",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
