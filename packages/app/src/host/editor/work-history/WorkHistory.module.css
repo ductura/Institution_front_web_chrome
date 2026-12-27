@@ -5,6 +5,12 @@
   background: var(--ground);
 }
 
+/* A text that is no page of the work: no edge, ground or lift of its own. */
+.flat { --work-paper-edge: transparent; --work-stage-padding: 0; --work-paper-width: none; margin-top: 18px; }
+.flat.flat :global(.sheet)[data-paged], .flat.flat :global(.sheet) { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.flat.flat.flat :global(.sheet[data-paged] [role="document"]) > div { white-space: pre-wrap; }
+.flat.flat.flat :global(.sheet[data-paged] [role="document"]) > div > :is(h1, p) { text-align: start; }
+
 /* The ways out and how much comes and goes, in the colours the sheet has for it; the row stays in view over a long work. */
 .head {
   position: sticky;

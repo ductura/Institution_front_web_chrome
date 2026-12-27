@@ -41,7 +41,7 @@ import { undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
-  createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
+  createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
@@ -161,6 +161,8 @@ type LocalDocumentValue = {
   conflict: ConflictOffer | null;
   /** OPORAVAK-SLANJA: the choice while the server takes no more changes of this device's text. */
   undelivered: UndeliveredOffer | null;
+  /** OPORAVAK-SLANJA: the texts of this device kept outside the work, newest first; null when they cannot be read. */
+  keptCopies: () => ReturnType<EvidenceSession["salvage"]>;
   /**
    * Stops writing and says what a sign-out would leave behind (FE-D7), or
    * "leave" when the page's session has ended.
@@ -234,6 +236,12 @@ export function useLocalEditorIfAny(): Editor | null {
   const value = useContext(LocalDocumentContext);
   const bare = useContext(BareEditorContext);
   return value ? value.editor : (bare ?? null);
+}
+
+/** Reads the texts of this device kept outside the work (`EvidenceSession.salvage`); null outside a provider and until the work has opened. */
+export function useLocalKeptCopies(): LocalDocumentValue["keptCopies"] | null {
+  const value = useContext(LocalDocumentContext);
+  return value === null || value.phase === "loading" ? null : value.keptCopies;
 }
 
 /** Special edits use the same held editor and verified save path; unavailable outside its provider. */
@@ -1124,8 +1132,9 @@ export function LocalDocumentProvider({
       return "done";
     },
   } : null;
+  const keptCopies = useCallback(async () => (await evidenceRef.current?.salvage()) ?? null, []);
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
