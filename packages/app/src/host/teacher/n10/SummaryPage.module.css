@@ -13,6 +13,11 @@
 :global(html:root [data-shell][data-shell-role]):has(.bar) { background-image: none; }
 :global([data-shell]):has(.bar) > :global(aside), :global([data-shell]):has(.bar) > :global([role="separator"]) { display: none; }
 :global([data-shell]):has(.bar) > :global(main), :global([data-shell]):has(.bar) > div:has(.bar) { grid-column: 1 / -1; max-width: none; padding: 0; }
+/* The bar's tools hold the top right, where the shell puts the focused skip link: it takes its own row above the bar, as
+   in the Studio (phones already do). */
+@media (min-width: 641px) {
+  :global(html body):has(.bar):has(:global([data-mode])) :global(.skip-link:focus) { position: static; display: flex; width: fit-content; margin-inline-start: auto; outline-offset: -4px; }
+}
 .who { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
 @media (max-width: 900px) { .page .figures ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .body { padding: 16px var(--gutter-r) 40px var(--gutter-l); } }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; min-width: 0; }
