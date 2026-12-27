@@ -83,6 +83,8 @@ describe("the scope of a search", () => {
   });
 
   it.each([
+    ["„nedovršeno veza (“…veza”)", "„nedovršeno veza (“…nova”)"],
+    ["»nedovršeno veza [«(veza)»]", "»nedovršeno veza [«(nova)»]"],
     ["„nedovršeno veza “(veza)”", "„nedovršeno veza “(nova)”"],
     ["»nedovršeno veza «…veza»", "»nedovršeno veza «…nova»"],
     ['"nedovršeno veza "(veza)"', '"nedovršeno veza "(nova)"'],

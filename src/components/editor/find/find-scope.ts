@@ -65,8 +65,8 @@ export function matchInScope(doc: ProseMirrorNode, scope: FindScope, from: numbe
   };
 }
 
-/** A double mark can close one pair or open the next one. After a space and
- * before non-space text it starts a new pair, even before punctuation. */
+/** A double mark can close one pair or open the next one. After whitespace or
+ * opening punctuation it starts a new pair, even when the next character is punctuation. */
 function quotationRanges(text: string): { from: number; to: number }[] {
   const ranges: { from: number; to: number }[] = [];
   const closes: Record<string, string> = { "„": "“”", "“": "”", "«": "»", "»": "«", '"': '"' };
@@ -77,7 +77,8 @@ function quotationRanges(text: string): { from: number; to: number }[] {
     const after = text[at + 1] ?? "";
     const opens = Boolean(closes[mark[0]]) && !/[\p{L}\p{N}]/u.test(before);
     const ends = start >= 0 && closes[text[start]!]!.includes(mark[0]);
-    if (ends && !(opens && /\s/u.test(before) && /\S/u.test(after)) && !/[\p{L}\p{N}]/u.test(after)) {
+    const openingContext = opens && /[\s\p{Ps}\p{Pi}\p{Pd}:]/u.test(before) && /\S/u.test(after);
+    if (ends && !openingContext && !/[\p{L}\p{N}]/u.test(after)) {
       if (at > start + 1) ranges.push({ from: start + 1, to: at });
       start = -1;
     } else {
