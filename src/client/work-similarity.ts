@@ -38,6 +38,33 @@ export async function startSimilarity(documentId: string, options?: ApiOptions):
   }
 }
 
+/** How the teacher of the course asks the share to be counted for one assignment; null when nothing was set. */
+export type AssignmentSimilarity = MigrationOperations["teacher.assignment-similarity.get"]["success"]["body"];
+export type AssignmentSettings = NonNullable<AssignmentSimilarity["settings"]>;
+export type AssignmentSettingsInput = MigrationOperations["teacher.assignment-similarity.put"]["body"];
+export type AssignmentSimilarityRead =
+  | { readonly kind: "ready"; readonly value: AssignmentSimilarity }
+  | { readonly kind: "signedOut" | "notFound" | "unavailable" };
+
+export async function readAssignmentSimilarity(assignmentId: string, options?: ApiOptions): Promise<AssignmentSimilarityRead> {
+  try {
+    const answer = await createApi(options)("teacher.assignment-similarity.get", { params: { assignmentId }, query: undefined, body: undefined });
+    return answer.ok ? { kind: "ready", value: answer.body } : { kind: faultOf(answer.status) };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+/** A call that gives no answer may have been written, so it is "unconfirmed". */
+export async function saveAssignmentSimilarity(assignmentId: string, body: AssignmentSettingsInput, options?: ApiOptions): Promise<AssignmentSimilarityRead | { readonly kind: "unconfirmed" }> {
+  try {
+    const answer = await createApi(options)("teacher.assignment-similarity.put", { params: { assignmentId }, query: undefined, body });
+    return answer.ok ? { kind: "ready", value: answer.body } : { kind: faultOf(answer.status) };
+  } catch {
+    return { kind: "unconfirmed" };
+  }
+}
+
 /** Leaves a source out of the share. The answer is given as it is: what may be said after a write is decided by the page. */
 export const excludeSimilaritySource = (documentId: string, sourceId: string, reason: SimilarityExclusionReason, text: string, options?: ApiOptions) =>
   createApi(options)("work.similarity-exclusions.post", { params: { documentId }, query: undefined, body: { sourceId, reason, text } });

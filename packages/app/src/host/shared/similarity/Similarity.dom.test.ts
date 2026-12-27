@@ -14,11 +14,11 @@ import SimilarityLink from "./SimilarityLink";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const ready = (value: SimilarityState): SimilarityRead => ({ kind: "ready", value });
-const DRAFT = { revision: 2, submitted: false } as const;
+const DRAFT = { revision: 2, submitted: false, settings: null } as const;
 const SHARE = { percent: REPORT.percent, matchedWords: REPORT.matchedWords };
 const DONE = ready({ state: "done", ...DRAFT, report: REPORT, exclusions: [], share: SHARE });
 const LESS = { percent: 0, matchedWords: 0 };
-const WITHOUT = ready({ state: "done", revision: 2, submitted: true, report: REPORT, exclusions: [EXCLUSION], share: LESS });
+const WITHOUT = ready({ state: "done", revision: 2, submitted: true, settings: null, report: REPORT, exclusions: [EXCLUSION], share: LESS });
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
@@ -150,6 +150,28 @@ describe("the report", () => {
   });
 });
 
+describe("the settings the teacher gave the assignment", () => {
+  const SET = { categories: ["uncited" as const, "cited-without-quotes" as const, "own-earlier" as const], minWords: 15 as const, minSource: 0 as const, without: null, setAt: "2026-11-01T09:00:00.000Z" };
+  const said = () => host.querySelector("[data-similarity-assignment]")?.textContent;
+  it("stand before the first check", async () => {
+    await show([ready({ state: "none", ...DRAFT, settings: SET })]);
+    expect(said()).toContain(t.settings.assignment);
+    expect(said()).toContain("Najmanje 15 riječi u nizu.");
+  });
+  it("count the share, and a choice of the reader is said beside theirs", async () => {
+    await show([ready({ state: "done", ...DRAFT, settings: SET, report: REPORT, exclusions: [], share: SHARE })]);
+    const share = () => host.querySelector("[data-similarity-share]")!.textContent;
+    expect(share()).toBe("0 %");
+    expect(host.querySelector("[data-similarity-changed]")).toBeNull();
+    await click(button("Zadano"));
+    expect(share()).toBe("37,5 %");
+    expect(host.querySelector("[data-similarity-changed]")!.textContent).toContain(t.settings.usualAssignment("0 %"));
+    await click(button(t.settings.resetAssignment));
+    expect(share()).toBe("0 %");
+    expect(said()).toContain("Najmanje 15 riječi u nizu.");
+  });
+});
+
 describe("leaving a source out of the share", () => {
   const type = (box: HTMLTextAreaElement | HTMLSelectElement, value: string) => act(async () => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), "value")!.set!.call(box, value);
@@ -191,7 +213,7 @@ describe("leaving a source out of the share", () => {
   });
   it("takes a source back with a reason and keeps the record of it", async () => {
     const { excludedBy: restoredBy, excludedAt: restoredAt } = EXCLUSION;
-    const back = ready({ state: "done", revision: 2, submitted: true, report: REPORT, share: SHARE,
+    const back = ready({ state: "done", revision: 2, submitted: true, settings: null, report: REPORT, share: SHARE,
       exclusions: [{ ...EXCLUSION, restoration: { text: "Ipak nije iz zadatka.", restoredBy, restoredAt } }] });
     const restore = vi.fn(async () => "ok" as const);
     await show([WITHOUT, back], "teacher", undefined, { restore });

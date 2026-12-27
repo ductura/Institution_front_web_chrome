@@ -10,8 +10,8 @@ import type { ActionOutcome } from "../report-exclusions/port";
 import { ExcludedSources, ExcludeSource } from "./Exclusions";
 import { First, Fix, Why } from "./Explanation";
 import { similarityMessages as t } from "./messages.hr";
-import { changes, SettingsPanel } from "./SettingsPanel";
-import { calculator, DEFAULT, sameSettings, sourceKind, type Settings, type SourceKind } from "./settings";
+import { AssignmentNote, changes, SettingsPanel } from "./SettingsPanel";
+import { calculator, DEFAULT, fromAssignment, sameSettings, sourceKind, type Settings, type SourceKind } from "./settings";
 import { CATEGORIES, EVERYTHING, excludedNow, numbered, paragraphs, parts, shown, step, type Filter, type NumberedSource, type Part, type Piece, type Place } from "./model";
 import styles from "./similarity.module.css";
 
@@ -39,8 +39,8 @@ const keyOf = ({ sourceId, start, end }: Place) => `${sourceId}:${start}-${end}`
 
 function Head({ report, share, left, sources, count, action, onSource, changed }: {
   report: Report; share: SimilarityDone["share"]; left: number; sources: readonly NumberedSource[]; count: number; action: ReactNode; onSource: (id: string) => void;
-  /** What differs under the chosen settings; null with the default ones. */
-  changed: { readonly usual: number; readonly text: string; readonly reset: () => void } | null;
+  /** What differs under the chosen settings; null with the usual ones, of the assignment or the default. */
+  changed: { readonly usual: string; readonly text: string; readonly back: string; readonly reset: () => void } | null;
 }) {
   const counted = sources.filter(({ words }) => words > 0);
   return <div className={styles.head}>
@@ -48,8 +48,8 @@ function Head({ report, share, left, sources, count, action, onSource, changed }
     <div className={styles.facts}>
       <p>{t.shareWords(share.matchedWords, report.countedWords)}. {t.summary(count, sources.length)}.</p>
       {changed !== null && <div className={styles.changed} data-similarity-changed="">
-        <p role="status"><strong>{t.settings.usual(t.share(changed.usual))}</strong> {changed.text}</p>
-        <button type="button" className={styles.act} onClick={changed.reset}>{t.settings.reset}</button>
+        <p role="status"><strong>{changed.usual}</strong> {changed.text}</p>
+        <button type="button" className={styles.act} onClick={changed.reset}>{changed.back}</button>
       </div>}
       {left > 0 && changed === null && <p data-similarity-before="">{t.before(report.percent, left)}</p>}
       {counted.length > 0 && <div className={styles.bar} role="group" aria-label={t.bySource}>{counted.map((source) =>
@@ -120,15 +120,17 @@ export type SourceActions = {
 };
 type Done = "excluded" | "restored" | "conflict";
 
-export default function SimilarityReport({ report, exclusions, share, documentId, actions = null, action = null }: Pick<SimilarityDone, "report" | "exclusions" | "share"> & {
+export default function SimilarityReport({ report, exclusions, share, settings: set, documentId, actions = null, action = null }: Pick<SimilarityDone, "report" | "exclusions" | "share" | "settings"> & {
   documentId: string; actions?: SourceActions | null; action?: ReactNode;
 }) {
   const { sources, places } = useMemo(() => numbered(report), [report]);
   const excluded = useMemo(() => excludedNow(exclusions), [exclusions]);
   const searching = report.internet?.running === true;
   // Nothing is chosen while the first result is still being completed.
-  const [chosenSettings, setSettings] = useState<Settings>(DEFAULT);
-  const settings = searching ? DEFAULT : chosenSettings;
+  const [chosenSettings, setSettings] = useState<Settings | null>(null);
+  const base = useMemo(() => fromAssignment(set), [set]);
+  const own = !sameSettings(base, DEFAULT);
+  const settings = searching ? base : chosenSettings ?? base;
   const result = useMemo(() => {
     const ask = calculator(report, sources, places, share, excluded);
     const known = new Map<string, ReturnType<typeof ask>>();
@@ -138,7 +140,7 @@ export default function SimilarityReport({ report, exclusions, share, documentId
     };
   }, [report, sources, places, share, excluded]);
   const current = result(settings);
-  const changedNow = !sameSettings(settings, DEFAULT);
+  const changedNow = !sameSettings(settings, base);
   const counted = useMemo(() => current.sources.filter(({ id }) => !excluded.has(id)), [current, excluded]);
   const kinds = useMemo(() => (["paper", "web"] satisfies SourceKind[]).filter((kind) => sources.some(({ url }) => sourceKind(url) === kind)), [sources]);
   const summary = useRef<HTMLElement>(null);
@@ -178,7 +180,7 @@ export default function SimilarityReport({ report, exclusions, share, documentId
   const countOf = (category: Filter["category"]) => shown(current.places, { ...filter, category }, excluded).length;
   // A choice of places made under other settings may show nothing under these.
   const change = (next: Settings) => { setSettings(next); setFilter(EVERYTHING); };
-  const reset = () => { change(DEFAULT); summary.current?.focus(); };
+  const reset = () => { change(base); summary.current?.focus(); };
   const showAll = () => { setFilter(EVERYTHING); setSettings(DEFAULT); };
   const said = async (sent: Promise<ActionOutcome>, ok: Done) => {
     setDone(null);
@@ -192,11 +194,13 @@ export default function SimilarityReport({ report, exclusions, share, documentId
   return <div className={styles.report} data-similarity-report="">
     {searching && <p role="status" className={styles.first} data-similarity-first="">{t.firstResult}</p>}
     <Head report={report} share={current} left={excluded.size} sources={counted} count={current.places.filter(({ sourceId }) => !excluded.has(sourceId)).length} action={action} onSource={onlySource}
-      changed={changedNow ? { usual: share.percent, text: changes(settings), reset } : null} />
+      changed={changedNow ? { usual: (own ? t.settings.usualAssignment : t.settings.usual)(t.share(result(base).percent)),
+        text: changes(settings) || t.settings.none, back: own ? t.settings.resetAssignment : t.settings.reset, reset } : null} />
     {done !== null && <p ref={notice} tabIndex={-1} role="status" className={styles.done} data-similarity-notice={done}>
       {done === "excluded" ? t.excludedDone(current.percent) : done === "restored" ? t.restoredDone(current.percent) : t.conflict}</p>}
+    <AssignmentNote settings={base} />
     <p className={styles.note}>{t.note}</p>
-    {places.length > 0 && !searching && <SettingsPanel settings={settings} result={result} kinds={kinds} categories={places.map(({ category }) => category)} onChange={change} summaryRef={summary} />}
+    {places.length > 0 && !searching && <SettingsPanel settings={settings} base={base} result={result} kinds={kinds} categories={places.map(({ category }) => category)} onChange={change} summaryRef={summary} />}
     {places.length === 0 ? <p role="status" className={styles.none}>{searching ? t.emptySoFar : t.empty}</p> : <>
       <div className={styles.tools}>
         <div role="group" aria-label={t.filters} className={styles.filters}>

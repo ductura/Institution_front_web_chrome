@@ -19,6 +19,7 @@ import { practiceOf } from "../assignment-form/form-checks";
 import { QuestionLive } from "../assignment-form/QuestionField";
 import { AssignmentPage, useAssignmentRead } from "./page-state";
 import SubmissionRulesLive from "./SubmissionRulesLive";
+import SimilaritySetting from "./SimilaritySetting";
 import PracticeFeedbackSetting from "./PracticeFeedbackSetting";
 
 import ui from "./AssignmentVersion.module.css";
@@ -135,6 +136,7 @@ export default function AssignmentVersionPage({ assignmentId }: { assignmentId: 
             <summary>Pravila predaje</summary>
             <div id="predaja-zadatka" tabIndex={-1}><SubmissionRulesLive assignmentId={assignmentId} /></div>
           </details>
+          <SimilaritySetting key={assignmentId} assignmentId={assignmentId} />
           <details data-setting="">
             <summary>Kriteriji vrednovanja</summary>
             <div id="kriteriji-zadatka" tabIndex={-1}><RubricLive assignmentId={assignmentId} /></div>

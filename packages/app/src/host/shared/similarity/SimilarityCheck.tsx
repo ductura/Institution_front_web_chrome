@@ -10,6 +10,8 @@ import { visiblePoll } from "../visible-poll";
 import { similarityMessages as t } from "./messages.hr";
 import type { SimilarityPort } from "./port";
 import SimilarityReport, { type SourceActions } from "./SimilarityReport";
+import { AssignmentNote } from "./SettingsPanel";
+import { fromAssignment } from "./settings";
 import styles from "./similarity.module.css";
 
 const POLL = { baseMs: 3_000, maxMs: 15_000 } as const;
@@ -82,13 +84,14 @@ export default function SimilarityCheck({ port, documentId, role, onSignedOut }:
   const failure = problem !== null && <p role="alert" className={styles.problem}>{problem === "wait" ? t.wait : t.startFailed}</p>;
   const button = (label: string, main: boolean) => <button type="button" className={main ? styles.main : styles.act} disabled={asked} onClick={() => void start()}>{asked ? t.starting : label}</button>;
   const own = role === "student" && !state.submitted && <p className={styles.note} data-only-you="">{t.onlyYou}</p>;
-  if (state.state === "done") return <>{own}<SimilarityReport report={state.report} exclusions={state.exclusions} share={state.share} documentId={documentId} actions={actions} />{failure}</>;
+  if (state.state === "done") return <>{own}<SimilarityReport report={state.report} exclusions={state.exclusions} share={state.share} settings={state.settings} documentId={documentId} actions={actions} />{failure}</>;
   return <div className={styles.waiting} data-similarity-state={state.state}>
     {state.state === "running" ? <p role="status" className={styles.running}>{t.running}</p> : <>
       <p role="status">{state.state === "unreadable" ? t.unreadable[state.reason] : t[state.state]}</p>
       {state.state === "none" && <p className={styles.quiet}>{t.noneHint}</p>}
       {state.state !== "unreadable" && button(state.state === "none" ? t.start : t.startAgain, true)}
     </>}
+    <AssignmentNote settings={fromAssignment(state.settings)} />
     {own}{failure}
   </div>;
 }

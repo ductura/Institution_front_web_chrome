@@ -1,6 +1,6 @@
 // PODUDARNOST: the settings of the report: what counts into the share, how long a match and how large a source must be.
 // Computed from the report alone; nothing is saved or sent. With the default settings the share is the server's.
-import type { SimilarityReport } from "../../../../../../src/client/work-similarity";
+import type { AssignmentSettings, AssignmentSettingsInput, SimilarityReport } from "../../../../../../src/client/work-similarity";
 import { CATEGORIES, NONE, type Category, type NumberedSource, type Place } from "./model";
 
 export type SourceKind = "paper" | "web";
@@ -25,6 +25,16 @@ const sameSet = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length &
 export const sameSettings = (a: Settings, b: Settings) =>
   a.minWords === b.minWords && a.minSource === b.minSource && sameSet(a.categories, b.categories) && sameSet(a.without, b.without);
 export const toggled = <T>(list: readonly T[], one: T): readonly T[] => (list.includes(one) ? list.filter((other) => other !== one) : [...list, one]);
+
+/** What the teacher set for the assignment; the default when nothing was set. */
+export const fromAssignment = (set: AssignmentSettings | null): Settings => set === null ? DEFAULT
+  : { categories: set.categories, minWords: set.minWords, minSource: set.minSource, without: set.without === null ? [] : [set.without] };
+/** For the server, or null when the choice cannot be saved: nothing would count, or no source would be looked at. */
+export function toAssignment({ categories, minWords, minSource, without }: Settings): AssignmentSettingsInput | null {
+  const words = MIN_WORDS.find((n) => n === minWords), source = MIN_SOURCE.find((n) => n === minSource);
+  if (categories.length === 0 || without.length > 1 || words === undefined || source === undefined) return null;
+  return { own: !sameSettings({ categories, minWords, minSource, without }, DEFAULT), categories: [...categories], minWords: words, minSource: source, without: without[0] ?? null };
+}
 
 const PAPERS = /(?:^|\.)(?:doi\.org|hrcak\.srce\.hr|dabar\.srce\.hr|openalex\.org|arxiv\.org|europepmc\.org|ncbi\.nlm\.nih\.gov|core\.ac\.uk|hal\.science|zenodo\.org)$|^(?:repozitorij|repository|zir|eprints|bib)\./;
 /** Scholarly works apart from ordinary web pages, by the host. A source without a web address is neither. */
