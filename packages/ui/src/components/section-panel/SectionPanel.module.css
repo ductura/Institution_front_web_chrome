@@ -12,7 +12,7 @@
 }
 .panel:focus-within { z-index: 1; }
 .title {
-  margin: 0; font-family: var(--ff-display); font-size: var(--fs-title-lg); font-weight: 500; line-height: var(--lh-heading);
+  margin: 0; font-family: var(--ff-display); font-size: var(--fs-title-sm); font-weight: 500; line-height: var(--lh-heading);
   letter-spacing: var(--tracking-display); text-wrap: balance;
 }
 /* The blocks inside are one column, a density gap apart. */

@@ -97,6 +97,12 @@ describe("Spoji retke", () => {
   };
   const offered = () => document.querySelector("[data-paste-lines]") !== null;
   const click = (label: string) => act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); });
+  /** Runs `act` a minute later by the clock the undo history reads. */
+  const later = async (act: () => Promise<void>) => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    try { await act(); } finally { clock.mockRestore(); }
+  };
   const lines = () => editor.state.doc.content.content.map((block) => block.textContent);
 
   it.each(["paragraph", "bulletItem", "quote"])("joins the lines in a %s, leaves the text around them, undoes and replays", async (type) => {
@@ -104,14 +110,14 @@ describe("Spoji retke", () => {
     await paste(PDF);
     expect(lines()).toHaveLength(6);
     expect(offered()).toBe(true);
-    const pasted = editor.state.doc;
-    await click(t.join);
+    await later(() => click(t.join));
     const joined = [`Uvod. ${JOINED[0]}`, `${JOINED[1]}Kraj.`, "Iza."];
     expect(lines()).toEqual(joined);
     expect(editor.state.selection.from).toBe(editor.state.doc.child(0).nodeSize + 1 + JOINED[1]!.length);
     expect(document.body.textContent).toContain(t.joined);
     await act(async () => { editor.commands.undo(); });
-    expect([pasted.textContent, "Uvod. Kraj.Iza."]).toContain(editor.state.doc.textContent);
+    // ED-POB-14: the paste and the join go back in one step, however late the join came.
+    expect(editor.state.doc.textContent).toBe("Uvod. Kraj.Iza.");
     await act(async () => { editor.commands.redo(); });
     expect(lines()).toEqual(joined);
     const built = (await recorder.takeSegment({

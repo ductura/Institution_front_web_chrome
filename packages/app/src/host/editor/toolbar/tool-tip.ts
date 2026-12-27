@@ -55,6 +55,8 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   focus: "Sakrij sve osim lista da se lakše skoncentriraš.",
   commands: "Sve naredbe editora na jednom mjestu.",
   help: "Kratke upute za pisanje u editoru.",
+  history: "Ranije spremljene verzije ovog rada.",
+  read: "Čita rad naglas, uz izbor glasa.",
   more: t.moreDescription,
   blockStyle: t.blockStyleDescription,
 };
@@ -69,6 +71,7 @@ export const TOOL_GROUPS: Readonly<Record<string, string>> = {
   cite: "Izvori i bilješke", quick: "Izvori i bilješke", comment: "Izvori i bilješke", hole: "Izvori i bilješke", marks: "Izvori i bilješke",
   insert: "Umetanje", convert: "Umetanje", phrases: "Umetanje",
   cntHole: "Provjera i slanje", cntCmt: "Provjera i slanje", cntSrc: "Provjera i slanje", send: "Provjera i slanje",
+  history: "Dokument", read: "Dokument",
   find: "Dokument", view: "Dokument", export: "Dokument", focus: "Dokument", commands: "Dokument", help: "Dokument", more: "Dokument",
 };
 

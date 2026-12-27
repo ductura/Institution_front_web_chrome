@@ -63,7 +63,7 @@ export function RoundReview({ work, changes = changesPort, revision = revisionPo
       <RevisionSection documentId={work.documentId} current={current} port={revision}>
         {(rev) => <>{rev.banner}{rev.action}{rev.dialog}</>}
       </RevisionSection>
-      {work.href !== null && <a className="rowlink" href={work.href}>{t.openWork}<LinkArrow /></a>}
+      {work.href !== null && <a className="rowlink" data-quiet="" href={work.href}>{t.openWork}<LinkArrow /></a>}
     </Card>
     </div>
   );

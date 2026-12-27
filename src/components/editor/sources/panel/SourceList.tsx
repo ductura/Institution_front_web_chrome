@@ -6,7 +6,7 @@
  * the "Stanje literature" summary (left out where the host draws its own). It writes nothing itself; `onCite` does.
  */
 
-import { useContext, useId, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type DragEvent, type ReactNode } from "react";
 
 import { Dialog, SearchField } from "@ductura/ui";
 
@@ -45,9 +45,11 @@ type Props<T extends ListedSource> = {
   emptyText?: string;
   /** "Detalji": the host opens its own window for the source (the sample's `sourceDialog`) and returns true; false or absent opens the shared one. */
   onDetails?: (item: T) => boolean;
+  /** ED-POB-84: a row of an editable work can be dragged; the host says what the drag carries. */
+  onDrag?: (item: T, event: DragEvent<HTMLElement>) => void;
 };
 
-export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false, emptyText, onDetails }: Props<T>) {
+export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false, emptyText, onDetails, onDrag }: Props<T>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const shown = filterSources(items, query);
@@ -70,7 +72,10 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
           // ED-132: "Pokaži u literaturi" finds the row of a citation's source by its entry.
           // ED-OGL-5 (sample `sourcesPane`): a `section.source` row with the kind and the citation count, the name,
           // the rest of the entry, "Umetni navod" and "Detalji"; the row's own actions open under "Detalji".
-          <section key={item.entry} className={styles.source} data-literature-entry={item.entry} data-open={on ? "" : undefined}>
+          <section key={item.entry} className={styles.source} data-literature-entry={item.entry} data-open={on ? "" : undefined}
+            draggable={editable && onDrag ? true : undefined}
+            // Selected text dragged out of the row stays the browser's.
+            onDragStart={editable && onDrag ? (event) => { if (event.target === event.currentTarget) onDrag(item, event); } : undefined}>
             <small>{item.uses === undefined ? kind : `${kind}, ${t.uses(item.uses)}`}</small>
             <h4>{head}</h4>
             {rest ? <p>{rest}</p> : null}

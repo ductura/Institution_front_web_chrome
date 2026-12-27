@@ -1,7 +1,7 @@
 // Mreza ostaje zatvorena u aplikaciji (DAN-1657, Lekta v2.2.18).
 //
-// U Lekti prijenos koji nije postavljen znaci `globalThis.fetch` (src/config/network.ts), a pravopis bez
-// tvornice dinamicki ucitava Lektin rjecnik i WASM (spellcheck-default-loader). Ductura zato zatvara sve
+// U Lekti prijenos koji nije postavljen znaci `globalThis.fetch` (src/config/network.ts), a pravopis kroz
+// spellcheck-lekta dinamicki ucitava Lektin rjecnik i WASM (spellcheck-default-loader). Ductura zato zatvara sve
 // cetiri mrezne tocke tek uvozom ductura/adapteri.ts. Ovaj test cuva da nijedan uvoz paketa iz aplikacije
 // (packages/app/src i src/components, ukljucujuci module-workere) ne dosegne te module, osim kroz
 // ductura/adapteri.ts. Novi uvoz koji ih dosegne mora prvo uvesti ductura/adapteri.ts.
@@ -99,7 +99,7 @@ describe("mreza ostaje zatvorena u aplikaciji", () => {
       "src/tools/tool-analytics.ts",
       "src/config/network.ts",
     ]);
-    expect(lanacDoMreze(join(PKG, "src", "audits", "spellcheck-runner.ts"))?.at(-1)).toBe("src/audits/spellcheck-default-loader.ts");
+    expect(lanacDoMreze(join(PKG, "src", "audits", "spellcheck-lekta.ts"))?.at(-1)).toBe("src/audits/spellcheck-default-loader.ts");
     expect(lanacDoMreze(join(PKG, "dict", "pogon.ts"))).toBeNull();
     expect(posix.basename(ADAPTERI)).toBe("adapteri.ts");
   });

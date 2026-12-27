@@ -56,6 +56,10 @@ describe("process summary extras (F4-PRE-R04)", () => {
     const dictated = [{ ...segments[0]!, unknownInput: true }];
     const own = await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 100, changes: 10 } }), "work.origin-segments.get": ok({ revision: 4, segments: dictated }) }));
     expect(own.kind === "ready" && own.value.marks).toEqual(["Uneseno bez tipkanja: 1"]);
+    // ED-POB-37: a range of a note is not a mark in the text the map draws.
+    const noted = [...segments, { ...segments[0]!, kind: "typed", note: 0 }];
+    const marked = await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 100, changes: 10 } }), "work.origin-segments.get": ok({ revision: 4, segments: noted }) }));
+    expect(marked.kind === "ready" && marked.value.marks).toEqual(["Zalijepljeno, izvor nepoznat: 1"]);
     expect(await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 100, changes: 10 } }) }))).toEqual({ kind: "unavailable" });
   });
 

@@ -1,3 +1,5 @@
+import { commandNamesHr as names } from "../../components/editor/commands/command-names.hr";
+
 /**
  * Interface text, Croatian (D-84: demo interface text in keys).
  *
@@ -21,6 +23,7 @@ export const editorPanelLayoutsHr = {
   closePanel: "Zatvori panel",
   // STUD-1: the bottom dock on a phone (student package, workspace.js `dock()`).
   dock: { label: "Dijelovi radnog prostora", contents: "Sadržaj", sources: "Izvori", write: "Piši", mentor: "Mentor", check: "Provjera" },
+  // ED-POB-69: the rail's way into the one window of view modes.
   layout: "Raspored",
   mobile: "Na mobitelu",
   same: "Kao na računalu",
@@ -1742,12 +1745,27 @@ export const hr = {
       takeServerHelp: "Lokalne promjene se odbacuju iz rada. Tekst s ovog uređaja ostaje samo kao kopija na uređaju.",
       keepLocal: "Zadrži tekst s ovog uređaja",
       keepLocalHelp: "Uzima se svježa verzija s poslužitelja, a tekst s ovog uređaja šalje se kao nova verzija iznad nje.",
+      keepBoth: "Zadrži obje verzije",
+      keepBothHelp: "Rad se nastavlja s tekstom s ovog uređaja, a verzija s poslužitelja ostaje u Povijesti rada. Vidi je i nastavnik, a u timskom radu i članovi tima.",
+      serverCopyName: "Verzija s poslužitelja",
+      notHolder: "Obje verzije u ovom radu može zadržati samo član tima na čije se ime rad vodi. Ništa se nije promijenilo. Odaberite jednu od dvije mogućnosti iznad.",
       working: "Radim…",
       refused: "Odluka nije primijenjena. Tekst je ostao kakav je bio. Pokušajte ponovno.",
       failed: "Odluka nije primijenjena jer poslužitelj ne odgovara. Tekst je ostao kakav je bio.",
       signedOut: "Odluka nije primijenjena jer je prijava istekla. Tekst je ostao na uređaju. Prijavite se ponovno pa odlučite.",
       signedOutRead: "Prijava je istekla, pa se verzija s poslužitelja ne može pročitati. Tekst ostaje na uređaju. Prijavite se ponovno pa pokušajte opet.",
       cancel: "Zatvori",
+    },
+    // OPORAVAK-SLANJA: owner approved the text on 27 Dec (docs/snimke/OS-2b).
+    undeliveredDialog: {
+      title: "Poslužitelj ne preuzima promjene s ovog uređaja",
+      introTitle: "Vaš tekst je na ovom uređaju",
+      intro: "Odaberite s kojim tekstom nastavljate rad. Ništa se ne briše bez vašeg izbora.",
+      diffHeading: "Istaknuto je ono što postoji samo na ovom uređaju.",
+      keepMine: "Zadrži moj tekst",
+      keepMineHelp: "Šalje se kao nova verzija, a u zapisu ostaje napomena da dio koraka pisanja nije zaprimljen. Vidi je i nastavnik.",
+      takeServer: "Uzmi verziju s poslužitelja",
+      takeServerHelp: "Rad se nastavlja od zadnje zaprimljene verzije. Tekst s ovog uređaja ostaje samo kao kopija na uređaju.",
     },
     exportText: "Izvezi tekst",
   },
@@ -1802,9 +1820,9 @@ export const hr = {
       variant: "Inačica odlomka",
     },
     convertItems: {
-      toQuote: "Označeno u blok-citat",
+      toQuote: names.toQuote,
       fromQuote: "Blok-citat u odlomak",
-      toFootnote: "Označeno u fusnotu",
+      toFootnote: names.toFootnote,
     },
     exportItems: {
       docx: "Word (.docx)",
@@ -1819,6 +1837,7 @@ export const hr = {
       "≠": "različito", "≈": "približno", "§": "paragraf", "€": "euro", "‰": "promil", "†": "preminuo",
       "µ": "mikro", "α": "alfa", "β": "beta", "χ": "hi", "²": "na kvadrat", "³": "na treću", "½": "polovina",
       "→": "strelica", "\u00a0": "razmak koji se ne lomi",
+      "\u00ad": "meka crtica, riječ se smije rastaviti ovdje", "\u2011": "crtica koja se ne lomi",
     } as Record<string, string>,
   },
   outline: {
@@ -2269,6 +2288,12 @@ export const hr = {
         "Praznina u zapisu je razdoblje između dvaju dijelova zapisa koje je poslužitelj primio, za koje izmjene nisu stigle na poslužitelj. Ne govori ništa o tome kako je rad pisan.",
       item: "Praznina u zapisu",
       none: "Nema praznina u zapisu.",
+      before: "prije {to}",
+      stepsNotReceived: {
+        between: "Dio ranijih koraka nije stigao na poslužitelj: između {from} i {to}.",
+        before: "Dio ranijih koraka nije stigao na poslužitelj: prije {to}.",
+        note: "Tako je javio preglednik pri slanju. Uzrok nepoznat.",
+      },
     },
     // Forms after a number: nominative, and genitive after "od".
     units: {
@@ -2737,6 +2762,8 @@ export const hr = {
     gapStopped: "Nakon promjene {a} zapis je prekinut. Nije poznato zašto ni što se dalje događalo.",
     gapStoppedStart: "Zapis je prekinut prije prve zabilježene promjene. Nije poznato zašto ni što se dalje događalo.",
     gapStoppedNote: "Ostatak zapisa se ne reproducira: nema provjerenog teksta od kojeg bi se nastavilo.",
+    stepsNotReceivedText: "Dio koraka pisanja prije promjene {n} nije zaprimljen.",
+    stepsNotReceivedNote: "Tako je javio preglednik pri slanju. Uzrok nepoznat.",
     resolutionTitle: "Riješen sukob verzija",
     resolutionText: "Zadržan je tekst iz sesije u kojoj se radilo na starijoj verziji rada.",
     resolutionNote: "Ranije potvrđene promjene iz druge sesije ostaju u zapisu.",

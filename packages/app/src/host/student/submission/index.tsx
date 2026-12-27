@@ -256,7 +256,7 @@ export function SubmitStepPage({ assignmentId }: { assignmentId: string }) {
                 stage={submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, Date.now())} timing={timing} />
             : <SubmitStep assignmentId={id} title={checked.kind === "ready" ? checked.title : ""} dueAt={checked.kind === "ready" ? checked.dueAt : null}
                 stage={checked.kind === "ready" ? submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, Date.now()) : { kind: "unavailable" }}
-                timing={timing} kind={checked.kind === "ready" ? checked.kindLabel : undefined} />}
+                timing={timing} refreshTiming={() => timingFor(checked, id)} kind={checked.kind === "ready" ? checked.kindLabel : undefined} />}
         </StepsShell>
       )}
     </Shown>

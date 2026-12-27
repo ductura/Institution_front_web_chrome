@@ -57,6 +57,12 @@ describe("event facts", () => {
     expect(uses[1]!.paragraphs).toEqual([{ id: "p2", ordinal: 5, last: 2 }, { id: "p3", ordinal: 7, last: null }]);
   });
 
+  it("finds a source cited only inside a formatted footnote, in its place (ED-POB-38)", () => {
+    const note = { type: "footnote", text: "Vidi", content: [text("Vidi "), cite("s1", "3")] };
+    const uses = sourceUses({ ...work, nodes: [node("p1", [note, cite("s2")])] }, histories);
+    expect(uses.map((use) => [use.sourceId, use.paragraphs.map((p) => p.id)])).toEqual([["s1", ["p1"]], ["s2", ["p1"]]]);
+  });
+
   it("counts whole characters over every paragraph", () => {
     expect(changedCharacters([{ removed: "č", inserted: "😀a" }, { removed: "", inserted: "b" }])).toEqual({ added: 3, removed: 1 });
   });

@@ -5,6 +5,7 @@ import { PageFrame, PageState, reducedMotion, SegmentedControl, LinkArrow } from
 import "@ductura/ui/editor-fonts.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
+import { editText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { positionScope, useReplayPosition } from "./useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
@@ -52,6 +53,7 @@ import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { ProcessPerspective } from "@/components/summary/ProcessPerspective";
 import { madeMessages } from "./made/messages.hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
+import { formatDateTimeHr } from "@/lib/i18n/hr";
 
 import { replayStart, sentenceStart } from "./start";
 import { previousView, seeView, viewTrail, type View, type ViewTrail } from "./view-history";
@@ -65,7 +67,8 @@ import { rowEvidence } from "./made/session-panel";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
-import { CAPTION_SECONDS, captionOf, captionReview } from "./captioned";
+import { CAPTION_SECONDS, captionOf, captionReview, sentences } from "./captioned";
+import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
 import { useQuickClock } from "./quick-clock";
@@ -297,9 +300,10 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
-  const quick = useMemo(() => preview === "captions"
-    ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped") : preview,
-  [preview, allChanges, sourceLog, sent, gaps, player.end]);
+  const placed = useReviewEvents(preview !== 0, currentWork, record, submitted, shownOf);
+  const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
+    [preview, allChanges, sourceLog, sent, gaps, player.end, placed]);
+  const quick = preview === "captions" ? titled ?? 0 : preview;
   const sourceCounts = useMemo(() => sessionSources(sourceLog, spans), [sourceLog, spans]);
   const blocksBefore = useCallback((index: number) => replayBlocks(player.documentBefore(index)), [player]);
   const blocksAt = useCallback((index: number) => replayBlocks(player.documentAt(index)), [player]);
@@ -548,8 +552,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     if (!quick) return null;
     const required = new Set(playbackStops);
     if (pauseAtMarks) markAt.forEach(index => required.add(index));
-    return schedule(player.total, quick, quickEvents(allChanges, histories), spans.map(s => s.last), required);
-  }, [quick, playbackStops, pauseAtMarks, markAt, player.total, allChanges, histories, spans]);
+    return schedule(player.total, quick, quickEvents(allChanges, histories), spans.map(s => s.last), required, titled);
+  }, [quick, titled, playbackStops, pauseAtMarks, markAt, player.total, allChanges, histories, spans]);
   const clock = useQuickClock(review, n, quickSpeed, playing, pauseAtMarks ? markAt : null, playbackStops,
     setN, setPlaying, setStoppedAt);
   useEffect(() => {
@@ -800,7 +804,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   };
   const parts: ChangePart[] = touchedHistories.flatMap(({ id, history }) => {
     const entry = history.find((e) => e.entry === "change" && e.index === n);
-    return entry?.entry === "change" ? [{ ordinal: ordinal(id), removed: entry.removed, inserted: entry.inserted }] : [];
+    return entry?.entry === "change" ? [{ ordinal: ordinal(id), ...editText(entry) }] : [];
   });
   const shownNode = nodes.find((node) => node.id === shownId);
   const rows = shownHistory === null ? [] : historyRows(shownHistory, n, shownNode === undefined ? null : nodeText(shownNode));
@@ -1007,7 +1011,9 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     else if (act === "first") seek(steps[0] ?? null);
     else seek(steps[steps.length - 1] ?? null);
   };
-  const caption = typeof quick === "number" || !change ? undefined : peeking ? compareMessages.before(n)
+  // With a length chosen only a key moment has a title; the captioned review titles every change.
+  const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
+    : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
     : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
   const spoken = change === null ? t.startLive : held ? "" : describeChange(n, change.kind, parts, change);
 
@@ -1046,7 +1052,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const paragraphHistory = paragraphId === null ? [] : histories.get(paragraphId) ?? [];
   const paragraphChanges = paragraphId === null ? [] : paragraphHistory.flatMap((e) => {
     if (e.entry !== "change") return [];
-    const words = groupWords({ first: e.index, last: e.index }, e.index, new Map([[e.index, [{ blockId: paragraphId, before: e.before ?? "", after: e.after ?? "" }]]]));
+    const words = groupWords({ first: e.index, last: e.index, ...(e.footnotes && { footnotes: e.footnotes }) }, e.index, changedParagraphs(new Map([[paragraphId, [e]]])));
     return [{ index: e.index, kind: kinds.get(e.index) ?? "type" as const, removed: words.removed, inserted: words.inserted, annotation: annotationLabel(e), level: levelOf(e) }];
   });
   // Tab stays in the open window (WCAG 2.4.3): from its last control it goes to the first, and back.
@@ -1271,7 +1277,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
                     const prior = pieces[index - 1];
                     const lead = p.apart || (prior && prior.kind !== p.kind) ? " " : "";
                     if (p.kind === "gap") {
-                      return <span key={`g${p.first}`} hidden={p.first > n}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}</span>{" "}</span>;
+                      return <span key={`g${p.first}`} hidden={p.first > n}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}. {m.gapCause}</span>{" "}</span>;
                     }
                     // The prefix ends at the recorded step, including a deletion or a paste as one edit.
                     const c = cutAt(p, n);
@@ -1414,6 +1420,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const sourceHistory = <SourceHistory record={record} events={sourceLog}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   // A record that breaks off is said on the page itself; a whole one is part of the introduction in the limits at the foot.
+  const received = sessions.at(-1)?.endedAt;
   const damaged = checked !== null && (player.end === "stopped" || player.entries.some((e) => e.entry === "gap"));
   const boundary = !damaged && checked && <span data-replay-boundary="">{checked}</span>;
   const tabs = (views || perspective) && <div className={styles.caps}>
@@ -1726,11 +1733,12 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
             {rail}
-            {n > 0 && <button type="button" className="btn secondary" onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}</button>}
+            {n > 0 && <button type="button" className={styles.openChange} onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}<LinkArrow /></button>}
           </Fold>
         </Story>
         <RecordLimits>
           <div ref={setLimits} />
+          {received && <p>{m.received(formatDateTimeHr(received))}</p>}
           {!perspective && (intro !== undefined || boundary) && <p>{intro}{intro && boundary && " "}{boundary}</p>}
           {spans.length > 0 && <p>{madeMessages.derived}</p>}
         </RecordLimits>

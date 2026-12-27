@@ -8,12 +8,17 @@ import { Button, Dialog } from "@ductura/ui";
 import { CropDialog } from "../../../../../../src/components/editor/rich/table-image/CropDialog";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { copyPicture } from "../../../../../../src/components/editor/rich/table-image/picture-copy";
+import { normalizeCrop } from "../../../../../../src/components/editor/rich/table-image/image-ops";
 import type { ImageCrop } from "../../../../../editor-core/src/document/document/schema";
 import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar";
 import { askForCaption } from "../caption/caption-edit";
 import { captionHr } from "../caption/messages.hr";
+import { startCropOnSheet, type SheetCrop } from "./crop-on-sheet";
+import { IMAGE_ACTION_EVENT, type ImageAction } from "./image-action-event";
 import { imageHostHr as t } from "./messages.hr";
+import { tableHr } from "../table/messages.hr";
+import { chartSourceTable, useTableChart } from "../table/useTableChart";
 import type { DragAlign } from "./resize-width";
 import styles from "./ImagePlacement.module.css";
 
@@ -94,18 +99,72 @@ function Placement({ editor, selection, close }: { editor: Editor; selection: No
   </Dialog>;
 }
 
-export function ImagePlacement({ editor }: { editor: Editor }) {
+/** A picture drawn from a table offers its kind where it was clicked; each choice draws it anew from that table. */
+function ChartChoice({ editor, selection, workId, version }: { editor: Editor; selection: NodeSelection; workId: string; version: number | undefined }) {
+  const makeChart = useTableChart(editor, workId, version);
+  const table = chartSourceTable(editor.state.doc, selection.node.attrs.source);
+  if (!table) return null;
+  return <span role="group" aria-label={tableHr.chartKind(table.number)}>
+    {(["bar", "line"] as const).map((kind) => <Button key={kind} tone="quiet" onPointerDown={(e) => e.preventDefault()}
+      onClick={() => void makeChart(kind, table.id, { node: selection.node, at: selection.from })}>
+      {kind === "bar" ? tableHr.chartRefreshBar : tableHr.chartRefreshLine}</Button>)}
+  </span>;
+}
+
+export function ImagePlacement({ editor, workId = "", version, onReplace }: {
+  editor: Editor; workId?: string; version?: number;
+  /** Picks a file that takes the place of the chosen picture. */
+  onReplace?: (selection: NodeSelection) => void;
+}) {
   const selected = useSyncExternalStore((sync) => {
     editor.on("transaction", sync); editor.on("update", sync);
     return () => { editor.off("transaction", sync); editor.off("update", sync); };
   }, () => current(editor), () => null);
   const [target, setTarget] = useState<NodeSelection | null>(null);
   const [cropping, setCropping] = useState<NodeSelection | null>(null);
+  const [onSheet, setOnSheet] = useState<{ selection: NodeSelection; crop: SheetCrop } | null>(null);
+  // The frame belongs to one chosen picture: any other selection, a change of the picture or leaving takes it away.
+  useEffect(() => {
+    if (onSheet && onSheet.selection !== selected) setOnSheet(null);
+  }, [onSheet, selected]);
+  useEffect(() => () => onSheet?.crop.stop(), [onSheet]);
+  // NAR-5: the same two buttons, asked for from the right-click menu.
+  useEffect(() => {
+    if (editor.isDestroyed) return undefined;
+    const dom = editor.view.dom;
+    const onAction = (event: Event) => {
+      const selection = current(editor);
+      if (!selection) return;
+      if ((event as CustomEvent<ImageAction>).detail === "placement") setTarget(selection); else onReplace?.(selection);
+    };
+    dom.addEventListener(IMAGE_ACTION_EVENT, onAction);
+    return () => dom.removeEventListener(IMAGE_ACTION_EVENT, onAction);
+  }, [editor, onReplace]);
   if (!selected && !target && !cropping) return null;
+  // The frame held the focus; it goes back to the text, so that undo reaches the editor.
+  const leaveCrop = () => { setOnSheet(null); editor.view.focus(); };
+  const startCrop = (selection: NodeSelection) => {
+    const crop = startCropOnSheet(editor.view.nodeDOM(selection.from), selection.node.attrs.crop as ImageCrop | null, leaveCrop);
+    if (crop) setOnSheet({ selection, crop }); else setCropping(selection);
+  };
+  if (onSheet && onSheet.selection === selected) {
+    return <BelowBar>
+      <span role="status">{t.cropHint}</span>
+      <Button onPointerDown={(e) => e.preventDefault()} onClick={() => {
+        change(editor, onSheet.selection, { crop: normalizeCrop(onSheet.crop.value()) });
+        leaveCrop();
+      }}>{t.cropApply}</Button>
+      <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={() => onSheet.crop.reset()}>{tableImageMessages.cropReset}</Button>
+      <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => { setOnSheet(null); setCropping(onSheet.selection); }}>{t.cropSliders}</Button>
+      <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={leaveCrop}>{t.cancel}</Button>
+    </BelowBar>;
+  }
   return <BelowBar>
     <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => setTarget(selected)}>{t.placement}</Button>
-    {selected?.node.attrs.attachmentId && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => setCropping(selected)}>{tableImageMessages.crop}</Button>}
+    {selected?.node.attrs.attachmentId && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => startCrop(selected)}>{tableImageMessages.crop}</Button>}
+    {selected && onReplace && <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={() => onReplace(selected)}>{t.replace}</Button>}
     {selected && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => askForCaption(editor.view.dom, { pos: selected.from })}>{captionHr.open}</Button>}
+    {selected && workId !== "" && <ChartChoice editor={editor} selection={selected} workId={workId} version={version} />}
     {target && <Placement editor={editor} selection={target} close={() => setTarget(null)} />}
     {cropping && <Crop editor={editor} selection={cropping} close={() => setCropping(null)} />}
   </BelowBar>;

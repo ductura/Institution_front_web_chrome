@@ -6,6 +6,7 @@ import { searchableListHr } from "../components/searchable-list/messages.hr";
 import { sideShellHr } from "../components/side-shell/messages.hr";
 import { sourceFormHr } from "../components/source-form/messages.hr";
 import { timelineMessages } from "../components/timeline/messages.hr";
+import { toolRingHr } from "../components/tool-ring/messages.hr";
 import { fingerprintMessages } from "../fingerprint/messages.hr";
 import { stateTagMessages } from "../state-tag/messages.hr";
 import { stepLabels } from "../steps/messages.hr";
@@ -28,6 +29,7 @@ export const uiMessagesHr = {
   sideShell: sideShellHr,
   sourceForm: sourceFormHr,
   timeline: timelineMessages,
+  toolRing: toolRingHr,
   fingerprint: fingerprintMessages,
   stateTag: stateTagMessages,
   steps: stepLabels,

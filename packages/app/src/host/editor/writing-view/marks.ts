@@ -5,14 +5,14 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 // Never decorate joiners or non-joiners: they shape scripts and emoji.
 const special = new Map([
-  ["\t", "tab"], ["\u00ad", "soft-hyphen"], ["\u200b", "zero-width"],
+  ["\t", "tab"], ["\u00ad", "soft-hyphen"], ["\u200b", "zero-width"], ["\u2011", "fixed-hyphen"],
   ["\u00a0", "fixed"], ["\u2007", "fixed"], ["\u202f", "fixed"],
 ]);
 
 export const marksKey = new PluginKey<DecorationSet>("ductura-writing-marks");
 
 function scanText(text: string, from: number, marks: Decoration[]) {
-  for (const match of text.matchAll(/[\t\u00ad\u200b\p{Zs}]/gu)) {
+  for (const match of text.matchAll(/[\t\u00ad\u200b\u2011\p{Zs}]/gu)) {
     const at = from + match.index;
     const kind = special.get(match[0]) ?? "space";
     marks.push(Decoration.inline(at, at + 1, { "data-writing-space": kind }));

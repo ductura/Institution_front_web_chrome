@@ -88,6 +88,19 @@ export async function annotatedReplay(): Promise<ReplayFixture> {
   } };
 }
 
+/** The third change opens a segment whose client said that steps before it were not received; the chain itself is whole. */
+export async function notReceivedReplay(): Promise<ReplayFixture> {
+  const built = await buildRecordV4([
+    [append("Gradska knjižnica produljila je radno vrijeme u jesenskom semestru."), append(" Najviše posjeta bilježi se u večernjim satima.")],
+    [{ source: "unattributed", edit: append(" Anketa među čitateljima pokazuje da studenti najčešće traže mirno mjesto za rad. Zato su u prizemlju uređena dva nova radna prostora.") }],
+    [append(" U nastavku se uspoređuju dva semestra.")],
+  ]);
+  return { workId: V4_DOCUMENT_ID, total: 4, record: {
+    startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
+    stepsNotReceived: { [built.hashes[1]!]: { statedBy: "client" } },
+  } };
+}
+
 /** An invented source and the record of a work that cites it in both paragraphs, then types after the second citation. */
 export const CITED_SOURCE = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", type: "book", title: "Ogledni izvor", year: 2021,
@@ -207,6 +220,7 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
       segments, resumeDocuments: body.from === 0 ? record.resumeDocuments : {},
       ...(body.from === 0 ? { sessions } : {}),
       restores: own(record.restores), resolutions: own(record.resolutions),
+      ...(record.stepsNotReceived ? { stepsNotReceived: own(record.stepsNotReceived) } : {}),
       suggestions: body.from === 0 && mode === "foreign" ? { [record.head!.segmentHash]: Object.values(record.suggestions!)[0] } : own(record.suggestions),
     } });
   });

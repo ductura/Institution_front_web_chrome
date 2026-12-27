@@ -77,6 +77,9 @@ export const workFrameMessages = {
   noneAbove: (threshold: string): string => `Nijedan iznad ${threshold}`,
   inserts: "Umetci",
   insertsEmpty: "Nema umetaka iznad praga.",
+  // R-172 with R-112: the student reads this column too, so the line addresses neither reader.
+  insertsRule: (threshold: string): string =>
+    `Popisuju se umetci dulji od ${threshold} u jednoj radnji. Popis ne kaže odakle je tekst i iz njega ništa ne slijedi samo od sebe.`,
   insertsSmaller: (n: number, threshold: string): string => `Još ${n} ${n === 1 ? "manji" : "manjih"} od ${threshold}, bez popisa.`,
   statusVersion: (n: number): string => `Verzija ${n}`,
   // PRIKAZ-RADA-GRAF: "Kako je rad nastao", the sessions as a timeline.
@@ -97,6 +100,11 @@ export const workFrameMessages = {
     encouraged: "Po trenutačnoj verziji zadatka AI pomoć se potiče uz pravila kolegija.",
   },
   speedBasis: "Riječi/min računaju se samo iz sesija bez umetka i bez vraćene verzije.",
+  /** R-172: how the text came in limits what the speed says; the summary does not tell the device or dictation. */
+  inputBasis: "Sažetak ne govori je li tekst tipkan na tipkovnici, mobitelu ili diktiran.",
+  pauseBasis: "Pauza je vrijeme od kraja prethodne sesije do početka ove, a ne vrijeme bez rada.",
+  rhythmBasis: "Ritam je razmak među tipkama u nizovima unosa zabilježenima u ovoj sesiji. Srednji razmak je sredina svih tih razmaka.",
+  speedSessionBasis: "Brzina je broj dodanih riječi podijeljen trajanjem sesije.",
   sessionOf: (i: number, n: number): string => `Sesija ${i} od ${n}`,
   prevSession: "Prethodna sesija",
   nextSession: "Sljedeća sesija",

@@ -24,10 +24,8 @@
 
 .wordmark {
   margin: 0 0 var(--space-5);
-  font-size: 13px;
+  font-size: var(--fs-ui);
   font-weight: 600;
-  letter-spacing: .32em;
-  text-transform: uppercase;
   color: var(--accent);
 }
 
@@ -89,8 +87,8 @@
   margin: var(--space-3) 0;
   color: var(--ink);
   font-family: var(--ff-display);
-  font-size: var(--fs-h3);
-  font-weight: 400;
+  font-size: var(--fs-title-lg);
+  font-weight: 600;
   line-height: var(--heading-leading);
 }
 .label, .footer {
@@ -102,9 +100,9 @@
 .role {
   margin: var(--space-4) 0 0;
   color: var(--accent);
-  font-size: 15px;
+  font-size: var(--fs-ui);
 }
-.footer { font-size: 12px; }
+.footer { font-size: var(--fs-sm); }
 
 .dots {
   display: flex;
@@ -149,7 +147,7 @@
   background: var(--ink);
   color: var(--ground);
   font-family: var(--ff-display);
-  font-size: var(--fs-h4);
+  font-size: var(--fs-md);
 }
 
 :global([data-theme="light"]) .mark {
@@ -185,7 +183,7 @@
 @media (max-width: 640px) {
   .root { padding: var(--space-3); }
   .frame { padding: var(--space-4); min-block-size: min(500px, 90dvh); }
-  .preparingTitle, .faculty h1 { font-size: var(--fs-h4); }
+  .preparingTitle, .faculty h1 { font-size: var(--fs-title-lg); }
   .orbit { display: none; }
   .mark img { max-inline-size: min(230px, 100%); }
 }

@@ -40,7 +40,7 @@
   align-items: center;
   min-height: 44px;
   gap: 8px;
-  font-size: .875rem;
+  font-size: var(--fs-ui);
 }
 .replayActions .play {
   background: var(--cta-fill, var(--accent));

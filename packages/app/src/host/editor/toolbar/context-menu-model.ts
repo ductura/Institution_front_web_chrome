@@ -28,11 +28,14 @@ export function textMenuEntries(c: MenuContext): MenuEntry[] | null {
   if (c.role === "teacher") {
     return [heading(t.menuReview), comment, item("note", "Privatna bilješka", undefined, !c.hasSelection), item("confirm", "Zatraži potvrdu", undefined, !c.hasSelection)];
   }
-  if (!c.hasSelection) return [heading(t.menuPlace), item("hole", t.quickHole), item("cite", t.quickCite, "@"), item("findSource", claimSourceHr.action), item("convert", convertHr.open)];
+  // ED-POB-12: pasting stays the browser's own, so the work record still sees it as a paste.
+  const plainPaste: MenuEntry = { kind: "note", label: t.menuPlainPaste };
+  if (!c.hasSelection) return [heading(t.menuPlace), item("hole", t.quickHole), item("cite", t.quickCite, "@"), item("findSource", claimSourceHr.action), item("convert", convertHr.open), plainPaste];
   return [
     heading(t.menuSelected), comment, item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
     heading(t.menuShape), item("bold", t.menuBold, "Ctrl+B"), item("italic", t.menuItalic, "Ctrl+I"),
     heading(t.menuMove), item("convert", convertHr.open), item("toQuote", t.menuToQuote, undefined, c.inQuote === true), item("toFootnote", t.menuToFootnote, undefined, c.footnote === false), item("stash", t.menuStash),
     item("cut", t.menuCut, "Ctrl+X"), item("copy", t.menuCopy, "Ctrl+C"),
+    plainPaste,
   ];
 }

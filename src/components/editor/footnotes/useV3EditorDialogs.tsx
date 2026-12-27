@@ -6,19 +6,23 @@ import type { Attrs, Node } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { createPortal } from "react-dom";
 
+import type { FootnoteLike } from "@/domain/citation/footnote-words";
+import { citationLabel } from "@/lib/document/citation-label";
+import { asFieldText, type FieldSource } from "@/editor";
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { CrossReferenceDialog } from "../crossref/CrossReferenceDialog";
 import { PickTargetOnSheet } from "../crossref/PickTargetOnSheet";
 import { recordJump } from "../crossref/jump-trail";
 import { FootnoteDialog } from "./FootnoteDialog";
+import { FootnoteWords } from "./FootnoteWords";
 import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./inline-atoms";
 
 type Request = { kind: AcademicAtom; document: Node } & (
   | { mode: "insert"; from: number; to: number; picking?: true }
-  | { mode: "read"; pos: number; node: Node; anchor: HTMLElement | null }
+  | { mode: "read"; pos: number; node: Node; anchor: HTMLElement | null; edit: boolean }
 );
 
-export type FootnotePreviewTarget = { preview?: { anchor: HTMLElement; onDismiss: () => void } };
+export type FootnotePreviewTarget = { preview?: { anchor: HTMLElement; onDismiss: () => void; edit?: boolean } };
 
 /** The footnote dialog to open; the host passes its own (PIL-K-FUSNOTA), the old one is the default. */
 export type FootnoteDialogComponent = ComponentType<ComponentProps<typeof FootnoteDialog> & FootnotePreviewTarget>;
@@ -36,13 +40,13 @@ export function useV3EditorDialogs(
   useEffect(() => {
     if (!active) return;
     const view = active.view;
-    const inspect = (pos: number) => {
+    const inspect = (pos: number, edit = false) => {
       const node = view.state.doc.nodeAt(pos);
       const kind = node?.type.name;
       if (!node || (kind !== "footnote" && kind !== "crossReference")) return false;
       const dom = view.nodeDOM(pos);
       const anchor = kind === "footnote" && dom instanceof HTMLElement ? dom : null;
-      setRequest({ kind, mode: "read", pos, node, anchor, document: view.state.doc });
+      setRequest({ kind, mode: "read", pos, node, anchor, edit, document: view.state.doc });
       return true;
     };
     // A touch or assistive click can have zero coordinates or land on a wrapped
@@ -56,9 +60,11 @@ export function useV3EditorDialogs(
     };
     const click = (event: MouseEvent) => {
       const pos = markPos(event);
-      if (pos !== null && inspect(pos)) { event.preventDefault(); return; }
+      // ED-POB-02: a double click goes straight to the text of the note.
+      const edit = event.detail >= 2;
+      if (pos !== null && inspect(pos, edit)) { event.preventDefault(); return; }
       const hit = view.posAtCoords(new DOMRect(event.clientX, event.clientY));
-      if (hit && hit.inside >= 0 && inspect(hit.inside)) event.preventDefault();
+      if (hit && hit.inside >= 0 && inspect(hit.inside, edit)) event.preventDefault();
     };
     // Both inline marks are focusable buttons: Enter and Space inspect them too.
     const key = (event: KeyboardEvent) => {
@@ -107,11 +113,11 @@ export function useV3EditorDialogs(
   /** SVI-ALATI: the note written in the "Svi alati" window goes to the caret, through the same door as the dialog's. */
   const footnote = active ? {
     fits: () => !active.isDestroyed && active.isEditable && insertAcademicAtom(active.state, confirmedWorkSchemaVersion, "footnote", { text: "a" }) !== null,
-    insert: (text: string) => {
+    insert: (text: string, from?: FieldSource | null) => {
       if (active.isDestroyed || !active.isEditable) return false;
       const tr = insertAcademicAtom(active.state, confirmedWorkSchemaVersion, "footnote", { text });
       if (!tr) return false;
-      active.view.dispatch(tr);
+      active.view.dispatch(asFieldText(tr, from));
       active.view.focus();
       return true;
     },
@@ -125,7 +131,7 @@ export function useV3EditorDialogs(
     focusEditor();
   };
   const writable = () => !active.isDestroyed && active.isEditable && active.state.doc === request.document;
-  const insert = (attrs: Attrs) => {
+  const insert = (attrs: Attrs, from?: FieldSource | null) => {
     if (request.mode !== "insert" || !writable()) return false;
     // While the target is picked on the sheet, the caret may have moved; the work has not (writable), so it goes back.
     if (request.picking) active.commands.setTextSelection({ from: request.from, to: request.to });
@@ -133,23 +139,26 @@ export function useV3EditorDialogs(
     if (selection.from !== request.from || selection.to !== request.to) return false;
     const tr = insertAcademicAtom(active.state, confirmedWorkSchemaVersion, request.kind, attrs);
     if (!tr) return false;
-    active.view.dispatch(tr);
+    active.view.dispatch(asFieldText(tr, from));
     return active.state.doc !== request.document;
   };
-  const change = (attrs?: Attrs) => {
+  // The whole mark is written anew, so `from` speaks of all the text of the note and not only of what the edit added.
+  const change = (attrs?: Attrs, from?: FieldSource | null) => {
     if (request.mode !== "read" || !writable()) return false;
     const { pos, node } = request;
+    // The field holds plain text only: written over formatted content it would drop the formatting and the citations.
+    if (attrs && node.attrs.content) return false;
     const tr = active.state.tr;
     if (attrs) tr.replaceWith(pos, pos + node.nodeSize, node.type.create(attrs));
     else tr.delete(pos, pos + node.nodeSize);
-    active.view.dispatch(tr);
+    active.view.dispatch(asFieldText(tr, from));
     return active.state.doc !== request.document;
   };
 
   let dialog: ReactNode = null;
   if (request.kind === "footnote") {
     if (request.mode === "insert") {
-      dialog = <Footnote mode="insert" onSave={(text) => insert({ text })} onClose={closeToEditor} />;
+      dialog = <Footnote mode="insert" onSave={(text, from) => insert({ text }, from)} onClose={closeToEditor} />;
     } else {
       let number = 0;
       request.document.nodesBetween(0, request.pos + 1, (node) => {
@@ -157,11 +166,14 @@ export function useV3EditorDialogs(
       });
       const text = request.node.attrs.text;
       if (typeof text === "string") {
-        const note = { number, text };
-        const preview = request.anchor ? { anchor: request.anchor, onDismiss: close } : undefined;
+        const words = request.node.attrs.content
+          ? <FootnoteWords note={request.node.attrs as FootnoteLike} links cite={(cited) => citationLabel(cited, (request.document.attrs.sources ?? []) as unknown[])} />
+          : undefined;
+        const note = { number, text, words };
+        const preview = request.anchor ? { anchor: request.anchor, onDismiss: close, edit: request.edit } : undefined;
         dialog = writable()
-          ? <Footnote key={request.pos} mode="edit" note={note} preview={preview}
-              onSave={(next) => change({ text: next })} onRemove={() => change()} onClose={closeToEditor} />
+          ? <Footnote key={`${request.pos}:${request.edit}`} mode="edit" note={note} preview={preview}
+              onSave={(next, from) => change({ text: next }, from)} onRemove={() => change()} onClose={closeToEditor} />
           : <Footnote key={request.pos} mode="read" note={note} preview={preview} onClose={closeToEditor} />;
       }
     }

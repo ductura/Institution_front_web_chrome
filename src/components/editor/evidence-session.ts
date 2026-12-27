@@ -50,7 +50,7 @@ import type { EditBoundary } from "./isolated-edit";
 
 export type EvidenceJournal = Pick<AtomicDexieJournal, "readEvidence" | "startEvidence" | "saveSegment" | "saveUncovered">
   /** PIL-K-V3-OPORAVAK: the way out of a sticky state and its kept copies; without them `adoptServer` and `salvage` do nothing. */
-  & Partial<Pick<AtomicDexieJournal, "adoptServerEvidence" | "readSalvage">>
+  & Partial<Pick<AtomicDexieJournal, "adoptServerEvidence" | "readSalvage" | "readKept" | "reopenConflict">>
   /** Queued rows the server refuses for good, in a form it takes; without it they stay as they are. */
   & Partial<Pick<AtomicDexieJournal, "replaceQueuedSegments">>
   /** PIL-K-V3-BEZ-MREZE: the stored verified opening; without it a v3 work opens only with the server's answer. */
@@ -75,7 +75,7 @@ export type AdoptResult =
 
 /** ED-86: the server's version read for the difference, or why there is none. */
 export type ServerVersionRead =
-  | { kind: "version"; doc: SheetDocument }
+  | { kind: "version"; doc: SheetDocument; revision: number }
   | { kind: "signed-out" }
   | { kind: "none" };
 
@@ -163,6 +163,11 @@ export type EvidenceSnapshot = SaverSnapshot & {
   receiptVerified: boolean;
   /** R-51: the server's minute in the last receipt verified in this page session, also while newer changes wait. Display only. */
   confirmedAt?: string;
+  /**
+   * OPORAVAK-SLANJA: the server takes no more changes of this device's text until the author chooses a text
+   * (`adoptServer` with "undelivered"): its oldest owed row was refused for good, or the recorder stopped and nothing is owed.
+   */
+  undelivered?: true;
   /** A send went unanswered and the current text is still in the local journal. Display only. */
   awaitingReply?: true;
   /**
@@ -259,6 +264,8 @@ export class EvidenceSession {
   private unsaved: BuiltSegment | null = null;
   /** KR-V4-RESOLUTION: the next covered segment keeps the local text over a conflict (`keepLocal`). */
   private resolution: EvidenceResolution | null = null;
+  /** OPORAVAK-SLANJA: that segment holds a text kept after steps that were not received. */
+  private stepsNotReceived = false;
   private restoreFromRevision: number | null = null;
   private restoreFlight: Promise<void> | null = null;
   private restoreAgain = false;
@@ -283,6 +290,8 @@ export class EvidenceSession {
   private readonly commitListeners = new Set<(receipt: { revision: number; segmentHash: string }) => void>();
   /** PM1-R01: the server revision the load's document is, when nothing was owed at load; else null. */
   private loadedAt: number | null = null;
+  /** ED-POB-16: the text of this device the author kept, still to go into the loaded sheet. */
+  private kept: { document: SheetDocument; over?: number; stepsNotReceived?: true } | null = null;
   private readonly id: string;
   private readonly now: () => Date;
   private readonly clock: () => number;
@@ -308,7 +317,9 @@ export class EvidenceSession {
     const state = this.state();
     const waiting = state === "ERROR" && this.waitingSeq === this.seq && this.loaded && !this.ended && !this.halted &&
       !this.saving && !this.unsaved && !failure && !refused && !stopped && !submitted && this.owed > 0;
-    return { ...(waiting ? { awaitingReply: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
+    const undelivered = this.loaded && !this.ended && !this.halted && !submitted &&
+      (this.owed > 0 ? this.refused : stopped);
+    return { ...(waiting ? { awaitingReply: true as const } : {}), ...(undelivered ? { undelivered: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
       ...(this.confirmedAt === null ? {} : { confirmedAt: this.confirmedAt }), failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
   }
 
@@ -360,6 +371,12 @@ export class EvidenceSession {
     if (opened.status === "opened") {
       if (opened.work.documentId !== this.id) return this.haltLoad("unavailable");
       this.work = opened.work;
+      try {
+        if (await this.reopenMoved(opened.work)) contents = await this.readJournal();
+      } catch (error) {
+        return this.haltLoad(failureOf(error));
+      }
+      if (this.closed) return { kind: "unavailable" };
       const meta = contents.meta;
       if (contents.pending.length === 0 && meta?.evidenceStopped === undefined && !STICKY.has(meta?.state as SyncState)) {
         try {
@@ -399,6 +416,16 @@ export class EvidenceSession {
     this.stopped = meta.evidenceStopped ?? null;
     this.profile = this.work?.evidenceProfileId ?? this.deps.storedProfile?.(meta) ?? null;
     this.loadedAt = contents.pending.length === 0 ? snapshot.revision : null;
+    try {
+      const kept = await this.readKept();
+      const valid = kept && (this.verified ? validAs(this.verified.schemaVersion, kept.document) : validateDocument(kept.document));
+      this.kept = kept && valid?.ok && kept.revision === this.loadedAt
+        ? { document: valid.doc, ...(kept.over === undefined ? {} : { over: kept.over }),
+          ...(kept.stepsNotReceived ? { stepsNotReceived: true as const } : {}) } : null;
+    } catch (error) {
+      return this.haltLoad(failureOf(error));
+    }
+    if (this.closed) return { kind: "unavailable" };
     this.loaded = true;
     void this.retryRestores();
     if (this.work?.submitted) {
@@ -436,6 +463,26 @@ export class EvidenceSession {
     this.emit();
     this.kick();
     return { kind: "ready", document: document.doc };
+  }
+
+  /**
+   * ED-POB-16: the text the author kept over exactly the version now loaded, or null. The journal gives it at every
+   * load until it is saved into the work, so a closed page or a failed load does not lose it.
+   */
+  keptText(): { document: SheetDocument; over?: number; stepsNotReceived?: true } | null {
+    return this.kept;
+  }
+
+  private async readKept() {
+    return await this.deps.journal.readKept?.(this.id, this.verified ?? undefined) ?? null;
+  }
+
+  /** ED-POB-16: a kept text whose version the server has moved past goes back to the author's decision. True when it did. */
+  private async reopenMoved(work: OpenedWork): Promise<boolean> {
+    const kept = await this.readKept();
+    if (!kept || work.submitted || work.currentRevision <= kept.revision || !this.deps.journal.reopenConflict) return false;
+    await this.deps.journal.reopenConflict(this.id, work.currentRevision, this.now().toISOString(), this.verified ?? undefined);
+    return true;
   }
 
   /**
@@ -589,12 +636,17 @@ export class EvidenceSession {
    * resolution over `conflictBaseRevision`, the revision the text was written
    * on (`AdoptResult.keptOver`), so the replay shows why the text was replaced.
    * Marked only when the change was recorded and the revision is below the one
-   * loaded; false when `apply` refused.
+   * loaded; false when `apply` refused. `stepsNotReceived` (`KeptText`): that
+   * segment is marked too, and sealed, so it holds nothing written after it.
    */
-  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean): boolean {
+  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean, stepsNotReceived = false): boolean {
     const before = this.recorded;
     if (!apply()) return false;
     const base = this.loadedAt;
+    if (stepsNotReceived && this.recorded > before && !this.stopped) {
+      this.recorder?.sealSegment();
+      this.stepsNotReceived = true;
+    }
     if (this.recorded > before && base !== null && conflictBaseRevision !== undefined &&
         Number.isSafeInteger(conflictBaseRevision) && conflictBaseRevision >= 0 && conflictBaseRevision < base) {
       this.resolution = { kind: "keep_local", conflictBaseRevision };
@@ -786,13 +838,16 @@ export class EvidenceSession {
       // KR-V4-RESOLUTION: the first segment after `keepLocal` holds the kept text; it alone carries the resolution.
       const resolution = this.resolution;
       const restoreFromRevision = this.restoreFromRevision;
-      const resolved = resolution === null ? built : { ...built, resolution };
+      const resolved = {
+        ...built, ...(resolution === null ? {} : { resolution }), ...(this.stepsNotReceived ? { stepsNotReceived: true as const } : {}),
+      };
       const input = restoreFromRevision === null ? resolved : { ...resolved, restoreFromRevision };
       const result = this.verified
         ? await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq, this.verified)
         : await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq);
       this.unsaved = null;
       this.resolution = null;
+      this.stepsNotReceived = false;
       this.restoreFromRevision = null;
       this.seq = result.localSeq;
       this.stored = result.meta.state;
@@ -1035,9 +1090,13 @@ export class EvidenceSession {
    * `adoptServerEvidence`). The server's version is asked for now: a v1
    * session hands it over as before, a v3 session only once it is verified
    * again as this v3 work (`verifiedAs`), since the server's revision moved
-   * past the one verified at load. `confirmed` is the author's word.
+   * past the one verified at load. `confirmed` is the author's word. With
+   * `only`, a server that holds another revision by now is refused and nothing
+   * is written (ED-POB-16: the version kept by name is the one replaced).
+   * `keep` is the text of this device the author keeps over it; the journal
+   * holds it with the take until it is in the work (`keptText`).
    */
-  async adoptServer(confirmed: boolean): Promise<AdoptResult> {
+  async adoptServer(confirmed: boolean, only?: number, keep?: SheetDocument, decided?: "undelivered"): Promise<AdoptResult> {
     const { journal } = this.deps;
     if (this.closed || this.adopting || !journal.adoptServerEvidence) return { kind: "unavailable" };
     // Review c.7099383404: a write the take overtook would fail on the sequence
@@ -1048,13 +1107,14 @@ export class EvidenceSession {
     // Review c.7099657848: only a record stopped at entry, in a session that
     // still writes, keeps a late text without evidence; a halted session
     // (CONFLICT, RECOVERY_REQUIRED) writes none and its held text is stale.
-    const keepsLate = this.stopped !== null && !this.halted;
+    const keepsLate = (this.stopped !== null || decided === "undelivered") && !this.halted;
     let result: AdoptResult = { kind: "unavailable" };
     try {
       await this.settled();
       const opened = await this.openSafely();
       if (!this.closed && opened.status === "unauthenticated") return (result = { kind: "signed-out" });
       if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return result;
+      if (only !== undefined && opened.work.currentRevision !== only) return (result = { kind: "refused", code: "other_revision" });
       let fresh: VerifiedWorkOpening | null = null;
       if (this.deps.schemaVersion !== undefined) {
         try {
@@ -1065,6 +1125,17 @@ export class EvidenceSession {
         if (!fresh) return result;
       }
       if (this.closed) return result;
+      if (keepsLate && decided === "undelivered") {
+        // The copy holds the last words too: a text proposed meanwhile is written before the take, and an edit not
+        // proposed yet makes the author decide again.
+        while (this.next && !this.ended && !this.halted) {
+          const waiting: Candidate = this.next;
+          this.next = null;
+          await this.save(waiting);
+        }
+        if (this.closed) return result;
+        if (this.gen !== this.cleanGen) return (result = { kind: "refused", code: "pending_write" });
+      }
       // A text proposed meanwhile is written first (in `finally`); the author decides again.
       if (keepsLate && (this.flight || this.next || this.unsaved)) return (result = { kind: "refused", code: "pending_write" });
       const decidedAt = this.now().toISOString();
@@ -1074,11 +1145,17 @@ export class EvidenceSession {
         // KR-V4-RESOLUTION: in CONFLICT the local text was written on the snapshot's revision. Read under the same
         // sequence the take expects, so a write between the two fails the take (stale_local_sequence).
         const before = await this.readJournal();
-        if (before.meta?.state === "CONFLICT" && before.meta.localSeq === this.seq && before.snapshot !== null &&
+        if ((before.meta?.state === "CONFLICT" || decided === "undelivered") && before.meta && before.meta.localSeq === this.seq && before.snapshot !== null &&
             before.snapshot.revision < opened.work.currentRevision) {
           keptOver = before.snapshot.revision;
         }
-        meta = fresh
+        meta = decided === "undelivered"
+          ? await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq, fresh ?? undefined,
+            keep && { document: keep as VersionedDocument, ...(keptOver === undefined ? {} : { over: keptOver }) }, "refused")
+          : keep
+          ? await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq, fresh ?? undefined,
+            { document: keep as VersionedDocument, ...(keptOver === undefined ? {} : { over: keptOver }) })
+          : fresh
           ? await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq, fresh)
           : await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq);
       } catch (error) {
@@ -1140,7 +1217,7 @@ export class EvidenceSession {
       if (this.deps.schemaVersion !== undefined && !(await verifiedAs(this.deps.schemaVersion, this.id, opened.work))) return { kind: "none" };
       const parsed: unknown = JSON.parse(new TextDecoder().decode(opened.work.document));
       const valid = this.deps.schemaVersion !== undefined ? validAs(this.deps.schemaVersion, parsed) : validateDocument(parsed);
-      return valid.ok ? { kind: "version", doc: valid.doc } : { kind: "none" };
+      return valid.ok ? { kind: "version", doc: valid.doc, revision: opened.work.currentRevision } : { kind: "none" };
     } catch {
       return { kind: "none" };
     }

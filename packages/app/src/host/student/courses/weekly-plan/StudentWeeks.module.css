@@ -2,8 +2,8 @@
 .ruler{display:flex;align-items:end;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .ruler>span:first-child{flex:none;margin-right:14px;padding-bottom:8px;color:var(--ink-3)}
 .ruler>:not(:first-child){position:relative;flex:1 1 0;display:grid;justify-items:center;align-content:end;gap:3px;height:58px;padding-bottom:7px;color:var(--ink-3);text-decoration:none}
-.ruler b{font:500 15px/1 var(--serif);font-variant-numeric:lining-nums}
-.ruler a b{color:var(--ink);font-size:18px}
+.ruler b{font:500 var(--fs-md)/1 var(--serif);font-variant-numeric:lining-nums}
+.ruler a b{color:var(--ink);font-size:var(--fs-title-sm)}
 .ruler a:hover b{text-decoration:underline;text-underline-offset:.2em}
 .marks{order:-1;display:flex;gap:2px;min-height:14px}
 .marks i{width:10px;height:13px;border-radius:1px;background:linear-gradient(225deg,transparent 3px,var(--mini) 3px);filter:drop-shadow(0 0 .6px var(--ink-3))}
@@ -12,14 +12,14 @@
 .weeks>li{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr);gap:4px 18px;align-items:start;padding:11px 10px;border-bottom:1px solid var(--line)}
 .weeks>li:last-child{border-bottom:0}
 .weeks>li[data-now]{box-shadow:inset 2px 0 0 var(--accent)}
-.weeks>li>div>h3{font:600 14.5px/1.4 var(--ff-ui)}
-.weeks .now{color:var(--accent);font-size:13px;font-weight:600}
+.weeks>li>div>h3{font:600 var(--fs-ui)/1.4 var(--ff-ui)}
+.weeks .now{color:var(--accent);font-size:var(--fs-ui);font-weight:600}
 .weeks ul{scroll-margin-top:96px;border-radius:4px}
 .weeks ul li{padding:0 0 7px}
 .weeks ul li>:is(a,b){display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .weeks ul li>a svg{color:var(--accent)}
 .weeks ul li>a:hover{text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
-.weeks ul li>span{display:block;color:var(--ink-3);font-size:13px;overflow-wrap:anywhere}
+.weeks ul li>span{display:block;color:var(--ink-3);font-size:var(--fs-ui);overflow-wrap:anywhere}
 @media(max-width:640.98px){
 .ruler{display:grid;grid-template-columns:repeat(8,1fr);border:0;row-gap:4px}
 .ruler>span:first-child{grid-column:1/-1;padding:0}

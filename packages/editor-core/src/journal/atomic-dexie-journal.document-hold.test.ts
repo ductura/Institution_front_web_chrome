@@ -130,3 +130,31 @@ describe("DAN-699: peekDocumentHold", () => {
     await agree();
   });
 });
+
+describe("OPORAVAK-SLANJA: peekDocumentText", () => {
+  const peek = (scope: string) => AtomicDexieJournal.peekDocumentText(scope, DOC, deps);
+
+  it("names the text the server does not take: its oldest owed row refused for good, not a later one", async () => {
+    const journal = await started();
+    expect(await peek(scopeOf(journal))).toEqual({ held: false, undelivered: null });
+    for (const built of SEG.slice(0, 2)) await save(journal, built);
+    expect(await peek(scopeOf(journal))).toEqual({ held: true, undelivered: null });
+    const { pending, snapshot } = await journal.readEvidence(DOC);
+    await raw(journal).table("meta").update(DOC, { refusedLocalSeq: pending[1]!.localSeq });
+    expect(await peek(scopeOf(journal))).toEqual({ held: true, undelivered: null });
+    await raw(journal).table("meta").update(DOC, { refusedLocalSeq: pending[0]!.localSeq });
+    expect(await peek(scopeOf(journal))).toEqual({ held: true, undelivered: snapshot!.document });
+  });
+
+  it("names the text of a stopped recorder only once nothing is owed", async () => {
+    const journal = await started();
+    await save(journal, SEG[0]!);
+    const later = (await journal.readEvidence(DOC)).snapshot!.document;
+    await journal.saveUncovered(DOC, later, "gap", UTC, 1);
+    expect(await peek(scopeOf(journal))).toEqual({ held: true, undelivered: null });
+    await answer(journal, committed(R0 + 1));
+    expect(await peek(scopeOf(journal))).toEqual({ held: true, undelivered: later });
+    await raw(journal).table("control").put({ key: "logout", state: "closing" });
+    expect(await peek(scopeOf(journal))).toEqual({ held: false, undelivered: null });
+  });
+});

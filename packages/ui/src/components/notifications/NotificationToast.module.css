@@ -72,7 +72,7 @@
 
 .text {
   min-width: 0;
-  font: 500 14px / 1.3 var(--ff-ui);
+  font: 500 var(--fs-ui) / 1.3 var(--ff-ui);
 }
 
 /* A line that stands alone may use the second row; with a name under it, both stay on one row. */
@@ -84,7 +84,7 @@
   display: block;
   color: var(--ink-2);
   font-weight: 400;
-  font-size: 13px;
+  font-size: var(--fs-ui);
 }
 
 .close {

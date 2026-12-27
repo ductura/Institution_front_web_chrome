@@ -37,7 +37,7 @@
   margin: 0 0 var(--space-1, 4px);
   color: var(--ink-2);
   font-family: var(--ff-ui);
-  font-size: 0.9375rem;
+  font-size: var(--fs-ui);
   font-weight: 600;
 }
 
@@ -63,5 +63,5 @@
 .note {
   margin: 0;
   color: var(--ink-3);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
 }

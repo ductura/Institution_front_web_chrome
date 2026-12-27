@@ -17,6 +17,7 @@ import { toolAbout } from "./tool-about";
 import { FIRST_SIZE, NoteField, sizeText, TableGrid, toolFormsOf, type TableSize } from "./tool-forms";
 import { toolKey } from "./tool-key";
 import { toolLine } from "./tool-line";
+import { useNoteField } from "../footnotes/use-note-field";
 import { withToolNames } from "./tool-names";
 import { paperFont, toolRule, toolRulesOf } from "./tool-rules";
 import { toolSheet } from "./tool-sheets";
@@ -54,6 +55,7 @@ function OpenTools({ open, editor = null, commands, onRun, onClose }: Props) {
   const [recent] = useState(readRecent);
   const [size, setSize] = useState<TableSize>(FIRST_SIZE);
   const [note, setNote] = useState("");
+  const field = useNoteField();
   // The sample's own names where the command is the sample's; ours keep their label (tool-names.ts).
   const named = useMemo(() => {
     const now = currentShortcutSettings();
@@ -76,7 +78,11 @@ function OpenTools({ open, editor = null, commands, onRun, onClose }: Props) {
     .map((one) => (one.id === "predaj" && !handsIn ? { ...one, label: t.exportTab } : one));
   const choices = sections.map(({ title, items }) => ({
     title: !handsIn && title === "Predaj" ? t.exportTab : title,
-    items: items.map(({ id, label, keys, note, disabled }): PickItem => ({ id, label, keys, note, disabled, icon: <Glyph id={id} /> })),
+    // ED-POB-104: the best matches stand apart from their headings, so each says where the tool is.
+    items: items.map(({ id, label, keys, note, disabled, group, searchOnly }): PickItem => ({
+      id, label, keys, disabled, icon: <Glyph id={id} />,
+      note: note ?? (title === t.best && !searchOnly ? t.inGroup(TOOL_SHELVES[placeOf(id, group).at]!.title) : undefined),
+    })),
   }));
   if (hits.length) choices.push({ title: t.workHits, items: hits.map(({ id, label, note }) => ({ id, label, note })) });
   const listed = choices.flatMap((section) => section.items);
@@ -89,7 +95,7 @@ function OpenTools({ open, editor = null, commands, onRun, onClose }: Props) {
     if (named.find((command) => command.id === id)?.disabled) return null;
     const key = toolKey(id);
     if (key === "table" && forms.insertTable) return { form: <TableGrid size={size} onSize={setSize} />, aside: sizeText(size), about: undefined };
-    if (key === "footnote" && noteFits) return { form: <NoteField text={note} invalid={noteText === null} onText={setNote} />, aside: t.noteAt, about: undefined, wanting: !noteText };
+    if (key === "footnote" && noteFits) return { form: <NoteField text={note} invalid={noteText === null} events={field.events} onText={setNote} />, aside: t.noteAt, about: undefined, wanting: !noteText };
     return null;
   };
   const beforeRun = (id: string) => {
@@ -97,7 +103,7 @@ function OpenTools({ open, editor = null, commands, onRun, onClose }: Props) {
     if (editor && origin && !editor.isDestroyed && editor.isEditable &&
         editor.state.doc === origin.doc && editor.state.selection.eq(origin.selection)) {
       const ok = toolKey(id) === "table" ? forms.insertTable?.(size.rows, size.columns)
-        : noteText && forms.footnote?.insert(noteText);
+        : noteText && forms.footnote?.insert(noteText, field.whole());
       if (ok && editor.state.doc !== origin.doc) return true;
     }
     reject(id);

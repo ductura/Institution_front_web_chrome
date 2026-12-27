@@ -7,4 +7,19 @@
 /* The words of a table's title or source while they are written on the sheet, with the hint
    where nothing stands yet. */
 .ProseMirror [data-caption-edit] { cursor: text; display: inline-block; min-inline-size: 2ch; max-inline-size: 100%; vertical-align: bottom; }
+/* The field looks like the line it stands in: no frame, only a hairline under the words that carry the caret. */
+.ProseMirror [data-caption-edit]:focus { outline: none; border-radius: 0; box-shadow: 0 1px 0 currentColor; }
+/* The sheet frames every focused editable element with !important (shell/prototype-look.css); this line is not one. */
+:root[data-editor-look] .sheet .ProseMirror [data-caption-edit][contenteditable][role="textbox"]:focus { outline: none !important; }
+/* A picture without a source: its pale place is on the screen only, while the work can be written in and the picture is
+   chosen or one of its lines is being written. */
+.ProseMirror figure[data-image] > small[data-empty-caption] { display: none; }
+@media screen {
+  .ProseMirror[contenteditable="true"] figure[data-image]:is(.ProseMirror-selectednode, :focus-within) > small[data-empty-caption] { display: block; }
+  .ProseMirror figure[data-image] > small[data-empty-caption]:not(:has([data-caption-edit]))::after { content: attr(data-empty-caption); opacity: 0.5; }
+}
+/* A listing's header is narrow on a phone, where its buttons leave the title a few letters: while it is written, the title
+   takes a row of its own. */
+.ProseMirror [data-code-block] > :first-child:has([data-caption-edit]) { flex-wrap: wrap; }
+.ProseMirror [data-code-title]:has([data-caption-edit]) { flex-basis: 100%; overflow: visible; white-space: normal; }
 .ProseMirror [data-caption-edit][data-empty]::before { content: attr(data-hint); opacity: 0.5; float: inline-start; block-size: 0; pointer-events: none; }

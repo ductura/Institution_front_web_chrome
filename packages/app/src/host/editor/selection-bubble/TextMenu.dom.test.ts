@@ -117,7 +117,7 @@ describe("TextMenu", () => {
     const quotes: string[] = [];
     editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
     expect(quotes).toEqual(["rečenica"]);
-    expect(requestedAction(new CustomEvent("x", { detail: "cut" }))).toBeNull();
+    expect(requestedAction(new CustomEvent("x", { detail: "copy" }))).toBeNull();
   });
 
   it("changes the case of the selection and reports a paragraph at the document edge (ED-OGL-3)", async () => {
@@ -147,6 +147,53 @@ describe("TextMenu", () => {
     expect((await rightClick()).defaultPrevented).toBe(true);
     expect(item("Grafikon iz tablice: stupci")).toBeDefined();
     expect(item("Grafikon iz tablice: linija")).toBeDefined();
+  });
+
+  const names = () => [...menu()!.querySelectorAll('[role="menuitem"] span:first-child')].map((s) => s.textContent);
+  /** Appends a node to a V4 document and returns where it stands. */
+  const append = async (type: string, attrs: Record<string, unknown>) => {
+    await mount(true, 4);
+    const at = editor!.state.doc.content.size;
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.insert(at, editor!.schema.nodes[type]!.create(attrs))); });
+    return at;
+  };
+  const tableRows = (at: number) => editor!.state.doc.nodeAt(at)!.attrs;
+
+  it("in a table cell adds a row below it and turns the header off (NAR-5)", async () => {
+    const at = await append("table", { rows: [["Naziv", "Broj"], ["A", "1"]], header: true, stripes: false, landscape: false });
+    const cell = () => editor!.view.dom.querySelector<HTMLElement>('[data-row="1"][data-col="0"]')!;
+    const openInCell = () => act(async () => {
+      cell().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    });
+    await openInCell();
+    expect(names()).toEqual(expect.arrayContaining(["Umetni redak ispod", "Umetni stupac desno", "Ukloni redak", "Ukloni stupac", "Naslov i izvor"]));
+    await act(async () => { item("Umetni redak ispod")!.click(); });
+    const { blockAtomFromAttrs } = await import("../../../../../editor-core/src/editor/interop-v4");
+    expect((blockAtomFromAttrs("table", tableRows(at)).rows as string[][]).length).toBe(3);
+    await openInCell();
+    await act(async () => { item("Zaglavlje: isključi")!.click(); });
+    expect(blockAtomFromAttrs("table", tableRows(at)).header).toBeFalsy();
+  });
+
+  it("on a picture offers its caption, placement and replacement (NAR-5)", async () => {
+    const at = await append("image", { attachmentId: WORK, widthPercent: 100, align: "center", landscape: false, alt: "Sintetična slika." });
+    await act(async () => { editor!.commands.setNodeSelection(at); });
+    await rightClick();
+    expect(names()).toEqual(["Naslov i izvor", "Položaj slike", "Zamijeni sliku", "Ukloni"]);
+    let asked: unknown = null;
+    editor!.view.dom.addEventListener("ductura-image-action", (e) => { asked = (e as CustomEvent).detail; });
+    await act(async () => { item("Položaj slike")!.click(); });
+    expect(asked).toBe("placement");
+  });
+
+  it("on a citation opens the window with its source and page (NAR-5)", async () => {
+    const at = await append("paragraph", { nodeId: "00000000-0000-4000-8000-000000000002" });
+    await act(async () => {
+      editor!.view.dispatch(editor!.state.tr.insert(at + 1, editor!.schema.nodes.citation!.create({ sourceId: WORK })));
+      editor!.commands.setNodeSelection(at + 1);
+    });
+    await rightClick();
+    expect(names()).toEqual(["Stranica i potvrda", "Ukloni"]);
   });
 
   /** Puts a footnote after the first word and selects it. */

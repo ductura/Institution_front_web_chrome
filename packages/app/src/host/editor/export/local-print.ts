@@ -68,6 +68,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   const captions = input.captions ?? USUAL_CAPTIONS;
   const cite = citer(doc, input.citations);
   const notes = new Set<ExportNote>();
+  /** Each note as it stands on the page. */
   const footnotes: string[] = [];
   let failed: "image" | "unsupported" | null = null;
 
@@ -75,7 +76,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
     switch (c.type) {
       case "text": return marked(c.text, c.marks);
       case "inlineFormula": notes.add("formula-as-tex"); return `<code>${esc(c.tex)}</code>`;
-      case "footnote": footnotes.push(c.text); return `<sup>${footnotes.length}</sup>`;
+      case "footnote": footnotes.push(c.content ? inline(c.content) : esc(c.text)); return `<sup>${footnotes.length}</sup>`;
       case "crossReference": {
         const text = labels.references.get(c.targetId);
         if (text === undefined) notes.add("broken-reference");
@@ -186,7 +187,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
     }).join("")}</section>`
     : "";
   const m = input.marginsCm ?? { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 };
-  const notesList = footnotes.length ? `<hr><ol class="footnotes">${footnotes.map((f) => `<li>${esc(f)}</li>`).join("")}</ol>` : "";
+  const notesList = footnotes.length ? `<hr><ol class="footnotes">${footnotes.map((f) => `<li>${f}</li>`).join("")}</ol>` : "";
   // Under the student's own title the list comes before the notes, so that they do not stand between the two.
   const titled = endsWithLiterature(input.doc);
   const list = literature.length ? `${titled ? "" : `<h1>${t.bibliography}</h1>`}${literature.map((e) => `<p class="literature">${esc(e)}</p>`).join("")}` : "";

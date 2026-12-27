@@ -18,10 +18,10 @@ async function reload(page: Page) {
   await skipGuide(page);
 }
 
+// ED-POB-69: "Prikaz" opens the one window of view modes; the left column's layout is chosen in it.
 async function openView(page: Page) {
-  const view = page.locator("details[data-rail-view]");
-  if (!(await view.evaluate((d) => (d as HTMLDetailsElement).open))) await view.locator("> summary").click();
-  return view;
+  await page.locator("details[data-rail-view] > summary").click();
+  return page.getByRole("dialog", { name: "Prikaz i čitanje" });
 }
 
 test.describe("the contents' layouts", () => {
@@ -30,12 +30,10 @@ test.describe("the contents' layouts", () => {
   for (const [layout, name] of [["b", "Kartice"], ["c", "Dvije razine"], ["a", "Popis"]] as const) {
     test(`layout ${layout.toUpperCase()} is chosen in the panel's settings and stays after a reload`, async ({ page }, info) => {
       await openDraft(page);
-      const choice = (value: string) => page.locator(`[data-rail-view-menu] [data-rail-layout="${value}"]`);
       // Start from another layout, so the choice below is a change also for the default one.
-      await openView(page);
-      await choice(layout === "a" ? "b" : "a").click();
-      await openView(page);
-      await page.getByRole("menuitem", { name: "Prilagodi panel", exact: true }).click();
+      const view = await openView(page);
+      await view.getByLabel("Raspored lijevog stupca").selectOption(layout === "a" ? "b" : "a");
+      await view.getByRole("button", { name: "Sadržaj i komentari" }).click();
       const dialog = page.getByRole("dialog", { name: "Prilagodi panel", exact: true });
       await dialog.getByLabel("Raspored", { exact: true }).selectOption({ label: name });
       await dialog.getByRole("button", { name: "Gotovo" }).click();
@@ -47,9 +45,8 @@ test.describe("the contents' layouts", () => {
       for (const [value, selector] of Object.entries(shape)) {
         await expect(rail(page).locator(selector), `shape of layout ${value}`).toHaveCount(value === layout ? 1 : 0);
       }
-      await openView(page);
-      await expect(choice(layout)).toHaveAttribute("aria-checked", "true");
-      await expect(page.locator('[data-rail-view-menu] [aria-checked="true"]')).toHaveCount(1);
+      const reopened = await openView(page);
+      await expect(reopened.getByLabel("Raspored lijevog stupca")).toHaveValue(layout);
       await page.keyboard.press("Escape");
       await axe(page, info, `layout-${layout}`);
     });

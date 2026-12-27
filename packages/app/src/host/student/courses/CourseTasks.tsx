@@ -49,7 +49,7 @@ function Panel({ row, task, now, base, returnedAt }: { row: TaskRow; task: Cours
       {row.revision ? <PreviousSubmission task={task} returnedAt={returnedAt} /> : null}
       {/* NF-S-PRODULJ-WEB, ARH-E1: a longer deadline while the task is open, a late submission after it. */}
       {row.kind === "predano" || row.revision ? null : (
-        <div className={styles.request}><RequestPanel assignmentId={row.id} kind={late ? "late_exception" : "extension"} dueAt={row.dueAt} /></div>
+        <div className={styles.request}><RequestPanel assignmentId={row.id} taskTitle={row.title} kind={late ? "late_exception" : "extension"} dueAt={row.dueAt} /></div>
       )}
     </>
   );

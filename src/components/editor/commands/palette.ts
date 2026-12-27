@@ -31,6 +31,7 @@ import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
 import { groupOf } from "./palette-groups";
 import { sampleDoorsA } from "./palette-sample-a";
+import { sheetEntries } from "./palette-sheet";
 import { SAMPLE_COMMANDS, sampleEntryId, type SampleCommand } from "./sample-commands";
 import { sampleDoorsB } from "./palette-sample-b";
 import { sampleDoorsC } from "./palette-sample-c";
@@ -122,6 +123,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       !state.editable || editor.state.selection.empty),
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
+    // ED-KRUG-01: the mouse's way to the cut of Ctrl+X.
+    action("cut", text.cut, later(edit(() => { requestSelectionAction("cut"); })), selected ? (onMac() ? "Cmd+X" : "Ctrl+X") : text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
     // ED-POB-99: the whole paragraph or paragraphs as a heading, a list, a quote, a box or a table.
     action("convert", text.convert, later(edit(() => { requestSelectionAction("convert"); })), text.blockHint, !state.editable),
@@ -185,6 +188,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // toolbar2.js CMD (tbTab): the side bar's groups, one entry each, also for a submitted work.
     ...([["sources", text.tabSources], ["comments", text.tabComments], ["review", text.tabReview], ["work", text.tabWork], ["assistant", text.tabAssistant]] as const)
       .map(([group, label]) => action(`tab:${group}`, label, later(() => { requestPanel(group); }), text.sidebar)),
+    // ED-POB-76: what the sheet offers on the chosen place, only where it applies.
+    ...(state.editable ? sheetEntries(editor).map(([id, label, run, hint]) => action(id, label, later(edit(run)), hint)) : []),
     action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }, text.printHint),
   ];
   return [

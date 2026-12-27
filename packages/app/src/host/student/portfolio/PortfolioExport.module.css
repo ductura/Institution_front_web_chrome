@@ -2,7 +2,7 @@
 .export{display:grid;gap:10px;justify-items:start;overflow-wrap:anywhere}
 .export>ul{width:100%}
 .export li{padding:16px 0;border-top:1px solid var(--line)}
-.export h3{margin:0;font:500 17px/1.3 var(--head);letter-spacing:-.01em}
-.export h4{margin:0;font-weight:600;font-size:13.5px}
+.export h3{margin:0;font:600 var(--fs-ui)/1.3 var(--head);letter-spacing:-.01em}
+.export h4{margin:0;font-weight:600;font-size:var(--fs-ui)}
 .ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px 32px;padding-top:12px}
 .ways>div{display:grid;gap:8px;align-content:start;justify-items:start}

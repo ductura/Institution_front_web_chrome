@@ -389,8 +389,8 @@ export default function WorkspaceTopBar({ useBeforeCount = noCount, ...props }: 
   const saved = useSaveChip();
   const shown = useSaveStateShown();
   const [stateOpen, setStateOpen] = useState(false);
-  // ED-OGL-6 §12: "Spremanje" only beside a live status bar; on a conflict it leads to the conflict dialog when one is shown.
-  const onSaveState = shown === null ? undefined : () => { if (shown.level === "conflict" && requestConflictDialog()) return; setStateOpen(true); };
+  // ED-OGL-6 §12: "Spremanje" only beside a live status bar; on a conflict or an error it leads to the decision dialog when one is shown.
+  const onSaveState = shown === null ? undefined : () => { if ((shown.level === "conflict" || shown.level === "error") && requestConflictDialog()) return; setStateOpen(true); };
   return (
     <>
       <WorkspaceTopBarView {...props} online={online} theme={theme} onTheme={setSheetTheme} before={before} saved={saved} onSaveState={onSaveState} />

@@ -12,8 +12,8 @@ import styles from "./PrikazMenu.module.css";
 export const PRIKAZ_ITEM = styles.item;
 
 /**
- * ED-PRIKAZ: what the rail foot's "Prikaz" opens. The way of listing is a choice of items with a check mark on the current one,
- * then the entry that opens "Prilagodi panel" (`settings`). Arrow keys, Home and End move between items; Escape is the disclosure's.
+ * ED-PRIKAZ: what the rail foot's "Prikaz" opens where the one window of view modes (ED-POB-69) cannot open. The way of
+ * listing is a choice of items with a check mark on the current one, then the entry that opens "Prilagodi panel" (`settings`). Arrow keys, Home and End move between items; Escape is the disclosure's.
  */
 export function PrikazMenu({ layout, onLayout, settings, onPicked }: {
   layout: PanelLayout;

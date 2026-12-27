@@ -23,6 +23,13 @@ describe("time machine model", () => {
     expect(parts.filter((p) => p.kind === "removed").map((p) => p.text)).toEqual(["stari", "stari"]);
     expect(parts.some((p) => p.text === "\n")).toBe(true);
   });
+  it("reads a footnote with a citation in it whole (ED-POB-38)", () => {
+    const source = { id: "00000000-0000-4000-8000-000000000901", type: "book", authors: [{ kind: "person", family: "Prva", given: "Ana" }], year: 2019, title: "Ogledna knjiga", place: "Zagreb", publisher: "Naklada Proba" };
+    const run = (text: string) => ({ type: "text", text, marks: [] });
+    const note = { type: "footnote", text: "Usporedi  dalje.", content: [run("Usporedi "), { type: "citation", sourceId: source.id }, run(" dalje.")] };
+    const work = { schemaVersion: 4, sources: [source], nodes: [{ type: "paragraph", id: "00000000-0000-4000-8000-000000000001", children: [run("Tekst"), note] }] };
+    expect(JSON.stringify(versionText(JSON.stringify(work)))).toContain("Usporedi [Prva 2019] dalje.");
+  });
   it("shows no duration, pace or size of change", () => {
     // The check below is only worth anything if it can fail: it catches what PRODUCT §5 forbids.
     for (const bad of ["Trajanje rada", "Ritam pisanja", "Brzina pisanja", "Minuta rada: 12", "Broj riječi", "Razlika od prošle verzije"]) {

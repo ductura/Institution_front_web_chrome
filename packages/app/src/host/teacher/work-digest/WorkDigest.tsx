@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { duration, sessionsCount, type SummaryDetails } from "../n10/model";
-import GlanceRow from "./Glance";
+import GlanceRow, { type GlanceLinks } from "./Glance";
 import styles from "./glance.module.css";
 import { digestOf, digestText, glanceOf } from "./model";
 import type { ContextRead, DocumentRead, WorkDigestPort } from "./port";
@@ -16,10 +16,12 @@ import { workDigestMessages as t } from "./messages.hr";
 
 type Copy = "idle" | "copied" | "failed";
 
-export default function WorkDigest({ port, documentId, summary, details, plain = false }: {
+export default function WorkDigest({ port, documentId, summary, details, plain = false, links }: {
   port: WorkDigestPort; documentId: string; summary: ProcessSummaryV1; details: SummaryDetails | null;
   /** Inside a window: no card of its own. */
   plain?: boolean;
+  /** Where a figure is explained on the page, when the page has such a place. */
+  links?: GlanceLinks;
 }) {
   const [doc, setDoc] = useState<DocumentRead | null>(null);
   const [context, setContext] = useState<ContextRead | null>(null);
@@ -53,7 +55,7 @@ export default function WorkDigest({ port, documentId, summary, details, plain =
     <section className={plain ? styles.plain : `panel ${styles.card}`} aria-labelledby="sazetak-rada-h" data-work-digest="" data-state={loading ? "loading" : "ready"}>
       <h2 id="sazetak-rada-h" className="visually-hidden">{t.heading}</h2>
       {read === null || rows === null ? <p className="meta" role="status">{t.loading}</p> : <>
-        <GlanceRow glance={read.glance} time={details === null ? null : duration(details.activeEditingMinutes)} sessions={sessionsCount(summary.sessions.count)} />
+        <GlanceRow links={links} glance={read.glance} time={details === null ? null : duration(details.activeEditingMinutes)} sessions={sessionsCount(summary.sessions.count)} />
         <details className={styles.more}>
           <summary>{t.meaning}</summary>
           <div>

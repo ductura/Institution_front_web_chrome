@@ -30,6 +30,8 @@
  *   listens to them on the sheet itself. An event of a cell counts only for a change of that cell, and only
  *   when it explains the whole difference of its text (`cell-source.ts`); an event outside cells never for a cell.
  *   Between tasks the observer keeps one number, how many typed spaces at the cell's end the document trimmed.
+ * - The text of a field outside the sheet (`asFieldText`, ED-POB-11) comes with the field's click, so the field itself
+ *   says when all of it was pasted or dropped there (`field-text.ts`); that is a `paste` or `drop` of its own.
  * - A find and replace (`asFindReplace`, DAN-507) is `unattributed` and an
  *   event of its own in the same way.
  */
@@ -42,6 +44,7 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
 import { cellOfEvent, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
+import type { FieldSource } from "./field-text";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
 import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding, type CapturedChange } from "./capture";
 import { isForeign } from "./foreign-change";
@@ -125,6 +128,26 @@ export function asDictation<T extends Transaction>(tr: T): T {
 
 export function isDictation(tr: Transaction): boolean {
   return dictations.has(tr);
+}
+
+const fieldTexts = new WeakMap<Transaction, FieldSource>();
+
+/**
+ * ED-POB-11: marks the one transaction that writes the text of a field into the work with where the whole text came
+ * from (`FieldText.whole`). Null, when not all of it was pasted or dropped, declares nothing. Undo and Redo of it stay
+ * `unattributed`.
+ */
+export function asFieldText<T extends Transaction>(tr: T, from: FieldSource | null | undefined): T {
+  if (from) fieldTexts.set(tr, from);
+  return tr;
+}
+
+function fieldTextOf(transactions: readonly Transaction[]): FieldSource | undefined {
+  for (const tr of transactions) {
+    const from = fieldTexts.get(tr);
+    if (from) return from;
+  }
+  return undefined;
 }
 
 const isFindReplace = (transactions: readonly Transaction[]) => transactions.some(isFindReplaceTransaction);
@@ -550,7 +573,8 @@ export class SourceObserver {
     else if (event.type === "compositionstart" || event.type === "compositionend") this.composition(event as CompositionEvent);
     else this.clipboardInCell(event.type as StandaloneSource, event);
     if (!event.isTrusted) return;
-    const before = this.trimmed?.element === cell.element ? this.trimmed.count : 0;
+    // Escape and undo give the cell its stored text back without an `input`: only spaces still in it count.
+    const before = this.trimmed?.element === cell.element ? Math.min(this.trimmed.count, spacesAtEnd(cell.element.textContent ?? "")) : 0;
     const brought = this.cellData ?? this.inputData ?? this.replacementText ?? this.composedText ?? "";
     this.spaces = { before, with: before + spacesAtEnd(brought) };
   }
@@ -649,6 +673,9 @@ export function sourceOfChange(
   if (isFindReplace(transactions) || studioImportOf(transactions)) return "unattributed";
   // 1c. An assistant's text: a program change; the recorder writes `ai-transfer` from the binding alone.
   if (aiTransferOf(transactions) !== undefined) return "unattributed";
+  // 1d. The text of a field, pasted or dropped there whole; the click that saves it is no event of the text.
+  const field = fieldTextOf(transactions);
+  if (field) return field.source;
   const uiEvent = transactions.map((tr) => tr.getMeta("uiEvent") as unknown).find(isStandalone);
   // 1a. The Literatura form, unless a clipboard event claims the same change.
   if (uiEvent === undefined && transactions.some(isCitationForm)) return "citation-form";
@@ -710,7 +737,8 @@ export function changeOrigin(transactions: readonly Transaction[], observation: 
   const studioImport = studioImportOf(transactions);
   const alone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions)
     || studioImport !== undefined || aiTransfer !== undefined || transactions.some(tr => ordinaryImports.has(tr));
-  const paste = source === "paste" ? observation.pasted : undefined;
+  const field = fieldTextOf(transactions);
+  const paste = source !== "paste" ? undefined : field?.source === "paste" ? field.paste : observation.pasted;
   return { source, at, alone, ...(studioImport ? { studioImport } : aiTransfer ? { aiTransfer } : paste ? { paste } : {}) };
 }
 

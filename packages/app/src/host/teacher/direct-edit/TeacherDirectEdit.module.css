@@ -1,9 +1,9 @@
 /* The teacher's direct edits (ARH-E6; DIZAJN-PRAVILA): no card, tight rows, 1 px rules between parts, 44 px targets.
    The work page's side column spaces the direct children of a section, so the parts sit in one inner block. */
-.area { min-width: 0; font-size: var(--dens-text, 14px); line-height: 1.4; color: var(--ink); }
+.area { min-width: 0; font-size: var(--dens-text, var(--fs-ui)); line-height: 1.4; color: var(--ink); }
 .body { display: grid; gap: 6px; min-width: 0; padding-top: 10px; }
 .body p { margin: 0; overflow-wrap: anywhere; }
-.title { margin: 0; font-family: var(--ff-display); font-size: 17px; font-weight: 500; line-height: 1.2; }
+.title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-title-sm); font-weight: 500; line-height: 1.2; }
 .subtitle { margin: 0; font-size: inherit; font-weight: 500; }
 .badge, .state { font-weight: 500; color: var(--ink); }
 .quiet, .quote > span { color: var(--ink-2); }

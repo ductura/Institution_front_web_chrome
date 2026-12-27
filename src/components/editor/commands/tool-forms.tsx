@@ -5,6 +5,9 @@
 import type { Editor } from "@tiptap/core";
 import type { KeyboardEvent } from "react";
 
+import type { FieldSource } from "@/editor";
+
+import type { NoteFieldEvents } from "../footnotes/use-note-field";
 import { editorCommandsHr } from "./messages.hr";
 import styles from "./tool-forms.module.css";
 
@@ -13,7 +16,7 @@ const t = editorCommandsHr.allTools;
 export type ToolForms = {
   insertTable?: (rows: number, columns: number) => boolean;
   /** `fits`: whether a footnote may stand where the caret is, asked before anything is written. */
-  footnote?: { fits: () => boolean; insert: (text: string) => boolean };
+  footnote?: { fits: () => boolean; insert: (text: string, from?: FieldSource | null) => boolean };
 };
 const offered = new WeakMap<Editor, ToolForms>();
 
@@ -54,10 +57,10 @@ export function TableGrid({ size, onSize }: { size: TableSize; onSize: (size: Ta
   );
 }
 
-export function NoteField({ text, invalid, onText }: { text: string; invalid: boolean; onText: (text: string) => void }) {
+export function NoteField({ text, invalid, events, onText }: { text: string; invalid: boolean; events?: NoteFieldEvents; onText: (text: string) => void }) {
   return <>
     <textarea className={styles.note} data-work-text="" rows={3} aria-label={t.noteText} placeholder={t.notePlaceholder} value={text} aria-invalid={invalid || undefined}
-      aria-describedby={invalid ? "all-tools-note-error" : undefined} onChange={(event) => onText(event.target.value)} />
+      aria-describedby={invalid ? "all-tools-note-error" : undefined} {...events} onChange={(event) => onText(event.target.value)} />
     {invalid ? <p id="all-tools-note-error" role="alert">{t.noteInvalid}</p> : null}
   </>;
 }

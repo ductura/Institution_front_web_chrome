@@ -352,6 +352,18 @@ describe("LM-E1-WEB local .docx", () => {
   });
 });
 
+it("keeps the source a work is cited from (\"cit. prema\") in Word, print and LaTeX", async () => {
+  const nodes = [{ type: "paragraph", id: id(1), children: [{ type: "citation", sourceId: SOURCE.id, locator: "12", via: "Horvat, 1973" }] }];
+  const shown = "(Horvat, 1973, cit. prema Probić, 2020: 12)";
+  const { body } = await docxOf(nodes);
+  expect(body).toContain(shown);
+  const request = await requestOf(nodes);
+  const print = await exportLocalPrint(request);
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain(shown);
+  expect(buildTex(request.doc as CanonicalDocumentV4, { title: "T", citations: request.citations })).toContain(shown);
+});
+
 it("writes citations that touch as one bracket, with the semicolon right after the first, in every file", async () => {
   const cite = (locator?: string) => ({ type: "citation", sourceId: SOURCE.id, ...(locator ? { locator } : {}) });
   const nodes = [{ type: "paragraph", id: id(60), children: [text("Spojeno "), cite("3"), cite("5"), text(", zasebno "), cite("7"), text(" "), cite("9")] }];
@@ -362,7 +374,9 @@ it("writes citations that touch as one bracket, with the semicolon right after t
   expect(/<p>(Spojeno .*?)<\/p>/u.exec(print.ok ? print.html : "")?.[1]).toMatch(shape);
   const request = await requestOf(nodes);
   const tex = buildTex(request.doc as CanonicalDocumentV4, { title: "T", citations: request.citations });
-  expect(tex.split("\n").find((line) => line.startsWith("Spojeno"))).toMatch(shape);
+  // What a reader of the typeset page sees: \navod shows its second argument.
+  const read = tex.replace(/\\navod\{[^{}]*\}\{([^{}]*)\}/gu, "$1");
+  expect(read.split("\n").find((line) => line.startsWith("Spojeno"))).toMatch(shape);
 });
 
 describe("LM-E1-WEB print page", () => {
@@ -454,4 +468,63 @@ it("preserves the shared v5 fixture and actual table appearance in local DOCX an
     expect(print.html).toContain(token);
     expect(tex).toContain(token);
   }
+});
+
+describe("soft and non-breaking hyphens", () => {
+  it("go to Word as its own elements", async () => {
+    const { body: xml } = await docxOf([{ type: "paragraph", id: id(1), children: [text("ras\u00adtava i pdf\u2011a")] }]);
+    expect(xml).toContain("<w:softHyphen/>");
+    expect(xml).toContain("<w:noBreakHyphen/>");
+    expect(xml).not.toMatch(/[\u00ad\u2011]/);
+  });
+});
+
+// ED-POB-38: a footnote with formatted text, a link and a citation goes out whole; an old one gives the bytes it gave.
+describe("a footnote with formatted content", () => {
+  const NOTE = { type: "footnote", text: "Usporedi  i važan dio te opis.", content: [
+    text("Usporedi "), { type: "citation", sourceId: SOURCE.id, locator: "4" }, text(" i "), text("važan dio", ["bold"]), text(" te "),
+    text("opis", ["italic", { type: "link", href: "https://primjer.invalid/opis" }]), text("."),
+  ] };
+  const paragraph = (...children: unknown[]) => [{ type: "paragraph", id: id(1), children: [text("Tekst"), ...children] }];
+
+  it("in the .docx, with its link as a relation of the footnotes and its source in the literature", async () => {
+    const { files, body } = await docxOf(paragraph(NOTE));
+    const notes = files.get("word/footnotes.xml")!;
+    expect([...notes.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((run) => run[1]).join("")).toBe(" Usporedi (Probić, 2020: 4) i važan dio te opis.");
+    expect(notes).toContain('<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">važan dio');
+    const link = /<w:hyperlink r:id="(rId\d+)"/.exec(notes)![1]!;
+    expect(files.get("word/_rels/footnotes.xml.rels")).toContain(`Id="${link}"`);
+    expect(files.get("word/_rels/footnotes.xml.rels")).toContain('Target="https://primjer.invalid/opis" TargetMode="External"');
+    expect(files.get("word/_rels/document.xml.rels")).not.toContain("primjer.invalid");
+    expect(body).toContain("Ogledna knjiga");
+  });
+
+  it("says when the citation inside it names no source", async () => {
+    const { out, files } = await docxOf(paragraph({ type: "footnote", text: "Vidi", content: [text("Vidi "), { type: "citation", sourceId: id(999) }] }));
+    expect(out.notes).toContain("broken-citation");
+    expect(files.get("word/footnotes.xml")).toContain("Vidi ");
+  });
+
+  it("on the print page and in LaTeX", async () => {
+    const input = await requestOf(paragraph(NOTE));
+    const print = await exportLocalPrint(input);
+    if (!print.ok) throw new Error(print.reason);
+    expect(await print.html).toContain('<li>Usporedi (Probić, 2020: 4) i <b>važan dio</b> te <a href="https://primjer.invalid/opis"><i>opis</i></a>.</li>');
+    const tex = buildTex(input.doc as unknown as CanonicalDocumentV4, { title: "Ogled", citations: input.citations });
+    expect(tex).toMatch(/\\footnote\{Usporedi \\navod\{[^}]+\}\{\(Probić, 2020: 4\)\} i \\textbf\{važan dio\} te \\href\{https:\/\/primjer\.invalid\/opis\}\{\\textit\{opis\}\}\.\}/);
+  });
+
+  it("numbers its source at its place in a numeric style, in the text and in the literature", async () => {
+    const later = { ...SOURCE, id: id(902), title: "Druga knjiga" };
+    const work = { schemaVersion: 4, sources: [later, SOURCE], nodes: paragraph(NOTE, { type: "citation", sourceId: later.id }) } as never;
+    const tex = buildTex(work, { title: "Ogled", citations: texCitationsOf(citationStyleOf("ieee")!, [later, SOURCE] as never) } as never);
+    expect(tex.indexOf(SOURCE.title)).toBeGreaterThan(0);
+    expect(tex.indexOf(SOURCE.title)).toBeLessThan(tex.indexOf("Druga knjiga"));
+  });
+
+  it("an old footnote is written as before", async () => {
+    const { files } = await docxOf(paragraph({ type: "footnote", text: "Obična bilješka." }));
+    expect(files.has("word/_rels/footnotes.xml.rels")).toBe(false);
+    expect(files.get("word/footnotes.xml")).toContain('<w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Obična bilješka.</w:t></w:r></w:p>');
+  });
 });

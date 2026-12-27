@@ -110,7 +110,7 @@ test.describe("ED-31 on a phone", () => {
 
     await bar.getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
     const more = (await allTools(page).list.getByRole("option").allInnerTexts()).map((n) => n.trim());
-    for (const name of ["Navod", "Komentar", "Mjesto za dopunu"]) expect(more.some((n) => n.startsWith(name) || (name === "Komentar" && n.startsWith("Komentiraj"))), `${name} in Svi alati`).toBe(true);
+    for (const name of ["Navod", "Komentar", "Za provjeru"]) expect(more.some((n) => n.startsWith(name) || (name === "Komentar" && n.startsWith("Komentiraj"))), `${name} in Svi alati`).toBe(true);
   });
 });
 

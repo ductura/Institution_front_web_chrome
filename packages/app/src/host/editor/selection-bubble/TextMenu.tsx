@@ -5,14 +5,17 @@
 // Komentar, Navod iza označenog, Podebljano, Kurziv, U blok-citat, U fusnotu, Odloži, Izreži and the clipboard;
 // at the caret Za provjeru and Navod, under what the place itself takes (NAR-5: a chapter or subchapter heading,
 // a block quote, a list item); on a picture, a formula or a footnote what can be done with it (NAR-5). Shift + right click and a work that cannot be written in keep the
-// browser's own menu. Shift+F10 and the menu key open it at the caret.
+// browser's own menu. ED-KRUG-01: a right click of the mouse in the text opens the ring of tools instead, where one stands. Shift+F10 and the menu key open it at the caret.
 import type { Editor } from "@tiptap/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type RefObject } from "react";
 
 import { ContextMenu, type MenuEntry } from "@ductura/ui";
 import { useEscLayer } from "@/components/editor/esc-layers";
 
 import { contextButton, type CursorPlace, type ContextAction } from "../toolbar/context-button";
+import { contextObject } from "../toolbar/context-object";
+import type { OpenRingAt } from "../ring/EditorRing";
+import { useToolbarActionRequest } from "../toolbar/palette-request";
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { runContextAction } from "../toolbar/StudentToolbar";
 import { supportsImages } from "../image/image-view";
@@ -20,13 +23,15 @@ import { tableHr } from "../table/messages.hr";
 import { convertHr } from "../convert/messages.hr";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { captionEntry, cellAtMenu, cellEntries, objectEntries, runBlockAction, type MenuCell } from "./block-menu";
 import { placeAboveDock } from "./menu-above-dock";
+import { trackTextFocus } from "../text-focus";
 import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./object-at-menu";
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 
-type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null };
-type Props = { editor: Editor; workId: string; version: number | undefined };
+type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null; readonly cell: MenuCell | null };
+type Props = { editor: Editor; workId: string; version: number | undefined; openRing?: RefObject<OpenRingAt | null> };
 
 /** The place of the table the menu was opened on; null when it is gone. */
 function tablePos(editor: Editor, id: string | null | undefined): number | null {
@@ -53,11 +58,13 @@ function placeEntries(editor: Editor): MenuEntry[] {
 
 const withPlace = (editor: Editor, entries: MenuEntry[] | null) => entries && [...placeEntries(editor), ...entries];
 
-export function TextMenu({ editor, workId, version }: Props) {
+export function TextMenu({ editor, workId, version, openRing }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
   const run = useSelectionActions(editor, workId, version);
   const makeChart = useTableChart(editor, workId, version);
   const chartsAvailable = workId !== "" && supportsImages(editor.schema, version);
+
+  useEffect(() => trackTextFocus(editor), [editor]);
 
   useEffect(() => {
     const dom = editor.view.dom;
@@ -66,23 +73,33 @@ export function TextMenu({ editor, workId, version }: Props) {
       // ED-CIJELI: Shift+F10 reports the shift key too, but it is the menu from the keyboard (no coordinates);
       // Shift + right click has coordinates and keeps the browser's own menu.
       if ((event.shiftKey && !keyboard) || editor.isDestroyed || !editor.isEditable) return;
-      const tableId = chartsAvailable ? tableAtMenu(editor, event.target, keyboard) : null;
-      const object = tableId ? null : objectAtMenu(editor, event.target, keyboard);
+      // NAR-5: in a cell the menu is the table's, from the pointer and from the keyboard alike.
+      const cell = cellAtMenu(editor, event.target);
+      const tableId = tableAtMenu(editor, event.target, keyboard && !cell);
+      // Without charts (no work yet) a table can still be taken out from here, as before.
+      const object = tableId && chartsAvailable ? null : objectAtMenu(editor, event.target, keyboard);
       if (object) editor.commands.setNodeSelection(object.pos);
       else if (!keyboard && !tableId) {
         const hit = editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY }); // ["top"]: see the API scanner
         const { empty, from, to } = editor.state.selection;
         if (hit && (empty || hit.pos < from || hit.pos > to)) editor.commands.setTextSelection(hit.pos);
+        // ED-KRUG-01: in the text a mouse gets the ring. A long press of a finger and Shift+F10 keep this menu.
+        if (openRing?.current?.(event)) {
+          event.preventDefault();
+          return;
+        }
       }
       const entries: readonly MenuEntry[] | null = tableId
         ? [{ kind: "heading", label: tableHr.dialogTitle },
-          { kind: "item", id: "chartBar", label: tableHr.chartBar },
-          { kind: "item", id: "chartLine", label: tableHr.chartLine },
-          { kind: "item", id: "tableToText", label: convertHr.tableToText }]
+          ...cellEntries(editor, cell), captionEntry,
+          ...(chartsAvailable ? [{ kind: "item", id: "chartBar", label: tableHr.chartBar },
+            { kind: "item", id: "chartLine", label: tableHr.chartLine }] as const : []),
+          { kind: "item", id: "tableToText", label: convertHr.tableToText },
+          ...(object ? [{ kind: "item", id: "removeObject", label: t.object.remove } as const] : [])]
         : object
         ? [{ kind: "heading", label: t.object.names[object.node.type.name] ?? t.object.other },
           ...(opensObject(editor, object) ? [{ kind: "item", id: "openObject", label: t.object.open } as const] : []),
-          ...(object.node.type.name === "table" ? [{ kind: "item", id: "tableToText", label: convertHr.tableToText } as const] : []),
+          ...objectEntries(object),
           { kind: "item", id: "removeObject", label: t.object.remove }]
         : withPlace(editor, textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
@@ -91,7 +108,10 @@ export function TextMenu({ editor, workId, version }: Props) {
       if (entries === null) return;
       event.preventDefault();
       let at = { x: event.clientX, y: event.clientY };
-      if (keyboard) {
+      if (keyboard && cell && event.target instanceof Element) {
+        const r = event.target.getBoundingClientRect();
+        at = { x: r.left, y: r.bottom };
+      } else if (keyboard) {
         try {
           const c = editor.view.coordsAtPos(editor.state.selection.from);
           at = { x: c.left, y: c.bottom };
@@ -100,11 +120,19 @@ export function TextMenu({ editor, workId, version }: Props) {
           at = { x: r.left, y: r.top };
         }
       }
-      setOpen({ at, entries, tableId, object });
+      setOpen({ at, entries, tableId, object, cell });
     };
     dom.addEventListener("contextmenu", onMenu);
     return () => dom.removeEventListener("contextmenu", onMenu);
-  }, [chartsAvailable, editor, version]);
+  }, [chartsAvailable, editor, openRing, version]);
+
+  // ED-POB-76: the palette's chart of the table in use.
+  const chartInUse = (kind: "bar" | "line") => {
+    const table = contextObject(editor);
+    if (table?.kind === "table") void makeChart(kind, table.node.attrs.nodeId as string);
+  };
+  useToolbarActionRequest("chartBar", () => chartInUse("bar"), chartsAvailable);
+  useToolbarActionRequest("chartLine", () => chartInUse("line"), chartsAvailable);
 
   // ED-CIJELI: Uredi and the palette ask for the same actions (selection-action-event.ts).
   useEffect(() => {
@@ -128,6 +156,8 @@ export function TextMenu({ editor, workId, version }: Props) {
         } else if (id === "tableToText") {
           const pos = open?.object?.pos ?? tablePos(editor, open?.tableId);
           if (pos !== null && editor.commands.setNodeSelection(pos)) run(id);
+        } else if (runBlockAction(editor, id, open?.object?.pos ?? tablePos(editor, open?.tableId), open?.cell ?? null)) {
+          return;
         } else if (open?.object) {
           if (id === "openObject") opensObject(editor, open.object)?.();
           else removeObject(editor, open.object);

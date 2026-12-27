@@ -31,6 +31,7 @@ import Dexie, { type DexieOptions, type Table } from "dexie";
 import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
 import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
+import { canonicalizeJcs } from "../document/forensics/jcs";
 import { isEvidenceProfileIdV2 } from "../document/forensics/evidence-segment-v2";
 import { commitRequestFromTransaction } from "../serverSync/contract";
 import { REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../document/document/revision-zero";
@@ -42,7 +43,7 @@ import { SHEET_REVISION_ZERO_SHA256, verifySheetSnapshot } from "../sheet/steps"
 import { validateSheetDocument } from "../sheet/validate";
 import type {
   EvidenceOpening, EvidenceSegmentInput, EvidenceSegmentTransaction, EvidenceStop, EvidenceTiming,
-  JournalContents, JournalSnapshot, PendingTransaction, QueuedTransaction, SalvageCopy, ServerWait, SyncMeta,
+  JournalContents, JournalSnapshot, KeptText, PendingTransaction, QueuedTransaction, SalvageCopy, ServerWait, SyncMeta,
   RestoreIntent, StoredWorkOpening,
 } from "../sync/journal-types";
 import {
@@ -501,13 +502,31 @@ function holdsUnsynced(
     metas.some((meta) => !settled.has(meta.documentId) || !snapshotIds.has(meta.documentId));
 }
 
+type StoredCopy = Omit<SalvageCopy<VersionedDocument>, "id"> & { id?: number };
+
+/**
+ * The text the author kept that is not in the work yet: the take's own sequence is still the last one, so nothing was
+ * written after it. Every later write moves the sequence, which settles the choice without a second record. An owed row
+ * is such a write, and a record that starts its sequence again leaves no choice behind (`discardAfterSubmission`).
+ * Its copies stay, so one without a choice may hold the same number as a newer take and is passed over.
+ */
+function owedKeep(copies: readonly StoredCopy[], meta: SyncMeta | undefined, pending: number): KeptText<VersionedDocument> | null {
+  if (meta === undefined || pending !== 0 || sticky(meta.state)) return null;
+  return copies.find((copy) => copy.keep !== undefined && copy.localSeq + 1 === meta.localSeq)?.keep ?? null;
+}
+
+/** What one read of a document's rows tells; `undelivered`: the text the server does not take, null when there is none. */
+export type DocumentPeek = { readonly held: boolean; readonly undelivered: VersionedDocument | null };
+const NO_TEXT_HELD: DocumentPeek = { held: false, undelivered: null };
+
 /**
  * One document's share of `holdsUnsynced` (DAN-699): rows owed, a record not
  * settled, or a snapshot and record that do not match. A kept copy is left
- * out: the author chose the server's text over it.
+ * out: the author chose the server's text over it, unless it still waits to go
+ * back into the work (`owedKeep`).
  */
-function documentHolds(pending: number, snapshot: boolean, meta: SyncMeta | undefined): boolean {
-  if (pending !== 0) return true;
+function documentHolds(pending: number, snapshot: boolean, meta: SyncMeta | undefined, copies: readonly StoredCopy[]): boolean {
+  if (pending !== 0 || owedKeep(copies, meta, pending)) return true;
   if (meta === undefined) return snapshot;
   return !snapshot || !settledForLogout(meta);
 }
@@ -595,12 +614,21 @@ export class AtomicDexieJournal {
    * not sent while it is true. A fenced journal holds nothing.
    */
   static async peekDocumentHold(scopeHash: string, documentId: string, options?: DexieOptions): Promise<boolean> {
+    return (await AtomicDexieJournal.peekDocumentText(scopeHash, documentId, options)).held;
+  }
+
+  /**
+   * OPORAVAK-SLANJA: `peekDocumentHold`, and the text of this device when the server takes no more of it until the
+   * author chooses (`adoptDivergence` with "refused"): the oldest owed row was refused for good, or the recorder
+   * stopped and nothing is owed.
+   */
+  static async peekDocumentText(scopeHash: string, documentId: string, options?: DexieOptions): Promise<DocumentPeek> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
     const db = await openForPeek(scopeHash, options);
-    if (!db) return false;
+    if (!db) return NO_TEXT_HELD;
     try {
       const names = new Set(Array.from(db.objectStoreNames));
-      if (!["snapshots", "pending", "meta"].every((name) => names.has(name))) return false;
+      if (!["snapshots", "pending", "meta"].every((name) => names.has(name))) return NO_TEXT_HELD;
       const tx = db.transaction([...names], "readonly");
       const ask = <T,>(name: string, read: (store: IDBObjectStore) => IDBRequest<T>, none: T): Promise<T> =>
         !names.has(name) ? Promise.resolve(none) : new Promise<T>((resolve, reject) => {
@@ -608,15 +636,18 @@ export class AtomicDexieJournal {
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
-      const [fence, pending, snapshots, meta, intents] = await Promise.all([
+      const [fence, rows, snapshot, meta, intents, copies] = await Promise.all([
         ask<JournalControl[]>("control", (store) => store.getAll() as IDBRequest<JournalControl[]>, []),
-        ask("pending", (store) => store.index("documentId").count(documentId), 0),
-        ask("snapshots", (store) => store.count(documentId), 0),
+        ask<{ localSeq: number }[]>("pending", (store) => store.index("documentId").getAll(documentId) as IDBRequest<{ localSeq: number }[]>, []),
+        ask<{ document: VersionedDocument } | undefined>("snapshots", (store) => store.get(documentId) as IDBRequest<{ document: VersionedDocument } | undefined>, undefined),
         ask<SyncMeta | undefined>("meta", (store) => store.get(documentId) as IDBRequest<SyncMeta | undefined>, undefined),
         ask("restoreIntents", (store) => store.index("documentId").count(documentId), 0),
+        ask<StoredCopy[]>("salvage", (store) => store.index("documentId").getAll(documentId) as IDBRequest<StoredCopy[]>, []),
       ]);
-      if (fence.some((row) => row.key === "logout")) return false;
-      return documentHolds(pending + intents, snapshots !== 0, meta);
+      if (fence.some((row) => row.key === "logout")) return NO_TEXT_HELD;
+      const undelivered = rows.length === 0 ? meta?.evidenceStopped !== undefined
+        : meta?.refusedLocalSeq !== undefined && meta.refusedLocalSeq === Math.min(...rows.map((row) => row.localSeq));
+      return { held: documentHolds(rows.length + intents, snapshot !== undefined, meta, copies), undelivered: undelivered && snapshot ? snapshot.document : null };
     } finally {
       db.close();
     }
@@ -1001,6 +1032,8 @@ export class AtomicDexieJournal {
     // KR-V4-RESOLUTION: copied before any await, so what is checked is what is stored and sent.
     const claimed: unknown = input?.resolution;
     const resolution = claimed === undefined ? undefined : { ...(claimed as object) };
+    const unreceived: unknown = input?.stepsNotReceived;
+    if (unreceived !== undefined && unreceived !== true) throw new JournalError("invalid_input");
     // Copy before verification awaits: the intent can never shift to a different source later.
     const restoreFromRevision = input?.restoreFromRevision;
     if (restoreFromRevision !== undefined && !validSeq(restoreFromRevision, 1)) throw new JournalError("invalid_input");
@@ -1026,6 +1059,7 @@ export class AtomicDexieJournal {
         if (resolution !== undefined && !isEvidenceResolution(resolution, baseRevision)) throw new JournalError("invalid_input");
         const tx: EvidenceSegmentTransaction = {
           ...verified.tx, baseRevision, ...(resolution === undefined ? {} : { resolution }),
+          ...(unreceived === undefined ? {} : { stepsNotReceived: true }),
         };
         const snapshot: JournalSnapshot<VersionedDocument> = {
           documentId, revision: snapshotBefore!.revision, document: verified.document, savedAt,
@@ -1304,28 +1338,38 @@ export class AtomicDexieJournal {
    * write fails) and the state the decision reaches (`states.ts`).
    * `confirmed` must be true whenever a row other than the held one is
    * dropped (#166), and for a stopped document, whose text is replaced.
+   * `keep` (ED-POB-16) is the text the author keeps over this version; it is
+   * written with the copy, so the choice is not lost with the page (`readKept`).
+   * `decided: "refused"` (OPORAVAK-SLANJA) is the author's decision about a text whose oldest owed
+   * row the server refused for good; it always needs `confirmed`. A text kept after a refusal or a stop is marked `stepsNotReceived`.
    */
   async adoptServerEvidence(
     documentId: string, opened: EvidenceOpening, confirmed: boolean, decidedAt: string, expectedLocalSeq: number, work?: VerifiedWorkOpening,
+    keep?: Omit<KeptText<VersionedDocument>, "revision" | "stepsNotReceived">, decided?: "refused",
   ): Promise<SyncMeta> {
-    if (!validDocumentId(documentId) || !canonicalUtc(decidedAt) || !validSeq(expectedLocalSeq)) {
+    if (!validDocumentId(documentId) || !canonicalUtc(decidedAt) || !validSeq(expectedLocalSeq) ||
+        (keep?.over !== undefined && !validSeq(keep.over))) {
       throw new JournalError("invalid_input");
     }
     const opening = await verifyOpening(documentId, opened, work);
+    // A text equal to the server's is in the work already, so nothing is owed for it.
+    const owed = keep && canonicalizeJcs(keep.document) !== canonicalizeJcs(opening.document) ? keep : null;
     return this.whileUsable(() => this.db.transaction(
       "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.salvage, this.db.works, this.db.restoreIntents],
       async () => {
         const { prior, snapshot, rows } = await this.readForAnswer(documentId);
         assertWorkSchema(documentId, snapshot.document, work);
+        assertWorkSchema(documentId, keep?.document, work);
         if (prior.evidenceHead === undefined || rows.some((row) => !isSegmentRow(row))) {
           throw new JournalError("mixed_queue");
         }
         // A stopped document owes nothing, or the server refused its oldest
         // owed row for good and nothing is held.
-        const refused = prior.state === "ERROR" && prior.awaitingReceipt === undefined &&
+        const refused = prior.awaitingReceipt === undefined && (prior.state === "ERROR" || decided === "refused") &&
           prior.refusedLocalSeq !== undefined && prior.refusedLocalSeq === rows[0]?.localSeq;
         const stopped = prior.evidenceStopped !== undefined && (rows.length === 0 || refused);
-        if (!sticky(prior.state) && !stopped) throw new JournalError("not_in_recovery");
+        const undelivered = stopped || (refused && decided === "refused");
+        if (!sticky(prior.state) && !undelivered) throw new JournalError("not_in_recovery");
         if (expectedLocalSeq !== prior.localSeq) throw new JournalError("stale_local_sequence");
         if (prior.localSeq === Number.MAX_SAFE_INTEGER) throw new JournalError("sequence_exhausted");
         if (opening.currentRevision < Math.max(snapshot.revision, prior.conflictRevision ?? 0) ||
@@ -1334,9 +1378,12 @@ export class AtomicDexieJournal {
         }
         const held = prior.awaitingReceipt ?? null;
         // Text written after the recorder stopped is replaced only on the author's word.
-        if (confirmed !== true && (prior.evidenceStopped !== undefined || adoptDiscardsNewerRows(rows, documentId, held))) {
+        if (confirmed !== true && (prior.evidenceStopped !== undefined || undelivered || adoptDiscardsNewerRows(rows, documentId, held))) {
           throw new JournalError("confirmation_required");
         }
+        // A dropped row that carries the mark hands it to the text kept in its place.
+        const unreceived = undelivered || prior.evidenceStopped !== undefined || prior.stepsNotReceived === true ||
+          rows.some(({ tx }) => tx.kind === "EVIDENCE_SEGMENT" && tx.stepsNotReceived === true);
         const reached = prior.state === "CONFLICT"
           ? syncReducer(prior.state, { type: "CONFLICT_RESOLVED", via: "discard" })
           : prior.state === "RECOVERY_REQUIRED"
@@ -1346,9 +1393,13 @@ export class AtomicDexieJournal {
             : "SYNCED";
         await this.db.salvage.add({
           documentId, document: snapshot.document,
-          cause: sticky(prior.state) ? prior.state as SalvageCopy["cause"] : "EVIDENCE_STOPPED",
+          cause: sticky(prior.state) ? prior.state as SalvageCopy["cause"] : stopped ? "EVIDENCE_STOPPED" : "REFUSED",
           ...(prior.evidenceStopped ? { evidenceStopped: prior.evidenceStopped } : {}),
           localSeq: prior.localSeq, decidedAt,
+          ...(owed ? { keep: {
+            document: owed.document, revision: opening.currentRevision, ...(owed.over === undefined ? {} : { over: owed.over }),
+            ...(unreceived ? { stepsNotReceived: true as const } : {}),
+          } } : {}),
         });
         await this.db.pending.bulkDelete(rows.map((row): [string, number] => [documentId, row.localSeq]));
         // The authorized recovery discards these unconfirmed segments and their labels together.
@@ -1419,6 +1470,48 @@ export class AtomicDexieJournal {
     }
   }
 
+  /**
+   * ED-POB-16: the text the author kept over the version taken, while it is not in the work yet; else null. A v3 (or
+   * later) work's only under its verified opening, as every read of its text.
+   */
+  async readKept(documentId: string, work?: VerifiedWorkOpening): Promise<KeptText<VersionedDocument> | null> {
+    if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
+    return this.whileUsable(() => this.db.transaction("r", this.db.salvage, this.db.meta, this.db.pending, async () => {
+      const [copies, meta, pending] = await Promise.all([
+        this.db.salvage.where("documentId").equals(documentId).toArray(), this.db.meta.get(documentId),
+        this.db.pending.where("documentId").equals(documentId).count(),
+      ]);
+      const keep = owedKeep(copies, meta, pending);
+      assertWorkSchema(documentId, keep?.document, work);
+      return keep;
+    }));
+  }
+
+  /**
+   * ED-POB-16: the server moved past the version the author decided about before the kept text went over it. The text
+   * is the document's again, in CONFLICT with `currentRevision`, so the author decides about the version they have not
+   * seen. In one transaction; the sequence moves on, so the earlier choice is settled and a stale tab's write fails.
+   */
+  async reopenConflict(documentId: string, currentRevision: number, reopenedAt: string, work?: VerifiedWorkOpening): Promise<SyncMeta> {
+    if (!validDocumentId(documentId) || !validSeq(currentRevision, 1) || !canonicalUtc(reopenedAt)) throw new JournalError("invalid_input");
+    return this.whileUsable(() => this.db.transaction(
+      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.salvage],
+      async () => {
+        const { prior, rows } = await this.readForAnswer(documentId);
+        const keep = owedKeep(await this.db.salvage.where("documentId").equals(documentId).toArray(), prior, rows.length);
+        if (!keep) throw new JournalError("not_queued");
+        assertWorkSchema(documentId, keep.document, work);
+        if (currentRevision <= keep.revision) throw new JournalError("invalid_input");
+        if (prior.localSeq === Number.MAX_SAFE_INTEGER) throw new JournalError("sequence_exhausted");
+        const meta: SyncMeta = { ...prior, localSeq: prior.localSeq + 1, state: "CONFLICT", conflictRevision: currentRevision,
+          ...(keep.stepsNotReceived ? { stepsNotReceived: true } : {}) };
+        await this.db.snapshots.put({ documentId, revision: keep.over ?? keep.revision, document: keep.document, savedAt: reopenedAt });
+        await this.db.meta.put(meta);
+        return meta;
+      },
+    ));
+  }
+
   /** The copies kept for `documentId`, newest first. */
   async readSalvage(documentId: string): Promise<SalvageCopy[]>;
   async readSalvage(documentId: string, work: VerifiedWorkOpening): Promise<SalvageCopy<VersionedDocument>[]>;
@@ -1451,14 +1544,17 @@ export class AtomicDexieJournal {
    * step times, in one transaction. Only on the author's explicit second click,
    * and only for a document whose submission the server confirmed in this page
    * session (the caller's rule); sign-out itself never calls it (D-118).
-   * Copies kept outside the work and every other document stay as they are.
+   * Copies kept outside the work and every other document stay as they are;
+   * a copy only loses its settled choice (`keep`), because the sequence that
+   * settled it starts again when the work goes on (ED-POB-16).
    */
   async discardAfterSubmission(documentId: string): Promise<void> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
     return this.whileUsable(() => this.db.transaction(
-      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents],
+      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents, this.db.salvage],
       async () => {
         if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
+        await this.db.salvage.where("documentId").equals(documentId).modify((copy) => { delete copy.keep; });
         await this.db.pending.where("documentId").equals(documentId).delete();
         await this.db.restoreIntents.where("documentId").equals(documentId).delete();
         await this.db.works.delete(documentId);

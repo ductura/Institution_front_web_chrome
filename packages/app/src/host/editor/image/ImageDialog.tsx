@@ -6,12 +6,16 @@ import { Dialog } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { MAX_FIGURE_TEXT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
-import { checkFile } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
-import { scaledSize } from "../../../../../../src/components/editor/rich/table-image/image-downscale.ts";
+import type { AttachmentUsage } from "../../../../../../src/client/work-attachments.ts";
+import { checkFile, type Ready } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
+import { scaledSize, type ImageIO } from "../../../../../../src/components/editor/rich/table-image/image-downscale.ts";
 import styles from "../shell/ogl-dialog.module.css";
 import { Foot } from "../shell/sample-parts";
 import { fitsToDraw } from "./image-size.ts";
+import { ImageSpace } from "./ImageSpace";
+import spaceStyles from "./ImageSpace.module.css";
 import { imageHostHr as t } from "./messages.hr.ts";
+import { useImageSpace } from "./use-image-space";
 
 /** The preview is at most 200 px high; twice its width in the window is enough for a sharp picture. */
 const PREVIEW_EDGE = 1000;
@@ -39,12 +43,19 @@ async function drawPreview(canvas: HTMLCanvasElement, file: File, closed: () => 
   } catch { /* unreadable picture: no preview */ }
 }
 
-export function ImageDialog({ file, onInsert, onClose }: {
+/** SL-1: where the room for pictures is read, and the hashes of the pictures already in the text. */
+export type SpaceSource = { read: () => Promise<AttachmentUsage | null>; held: () => ReadonlySet<string>; io?: ImageIO };
+
+export function ImageDialog({ file, initialTitle = "", space, onInsert, onClose }: {
   file: File;
-  onInsert: (title: string) => void;
+  /** What the student already wrote as the caption (ED-POB-92). */
+  initialTitle?: string;
+  space?: SpaceSource;
+  /** `ready`: the bytes already prepared, whose size the dialog showed. */
+  onInsert: (title: string, ready?: Ready) => void;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle);
   const picture = useRef<HTMLCanvasElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -54,14 +65,22 @@ export function ImageDialog({ file, onInsert, onClose }: {
     void drawPreview(canvas, file, () => closed);
     return () => { closed = true; canvas.hidden = true; };
   }, [file]);
-  const submit = () => onInsert(title.trim());
+  const room = useImageSpace(file, space);
+  const refused = room !== null && room.verdict.send === null;
+  const submit = () => {
+    if (refused) return;
+    const ready = room?.verdict.send;
+    if (ready) onInsert(title.trim(), ready);
+    else onInsert(title.trim());
+  };
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
   return (
     <Dialog open sheet title={t.dialogTitle} onClose={onClose} initialFocus={first}>
-      <canvas ref={picture} className={styles.exerciseImage} aria-hidden="true" data-image-preview="" hidden />
+      <canvas ref={picture} className={`${styles.exerciseImage} ${spaceStyles.preview}`} aria-hidden="true" data-image-preview="" hidden />
       <label className={styles.field}><span>{t.captionField}</span>
         <input ref={first} type="text" value={title} maxLength={MAX_FIGURE_TEXT_CODE_POINTS} autoComplete="off" onChange={(event) => setTitle(event.target.value)} onKeyDown={onEnter} /></label>
-      <Foot cancel={t.cancel} onCancel={onClose} label={t.insertLabel} icon="Image" onPrimary={submit} />
+      {room ? <ImageSpace usage={room.usage} state={room.verdict.state} text={room.verdict.text} /> : null}
+      <Foot cancel={t.cancel} onCancel={onClose} label={room?.verdict.smaller ? t.insertSmaller : t.insertLabel} icon="Image" disabled={refused} onPrimary={submit} />
     </Dialog>
   );
 }

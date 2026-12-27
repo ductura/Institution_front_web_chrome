@@ -21,9 +21,8 @@ const vectors = JSON.parse(bytes.toString("utf8")) as {
 const sha256 = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
 const reasons = (outcome: ReturnType<typeof validateDocumentV4> | ReturnType<typeof validateDocumentV5>) =>
   outcome.ok ? [] : outcome.errors.map(({ path, code }) => [path, code]);
-/** Fields the editor does not know yet are refused whole: a footnote's `content`, and any `level` in v4. */
+/** A field the editor does not know in v4 is refused whole: any `level`. */
 const OTHER_REASON: Record<string, [string, string][]> = {
-  "v5-strike-in-footnote-content": [["$.nodes[0].children[1].content", "UNKNOWN_FIELD"]],
   "v4-with-list-level-3": [["$.nodes[0].level", "UNKNOWN_FIELD"]],
 };
 

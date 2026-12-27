@@ -1,5 +1,5 @@
-// The title and the source of a table are written on the sheet itself: a click on the line turns its words (never the
-// number or "Izvor:", which the sheet writes) into a field. Enter, Tab or a click elsewhere keeps them, Esc gives up.
+// The title and the source of a table or a picture and the title of a listing are written on the sheet itself: a click on
+// the line turns its words (never the number or "Izvor:", which the sheet writes) into a field. Enter, Tab or a click elsewhere keeps them, Esc gives up.
 // While they are written they go into the work after each short pause and when the page is left, so that a reload or a
 // flat battery takes no more of a title than it takes of the text.
 import type { Editor } from "@tiptap/core";
@@ -9,11 +9,19 @@ import { TextSelection } from "@tiptap/pm/state";
 import { CAPTION_EDIT, chooseText } from "../../../../../editor-core/src/editor/table-view";
 import { WORK_TEXT_FIELD } from "../../../../../editor-core/src/editor/paste-claim";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
-import { captionPlace, captionValues, isSheetCleared, saveCaption, type CaptionValues } from "./caption-edit";
+import { codeBlockHr } from "../code-block/messages.hr";
+import { captionPlace, captionValues, isSheetCleared, saveCaption, type CaptionKind, type CaptionValues } from "./caption-edit";
 import { captionHr as t } from "./messages.hr";
 
-export type InlineField = "title" | "source";
-export const isInlineField = (node: PmNode, field: string): field is InlineField => node.type.name === "table" && (field === "title" || field === "source");
+export type InlineField = "title" | "source" | "caption";
+/** Where each field that is written on the sheet stands; a picture's description is not drawn, so it stays in the window. */
+const DRAWN: Record<CaptionKind, Partial<Record<InlineField, string>>> = {
+  table: { title: "caption", source: "[data-table-source]" },
+  image: { title: "figcaption", source: "small" },
+  codeBlock: { caption: "[data-code-title]" },
+};
+const drawnAs = (node: PmNode, field: string): string | undefined => DRAWN[node.type.name as CaptionKind]?.[field as InlineField];
+export const isInlineField = (node: PmNode, field: string): field is InlineField => drawnAs(node, field) !== undefined;
 
 /** The pause after which the letters go into the work; the work itself is saved after the same one. */
 const PAUSE_MS = 400;
@@ -23,6 +31,7 @@ type Point = { readonly x: number; readonly y: number };
 /** What the sheet writes before the words, and the words as they are shown. */
 function partsOf(place: HTMLElement, field: InlineField, value: string): { before: string; words: string } {
   if (field === "source") return { before: "Izvor: ", words: value.replace(/^\s*izvor\s*:\s*/iu, "") };
+  if (field === "caption") return { before: `${place.querySelector("b")?.textContent ?? ""} `, words: value };
   const shown = place.textContent ?? "";
   const number = /^\S+\s+\d+\./u.exec(shown)?.[0] ?? "";
   return { before: number && `${number} `, words: value };
@@ -45,9 +54,11 @@ function caretInto(field: HTMLElement, at: Point | null): void {
 export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineField, at: Point | null, refused: (values: CaptionValues, pos: number, node: PmNode) => void): boolean {
   const node = editor.state.doc.nodeAt(pos);
   const place = captionPlace(editor, pos, field), block = editor.view.nodeDOM(pos);
-  if (!node || !isInlineField(node, field) || !place || !(block instanceof HTMLElement) || !place.matches(field === "title" ? "caption" : "[data-table-source]")) return false;
+  if (!node || !isInlineField(node, field) || !place || !(block instanceof HTMLElement) || !place.matches(drawnAs(node, field)!)) return false;
   if (place.querySelector(`[${CAPTION_EDIT}]`)) return true;
-  const page = place.ownerDocument, shown = place.textContent ?? "", first = captionValues(node)[field] ?? "";
+  const kind = node.type.name as CaptionKind;
+  const label = field === "source" ? t.source : t.title[kind];
+  const page = place.ownerDocument, drawn = [...place.childNodes], first = captionValues(node)[field] ?? "";
   // The words the line started from and the stored text they stand for; another hand can change both.
   let stored = first, { before, words } = partsOf(place, field, stored);
   const line = page.createElement("span");
@@ -55,8 +66,8 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   line.setAttribute(WORK_TEXT_FIELD, "");
   line.setAttribute("contenteditable", "plaintext-only");
   line.setAttribute("role", "textbox");
-  line.setAttribute("aria-label", field === "title" ? t.title.table : t.source);
-  line.setAttribute("data-hint", field === "title" ? t.title.table : t.sourceHint);
+  line.setAttribute("aria-label", label);
+  line.setAttribute("data-hint", field === "source" ? t.sourceHint : label);
   line.textContent = words;
   const empty = () => line.toggleAttribute("data-empty", (line.textContent ?? "").trim() === "");
   empty();
@@ -80,9 +91,23 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   const showAgain = () => {
     const now = captionValues(table()?.node ?? last)[field] ?? "";
     const number = (line.previousSibling?.textContent ?? "").trimEnd();
-    if (now === first) { place.textContent = field === "source" ? shown : shown.replace(before.trimEnd(), () => number); return; }
+    if (now === first) {
+      place.replaceChildren(...drawn);
+      // The text above may have gained or lost a numbered block meanwhile.
+      const shownNumber = field === "source" || !number ? null : field === "caption" ? place.querySelector("b") : place.firstChild;
+      if (shownNumber) shownNumber.textContent = (shownNumber.textContent ?? "").replace(before.trimEnd(), () => number);
+      return;
+    }
+    if (field === "caption") {
+      const bold = page.createElement("b"), none = page.createElement("i");
+      bold.textContent = number;
+      none.textContent = codeBlockHr.untitled;
+      place.replaceChildren(bold, " ", now || none);
+      return;
+    }
     place.textContent = field === "source" ? now && sourceLine(now) : `${number} ${now}`.trim();
-    if (now) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", field === "title" ? t.title.table : t.source);
+    if (kind !== "table" && field !== "source") place.hidden = place.textContent === "";
+    else if (now) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", label);
   };
   let done = false;
   /** What the work holds of this line: the words as last written into it, and the stored text they became. */
@@ -162,12 +187,13 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   const soon = () => { clearTimeout(pause); pause = setTimeout(writeSoFar, PAUSE_MS); };
   const leave = (back: boolean) => {
     const cells = block.querySelectorAll<HTMLElement>("[data-row]");
-    // The title leads into the table and the source into the text after it; Shift+Tab the other way.
+    // A table's title leads into the table, a listing's into its code, and anything else into the text after the block;
+    // Shift+Tab the other way.
     const cell = field === "title" ? (back ? null : cells[0]) : (back ? cells[cells.length - 1] : null);
     if (cell) { cell.focus({ preventScroll: true }); caretInto(cell, null); return; }
     const from = table()?.pos, { doc, tr } = editor.state;
     if (from === undefined) return;
-    const selection = back ? TextSelection.near(doc.resolve(from), -1) : TextSelection.near(doc.resolve(from + (doc.nodeAt(from)?.nodeSize ?? 0)), 1);
+    const selection = back ? TextSelection.near(doc.resolve(from), -1) : field === "caption" ? TextSelection.create(doc, from + 1) : TextSelection.near(doc.resolve(from + (doc.nodeAt(from)?.nodeSize ?? 0)), 1);
     editor.view.dispatch(tr.setSelection(selection));
     editor.view.focus();
   };

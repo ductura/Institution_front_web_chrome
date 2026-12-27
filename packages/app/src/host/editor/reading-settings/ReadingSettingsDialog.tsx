@@ -6,14 +6,21 @@
 // here reads or writes the document.
 // ED-OGL-7: the sample's `settings()` (tools.js:22), same markup: a `.grid2` of selects, the size range, the density select, the
 // checks, a note and the `.flex.wrap` soft buttons. Our own controls (reading mode, speed) follow the sample's in the same field form.
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+
+import { FocusModeState, toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
+import { BREAKPOINTS, PAGE_ZOOMS } from "@/components/editor/layout/layout-settings";
+import { pageZoomNow, pageZoomOnServer, savePageZoom, subscribePageZoom } from "@/components/editor/layout/page-zoom";
+import { toolbarBehaviourHr } from "../toolbar/messages.hr";
 import { OglButton, OglCheck, OglField, OglFoot, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
-import { panelSettingsOffered, requestPanelSettings } from "@/components/editor/layout-prefs/panel-settings-request";
+import { panelSettingsOffered, requestPanelSettings, useLeftLayoutOffer } from "@/components/editor/layout-prefs/panel-settings-request";
 import { requestToolbar } from "@/components/editor/commands/toolbar-request";
 import { PanelsDialog } from "../ogl-alati/PanelsDialog";
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { getTypewriter, setTypewriter, subscribeTypewriter } from "../ogl-alati/typewriter";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
+import { LAYOUTS, isPanelLayout } from "@/components/editor/layout-prefs/preferences";
+import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
 import { createReadingStore, DEFAULT_READING_PREFS, isStep, type ReadingPrefKey, type ReadingPrefs, type ReadingStore } from "../../shared/reading-prefs";
 import { emitStep, readingModeGroups } from "../reading-mode/reading-mode-model";
@@ -48,8 +55,8 @@ export const chosenRate = (value: string): ReadAloudRate | null => {
 };
 
 /** The font, reading mode and speed are at their defaults. */
-export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate, typewriter = false, simple = false): boolean =>
-  (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1 && !typewriter && !simple;
+export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate, typewriter = false, simple = false, pageZoom = "normal"): boolean =>
+  (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1 && !typewriter && !simple && pageZoom === "normal";
 
 /** "Zadano": every reading preference and the speed back to their defaults, in the store and on <html>. */
 export function resetReadingSettings(store: ReadingStore): void {
@@ -57,6 +64,7 @@ export function resetReadingSettings(store: ReadingStore): void {
   resetReadAloudRateNow();
   setTypewriter(false);
   setSimpleView(false);
+  savePageZoom("normal");
 }
 
 
@@ -95,10 +103,13 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);
   const typewriter = useSyncExternalStore(subscribeTypewriter, getTypewriter, () => false);
   const simple = useSyncExternalStore(subscribeSimpleView, simpleView, () => false);
+  const pageZoom = useSyncExternalStore(subscribePageZoom, pageZoomNow, pageZoomOnServer);
+  const focus = useContext(FocusModeState);
+  const contents = useLeftLayoutOffer();
   const [resetDone, setResetDone] = useState(false);
   const [panelsOpen, setPanelsOpen] = useState(false);
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
-  useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter, simple)) setResetDone(false); }, [prefs, rate, typewriter, simple]);
+  useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter, simple, pageZoom)) setResetDone(false); }, [prefs, rate, typewriter, simple, pageZoom]);
   const groups = readingModeGroups();
   /** Another window takes over: this one closes first, so two never stand on top of each other. */
   const leaveFor = (next: () => void) => { onClose(); setTimeout(next, 0); };
@@ -120,6 +131,9 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
             <Pick name={t.font.label} value={prefs.font} options={FONT_OPTIONS}
               onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />
             {groups.filter((g) => g.field === "lineHeight").map(modeField)}
+            {contents !== null && <Pick name={t.contents} value={contents.layout}
+              options={LAYOUTS.map((value) => ({ value, label: editorPanelLayoutsHr.variants.left[value] }))}
+              onChange={(value) => { if (isPanelLayout(value)) contents.set(value); }} />}
           </div>
           {view !== undefined && view.onZoomTo !== undefined ? (
             <OglField name={<>{t.view.size}, <b>{view.zoomPercent} %</b></>}>
@@ -133,9 +147,15 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
               <OglButton kind="soft" disabled={!view.canLarger} onClick={() => view.onZoom(1)}>{t.view.larger}</OglButton>
             </div>
           ) : null}
+          {/* ED-POB-68: a phone reflows the text to its width, so there is no page to fit. */}
+          {view !== undefined && window.innerWidth > BREAKPOINTS.phone ? (
+            <Pick name={t.pageZoom.label} value={pageZoom} options={PAGE_ZOOMS.map((value) => ({ value, label: t.pageZoom[value] }))}
+              onChange={(value) => savePageZoom(PAGE_ZOOMS.find((z) => z === value) ?? "normal")} />
+          ) : null}
           <Pick name={t.density.label} value={prefs.density} options={DENSITY_OPTIONS}
             onChange={(value) => { if (isStep("density", value)) store.set("density", value); }} />
           {view?.toggles.map((x) => <OglCheck key={x.id} label={x.label} checked={x.checked} onChange={x.onToggle} />)}
+          {view !== undefined && <OglCheck label={toolbarBehaviourHr.barFocus} checked={focus} onChange={() => toggleFocusMode()} />}
           <OglCheck label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
           <OglCheck label={t.simpleView} checked={simple} onChange={() => setSimpleView(!simple)} />
           <OglNote>{t.spacing}</OglNote>
@@ -153,7 +173,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
           </div>
           <p role="status">{resetDone ? t.resetDone : ""}</p>
           <OglFoot>
-            <OglButton kind="quiet" disabled={readingSettingsAreDefault(prefs, rate, typewriter, simple)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</OglButton>
+            <OglButton kind="quiet" disabled={readingSettingsAreDefault(prefs, rate, typewriter, simple, pageZoom)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</OglButton>
             <OglButton kind="primary" icon="Check" onClick={onClose}>{t.done}</OglButton>
           </OglFoot>
         </OglModal>

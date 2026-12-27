@@ -103,6 +103,34 @@ describe("TableSelectionBar (C-60)", () => {
     expect(selectedTableState(editor)!.merges).toBeUndefined();
   });
 
+  it("sorts by the column of the cell and writes the sum under it, each one step back (ED-POB-88)", async () => {
+    const rows = [["Grad", "Broj"], ["Čakovec", "10"], ["Cres", "9,5"], ["Ukupno", ""]];
+    await render(4, rows);
+    await select();
+    const at = (row: number, column: number) => act(async () => { editor!.view.dom.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)!.focus(); });
+    const said = () => document.querySelector("[data-table-announce]")!.textContent;
+    await at(1, 0);
+    expect((await barItem(tableHr.sum))!.getAttribute("aria-disabled")).toBe("true");
+    await press(tableHr.sortUp);
+    const sorted = [rows[0], rows[2], rows[1], rows[3]];
+    expect(rowsNow()).toEqual(sorted);
+    expect(said()).toBe(tableHr.sorted(1, false));
+    expect(document.querySelector("[data-table-bar-cell]")!.textContent).toBe(tableHr.barCell(3, 1));
+    await press(tableHr.sortUp);
+    expect(said()).toBe(tableHr.sortKept);
+    await at(3, 1);
+    await press(tableHr.sum);
+    expect(rowsNow()[3]).toEqual(["Ukupno", "19,5"]);
+    expect(said()).toBe(tableHr.totalWritten("sum", "19,5", 2, false));
+    expect((await barItem(tableHr.average))!.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => { editor!.commands.undo(); });
+    expect(rowsNow()).toEqual(sorted);
+    await act(async () => { editor!.commands.undo(); });
+    expect(rowsNow()).toEqual(rows);
+    await act(async () => { editor!.commands.redo(); editor!.commands.redo(); });
+    expect(rowsNow()[3]).toEqual(["Ukupno", "19,5"]);
+  });
+
   it("refuses an edit the document would not accept and leaves the table alone", async () => {
     await render(4, [["a"]]);
     await select();

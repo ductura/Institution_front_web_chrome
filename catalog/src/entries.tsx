@@ -43,6 +43,7 @@ import { practiceBadgeEntries } from "./practice-badge";
 import { linkArrowEntries } from "./link-arrow";
 import { pickWindowEntries } from "./pick-window";
 import { taskCardEntries } from "./task-card";
+import { toolRingEntries } from "./tool-ring";
 import { themeSwitchEntries } from "./theme-switch";
 import { chartEntries } from "./charts";
 import { rowSectionActionEntries } from "./row-section-action";
@@ -324,6 +325,7 @@ export const ENTRIES = {
   ...practiceBadgeEntries,
   ...linkArrowEntries,
   ...pickWindowEntries,
+  ...toolRingEntries,
   ...taskCardEntries,
   ...themeSwitchEntries,
   ...chartEntries,

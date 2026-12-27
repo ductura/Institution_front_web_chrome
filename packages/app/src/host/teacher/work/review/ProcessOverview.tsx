@@ -6,10 +6,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { readAssistantMatch, type MatchCall } from "../../../shared/provenance/contract";
 import type { MatchRead } from "../../../shared/provenance/match-model";
 import { Kv } from "../../../shared/work-page/WorkPage";
+import { gapCount } from "../../../../../../../src/components/summary/steps-not-received";
 import { assistantTransfers, noComparisonLine, rulesLine, sessionsCount } from "../../n10/model";
 import { matchPart, matchShareLine, partOf, ruleLines, type Outcome, type Part } from "./model";
 import type { ReviewReads } from "./read";
 import { reviewMessages as t } from "./messages.hr";
+import { n10Messages as n10 } from "../../n10/messages.hr";
 import stack from "../card-stack.module.css";
 
 /** One read per part, each with its own retry; a failed part never hides the others (PG-4). */
@@ -74,10 +76,10 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
         </div>
       </Card>
       <PartBlock id="pg-record" title={t.recordHeading} part={summary} onRetry={retrySummary}>
-        {(s) => s.sessions.count === 0 && s.pastes.listed.length === 0 && s.gaps.items.length === 0 && s.recordState === "complete"
+        {(s) => s.sessions.count === 0 && s.pastes.listed.length === 0 && gapCount(s) === 0 && s.recordState === "complete"
           ? <p className="note">{t.recordEmpty}</p>
           : <>
-            <p>{s.recordState === "complete" ? t.recordComplete : t.recordGaps(s.gaps.items.length)}</p>
+            <p>{s.recordState === "complete" ? t.recordComplete : t.recordGaps(gapCount(s))}</p>
             <Kv label={t.sessions}>{sessionsCount(s.sessions.count)}</Kv>
             <p>{t.pastes(s.pastes.listed.length, s.pastes.listedAboveCharacters)}</p>
           </>}
@@ -101,7 +103,7 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
         {(c) => c.rows.length === 0 ? <p className="meta">{noComparisonLine(c, t.rulesNone)}</p> : <>
           <ul>{ruleLines(c.rows).map((line) => <li key={line}>{line}</li>)}</ul>
           {rulesLine(c) !== null && <p className="meta">{rulesLine(c)}</p>}
-          <p className="meta">{t.rulesNote}</p>
+          <p className="meta">{t.rulesNote} {n10.rulesMethod} {n10.rulesLimits}</p>
         </>}
       </PartBlock>
     </div>

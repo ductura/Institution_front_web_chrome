@@ -41,14 +41,14 @@
 /* The padding (taken back by the margin) leaves room for the focus ring, which the scroll box would otherwise cut at its edges. */
 .bar > .filters { flex: 1 1 auto; min-width: 0; gap: 22px; --seg-pad: 4px 4px 0; --seg-h: 44px; margin: -4px -4px -1px; background: none; border-radius: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .bar > .filters > span[aria-hidden="true"] { z-index: 0; height: 2px; border-radius: 0; background: var(--calm-gold); transform: translate(var(--pad-x, 0), calc(var(--pad-y, 0px) + var(--pad-h, 44px) - 2px)); }
-.bar > .filters > button { flex: none; padding: 0; border-radius: var(--radius-sm); font: 500 calc(15px * var(--appearance-zoom, 1)) / 1.2 var(--ff-ui); }
+.bar > .filters > button { flex: none; padding: 0; border-radius: var(--radius-sm); font: 500 var(--fs-md) / 1.2 var(--ff-ui); }
 .bar > .filters > button[aria-pressed="true"] { background: none; color: var(--ink); }
 /* Before the line is placed (no script yet) the chosen word draws its own. */
 .bar > .filters:not([data-slide]) > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--calm-gold); }
-.end { flex: none; display: inline-flex; align-items: center; min-block-size: 44px; color: var(--ink-3); font: 400 calc(14px * var(--appearance-zoom, 1)) / 1.2 var(--ff-ui); }
+.end { flex: none; display: inline-flex; align-items: center; min-block-size: 44px; color: var(--ink-3); font: 400 var(--fs-ui) / 1.2 var(--ff-ui); }
 
 /* The action of a row: text in ink with the gold arrow, 44 px tall to the touch. */
-.go { display: inline-flex; align-items: center; gap: 7px; min-block-size: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 550 calc(14.5px * var(--appearance-zoom, 1)) / 1.3 var(--ff-ui); text-align: start; text-decoration: none; cursor: pointer; }
+.go { display: inline-flex; align-items: center; gap: 7px; min-block-size: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 500 var(--fs-md) / 1.3 var(--ff-ui); text-align: start; text-decoration: none; cursor: pointer; }
 .go > svg { flex: none; inline-size: 16px; block-size: 16px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .go:hover { color: var(--ink); }
 .go:hover:not(:disabled, [aria-disabled]) > svg { translate: 3px 0; }
@@ -59,7 +59,7 @@
 .num {
   display: inline-block;
   margin-inline-start: 5px;
-  font-size: 0.87em;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
   counter-reset: calm-n var(--calm-n);
@@ -75,9 +75,9 @@ summary.head::-webkit-details-marker { display: none; }
 summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 4px; }
 .chev { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; rotate: -90deg; transition: rotate 0.2s var(--calm-ease); }
 .group[open] > .head .chev { rotate: 0deg; }
-.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font: 550 15px/1.3 var(--ff-ui); color: var(--ink-2); }
-.count { display: inline-grid; place-items: center; min-inline-size: 22px; padding: 2px 6px; border-radius: 6px; background: var(--calm-capsule); font: 550 12px/1.2 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
-.note { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font: 500 var(--fs-title-sm)/1.3 var(--ff-ui); color: var(--ink-2); }
+.count { display: inline-grid; place-items: center; min-inline-size: 22px; padding: 2px 6px; border-radius: 6px; background: var(--calm-capsule); font: 500 var(--fs-sm)/1.2 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.note { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-ui); color: var(--ink-3); }
 .rule { flex: 1 1 40px; block-size: 1px; background: var(--calm-line); }
 
 /* Rows on hairlines: an optional lead (a date leaf, an icon), the title over its line, an optional
@@ -111,11 +111,11 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 .row:nth-child(n + 8) { animation-delay: 245ms; }
 .lead { grid-area: lead; display: grid; place-items: center; }
 .body { grid-area: body; display: grid; gap: 4px; min-width: 0; }
-.title { display: block; margin: 0; font: var(--fw-heading, 500) 23px/29px var(--ff-display); letter-spacing: -0.35px; color: var(--ink); overflow-wrap: anywhere; }
-.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--ink-3); font-size: 13px; }
-.trail { grid-area: trail; display: grid; justify-items: end; gap: 2px; text-align: end; font-variant-numeric: lining-nums tabular-nums; color: var(--ink-3); font-size: 12px; }
-.trail b { font: 550 14px/1.2 var(--ff-ui); color: var(--ink); }
-.lead b { font: 500 28px/1 var(--ff-display); color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+.title { display: block; margin: 0; font: 600 var(--fs-title-sm)/29px var(--ff-display); letter-spacing: -0.35px; color: var(--ink); overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--ink-3); font-size: var(--fs-ui); }
+.trail { grid-area: trail; display: grid; justify-items: end; gap: 2px; text-align: end; font-variant-numeric: lining-nums tabular-nums; color: var(--ink-3); font-size: var(--fs-sm); }
+.trail b { font: 500 var(--fs-ui)/1.2 var(--ff-ui); color: var(--ink); }
+.lead b { font: 500 var(--fs-page)/1 var(--ff-display); color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
 .actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 6px; }
 .details { grid-area: details; padding-block-start: 12px; min-width: 0; animation: calm-unfold 0.24s var(--calm-ease) both; }
 @keyframes calm-unfold { from { opacity: 0; transform: translateY(-6px); } }
@@ -171,15 +171,15 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 }
 @keyframes calm-sheen { to { translate: 100% 0; } }
 .highlight > .body { gap: 6px; }
-.label { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 600 11px/1.2 var(--ff-ui); letter-spacing: 1.55px; text-transform: uppercase; color: var(--calm-tag); }
+.label { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 600 var(--fs-ui)/1.2 var(--ff-ui); color: var(--calm-tag); }
 .label svg { inline-size: 14px; block-size: 14px; }
-.highlight .title { font: var(--fw-heading, 500) 30px/35px var(--ff-display); letter-spacing: -0.6px; }
-.highlight .meta { font: 450 14px/1.4 var(--ff-ui); color: var(--ink-2); }
+.highlight .title { font: 600 var(--fs-title-sm)/35px var(--ff-display); letter-spacing: -0.6px; }
+.highlight .meta { font: 400 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); }
 .highlight > .actions { justify-content: start; gap: 16px; }
 .highlight > .details { padding-block-start: 4px; }
 /* The right column (a large time, a figure), set apart by space alone: no stripe at its left edge. */
-.aside { grid-area: aside; align-self: stretch; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 4px 14px 4px 28px; text-align: center; font: 550 14px/1.2 var(--ff-ui); font-variant-numeric: lining-nums tabular-nums; }
-.aside b { font: 400 50px/1 var(--ff-display); letter-spacing: -1.6px; }
+.aside { grid-area: aside; align-self: stretch; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 4px 14px 4px 28px; text-align: center; font: 500 var(--fs-ui)/1.2 var(--ff-ui); font-variant-numeric: lining-nums tabular-nums; }
+.aside b { font: 400 var(--fs-hero)/1 var(--ff-display); letter-spacing: -1.6px; }
 
 @media (prefers-reduced-motion: reduce) {
   .num, .row, .chev, .go > svg { transition: none; }
@@ -192,9 +192,9 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
   .row, .row[data-trail] { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body trail" "actions actions" "details details"; gap: var(--row-gap, 8px 12px); align-items: start; padding: var(--row-pad, var(--row-block, 14px) 2px); }
   .row[data-lead], .row[data-lead][data-trail] { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "lead body trail" "lead actions actions" "details details details"; }
   .actions { justify-content: start; }
-  .title { font-size: 20px; line-height: 26px; }
+  .title { font-size: var(--fs-title-sm); line-height: 26px; }
   .highlight, .highlight[data-aside] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "aside" "actions" "details"; gap: 16px; padding: 22px 20px; }
-  .highlight .title { font-size: 28px; line-height: 33px; }
+  .highlight .title { font-size: var(--fs-title-sm); line-height: 33px; }
   .aside { justify-items: start; text-align: start; padding: 14px 0 0; border-block-start: 0.8px solid var(--calm-line-2); }
 }
 
@@ -213,7 +213,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 .rows[data-line] > .row[data-lead][data-trail] { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "lead body trail actions" "details details details details"; }
 .rows[data-line] > .row[data-selected] { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .rows[data-line] > .row > .body { gap: 1px; }
-:global(html) .rows[data-line] > .row > .body > .title { font: 550 calc(15.5px * var(--appearance-zoom, 1)) / 1.35 var(--ff-ui); letter-spacing: 0; }
-.rows[data-line] > .row > .body > .meta { font-size: calc(13.5px * var(--appearance-zoom, 1)); line-height: 1.4; }
-.rows[data-line] > .row > .trail { font-size: calc(13.5px * var(--appearance-zoom, 1)); }
+:global(html) .rows[data-line] > .row > .body > .title { font: 500 var(--fs-title-sm) / 1.35 var(--ff-ui); letter-spacing: 0; }
+.rows[data-line] > .row > .body > .meta { font-size: var(--fs-ui); line-height: 1.4; }
+.rows[data-line] > .row > .trail { font-size: var(--fs-ui); }
 .rows[data-line] > .row > .actions { flex-wrap: nowrap; justify-content: end; gap: 16px; }

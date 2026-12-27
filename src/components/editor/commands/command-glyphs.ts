@@ -4,6 +4,7 @@
  * Entries the sample has no command for (ours only: cleanText, heading1, heading2, heading3, heading, aiDeclaration, spellingToggle, spellingNext, nextComment, prevComment, noteSelf, writingStart, writingEnd, tab:work, source) use a Lucide glyph of the same set.
  */
 import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
+import { commandNamesHr as names } from "./command-names.hr";
 
 const GLYPHS: Readonly<Record<string, string>> = {
   GraduationCap: "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>",
@@ -33,6 +34,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   ListTree: "<path d=\"M8 5h13\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"M3 10a2 2 0 0 0 2 2h3\"/><path d=\"M3 5v12a2 2 0 0 0 2 2h3\"/>",
   Plus: "<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>",
   BookmarkPlus: "<path d=\"M12 7v6\"/><path d=\"M15 10H9\"/><path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>",
+  Scissors: "<circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M8.12 8.12 12 12\"/><path d=\"M20 4 8.12 15.88\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M14.8 14.8 20 20\"/>",
   Mic: "<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>",
   AtSign: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8\"/>",
   Table2: "<path d=\"M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18\"/>",
@@ -139,6 +141,7 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   outline: "ListTree",
   chapter: "Plus",
   stash: "BookmarkPlus",
+  cut: "Scissors",
   dictate: "Mic",
   cite: "AtSign",
   newSource: "BookOpen",
@@ -169,6 +172,24 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   caseFirst: "CaseSensitive",
   toQuote: "Quote",
   importText: "FileUp",
+  findSource: "BookOpen",
+  convert: "PencilLine",
+  toTable: "Table2",
+  editCite: "PencilLine",
+  caption: "PencilLine",
+  chartBar: "ChartNoAxesColumn",
+  chartLine: "ChartNoAxesColumn",
+  tableToText: "Type",
+  imagePlacement: "AlignLeft",
+  imageReplace: "Image",
+  openLink: "Link",
+  openObject: "Eye",
+  variantKeep: "ClipboardCheck",
+  variantAsk: "MessageSquareText",
+  saveCopy: "BookmarkPlus",
+  removeCite: "Trash2",
+  removeObject: "Trash2",
+  quoteBack: "Quote",
   cleanText: "RemoveFormatting",
   heading1: "Heading1",
   heading2: "Heading2",
@@ -200,7 +221,7 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   firstSteps: "Vodič kroz editor",
   find: "Pronađi",
   "tab:comments": "Razgovori",
-  comment: "Komentiraj",
+  comment: names.comment,
   "tab:sources": "Izvori",
   "tab:assistant": "Pomoćnik",
   notes: "Moje bilješke",
@@ -221,7 +242,7 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   image: "Slika",
   footnote: "Fusnota",
   xref: "Unakrsna uputnica",
-  hole: "Mjesto za dopunu",
+  hole: names.hole,
   specialChar: "Znakovi",
   sheetToc: "Sadržaj",
   importFile: "Uvezi Word ili tekst",
@@ -236,7 +257,7 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   quote: "Blok-citat",
   moveParagraphUp: "Pomakni odlomak gore",
   moveParagraphDown: "Pomakni odlomak dolje",
-  toFootnote: "Odabir u fusnotu",
+  toFootnote: names.toFootnote,
 };
 
 /** ED-OGL-15: the name of the focus command while focus mode is on, as the tool row's button names it (workspace.js:99). */

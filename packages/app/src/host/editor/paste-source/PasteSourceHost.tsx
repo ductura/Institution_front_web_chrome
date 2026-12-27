@@ -15,6 +15,7 @@ import { documentSources } from "@/components/editor/sources/proofs/proof-source
 import type { readSourceNotes } from "@/client/source-notebook";
 
 import { loadNotebook } from "../source-notebook/notebook";
+import { trackUndoSteps, withPaste } from "../undo-name/undo-steps";
 import { pasteSourceHr as t } from "./messages.hr";
 import { copyWorkField, markDucturaCopy, WORK_TEXT_FIELD } from "../../../../../editor-core/src/editor/paste-claim.ts";
 import { citeAfterPaste, MIN_WORDS, recognizePaste, wordCount, type Recognised } from "./paste-source";
@@ -61,6 +62,7 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
 
   useEffect(() => {
     live.current = true;
+    trackUndoSteps(editor);
     let controller: AbortController | null = null;
     const dom = editor.view.dom;
     const onPaste = (event: ClipboardEvent) => {
@@ -105,7 +107,7 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
       ? citeAfterPaste(editor.state, offer.at, offer.found) : null;
     setOffer(null);
     if (tr === null) return setNote("failed");
-    editor.view.dispatch(tr);
+    editor.view.dispatch(withPaste(editor, tr, "citation"));
     editor.commands.focus();
     setNote("added");
   };

@@ -49,7 +49,7 @@ describe("panelSections", () => {
       { label: t.period.last, value: "5. 11. 2026. u 21:05" },
     ] });
     expect(s.sessions.meta).not.toContain(t.sessions.gapNotCounted.trim());
-    expect(s.gaps).toEqual({ items: [], hint: undefined });
+    expect(s.gaps).toEqual({ items: [], declared: [], hint: undefined });
     expect(s.record).toEqual({ state: t.record.complete, unchanged: t.record.unchanged });
   });
 
@@ -138,5 +138,43 @@ describe("NoteForm", () => {
     expect(html).toContain(t.notes.hint);
     expect(html).toContain(t.notes.add);
     expect(html).toContain(t.notes.cancel);
+  });
+});
+
+describe("a reversed pair of times", () => {
+  it("is written as before the later time, for both kinds", () => {
+    const pair = { previousEndedAt: "2026-10-19T12:05:00.000Z", nextStartedAt: "2026-10-19T08:41:00.000Z" };
+    const s = panelSections({
+      ...SUMMARY, gaps: { evidenceKind: "observed", items: [pair] }, stepsNotReceived: { evidenceKind: "declared", items: [pair] },
+    }, { submitted: false });
+    for (const row of [...s.gaps.items, ...s.gaps.declared]) {
+      expect(row).toMatch(/prije/i);
+      expect(row).not.toContain("14:05");
+    }
+    expect([...s.gaps.items, ...s.gaps.declared]).toHaveLength(2);
+  });
+});
+
+describe("steps not received (OS-2)", () => {
+  const summary = {
+    ...COMPLETE, recordState: "has_gaps",
+    stepsNotReceived: { evidenceKind: "declared", items: [{ nextStartedAt: "2026-10-19T12:05:00.000Z" }] },
+  } as ProcessSummaryV1;
+
+  it("counts them apart, offers no note beside them and keeps the record state", () => {
+    const s = panelSections(summary, { submitted: false });
+    expect(s.gaps.items).toEqual([]);
+    expect(s.gaps.declared).toHaveLength(1);
+    expect(s.gaps.declared[0]).toContain("Dio ranijih koraka nije stigao na poslužitelj: prije");
+    expect(s.gaps.hint).toBeUndefined();
+    expect(s.record.state).toBe(t.record.hasGaps);
+  });
+
+  it("lists them among the gaps as declared, without the observed note", () => {
+    const html = render({ summary: { kind: "ready", summary } });
+    expect(html).toContain("Vrsta dokaza: izjavljeno.");
+    expect(html).toContain(t.gaps.count.replace("{n}", "1"));
+    expect(html).not.toContain(t.gaps.why);
+    expect(html).not.toContain(t.gaps.none);
   });
 });

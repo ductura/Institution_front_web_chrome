@@ -1,5 +1,5 @@
-// ED-POB-94: the caption and the source of a table, a picture and a listing change where they stand: a table's
-// on the sheet itself, the others in a small window beside their place (on a phone as a sheet). Every value is invented.
+// ED-POB-94: the caption and the source of a table, a picture and a listing are written where they stand, on the sheet
+// itself; what is not drawn (a description, the mentions) is in a small window. Every value is invented.
 import { createHash } from "node:crypto";
 import type { Locator } from "@playwright/test";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
@@ -147,31 +147,78 @@ test.describe("on a computer", () => {
     await expect(editor.locator("p").filter({ hasText: "Vrt raste polako." })).toHaveCount(1);
   });
 
-  test("a picture without a title gets its title and source under it; Esc changes nothing", async ({ page }) => {
+  test("a picture's title is written under it; its source is added from its window", async ({ page }) => {
     const editor = await openWork(page);
     const figure = editor.locator("figure[data-image]");
     const caption = figure.locator("figcaption");
     await caption.click();
-    const window = popover(page, "Natpis slike");
-    await window.getByLabel("Naslov slike").fill("Tlocrt vrta");
+    const title = caption.getByRole("textbox", { name: "Naslov slike" });
+    await expect(title).toBeFocused();
+    await page.keyboard.type("Tlocrt vrta");
     await page.keyboard.press("Escape");
-    await expect(window).toHaveCount(0);
+    await expect(title).toHaveCount(0);
     await expect(caption).not.toContainText("Tlocrt vrta");
     await caption.click();
-    await window.getByLabel("Naslov slike").fill("Tlocrt vrta");
+    await page.keyboard.type("Tlocrt vrta");
+    await page.keyboard.press("Enter");
+    await expect(caption).toHaveText("Slika 1. Tlocrt vrta");
+    // The window of the picture's bar writes the source too.
+    await figure.locator("[data-image-status]").click();
+    await page.getByRole("button", { name: "Naslov i izvor" }).click();
+    const window = popover(page, "Natpis slike");
     await window.getByLabel("Izvor").fill("gradski arhiv");
     await window.getByRole("button", { name: "Spremi" }).click();
-    await expect(caption).toHaveText("Slika 1. Tlocrt vrta");
-    await expect(figure.locator("small")).toHaveText("Izvor: gradski arhiv");
+    const source = figure.locator("small");
+    await expect(source).toHaveText("Izvor: gradski arhiv");
+    await source.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("vlastiti crtež");
+    await page.keyboard.press("Enter");
+    await expect(source).toHaveText("Izvor: vlastiti crtež");
   });
 
-  test("a listing's title changes in its header, and the table's bar opens the caption too", async ({ page }) => {
+  test("a picture's missing source is written where it will stand, in a field without a frame", async ({ page }) => {
+    const editor = await openWork(page);
+    const figure = editor.locator("figure[data-image]");
+    const source = figure.locator("small");
+    await expect(source).toBeHidden();
+    await figure.locator("figcaption").click();
+    const title = figure.getByRole("textbox", { name: "Naslov slike" });
+    await expect(title).toBeFocused();
+    await expect(title).toHaveCSS("outline-style", "none");
+    await expect(title).toHaveCSS("border-top-width", "0px");
+    // While the title is written the source keeps its pale place, and a click on it goes straight on.
+    await page.keyboard.type("Tlocrt vrta");
+    await source.click();
+    const field = source.getByRole("textbox", { name: "Izvor" });
+    await expect(field).toBeFocused();
+    await expect(figure.locator("figcaption")).toHaveText("Slika 1. Tlocrt vrta");
+    await page.keyboard.type("gradski arhiv");
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveCount(0);
+    await expect(source).toHaveText("Izvor: gradski arhiv");
+    await page.keyboard.press("Control+z");
+    await expect(source).toHaveText("");
+    await expect(figure.locator("figcaption")).toHaveText("Slika 1. Tlocrt vrta");
+    // Emptied again, the place stays for the next words.
+    await figure.locator("figcaption").click();
+    await source.click();
+    await page.keyboard.type("arhiv");
+    await page.keyboard.press("Escape");
+    await expect(source).toHaveText("");
+  });
+
+  test("a listing's title is written in its header, and the table's bar opens the caption too", async ({ page }) => {
     const editor = await openWork(page);
     const title = editor.locator("[data-code-title]");
     await title.click();
-    const window = popover(page, "Naslov ispisa");
-    await window.getByLabel("Naslov ispisa").fill("Zbroj gredica");
+    const field = title.getByRole("textbox", { name: "Naslov ispisa" });
+    await expect(field).toBeFocused();
+    await expect(popover(page, "Naslov ispisa")).toHaveCount(0);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Zbroj gredica");
     await page.keyboard.press("Enter");
+    await expect(field).toHaveCount(0);
     await expect(title).toHaveText("Ispis 1. Zbroj gredica");
     await editor.locator('[data-row="1"][data-col="1"]').click();
     await expect(popover(page, "Natpis tablice")).toHaveCount(0);
@@ -231,13 +278,14 @@ test.describe("on a computer", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("a picture's caption changes in a sheet, above the keyboard, and a table's title on the sheet of paper", async ({ page }) => {
+  test("a picture's and a table's title are written on the sheet of paper", async ({ page }) => {
     const editor = await openWork(page);
     const picture = editor.locator("figure[data-image] figcaption");
     await picture.tap();
     const sheet = page.locator("dialog[open]");
-    await sheet.getByLabel("Naslov slike").fill("Gredice u svibnju");
-    await sheet.getByRole("button", { name: "Spremi" }).tap();
+    await expect(picture.getByRole("textbox", { name: "Naslov slike" })).toBeFocused();
+    await page.keyboard.type("Gredice u svibnju");
+    await page.keyboard.press("Enter");
     await expect(sheet).toHaveCount(0);
     await expect(picture).toHaveText("Slika 1. Gredice u svibnju");
     const caption = editor.locator('[data-atom="table"] caption');
@@ -248,5 +296,16 @@ test.describe("on a phone", () => {
     await page.keyboard.press("Enter");
     await expect(sheet).toHaveCount(0);
     await expect(caption).toHaveText("Tablica 1. Stare gredice u lipnju");
+  });
+
+  test("a listing's title is not cut short while it is written", async ({ page }) => {
+    const editor = await openWork(page);
+    const block = editor.locator("[data-code-block]");
+    const title = block.locator("[data-code-title]");
+    await title.tap();
+    await expect(title.getByRole("textbox", { name: "Naslov ispisa" })).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" svih gredica u vrtu");
+    await expect.poll(() => title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 });

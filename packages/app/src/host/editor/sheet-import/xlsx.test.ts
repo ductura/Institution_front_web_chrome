@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { importParsedGrid, isRefusal, type ImportedSheet } from "./model";
 import { openImportFile } from "./read-file";
-import { serialToDateText, openXlsx, XlsxError } from "./xlsx";
+import { serialToDateText, moveFormula, openXlsx, XlsxError } from "./xlsx";
 import { STYLES, xlsxOf, zipOf } from "./xlsx-fixture";
 
 const file = (name: string, bytes: Uint8Array) => ({ name, size: bytes.byteLength, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer });
@@ -37,7 +37,7 @@ describe("openXlsx", () => {
     expect([grid.rows, grid.columns]).toEqual([5, 3]);
   });
 
-  it("never imports a formula, only its last value", async () => {
+  it("imports only the last value of a formula the editor does not know", async () => {
     const book = await openXlsx(await xlsxOf({ sheets: [{ name: "F", xml: `<sheetData><row r="1"><c r="A1"><f>HYPERLINK("http://x","y")</f><v>7</v></c></row></sheetData>` }] }));
     const r = importParsedGrid(await book.readSheet(0)) as ImportedSheet;
     expect(r.cells.A1).toEqual({ value: 7 });
@@ -131,5 +131,75 @@ describe("openImportFile", () => {
     const opened = await openImportFile(file("x.xlsx", await xlsxOf({ sheets: [{ name: "E", xml: `<sheetData/>` }] })));
     if (opened.kind !== "workbook") throw new Error("workbook expected");
     expect(await opened.read(0)).toEqual({ kind: "empty" });
+  });
+});
+
+const importOf = async (rows: string) => {
+  const book = await openXlsx(await xlsxOf({ sheets: [{ name: "F", xml: `<sheetData>${rows}</sheetData>` }], styles: STYLES }));
+  return importParsedGrid(await book.readSheet(0)) as ImportedSheet;
+};
+const n = (ref: string, v: number) => `<c r="${ref}"><v>${v}</v></c>`;
+const f = (ref: string, text: string, v?: number | string) => `<c r="${ref}"><f>${text}</f>${v === undefined ? "" : `<v>${v}</v>`}</c>`;
+
+describe("formulas", () => {
+  it("keeps a formula the editor computes the same, absolute markers removed", async () => {
+    const r = await importOf(`<row r="1">${n("A1", 2)}${n("B1", 3)}${f("C1", "SUM($A$1:B1)", 5)}${f("D1", "IF(C1&gt;4,A1,B1)", 2)}</row>`);
+    expect(r.cells.C1).toEqual({ value: null, formula: "=SUM(A1:B1)" });
+    expect(r.cells.D1).toEqual({ value: null, formula: "=IF(C1>4,A1,B1)" });
+    expect(r.notes).toMatchObject({ formulasKept: 2, formulasAsValues: 0, formulasLost: 0 });
+  });
+
+  it("moves a shared formula to each cell that uses it", async () => {
+    const r = await importOf(`<row r="1">${n("A1", 1)}<c r="B1"><f t="shared" ref="B1:B3" si="0">A1*$A$1+1</f><v>2</v></c></row>
+<row r="2">${n("A2", 2)}<c r="B2"><f t="shared" si="0"/><v>3</v></c></row>
+<row r="3">${n("A3", 3)}<c r="B3"><f t="shared" si="0"/><v>4</v></c></row>`);
+    expect([r.cells.B2, r.cells.B3]).toEqual([{ value: null, formula: "=A2*A1+1" }, { value: null, formula: "=A3*A1+1" }]);
+  });
+
+  it("makes the sheet large enough for a range that reaches past the filled cells", async () => {
+    const r = await importOf(`<row r="1">${n("A1", 4)}${f("B1", "SUM(A1:A9)", 4)}</row>`);
+    expect([r.rows, r.columns]).toEqual([9, 2]);
+    expect(r.cells.B1).toEqual({ value: null, formula: "=SUM(A1:A9)" });
+  });
+
+  it.each([
+    ["an unknown function", "VLOOKUP(A1,A1:B1,2)"],
+    ["another sheet", "Drugi!A1"],
+    ["a range outside the grid", "SUM(A1:AA1)"],
+    ["a row outside the grid", "A201+1"],
+    ["a cycle", "C1+1"],
+    ["a broken text", "SUM(A1,,"],
+    ["command injection text", "cmd|' /c calc'!A0"],
+    ["very deep brackets", `${"(".repeat(100)}1${")".repeat(100)}`],
+    ["an over-long text", "1+".repeat(400) + "1"],
+    ["a hostile range", "SUM(A1:ZZ9999999)"],
+  ])("falls back to the saved value for %s", async (_what, text) => {
+    const r = await importOf(`<row r="1">${n("A1", 1)}${n("B1", 1)}${f("C1", text.replace(/&/g, "&amp;"), 7)}</row>`);
+    expect(r.cells.C1).toEqual({ value: 7 });
+    expect(r.notes).toMatchObject({ formulasKept: 0, formulasAsValues: 1 });
+  });
+
+  it("keeps the saved value where the editor would compute another one (a date became text)", async () => {
+    const r = await importOf(`<row r="1"><c r="A1" s="1"><v>45000</v></c>${f("B1", "MAX(A1:A1)", 45000)}</row>`);
+    expect(r.cells.B1).toEqual({ value: 45000 });
+  });
+
+  it("does not take array formulas, and reports a formula with no saved value that cannot be held", async () => {
+    const r = await importOf(`<row r="1">${n("A1", 1)}<c r="B1"><f t="array" ref="B1">SUM(A1:A1)</f><v>1</v></c>${f("C1", "NOW()")}${f("D1", "A1+1")}</row>`);
+    expect(r.cells.B1).toEqual({ value: 1 });
+    expect(r.cells.C1).toBeUndefined();
+    expect(r.cells.D1).toEqual({ value: null, formula: "=A1+1" });
+    expect(r.notes).toMatchObject({ formulasKept: 1, formulasAsValues: 1, formulasLost: 1 });
+  });
+
+  it("gives up every formula of a long hostile chain instead of checking it for ever", async () => {
+    const rows = Array.from({ length: 30 }, (_, i) => `<row r="${i + 1}">${f(`A${i + 1}`, i === 0 ? "1" : `A${i}+1`, 1000 + i)}</row>`).join("");
+    const r = await importOf(rows);
+    expect(r.cells.A30).toEqual({ value: 1029 });
+  });
+
+  it("moves references only outside quoted text, and refuses one that leaves the grid", () => {
+    expect(moveFormula('IF(A1="B2",LOG10(C$3),$D4)', 1, 1)).toBe('IF(B2="B2",LOG10(D3),D5)');
+    expect(moveFormula("A1+1", -1, 0)).toBeNull();
   });
 });

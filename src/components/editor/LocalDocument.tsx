@@ -63,6 +63,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePublisher } from "@/client/live-publisher";
 import { followLogoutNatively, forgetAfterLogout, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
+import { postTimeMachineCheckpoint } from "@/client/time-machine";
 import "./long-text.css";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
@@ -80,7 +81,8 @@ import {
   type DocumentSnapshot,
 } from "./document-saver";
 import { ConflictDialog } from "./ConflictDialog";
-import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
+import { UndeliveredDialog } from "./UndeliveredDialog";
+import { applyKeptDocument, resolveConflict, type ConflictChoice, type ConflictOffer, type ConflictOutcome, type UndeliveredOffer } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
 import { EditHoldNotice } from "./EditHoldNotice";
 import { keepStorage } from "./durable-storage";
@@ -96,6 +98,8 @@ import { StoppedReport } from "./stopped-report/StoppedReport";
 import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
 import { scheduleOpeningPreview } from "./opening-preview";
+import { keepSheetText, type SheetText } from "./sheet-text";
+import { workText } from "./work-text";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
 import { trackManuscriptEntry } from "./manuscript-entry";
 
@@ -157,6 +161,8 @@ type LocalDocumentValue = {
    * server's version and the text of this device; null otherwise.
    */
   conflict: ConflictOffer | null;
+  /** OPORAVAK-SLANJA: the choice while the server takes no more changes of this device's text. */
+  undelivered: UndeliveredOffer | null;
   /**
    * Stops writing and says what a sign-out would leave behind (FE-D7), or
    * "leave" when the page's session has ended.
@@ -187,6 +193,8 @@ type LocalDocumentValue = {
    * not answer within the hold limit (the read sign-out uses).
    */
   pendingNow: () => Promise<number | null>;
+  /** OPORAVAK-SLANJA: saves what the sheet holds once more if the device lacks it, and says what came of it. */
+  keepText: () => Promise<SheetText>;
 };
 
 const LocalDocumentContext = createContext<LocalDocumentValue | null>(null);
@@ -256,6 +264,16 @@ export function useLocalDocumentId(): string {
 export function useLocalSignedOut(): boolean {
   const value = useLocalDocumentOrBare();
   return value !== null && value.phase === "signed-out";
+}
+
+/** OPORAVAK-SLANJA: the author's choice while the server takes no more of this device's text; null when there is none to make. */
+export function useLocalUndeliveredIfAny(): UndeliveredOffer | null {
+  return useContext(LocalDocumentContext)?.undelivered ?? null;
+}
+
+/** OPORAVAK-SLANJA: whether the device has every word of the open sheet, asked before a submission; null outside a provider. */
+export function useLocalKeepTextIfAny(): (() => Promise<SheetText>) | null {
+  return useContext(LocalDocumentContext)?.keepText ?? null;
 }
 
 /** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
@@ -443,11 +461,10 @@ export function LocalDocumentProvider({
   const [invalid, setInvalid] = useState(false);
   const [liveRejected, setLiveRejected] = useState(false);
   const [stickyLoad, setStickyLoad] = useState(false);
-  // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again; the kept text waits in the ref.
+  // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again, the kept text included (`keptText`).
   const [reloadKey, setReloadKey] = useState(0);
-  const keepRef = useRef<SheetDocument | null>(null);
-  // KR-V4-RESOLUTION: the revision the kept text was written on (`AdoptResult.keptOver`), set and used with keepRef.
-  const keepOverRef = useRef<number | undefined>(undefined);
+  // ED-POB-16: the server said this person cannot name a version of the work, so "both" is not offered again.
+  const [bothRefused, setBothRefused] = useState(false);
   // Set while this tab holds the lock with an editable document.
   const logoutRef = useRef<LockedLogout | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -514,6 +531,14 @@ export function LocalDocumentProvider({
     if (live) publisherRef.current?.offer(live);
     await saved;
   });
+
+  const [keepText] = useState(() => () => keepSheetText({
+    writes: () => phaseRef.current === "ready",
+    dirty: () => dirtyRef.current,
+    snapshot: () => saverRef.current?.snapshot() ?? null,
+    // A failed candidate is not proposed again by itself: the sheet's text counts as changed until it is written.
+    save: () => { dirtyRef.current = true; return flushRef.current(); },
+  }));
 
   const [editHeld, setEditHeld] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -801,11 +826,6 @@ export function LocalDocumentProvider({
       try {
         const result = await saver.load();
         if (disposed) return;
-        // The text to type onto the server's version after a "keep this device"; used once.
-        const keep = keepRef.current;
-        const over = keepOverRef.current;
-        keepRef.current = null;
-        keepOverRef.current = undefined;
         // Undo never reaches past this load: not into an earlier person's
         // or document's sheet, nor into the one emptied when a session ended.
         startFreshHistory(editor.view, "keep");
@@ -854,10 +874,11 @@ export function LocalDocumentProvider({
         setPhase("ready");
         // F4-EDI-R05: the text of this device goes in as one change on the server's version, so the
         // saver journals it, the recorder records it and the drain sends it as a new commit.
-        // KR-V4-RESOLUTION: the segment of that change is committed with a keep_local resolution over `over`.
-        const kept = keep && readyRef.current && (evidence
-          ? evidence.keepLocal(over, () => applyKeptDocument(editor, keep, sheet))
-          : applyKeptDocument(editor, keep, sheet));
+        // KR-V4-RESOLUTION: the segment of that change is committed with a keep_local resolution over `keep.over`.
+        // ED-POB-16: the journal holds the choice until that save, so a refresh or a failed load brings it here again.
+        const keep = evidence?.keptText() ?? null;
+        const kept = evidence !== null && keep !== null && readyRef.current &&
+          evidence.keepLocal(keep.over, () => applyKeptDocument(editor, keep.document, sheet), keep.stepsNotReceived);
         if (kept) {
           // The replacement raises no update itself: the change goes on as the author's own would.
           editsRef.current += 1;
@@ -1076,34 +1097,53 @@ export function LocalDocumentProvider({
     return false;
   };
 
+  const localText = () => {
+    const current = editorRef.current;
+    return current && !current.isDestroyed ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
+  };
   const conflict: ConflictOffer | null = snapshotSpeaks(phase, stickyLoad) && evidenceNotice(snapshot) === "conflict" ? {
     serverVersion: async () => {
       const read = await evidenceRef.current?.readServerVersion();
       if (read?.kind === "signed-out") return "signed-out";
       return read?.kind === "version" ? read.doc : null;
     },
-    local: () => {
-      const current = editorRef.current;
-      return current && !current.isDestroyed ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
-    },
+    local: localText,
+    bothOffered: !bothRefused,
     resolve: async (choice: ConflictChoice): Promise<ConflictOutcome> => {
       const evidence = evidenceRef.current;
       const current = editorRef.current;
       if (!evidence || !current || current.isDestroyed) return "unavailable";
-      // The text of this device is read before the take, and only a take that happened keeps it.
-      const local = choice === "mine" ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
-      if (choice === "mine" && !local) return "unavailable";
-      const result = await evidence.adoptServer(true);
-      if (result.kind !== "adopted") return result.kind === "refused" || result.kind === "signed-out" ? result.kind : "unavailable";
-      keepRef.current = local;
-      keepOverRef.current = local ? result.keptOver : undefined;
+      const done = await resolveConflict(choice, {
+        local: () => sheetCandidate(current, sheetRef.current)?.doc ?? null,
+        keepServer: () => postTimeMachineCheckpoint(documentId, t.editor.conflictDialog.serverCopyName),
+        adopt: (keep, only) => evidence.adoptServer(true, only, keep ?? undefined),
+      });
+      if (done === "not-holder") setBothRefused(true);
+      if (done !== "done") return done;
+      setReloadKey((key) => key + 1);
+      return "done";
+    },
+  } : null;
+  const undelivered: UndeliveredOffer | null = phase === "ready" && snapshot !== null && "undelivered" in snapshot && snapshot.undelivered && !snapshot.failure ? {
+    serverVersion: async () => {
+      const read = await evidenceRef.current?.readServerVersion();
+      if (read?.kind === "signed-out") return "signed-out";
+      return read?.kind === "version" ? { doc: read.doc, revision: read.revision } : null;
+    },
+    local: localText,
+    resolve: async (choice, revision) => {
+      const evidence = evidenceRef.current;
+      const mine = localText();
+      if (!evidence || !mine) return "unavailable";
+      const result = await evidence.adoptServer(true, revision, choice === "mine" ? mine : undefined, "undelivered");
+      if (result.kind !== "adopted") return result.kind;
       setReloadKey((key) => key + 1);
       return "done";
     },
   } : null;
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
-    unconfirmedNow, editsNow, pendingNow,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    unconfirmedNow, editsNow, pendingNow, keepText,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
 }
@@ -1156,8 +1196,8 @@ const EVIDENCE_TEXT = {
   stopped: t.editor.sendStopped,
 } as const;
 
-function exportText(editor: Editor): void {
-  const text = editor.getText({ blockSeparator: "\n\n" });
+export function exportText(editor: Editor): void {
+  const text = workText(editor.state.doc);
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
@@ -1212,6 +1252,7 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
       <EditHoldNotice held={value.editHeld} />
       {/* F4-EDI-R05: the decision between the server's version and the text of this device. */}
       {value.conflict && notice === "conflict" ? <ConflictDialog offer={value.conflict} /> : null}
+      {value.undelivered ? <UndeliveredDialog offer={value.undelivered} /> : null}
       {canExport ? (
         <button type="button" className="btn editor-export" onClick={() => exportText(editor)}>
           {t.editor.exportText}

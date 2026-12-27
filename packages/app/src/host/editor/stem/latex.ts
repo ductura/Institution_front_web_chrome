@@ -5,9 +5,12 @@ import type {
   CanonicalDocumentV4, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
+import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
+import { isSubNumbered } from "../formula/align.ts";
+import { citationKeys } from "../bibliography/student/export-refs.ts";
 import { normalizeUnits, isMultiline } from "../formula/units.ts";
-import { blockCitations } from "../sources-mention/citation-text";
+import { blockCitations, withVia } from "../sources-mention/citation-text";
 import { stemHr as m } from "./messages.hr";
 
 /**
@@ -35,8 +38,9 @@ export type TexOptions = {
   readonly images?: TexImages;
 };
 
-const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" };
-export const texEscape = (s: string): string => s.replace(/[\\&%$#_{}~^]/g, (c) => SPECIAL[c]!);
+const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}",
+  "\u00ad": "\\-", "\u2011": "\\mbox{-}" };
+export const texEscape = (s: string): string => s.replace(/[\\&%$#_{}~^\u00ad\u2011]/g, (c) => SPECIAL[c]!);
 const hrefEscape = (s: string): string => s.replace(/[%#\\{}]/g, (c) => `\\${c}`);
 
 // babel's option names for the languages a `lang` mark may name; a code not listed here stays in italics only.
@@ -84,6 +88,10 @@ type Ctx = {
   readonly targets: ReadonlyMap<string, Target>;
   readonly citations: TexCitations;
   readonly cited: Set<string>;
+  /** The key of every source, the same one literatura.bib gives it. */
+  readonly keys: ReadonlyMap<string, string>;
+  /** The number each cited source will have in the list, for a numbered style. */
+  readonly numbers: () => ReadonlyMap<string, number>;
   readonly images: TexImages;
   readonly mainLanguage: string;
   /** babel names of the other languages the marks ask for. */
@@ -111,25 +119,44 @@ function markText(text: string, marks: readonly MarkV4[], ctx: Ctx): string {
   return out;
 }
 
+// A citation of the text, tied to its list entry. `[2]` and `[2, str. 5]` of a numbered style are LaTeX's own \cite;
+// every other form keeps the words of the institution's style and links them to the entry.
+function cite(sourceId: string, text: string, ctx: Ctx): string {
+  const key = ctx.keys.get(sourceId)!;
+  const numbered = /^\[(\d+)(?:, ([^\]]+))?\]$/.exec(text);
+  if (numbered && Number(numbered[1]) === ctx.numbers().get(sourceId)) {
+    return numbered[2] === undefined ? `\\cite{${key}}` : `\\cite[{${texEscape(numbered[2])}}]{${key}}`;
+  }
+  return `\\navod{${key}}{${texEscape(text)}}`;
+}
+
 function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
+  // A citation inside a footnote is met at the footnote's place, before the citations after it.
+  const inOrder = withFootnoteContent(children);
+  if (inOrder !== children) for (const c of inOrder) {
+    const source = c.type === "citation" ? ctx.sources.get(c.sourceId) : undefined;
+    if (source === undefined) continue;
+    ctx.cited.add(source.id);
+    ctx.citations.inText(source);
+  }
   const cites = blockCitations(children, (c): c is Extract<InlineNodeV4, { type: "citation" }> => c.type === "citation", (c) => {
     const source = ctx.sources.get(c.sourceId);
     if (source === undefined) return null;
     ctx.cited.add(c.sourceId);
-    return ctx.citations.inText(source, c.locator);
+    return withVia(ctx.citations.inText(source, c.locator), "via" in c ? (c.via as string | undefined) : undefined);
   });
   return children.map((c) => {
     switch (c.type) {
       case "text": return markText(c.text, c.marks, ctx);
       case "inlineFormula": return `$${normalizeUnits(c.tex)}$`;
-      case "footnote": return `\\footnote{${texEscape(c.text)}}`;
+      case "footnote": return `\\footnote{${c.content ? inline(c.content, ctx) : texEscape(c.text)}}`;
       case "crossReference": {
         const kind = ctx.targets.get(c.targetId);
         return kind === undefined ? "[referenca?]" : `\\ref{${labelOf(kind, c.targetId)}}`;
       }
       case "citation": {
         const text = cites.get(c) ?? null;
-        return text === null ? "[?]" : texEscape(text);
+        return text === null ? "[?]" : cite(c.sourceId, text, ctx);
       }
     }
   }).join("");
@@ -156,6 +183,8 @@ function table(node: Extract<DocumentNodeV4, { type: "table" }>): string {
 function formulaBlock(id: string, tex: string): string {
   const body = normalizeUnits(tex);
   const label = `\\label{${labelOf("formula", id)}}`;
+  // Rows (3a), (3b): the label of the whole formula stands outside the rows, so \ref gives (3).
+  if (isSubNumbered(body)) return `\\begin{subequations}${label}\n${body.trim()}\n\\end{subequations}`;
   if (!isMultiline(body)) return `\\begin{equation}${label}\n${body}\n\\end{equation}`;
   const lastTag = body.lastIndexOf("\\tag{");
   const close = lastTag === -1 ? -1 : body.indexOf("}", lastTag);
@@ -212,9 +241,15 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
   const targets = new Map<string, Target>();
   for (const n of doc.nodes) if (n.type in PREFIX) targets.set(n.id, n.type as Target);
   const mainLanguage = BABEL.get(opts.language ?? "hr")!;
+  const sources = new Map(doc.sources.map((s) => [s.id, s]));
+  const cited = new Set<string>();
+  const keys = citationKeys(doc.sources);
+  const ordered = () => opts.citations.order(doc.sources.filter((s) => cited.has(s.id)));
   const ctx: Ctx = {
-    sources: new Map(doc.sources.map((s) => [s.id, s])), targets, citations: opts.citations, cited: new Set(), images: opts.images ?? new Map(),
-    mainLanguage, languages: new Set(),
+    sources, targets, citations: opts.citations, cited, images: opts.images ?? new Map(), mainLanguage, languages: new Set(),
+    keys: new Map(doc.sources.map((s, i) => [s.id, keys[i]!])),
+    // A numbered style counts in the order the text cites, so a number is known as soon as its citation is met.
+    numbers: () => new Map(ordered().map((s, i) => [s.id, i + 1])),
   };
 
   const body: string[] = [];
@@ -227,12 +262,19 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
   }
   close();
 
-  const cited = opts.citations.order(doc.sources.filter((s) => ctx.cited.has(s.id)));
-  const literature = cited.length === 0 ? [] : [
-    `\\section*{${m.latex.bibliography}}`,
-    "\\begin{itemize}",
-    ...cited.map((s) => `\\item ${texEscape(opts.citations.entry(s))}`),
-    "\\end{itemize}",
+  // The list is a thebibliography, so every citation above points at its entry. A numbered style's own number
+  // would be written twice (LaTeX numbers the entries), so it is left to LaTeX; other styles show no number.
+  const entries = ordered().map((s, i) => {
+    const line = opts.citations.entry(s);
+    const marker = [`[${i + 1}] `, `${i + 1}. `].find((m) => line.startsWith(m));
+    return { key: ctx.keys.get(s.id)!, text: texEscape(marker === undefined ? line : line.slice(marker.length)), numbered: marker !== undefined };
+  });
+  const unnumbered = entries.some((e) => !e.numbered);
+  const literature = entries.length === 0 ? [] : [
+    `\\renewcommand{\\refname}{${m.latex.bibliography}}`,
+    "\\begin{thebibliography}{99}",
+    ...entries.map((e) => `\\bibitem{${e.key}} ${e.text}`),
+    "\\end{thebibliography}",
   ];
 
   const cover = doc.cover;
@@ -252,6 +294,8 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
     ...(body.some((line) => line.includes("\\adjustbox{")) ? ["\\usepackage{adjustbox}"] : []),
     "\\usepackage{listings}",
     "\\usepackage[hidelinks]{hyperref}",
+    ...(body.some((line) => line.includes("\\navod{")) ? ["\\DeclareRobustCommand{\\navod}[2]{\\nocite{#1}\\hyperlink{cite.#1}{#2}}"] : []),
+    ...(unnumbered ? ["\\makeatletter\\renewcommand{\\@biblabel}[1]{}\\makeatother"] : []),
     "\\onehalfspacing",
     "\\theoremstyle{definition}",
     "\\newtheorem{definicija}{Definicija}",
@@ -261,6 +305,8 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
     "\\newtheorem{primjer}{Primjer}",
     "\\newtheorem{napomena}{Napomena}",
     "\\lstset{basicstyle=\\ttfamily\\small,breaklines=true,numbers=left,captionpos=b}",
+    // Black and white for print; a wrapped line of code is marked where it goes on.
+    "\\lstset{keywordstyle=\\bfseries,commentstyle=\\itshape,stringstyle=\\ttfamily,postbreak=\\mbox{$\\hookrightarrow$\\space}}",
     // KOD-JEZICI-WEB: listings reads bytes, so Croatian letters in a comment or a string are written as accents.
     ...(body.some((line) => line.startsWith("\\begin{lstlisting}") && /[čćšžđČĆŠŽĐ]/.test(line)) ? [LISTING_CROATIAN] : []),
     `\\title{${texEscape(opts.title || m.latex.untitled)}}`,

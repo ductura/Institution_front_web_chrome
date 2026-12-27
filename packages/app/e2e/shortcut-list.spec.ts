@@ -314,11 +314,17 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Escape");
     await expect(list(page)).toHaveCount(0);
   },
-  // ED-CIJELI (TextMenu): a right click on selected text opens the same menu as Shift+F10, with the comment item.
+  // ED-KRUG-01: a right click on selected text opens the ring of tools and keeps the selection; Shift+F10 then
+  // still opens the menu with the comment item (ED-CIJELI, TextMenu).
   rightClick: async (page) => {
     await page.keyboard.type("Sintetični označeni tekst");
     await page.keyboard.press("Shift+Home");
     await page.locator(".ProseMirror p").last().click({ button: "right" });
+    await expect(page.locator("[data-editor-ring] [role=menu]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe("Sintetični označeni tekst");
+    await page.keyboard.press("Shift+F10");
     await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /Komentar/ }).first()).toBeVisible();
     await page.keyboard.press("Escape");
@@ -469,7 +475,7 @@ test("Ctrl+/, ? and the Prikaz Prečaci item open the same one list, with the ro
   await expect(list(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(1);
   expect(await list(page).locator("li").allInnerTexts()).toEqual(fromKeys);
-  for (const label of rows) await expect(list(page).getByText(label, { exact: true }).first()).toBeVisible(); // the prototype lists "Komentar uz označeni tekst" twice (Ctrl+Alt+M and right click)
+  for (const label of rows) await expect(list(page).getByText(label, { exact: true }).first()).toBeVisible(); // the comment stands in the list twice (Ctrl+Alt+M and right click)
   await page.keyboard.press("Escape");
   await expect(list(page)).toHaveCount(0);
 });

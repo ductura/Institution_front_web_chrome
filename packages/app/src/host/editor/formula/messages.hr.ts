@@ -25,13 +25,13 @@ export const formulaDialogHr = {
     sum: "suma", product: "umnožak", integral: "integral", indefinite: "neodređeni integral", limit: "limes",
     derivative: "derivacija", partial: "parcijalna derivacija",
     matrix: "matrica 2×2", matrix3: "matrica 3×3", determinant: "determinanta", system: "sustav jednadžbi",
-    piecewise: "funkcija po dijelovima", calculation: "proračun po koracima",
+    piecewise: "funkcija po dijelovima", aligned: "poravnate jednadžbe", calculation: "proračun po koracima",
     chem: "kemijska formula", reaction: "reakcija", equilibrium: "ravnotežna reakcija", quantity: "broj i jedinica",
   } satisfies Record<OfferId, string>,
   shapeNames: {
     fraction: "Razlomak", derivative: "Derivacija", root: "Korijen", script: "Potencija i indeks", brackets: "Zagrade", accent: "Oznaka iznad",
     func: "Funkcija", log: "Logaritam", limit: "Limes", binomial: "Povrh", text: "Običan tekst", sum: "Suma ili umnožak",
-    integral: "Integral", matrix: "Matrica", cases: "Sustav", calculation: "Proračun po koracima", reaction: "Reakcija",
+    integral: "Integral", matrix: "Matrica", cases: "Sustav", aligned: "Poravnate jednadžbe", calculation: "Proračun po koracima", reaction: "Reakcija",
     substance: "Kemijska formula", quantity: "Broj i jedinica",
   },
   signNames: {
@@ -76,11 +76,15 @@ export const formulaDialogHr = {
     if (shape === "matrix") { const [r, c] = place(key); return { label: `${r}. redak, ${c}. stupac` }; }
     const row = Number(key.slice(1));
     if (shape === "cases") return key.startsWith("c") ? { label: `${row}. uvjet`, example: "x > 0" } : { label: `${row}. izraz`, example: "x+y=1" };
+    if (shape === "aligned") {
+      if (key.startsWith("t")) return { label: `Tekst poslije ${row}. retka`, example: "odakle slijedi" };
+      return key.startsWith("l") ? { label: `${row}. redak, lijevo`, example: "x" } : { label: `${row}. redak, desno`, example: "2y+1" };
+    }
     return key === "left" ? { label: "Što računate", example: "F" } : { label: `${row}. korak`, example: row === 1 ? "m a" : "12" };
   },
   controls: {
     kind: "Vrsta", degree: "S upisanim stupnjem", sup: "Potencija", sub: "Indeks", partial: "Parcijalna", order: "Red derivacije",
-    limits: "S granicama", rows: "Redaka", cols: "Stupaca", steps: "Koraka", conditions: "S uvjetima", numbers: "Brojevi koraka",
+    limits: "S granicama", rows: "Redaka", cols: "Stupaca", steps: "Koraka", conditions: "S uvjetima", numbers: "Brojevi koraka", text: "Tekst između redaka",
     arrow: "Strelica", over: "Uvjet iznad strelice", fewer: (what: string) => `${what}: manje`, more: (what: string) => `${what}: više`,
   },
   choices: {
@@ -92,6 +96,9 @@ export const formulaDialogHr = {
     sin: "sin", cos: "cos", tan: "tan", cot: "cot", arcsin: "arcsin", arccos: "arccos", arctan: "arctan", ln: "ln", exp: "exp",
   } as Record<string, string>,
   units: "Česte jedinice",
+  balanced: "Atomi i naboj jednaki su na obje strane. Ovo je pomoć pri provjeri, ne ocjena.",
+  unbalanced: (differences: readonly string[]) => `Strane se razlikuju: ${differences.join("; ")}. Ovo je pomoć pri provjeri, ne ocjena.`,
+  difference: (what: string, left: number, right: number) => `${what || "naboj"} lijevo ${left}, desno ${right}`,
   parts: "Dijelovi formule",
   continueAfter: "Nastavi iza ovog dijela",
   nextBlank: "Sljedeće polje",
@@ -113,6 +120,12 @@ export const formulaDialogHr = {
   broken: "Zapis formule nije ispravan. Unos je zadržan, ispravite ga.",
   tooLong: (length: number, max: number) => `Zapis je predug: ${length} od najviše ${max} znakova.`,
   refused: "Formulu nije moguće spremiti. Unos je zadržan, provjerite zapis.",
+  openWindow: "Otvori u prozoru",
+  copyLatex: "LaTeX u međuspremnik",
+  copyMathml: "MathML u međuspremnik",
+  copied: "Kopirano u međuspremnik.",
+  copyFailed: "Međuspremnik nije dostupan.",
+  pictureStays: "Slika formule ostaje slika i ne pretvara se u zapis. Umetnite je kao sliku ili upišite formulu ovdje.",
   confirm: "Potvrdi",
   cancel: "Odustani",
   close: "Zatvori",
@@ -124,7 +137,7 @@ export type FormulaDialogText = typeof formulaDialogHr;
 export const formulaHostHr = {
   insertBlock: "Formula…",
   insertInline: "Formula u retku…",
-  editHint: "Dvaput kliknite za izmjenu formule.",
+  editHint: "Kliknite za izmjenu formule.",
   disabledSchema: "Formule i kod traže rad u novom obliku dokumenta.",
   disabledTool: "Područje ovog rada ne nudi formule.",
   disabledReadOnly: "Rad se ne može uređivati.",

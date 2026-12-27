@@ -110,3 +110,24 @@ for (const role of ["student", "teacher"] as const) {
     await expect(position).toHaveValue(before);
   });
 }
+
+// ZEL-REPLAY-PRODUCERS: a press on the timeline landed on the row that was sliding over it.
+test("the rows of the unfolding record never lie over each other", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await annotatedReplay());
+  await page.goto(path);
+  const story = page.locator("details[data-replay-story]");
+  await expect(story).toBeVisible();
+  // Unfold slowly and look on the way, where the row below still lies above the timeline.
+  const onTheWay = await story.evaluate(async (details: HTMLDetailsElement) => {
+    document.documentElement.style.setProperty("--motion-feedback", "3s");
+    details.querySelector("summary")!.click();
+    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
+    return {
+      above: details.nextElementSibling!.getBoundingClientRect().top < details.querySelector("#rp-timeline")!.getBoundingClientRect().top,
+      overflow: getComputedStyle(details, "::details-content").overflowY,
+    };
+  });
+  expect(onTheWay).toEqual({ above: true, overflow: "clip" });
+  // Unfolded, it lets the legend picker out again.
+  await expect.poll(() => story.evaluate((details) => getComputedStyle(details, "::details-content").overflowY)).toBe("visible");
+});

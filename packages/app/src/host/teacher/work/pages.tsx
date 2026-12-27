@@ -23,6 +23,7 @@ import { selectedRange, selectInBlock } from "@/components/teacher/selection";
 import { useProcessSummary } from "@/components/teacher/SummaryCard";
 import { useComments } from "@/components/teacher/TeacherComments";
 import { commentDrafts } from "../comments/comment-drafts";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import TeacherComments, { type BankInsertion } from "../comments/TeacherCommentsPanel";
 import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
@@ -51,6 +52,7 @@ import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
 import type { ChangeAt } from "../work-overview/change-at";
 import WorkOverview from "../work-overview/WorkOverview";
+import TaskLine from "../work-overview/TaskLine";
 import ParagraphOrigin from "../../shared/paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
 import { replayLink } from "../../shared/replay-entry/entry";
@@ -72,7 +74,6 @@ import WorkShare from "../n06/WorkShare";
 import TextOrigin from "../work-origin/TextOrigin";
 import Talk from "../work-origin/Talk";
 import { momentsOf, unlistedOf } from "../work-origin/moments";
-import originStyles from "../work-origin/origin.module.css";
 import { readMarkedText } from "../../shared/provenance/text-read";
 import { readOnce } from "../../shared/provenance/text-once";
 import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
@@ -202,6 +203,9 @@ function OpenWork({ documentId, path, view, session }: {
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
+/** Where the figures at the top are explained on the summary page. */
+const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao", record: "#sm-praznine" } as const;
+
 /**
  * N-10 with the whole "Kako je rad nastao" above it; under the origin map the paragraph shares of pasted and unconfirmed
  * input (NAST-POVIJEST-NASTANKA) and what the record cannot show.
@@ -211,19 +215,18 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
 }) {
   const summary = useProcessSummary(documentId, current, true);
   const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
+  const [firsts, setFirsts] = useState<ReadonlyMap<string, number> | null>(null);
   const digestPort = useMemo(() => workDigestPort(current), [current]);
   const replayHref = `${workHref}${VIEWS.replay.suffix}`;
   // The chapters and the map in "Svi podaci" draw the same text: one read for both.
   const text = useMemo(() => readOnce(readMarkedText), []);
-  return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief />}
-    below={(read) => <div className={originStyles.pair}>
-      <TextOrigin documentId={documentId} call={text} replayHref={replayHref} />
-      <Talk changeAt={changeAt} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
-    </div>}
+  return <SummaryPage replayHref={replayHref} changeAt={changeAt} firsts={firsts} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    digest={(read) => <WorkDigest plain links={DIGEST_LINKS} port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
+    header={<WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
+    below={() => <TextOrigin plain legendLinks documentId={documentId} call={text} replayHref={replayHref} />}
+    aside={(read) => <Talk plain changeAt={changeAt} versions={read.versions ?? []} sessions={read.summary.sessions.items} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
-    after={<><WorkShare documentId={documentId} folded /><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
+    after={<><WorkShare documentId={documentId} folded paragraphs="pg-odlomci" /><ParagraphOrigin documentId={documentId} replayHref={replayHref} /><RecordLimits folded /></>} />;
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */
@@ -270,6 +273,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const comments = useComments(documentId, current, !stopped);
   const revoked = stopped || comments.outcome?.kind === "forbidden" || comments.outcome?.kind === "signedOut";
   const forms = useMemo(() => commentDrafts(documentId), [documentId, session.tag, revoked]);
+  useUnsentSource(forms.held);
   const textRef = useRef<HTMLDivElement>(null);
   // WEB-2153: use the older text-elements route only when the live reader has not shown text.
   const fallback = !stopped && view.document === null && !view.empty && view.connection === "retrying";

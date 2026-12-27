@@ -12,6 +12,12 @@
 /** The prefix of the editor's exit copies (recovery.ts); a test there holds the two together. */
 export const EXIT_COPY_KEY_PREFIX = "ductura:editor-exit:";
 
+/**
+ * What a teacher or a student typed and did not send, kept when the session of an open page ends, for seven days and under the
+ * person's scope (packages/app/src/host/shared/unsent/unsent-text.ts).
+ */
+export const TEACHER_COPY_KEY_PREFIX = "ductura:teacher-exit:";
+
 /** Who the open notes of this browser belong to: the person's opaque journal scope (64 hex), never an id. */
 export const DEVICE_OWNER_KEY = "ductura.device-owner";
 
@@ -87,6 +93,8 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
   "ductura.editor.sides.v1",
+  // ED-POB-68: how large the page is drawn.
+  "ductura.editor.page-zoom",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
   // ED-OGL-7: the panel layouts, the read-aloud voice and the typewriter switch (how the editor looks and reads, no text).
@@ -94,6 +102,9 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.read-voice.v1",
   "ductura.editor.typewriter.v1",
   "ductura.editor.simple-view.v1",
+  // EF-219, EF-237: where a first-visit guide was left and how much of it was asked for, each key under the person's
+  // opaque scope and read only for them (src/lib/intro-memory.ts). A step title and a switch, nothing written.
+  "ductura.intro.v1:",
   // ED-POB-09: when this browser was last asked to keep its storage for good (src/components/editor/durable-storage.ts).
   "ductura.editor.storage-asked.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
@@ -110,6 +121,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   // QA-ODJAVA: a tab mark set after the sign-out, read once by the public home (./signout-incomplete); no personal data.
   "ductura:sign-out-incomplete",
   EXIT_COPY_KEY_PREFIX,
+  TEACHER_COPY_KEY_PREFIX,
   // Notes put aside per person (see PERSONAL_NOTES); the owner mark itself goes at sign-out.
   KEPT_NOTES_PREFIX,
 ];

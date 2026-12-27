@@ -43,6 +43,8 @@ import { EditorSessionControls } from "../editor/save-status/EditorSessionContro
 import { AssistantMatchNoticeHost } from "../editor/assistant-match-notice/AssistantMatchNoticeHost";
 import { PasteOffers } from "../editor/paste-offers/PasteOffers";
 import { PasteSourceHost } from "../editor/paste-source/PasteSourceHost";
+import { PasteImagesHost } from "../editor/paste-images/PasteImagesHost";
+import { PasteFormatHost } from "../editor/paste-format/PasteFormatHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
 import { ImportHost } from "../editor/import/ImportHost";
@@ -90,6 +92,7 @@ import { StudentToolbar } from "../editor/toolbar/StudentToolbar";
 import { SelectionBubbleHost } from "../editor/selection-bubble/SelectionBubbleHost";
 import { CodeRunMount } from "../editor/code-run/CodeRunPanel";
 import { SheetToc } from "../editor/toc/SheetToc";
+import { SplitHost } from "../editor/split/SplitHost";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
@@ -303,7 +306,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             <ReadOnlyMentor role="student" submitted documentId={documentId} submittedAt={after.submitted.at} />
             <SharedPlan documentId={documentId} role="student" readOnly />
             <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
-            <SubmittedOrigin documentId={documentId} assignmentId={assignmentId} submittedAt={after.submitted.at} replayHref={replayLink(replayPage, "submitted")} />
+            <SubmittedOrigin documentId={documentId} assignmentId={assignmentId} submittedAt={after.submitted.at} replayHref={replayPage} />
             <DirectEditSettingHost documentId={documentId} here={here} submitted /></>} /> });
       };
       if (frame.view === "draft" && kind === "text" && !spreadsheet && returned !== null) return showSubmitted(returned);
@@ -327,7 +330,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             startContent={startContentFor(readTemplate)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} bare />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} openStyle={openStyleDialog} /><CodeRunMount assignmentId={assignmentId} />
-              <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} />
+              <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} underlineAvailable={ctx.underlineAvailable} />
               <PasteOffers>
                 {/* ED-76: a paste that holds a quote from the source notebook offers its citation. */}
                 <PasteSourceHost documentId={ctx.documentId} />
@@ -335,6 +338,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <PasteWhatHost documentId={ctx.documentId} workId={assignmentId} />
                 {/* ED-POB-11: after a passage from a PDF, "Spoji retke" joins its printed lines into paragraphs. */}
                 <PasteLinesHost />
+                {/* ED-POB-92: after a passage from Word, the pictures it left out, each in the place of its mark. */}
+                <PasteImagesHost assignmentId={assignmentId} schemaVersion={ctx.confirmedWorkSchemaVersion} />
+                {/* ED-POB-11: a paste that lost a part of its look says so in one line. */}
+                <PasteFormatHost />
               </PasteOffers></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
@@ -399,6 +406,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               // ED-CIJELI (prototype `#fnlist`, `#bib`): the notes and "Literatura" under the text; the rail card stays.
               sheetBottom: ({ editor }) => <SheetLiterature editor={editor as unknown as LiteratureEditor | null} assignmentId={assignmentId} />,
+              // ED-POB-71: "Prikaz › Drugi dio rada", read only; the writing record comes from the main editor alone.
+              split: ({ editor, documentId }) => <SplitHost editor={editor} documentId={documentId} />,
             }}
             leftSections={({ documentId }) => ({ ...studentLeftSections(assignmentId, documentId, read.dueAt, workspaceDueAt(read), courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
               // This is the current student's assignment, never infer an author for an offline frame.
@@ -421,7 +430,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <DialogsBHost workId={assignmentId} />
-              <ExportDialog title={read.title} />
+              <ExportDialog title={read.title} assignmentId={assignmentId} />
               <SentenceLengthDialog />
               {/* ED-OGL-3a: Stil odlomka, Redoslijed poglavlja, Podaci o radu and Što vidi mentor? of the palette. */}
               <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,

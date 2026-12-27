@@ -49,3 +49,27 @@ export async function readCurrentDeclaration(target: DeclarationTarget, current:
     return current() ? "unavailable" : "signedOut";
   }
 }
+
+/** The revision a confirmed declaration of the current submission is bound to; null when none can be read. */
+export async function readDeclaredRevision(target: DeclarationTarget, current: () => boolean): Promise<number | null> {
+  const { documentId } = target;
+  try {
+    const call = createApi();
+    if (target.role === "student") {
+      const result = await readStudentState(call, createDeclarationSession(), target.assignmentId);
+      if (result.kind !== "ok") return null;
+      const { state, submitted, payload } = result.state;
+      return submitted && state === "bound" && payload?.documentId === documentId ? payload.revision : null;
+    }
+    const work = await call("teacher.work.get", { params: { documentId }, query: undefined, body: undefined });
+    if (!work.ok || work.body.documentId !== documentId) return null;
+    const { state, assignmentId, studentId } = work.body;
+    if (state !== "predano" && state !== "nakon_roka") return null;
+    const result = await readTeacherDeclarationState(call, { assignmentId, studentId }, current);
+    if (result.kind !== "ok" || result.body.state !== "bound") return null;
+    const { payload } = result.body;
+    return payload.documentId === documentId && payload.assignmentId === assignmentId ? payload.revision : null;
+  } catch {
+    return null;
+  }
+}

@@ -20,6 +20,12 @@ describe("requestWorkDocx", () => {
     if (result.ok) expect(await result.blob.text()).toBe("Ogledni rad");
   });
 
+  it("asks the route with uncited sources, which takes no format", async () => {
+    const request = vi.fn(async () => new Response(null, { status: 422 }));
+    await requestWorkDocx("rad", "42", new AbortController().signal, request, "a,b");
+    expect(request).toHaveBeenCalledExactlyOnceWith("/api/v1/works/rad/export/with-uncited?uncited=a%2Cb&versionId=42", expect.anything());
+  });
+
   it.each([[401, "signedOut"], [404, "notFound"], [422, "invalidRequest"], [503, "unavailable"], [500, "downloadFailed"]] as const)("maps HTTP %i to %s", async (status, reason) => {
     const request = async () => new Response(null, { status });
     await expect(requestWorkDocx("demo-rad", "42", new AbortController().signal, request))

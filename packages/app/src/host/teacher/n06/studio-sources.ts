@@ -24,7 +24,10 @@ export function studioSources(doc: unknown): StudioSource[] {
       if (block.type === "box") { queue.push(...block.children); continue; }
       if (typeof block.id !== "string") continue;
       const linked = new Set<string>();
-      for (const node of block.children) {
+      // ED-POB-38: a formatted footnote keeps its citations in `content`.
+      const inline: unknown[] = block.children.flatMap((node: unknown) =>
+        isRecord(node) && node.type === "footnote" && Array.isArray(node.content) ? node.content : [node]);
+      for (const node of inline) {
         if (isRecord(node) && node.type === "citation" && typeof node.sourceId === "string") linked.add(node.sourceId);
       }
       for (const id of linked) sources.get(id)?.blocks.push(block.id);

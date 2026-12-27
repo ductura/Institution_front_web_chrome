@@ -14,7 +14,7 @@
 .choiceRow button { min-block-size: 46px; }
 .chooser .destination { color: var(--accent); font-weight: 500; }
 .intro { grid-template-columns: minmax(0, 1fr) minmax(0, 35%); align-items: end; }
-.intro strong { font-weight: 550; }
+.intro strong { font-weight: 500; }
 .picker select {
   min-height: 46px;
   inline-size: 100%;

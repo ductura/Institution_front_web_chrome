@@ -46,7 +46,7 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ highlights, atoms, change, table, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
+export function SheetBlock({ highlights, atoms, change, table, onChange, node, figure = 0, equation, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
   highlights?: Highlight[] | undefined; onChange?: ((change: number) => void) | undefined;
   /** Which children without text (a citation, a footnote, a formula) were added or removed, by their place. */
   atoms?: ReadonlyMap<number, Highlight["kind"]> | undefined;
@@ -55,7 +55,7 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
   /** Both versions of a changed table's cells. */
   table?: TableChange | undefined;
   /** The number of a table or a figure among its kind; 0 for one the work no longer has. */
-  figure?: number; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
+  figure?: number; equation?: string | undefined; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
   onOpen?: (id: string) => void; openHint?: string;
   /** When given, a footnote is a raised number in the text (its words stand at the foot of the sheet), by child index. */
@@ -168,7 +168,7 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
         if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); e.stopPropagation(); onOpen(node.id); }
       },
     }) };
-  const content = rich && richContent(rich, figure, children, table);
+  const content = rich && richContent(rich, figure, children, table, equation);
   if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change], "aria-description": undefined })} className={[props.className, richClass(rich!)].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
   if (numberLabel) return <p {...props} {...layoutOf(rich)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
   if (node.type === "paragraph" || node.type === "quote") return <p {...props} {...layoutOf(rich)}>{children}</p>;

@@ -16,17 +16,17 @@
 .editor > p, .row small, .members legend {
   margin: 0;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--fs-ui);
 }
 .panel h3 {
   margin: 0;
   color: var(--ink);
-  font: var(--fw-heading, 480) 25px/1.2 var(--ff-display);
+  font: 600 var(--fs-ui)/1.2 var(--ff-display);
   letter-spacing: -.025em;
 }
 .panel h3 span, .count {
   color: var(--team-gold);
-  font: var(--fw-heading, 500) 24px/1.15 var(--ff-display);
+  font: 600 var(--fs-display-sm)/1.15 var(--ff-display);
   font-variant-numeric: tabular-nums;
 }
 .actions, .heading {
@@ -51,17 +51,17 @@
   border-radius: 10px;
   background: #dec18a;
   color: #1b1913;
-  font: 550 14px/1.4 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
 }
 .create summary::-webkit-details-marker { display:none; }
-.create summary::before { content: "+"; font-size: 18px; }
+.create summary::before { content: "+"; font-size: var(--fs-title-sm); }
 .create[open] summary::before { content: "−"; }
 .create[open] .actions { margin-block-start: 12px; }
 .row, .free li {
   border: none;
   border-block-end: 1px solid var(--team-rule);
   padding-block: 16px;
-  font: 450 15px/1.4 var(--ff-ui);
+  font: 400 var(--fs-ui)/1.4 var(--ff-ui);
 }
 .row {
   display: grid;
@@ -75,7 +75,7 @@
   cursor: pointer;
   padding-inline: 0;
 }
-.row small { display: block; margin-block-start: 4px; font-size: 13px; }
+.row small { display: block; margin-block-start: 4px; font-size: var(--fs-ui); }
 .row[aria-expanded="true"] strong, .row:enabled:hover strong { color: var(--team-gold); }
 .row:disabled { cursor: default; }
 .row[aria-expanded="true"] svg { rotate: 90deg; }
@@ -109,7 +109,7 @@ dialog[open][aria-modal="true"]:has(.screen) {
   align-content: start;
 }
 dialog[open][aria-modal="true"]:has(.screen) > div > h2 {
-  font: var(--fw-heading, 480) clamp(36px, 4vw, 60px)/1.08 var(--ff-display);
+  font: 600 var(--fs-md)/1.08 var(--ff-display);
   letter-spacing: -.035em;
 }
 .screen {
@@ -127,7 +127,7 @@ dialog[open][aria-modal="true"]:has(.screen) > div > h2 {
   padding: 0;
   min-height: 44px;
   color: var(--ink);
-  font: 500 14px/1.4 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
   border: 0;
   cursor: pointer;
   background: none;
@@ -136,8 +136,8 @@ dialog[open][aria-modal="true"]:has(.screen) > div > h2 {
 .change { border: 1px solid var(--team-rule); border-radius: 10px; padding-inline: 14px; }
 .back:disabled, .change:disabled { opacity: .65; cursor: default; }
 .editor[hidden] { display: none; }
-.free small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 4px; }
-.roles { color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
+.free small { display: block; font-size: var(--fs-ui); color: var(--ink-2); margin-top: 4px; }
+.roles { color: var(--ink-2); font: 400 var(--fs-ui)/1.5 var(--ff-ui); }
 .roles summary { cursor: pointer; color: var(--team-gold); line-height: 44px; }
 .roles h3 { margin-top: 8px; }
 .roles ul { padding-inline-start: 20px; }

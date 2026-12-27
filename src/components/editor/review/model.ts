@@ -9,6 +9,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { numberedHeadings } from "@/editor";
 
+import { coveredCells, type TableState } from "../rich/table-image/table-ops";
 import type { Finding } from "./checks";
 import { CITATION_MARK } from "./words";
 
@@ -28,7 +29,11 @@ export type ReviewBlock = {
   /** Index into `chapters` of the nearest heading above, -1 before the first. */
   readonly chapter: number;
   /** ED-CIJELI D65: a table or an image block, with whether it has a title (caption) and a source line. */
-  readonly figure?: { readonly kind: "table" | "image"; readonly titled: boolean; readonly sourced: boolean };
+  readonly figure?: {
+    readonly kind: "table" | "image"; readonly titled: boolean; readonly sourced: boolean;
+    /** IDE-R11: a table's title as written, and how many of its cells hold nothing (`emptyCells`). */
+    readonly title?: string; readonly empty?: number;
+  };
 };
 
 export type ReviewChapter = {
@@ -101,6 +106,19 @@ function textOf(node: PmNode): { text: string; citations: number } {
   return { text, citations };
 }
 
+/**
+ * IDE-R11: cells of a table without a word in them. Not counted: a cell covered by a merge (it is always empty) and
+ * the first cell of a heading row, which stands empty above the names of the rows.
+ */
+export function emptyCells(table: Pick<TableState, "rows" | "header" | "merges">): number {
+  const covered = coveredCells(table);
+  let count = 0;
+  table.rows.forEach((row, r) => row.forEach((cell, c) => {
+    if (cell.trim() === "" && !covered.has(`${r},${c}`) && !(table.header && r === 0 && c === 0)) count += 1;
+  }));
+  return count;
+}
+
 /** The model of the document the editor holds. Blocks the checks do not read (tables, images) are "other" with no text. */
 export function readReviewDoc(doc: PmNode): ReviewDoc {
   const headings = numberedHeadings(doc);
@@ -113,7 +131,9 @@ export function readReviewDoc(doc: PmNode): ReviewDoc {
     const id = heading?.id ?? (typeof node.attrs["nodeId"] === "string" && node.attrs["nodeId"] !== "" ? (node.attrs["nodeId"] as string) : null);
     const atom: "table" | "image" | null = node.type.name === "table" ? "table" : node.type.name === "image" ? "image" : null;
     const filled = (key: string) => typeof node.attrs[key] === "string" && (node.attrs[key] as string).trim() !== "";
-    const figure = atom ? { kind: atom, titled: filled("title"), sourced: filled("source") } : undefined;
+    const figure = atom ? { kind: atom, titled: filled("title"), sourced: filled("source"),
+      ...(atom === "table" && Array.isArray(node.attrs["rows"])
+        ? { title: filled("title") ? (node.attrs["title"] as string) : "", empty: emptyCells(node.attrs as TableState) } : {}) } : undefined;
     inputs.push({ id, kind, text, citations, level: heading?.level ?? 0, pos, ...(figure ? { figure } : {}) });
   });
   const model = reviewDocOf(inputs);

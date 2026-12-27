@@ -2,7 +2,7 @@
 .line { margin: 0; }
 
 .figure { margin: 0; display: grid; gap: var(--space-2, 8px); }
-.caption { color: var(--ink-3); font-size: 0.875rem; }
+.caption { color: var(--ink-3); font-size: var(--fs-ui); }
 
 /* State colours, the operator palette (as the tones of the charts); the word and the mark always stand beside them. */
 .node, .row {
@@ -25,10 +25,10 @@
 .node { cursor: pointer; text-decoration: none; }
 .node rect { fill: var(--raised, transparent); stroke: var(--st); stroke-width: 2; }
 .node:hover rect { fill: var(--hover, var(--raised, transparent)); }
-.nodeName { fill: var(--ink); font-family: var(--ff-ui); font-size: 14px; font-weight: 600; }
-.nodeState { fill: var(--ink-2, var(--ink)); font-family: var(--ff-ui); font-size: 12.5px; }
+.nodeName { fill: var(--ink); font-family: var(--ff-ui); font-size: var(--fs-ui); font-weight: 600; }
+.nodeState { fill: var(--ink-2, var(--ink)); font-family: var(--ff-ui); font-size: var(--fs-sm); }
 
-.heading { margin: var(--space-4, 16px) 0 0; font-size: 1rem; color: var(--ink); }
+.heading { margin: var(--space-4, 16px) 0 0; font-size: var(--fs-title-sm); color: var(--ink); }
 
 .list { display: grid; margin: 0; padding: 0; list-style: none; }
 .row {
@@ -42,5 +42,5 @@
 .link { min-block-size: 44px; display: inline-flex; align-items: center; color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 .link:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
 .state { display: inline-flex; gap: 6px; align-items: baseline; color: var(--ink); font-weight: 600; white-space: nowrap; }
-.mark { color: var(--st); font-size: 0.875rem; line-height: 1; }
-.needs { grid-column: 1 / -1; margin-block-start: calc(-1 * var(--space-2, 8px)); color: var(--ink-3); font-size: 0.875rem; }
+.mark { color: var(--st); font-size: var(--fs-ui); line-height: 1; }
+.needs { grid-column: 1 / -1; margin-block-start: calc(-1 * var(--space-2, 8px)); color: var(--ink-3); font-size: var(--fs-ui); }

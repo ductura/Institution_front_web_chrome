@@ -93,6 +93,8 @@ export function storableDocumentV4<D extends CanonicalDocumentV4Plus = Canonical
   const children = (inline: readonly InlineNodeV4[]): InlineNodeV4[] =>
     inline.map((child): InlineNodeV4 => {
       if (child.type !== "text" && child.type !== "footnote") return child;
+      // Formatted content is validated with its text; changing one alone would part them.
+      if (child.type === "footnote" && child.content) return child;
       const text = storableText(child.text);
       if (text === child.text) return child;
       changed = true;

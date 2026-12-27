@@ -85,6 +85,8 @@ export type EvidenceSegmentTransaction = {
    * this device over a conflict; sent with it on every try, never on another.
    */
   resolution?: EvidenceResolution;
+  /** OPORAVAK-SLANJA: the author kept this text and earlier steps were not received; the same mark on every try. */
+  stepsNotReceived?: true;
 };
 
 /** The text of this device kept over revision `conflictBaseRevision`, below the row's `baseRevision`. */
@@ -108,6 +110,8 @@ export type EvidenceSegmentInput = {
   };
   /** KR-V4-RESOLUTION: the segment keeps the text of this device over a conflict (checked against the row's base). */
   resolution?: EvidenceResolution;
+  /** OPORAVAK-SLANJA: the segment holds only a text kept after steps that were not received (`KeptText`). */
+  stepsNotReceived?: true;
   /** One isolated restore: the source revision whose label is owed after this segment's verified receipt. */
   restoreFromRevision?: number;
 };
@@ -149,11 +153,28 @@ export type SalvageCopy<TDocument extends VersionedDocument = CanonicalDocument>
   documentId: string;
   document: TDocument;
   /** The state the author left, or the stop of the recorder once nothing was owed. */
-  cause: "CONFLICT" | "RECOVERY_REQUIRED" | "EVIDENCE_STOPPED";
+  cause: "CONFLICT" | "RECOVERY_REQUIRED" | "EVIDENCE_STOPPED" | "REFUSED";
   /** Set when the text was saved after the recorder had stopped. */
   evidenceStopped?: EvidenceStop;
   localSeq: number;
   decidedAt: string;
+  /** Set when the author kept the text of this device over the version taken (`KeptText`). */
+  keep?: KeptText<TDocument>;
+};
+
+/**
+ * ED-POB-16: the author's choice to keep the text of this device, written in the same transaction as the take, so it
+ * outlives the page. It is owed until the journal's next write of the document: the text went into the work
+ * (`saveSegment`) or the author decides again (`reopenConflict`).
+ */
+export type KeptText<TDocument extends VersionedDocument = CanonicalDocument> = {
+  document: TDocument;
+  /** The server's revision the author decided about; the text goes only over this one. */
+  revision: number;
+  /** The revision the text was written on, when it is known (KR-V4-RESOLUTION). */
+  over?: number;
+  /** OPORAVAK-SLANJA: steps behind this text were not received; the commit that carries it says so. */
+  stepsNotReceived?: true;
 };
 
 /** The work as the open route reported it (`OpenedWork` of 3c is assignable). */
@@ -229,6 +250,8 @@ export type SyncMeta = {
    * named. The server's version that is taken must reach it.
    */
   conflictRevision?: number;
+  /** In a CONFLICT reopened over a kept text (`reopenConflict`): that text's mark, for the author's next choice. */
+  stepsNotReceived?: true;
   /**
    * On a document with evidence in ERROR: the `localSeq` of the row the
    * server last refused for good, with no hold left. Any other answer clears it.

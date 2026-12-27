@@ -1,3 +1,4 @@
+import { editText } from "@/client/replay-record/replay-footnotes";
 import { useMemo } from "react";
 import { openFactOf, OpenReading } from "../../shared/open-reading/OpenReading";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
@@ -12,7 +13,7 @@ const shown = 5;
 
 type Props = {
   change: ReplayPlayerChange;
-  edits: readonly { removed: string; inserted: string }[];
+  edits: readonly Parameters<typeof editText>[0][];
   histories: Histories;
   onPick: (step: number) => void;
   session: string | null;
@@ -21,7 +22,8 @@ type Props = {
 };
 
 /** R-79: one change in five questions, and the way each source runs through paragraphs into the last verified state. */
-export function EventFacts({ change, edits, histories, onPick, session, what, work }: Props) {
+export function EventFacts({ change, edits: entries, histories, onPick, session, what, work }: Props) {
+  const edits = entries.map((entry) => editText(entry));
   const fact = openFactOf(change, edits);
   const { sequence, arrival } = change;
   const places = useMemo(() => placesOf(work.nodes), [work]);
