@@ -44,7 +44,7 @@ function submitted(long: boolean) {
   return doc;
 }
 
-async function openDialog(page: Page, width: number, long = false) {
+async function openWork(page: Page, width: number, long = false) {
   await page.setViewportSize({ width, height: 900 });
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   const server = generatedServer("prototip");
@@ -65,12 +65,44 @@ async function openDialog(page: Page, width: number, long = false) {
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
+}
+
+async function openDialog(page: Page, width: number, long = false) {
+  await openWork(page, width, long);
+  return showChanges(page);
+}
+
+async function showChanges(page: Page) {
   await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Izmjene od zadnje predaje", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Izmjene od zadnje predaje" });
   await expect(dialog.getByRole("status")).toHaveText("Predaja 1, izmjena 1 od 3");
   return dialog;
 }
+
+test("a submitted change reveals a hidden chapter only when the jump leaves the visible one", async ({ page }) => {
+  await openWork(page, 1600);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  const original = await editor.textContent();
+  const conclusion = editor.locator("p[data-node-id]").filter({ hasText: "Zaključno, pregledani izvori" });
+  await page.getByRole("button", { name: /^Radnje za poglavlje: .*Uvod/u }).click();
+  await page.getByRole("menuitem", { name: "Prikaži samo ovo poglavlje" }).click();
+  await expect(conclusion).toHaveAttribute("aria-hidden", "true");
+
+  const first = await showChanges(page);
+  await first.getByRole("button", { name: "Pokaži u radu" }).click();
+  await expect(editor.locator("[data-submitted-change-jump]")).toContainText("jednostavna i jeftina praksa");
+  await expect(conclusion).toHaveAttribute("aria-hidden", "true");
+
+  const second = await showChanges(page);
+  await second.getByRole("button", { name: "Sljedeća izmjena" }).click();
+  await expect(second.getByRole("heading", { name: "Zaključak" })).toBeVisible();
+  await second.getByRole("button", { name: "Pokaži u radu" }).click();
+  await expect(conclusion).toBeInViewport();
+  await expect(conclusion).toHaveAttribute("data-submitted-change-jump", "");
+  expect(await conclusion.evaluate((el) => el.contains(document.getSelection()?.anchorNode ?? null))).toBe(true);
+  expect(await editor.textContent()).toBe(original);
+});
 
 for (const width of [400, 1050, 1250, 1440]) {
   test(`the changes since the last submission, one at a time, at ${width}px`, async ({ page }, info) => {
