@@ -81,6 +81,23 @@ describe("reviewDocxImport", () => {
     const api = createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async () => Response.json(body) });
     expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content, omitted });
   });
+  it("takes the answer with and without the formatting left out, any well-formed kind, and nothing else", async () => {
+    const node = { type: "paragraph", id: "66666666-6666-4666-8666-666666666661", children: [{ type: "text", text: "Ogledno", marks: ["imported"] }] };
+    const body = { importId: I, manifestSha256: SHA, source: "import", evidenceKind: "imported", fileFormat: "docx",
+      content: { schemaVersion: 5, sources: [], nodes: [node] }, traces: [], omitted: [], rawByteLength: 10, fileName: "rad.docx" };
+    const read = (value: object) => reviewDocxImport(D, file("rad.docx"), createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async () => Response.json(value) }));
+    const older = await read(body);
+    expect(older).toEqual({ content: body.content, omitted: [] });
+    expect(older).not.toHaveProperty("formattingOmitted");
+    for (const formattingOmitted of [[], [{ kind: "color", count: 2 }, { kind: "laterKind", count: 1 }]]) {
+      expect(await read({ ...body, formattingOmitted })).toEqual({ content: body.content, omitted: [], formattingOmitted });
+    }
+    for (const formattingOmitted of [null, {}, [{ kind: "Boja teksta", count: 1 }], [{ kind: "color", count: 0 }], [{ kind: "color" }],
+      [{ kind: "color", count: 1, text: "Ogledno" }], Array.from({ length: 33 }, (_, n) => ({ kind: `k${n}`, count: 1 }))]) {
+      expect(await read({ ...body, formattingOmitted }), JSON.stringify(formattingOmitted)).toBeUndefined();
+    }
+    expect(await read({ ...body, formattingOmitted: [], fontsOmitted: [] })).toBeUndefined();
+  });
   it("tells a missing route from an invalid answer through the real client", async () => {
     const paths: string[] = [];
     const through = (status: number, body: unknown) => createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async (url) => {

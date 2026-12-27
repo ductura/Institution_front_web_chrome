@@ -78,6 +78,25 @@ export function notSaved(review: DocxReview): (keyof typeof t.docxReview.notSave
   return (Object.keys(lost) as (keyof typeof lost)[]).filter((kind) => lost[kind]);
 }
 
+type LostFormat = keyof typeof t.docxReview.formatNames;
+
+/**
+ * What of the look of the file the review says is left out, in the order of the names. Characters of a symbol font,
+ * gone or left without their font, change what is read, so they stand apart; a kind without a name here is counted, never dropped.
+ */
+export function lostFormatting(found: DocxReview["formattingOmitted"] = []) {
+  const counts = new Map<LostFormat | "other" | "symbol", number>();
+  for (const { kind, count } of found) {
+    const name = kind === "symbol" ? kind : Object.hasOwn(t.docxReview.formatNames, kind) ? kind as LostFormat : "other";
+    counts.set(name, (counts.get(name) ?? 0) + count);
+  }
+  const named = (Object.keys(t.docxReview.formatNames) as LostFormat[]).map((kind) => [t.docxReview.formatNames[kind], counts.get(kind) ?? 0] as const);
+  return {
+    symbols: counts.get("symbol") ?? 0,
+    formats: [...named, [t.docxReview.otherFormat, counts.get("other") ?? 0] as const].filter(([, count]) => count > 0),
+  };
+}
+
 type EditorText = { type: "text"; text: string; marks?: { type: "bold" | "italic" }[] };
 export type EditorBlock = { type: string; attrs?: { level: number }; content?: EditorText[] };
 
