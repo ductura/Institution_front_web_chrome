@@ -36,7 +36,7 @@ for (const [width, instructions, expected] of [
     await expect(text).toHaveJSProperty("textContent", instructions);
     if (!expected) { await expect(estimate).toHaveCount(0); return; }
     await expect(estimate).toBeVisible();
-    await expect(estimate).toHaveText("Procijenjeno vrijeme čitanja uputa · " + expected);
+    await expect(estimate).toHaveText("Procijenjeno vrijeme čitanja uputa – " + expected);
     await expect(text).toHaveCSS("white-space", "pre-line");
     await expect.poll(() => text.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await expect.poll(() => estimate.evaluate(el => {

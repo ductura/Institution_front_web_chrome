@@ -4,7 +4,7 @@
 import { countHr } from "@/lib/i18n/hr";
 
 export const assistantRulesHr = {
-  instructionTime: (minutes: number) => `Procijenjeno vrijeme čitanja uputa · ${countHr(minutes, "minuta", "minute", "minuta")}`,
+  instructionTime: (minutes: number) => `Procijenjeno vrijeme čitanja uputa – ${countHr(minutes, "minuta", "minute", "minuta")}`,
   title: "Pravila za ovaj zadatak",
   /** The row of the Pomoćnik panel that opens the rules window. */
   entrySmall: "Što je dopušteno i izjava o alatima",

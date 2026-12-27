@@ -82,14 +82,14 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
     expect(instructionTime(null)).toBeNull();
     expect(instructionTime("  \n ")).toBeNull();
     expect(instructionTime("… — !")).toBeNull();
-    expect(instructionTime(instructionsOf(available({ wordMin: 4000, wordMax: 6000 })))).toBe("Procijenjeno vrijeme čitanja uputa · 1 minuta");
+    expect(instructionTime(instructionsOf(available({ wordMin: 4000, wordMax: 6000 })))).toBe("Procijenjeno vrijeme čitanja uputa – 1 minuta");
   });
 
   it.each([
     [210, "1 minuta"], [211, "2 minute"], [840, "4 minute"], [841, "5 minuta"],
     [2311, "12 minuta"], [4201, "21 minuta"], [4411, "22 minute"],
   ] as const)("uses the editor's estimate and Croatian plural for %i words", (words, expected) => {
-    expect(instructionTime("čitanje-pisanje\n".repeat(words))).toBe(`Procijenjeno vrijeme čitanja uputa · ${expected}`);
+    expect(instructionTime("čitanje-pisanje\n".repeat(words))).toBe(`Procijenjeno vrijeme čitanja uputa – ${expected}`);
   });
 
   it("builds the routes of the notice and the declaration", () => {
