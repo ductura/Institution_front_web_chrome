@@ -65,7 +65,7 @@ function replayStepsOf(replayer: AsyncEvidenceStepReplayerV2<PmNode>): ReplaySte
     sourceIds: (document: PmNode) => ((document.attrs.sources ?? []) as readonly { id: string }[]).map((source) => source.id),
     async *steps(document: PmNode, event: EvidenceEventV2) {
       let current = document;
-      const footnotesOf = footnoteReader(event.source);
+      const footnotesOf = footnoteReader(event.source, event.steps);
       for (const step of event.steps) {
         const after = await replayer.apply(current, { ...event, steps: [step] });
         const range = stepRange(step);

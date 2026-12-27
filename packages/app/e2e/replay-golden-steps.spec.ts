@@ -36,8 +36,9 @@ function transcript(id: GoldenId) {
   return edits.map((edit, i) => {
     text = edit === "\b" ? text.slice(0, -1) : text + edit;
     const table = id === "technical" && edit === "\n";
-    const tone = id === "dictated" ? "add" : edit === "\b" ? "delete"
-      : edit === formula || table ? "format" : edit === "\n" ? "paragraph" : "type";
+    // The table comes with the text of its cells, from a source the record does not name.
+    const tone = id === "dictated" || table ? "add" : edit === "\b" ? "delete"
+      : edit === formula ? "format" : edit === "\n" ? "paragraph" : "type";
     return { text: text.split("\n"), table, tone, session: starts.filter(n => n <= i + 1).length };
   });
 }

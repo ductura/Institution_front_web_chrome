@@ -136,7 +136,7 @@ export type ReplayChange = ReplayAnnotation & {
   sourceOrder?: "start" | "continuation";
   /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
   citationChanges?: readonly ReplayCitationChange[];
-  /** The text of footnotes the step took out and put in, by the block that holds them. */
+  /** The text of footnotes and of table cells the step took out and put in, by the block that holds them. */
   footnoteChanges?: readonly ReplayFootnoteChange[];
   /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
   evidenceKind?: ReplayEvidenceKind;

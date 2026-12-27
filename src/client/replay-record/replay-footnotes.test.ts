@@ -56,6 +56,17 @@ describe("footnote text in the replay", () => {
     expect(read(player).marks).toEqual([[1, "paste", LENGTH, "paste"], [2, "paste", LENGTH + 9, "paste"]]);
   });
 
+  it("pairs footnotes that say the same before those that only stand in the same order", async () => {
+    const [a, b, added] = ["Prva bilješka.", "Druga bilješka.", "Nova."].map((text) => note(text));
+    const { player } = await replay(
+      (s) => s.tr.insert(1, [a!, b!]),
+      (s) => s.tr.replaceWith(1, 3, [added!, a!, b!]),
+      (s) => s.tr.replaceWith(1, 4, [added!, b!]),
+      (s) => s.tr.replaceWith(1, 3, [note("Nova!"), b!]),
+    );
+    expect(read(player).texts).toEqual([[1, "", "Prva bilješka.Druga bilješka."], [2, "", "Nova."], [3, "Prva bilješka.", ""], [4, ".", "!"]]);
+  });
+
   it("keeps the source as recorded: an unattributed footnote is neither pasted nor typed", async () => {
     const { player } = await replay({ source: "unattributed", edit: (s) => s.tr.insert(1, note(NOTE)) });
     const { texts, marks } = read(player);
