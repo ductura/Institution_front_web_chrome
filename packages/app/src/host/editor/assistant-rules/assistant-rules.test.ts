@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
 import { AssistantRulesView } from "./AssistantRules";
-import { declarationPath, forgetNotices, instructionsOf, noticeOnce, noticePath, rulesViewOf, workPath } from "./assistant-rules";
+import { declarationPath, forgetNotices, instructionTime, instructionsOf, noticeOnce, noticePath, rulesViewOf, workPath } from "./assistant-rules";
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 type NoticeView = Extract<StudentNoticeRead, { kind: "available" }>["view"];
@@ -76,6 +76,20 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
     expect(instructionsOf(available({ instructions: "   " }))).toBeNull();
     expect(instructionsOf(null)).toBeNull();
     expect(instructionsOf({ kind: "unavailable" })).toBeNull();
+  });
+
+  it("estimates only the instructions, ignoring the assignment's word range and empty notices", () => {
+    expect(instructionTime(null)).toBeNull();
+    expect(instructionTime("  \n ")).toBeNull();
+    expect(instructionTime("… — !")).toBeNull();
+    expect(instructionTime(instructionsOf(available({ wordMin: 4000, wordMax: 6000 })))).toBe("Procijenjeno vrijeme čitanja uputa · 1 minuta");
+  });
+
+  it.each([
+    [210, "1 minuta"], [211, "2 minute"], [840, "4 minute"], [841, "5 minuta"],
+    [2311, "12 minuta"], [4201, "21 minuta"], [4411, "22 minute"],
+  ] as const)("uses the editor's estimate and Croatian plural for %i words", (words, expected) => {
+    expect(instructionTime("čitanje-pisanje\n".repeat(words))).toBe(`Procijenjeno vrijeme čitanja uputa · ${expected}`);
   });
 
   it("builds the routes of the notice and the declaration", () => {

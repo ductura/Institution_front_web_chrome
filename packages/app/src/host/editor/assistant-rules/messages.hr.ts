@@ -1,7 +1,10 @@
 // ED-09 (NF2-P9): "Pravila za ovaj zadatak" under the Asistent card. Texts of the prototype's
 // nf2.js aiCard (POL, NOTICE.purposes and the closing lines); the policy and the purposes come
 // from the assignment's published notice (`student.notice.get`), nothing is invented here.
+import { countHr } from "@/lib/i18n/hr";
+
 export const assistantRulesHr = {
+  instructionTime: (minutes: number) => `Procijenjeno vrijeme čitanja uputa · ${countHr(minutes, "minuta", "minute", "minuta")}`,
   title: "Pravila za ovaj zadatak",
   /** The row of the Pomoćnik panel that opens the rules window. */
   entrySmall: "Što je dopušteno i izjava o alatima",
