@@ -381,11 +381,11 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const row = (r: AddinRecord) => {
     const open = opened?.recordId === r.recordId;
     return (
-      <tr key={r.recordId}>
-        <th scope="row"><time dateTime={r.receivedAt}>{timeOf(r.receivedAt, region)}</time></th>
-        <td>{kindOf(r)}, {charactersOf(r.characters)}</td>
-        <td>{sourceOf(r.source)}</td>
-        <td>
+      <tr key={r.recordId} role="row">
+        <th role="rowheader" scope="row"><time dateTime={r.receivedAt}>{timeOf(r.receivedAt, region)}</time></th>
+        <td role="cell">{kindOf(r)}, {charactersOf(r.characters)}</td>
+        <td role="cell">{sourceOf(r.source)}</td>
+        <td role="cell">
           {r.kind !== "snapshot" ? null : (
             <button type="button" className={look.link} aria-expanded={open}
               aria-label={open ? t.hideText : t.showTextAria.replace("{when}", timeOf(r.receivedAt, region))} onClick={() => void toggleText(r)}>
@@ -430,11 +430,12 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
             <SnapshotReplay linkId={pairedId} assignmentId={assignmentId} here={here} records={records} call={call} />
           )}
           {/* Daniel 18. 12.: an empty list is one line under the heading, not a framed table repeating it. */}
+          {/* The roles are written out: the narrow layout shows the rows as blocks, which would take them from a table. */}
           {records.length === 0 ? <p className={look.quiet}>{t.recordsEmpty}</p> : (
-            <div className={sheet.scroll} role="region" aria-label={t.recordsTitle} tabIndex={0}>
-              <table className={styles.table}>
-                <thead><tr><th scope="col">{t.colTime}</th><th scope="col">{t.colKind}</th><th scope="col">{t.colSource}</th><th scope="col">{t.showText}</th></tr></thead>
-                <tbody>{records.map(row)}</tbody>
+            <div className={styles.wrap} role="region" aria-label={t.recordsTitle} tabIndex={0}>
+              <table role="table" className={styles.table}>
+                <thead role="rowgroup"><tr role="row">{[t.colTime, t.colKind, t.colSource, t.showText].map((name) => <th key={name} role="columnheader" scope="col">{name}</th>)}</tr></thead>
+                <tbody role="rowgroup">{records.map(row)}</tbody>
               </table>
             </div>
           )}
