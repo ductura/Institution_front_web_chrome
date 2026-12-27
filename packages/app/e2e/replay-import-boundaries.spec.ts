@@ -77,7 +77,7 @@ for (const role of ["student", "teacher"] as const) {
       for (const prose of [false, true]) {
         if (prose) await story.getByRole("checkbox", { name: "Čitaj i ispiši kao tekst bez tablice" }).check();
         await checkRows(day.locator(prose ? "p" : "tbody tr"), resume);
-        await story.getByRole("button", { name: "Ispiši" }).click();
+        await story.getByRole("button", { name: "Ispiši", exact: true }).click();
         await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
         await page.emulateMedia({ media: "print" });
         const paper = page.locator("[data-story-paper]");
