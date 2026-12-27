@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planIntroNumbering } from '../src/repair/intro-numbering.ts';
 
-// PRILAGODBE.patch: Lekta's NUMBER_ONLY read the dot after "str" in two ways, so a long run of "str." froze the check.
+// NUMBER_ONLY reads the dot after "str" in one way only, so a long run of "str." does not freeze the check.
 // Invented text only.
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;

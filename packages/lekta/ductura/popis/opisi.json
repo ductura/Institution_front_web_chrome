@@ -306,5 +306,21 @@
     ],
     "sto": "Pretvara ODT i PDF u .docx prije Lektine provjere",
     "razlog": "Uvoz drugih formata iz Lekte još nije odlučen; Ductura dotad koristi svoj uvoz."
+  },
+  {
+    "moduli": [
+      "src/profiles/department-registry.ts"
+    ],
+    "sto": "Uža pravila katedre, odsjeka ili predmeta unutar fakulteta",
+    "razlog": "Vrijede samo na izričit odabir, a izbor još nije u Ducturinoj provjeri."
+  },
+  {
+    "moduli": [
+      "src/text-to-docx/build-work-docx.ts",
+      "src/text-to-docx/fpzg-work.ts",
+      "src/text-to-docx/parse-text.ts"
+    ],
+    "sto": "Od čistog teksta i podataka naslovnice slaže Word dokument po pravilima profila",
+    "razlog": "U Lekti je prototip koji aplikacija ne poziva."
   }
 ]

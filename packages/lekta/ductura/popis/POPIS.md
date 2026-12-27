@@ -1,6 +1,6 @@
 # Lekta ima, Ductura ne koristi
 
-Lekta `4931ad6a50b1`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
+Lekta `e321893d842f`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
 
 ## Za uvesti (13)
 
@@ -22,7 +22,7 @@ Redom po koristi za studenta, zatim po trudu.
 | Prikaz naslovnice kao lista papira | alat Naslovnica | mala | mali | DAN-1635 | `src/title-pages/render-sheet.ts` |
 | Pravopis cijelog rada kao dio Lektina izvještaja | Izvještaj; editor već ima pravopis uživo s istim rječnikom | mala | srednji | DAN-1658 | `src/audits/spellcheck-hr.ts`, `src/audits/spellcheck-lekta.ts`, `src/audits/spellcheck-runner.ts` |
 
-## Ne prenosi se (17)
+## Ne prenosi se (19)
 
 | Što je | Razlog | Modula | Moduli |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ Redom po koristi za studenta, zatim po trudu.
 | Potpisani ugovor i pokretač plaćenog popravka | Naplata i Supabase; Ductura popravlja na uređaju. | 25 | `src/repair/contract/`, `src/repair/local-runner/`, `src/repair/param-authority.ts`, `src/report/repair-contract.ts`, `src/report/local-repair-runner-download.ts` |
 | Tok plaćenog popravka u Lektinu sučelju | Vezano uz slanje rada na Lektin poslužitelj i cijenu. | 4 | `src/repair/recovery-policy.ts`, `src/repair/repair-surface.ts`, `src/repair/workflow-controller.ts`, `src/repair/repair-pricing.ts` |
 | Lektine stranice besplatnih alata i njihovi tipovi | Ductura ima svoju stranicu nad istim modulima; `template-schema` su samo tipovi. | 13 | `src/title-pages/template-schema.ts`, `src/title-pages/title-page-params.ts`, `src/title-pages/title-page-web.ts`, `src/tools/draft-share.ts`, `src/tools/faculty-context.ts`, `src/tools/hr-date.ts`, `src/tools/tool-analytics.ts`, `src/tools/tool-ui.ts`, `src/tools/citat-page.ts`, `src/tools/izjava-page.ts`, `src/tools/kartice-page.ts`, `src/tools/literatura-page.ts`, `src/tools/naslovnica-page.ts` |
-| Lektino sučelje, stranice i katalog ponude | Ductura ima vlastito sučelje; iz Lekte se uzima samo logika. | 181 | `src/ui/`, `src/routes/`, `src/shared/`, `src/demo/`, `src/waitlist/`, `src/catalog/`, `src/config/` |
+| Lektino sučelje, stranice i katalog ponude | Ductura ima vlastito sučelje; iz Lekte se uzima samo logika. | 184 | `src/ui/`, `src/routes/`, `src/shared/`, `src/demo/`, `src/waitlist/`, `src/catalog/`, `src/config/` |
 | Administracija, analitika, prijava, pravni tekstovi i preporuke | Naplata i Supabase; prijava u Ducturu je samo AAI@EduHr. | 43 | `src/admin/`, `src/analytics/`, `src/auth/`, `src/legal/`, `src/referral/` |
 | Naplata, slotovi i slanje na Lektin poslužitelj | Naplata i Supabase. Korisne iznimke imaju svoj redak. | 28 | `src/report/` |
 | Spremanje rada u Lektinu pregledniku | Ductura rad čuva svojim putem, uz evidenciju. | 4 | `src/session/` |
@@ -43,3 +43,5 @@ Redom po koristi za studenta, zatim po trudu.
 | Obrada datoteke na Lektinu poslužitelju | Služi naplati popravka; popravak u Ducturi radi nad `repair/apply-fixers`. | 2 | `src/docx/docx-rewriter.ts`, `src/fingerprint/extract-from-docx.ts` |
 | Tipovi jezgre | Ductura od tipova preuzima samo opis. | 1 | `src/core/types.ts` |
 | Pretvara ODT i PDF u .docx prije Lektine provjere | Uvoz drugih formata iz Lekte još nije odlučen; Ductura dotad koristi svoj uvoz. | 24 | `src/import/` |
+| Uža pravila katedre, odsjeka ili predmeta unutar fakulteta | Vrijede samo na izričit odabir, a izbor još nije u Ducturinoj provjeri. | 1 | `src/profiles/department-registry.ts` |
+| Od čistog teksta i podataka naslovnice slaže Word dokument po pravilima profila | U Lekti je prototip koji aplikacija ne poziva. | 3 | `src/text-to-docx/build-work-docx.ts`, `src/text-to-docx/fpzg-work.ts`, `src/text-to-docx/parse-text.ts` |
