@@ -117,3 +117,31 @@ describe("the blocks the pages are cut between", () => {
     expect(q.textContent).toBe("Okupljaju susjedestanovnike brzo.");
   });
 });
+
+it.each([0, 2, 4])("names the omitted place at offset %i without adding text to the work", at => {
+  const omissionLabel = "Ovdje je izostavljen tekst.";
+  const block = mount({ node: paragraph("Uvod"), look: { omissionLabel }, highlights: [{ from: at, to: at, kind: "removed" }] });
+  expect(block.textContent).toBe("Uvod");
+  expect(drawnText(block).text).toBe("Uvod");
+  const marker = block.querySelector('[data-omission][role="img"]')!;
+  expect(marker.getAttribute("aria-label")).toBe(omissionLabel);
+  expect(marker.hasAttribute("aria-hidden")).toBe(false);
+  expect(marker.previousSibling?.textContent ?? "").toBe("Uvod".slice(0, at));
+  expect(marker.nextSibling?.textContent ?? "").toBe("Uvod".slice(at));
+});
+
+it("keeps an actual removal in a comparison readable as deleted text", () => {
+  const block = mount({ node: paragraph("Uvod"), look: { omissionLabel: "Izostavljeno" }, highlights: [{ from: 0, to: 4, kind: "removed" }] });
+  expect(block.querySelector("del")?.textContent).toBe("Uvod");
+  expect(block.querySelector("[data-omission]")).toBeNull();
+});
+
+it("names omissions before, between and after the only remaining atoms without adding selectable words", () => {
+  const node = { ...paragraph(""), children: [{ type: "footnote", text: "Bilješka" }, { type: "citation", sourceId: "s" }] } as unknown as DocumentNodeV3;
+  const block = mount({ node, look: { omissionLabel: "Izostavljeno" }, noteNumbers: new Map([[0, 1]]),
+    highlights: [0, 1, 2].map(atomBoundary => ({ from: 0, to: 0, kind: "removed" as const, atomBoundary })) });
+  expect(Array.from(block.children, el => el.getAttribute("data-atom") ?? el.getAttribute("aria-label")))
+    .toEqual(["Izostavljeno", "footnote", "Izostavljeno", "citation", "Izostavljeno"]);
+  expect(block.querySelectorAll('[data-omission][role="img"]')).toHaveLength(3);
+  expect(block.textContent).not.toContain("Izostavljeno");
+});

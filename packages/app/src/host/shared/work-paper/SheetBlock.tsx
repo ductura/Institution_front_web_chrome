@@ -21,6 +21,7 @@ import { apartPieces, blockPieces, WORD, type Origin, type SheetPiece } from "./
 /** The classes of what only the replay draws on the sheet, from its own stylesheet, and the words of its numbers. */
 export type SheetLook = Partial<Record<"caption" | "typed" | "replaced" | "pasted" | "gone" | "caret" | "changeNo", string>> & {
   readonly jumpToChange?: (change: number) => string;
+  readonly omissionLabel?: string;
 };
 const NO_LOOK: SheetLook = {};
 
@@ -47,7 +48,7 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
 export function SheetBlock({ highlights, atoms, change, table, onChange, node, figure = 0, equation, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
-  highlights?: Highlight[] | undefined; onChange?: ((change: number) => void) | undefined;
+  highlights?: (Highlight & { atomBoundary?: number })[] | undefined; onChange?: ((change: number) => void) | undefined;
   /** Which children without text (a citation, a footnote, a formula) were added or removed, by their place. */
   atoms?: ReadonlyMap<number, Highlight["kind"]> | undefined;
   /** The whole block was added, removed or changed in something other than its words. */
@@ -78,6 +79,13 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
   let offset = 0;
   let cursor = 0;
   let struck = false;
+  const omission = (key: number) => <span key={key} data-omission="" role="img" aria-label={look.omissionLabel} />;
+  const atAtom = (boundary: number) => {
+    const range = highlights?.[cursor];
+    if (look.omissionLabel !== undefined && range?.atomBoundary === boundary && range.kind === "removed" && range.from === range.to)
+      return omission(cursor++);
+    return null;
+  };
   const highlight = (text: string, inPiece: boolean): ReactNode => {
     if (!highlights) return text;
     const from = offset;
@@ -86,10 +94,20 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
     let start = 0;
     while (cursor < highlights.length) {
       const range = highlights[cursor]!;
-      if (range.from >= offset) break;
+      if (range.atomBoundary !== undefined) break;
+      // An empty range marks a place, also the one right after the last character.
+      const omitted = look.omissionLabel !== undefined && range.kind === "removed" && range.from === range.to;
+      if (range.from >= offset && !(omitted && range.from === offset)) break;
       const a = Math.max(0, range.from - from);
       const b = Math.min(text.length, range.to - from);
       if (a > start) parts.push(text.slice(start, a));
+      if (omitted) {
+        // Give the marker a name without adding a text node to pagination or selection offsets.
+        parts.push(omission(cursor));
+        start = a;
+        cursor++;
+        continue;
+      }
       // The number stands once, after the last piece of its change; it is drawn by the stylesheet and is no text of the work.
       const no = range.to <= offset && range.change !== undefined && highlights[cursor + 1]?.change !== range.change ? range.change : undefined;
       // Inside the shown change the piece itself is already the inserted text.
@@ -126,10 +144,10 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
       const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
       const mark = atoms?.get(i);
       const Mark = mark === undefined ? Fragment : mark === "added" ? "ins" : "del";
-      return <Fragment key={i}>{gap}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
+      return <Fragment key={i}>{gap}{atAtom(i)}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
         : number !== undefined ? <sup data-atom="footnote" className={paper.noteRef}>{number}</sup>
         // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
-        : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Mark></Fragment>;
+        : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Mark>{i === texts.length - 1 && atAtom(i + 1)}</Fragment>;
     }
     const wrap = (inner: ReactNode): ReactNode => {
       let out = original?.type === "text" ? markedRun(original.marks, inner) : inner;

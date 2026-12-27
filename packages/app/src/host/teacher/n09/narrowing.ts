@@ -24,6 +24,15 @@ export function statesOf(history: readonly ParagraphHistoryEntry[], at: number):
   return states;
 }
 
+/** Two endpoints are comparable only inside an uninterrupted run of text states. */
+export function follows(previous: ParagraphState | undefined, next: ParagraphState) {
+  return previous !== undefined && !next.gap && previous.after === next.before;
+}
+
+export function canHunt(history: readonly ParagraphHistoryEntry[], total: number) {
+  return statesOf(history, total).some((state, index, states) => follows(states[index - 1], state));
+}
+
 export type Narrowing =
   | { readonly done: false; readonly ask: number; readonly left: number }
   | { readonly done: true; readonly found: number };

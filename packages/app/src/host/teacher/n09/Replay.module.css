@@ -1127,7 +1127,7 @@ div.caps :is(a, button):hover { color: var(--ink); }
 .crumb:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
 .overviewPage > :global(.meta) { margin-top: 22px; font-size: 14px; color: var(--ink-2); }
-.video[data-overview] .top > [data-made] > header li { border: 0; }
+.video[data-overview] .top > [data-made] > header > ul > li { border: 0; }
 :global([data-page="true"]) div:has(> .video[data-overview]) > :global([data-page-back]) a { text-decoration: none; }
 :global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) { margin-top: 18px; }
 /* The student's way to the list of openings is one more row, as the folds above it. */
@@ -1152,3 +1152,9 @@ div.caps :is(a, button):hover { color: var(--ink); }
 .emptyChart p { margin: 0; max-width: 46ch; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
 
 
+
+/* With history, the extra back control needs the mark's space on small phones. */
+@media (max-width: 380px) {
+  .pop :global(.top):has(nav > :nth-child(6)) :global(.brand) { display: none; }
+}
+.pop :global(.naslov) h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

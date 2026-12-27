@@ -161,3 +161,6 @@
 .changeNo::after { content: attr(data-n); }
 .changeNo:hover { color: var(--work-ink); text-decoration: underline; text-underline-offset: 2px; }
 .changeNo:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* R-43: where the left out text stood. Drawn by the stylesheet, so it is no text of the work. */
+.main [data-omission]::after { content: "[…]" / ""; margin-inline: 0.2em; color: currentColor; }
