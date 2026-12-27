@@ -7,6 +7,7 @@ export const pasteImagesHr = {
   pick: "Odaberi sliku…",
   retry: "Pokušaj ponovno",
   later: "Kasnije",
+  tableHint: "U ćeliji je ostala oznaka slike. Za dodavanje slike odaberite mjesto izvan tablice pa „Umetni” i „Slika”.",
   pickerLabel: "Odaberi sliku iz Worda (PNG, JPEG ili WebP, do 12 MB)",
   uploading: "Slika iz Worda se učitava…",
   placed: "Slika je umetnuta na svoje mjesto.",

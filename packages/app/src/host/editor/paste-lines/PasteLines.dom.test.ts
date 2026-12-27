@@ -57,6 +57,14 @@ describe("which pasted text is a passage with broken lines", () => {
   it("keeps the hyphen before a capital letter", () => {
     expect(shape(`${"Dugi redak teksta koji završava imenom Ana-"}\nMarija i nastavlja se dalje do kraja retka\ni još jednim retkom iste duljine kao gore`)![0]).toBe("space");
   });
+  it("handles a paste with more lines than the argument limit", () => {
+    expect(brokenLines("a\n".repeat(150_000))).toBeNull();
+  });
+  it("uses the upper median for an even number of nonempty lines", () => {
+    const long = "a".repeat(30);
+    expect(shape([long, "b", long, "c"].join("\n"))).toEqual(["space", "space", "space", "end"]);
+    expect(shape([long, "b", "c", "d"].join("\n"))).toBeNull();
+  });
   it("does not ask about real paragraphs, short lines or two lines", () => {
     expect(shape(["Prvi odlomak je cijela rečenica.", "Drugi odlomak je cijela rečenica.", "Treći odlomak je cijela rečenica."].join("\n"))).toBeNull();
     expect(shape("jabuke\nkruške\nšljive\nmarelice")).toBeNull();
