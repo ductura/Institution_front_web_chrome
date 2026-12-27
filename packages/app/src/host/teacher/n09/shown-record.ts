@@ -1,7 +1,8 @@
 /**
  * The record as the replay shows it (decision of 22 December 2026): a step that only writes the identifier of a paragraph is
- * shown together with the change before it. Presentation only: the record, its player and its steps stay as they are, and
- * nothing is left out, since the paper after a shown change is the paper after the steps shown with it.
+ * shown together with the change before it, and so are the steps that write the sources in another order. Presentation only:
+ * the record, its player and its steps stay as they are, and nothing is left out, since the paper after a shown change is the
+ * paper after the steps shown with it.
  *
  * Everything in the replay counts the shown changes, so its numbers agree everywhere. What leaves the page or comes into it (a
  * link, the saved place) is always the record's own step, which `stepOf` and `shownOf` translate.
@@ -49,6 +50,8 @@ function joinedSteps(record: Player, changes: readonly ReplayPlayerChange[], ses
   let last: { index: number; document: unknown } | null = null;
   let lead = changes[0]!;
   for (const c of changes) {
+    // One event writes the sources in another order in several steps: one change, shown from its first step to its last.
+    if (c.sourceOrder === "continuation" && c.index > 1) { joined.add(c.index); continue; }
     const before = changes[c.index - 2];
     if (c.kind === "structure" && before !== undefined && named.has(c.index) && !withText.has(c.index) && !gapBefore.has(c.index)
       && sessionOf(before.segment) === sessionOf(c.segment) && saysNoMore(c, lead)) {
@@ -77,6 +80,10 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
     if (joined.has(c.index)) {
       const lead = shownChanges[shownChanges.length - 1]!;
       const combined = { ...lead, blockIds: [...new Set([...lead.blockIds, ...c.blockIds])] };
+      if (c.sourceChanges) {
+        const { removed = [], added = [] } = combined.sourceChanges ?? {};
+        combined.sourceChanges = { removed: [...removed, ...c.sourceChanges.removed], added: [...added, ...c.sourceChanges.added] };
+      }
       // The label describes all steps shown together, including those that only assign an identifier.
       if (combined.evidenceKind !== c.evidenceKind) delete combined.evidenceKind;
       shownChanges[shownChanges.length - 1] = combined;
