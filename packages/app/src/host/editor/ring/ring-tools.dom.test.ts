@@ -350,3 +350,24 @@ describe("an empty line (ED-KRUG-02)", () => {
     expect(replayed.ok && JSON.parse(replayed.canonicalDocument as string).nodes).toEqual(saved.ok && saved.doc.nodes);
   });
 });
+
+describe("the preview when its place is gone", () => {
+  it("is taken back with no place given, whatever tool was looked at", () => {
+    open([two()]);
+    const preview = ringPreview(editor);
+    preview.show(ringTools(editor, V4)!.range, item("bold"));
+    expect(editor.view.dom.querySelector('[style*="font-weight"]')).not.toBeNull();
+    preview.show(null, item("bold"));
+    expect(editor.view.dom.querySelector('[style*="font-weight"]')).toBeNull();
+  });
+
+  it("tells of a lock that comes without an event, and of nothing while the work can be written in", () => {
+    open([two()]);
+    let locked = 0;
+    ringPreview(editor, () => { locked += 1; });
+    editor.commands.setTextSelection(5);
+    expect(locked).toBe(0);
+    editor.setEditable(false, false);
+    expect(locked).toBeGreaterThan(0);
+  });
+});

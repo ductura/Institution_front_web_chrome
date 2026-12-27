@@ -113,7 +113,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   useEffect(() => {
     if (editor.isDestroyed) return;
     const { dom } = editor.view;
-    const drawn = ringPreview(editor);
+    const drawn = ringPreview(editor, () => { if (hasSpot()) { clearTimeout(timer); clearNow(); } });
     preview.current = drawn;
     const on = new AbortController();
     const { signal } = on;
@@ -238,7 +238,8 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     if (open) dom.dataset.ringOpen = editor.state.selection.$from.parent.type.name === "heading" ? "heading" : "text";
     else delete dom.dataset.ringOpen;
     const draw = () => shade(editor, range, { rest: !!open, text: !looked?.mark });
-    if (range) preview.current?.show(range, looked);
+    // The one place that draws the preview and takes it back: with the place gone, however it went, nothing is drawn.
+    preview.current?.show(range, looked);
     draw();
     // A drawn preview or a chosen tool replaces the pieces of text the shade stood on.
     editor.on("transaction", draw);
@@ -247,7 +248,9 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
 
   if (!spot || editor.isDestroyed) return null;
   return createPortal(
-    <div ref={host} data-editor-ring="">
+    <div ref={host} data-editor-ring=""
+      // The ring opened with the keyboard holds the focus: when that goes to another part of the page, the ring goes too.
+      onBlur={({ relatedTarget: to }) => { if (to instanceof Node && !host.current?.contains(to) && !editor.view.dom.contains(to)) clear(); }}>
       <ToolRing key={spot.id} label={t.label} items={spot.items} place={place} touch={spot.press?.touch} open={open} onOpenChange={change} onPreview={setLooked} onPick={pick}
         makeRoom={(px) => { const box = scrollBoxOf(editor.view.dom); if (box) box.scrollTop += px; else window.scrollBy(0, px); }} />
     </div>,

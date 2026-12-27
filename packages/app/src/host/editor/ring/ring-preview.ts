@@ -86,19 +86,25 @@ function drawn(editor: Editor, range: Span, item: RingItem): Decoration[] {
   return [Decoration.inline(range.from, range.to, attrs)];
 }
 
-export type RingPreview = { show: (range: Span, item: RingItem | null) => void; remove: () => void };
+/** `show` with no place or no tool takes the drawing back. */
+export type RingPreview = { show: (range: Span | null, item: RingItem | null) => void; remove: () => void };
 
-export function ringPreview(editor: Editor): RingPreview {
+/** `onLocked` is called when the sheet is drawn while it cannot be written in: a work is locked without an event. */
+export function ringPreview(editor: Editor, onLocked?: () => void): RingPreview {
   const key = new PluginKey("toolRingPreview");
   let set = DecorationSet.empty;
   let of = editor.state.doc;
   // A changed text has no preview: the places would no longer be its own.
-  editor.registerPlugin(new Plugin({ key, props: { decorations: (state) => (state.doc === of ? set : null) } }));
+  editor.registerPlugin(new Plugin({
+    key, props: { decorations: (state) => (state.doc === of ? set : null) },
+    view: () => ({ update: (view) => { if (!view.editable) onLocked?.(); } }),
+  }));
   return {
     show: (range, item) => {
-      if (editor.isDestroyed || (!item && set === DecorationSet.empty)) return;
+      const wanted = range && item;
+      if (editor.isDestroyed || (!wanted && set === DecorationSet.empty)) return;
       of = editor.state.doc;
-      set = item ? DecorationSet.create(of, drawn(editor, range, item)) : DecorationSet.empty;
+      set = wanted ? DecorationSet.create(of, drawn(editor, range, item)) : DecorationSet.empty;
       editor.view.updateState(editor.view.state);
     },
     remove: () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); },
