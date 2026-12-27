@@ -6,6 +6,7 @@ import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/compo
 export const summaryText = {
   title: "Sažetak procesa",
   observed: "opaženo",
+  derived: "izvedeno",
   declared: "izjavljeno",
   beforeSubmit: "Rad još nije predan. Sažetak se dopunjuje dok pišete; nastavnik ga može otvoriti u svakom trenutku.",
   loading: "Učitavam sažetak procesa.",

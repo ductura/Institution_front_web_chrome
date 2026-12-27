@@ -13,6 +13,8 @@ export const originMessages = {
   whole: "Tekst rada",
   words: (n: number): string => countHr(n, "riječ", "riječi", "riječi").replace(/^\d+/, ""),
   in: (way: string, n: number): string => `${way} u ${countHr(n, "odlomku", "odlomka", "odlomaka")}`,
+  /** R-27: what the bars are; the counts beside them are recorded. */
+  derived: "Trake su izvedene iz zapisa.",
   hint: "Dio trake je jedan odlomak. Zapis pokazuje kako je tekst ušao u rad, a ne tko ga je smislio.",
   loading: "Učitavam tekst rada…",
   noRanges: "Za ovaj rad još nema zapisa po odlomcima.",

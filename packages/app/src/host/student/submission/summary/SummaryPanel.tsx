@@ -84,9 +84,10 @@ function Extra<T>({ read, fallback, children }: { read: Read<T> | undefined; fal
   return <>{children(read.value)}</>;
 }
 
-/* Observed or declared, in plain words. */
+/* Observed, derived or declared, in plain words. */
 const observed = <span className={styles.kind}>{t.observed}</span>;
 const declared = <span className={styles.kind}>{t.declared}</span>;
+const derived = <span className={styles.kind}>{t.derived}</span>;
 
 /** Section 9: the notes and, before the submission, the PD-4 form (R-36, R-37). */
 function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = false, onNoteOpen = () => undefined }:
@@ -237,7 +238,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.provenance.title}>
         <Extra read={extras?.provenance} fallback={t.provenance.unavailable}>{(p) => (
           <>
-            <StepSection label={t.provenance.sharesTitle} heading><ul className="facts">{p.shares.map((line, i) => <li key={i}>{line}</li>)}</ul></StepSection>
+            <StepSection label={t.provenance.sharesTitle} heading tag={derived}><ul className="facts">{p.shares.map((line, i) => <li key={i}>{line}</li>)}</ul></StepSection>
             <StepSection label={t.provenance.marksTitle} heading>
               {p.marks.length === 0 ? <p>{t.provenance.none}</p> : <ul className="facts">{p.marks.map((line, i) => <li key={i}>{line}</li>)}</ul>}
             </StepSection>
