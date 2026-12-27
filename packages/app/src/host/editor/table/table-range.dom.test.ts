@@ -212,7 +212,7 @@ describe("several cells of a table (ED-POB-85)", () => {
       return Array.isArray(copy) && copy.some(item => item && typeof item === "object" && !Array.isArray(item))
         ? JSON.parse(JSON.stringify(copy)) : copy;
     });
-    onTestFinished(() => vi.unstubAllGlobals());
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const merges = [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }];
     const cellFills = [{ row: 1, column: 0, color: "#f2f2f2" }];
     await render({ rows: [["A", ""], ["B", ""]], merges, cellFills, columnWidths: [80, 120],
