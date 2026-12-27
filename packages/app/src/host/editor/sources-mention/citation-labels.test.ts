@@ -5,8 +5,8 @@ import { EditorState, TextSelection } from "@tiptap/pm/state";
 import type { DOMSerializer } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
-import { pastedCitations, UNLISTED_CITATION } from "../../../../../editor-core/src/editor/paste-citations";
+import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { FOOTNOTE_CITED, pastedCitations, UNLISTED_CITATION } from "../../../../../editor-core/src/editor/paste-citations";
 import { drawnCitations, MISSING_SOURCE } from "./citation-text";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { citationRange } from "@/components/editor/citations/citation-document";
@@ -148,5 +148,23 @@ describe("the text of a citation in a copy (ED-POB-37)", () => {
   it("is empty for a source the work does not list, which the paste then says in the words of the sheet", () => {
     expect(copied(doc([{ sourceId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", locator: null }]))[0]![2]).toBe("");
     expect(UNLISTED_CITATION).toBe(MISSING_SOURCE);
+  });
+  it("goes beside the content of a formatted footnote, in its order, and leaves the texts of the body as they were", () => {
+    const four = getSchema(createEditorExtensionsV4());
+    const note = [{ type: "citation", sourceId: B, locator: "3" }, { type: "text", text: "Usp.", marks: [] }, { type: "citation", sourceId: A }];
+    const d = four.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020), book(B, "Beta", 1973)] }, content: [
+      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [
+        { type: "citation", attrs: { sourceId: A, locator: null } }, { type: "footnote", attrs: { text: "Usp.", content: note } }, { type: "footnote", attrs: { text: "Obična." } },
+      ] },
+    ] });
+    const plugin = citationLabelPlugin(() => style, () => true, () => null, four);
+    plugin.spec.view!({ state: EditorState.create({ doc: d }) } as never);
+    const box = document.createElement("div");
+    box.append((plugin.props.clipboardSerializer as DOMSerializer).serializeFragment(d.content));
+    const [formatted, simple] = box.querySelectorAll("[data-footnote]");
+    expect(JSON.parse(formatted!.getAttribute(FOOTNOTE_CITED)!)).toEqual(["(Beta, 1973: 3)", "(Alfa, 2020)"]);
+    expect(JSON.parse(formatted!.getAttribute("data-content")!)).toEqual(note);
+    expect(simple!.hasAttribute(FOOTNOTE_CITED)).toBe(false);
+    expect(box.querySelector("[data-citation]")!.textContent).toBe("(Alfa, 2020)");
   });
 });
