@@ -78,7 +78,9 @@ async function serve(page: Page, stored: { document: string }, commits: { at: nu
       if (request.method() === "POST") image = Buffer.from((JSON.parse(request.postData() ?? "{}") as { imageBase64?: string }).imageBase64 ?? "", "base64");
       if (!image) return route.fulfill({ status: 404, json: { code: "not_found" } });
       const attachmentSha256 = createHash("sha256").update(image).digest("hex");
-      const kept = { attachmentId: ATTACHMENT, attachmentSha256, mediaType: "image/png", byteSize: image.length, pixelWidth: null, pixelHeight: null };
+      // As the server does, the type comes from the bytes: a photo-like PNG is now sent as a JPEG.
+      const mediaType = image[0] === 0xff && image[1] === 0xd8 ? "image/jpeg" : "image/png";
+      const kept = { attachmentId: ATTACHMENT, attachmentSha256, mediaType, byteSize: image.length, pixelWidth: null, pixelHeight: null };
       return route.fulfill({ json: request.method() === "POST" ? { ...kept, created: true } : { ...kept, imageBase64: image.toString("base64") } });
     }
     if (path === "/api/v1/evidence/commit") {
