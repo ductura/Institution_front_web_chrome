@@ -115,7 +115,7 @@ export function ToolRing(props: ToolRingProps) {
 }
 
 type OpenRingProps = ToolRingProps & { dot: RefObject<HTMLButtonElement | null>; drag: Point | null; onClosed: () => void };
-/** `owner` is the tool whose second ring is shown; `turn` counts the rings shown, `fresh` until the first look. */
+/** `owner` is the tool whose submenu is shown; `turn` counts the rings shown, `fresh` until the first look. */
 type View = { items: readonly RingItem[]; owner: RingItem | null; hot: number; needle: number; turn: number; fresh: boolean; picking: boolean };
 
 function OpenRing({ label, items, place, makeRoom, open, onPreview, onPick, dot, drag: dragFrom, onClosed }: OpenRingProps) {
@@ -125,6 +125,7 @@ function OpenRing({ label, items, place, makeRoom, open, onPreview, onPick, dot,
   // Pointer events can come faster than drawings, so the handlers read and write `live`; `view` is what is drawn.
   const [view, setView] = useState<View>({ items, owner: null, hot: -1, needle: 0, turn: 0, fresh: true, picking: false });
   const live = useRef(view);
+  const parents = useRef<Pick<View, "items" | "owner">[]>([]);
   const drag = useRef(dragFrom && { ...dragFrom, far: false });
   const pressed = useRef(false);
   const previewing = useRef(false);
@@ -150,7 +151,8 @@ function OpenRing({ label, items, place, makeRoom, open, onPreview, onPick, dot,
   };
   const back = () => {
     clearTimeout(timer.current);
-    if (live.current.owner) showRing(items, null);
+    const previousRing = parents.current.pop();
+    if (previousRing) showRing(previousRing.items, previousRing.owner);
     else onClosed();
   };
   const pick = (i: number) => {
@@ -161,7 +163,11 @@ function OpenRing({ label, items, place, makeRoom, open, onPreview, onPick, dot,
     navigator.vibrate?.(12);
     if (item.items) {
       const next = item.items;
-      timer.current = setTimeout(() => showRing(next, item), wait(150));
+      // Only a submenu that actually opens adds a level. Escape can cancel the transition.
+      timer.current = setTimeout(() => {
+        parents.current.push({ items: live.current.items, owner: live.current.owner });
+        showRing(next, item);
+      }, wait(150));
     } else {
       // Done at once, so nothing that closes the ring can lose it; only the ring takes its time to go.
       previewing.current = false;
