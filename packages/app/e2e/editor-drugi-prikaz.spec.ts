@@ -178,11 +178,22 @@ test.describe("on a computer", () => {
       await link.dblclick();
       expect(await copied()).toContain('href="https://primjer.invalid/vrt"');
     }
-    // The same after another selection: the new one is copied, not the older one.
-    await text.getByRole("heading", { name: "Rasprava" }).dblclick();
+    // From one selection straight to another, copied before the browser reports it: exactly the new word, not the older one.
+    const metoda = text.locator("p", { hasText: "Opis metode, odlomak 1." });
+    const select = (word: string, copy: boolean) => metoda.evaluate((p: HTMLElement, { word, copy }) => {
+      const node = p.ownerDocument.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode()!;
+      const start = node.textContent!.indexOf(word);
+      p.ownerDocument.getSelection()!.setBaseAndExtent(node, start, node, start + word.length);
+      return copy && p.ownerDocument.execCommand("copy");
+    }, { word, copy });
+    const plain = () => page.evaluate(() => navigator.clipboard.readText());
+    await metoda.click();
+    await select("odlomak", false);
     await page.waitForTimeout(600);
-    await link.dblclick();
-    expect(await copied()).not.toContain("Rasprava");
+    await page.keyboard.press("Control+c");
+    expect(await plain()).toBe("odlomak");
+    expect(await select("gredice", true)).toBe(true);
+    expect(await plain()).toBe("gredice");
     await page.keyboard.press("Control+a");
     const all = await copied();
     expect(all).toContain("Rasprava o vrtu, odlomak 9.");
