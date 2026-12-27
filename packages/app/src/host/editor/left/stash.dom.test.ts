@@ -68,4 +68,19 @@ describe("stashing from the left panel", () => {
     expect(parseStash(JSON.parse(localStorage.getItem(key)!))[0]?.text).toBe(" druga");
     expect(document.body.textContent).toContain(t.stash.restore);
   });
+
+  it("puts a piece back with the button, and shows it on the list again after the undo", () => {
+    open();
+    click();
+    const restore = () => [...document.querySelectorAll("button")].find(({ textContent }) => textContent === t.stash.restore);
+    act(() => restore()!.click());
+    expect(editor.state.doc.textContent).toBe("Prva druga");
+    expect(restore()).toBeUndefined();
+    act(() => { editor.commands.undo(); });
+    expect(editor.state.doc.textContent).toBe("Prva");
+    expect(restore()).toBeDefined();
+    act(() => { editor.commands.redo(); });
+    expect(editor.state.doc.textContent).toBe("Prva druga");
+    expect(restore()).toBeUndefined();
+  });
 });

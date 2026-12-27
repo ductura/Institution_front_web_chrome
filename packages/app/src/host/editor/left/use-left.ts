@@ -69,7 +69,7 @@ function readSnapshot(instance: Editor): WorkSnapshot {
   }
 }
 
-function storage(): Storage | null {
+export function storage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
 

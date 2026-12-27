@@ -19,7 +19,7 @@ import { requestWorkHistory } from "../../../../../../src/components/editor/comm
 import { requestRevealSection } from "../../../../../../src/components/editor/layout-prefs/reveal-section.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
-import { insertSkeleton, restoreStashed } from "./left-insert";
+import { insertSkeleton } from "./left-insert";
 import { useChapterDues } from "./use-chapter-dues";
 import type { DuesApi } from "../draft-panel/chapter-dues";
 import { dueDayHr } from "../draft-panel/draft-model";
@@ -35,10 +35,11 @@ import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
   addDeadline, daysUntil, EMPTY_THREAD, goalStatus, MAX_HYPOTHESES, pagesOf, parseDeadlines, parseStash, parseThread, preview,
-  progressRatio, stashRemove, zagrebDay, type OwnDeadline,
+  progressRatio, stashRemove, zagrebDay, type OwnDeadline, type StashItem,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
+import { restoreFromStash } from "./stash-restore";
 import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
@@ -261,11 +262,8 @@ function Stash({ workId }: Props) {
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };
-  const restore = (text: string, id: string) => {
-    if (!editor || !live) return;
-    restoreStashed(editor, text);
-    setItems(stashRemove(items, id));
-    setMessage(t.stash.restored);
+  const restore = (item: StashItem) => {
+    if (editor && live && restoreFromStash(editor, workId, item)) setMessage(t.stash.restored);
   };
   return (
     <div className={styles.stack}>
@@ -276,7 +274,7 @@ function Stash({ workId }: Props) {
             <li key={item.id} className={styles.item}>
               <span>{preview(item.text)}</span>
               <span>
-                <Button tone="quiet" disabled={!live} onClick={() => restore(item.text, item.id)}>{t.stash.restore}</Button>
+                <Button tone="quiet" disabled={!live} onClick={() => restore(item)}>{t.stash.restore}</Button>
                 <Button tone="quiet" onClick={() => setItems(stashRemove(items, item.id))}>{t.stash.remove}</Button>
               </span>
             </li>
