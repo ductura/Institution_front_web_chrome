@@ -15,6 +15,7 @@ import { ProcessPerspective } from "../../../../../../src/components/summary/Pro
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { declaredGapMinute, gapCount, inOrder, observedGapMeta, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
 import { goToSignIn } from "../../../../../../src/client/api";
+import { zagrebOffset } from "../../../../../../src/lib/i18n/zagreb";
 import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
@@ -222,7 +223,7 @@ function Sections({ read, replayHref, record, overview }: {
               action={inSession(g.previousEndedAt)
               ? <Moment replayHref={replayHref} name={gapLine(g)} target={{ kind: "place", at: g.previousEndedAt }} /> : null} />
           )), ...steps.map((step, i) => {
-            const line = stepsNotReceivedLine(step, declaredAt);
+            const line = stepsNotReceivedLine(step, declaredAt, zagrebOffset);
             const minute = declaredGapMinute(step);
             return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
               action={inSession(minute) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: minute }} /> : null} />;
