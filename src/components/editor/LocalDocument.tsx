@@ -81,7 +81,8 @@ import {
   type DocumentSnapshot,
 } from "./document-saver";
 import { ConflictDialog } from "./ConflictDialog";
-import { applyKeptDocument, resolveConflict, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
+import { UndeliveredDialog } from "./UndeliveredDialog";
+import { applyKeptDocument, resolveConflict, type ConflictChoice, type ConflictOffer, type ConflictOutcome, type UndeliveredOffer } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
 import { EditHoldNotice } from "./EditHoldNotice";
 import { keepStorage } from "./durable-storage";
@@ -158,6 +159,8 @@ type LocalDocumentValue = {
    * server's version and the text of this device; null otherwise.
    */
   conflict: ConflictOffer | null;
+  /** OPORAVAK-SLANJA: the choice while the server takes no more changes of this device's text. */
+  undelivered: UndeliveredOffer | null;
   /**
    * Stops writing and says what a sign-out would leave behind (FE-D7), or
    * "leave" when the page's session has ended.
@@ -1072,16 +1075,17 @@ export function LocalDocumentProvider({
     return false;
   };
 
+  const localText = () => {
+    const current = editorRef.current;
+    return current && !current.isDestroyed ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
+  };
   const conflict: ConflictOffer | null = snapshotSpeaks(phase, stickyLoad) && evidenceNotice(snapshot) === "conflict" ? {
     serverVersion: async () => {
       const read = await evidenceRef.current?.readServerVersion();
       if (read?.kind === "signed-out") return "signed-out";
       return read?.kind === "version" ? read.doc : null;
     },
-    local: () => {
-      const current = editorRef.current;
-      return current && !current.isDestroyed ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
-    },
+    local: localText,
     bothOffered: !bothRefused,
     resolve: async (choice: ConflictChoice): Promise<ConflictOutcome> => {
       const evidence = evidenceRef.current;
@@ -1098,8 +1102,25 @@ export function LocalDocumentProvider({
       return "done";
     },
   } : null;
+  const undelivered: UndeliveredOffer | null = phase === "ready" && snapshot !== null && "undelivered" in snapshot && snapshot.undelivered && !snapshot.failure ? {
+    serverVersion: async () => {
+      const read = await evidenceRef.current?.readServerVersion();
+      if (read?.kind === "signed-out") return "signed-out";
+      return read?.kind === "version" ? { doc: read.doc, revision: read.revision } : null;
+    },
+    local: localText,
+    resolve: async (choice, revision) => {
+      const evidence = evidenceRef.current;
+      const mine = localText();
+      if (!evidence || !mine) return "unavailable";
+      const result = await evidence.adoptServer(true, revision, choice === "mine" ? mine : undefined, "undelivered");
+      if (result.kind !== "adopted") return result.kind;
+      setReloadKey((key) => key + 1);
+      return "done";
+    },
+  } : null;
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
@@ -1209,6 +1230,7 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
       <EditHoldNotice held={value.editHeld} />
       {/* F4-EDI-R05: the decision between the server's version and the text of this device. */}
       {value.conflict && notice === "conflict" ? <ConflictDialog offer={value.conflict} /> : null}
+      {value.undelivered ? <UndeliveredDialog offer={value.undelivered} /> : null}
       {canExport ? (
         <button type="button" className="btn editor-export" onClick={() => exportText(editor)}>
           {t.editor.exportText}
