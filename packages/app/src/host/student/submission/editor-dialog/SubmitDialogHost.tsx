@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { requestSubmitDialog, SUBMIT_DIALOG_EVENT } from "../../../../../../../src/components/editor/commands/submit-dialog-event";
-import { useLocalEditorIfAny, useLocalSubmittedIfAny, useLocalUndeliveredIfAny } from "../../../../../../../src/components/editor/LocalDocument";
+import { exportText, useLocalEditorIfAny, useLocalKeepTextIfAny, useLocalSubmittedIfAny, useLocalUndeliveredIfAny } from "../../../../../../../src/components/editor/LocalDocument";
 import { takeSubmitAsk } from "../submit/ask-in-work";
 import { submitStageOf } from "../submit/model";
 import type { Timing } from "../submit/timing";
@@ -29,6 +29,7 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
   const editor = useLocalEditorIfAny();
   const submitted = useLocalSubmittedIfAny();
   const undelivered = useLocalUndeliveredIfAny();
+  const keepText = useLocalKeepTextIfAny();
   const offer = useRef(undelivered);
   offer.current = undelivered;
   const [shown, setShown] = useState<Shown>({ open: false });
@@ -68,6 +69,8 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
     <SubmitDialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}
       timing={shown.open ? shown.timing : null} checks={shown.open ? shown.checks : null} onClose={close}
       takeText={async (revision) => offer.current?.resolve("mine", revision) ?? "refused"}
+      keepText={keepText ?? undefined}
+      exportText={() => { if (editor !== null && !editor.isDestroyed) exportText(editor); }}
       refreshTiming={() => timingForWork(assignmentId, workState, dueAt, extendedDueAt)}
       onGoToPos={(pos) => {
         if (editor === null || editor.isDestroyed) return;
