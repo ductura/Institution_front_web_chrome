@@ -47,3 +47,12 @@
   .paper :is(h2, details > summary) { font: 700 14pt/1.3 var(--ff-ui); }
   .table tr { break-inside: avoid; }
 }
+
+/* R-24: the one row of the story on a phone. */
+.brief > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 0; cursor: pointer; list-style: none; }
+.brief > summary::-webkit-details-marker { display: none; }
+.brief > summary::after { content: "+"; flex: none; font-size: 20px; color: var(--ink-2); }
+.brief[open] > summary::after { content: "−"; }
+.brief summary strong, .brief summary small { display: block; }
+.brief summary strong { font-weight: 550; }
+.brief summary small { font-weight: 400; font-size: 13.5px; color: var(--ink-2); }

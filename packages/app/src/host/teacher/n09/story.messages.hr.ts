@@ -11,6 +11,7 @@ export const storyMessages = {
   noDate: "Bez datuma",
   day: (date: string | null, changes: number, kinds: readonly KindCount[]): string =>
     `${date ?? storyMessages.noDate}: ${kindMessages.countChanges(changes)}${kinds.length === 0 ? "" : ` (${kinds.map((k) => `${kindMessages.done[k.kind]} ${k.count}`).join(", ")})`}`,
+  span: (from: string | null, to: string | null, days: number): string => `${from ?? storyMessages.noDate} do ${to ?? storyMessages.noDate}: ${days} dana`,
   change: "Promjena",
   what: "Što",
   where: "Gdje",

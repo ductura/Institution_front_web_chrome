@@ -10,3 +10,5 @@
 .strip em { font: 550 14.5px/1.4 var(--ff-ui); font-style: normal; white-space: nowrap; }
 .strip em svg { display: inline-block; inline-size: 16px; block-size: 16px; margin-inline-start: 6px; color: var(--accent); vertical-align: -3px; }
 .strip svg { display: none; }
+/* R-24: on a phone these rows stand once, at the top (Essentials). */
+@media screen and (max-width: 640px) { .below { display: none; } }

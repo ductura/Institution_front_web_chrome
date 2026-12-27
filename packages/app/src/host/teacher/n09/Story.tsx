@@ -119,6 +119,24 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
   </div>;
 }
 
+/** R-24: the story for a phone, one row that opens into the days. */
+export function StoryBrief({ player, sessions, title, onOpen, children }: Pick<Props, "player" | "sessions"> & { title: string; onOpen: Jump; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const days = useMemo(() => storyOf(player, sessions), [player, sessions]);
+  const first = days[0];
+  if (!first) return null;
+  const summary = days.length === 1 ? t.day(first.date, first.changes, first.kinds) : t.span(first.date, days.at(-1)!.date, days.length);
+  return <details className={css.brief} onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
+    <summary><span><strong>{title}</strong><small>{summary}</small></span></summary>
+    {open && <>
+      <p>{t.limit}</p>
+      {days.length === 1 ? <DayRows day={first} prose onOpen={onOpen} />
+        : days.map((day, i) => <Day key={i} day={day} alone={false} prose onOpen={onOpen} />)}
+      {children}
+    </>}
+  </details>;
+}
+
 /** Closed until asked for; the record is read into text only then. */
 export function Story({ children, ...props }: Props & { children?: ReactNode }) {
   const [open, setOpen] = useState(false);

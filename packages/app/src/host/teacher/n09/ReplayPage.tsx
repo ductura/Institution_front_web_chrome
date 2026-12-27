@@ -31,6 +31,7 @@ import { Story } from "./Story";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { RecordTools } from "./made/RecordTools";
 import { Milestones } from "./made/Milestones";
+import momentCss from "./made/Milestones.module.css";
 import { SourceHistory, sessionSources, sourceEvents } from "./made/SourceHistory";
 import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
@@ -1379,6 +1380,9 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       )}
     </>
   );
+  const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sessions={sessions}
+    work={submitted === null && record.end === "complete" ? currentWork : undefined}
+    onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   // ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below.
   const opening = (
     <section className={spans.length === 0 ? styles.popCard : styles.popIn} aria-label={m.popTitle}>
@@ -1441,7 +1445,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
         {target !== null && start === null && <p role="note" className={replayStyles.meta}>{m.targetMissing}</p>}
         {damaged && <p className={replayStyles.meta}><span data-replay-boundary="">{checked}</span></p>}
       </div>}
-      {spans.length === 0 ? <>{tabs}{opening}{sourceHistory}</> : (
+      {spans.length === 0 ? <>{tabs}{opening}{brief}{sourceHistory}</> : (
         <div className={styles.top}>
         {tabs}
         <Made sourceHistory={sourceHistory}
@@ -1458,7 +1462,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
             compareTo(spans[right]!);
             compareFrom(spans[right - 1]!);
           }} />}
-          actions={opening} />
+          actions={<>{opening}{brief}</>} />
         </div>
       )}
       {/* Focusable from a click only: after a click on the paper's margin the keys of the replay still work. */}
@@ -1602,8 +1606,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
-      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
+      {player.total > 0 && <div className={momentCss.below}><Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} /></div>}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
@@ -1726,9 +1730,6 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       {/* Announce changes even when the record and its timeline are collapsed. */}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       <div className={styles.folds}>
-        <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
-          work={submitted === null && record.end === "complete" ? currentWork : undefined}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />
         <Story player={record} sessions={sessions} work={work}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>

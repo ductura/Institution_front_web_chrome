@@ -1,5 +1,9 @@
 export const essentialsMessages = {
   title: "Samo bitno",
+  story: "Priča rada",
+  declarationShort: "Izjava o umjetnoj inteligenciji",
+  open: "Otvori",
+  close: "Zatvori",
   session: (n: number) => `Sesija ${n}`,
   first: "Prva zabilježena promjena",
   last: "Zadnja zabilježena promjena",

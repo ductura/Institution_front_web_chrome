@@ -1,6 +1,9 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { LinkArrow } from "@ductura/ui";
+import type { ReplaySession } from "@/client/replay";
+import { StoryBrief } from "./Story";
 import { Milestones } from "./made/Milestones";
 import { sessionAt, sessionDate } from "./model";
 import { readCurrentDeclaration, type DeclarationTarget } from "./current-declaration";
@@ -27,36 +30,33 @@ function Declaration({ target, current }: CurrentWork) {
     const answer = await readCurrentDeclaration(target, active).catch(() => "unavailable" as const);
     if (active()) setStatus(answer);
   };
-  return <>
-    <p>{m.declaration}</p>
-    <button type="button" className="btn secondary" aria-disabled={status === "loading"}
-      aria-expanded={status !== null} onClick={toggle}>
-      {status === "unavailable" ? m.retry : status === null || status === "loading" ? m.read : m.hide}
+  return <div className={styles.row}>
+    <button type="button" aria-disabled={status === "loading"} aria-expanded={status !== null} onClick={toggle}>
+      <strong>{m.declarationShort}</strong>
+      <em>{status === "unavailable" ? m.retry : status === null || status === "loading" ? m.open : m.close}<LinkArrow /></em>
     </button>
     <p role="status">{status && m[status]}</p>
-  </>;
+  </div>;
 }
 
-export function Essentials({ work, ...props }: ComponentProps<typeof Milestones> & { work?: CurrentWork | undefined }) {
-  const [open, setOpen] = useState(false);
+export function Essentials({ work, sessions, ...props }: ComponentProps<typeof Milestones> & { work?: CurrentWork | undefined; sessions: readonly ReplaySession[] }) {
   const { player, spans, onOpen, sent } = props;
   if (!player.total) return null;
   const edge = (label: string, index: number) => {
     const span = sessionAt(spans, index);
-    return <button type="button" onClick={event => onOpen(event.currentTarget, index)}>
-      {label}{span && <span>{m.session(span.number)}<br />{sessionDate(span.startedAt)}</span>}
-    </button>;
+    return <li><button type="button" onClick={event => onOpen(event.currentTarget, index)}>
+      <strong>{label}</strong>{span && <span>{sessionDate(span.startedAt)}, {m.session(span.number).toLowerCase()}</span>}<em>{m.open}<LinkArrow /></em>
+    </button></li>;
   };
-  return <details className={styles.brief} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{m.title}</summary>
-    {open && <>
-      {player.entries.some(entry => entry.entry === "gap") && <p>{m.gap}</p>}
-      <div className={styles.edges}>
+  return <section className={styles.brief} aria-label={m.title}>
+    {player.entries.some(entry => entry.entry === "gap") && <p>{m.gap}</p>}
+    <StoryBrief player={player} sessions={sessions} title={m.story} onOpen={(button, first) => onOpen(button, first)}>
+      <ol className={styles.edges}>
         {edge(m.first, 1)}
         {player.total > 1 && edge(m.last, player.total)}
-      </div>
-      <Milestones {...props} />
-      {work && sent.has(player.total) && <Declaration key={JSON.stringify(work.target)} {...work} />}
-    </>}
-  </details>;
+      </ol>
+    </StoryBrief>
+    <Milestones {...props} />
+    {work && sent.has(player.total) && <Declaration key={JSON.stringify(work.target)} {...work} />}
+  </section>;
 }
