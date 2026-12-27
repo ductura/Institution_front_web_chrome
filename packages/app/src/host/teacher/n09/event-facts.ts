@@ -1,5 +1,6 @@
 // R-79: where a change ended up in the finished work, and which paragraphs of that work each source reached.
 import { atomLabel, characters } from "@/components/replay/replay-view";
+import { withFootnoteContent } from "@/domain/citation/footnote-words";
 import type { DocumentNodeV3 } from "@/domain/document";
 
 import { chaptersOf } from "./portions";
@@ -26,7 +27,7 @@ export function placesOf(nodes: readonly DocumentNodeV3[]): Map<string, Place> {
 export function sourceUses({ nodes, sources }: FinishedWork, histories: Histories): SourceUse[] {
   const uses = new Map<string, SourceUse>();
   nodes.forEach((node, i) => {
-    for (const child of node.children) {
+    for (const child of withFootnoteContent(node.children)) {
       if (child.type !== "citation") continue;
       let use = uses.get(child.sourceId);
       // The page belongs to one citation, not to the source, so the name leaves it out.

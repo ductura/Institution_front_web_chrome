@@ -10,6 +10,7 @@
 import type { LiveBlock, LiveTextDocument } from "../../../../../../src/components/teacher/comment-place";
 import { blockText, commentBlocks } from "../../../../../../src/components/teacher/comment-place";
 import { runCore } from "../../editor/lekta-core/report";
+import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { bodyWords } from "../../../../../lekta/ductura/jezgra.mjs";
 import type { CoreBlock, CoreBlockKind, CoreDoc, CoreReport } from "../../editor/lekta-core/types";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
@@ -60,10 +61,10 @@ export function sourcesOf(doc: LiveTextDocument): SourceCount {
   const cited = new Set<string>();
   let citations = 0, open = 0;
   for (const node of commentBlocks(doc)) {
-    for (const child of node.children) {
+    for (const child of withFootnoteContent<{ readonly type: string }>(node.children)) {
       if (child.type !== "citation" || !("sourceId" in child)) continue;
       citations += 1;
-      if (listed.has(child.sourceId)) cited.add(child.sourceId);
+      if (listed.has(String(child.sourceId))) cited.add(String(child.sourceId));
       else open += 1;
     }
   }

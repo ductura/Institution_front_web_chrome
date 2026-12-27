@@ -62,3 +62,12 @@ describe("dates and the review mark", () => {
     expect(writeSeen("w1", { when: "x", ids: [] }, null)).toBe(false);
   });
 });
+
+it("counts a citation inside a formatted footnote, and its request (ED-POB-38)", () => {
+  const rq = "00000000-0000-4000-8000-0000000000f2";
+  const content = [{ type: "text", text: "Usporedi ", marks: ["italic"] }, { type: "citation", sourceId: C, locator: "3", rq }];
+  const note = { type: "footnote", text: "Usporedi", content };
+  const lit = literatureOf({ ...DOC, nodes: [{ type: "paragraph", children: [note, { type: "footnote", text: "Obična." }] }] });
+  expect([...lit.cites]).toEqual([[C, 1]]);
+  expect(lit.requests).toEqual([{ sourceId: C, label: "ZZP (2021)", page: "3", rq }]);
+});
