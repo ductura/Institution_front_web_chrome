@@ -1617,7 +1617,7 @@ const en = {
       keepMine: "Keep my text",
       keepMineHelp: "It is sent as a new version, and the record keeps a note that some of the writing steps were not received. The teacher sees it too.",
       takeServer: "Take the version from the server",
-      takeServerHelp: "The work goes on from the last received version. The text from this device stays only as a copy on the device.",
+      takeServerHelp: "The work goes on from the last received version. The text from this device is kept only on the device.",
     },
     exportText: "Export text",
   },
