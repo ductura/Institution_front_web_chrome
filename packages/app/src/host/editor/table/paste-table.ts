@@ -21,7 +21,7 @@ export function parsePastedTable(html: string, text: string, parse: (html: strin
     const table = body && onlyTable(body);
     return table ? rowsOfTable(table) : null;
   }
-  const lines = text.replace(/\r/g, "").split("\n").filter((line) => line.length > 0);
+  const lines = text.split(/\r\n?|\n/).filter((line) => line.length > 0);
   if (lines.length < 2 || !lines.every((line) => line.includes("\t"))) return null;
   return tableRows(lines.map((line) => line.split("\t").map((cell) => cell.trim())));
 }

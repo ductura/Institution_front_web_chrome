@@ -22,6 +22,14 @@ describe("pasted table (C-60)", () => {
     expect(parsePastedTable("", "a\tb")).toBeNull();
     expect(parsePastedTable("", "a\nb")).toBeNull();
   });
+  it.each(["\r", "\n", "\r\n"])("keeps TSV rows separated by %j", (separator) => {
+    expect(parsePastedTable("", ["a\tb", "1\t2"].join(separator))).toEqual([["a", "b"], ["1", "2"]]);
+  });
+  it("preserves rows with mixed line endings and leaves surrounding text to the editor", () => {
+    const text = "a\tb\r1\t2\r\n3\t4\n5\t6";
+    expect(parsePastedTable("", text)).toEqual([["a", "b"], ["1", "2"], ["3", "4"], ["5", "6"]]);
+    expect(parsePastedTable("", "Naslov\r" + text)).toBeNull();
+  });
   it("refuses one column, empty cells and oversized tables", () => {
     const one = "<table><tr><td>x</td></tr></table>";
     expect(parsePastedTable(one, "", cellOf(one))).toBeNull();
