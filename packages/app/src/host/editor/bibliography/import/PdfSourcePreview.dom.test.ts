@@ -181,3 +181,36 @@ it.each([
     host.remove();
   }
 });
+
+it("takes a PDF dropped anywhere in the literature, but not one dropped in its window", async () => {
+  const host = document.body.appendChild(document.createElement("section"));
+  const heading = host.appendChild(document.createElement("h3"));
+  const window_ = host.appendChild(document.createElement("dialog"));
+  const mount = host.appendChild(document.createElement("div"));
+  const root = createRoot(mount);
+  openPdf.mockReset().mockResolvedValue({ title: async () => "Ogledni mlinovi", text: async () => [], close: vi.fn() });
+  const bytes = new TextEncoder().encode("%PDF-1.6").buffer;
+  const file = new File([bytes], "primjer.pdf", { type: "application/pdf" });
+  Object.defineProperty(file, "arrayBuffer", { value: async () => bytes });
+  const send = async (target: Element, type: string, types: string[]) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { files: types.includes("Files") ? [file] : [], types } });
+    await act(async () => { target.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  try {
+    await act(async () => root.render(createElement(PdfSourcePreview, { choose: vi.fn(), area: { current: host } })));
+    const details = mount.querySelector("details")!;
+    expect(await send(heading, "drop", ["text/plain"])).toBe(false);
+    expect(await send(window_, "drop", ["Files"])).toBe(false);
+    expect(details.open).toBe(false);
+    expect(await send(heading, "dragover", ["Files"])).toBe(true);
+    expect(await send(heading, "drop", ["Files"])).toBe(true);
+    expect(details.open).toBe(true);
+    await vi.waitFor(() => expect(details.textContent).toContain("Ogledni mlinovi"));
+    expect(openPdf).toHaveBeenCalledOnce();
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});
