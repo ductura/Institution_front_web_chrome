@@ -80,6 +80,7 @@ import { Made } from "./made/Made";
 import { fateScopes } from "./fates";
 import { lineageOf } from "./text-lineage";
 import { WithoutChoice, WithoutDialog } from "./WithoutInsert";
+import { Hunt } from "./Hunt";
 import { chaptersOf, type Portion } from "./portions";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
@@ -617,6 +618,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   // frame follows the app's own theme.
   const { tint, setTint, zoom, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [paragraphId, setParagraphId] = useState<string | null>(null);
+  const [hunt, setHunt] = useState<string | null>(null);
   const [without, setWithout] = useState<{ change: number; paragraph: string } | null>(null);
   const lineage = useMemo(() => (paragraphId !== null || without !== null ? lineageOf(histories, n) : null), [paragraphId, without, histories, n]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -1370,6 +1372,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph }}
           trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "", levelOf }}
           without={lineage !== null && !peeking && <WithoutChoice lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setWithout({ change: index, paragraph: paragraphId }); }} />}
+          onHunt={() => { setHunt(paragraphId); choose(paragraphId); closeDialog(); }}
           isScoped={scoped === paragraphId} narrowed={scoped !== null}
           onOnly={() => { choose(paragraphId); closeDialog(); }} onWhole={() => { choose(null); closeDialog(); }}
           onJump={(index) => { setPeekAt(null); setScoped(paragraphId); setExpanded(true); seek(index); closeDialog(); }} onClose={closeDialog} />
@@ -1557,6 +1560,15 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       </div>
       {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
       </div>
+      {hunt !== null && popOpen && (
+        <Hunt key={hunt} history={histories.get(hunt) ?? []} ordinal={ordinal(hunt)} at={n} total={player.total}
+          timeOf={(index) => {
+            const span = spans.find((s) => index >= s.first && index <= s.last);
+            const at = sessions.find((s) => s.number === span?.number);
+            return at ? `${formatDateTimeHr(at.startedAt)}` : null;
+          }}
+          onShow={seek} onClose={() => { setHunt(null); choose(null); }} />
+      )}
       <Deck row={(
           <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
             chapter={shownId === null ? null : chapterOf?.(shownId) ?? null} open={drawerOpen} onOpen={() => setDrawerOpen(true)} />

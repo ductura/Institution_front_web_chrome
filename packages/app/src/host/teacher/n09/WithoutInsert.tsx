@@ -9,6 +9,7 @@ import { WorkPaper } from "../../shared/work-paper/WorkPaper";
 import { shorten } from "./display";
 import { ReplayDialog } from "./ReplayDialog";
 import styles from "./SentenceTrail.module.css";
+import own from "./WithoutInsert.module.css";
 import type { TextLineage } from "./text-lineage";
 import { insertsIn, withoutChange } from "./without";
 import { withoutMessages as t } from "./without.messages.hr";
@@ -42,7 +43,7 @@ export function WithoutDialog({ change, paragraph, lineage, nodes, onClose, ...p
   if (left === null) return null;
   return (
     <ReplayDialog id="rp-without" sheet title={t.title(change)} onClose={onClose}>
-      <p className="nema" data-imagined="">{t.imagined}</p>
+      <p className={`nema ${own.imagined}`} data-imagined="">{t.imagined} {t.later}</p>
       <div ref={sheet}><WorkPaper {...paper} whole label={t.sheet(change)} work={{ nodes: left }} /></div>
     </ReplayDialog>
   );
