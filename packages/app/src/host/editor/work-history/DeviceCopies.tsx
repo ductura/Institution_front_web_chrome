@@ -30,19 +30,22 @@ function textOf(editor: Editor | null, document: string): string {
 /** The copies of the open work, newest first, read each time the window opens; "failed" when the device does not give them. */
 export function useDeviceCopies(open: boolean): readonly DeviceCopy[] | "failed" {
   const read = useLocalKeptCopies();
-  const [copies, setCopies] = useState<readonly DeviceCopy[] | "failed">([]);
+  // A new opening or a different journal invalidates the previous answer before effects run.
+  const request = useMemo(() => ({ read: open ? read : null }), [open, read]);
+  const [answer, setAnswer] = useState<{ request: typeof request; copies: readonly DeviceCopy[] | "failed" } | null>(null);
   useEffect(() => {
-    if (!open || read === null) return undefined;
+    if (request.read === null) return undefined;
     let live = true;
-    void read().then((found) => {
+    void request.read().then((found) => {
       if (!live) return;
       // A text the author kept went into the work, so it is not listed.
-      setCopies(found === null ? "failed" : found.filter(({ keep, kept }) => keep === undefined && kept === undefined)
-        .map(({ id, decidedAt, document }) => ({ id, at: decidedAt, document: JSON.stringify(document) })));
+      const copies = found === null ? "failed" : found.filter(({ keep, kept }) => keep === undefined && kept === undefined)
+        .map(({ id, decidedAt, document }) => ({ id, at: decidedAt, document: JSON.stringify(document) }));
+      setAnswer({ request, copies });
     });
     return () => { live = false; };
-  }, [open, read]);
-  return copies;
+  }, [request]);
+  return answer?.request === request ? answer.copies : [];
 }
 
 export function DeviceCopyRows({ copies, day, onOpen }: { copies: readonly DeviceCopy[] | "failed"; day: (at: string) => string; onOpen: (copy: DeviceCopy) => void }) {

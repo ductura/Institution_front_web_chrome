@@ -4,6 +4,8 @@
 // prototipovi/editor-krug). A click only puts the caret: the sentence round it is shaded, never selected. The dot
 // stands where the mouse was let go and stays by that place of the sheet; for a selection made with the keys it
 // stands at its end, and Tab goes to it; so it does for an empty line the caret came to by the keys (ED-KRUG-02). The first change of the text takes it away.
+// In a cell of a table the dot comes by the pointer only, for that cell and its table (ED-KRUG-02): Tab goes to the
+// next cell there, and the keys have their own ways (Ctrl+Alt with arrows, and the menu of Shift+F10).
 import "./ring.css";
 
 import type { Editor } from "@tiptap/core";
@@ -18,23 +20,27 @@ import { useStudentToast } from "../../student/toast/StudentToasts";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { DELAY_MS, QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import type { Span } from "../selection-bubble/selection-unit";
+import { cellOfTarget, tableInUse } from "../table/table-edit";
 import { ringHr as t } from "./messages.hr";
 import { ringPreview, shade, type RingPreview } from "./ring-preview";
-import { applyTool, ringRange, ringTools, type RingWork } from "./ring-tools";
+import { applyCellTool, applyTool, cellTools, ringRange, ringTools, type RingTools, type RingWork } from "./ring-tools";
 
 type Point = { readonly x: number; readonly y: number };
 /** `x` and `y` are from the sheet's corner in its own px, so the place holds when the sheet scrolls or is zoomed. */
-type Spot = Point & { readonly id: number; readonly press: Press | null; readonly range: Span; readonly items: readonly RingItem[] };
-/** Where the pointer was pressed: the place in the document (null outside of it), and whether by a finger. */
-type Press = { readonly pos: number | null; readonly touch: boolean };
+type Spot = Point & { readonly id: number; readonly press: Press | null } & RingTools;
+/** Where the pointer was pressed: the place in the document (null outside of it), whether by a finger, and whether in a cell. */
+type Press = { readonly pos: number | null; readonly touch: boolean; readonly cell: boolean };
 /** Opens the ring for a right click of the mouse in the text; false for any other way to the menu, or when no ring stands there. */
 export type OpenRingAt = (event: MouseEvent) => boolean;
+const cellAt = (editor: Editor, { cell }: RingTools) =>
+  cell && (tableInUse(editor)?.grid.querySelector<HTMLElement>(`[data-row="${cell.row}"][data-col="${cell.column}"]`) ?? null);
 type Props = { editor: Editor; work: RingWork; open: RingOpen; onOpenChange: (open: RingOpen) => void; openAt: RefObject<OpenRingAt | null> };
 
 export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) {
   const toast = useStudentToast();
   const [spot, setSpot] = useState<Spot | null>(null);
   const [looked, setLooked] = useState<RingItem | null>(null);
+  const [said, setSaid] = useState("");
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<RingPreview | null>(null);
 
@@ -44,14 +50,19 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     onOpenChange(false);
   };
   /**
-   * The tools for the text the student is in. A table's cell, a caption and the other fields on the sheet take the
+   * The tools for the text, or for the cell, the student is in. A table's cell, a caption and the other fields on the sheet take the
    * focus and leave the editor's selection where it was, so the selection counts only with the focus in the text
    * itself (or in the ring), and only when it stands where the pointer was pressed. One letter to spare on each side:
    * a press between two sentences.
    */
-  const toolsAt = (press: Press | null) => {
+  const toolsAt = (press: Press | null): RingTools | null => {
     if (editor.isDestroyed) return null;
     const active = document.activeElement;
+    if (press?.cell) {
+      const inCell = active && editor.view.dom.contains(active) && cellOfTarget(active);
+      // Several chosen cells have the bar of the table; the ring is for one.
+      return inCell || host.current?.contains(active) ? (editor.view.dom.querySelectorAll('[data-atom="table"] [aria-selected="true"]').length > 1 ? null : cellTools(editor)) : null;
+    }
     if (active !== editor.view.dom && !host.current?.contains(active)) return null;
     const tools = ringTools(editor, work);
     if (!tools || !press) return tools;
@@ -61,6 +72,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   const put = (at: Point, press: Press | null, same = false): boolean => {
     const tools = toolsAt(press);
     if (!tools) { clear(); return false; }
+    setSaid("");
     const { dom } = editor.view;
     const sheet = dom.getBoundingClientRect();
     const zoom = cssZoomOf(dom);
@@ -79,6 +91,11 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     if (!spot) return;
     preview.current?.show(spot.range, null);
     setLooked(null);
+    if (spot.cell) {
+      const done = toolsAt(spot.press) && applyCellTool(editor, spot, item);
+      if (done) setSaid(done); else toast(t.goneCell, "error");
+      return;
+    }
     if (!toolsAt(spot.press) || !applyTool(editor, work, spot.range, item)) toast(t.gone, "error");
   };
   const place = (): RingPlace | null => {
@@ -90,6 +107,10 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     const zoom = cssZoomOf(dom);
     const [x, y] = [sheet.x + spot.x * zoom, sheet.y + spot.y * zoom];
     if (!open && seen && y > seen.bottom - 10) return null;
+    if (spot.cell) {
+      const box = cellAt(editor, spot)?.getBoundingClientRect();
+      return box ? { x, y, textStart: box.y, textEnd: box.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0 } : null;
+    }
     const range = ringRange(editor.state);
     if (!range) return null;
     try {
@@ -121,11 +142,11 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     let down = false;
     /** Where the mouse was let go; null once the keys move the selection. */
     let pointer: Point | null = null;
-    let press: Press = { pos: null, touch: false };
+    let press: Press = { pos: null, touch: false, cell: false };
     /** A finger held in the text opened the menu: no dot until the next press or key. */
     let held = false;
     const pressAt = (event: MouseEvent, touch: boolean): Press =>
-      ({ pos: editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY })?.pos ?? null, touch }); // ["top"]: see the API scanner
+      ({ pos: editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY })?.pos ?? null, touch, cell: cellOfTarget(event.target) !== null }); // ["top"]: see the API scanner
     /** The last thing pressed was the mouse: Shift+F10 in the text gives a menu event with a place too. */
     let mouse = false;
     /** The caret was moved by a key and nothing was written by it: Enter alone brings no dot. */
@@ -164,7 +185,20 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       timer = setTimeout(() => putNow(at, press), 0);
     }, { signal, capture: true });
     window.addEventListener("pointercancel", () => { down = false; }, { signal, capture: true });
-    dom.addEventListener("keydown", () => { pointer = null; keyed = true; mouse = false; held = false; }, { signal, capture: true });
+    // A cell takes and gives the focus without a word from the editor; a finger gives it one only after it is lifted.
+    dom.addEventListener("focusin", (event) => { if (pointer && press.cell && !hasSpot() && cellOfTarget(event.target)) putNow(pointer, press); }, { signal });
+    dom.addEventListener("focusout", (event) => {
+      if (!press.cell || document.activeElement === event.target || (event.relatedTarget instanceof Node && host.current?.contains(event.relatedTarget))) return;
+      clearNow();
+    }, { signal });
+    dom.addEventListener("keydown", (event) => {
+      if (press.cell) {
+        // As in the text: a key that neither writes nor moves the cursor leaves the ring, and its preview, as they are.
+        if (["Shift", "Control", "Alt", "Meta"].includes(event.key) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c")) return;
+        clearNow();
+      }
+      press = { pos: null, touch: false, cell: false }; pointer = null; keyed = true; mouse = false; held = false;
+    }, { signal, capture: true });
     // After the sheet's own keys: Tab goes to the dot of a selection made with the keys, where the text has no use for
     // it. After a click it does what it did without the ring.
     // On an empty line the sheet only holds the focus on Tab (`blockStartTab`) and nothing is written.
@@ -232,28 +266,35 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   }, [editor, openAt]);
 
   const range = spot?.range ?? null;
+  const cell = spot?.cell;
   useEffect(() => {
     if (editor.isDestroyed) return;
     const { dom } = editor.view;
-    if (open) dom.dataset.ringOpen = editor.state.selection.$from.parent.type.name === "heading" ? "heading" : "text";
+    if (open) dom.dataset.ringOpen = !cell && editor.state.selection.$from.parent.type.name === "heading" ? "heading" : "text";
     else delete dom.dataset.ringOpen;
-    const draw = () => shade(editor, range, { rest: !!open, text: !looked?.mark });
+    const draw = () => shade(editor, range, { rest: !!open, text: !cell && !looked?.mark });
     // The one place that draws the preview and takes it back: with the place gone, however it went, nothing is drawn.
-    preview.current?.show(range, looked);
+    preview.current?.show(range, looked, !!cell);
+    const one = cell && range && cellAt(editor, { range, cell, items: [] });
+    one?.setAttribute("data-ring-cell", "");
     draw();
     // A drawn preview or a chosen tool replaces the pieces of text the shade stood on.
     editor.on("transaction", draw);
-    return () => { editor.off("transaction", draw); };
-  }, [editor, range, open, looked]);
+    return () => { editor.off("transaction", draw); one?.removeAttribute("data-ring-cell"); };
+  }, [editor, range, cell, open, looked]);
 
-  if (!spot || editor.isDestroyed) return null;
-  return createPortal(
-    <div ref={host} data-editor-ring=""
+  const status = <p role="status" style={{ position: "fixed", insetBlockStart: 0, inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{said}</p>;
+  if (editor.isDestroyed || (!spot && said === "")) return null;
+  // The status stands, empty, before there is something to say: a reader hears a change, not a new line that is already full.
+  // Fixed at the top: under the page it would make the page longer, and the sheet would move.
+  return createPortal(<>
+    {status}
+    {spot && <div ref={host} data-editor-ring=""
       // The ring opened with the keyboard holds the focus: when that goes to another part of the page, the ring goes too.
       onBlur={({ relatedTarget: to }) => { if (to instanceof Node && !host.current?.contains(to) && !editor.view.dom.contains(to)) clear(); }}>
       <ToolRing key={spot.id} label={t.label} items={spot.items} place={place} touch={spot.press?.touch} open={open} onOpenChange={change} onPreview={setLooked} onPick={pick}
         makeRoom={(px) => { const box = scrollBoxOf(editor.view.dom); if (box) box.scrollTop += px; else window.scrollBy(0, px); }} />
-    </div>,
-    document.body,
+    </div>}
+  </>, document.body,
   );
 }

@@ -43,7 +43,7 @@ import { canonicalizeJcs, type JcsJsonValue } from "../document/forensics/jcs";
 import { sourceListChange } from "../document/document/source-order";
 import { sha256WebCrypto } from "../document/forensics/crypto";
 import { removedRangeCanonical, removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
-import { removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
+import { checkContentStepV4, removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
 import { blockSteps } from "./capture-blocks";
@@ -269,6 +269,16 @@ function bringsBlocks(step: JcsJsonValue): boolean {
   return content !== undefined && content.some((item) => item.type !== "text");
 }
 
+/** The replayer's own rules for a step with blocks in its slice, on the document it will hold: one they refuse is not written. */
+function checkBlocks(doc: PmNode, json: Record<string, unknown>): void {
+  try {
+    // The claim of a removed range is its hash, computed here from the same bytes.
+    for (const _claim of checkContentStepV4(doc, json as Parameters<typeof checkContentStepV4>[1])) continue;
+  } catch {
+    throw new CaptureError("unsupported_step");
+  }
+}
+
 /** Text the format refuses in a written step: a zero character or half of a pair (storable-text.ts). */
 function hasUnstorableText(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(hasUnstorableText);
@@ -299,6 +309,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
       next = unmarkInlineAtoms(next);
       if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, false);
     }
+    if (version >= 4 && bringsBlocks(json as JcsJsonValue)) checkBlocks(doc, json);
     doc = next;
     steps.push(json as JcsJsonValue);
   };

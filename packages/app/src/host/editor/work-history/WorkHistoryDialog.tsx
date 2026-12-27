@@ -64,7 +64,9 @@ type Compared = { readonly row: HistoryRow; readonly result: Unread | VersionCha
 
 export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, deviceCopies = [], children }: WorkHistoryDialogProps) {
   const { region, date } = useRegion("hr");
-  const [device, setDevice] = useState<DeviceCopy | null>(null);
+  const [selectedDevice, setDevice] = useState<DeviceCopy | null>(null);
+  // Local ids can repeat in another person's journal. Only show the very object from this read.
+  const device = selectedDevice !== null && deviceCopies !== "failed" && deviceCopies.includes(selectedDevice) ? selectedDevice : null;
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
   const [older, setOlder] = useState<"idle" | "loading" | "failed" | "done">("idle");

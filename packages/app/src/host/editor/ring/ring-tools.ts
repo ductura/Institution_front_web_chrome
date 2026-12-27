@@ -10,16 +10,20 @@ import type { RingItem } from "@ductura/ui";
 import { convertTargets, currentKind, planConversion, type ConvertTarget } from "../../../../../editor-core/src/editor/convert-block";
 import { askToConvert } from "../convert/ask-to-convert";
 import { markerAvailable } from "../insert-blocks/insert-blocks-model";
+import { removeObject } from "../selection-bubble/object-at-menu";
 import { unitRange, type Span } from "../selection-bubble/selection-unit";
 import { slashCommandsOf } from "../slash-commands";
+import { tableHr } from "../table/messages.hr";
 import { emptyTable, tableBeforeCaret } from "../table/table-commands";
+import { clampCell, editAtCell, mergeAt, tableInUse, writeTable, type CellEdit } from "../table/table-edit";
 import { requestToolbarAction, toolbarActionOffered } from "../toolbar/palette-request";
 import { hasUnderline } from "../toolbar/underline-tool";
 import { ringHr as t } from "./messages.hr";
 
 /** What the server confirmed for this work. */
 export type RingWork = { readonly version: number | undefined; readonly underline: boolean };
-export type RingTools = { readonly range: Span; readonly items: readonly RingItem[] };
+/** `cell`: the tools are for this cell of the table that the range is (ED-KRUG-02), and for nothing outside of it. */
+export type RingTools = { readonly range: Span; readonly items: readonly RingItem[]; readonly cell?: { readonly row: number; readonly column: number } };
 
 /** With fewer tools than this there is no ring. */
 export const MIN_TOOLS = 3;
@@ -169,6 +173,50 @@ export function ringTools(editor: Editor, work: RingWork): RingTools | null {
     items.push(...listTool(state), ...headingTool(state));
   }
   return items.length >= MIN_TOOLS ? { range, items } : null;
+}
+
+/** The table's own line edits, by the ring's names for them. */
+export const CELL_EDITS: Readonly<Record<string, CellEdit>> = { "row-add": "rowAdd", "column-add": "columnAdd", "row-remove": "rowDelete", "column-remove": "columnDelete" };
+const REMOVE_TABLE = "table-remove";
+
+/** ED-KRUG-02: the tools for the cell with the cursor. What the table would refuse (its last row or column) is left out. */
+export function cellTools(editor: Editor): RingTools | null {
+  const used = editor.isDestroyed || !editor.isEditable ? null : tableInUse(editor);
+  const node = used && editor.state.doc.nodeAt(used.target.pos);
+  if (!used || !node) return null;
+  const able = (item: RingItem) => (editAtCell(used.table, CELL_EDITS[item.id]!, used.cell) ? [item] : []);
+  const lines = [
+    ...able({ id: "row-remove", label: t.row, sample: grid(3, 4, 5) }),
+    ...able({ id: "column-remove", label: t.column, sample: grid(1, 4, 7) }),
+  ];
+  const whole = grid(0, 1, 2, 3, 4, 5, 6, 7, 8);
+  const items: RingItem[] = [
+    ...able({ id: "row-add", label: t.addRow, name: t.newRow, sample: grid(6, 7, 8) }),
+    ...able({ id: "column-add", label: t.addColumn, name: t.newColumn, sample: grid(2, 5, 8) }),
+    lines.length > 0
+      ? { id: "remove", label: t.remove, sample: { text: t.remove, style: { fontSize: 24 } }, items: [...lines, { id: REMOVE_TABLE, label: t.wholeTable, sample: whole }] }
+      : { id: REMOVE_TABLE, label: t.remove, name: t.removeTable, sample: whole },
+  ];
+  return items.length >= MIN_TOOLS ? { range: { from: used.target.pos, to: used.target.pos + node.nodeSize }, items, cell: used.cell } : null;
+}
+
+/** Does the tool chosen for a cell, in one step of undo, and says what was done; null when the cell is no longer there. */
+export function applyCellTool(editor: Editor, opened: RingTools, { id }: RingItem): string | null {
+  const now = cellTools(editor);
+  const used = tableInUse(editor);
+  const same = now?.cell && opened.cell && now.range.from === opened.range.from && now.cell.row === opened.cell.row && now.cell.column === opened.cell.column;
+  if (!same || !used || !now.items.flatMap((one) => one.items ?? [one]).some((one) => one.id === id)) return null;
+  if (id === REMOVE_TABLE) return removeObject(editor, { pos: used.target.pos, node: editor.state.doc.nodeAt(used.target.pos)! }) ? t.tableRemoved : null;
+  const action = CELL_EDITS[id];
+  const done = action && editAtCell(used.table, action, used.cell);
+  if (!done || !writeTable(editor, done.table, used.target)) return null;
+  // The writing goes on in the same cell, or in the one that took its place; one under a merged cell is not drawn, that cell is.
+  const next = clampCell(done.table, used.cell);
+  const { row, column } = mergeAt(done.table, next) ?? next;
+  const at = used.grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`);
+  if (at && document.activeElement !== at) at.focus({ preventScroll: true });
+  const said = { rowAdd: tableHr.rowAdded, columnAdd: tableHr.columnAdded, rowDelete: tableHr.rowDeleted, columnDelete: tableHr.columnDeleted }[action];
+  return `${said(done.line + 1)} ${tableHr.editDone(done.table.rows.length, done.table.rows[0]!.length)}`;
 }
 
 /** Does the chosen tool: one command and one step of undo. False when the place no longer takes it. */
