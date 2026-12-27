@@ -137,6 +137,12 @@ type LockedLogout = {
   discard: () => Promise<void>;
 };
 
+/**
+ * OPORAVAK-SLANJA: the texts of this device kept outside the work. "elsewhere": there are some, and the tab that has the
+ * work open can show them; null: there may be some and they cannot be read.
+ */
+export type KeptCopies = NonNullable<Awaited<ReturnType<EvidenceSession["salvage"]>>> | "elsewhere" | null;
+
 type LocalDocumentValue = {
   /** The document this provider holds (the work's id on the server). */
   documentId: string;
@@ -164,7 +170,7 @@ type LocalDocumentValue = {
   /** OPORAVAK-SLANJA: the choice while the server takes no more changes of this device's text. */
   undelivered: UndeliveredOffer | null;
   /** OPORAVAK-SLANJA: the texts of this device kept outside the work, newest first; null when they cannot be read. */
-  keptCopies: () => ReturnType<EvidenceSession["salvage"]>;
+  keptCopies: () => Promise<KeptCopies>;
   /**
    * Stops writing and says what a sign-out would leave behind (FE-D7), or
    * "leave" when the page's session has ended.
@@ -244,10 +250,10 @@ export function useLocalEditorIfAny(): Editor | null {
   return value ? value.editor : (bare ?? null);
 }
 
-/** Reads the texts of this device kept outside the work (`EvidenceSession.salvage`); null outside a provider and until the work has opened. */
+/** Reads the texts of this device kept outside the work (`EvidenceSession.salvage`); null outside a provider, until the work has opened and after a sign-out. */
 export function useLocalKeptCopies(): LocalDocumentValue["keptCopies"] | null {
   const value = useContext(LocalDocumentContext);
-  return value === null || value.phase === "loading" ? null : value.keptCopies;
+  return value === null || value.phase === "loading" || value.phase === "signed-out" ? null : value.keptCopies;
 }
 
 /** Special edits use the same held editor and verified save path; unavailable outside its provider. */
@@ -1160,7 +1166,14 @@ export function LocalDocumentProvider({
       return "done";
     },
   } : null;
-  const keptCopies = useCallback(async () => (await evidenceRef.current?.salvage()) ?? null, []);
+  const blocked = phase === "blocked";
+  const keptCopies = useCallback(async (): Promise<KeptCopies> => {
+    const read = await evidenceRef.current?.salvage();
+    if (read) return read;
+    // Without them it is said only when this device has some, or cannot tell.
+    const some = await withinHoldLimit<boolean | null>(() => AtomicDexieJournal.peekCopies(scope, documentId), null);
+    return some === false ? [] : some && blocked ? "elsewhere" : null;
+  }, [scope, documentId, blocked]);
   const value: LocalDocumentValue = {
     documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow, keepText, lacksText,

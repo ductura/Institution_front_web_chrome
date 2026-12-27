@@ -160,6 +160,20 @@ describe("OPORAVAK-SLANJA: when the choice is offered", () => {
   });
 });
 
+it("OPORAVAK-SLANJA: a kept text a submitted work does not have is told with its copy, and only then", async () => {
+  const { journal, session, work } = await refusedAfterOne();
+  session.close();
+  const choosing = sessionFor(journal, server(1, refuse), () => work);
+  const { document } = await sheet(choosing);
+  await vi.waitFor(() => expect(choosing.snapshot().undelivered).toBe(true));
+  expect(await choosing.adoptServer(true, 1, document(), "undelivered")).toMatchObject({ kind: "adopted" });
+  expect((await choosing.salvage())!.map((copy) => copy.unreceived)).toEqual([undefined]);
+  choosing.close();
+  const elsewhere = sessionFor(journal, server(1, refuse), () => ({ ...work, submitted: true }));
+  await elsewhere.load();
+  expect((await elsewhere.salvage())!.map((copy) => documentText(copy.unreceived!))).toEqual([ALL]);
+});
+
 describe.each([["the server refused a change for good", refusedAfterOne], ["the recorder stopped", stoppedAfterOne]] as const)(
   "OPORAVAK-SLANJA: %s", (_name, start) => {
     it("the server's version: writing goes on from it and the text of this device stays as a copy", async () => {

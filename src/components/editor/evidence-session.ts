@@ -316,7 +316,7 @@ export class EvidenceSession {
     // Tied to the held row, not to ERROR: a later local save writes
     // LOCAL_DURABLE while the same row is still refused (review #811 c.6419592134).
     const refused = !this.closedBy && this.owed > 0 && (this.refused || this.manualOnly);
-    const submitted = this.closedBy === "submission" || this.work?.submitted === true;
+    const submitted = this.submitted;
     const stopped = !this.closedBy && this.stopped !== null;
     const state = this.state();
     const waiting = state === "ERROR" && this.waitingSeq === this.seq && this.loaded && !this.ended && !this.halted &&
@@ -1228,6 +1228,11 @@ export class EvidenceSession {
     }
   }
 
+  /** The work is submitted: closed by its submission here, or the server said so when it opened. */
+  private get submitted(): boolean {
+    return this.closedBy === "submission" || this.work?.submitted === true;
+  }
+
   /**
    * The copies `adoptServer` kept, newest first, read as the session reads
    * its journal: a v3 session's only under its verified opening. Null when
@@ -1237,7 +1242,7 @@ export class EvidenceSession {
     const { journal } = this.deps;
     if (!journal.readSalvage || (this.deps.schemaVersion !== undefined && !this.verified)) return null;
     try {
-      return this.verified ? await journal.readSalvage(this.id, this.verified) : await journal.readSalvage(this.id);
+      return await journal.readSalvage(this.id, this.verified ?? undefined, this.submitted);
     } catch {
       return null;
     }

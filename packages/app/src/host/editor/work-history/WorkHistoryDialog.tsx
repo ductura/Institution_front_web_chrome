@@ -18,7 +18,7 @@ import type { PageFormat } from "@/components/editor/pages/page-format";
 import { savedWork, type WorkBlocks } from "../../shared/work-paper/saved-work";
 import { workHistoryHr as t } from "./messages.hr";
 import { versionChange, type VersionChange } from "./version-change";
-import { DeviceCopyRows, DeviceCopyView, type DeviceCopy } from "./DeviceCopies";
+import { DeviceCopyRows, DeviceCopyView, type DeviceCopies, type DeviceCopy } from "./DeviceCopies";
 import { ChangePaper, TextPaper } from "./VersionPaper";
 import { historyRows, refreshed, withOlder, type HistoryRow, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
@@ -50,8 +50,8 @@ export type WorkHistoryDialogProps = {
   readonly format?: PageFormat;
   /** Only while the work may be written: an opened earlier version can be restored. */
   readonly restore?: Restoring;
-  /** The texts of this device that the author replaced with the server's version. */
-  readonly deviceCopies?: readonly DeviceCopy[] | "failed";
+  /** The texts of this device that are not in the work. */
+  readonly deviceCopies?: DeviceCopies;
   /** What else belongs to the work's history, under its lists (imports). */
   readonly children?: ReactNode;
 };

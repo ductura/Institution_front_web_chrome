@@ -46,6 +46,23 @@ it("lists only the replaced texts: one the author kept is not called replaced, b
   expect(rows()).toEqual([expect.stringContaining(t.deviceSmall("2026-12-04"))]);
 });
 
+it("lists a kept text the submitted work does not have, with the author's last words", async () => {
+  local.read = async () => [copy(2, { kept: true, unreceived: doc("Zadnji tekst.") }), copy(1)];
+  await draw();
+  expect(rows()).toEqual([expect.stringContaining(t.deviceKeptSmall("2026-12-02")), expect.stringContaining(t.deviceSmall("2026-12-01"))]);
+  await press(t.deviceKeptSmall("2026-12-02"));
+  expect(document.querySelector("[role=document]")!.textContent).toContain("Zadnji tekst.");
+});
+
+it("shows nothing it has read once the session has ended", async () => {
+  local.read = async () => [copy(1)];
+  await draw();
+  expect(rows()).toHaveLength(1);
+  local.read = null;
+  await draw();
+  expect(document.body.textContent).toBe("");
+});
+
 it("reads the device only while the window is open and the work has opened", async () => {
   const read = vi.fn(async () => [copy(1)]);
   local.read = read;
@@ -66,6 +83,13 @@ it("says that the copies cannot be read, and nothing when there are none", async
   local.read = async () => [];
   await draw();
   expect(document.body.textContent).toBe("");
+});
+
+it("says where the copies are when another tab has the work open", async () => {
+  local.read = async () => "elsewhere";
+  await draw();
+  expect(document.body.textContent).toContain(t.deviceElsewhere);
+  expect(document.querySelector("[role=alert]")).toBeNull();
 });
 
 it("opens a copy for reading and puts its whole text into the clipboard", async () => {

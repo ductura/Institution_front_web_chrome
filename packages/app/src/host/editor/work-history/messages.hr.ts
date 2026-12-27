@@ -53,10 +53,12 @@ export const workHistoryHr = {
   manualCopyLocked: "Predan rad se više ne mijenja, pa se nova kopija ne sprema.",
   manualCopyUnconfirmed: "Kopija nije napravljena jer najnovije izmjene još nisu na poslužitelju. Tekst na ovom uređaju je netaknut.",
   manualCopyFailed: "Kopija nije napravljena. Tekst na ovom uređaju je netaknut.",
-  // OPORAVAK-SLANJA: the text of this device that the author replaced with the server's version.
+  // OPORAVAK-SLANJA: the texts of this device that are not in the work.
   deviceTitle: "Tekst s ovog uređaja",
   deviceRow: "Kopija teksta s ovog uređaja",
   deviceSmall: (day: string) => `Zamijenjena verzijom s poslužitelja ${day}`,
+  deviceKeptSmall: (day: string) => `Tekst koji ste zadržali ${day}. Nije ušao u predani rad.`,
+  deviceElsewhere: "Kopije teksta s ovog uređaja možete otvoriti u kartici u kojoj je rad već otvoren.",
   deviceInfo: "Kopija se čuva samo u ovom pregledniku na ovom uređaju i nije dio rada.",
   deviceFailed: "Kopije teksta s ovog uređaja trenutačno nije moguće pročitati. Zatvorite prozor i otvorite ga ponovno.",
   deviceHelp: "Ovaj tekst nije dio rada. Što Vam treba, stavite u međuspremnik i zalijepite u rad. Bilježi se kao i svako drugo lijepljenje.",
