@@ -22,11 +22,13 @@ it("colours the portal and sheet together and restores page styles on unmount", 
   expect(root.style.getPropertyValue("--k1")).toBe(ringColour("blue").part);
   expect(root.style.getPropertyValue("--kd")).toBe(ringColour("blue").dot);
   expect(root.style.getPropertyValue("--ring-shade")).toBe(ringColour("blue").dot);
+  expect(root.style.getPropertyValue("--ring-shade-dark")).toBe(ringColour("blue").darkShade);
   restore!();
   applyRingColour(root, "black");
   expect(root.style.getPropertyValue("--kd")).toBe("navy");
   expect(root.style.getPropertyValue("--k1")).toBe("");
   expect(root.style.getPropertyValue("--ring-shade")).toBe("");
+  expect(root.style.getPropertyValue("--ring-shade-dark")).toBe("");
 });
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -43,13 +45,14 @@ it("keeps all 15 choices legible on both light and dark sheets", () => {
   expect(new Set(RING_COLOURS.map(c => c.id)).size).toBe(15);
   // ToolRing.module.css uses a fixed paper under the dot and fixed text, checked and hover colours.
   expect(ratio(rgb("#141413"), rgb("#f6f4ee"))).toBeGreaterThanOrEqual(4.5);
-  for (const { id, part, dot } of RING_COLOURS) {
+  for (const { id, part, dot, darkShade } of RING_COLOURS) {
     for (const ink of ["#f6f4ee", "#e6c488"]) expect(ratio(rgb(part), rgb(ink)), id).toBeGreaterThanOrEqual(4.5);
     expect(ratio(rgb(dot), rgb("#fffefa")), id).toBeGreaterThanOrEqual(3);
     const tint = rgb(id === "black" ? "#8f7a4c" : dot);
-    for (const [sheet, ink] of [["#fcfbf8", "#242422"], ["#2e2e2b", "#faf9f5"]] as const) {
-      const shaded = rgb(sheet).map((channel, i) => channel * 0.78 + tint[i]! * 0.22);
-      expect(ratio(shaded, rgb(ink)), id).toBeGreaterThanOrEqual(4.5);
-    }
+    // Paper and ink from work-experience.css, independently of the surrounding app theme.
+    const lightShade = rgb("#fdfcf8").map((channel, i) => channel * 0.78 + tint[i]! * 0.22);
+    expect(ratio(lightShade, rgb("#282824")), id).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(rgb(darkShade), rgb("#222323")), id).toBeGreaterThanOrEqual(3);
+    expect(ratio(rgb(darkShade), rgb("#f3efe6")), id).toBeGreaterThanOrEqual(4.5);
   }
 });
