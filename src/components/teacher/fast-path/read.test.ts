@@ -123,3 +123,28 @@ describe("refresh", () => {
     stop();
   });
 });
+
+describe("a record that cannot be read", () => {
+  const summary = started.record!.summary;
+  const broken: [string, unknown][] = [
+    ["a field the contract does not name", { ...started.record, privateNotes: ["Radna bilješka"] }],
+    ["a missing field", { pastesWithoutSource: 0, blocks: [] }],
+    ["a summary that contradicts itself", { ...started.record, summary: { ...summary, recordState: summary.recordState === "complete" ? "has_gaps" : "complete" } }],
+  ];
+
+  it.each(broken)("is unavailable for that student alone: %s", async (_, record) => {
+    const other = { ...started, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d03" };
+    const result = await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students: [{ ...started, record }, other, pending] }) });
+    expect(result).toEqual({ kind: "ok", students: [{ ...started, record: null, recordUnavailable: true }, other, pending] });
+    expect(JSON.stringify(result)).not.toContain("Radna bilješka");
+  });
+
+  it("does not loosen the envelope", async () => {
+    for (const body of [
+      { kind: "ok", students: [{ ...started, record: "" }] },
+      { kind: "ok", students: [{ ...pending, record: {} }] },
+      { kind: "ok", students: [{ ...started, recordUnavailable: true }] },
+      { kind: "ok", students: [started], extra: 1 },
+    ]) expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: answer(body) })).toEqual({ kind: "unavailable" });
+  });
+});

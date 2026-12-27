@@ -1,13 +1,20 @@
-import { browserTransport, createApi, type ApiOptions } from "@/client/api";
+import { browserTransport, createApi, isFastPathRecord, type ApiOptions } from "@/client/api";
 import { summaryAgrees } from "@/client/process-summary";
 import { listRevisionRequests } from "@/client/revision-requests";
 import { revisionLog, type LogEntry } from "@/components/editor/revision/revision-log";
 
-import type { FastPathLoad, FastPathStudent } from "../fast-path";
+import type { FastPathLoad, FastPathRecord, FastPathStudent } from "../fast-path";
 
 type Read =
   | { kind: "ok"; students: FastPathStudent[] }
   | { kind: "signedOut" | "forbidden" | "unavailable" };
+
+/** A record that cannot be read is unavailable for that student alone; nothing of it is passed on. */
+function readStudent(student: FastPathStudent): FastPathStudent {
+  const { record } = student;
+  if (!record || (isFastPathRecord(record) && summaryAgrees((record as FastPathRecord).summary))) return student;
+  return { ...student, record: null, recordUnavailable: true };
+}
 
 export async function readFastPath(assignmentId: string, options: ApiOptions = {}): Promise<Read> {
   try {
@@ -16,9 +23,7 @@ export async function readFastPath(assignmentId: string, options: ApiOptions = {
     });
     if (result.status === 401) return { kind: "signedOut" };
     if (result.status === 403) return { kind: "forbidden" };
-    if (result.ok && result.status === 200 && result.body.students.every((s) => !s.record || summaryAgrees(s.record.summary))) {
-      return { kind: "ok", students: result.body.students };
-    }
+    if (result.ok && result.status === 200) return { kind: "ok", students: result.body.students.map(readStudent) };
   } catch {
     // A transport error is handled like an unavailable response.
   }
