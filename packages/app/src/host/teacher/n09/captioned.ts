@@ -40,9 +40,7 @@ export function captionReview(
     changes.find(c => c.restore)?.index, changes.find(c => c.suggestion)?.index,
     changes.find(c => c.resolution)?.index,
   ].filter((index): index is number => index !== undefined);
-  // A submission is the last moment of the review, when the record has one.
-  const end = submissions.size ? Math.max(...submissions) : undefined;
-  return { citations, references, moments, priority, end, gaps: new Set(gaps.map(gap => gap.beforeIndex)) };
+  return { citations, references, submissions, moments, priority, gaps: new Set(gaps.map(gap => gap.beforeIndex)) };
 }
 
 type Source = { index: number; source?: string; citation?: { beforeCount?: number; afterCount?: number } | undefined };

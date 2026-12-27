@@ -3,8 +3,9 @@ import { quickPlan } from "./quick-plan";
 
 export function schedule(total: number, seconds: number | CaptionReview, events: { index: number; weight: number }[],
   ends: number[], required: Set<number>, review?: CaptionReview | null) {
-  // Nothing after the submission is played: it is the review's last moment.
-  total = Math.min(total, (typeof seconds === "number" ? review?.end : seconds.end) ?? total);
+  // Every submission is played, wherever it stands; what was written after it is still part of the work.
+  const submitted = (typeof seconds === "number" ? review : seconds)?.submissions;
+  if (submitted) required = new Set([...required, ...submitted]);
   if (typeof seconds !== "number") {
     // At 1× each caption gets four seconds, including the last. Extra stops
     // requested by the reader or required by a gap always survive sampling.
