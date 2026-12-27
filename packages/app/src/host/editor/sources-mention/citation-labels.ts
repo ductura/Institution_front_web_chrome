@@ -2,11 +2,12 @@
  * ED-CIJELI (C-45, prototype app.js paintCite/citeInner): the visible text of a citation in the body, "(Autor, 2020)" or,
  * with a secondary source, "(Bell, 1973, cit. prema Autor, 2020)". Display only: a decoration reads the text from the
  * sources of the document and the style; nothing is written to the document, and old documents (no `via`) look as before.
- * The editor-core atom stays an empty span, so copy, export and the canonical document do not change.
+ * The editor-core atom stays an empty span, so the export and the canonical document do not change. Only a copy carries the
+ * text inside that span, so a work without the source still gets what was read (editor-core `pastedCitations`).
  */
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { DOMSerializer, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
@@ -57,8 +58,37 @@ export function citationPreview(state: EditorState, range: NonNullable<ReturnTyp
   return { text: start.startsWith("(") && !start.endsWith(")") ? `${start})` : start, styleName: shown.name };
 }
 
-/** The decorations, recomputed only when the document changes. `getStyle` is read on every recompute. */
-export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: () => boolean = () => false, getName: () => string | null = () => null): Plugin {
+const citeKey = (attrs: Record<string, unknown>) => JSON.stringify([attrs.sourceId, attrs.locator ?? null, attrs.via ?? null]);
+
+/** The whole text of every citation of `doc` by its attributes, each with its own brackets; a source with no text is left out. */
+function citationTexts(doc: PmNode, style: CitationStyle): Map<string, string> {
+  const keys: string[] = [];
+  doc.descendants((node) => { if (node.type.name === "citation" && typeof node.attrs.sourceId === "string") keys.push(citeKey(node.attrs)); });
+  return new Map(styledLiterature(doc.toJSON(), style).citations.map(({ index, text }) => [keys[index]!, text]));
+}
+
+/** The editor's own clipboard form, with the text of a citation inside its span. In the footnote system too: a number says nothing elsewhere. */
+function copySerializer(schema: Schema, getStyle: () => CitationStyle, getDoc: () => PmNode | undefined): DOMSerializer {
+  const { nodes, marks } = DOMSerializer.fromSchema(schema);
+  const plain = nodes.citation;
+  if (!plain) return DOMSerializer.fromSchema(schema);
+  let read: { doc: PmNode; style: CitationStyle; texts: Map<string, string> } | null = null;
+  const textOf = (node: PmNode): string => {
+    const doc = getDoc();
+    if (!doc) return "";
+    const style = getStyle();
+    if (read?.doc !== doc || read.style !== style) read = { doc, style, texts: citationTexts(doc, style) };
+    return read.texts.get(citeKey(node.attrs)) ?? "";
+  };
+  return new DOMSerializer({ ...nodes, citation: (node) => {
+    const [tag, attrs] = plain(node) as unknown as [string, Record<string, string>];
+    return [tag, attrs, textOf(node)];
+  } }, marks);
+}
+
+/** The decorations, recomputed only when the document changes. `getStyle` is read on every recompute. With `schema`, a copy carries the texts. */
+export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: () => boolean = () => false, getName: () => string | null = () => null, schema?: Schema): Plugin {
+  let view: EditorView | null = null;
   let lastDoc: PmNode | null = null;
   let lastStyle: CitationStyle | null = null;
   let lastFootnote = false;
@@ -66,7 +96,9 @@ export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: 
   return new Plugin({
     key: citationLabelKey,
     labelStyle: (): LabelStyle => ({ style: getStyle(), footnote: getFootnote(), name: getName() }),
+    view: (opened) => { view = opened; return { destroy: () => { view = null; } }; },
     props: {
+      ...(schema ? { clipboardSerializer: copySerializer(schema, getStyle, () => view?.state.doc) } : {}),
       decorations(state) {
         const style = getStyle();
         const footnote = getFootnote();

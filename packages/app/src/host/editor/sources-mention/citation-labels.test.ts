@@ -1,10 +1,12 @@
 // ED-CIJELI (C-45): the in-text label of a citation, with and without "cit. prema"; every value is invented.
 import { getSchema } from "@tiptap/core";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
+import type { DOMSerializer } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
-import { drawnCitations } from "./citation-text";
+import { UNLISTED_CITATION } from "../../../../../editor-core/src/editor/paste-citations";
+import { drawnCitations, MISSING_SOURCE } from "./citation-text";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { citationRange } from "@/components/editor/citations/citation-document";
 import { citationLabelPlugin, citationLabels, citationPreview } from "./citation-labels";
@@ -106,5 +108,30 @@ describe("citationPreview", () => {
     const d = doc([]);
     expect(preview(EditorState.create({ doc: d, selection: TextSelection.create(d, 1) }), A)).toBeNull();
     expect(preview(at(false, [], 1), "dddddddd-dddd-4ddd-8ddd-dddddddddddd")).toBeNull();
+  });
+});
+
+describe("the text of a citation in a copy (ED-POB-37)", () => {
+  type Spec = [string, Record<string, string>, string];
+  const copied = (d: ReturnType<typeof doc>, footnote = false) => {
+    const plugin = citationLabelPlugin(() => style, () => footnote, () => null, schema);
+    plugin.spec.view!({ state: EditorState.create({ doc: d }) } as never);
+    const write = (plugin.props.clipboardSerializer as DOMSerializer).nodes.citation!;
+    const out: Spec[] = [];
+    d.descendants((node) => { if (node.type.name === "citation") out.push(write(node) as unknown as Spec); });
+    return out;
+  };
+  it("is whole for each citation, in the footnote system too, and stays inside the span of the citation", () => {
+    const d = doc([{ sourceId: A, locator: "12" }, { sourceId: B, locator: null }]);
+    for (const footnote of [false, true]) {
+      const [first, second] = copied(d, footnote);
+      expect(first![1]).toMatchObject({ "data-citation": "", "data-source-id": A, "data-locator": "12" });
+      expect(first![2]).toMatch(/^\(.*Alfa.*2020.*12.*\)$/);
+      expect(second![2]).toMatch(/^\(.*Beta.*1973\)$/);
+    }
+  });
+  it("is empty for a source the work does not list, which the paste then says in the words of the sheet", () => {
+    expect(copied(doc([{ sourceId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", locator: null }]))[0]![2]).toBe("");
+    expect(UNLISTED_CITATION).toBe(MISSING_SOURCE);
   });
 });

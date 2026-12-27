@@ -52,6 +52,7 @@ import { writeBetweenBlocks } from "./block-gap";
 import { markerInk } from "./marker-ink";
 import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
+import { pastedCitations } from "./paste-citations";
 import { pastedTables } from "./paste-tables";
 import { wordPaste, type WordPictures } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
@@ -212,7 +213,10 @@ export const ParagraphV4 = Paragraph.extend({
     // A closed paste after an atom has no preceding text block for the evidence rewrite.
     const clean = wordPaste(html, blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true),
       (page) => this.editor.emit("wordPictures", page));
-    return pastedTables(clean, (fields) => validBlockAtom("table", fields) !== null);
+    const sources: unknown = this.editor.state.doc.attrs.sources;
+    const listed = new Set(Array.isArray(sources) ? sources.map((source) => source?.id) : []);
+    // Before the tables: a cell keeps only text, so a citation there has to be text by then.
+    return pastedTables(pastedCitations(clean, (id) => listed.has(id)), (fields) => validBlockAtom("table", fields) !== null);
   },
   addAttributes() {
     return {
