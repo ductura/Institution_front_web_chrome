@@ -40,6 +40,7 @@ import {
   type EvidenceSource,
 } from "../document/forensics/evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../document/forensics/jcs";
+import { sourceListChange } from "../document/document/source-order";
 import { sha256WebCrypto } from "../document/forensics/crypto";
 import { removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
 import { removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
@@ -174,28 +175,34 @@ export async function removedSliceSha256(document: PmNode, from: number, to: num
 
 type CaptureVersion = 1 | AcademicSchemaVersion;
 
-/** Source steps keep the order of surviving records and append new ones. */
+const sourceIds = (sources: readonly DocumentSource[]) => sources.map((source) => (source as DocumentSource | null)?.id ?? "");
+
+/** Source steps keep the order of surviving records and append new ones; another order is written by `sourceListChange`. */
 async function sourceSteps(before: readonly DocumentSource[], after: readonly DocumentSource[]): Promise<JcsJsonValue[]> {
-  const old = new Map(before.map((source) => [source.id, source]));
-  const next = new Map(after.map((source) => [source.id, source]));
-  const expectedOrder = [...old.keys()].filter((id) => next.has(id)).concat([...next.keys()].filter((id) => !old.has(id)));
-  if (after.length !== expectedOrder.length || after.some((source, i) => source.id !== expectedOrder[i])) {
-    throw new CaptureError("unsupported_step");
-  }
+  const next = new Map<string, DocumentSource>(after.map((source) => [source.id, source]));
+  if (next.size !== after.length) throw new CaptureError("unsupported_step");
+  const { removed, appended } = sourceListChange(sourceIds(before), sourceIds(after));
+  const leaves = new Set<string>(removed);
   const steps: JcsJsonValue[] = [];
-  for (const [id, source] of old) {
+  for (const source of before) {
     const canonical = canonicalizeJcs(source);
-    const replacement = next.get(id);
+    const replacement = leaves.has(source.id) ? undefined : next.get(source.id);
     if (replacement && canonicalizeJcs(replacement) === canonical) continue;
     const removedSha256 = await sha256WebCrypto(canonical);
     steps.push(replacement
       ? { stepType: "sourceSet", source: replacement as JcsJsonValue, removedSha256 }
-      : { stepType: "sourceRemove", sourceId: id, removedSha256 });
+      : { stepType: "sourceRemove", sourceId: source.id, removedSha256 });
   }
-  for (const [id, source] of next) {
-    if (!old.has(id)) steps.push({ stepType: "sourceSet", source: source as JcsJsonValue });
-  }
+  for (const id of appended) steps.push({ stepType: "sourceSet", source: next.get(id) as JcsJsonValue });
   return steps;
+}
+
+/** Whether the change leaves the sources it keeps in another order (an undone removal, an earlier version put back). */
+function movesSources(change: CapturedChange): boolean {
+  const before = change.docs[0]!.attrs.sources as readonly DocumentSource[] | undefined;
+  const after = change.after.attrs.sources as readonly DocumentSource[] | undefined;
+  if (before === after || !Array.isArray(before) || !Array.isArray(after)) return false;
+  return sourceListChange(sourceIds(before), sourceIds(after)).moved.size > 0;
 }
 
 /**
@@ -524,6 +531,8 @@ export class EvidenceRecorder {
         this.open.paste !== undefined ||
         timed.paste !== undefined ||
         timed.studioImport !== undefined ||
+        // Its steps name sources that only move: never beside a removal the author made (`sourceMoveRun`).
+        movesSources(timed) ||
         at - lastAt(this.open) > this.quietMs ||
         at - firstAt(this.open) >= MAX_SEGMENT_SPAN_MS)
     ) {

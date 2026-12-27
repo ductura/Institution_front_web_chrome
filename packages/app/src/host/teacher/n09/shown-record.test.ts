@@ -1,15 +1,18 @@
+import type { EditorState } from "@tiptap/pm/state";
 import type { Transform } from "@tiptap/pm/transform";
 import { describe, expect, it } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer, type ReplayPlayer, type ReplayPlayerChange } from "@/client/replay-record/replay-player";
-import { createBrowserReplayStepsV1, createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
+import { createBrowserReplayStepsV1, createBrowserReplayStepsV3, createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 import { BLOCK_A, BLOCK_D, buildRecord, jcsOf, recordSchema, sha, startNode, type RecordSegmentPlan } from "@/client/replay-record/replay-record.fixture";
+import { buildRecordV3, typeAt, V3_SOURCE, V3_START_JCS } from "@/client/replay-record/replay-record-v3.fixture";
 import { buildRecordV4, V4_START_JCS, v4Schema } from "@/client/replay-record/replay-record-v4.fixture";
 import { replayBlocks } from "@/components/replay/replay-view";
 
 import { blockStep } from "./block-step";
 import { enterAt, splitWith } from "./enter.fixture";
+import { sourceEvents } from "./made/SourceHistory";
 import { sessionSpans } from "./model";
 import { shownRecord } from "./shown-record";
 import { replayStart } from "./start";
@@ -199,6 +202,31 @@ describe("nothing of the record is lost by showing steps together", () => {
     expect([1, 2, 3].map(shownOf)).toEqual([1, 2, 2]);
   });
 });
+
+describe("the sources of a work written in another order", () => {
+  it("are one change that names only the source that came back, and nothing around it is joined", async () => {
+    const [a, b, c] = ["a", "b", "c"].map((letter) => ({ ...V3_SOURCE, id: `${letter.repeat(8)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa` }));
+    const list = (...sources: unknown[]) => (s: EditorState) => s.tr.setDocAttribute("sources", sources);
+    const { segments, head } = await buildRecordV3([[list(a, b, c)], [list(b, c), list(a, b, c), typeAt(1, "A")], [list(c, b, a)]]);
+    const record = await buildReplayPlayer({ startDocument: V3_START_JCS, segments, head, resumeDocuments: {} }, createBrowserReplayStepsV3());
+    if (!record.ok) throw new Error(record.reason);
+    const { player, shownOf, stepOf } = shownRecord(record, []);
+    // Three added, one removed, five steps for the undo, one typed, and six for the reversed list.
+    expect([record.total, player.total]).toEqual([16, 7]);
+    expect(changesOf(player).map((change) => change.sourceChanges)).toEqual([
+      { added: [a!.id], removed: [] }, { added: [b!.id], removed: [] }, { added: [c!.id], removed: [] },
+      { added: [], removed: [a!.id] }, { added: [a!.id], removed: [] }, undefined, undefined,
+    ]);
+    expect(sourceEvents(record, shownOf).map((e) => [e.source, e.added, e.index])).toEqual([
+      [a!.id, true, 1], [b!.id, true, 2], [c!.id, true, 3], [a!.id, false, 4], [a!.id, true, 5],
+    ]);
+    expect([5, 6, 7].map(stepOf)).toEqual([5, 10, 11]);
+    expect(player.documentBefore(5)).toEqual(record.documentAt(4));
+    expect(player.documentAt(5)).toEqual(record.documentAt(9));
+    expect(player.documentAt(7)).toEqual(record.documentAt(16));
+  });
+});
+
 describe("what is not joined", () => {
   const total = async (...edits: Edit[]) => {
     const record = await read([plan("10:00", ...edits)]);

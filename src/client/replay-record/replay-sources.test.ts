@@ -40,6 +40,27 @@ describe("source membership at verified replay steps (R-8)", () => {
     });
   });
 
+  it("names only the source that came back when the ones behind it are written again after it", async () => {
+    const third = { ...V3_SOURCE, id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" };
+    const list = (...sources: unknown[]): V3Edit => (s) => s.tr.setDocAttribute("sources", sources);
+    const read = async (...back: V3Edit[]) => {
+      const { segments, head } = await buildRecordV3([[list(V3_SOURCE, other, third), list(other, third)], back]);
+      const { end, events } = await history({ startDocument: V3_START_JCS, segments, head, resumeDocuments: {} });
+      expect(end).toBe("complete");
+      expect(events.slice(0, 4)).toEqual([
+        { index: 1, added: [V3_SOURCE.id], removed: [] }, { index: 2, added: [other.id], removed: [] },
+        { index: 3, added: [third.id], removed: [] }, { index: 4, added: [], removed: [V3_SOURCE.id] },
+      ]);
+      return events.slice(4);
+    };
+    expect(await read(list(V3_SOURCE, other, third))).toEqual([{ index: 7, added: [V3_SOURCE.id], removed: [] }]);
+    // The same steps in changes of their own: each source did leave and return.
+    expect(await read(list(third), list(), list(V3_SOURCE), list(V3_SOURCE, other), list(V3_SOURCE, other, third))).toEqual([
+      { index: 5, added: [], removed: [other.id] }, { index: 6, added: [], removed: [third.id] },
+      { index: 7, added: [V3_SOURCE.id], removed: [] }, { index: 8, added: [other.id], removed: [] }, { index: 9, added: [third.id], removed: [] },
+    ]);
+  });
+
   it("counts the source step alone when a citation and footnote follow in the same event", async () => {
     const { segments, head } = await buildRecordV3([[citeAndFootnote]]);
     expect((await history({ startDocument: V3_START_JCS, segments, head, resumeDocuments: {} })).events)
