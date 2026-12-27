@@ -117,7 +117,7 @@ describe("TextMenu", () => {
     const quotes: string[] = [];
     editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
     expect(quotes).toEqual(["rečenica"]);
-    expect(requestedAction(new CustomEvent("x", { detail: "cut" }))).toBeNull();
+    expect(requestedAction(new CustomEvent("x", { detail: "copy" }))).toBeNull();
   });
 
   it("changes the case of the selection and reports a paragraph at the document edge (ED-OGL-3)", async () => {

@@ -393,3 +393,73 @@ describe("F-8 3d-2b1: leaving CONFLICT and RECOVERY_REQUIRED", () => {
     }, UTC, 1));
   });
 });
+
+describe("OPORAVAK-SLANJA: leaving a refused row by the author's decision", () => {
+  const invalid = () => json(422, { status: "invalid" });
+  const take = (journal: AtomicDexieJournal, seq: number, confirmed = true, opening = SERVER) =>
+    journal.adoptServerEvidence(DOC, opening, confirmed, DECIDED, seq, undefined, undefined, "refused");
+
+  it("takes the server's version only with the decision and the confirmation, and keeps a copy", async () => {
+    const journal = await refused(2, invalid());
+    const before = await journal.readEvidence(DOC);
+    expect(before.meta).toMatchObject({ state: "ERROR", refusedLocalSeq: 1 });
+    await refuses(journal, "not_in_recovery", () => journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2));
+    await refuses(journal, "confirmation_required", () => take(journal, 2, false));
+    await refuses(journal, "stale_local_sequence", () => take(journal, 1));
+    const meta = await take(journal, 2);
+    expect(meta).toMatchObject({ state: "SYNCED", localSeq: 3 });
+    expect(meta).not.toHaveProperty("refusedLocalSeq");
+    const after = await journal.readEvidence(DOC);
+    expect(after.pending).toEqual([]);
+    expect(jcsUtf8Bytes(after.snapshot!.document)).toEqual(SERVER.document);
+    expect(await journal.readSalvage(DOC)).toMatchObject([{ cause: "REFUSED", document: before.snapshot!.document }]);
+    expect(await journal.readKept(DOC)).toBeNull();
+  });
+
+  it("takes the version also with a change saved after the refusal", async () => {
+    const journal = await refused(1, invalid());
+    await save(journal, SEG[1]!);
+    expect((await journal.readEvidence(DOC)).meta?.state).not.toBe("ERROR");
+    await expect(take(journal, 2)).resolves.toMatchObject({ state: "SYNCED" });
+  });
+
+  it("a row that was not refused for good is never dropped", async () => {
+    const waiting = await started();
+    await save(waiting, SEG[0]!);
+    await refuses(waiting, "not_in_recovery", () => take(waiting, 1));
+    const held = await refused(1, json(503, { status: "unavailable" }));
+    await refuses(held, "not_in_recovery", () => take(held, 1));
+  });
+
+  it("the kept text carries the mark, and a conflict reopened over it still does", async () => {
+    const journal = await refused(2, invalid());
+    const document = (await journal.readEvidence(DOC)).snapshot!.document;
+    await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document, over: R0 }, "refused");
+    expect(await journal.readKept(DOC)).toEqual({ document, revision: R0 + 2, over: R0, stepsNotReceived: true });
+    expect(await journal.reopenConflict(DOC, R0 + 3, DECIDED)).toMatchObject({ state: "CONFLICT", stepsNotReceived: true });
+    const newer = { ...SERVER, currentRevision: R0 + 3 };
+    const meta = await journal.adoptServerEvidence(DOC, newer, true, DECIDED, 4, undefined, { document, over: R0 });
+    expect(meta).not.toHaveProperty("stepsNotReceived");
+    expect(await journal.readKept(DOC)).toMatchObject({ revision: R0 + 3, stepsNotReceived: true });
+  });
+
+  it("a text kept over an ordinary conflict has no mark", async () => {
+    const journal = await refused(2, chainConflict());
+    const document = (await journal.readEvidence(DOC)).snapshot!.document;
+    await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document, over: R0 });
+    expect(await journal.readKept(DOC)).not.toHaveProperty("stepsNotReceived");
+  });
+
+  it("the row stores the mark and every try of it sends the same one", async () => {
+    const journal = await started();
+    await refuses(journal, "invalid_input", () => journal.saveSegment(DOC, { ...SEG[0]!, stepsNotReceived: false } as never, UTC, 0));
+    await journal.saveSegment(DOC, { ...SEG[0]!, stepsNotReceived: true }, UTC, 0);
+    await save(journal, SEG[1]!);
+    const net = server(R0, () => new Error("offline"));
+    const runner = runnerFor(journal, net);
+    for (let step = 0; step < 3; step += 1) await runner.step(DOC);
+    const marks = net.calls.map(({ text }) => (JSON.parse(text) as { stepsNotReceived?: unknown }).stepsNotReceived);
+    expect(marks).toEqual([true, true, undefined]);
+    expect(net.calls[1]!.text).toBe(net.calls[0]!.text);
+  });
+});

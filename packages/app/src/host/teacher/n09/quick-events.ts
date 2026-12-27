@@ -1,3 +1,4 @@
+import { editText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { characters } from "@/components/replay/replay-view";
 import { DELETE_MARK_CHARS, REPLACE_MARK_CHARS, pasted, type Histories } from "./video";
@@ -10,8 +11,9 @@ export function quickEvents(changes: readonly ReplayPlayerChange[], histories: H
     for (const event of history) {
       if (event.entry !== "change") continue;
       const edit = edits.get(event.index) ?? { inserted: 0, removed: 0, boundary: 0 };
-      edit.inserted += characters(event.inserted);
-      edit.removed += characters(event.removed);
+      const text = editText(event);
+      edit.inserted += characters(text.inserted);
+      edit.removed += characters(text.removed);
       if (event.before === null || event.after === null || /[\r\n]/u.test(event.inserted)) edit.boundary = 3;
       else if (edit.boundary < 2 && /[.!?…]["'”’»)]*\s*$/u.test(event.inserted)) edit.boundary = 2;
       edits.set(event.index, edit);

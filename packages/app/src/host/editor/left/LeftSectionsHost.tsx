@@ -40,6 +40,7 @@ import {
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
 import { restoreFromStash } from "./stash-restore";
+import { selectionInUse } from "../text-focus";
 import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
@@ -256,7 +257,7 @@ function Stash({ workId }: Props) {
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editor.isEditable);
   const stashSelection = () => {
-    if (!editor || !live || editor.state.selection.empty) return setMessage(t.stash.selectFirst);
+    if (!editor || !live || editor.state.selection.empty || !selectionInUse(editor)) return setMessage(t.stash.selectFirst);
     const result = keepStashRange(editor, workId);
     if (result !== "kept") return setMessage(t.stash[result]);
     editor.chain().deleteSelection().focus().run();

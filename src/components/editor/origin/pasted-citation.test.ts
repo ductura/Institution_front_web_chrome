@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 import { V4_CORE_EXTENSIONS } from "../../../../packages/editor-core/src/editor/extensions-v4";
 import { EvidenceRecorder } from "../../../../packages/editor-core/src/editor/capture";
 import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
-import { NO_OBSERVATION, recordWithSource } from "../../../../packages/editor-core/src/editor/source";
+import { asFieldText, NO_OBSERVATION, recordWithSource } from "../../../../packages/editor-core/src/editor/source";
 import { originOfChange, OriginTracker } from "./origin-tracker";
 
 const BLOCK = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa";
@@ -46,5 +46,27 @@ it.each([
   expect(events).toHaveLength(1);
   expect(events[0]!.source).toBe("paste");
   if (cited === OTHER) expect(events[0]!.steps).toMatchObject([{ slice: { content: [{ type: "text", text }] } }]);
+  editor.destroy();
+});
+
+it("a footnote pasted whole in its field is a paste, and gives the text of the sheet no pasted range", () => {
+  const editor = new Editor({
+    element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: BLOCK }, content: [{ type: "text", text: "Uvod u temu" }] }] },
+  });
+  const tracker = new OriginTracker();
+  const recorder = new EvidenceRecorder(undefined, 4);
+  const sources: unknown[] = [];
+  editor.on("transaction", ({ transaction, appendedTransactions }: { transaction: Transaction; appendedTransactions: Transaction[] }) => {
+    const all = [transaction, ...appendedTransactions];
+    if (!all.some((tr) => tr.docChanged)) return;
+    const source = recordWithSource(recorder, all, NO_OBSERVATION, 1000);
+    sources.push(source);
+    tracker.apply(all, originOfChange(all, source), undoDepth(editor.state));
+  });
+  const note = editor.schema.nodes.footnote!.create({ text: "Ogledna napomena iz knjige." });
+  editor.view.dispatch(asFieldText(editor.state.tr.insert(5, note), { source: "paste", paste: { kind: "external", external: "web" } }));
+  expect(sources).toEqual(["paste"]);
+  expect(tracker.segmentsFor(new Map([[BLOCK, editor.state.doc.firstChild!.textContent]])).filter((range) => range.kind.startsWith("pasted"))).toEqual([]);
   editor.destroy();
 });

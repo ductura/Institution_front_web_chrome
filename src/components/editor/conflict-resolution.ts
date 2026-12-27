@@ -211,3 +211,54 @@ export type ConflictOffer = {
   /** Takes the server's version as the base (named in the history first for "both"); "mine" and "both" then send the text of this device as a new commit on it. */
   resolve: (choice: ConflictChoice) => Promise<ConflictOutcome>;
 };
+
+/** OPORAVAK-SLANJA: the two ways on while the server takes no more changes of this device's text. */
+export type UndeliveredChoice = "server" | "mine";
+
+export type UndeliveredShown =
+  | { kind: "unavailable" }
+  | { kind: "signed-out" }
+  /** `revision`: the server's version the difference is against; a choice holds for it only. */
+  | { kind: "ready"; parts: ConflictPart[]; details: ConflictDetail[]; revision: number };
+
+type ServerRead = { doc: SheetDocument; revision: number };
+
+const LETTER = /[\p{L}\p{M}\p{N}]/u;
+
+/** A replaced passage keeps the whole words both sides start with as shared text: "word" against "word. More" marks ". More" only. */
+function sharedStart(parts: ConflictPart[]): ConflictPart[] {
+  const out: ConflictPart[] = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const [first, second] = [parts[i]!, parts[i + 1]];
+    if (first.kind === "same" || !second || second.kind === "same" || second.kind === first.kind) { out.push(first); continue; }
+    const [a, b] = [first.text, second.text];
+    let n = 0;
+    while (n < Math.min(a.length, b.length) && a[n] === b[n]) n += 1;
+    while (n > 0 && LETTER.test(a[n - 1]!) && [a[n], b[n]].some((next) => next !== undefined && LETTER.test(next))) n -= 1;
+    out.push({ kind: "same", text: a.slice(0, n) }, { kind: first.kind, text: a.slice(n) }, { kind: second.kind, text: b.slice(n) });
+    i += 1;
+  }
+  return out.filter((part) => part.text !== "").reduce<ConflictPart[]>((all, part) => {
+    const last = all.at(-1);
+    if (last?.kind === part.kind) all[all.length - 1] = { kind: part.kind, text: last.text + part.text };
+    else all.push(part);
+    return all;
+  }, []);
+}
+
+/** The view from this device: what only it holds is "added", what only the server holds is "removed". */
+export function undeliveredShown(server: ServerRead | "signed-out" | null, local: SheetDocument | null): UndeliveredShown {
+  const shown = shownFor(server === null || server === "signed-out" ? server : server.doc, local);
+  if (shown.kind !== "ready") return shown;
+  if (server === null || server === "signed-out") return { kind: "unavailable" };
+  const from = { same: "same", added: "removed", removed: "added" } as const;
+  return { ...shown, revision: server.revision, parts: sharedStart(shown.parts.map(({ kind, text }) => ({ kind: from[kind], text }))) };
+}
+
+/** What the sheet offers the dialog while `EvidenceSnapshot.undelivered` is set. */
+export type UndeliveredOffer = {
+  serverVersion: () => Promise<ServerRead | "signed-out" | null>;
+  local: () => SheetDocument | null;
+  /** Applies the choice over exactly `revision`; anything but "done" changed nothing. */
+  resolve: (choice: UndeliveredChoice, revision: number) => Promise<ConflictOutcome>;
+};

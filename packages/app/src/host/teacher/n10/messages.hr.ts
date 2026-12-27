@@ -45,6 +45,9 @@ export const n10Messages = {
   pastesEmpty: "Nema lijepljenja iznad praga.",
   sourceNotObserved: "Izvor nije opažen.",
   jump: "Prikaži mjesto u radu",
+  findSession: "Potraži sesiju",
+  findFirstSession: "Potraži prvu sesiju",
+  findLastSession: "Potraži zadnju sesiju",
   assistantTitle: "AI pomoćnik",
   assistantEmpty: "Nema prijenosa iz AI pomoćnika.",
   assistantNote: "Popisano je svako prenošenje teksta iz AI pomoćnika u rad.",
@@ -83,5 +86,6 @@ export const n10Messages = {
   pastesMeta: (characters: string): string =>
     `Popisano je svako lijepljenje dulje od ${characters} (postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.`,
   gap: (from: string, to: string): string => `Od verzije ${from} do verzije ${to}.`,
+  gapBefore: (to: string): string => `Prije verzije ${to}.`,
   gapWhy: "Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.",
 } as const;

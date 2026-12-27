@@ -14,14 +14,14 @@ import WorkOverview from "../teacher/work-overview/WorkOverview";
 import { readSummaryDetails } from "../teacher/n10/port";
 import type { N10Note, SummaryDetails } from "../teacher/n10/model";
 import { n10Messages } from "../teacher/n10/messages.hr";
-import { RecordRows } from "../teacher/n10/SummaryPage";
+import { onJump, RecordRows } from "../teacher/n10/SummaryPage";
 // The teacher's "Kako je rad nastao" sheet, so the two pages are laid out by the same rules.
 import page from "../teacher/n10/SummaryPage.module.css";
 import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
 import Talk from "../teacher/work-origin/Talk";
 import TextOrigin from "../teacher/work-origin/TextOrigin";
 import { RecordLimits } from "../shared/record-limits/RecordLimits";
-import type { ReplayOrigin } from "../shared/replay-entry/entry";
+import { replayLink, type ReplayOrigin } from "../shared/replay-entry/entry";
 import { readMarkedText } from "../shared/provenance/text-read";
 import WorkShare from "../teacher/n06/WorkShare";
 import WorkFacts from "../teacher/n06/WorkFacts";
@@ -32,6 +32,8 @@ import styles from "./figures.module.css";
 import { workFiguresHr } from "./messages.hr";
 
 const ALWAYS = (): boolean => true;
+/** The figures at the top that this window explains further down; it has no list of the gaps. */
+const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao" } as const;
 
 /** One read of the summary for everything below it; null until the server answers. */
 function useSummary(documentId: string): SummaryOutcome | null {
@@ -70,18 +72,19 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
   const port = useMemo(() => studentDigestPort(assignmentId), [assignmentId]);
   const known = summary?.kind === "ok" && read?.id === documentId ? { summary: summary.summary, ...read } : null;
   return <PlainPanels.Provider value={true}>
-    <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin}>
+    <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin} onClick={onJump}>
       <div className={page.main}>
         {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
         <p className={page.title} aria-hidden="true">{n10Messages.heading}</p>
-        {known !== null && <div className={page.figures}><WorkDigest plain port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
+        {known !== null && <div className={page.figures}><WorkDigest plain links={DIGEST_LINKS} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
         <div className={page.overview}><WorkOverview onRecord={setChangeAt} brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
-        <TextOrigin plain documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
+        <TextOrigin plain legendLinks documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
         <section className={page.about} aria-labelledby="o-zapisu">
           <h2 id="o-zapisu">{n10Messages.aboutTitle}</h2>
           {/* The rhythm draws nothing while the faculty has it off. */}
           {/* The notes are kept by the assignment, so without one there are none. */}
-          {known !== null && <RecordRows summary={known.summary} notes={assignmentId === null ? [] : known.notes ?? undefined} />}
+          {known !== null && <RecordRows summary={known.summary} notes={assignmentId === null ? [] : known.notes ?? undefined}
+            replayHref={replayHref} from={replayOrigin} gapsId={null} />}
           <RhythmSection plain documentId={documentId} />
           {children}
           <RecordLimits />
@@ -104,7 +107,7 @@ export function SubmittedFigures({ documentId, assignmentId, submittedAt, replay
       <section className={styles.facts} aria-label={workFiguresHr.facts}>
         {/* The student has no page that compares versions; the teacher's link to it is left out. */}
         <WorkFacts documentId={documentId} current={ALWAYS} summary={summary}
-          submittedAt={submittedAt} replayHref={replayHref} compareHref={null} />
+          submittedAt={submittedAt} replayHref={replayLink(replayHref, "submitted")} compareHref={null} />
       </section>
     </details>
   </Figures>;

@@ -1,4 +1,6 @@
 import type { ReplayCitationChange } from "./replay-citations";
+import type { ReplayFootnoteChange } from "./replay-footnotes";
+import { difference } from "./text-difference";
 import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
@@ -68,7 +70,7 @@ export interface ReplayStepReplayer<TDocument> {
    * each step and the ids of the top-level blocks the step touched, before or
    * after it. Throws or rejects on any step it refuses.
    */
-  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[]; citationChanges?: readonly ReplayCitationChange[] }>;
+  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[]; citationChanges?: readonly ReplayCitationChange[]; footnoteChanges?: readonly ReplayFootnoteChange[] }>;
   /** The ids of the sources of the work, in their order. */
   sourceIds?(document: TDocument): readonly string[];
   /**
@@ -134,6 +136,8 @@ export type ReplayChange = ReplayAnnotation & {
   sourceOrder?: "start" | "continuation";
   /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
   citationChanges?: readonly ReplayCitationChange[];
+  /** The text of footnotes and of table cells the step took out and put in, by the block that holds them. */
+  footnoteChanges?: readonly ReplayFootnoteChange[];
   /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
   evidenceKind?: ReplayEvidenceKind;
   /** The minutes of the segment (D-24); nothing finer. */
@@ -266,17 +270,6 @@ const MAX_DIGESTS_IN_FLIGHT = 32;
 
 /** How often the end of a segment is read whole, with nothing kept from the documents before it (REPRO-BRZINA-WEB). */
 export const WHOLE_DOCUMENT_EVERY_SEGMENTS = 50;
-
-/** The part of `before` replaced by the part of `after`, by common prefix and suffix. */
-function difference(before: string, after: string): { removed: string; inserted: string } {
-  const a = [...before];
-  const b = [...after];
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let end = 0;
-  while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
-  return { removed: a.slice(start, a.length - end).join(""), inserted: b.slice(start, b.length - end).join("") };
-}
 
 export async function buildReplayTimeline<TDocument>(
   input: ReplayTimelineInput,
@@ -488,6 +481,7 @@ export async function buildReplayTimeline<TDocument>(
               minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
               blockIds: [...applied.blockIds],
               ...(applied.citationChanges && { citationChanges: applied.citationChanges }),
+              ...(applied.footnoteChanges && { footnoteChanges: applied.footnoteChanges }),
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
               ...(arrival && { arrival }),

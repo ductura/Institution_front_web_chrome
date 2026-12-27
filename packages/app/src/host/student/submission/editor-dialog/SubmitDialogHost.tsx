@@ -6,8 +6,9 @@
 // Without this host (another page, a submitted work) the entry stays the plain link.
 import { useEffect, useRef, useState } from "react";
 
-import { SUBMIT_DIALOG_EVENT } from "../../../../../../../src/components/editor/commands/submit-dialog-event";
-import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "../../../../../../../src/components/editor/LocalDocument";
+import { requestSubmitDialog, SUBMIT_DIALOG_EVENT } from "../../../../../../../src/components/editor/commands/submit-dialog-event";
+import { useLocalEditorIfAny, useLocalSubmittedIfAny, useLocalUndeliveredIfAny } from "../../../../../../../src/components/editor/LocalDocument";
+import { takeSubmitAsk } from "../submit/ask-in-work";
 import { submitStageOf } from "../submit/model";
 import type { Timing } from "../submit/timing";
 import { timingForWork } from "../submit/timing-for";
@@ -27,6 +28,9 @@ type Shown = { readonly open: false } | { readonly open: true; readonly timing: 
 export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extendedDueAt }: SubmitDialogHostProps) {
   const editor = useLocalEditorIfAny();
   const submitted = useLocalSubmittedIfAny();
+  const undelivered = useLocalUndeliveredIfAny();
+  const offer = useRef(undelivered);
+  offer.current = undelivered;
   const [shown, setShown] = useState<Shown>({ open: false });
   const latest = useRef({ editor, submitted, assignmentId, workState, dueAt, extendedDueAt });
   latest.current = { editor, submitted, assignmentId, workState, dueAt, extendedDueAt };
@@ -54,11 +58,17 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
     return () => document.removeEventListener(SUBMIT_DIALOG_EVENT, take);
   }, []);
 
+  // OPORAVAK-SLANJA: step 4 sent the student here to keep the text of this device; the dialog opens over the open work.
+  const ready = editor !== null;
+  useEffect(() => { if (ready && takeSubmitAsk(assignmentId)) requestSubmitDialog(); }, [ready, assignmentId]);
+
   const close = () => { opening.current += 1; setShown({ open: false }); };
   const stage = submitStageOf(workState, dueAt, extendedDueAt, Date.now());
   return (
     <SubmitDialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}
       timing={shown.open ? shown.timing : null} checks={shown.open ? shown.checks : null} onClose={close}
+      takeText={async (revision) => offer.current?.resolve("mine", revision) ?? "refused"}
+      refreshTiming={() => timingForWork(assignmentId, workState, dueAt, extendedDueAt)}
       onGoToPos={(pos) => {
         if (editor === null || editor.isDestroyed) return;
         const at = Math.min(Math.max(pos, 0), editor.state.doc.content.size);

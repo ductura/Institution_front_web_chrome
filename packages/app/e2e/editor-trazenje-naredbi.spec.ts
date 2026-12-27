@@ -84,4 +84,14 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) test.describe(
     await expect(page.getByRole("option").first()).toContainText("U skupini Umetni");
     await look("alati");
   });
+
+  test(`what is typed right after Ctrl+K searches and never touches the selected text at ${width}px`, async ({ page }) => {
+    const editor = await newLine(page);
+    await page.keyboard.type("Ovaj redak ostaje.");
+    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("umetni tablicu");
+    await expect(page.getByRole("combobox", { name: "Pretraži naredbe" })).toHaveValue("umetni tablicu");
+    await expect(editor.getByText("Ovaj redak ostaje.", { exact: true })).toHaveCount(1);
+  });
 });

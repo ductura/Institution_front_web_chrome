@@ -39,13 +39,18 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
 
   // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block (v4 only), as in the prototype. It is put in
   // as the editor's own paste, after the source observer saw the event, so its text is recorded as pasted. A paste into a
-  // cell never comes here: the table view keeps it.
+  // cell never comes here: the table view keeps it. ED-POB-11: "Zalijepi kao običan tekst" (Mod+Shift+V) makes no table;
+  // the editor says itself that it reads the paste as text, just before it hands the paste over.
   useEffect(() => {
     if (!editor || editor.isDestroyed || !availability.enabled) return undefined;
     const key = new PluginKey("pastedTable");
-    editor.registerPlugin(new Plugin({ key, props: { handlePaste: (_view, event) => {
+    let asText = false;
+    editor.registerPlugin(new Plugin({ key, props: {
+      handleDOMEvents: { paste: () => { asText = false; return false; } },
+      transformPastedText: (text, plain) => { asText = plain; return text; },
+      handlePaste: (_view, event) => {
       const data = event.clipboardData;
-      if (!data || !available.current) return false;
+      if (!data || asText || !available.current) return false;
       const rows = parsePastedTable(data.getData("text/html") || "", data.getData("text/plain") || "");
       if (!rows || !validBlockAtom("table", { stripes: false, landscape: false, rows, header: false })) return false;
       if (insertPastedTable(editor, { rows, header: false })) setNotice(pastedTableNotice(rows));

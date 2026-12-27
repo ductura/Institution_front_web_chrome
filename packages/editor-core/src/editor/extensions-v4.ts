@@ -53,6 +53,7 @@ import { markerInk } from "./marker-ink";
 import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedCitations } from "./paste-citations";
+import { pastedLook } from "./paste-look";
 import { pastedTables } from "./paste-tables";
 import { wordPaste, type WordPictures } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
@@ -211,7 +212,8 @@ export const ParagraphV4 = Paragraph.extend({
     const { empty, $from } = this.editor.state.selection;
     const blank = empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
     // A closed paste after an atom has no preceding text block for the evidence rewrite.
-    const clean = wordPaste(html, blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true),
+    // The look first: what follows reads elements, not `style`, which the page's CSP leaves unapplied.
+    const clean = wordPaste(pastedLook(html), blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true),
       (page) => this.editor.emit("wordPictures", page));
     const sources: unknown = this.editor.state.doc.attrs.sources;
     const listed = new Set(Array.isArray(sources) ? sources.map((source) => source?.id) : []);

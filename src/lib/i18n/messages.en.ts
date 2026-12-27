@@ -1609,6 +1609,16 @@ const en = {
       signedOutRead: "The sign-in expired, so the server's version cannot be read. The text stays on this device. Sign in again, then try again.",
       cancel: "Close",
     },
+    undeliveredDialog: {
+      title: "The server does not take changes from this device",
+      introTitle: "Your text is on this device",
+      intro: "Choose which text you continue with. Nothing is deleted without your choice.",
+      diffHeading: "What exists only on this device is highlighted.",
+      keepMine: "Keep my text",
+      keepMineHelp: "It is sent as a new version, and the record keeps a note that some of the writing steps were not received. The teacher sees it too.",
+      takeServer: "Take the version from the server",
+      takeServerHelp: "The work goes on from the last received version. The text from this device is kept only on the device.",
+    },
     exportText: "Export text",
   },
   // F-8 (DAN-211): the browser reports no network. Says nothing about the
@@ -2119,6 +2129,12 @@ const en = {
         "A gap in the record is a period between two parts of the record received by the server, for which edits did not reach the server. It says nothing about how the work was written.",
       item: "Gap in the record",
       none: "No gaps in the record.",
+      before: "before {to}",
+      stepsNotReceived: {
+        between: "Some earlier writing steps did not reach the server: between {from} and {to}.",
+        before: "Some earlier writing steps did not reach the server: before {to}.",
+        note: "The browser reported this when sending. The cause is not known.",
+      },
     },
     // Forms after a number: nominative, and genitive after "od".
     units: {

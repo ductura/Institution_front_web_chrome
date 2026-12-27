@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act, createElement as h } from "react";
+import { act, createElement as h, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
-import { FAKE_COMPLETE, FAKE_EMPTY, fakeN10Port } from "./fake-port";
+import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
+import { FAKE_COMPLETE, FAKE_EMPTY, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
 import type { N10Port } from "./model";
 import SummaryPage from "./SummaryPage";
 
@@ -12,12 +13,12 @@ import SummaryPage from "./SummaryPage";
 
 let root: Root | null = null;
 
-async function show(port: N10Port, anchors?: ReadonlySet<string>) {
+async function show(port: N10Port, more: Partial<ComponentProps<typeof SummaryPage>> = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(h(SummaryPage, { port, documentId: "d1", workHref: "/aplikacija/nastavnik/rad/d1", signInHref: "/x", anchors }));
+    root!.render(h(SummaryPage, { port, documentId: "d1", workHref: "/aplikacija/nastavnik/rad/d1", signInHref: "/x", ...more }));
   });
   return host;
 }
@@ -169,8 +170,17 @@ describe("N-10 SummaryPage", () => {
     expect(Array.from(host.querySelectorAll('a[href^="/w/reprodukcija"]'), a => a.getAttribute("href"))).toEqual([
       // The bar's own "Reprodukcija", then each session.
       "/w/reprodukcija?iz=summary",
-      "/w/reprodukcija?iz=summary&sesija=2026-10-20T16%3A05%3A00.000Z",
-      "/w/reprodukcija?iz=summary&sesija=2026-10-28T08%3A30%3A00.000Z",
+      // Without the record a session is only searched for by its start (after "O zapisu"'s first and last event).
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-20T16%3A05%3A00.000Z",
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-28T09%3A50%3A00.000Z",
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-20T16%3A05%3A00.000Z",
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-28T09%3A50%3A00.000Z",
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-20T16%3A05%3A00.000Z",
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-28T08%3A30%3A00.000Z",
+      // The version submitted within the second session, then the paste and the transfer.
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-28T09%3A50%3A00.000Z",
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-20T16%3A35%3A00.000Z",
+      "/w/reprodukcija?iz=summary&mjesto=2026-10-28T09%3A05%3A00.000Z",
     ]);
   });
 
@@ -203,8 +213,92 @@ describe("N-10 SummaryPage", () => {
     expect(host.querySelector("#dolje")).toBeNull();
   });
 
-  it("offers the jump only for an anchor the map reports", async () => {
-    const host = await show(fakeN10Port(), new Set(["pv-paste-1"]));
-    expect([...host.querySelectorAll("section a")].map((b) => b.textContent)).toEqual(["Prikaži mjesto u radu"]);
+  // R-53: each link is read back the way the replay reads it, against the sessions of the same record.
+  const spans = [
+    { number: 1, startedAt: "2026-10-20T16:05:00.000Z", endedAt: "2026-10-20T17:40:00.000Z" },
+    { number: 2, startedAt: "2026-10-28T08:30:00.000Z", endedAt: "2026-10-28T09:50:00.000Z" },
+  ];
+  const opens = (link: Element) => {
+    const { target } = replayEntry(new URL(link.getAttribute("href")!, "https://x").search, "/w", "teacher");
+    return target?.kind === "step" ? { step: target.index } : { session: sessionForTarget(target, spans) };
+  };
+  const linksOf = (host: Element, title: string) => {
+    const section = [...host.querySelectorAll('section[aria-labelledby="sm-h"] section')].find((s) => s.querySelector("h2")?.textContent === title)!;
+    return [...section.querySelectorAll('a[href^="/w/reprodukcija"]')].map((a) => [a.textContent, opens(a)]);
+  };
+
+  it("R-53: a claim leads to the very change when the record names it", async () => {
+    const changeAt = (event: { kind: string }) => (event.kind === "paste" ? 7 : 9);
+    const host = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt, firsts: new Map([[spans[1]!.startedAt, 11]]) });
+    expect(linksOf(host, "Lijepljenja")).toEqual([["Prikaži mjesto u radu", { step: 7 }]]);
+    expect(linksOf(host, "AI pomoćnik")).toEqual([["Prikaži mjesto u radu", { step: 9 }]]);
+    // A session the record cannot name is searched for, never claimed.
+    expect(linksOf(host, "Sesije")).toEqual([["Potraži sesiju", { session: 1 }], ["Reprodukcija", { step: 11 }]]);
+  });
+
+  it("R-53: without the record a minute only finds its session", async () => {
+    const host = await show(fakeN10Port(), { replayHref: "/w/reprodukcija" });
+    expect(linksOf(host, "Razdoblje rada")).toEqual([["Potraži sesiju", { session: 1 }], ["Potraži sesiju", { session: 2 }]]);
+    expect(linksOf(host, "Lijepljenja")).toEqual([["Potraži sesiju", { session: 1 }]]);
+    expect(linksOf(host, "AI pomoćnik")).toEqual([["Potraži sesiju", { session: 2 }]]);
+    // The fake's gap starts outside every session, so it has no moment to show.
+    expect(linksOf(host, "Praznine u zapisu")).toEqual([]);
+    const about = host.querySelector('section[aria-labelledby="o-zapisu"]')!;
+    expect([...about.querySelectorAll(':scope > div a[href^="/w/"]')].map((a) => [a.textContent, opens(a)]))
+      .toEqual([["Potraži prvu sesiju", { session: 1 }], ["Potraži zadnju sesiju", { session: 2 }]]);
+  });
+
+  it("R-53: a gap leads to the session it follows", async () => {
+    const gap = { previousEndedAt: spans[0]!.endedAt, nextStartedAt: spans[1]!.startedAt };
+    const summary = { ...FAKE_SUMMARY, gaps: { ...FAKE_SUMMARY.gaps, items: [gap] } };
+    const host = await show(fakeN10Port(summary), { replayHref: "/w/reprodukcija" });
+    expect(linksOf(host, "Praznine u zapisu")).toEqual([["Potraži sesiju", { session: 1 }]]);
+  });
+
+  it("R-53: a version leads to its session only when it was saved within one", async () => {
+    const versions = { kind: "ready" as const, versions: [
+      { kind: "submission" as const, revision: 1, savedMinute: "2026-10-28T09:00:00.000Z" },
+      { kind: "submission" as const, revision: 2, savedMinute: "2026-10-29T09:00:00.000Z" },
+    ] };
+    const host = await show({ ...fakeN10Port(), versions: async () => versions }, { replayHref: "/w/reprodukcija" });
+    expect(linksOf(host, "Verzije")).toEqual([["Potraži sesiju", { session: 2 }]]);
+  });
+
+  it("R-53: no replay, no link to it", async () => {
+    const host = await show(fakeN10Port());
+    expect([...host.querySelectorAll("a")].filter((a) => a.getAttribute("href")!.includes("reprodukcija"))).toEqual([]);
+  });
+
+  it("R-53: a figure opens the folded data and moves to what explains it", async () => {
+    Element.prototype.scrollIntoView = () => {};
+    const host = await show(fakeN10Port(), { header: h("h2", { id: "kako-je-nastao" }, "gore") });
+    const gaps = host.querySelector('a[href="#sm-praznine"]') as HTMLAnchorElement;
+    expect(gaps.textContent).toBe("1 praznina");
+    expect(host.querySelector("#sm-praznine")!.closest("details")!.open).toBe(false);
+    act(() => gaps.click());
+    expect(host.querySelector("#sm-praznine")!.closest("details")!.open).toBe(true);
+    expect(document.activeElement?.id).toBe("sm-praznine");
+    const up = [...host.querySelectorAll('a[href="#kako-je-nastao"]')] as HTMLAnchorElement[];
+    expect(up).toHaveLength(2);
+    act(() => up[0]!.click());
+    expect(document.activeElement?.id).toBe("kako-je-nastao");
+  });
+});
+
+describe("N-10 SummaryPage, steps not received (OS-2)", () => {
+  it("lists them among the gaps and states the record has gaps", async () => {
+    const summary = {
+      ...FAKE_COMPLETE, recordState: "has_gaps" as const,
+      stepsNotReceived: { evidenceKind: "declared" as const, items: [{ nextStartedAt: FAKE_COMPLETE.sessions.items[0]!.from }] },
+    };
+    const port: N10Port = { ...fakeN10Port(FAKE_COMPLETE), summary: async () => ({ kind: "ok", summary }) };
+    const host = await show(port);
+    const text = host.textContent!;
+    expect(text).toContain("Dio ranijih koraka nije stigao na poslužitelj: prije");
+    expect(text).toContain("Vrsta dokaza: izjavljeno.");
+    expect(text).toContain("Zapis ima praznine (vidi popis).");
+    expect(text).not.toContain("Zapis nema praznina.");
+    // Only declared rows: the section is tagged so, never as observed.
+    expect(host.querySelector("#sm-praznine h2")!.parentElement!.textContent).toBe("Praznine u zapisuizjavljeno");
   });
 });

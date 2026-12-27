@@ -6,6 +6,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ApiResult } from "../../../../../../src/client/api";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../src/client/process-summary";
+import { gapCount } from "../../../../../../src/components/summary/steps-not-received";
 import { ORIGIN_KINDS, holdsThreshold, type OriginKind, type ThresholdKind } from "../../shared/provenance/origin";
 import { matchText } from "../../shared/provenance/match-messages.hr";
 import { percentHr } from "../../shared/provenance/origin-model";
@@ -64,7 +65,7 @@ async function safe<T>(read: () => Promise<T>, fallback: T): Promise<T> {
 
 /** A summary with nothing recorded: no session, no paste, no gap. */
 export const isEmpty = (s: ProcessSummaryV1): boolean =>
-  s.sessions.count === 0 && s.pastes.listed.length === 0 && s.pastes.smallerCount === 0 && s.gaps.items.length === 0;
+  s.sessions.count === 0 && s.pastes.listed.length === 0 && s.pastes.smallerCount === 0 && gapCount(s) === 0;
 
 /**
  * The summary is required; the details and the versions only add sections. A details answer for another
@@ -218,7 +219,3 @@ export function versionLines(versions: readonly N10Version[]): readonly VersionL
 /** Transfers from the AI assistant, in the server's order. */
 export const assistantTransfers = (details: SummaryDetails): readonly Span[] =>
   details.keyEvents.filter((e) => e.kind === "ai-transfer").map((e) => e.at);
-
-/** Anchors in the origin map (N-10 br. 18) that "Prikaži mjesto u radu" jumps to. */
-export const pasteAnchor = (index: number): string => `pv-paste-${index + 1}`;
-export const assistantAnchor = (index: number): string => `pv-ai-${index + 1}`;

@@ -4,20 +4,22 @@
 import "../n09/uzor/stil.ograden.css";
 
 import { Button, Details, Highlight, ListRow, ListRows, Tag } from "@ductura/ui";
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
 import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
-import { replayLink } from "../../shared/replay-entry/entry";
+import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
+import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
+import { gapCount, inOrder, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantAnchor, assistantTransfers, at, atEdge, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive, pasteAnchor,
+  assistantTransfers, at, atEdge, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive,
   period, rulesLine, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type FacultyComparison,
   type ThresholdState,
 } from "./model";
@@ -26,35 +28,69 @@ import type { ThresholdKind } from "../../shared/provenance/origin";
 import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
 import { n10Messages as text } from "./messages.hr";
 
-/** Scrolls to an anchor of the origin map and moves the focus there (prototype `act:jump`). */
+/** Scrolls to a place of this page, opening what it is folded in, and moves the focus there (prototype `act:jump`). */
 function jump(id: string) {
   const target = document.getElementById(id);
   if (target === null) return;
-  target.scrollIntoView({ block: "center" });
+  for (let box = target.closest("details"); box; box = box.parentElement?.closest("details") ?? null) box.open = true;
   target.setAttribute("tabindex", "-1");
-  target.focus();
+  // A part of a fold opened just now takes neither the focus nor the scroll until the browser has drawn it.
+  const go = (left: number) => {
+    target.scrollIntoView({ block: "center" });
+    target.focus();
+    if (document.activeElement !== target && left > 0) requestAnimationFrame(() => go(left - 1));
+  };
+  go(10);
 }
 
-function Jump({ id, anchors }: { id: string; anchors: ReadonlySet<string> }) {
-  if (!anchors.has(id)) return null;
-  return <a href={`#${id}`} onClick={(event) => { event.preventDefault(); jump(id); }}>{text.jump}</a>;
+/** One handler for every in-page link marked `data-jump`, so the shared parts of the page need none of their own. */
+export function onJump(event: MouseEvent) {
+  const link = (event.target as Element).closest("a[data-jump]");
+  if (link === null) return;
+  event.preventDefault();
+  jump(link.getAttribute("href")!.slice(1));
+}
+
+const GAPS = "sm-praznine";
+
+/** A figure that the page explains further down: a link there, or plain text when that part is not on the page. */
+const Explained = ({ to, children }: { to: string | null; children: ReactNode }) =>
+  to === null ? <>{children}</> : <a href={`#${to}`} data-jump="">{children}</a>;
+
+/**
+ * The way from a claim to the replay. It says "Prikaži mjesto u radu" only for the very change; a minute alone finds the
+ * session around it ("Potraži sesiju"); without a place there is no link.
+ */
+function Moment({ replayHref, name, target, label, from = "summary" }: { replayHref: string | null; name: string; target: ReplayTarget; label?: string; from?: ReplayOrigin }) {
+  if (replayHref === null) return null;
+  const href = replayLink(replayHref, from, target);
+  // A time the replay cannot take gives its plain address, which is no way to this claim.
+  if (href === replayLink(replayHref, from)) return null;
+  const words = label ?? (target.kind === "step" ? text.jump : text.findSession);
+  return <a href={href} aria-label={`${words}, ${name}`}>{words}</a>;
+}
+
+/** The very change of a paste or a transfer once the record names exactly one, else the session around its minute. */
+function eventTarget(changeAt: ChangeAt | null, event: EventAt): ReplayTarget {
+  const index = changeAt?.(event) ?? null;
+  return index === null ? { kind: "place", at: event.from } : { kind: "step", index };
 }
 
 const Unavailable = () => <p className="meta">{text.unavailable}</p>;
 
 /** `.sb-state` of the prototype's `summary()`: a ruled section whose heading row says how the fact is known (R-27). */
-function Section({ title, basis = "observed", children }: { title: string; basis?: "observed" | "derived" | "declared" | null; children: ReactNode }) {
+function Section({ title, basis = "observed", id, children }: { title: string; basis?: "observed" | "derived" | "declared" | null; id?: string; children: ReactNode }) {
   return (
-    <section className={`${styles.state} ${local.roomy}`}>
+    <section className={`${styles.state} ${local.roomy}`} id={id}>
       {basis ? <div className={styles.ev}><h2>{title}</h2><Tag>{text[basis]}</Tag></div> : <h2>{title}</h2>}
       {children}
     </section>
   );
 }
 
-/** A recorded segment (paste or transfer): its line, the note under it, and the jump link; the section heading carries the tag. */
-function Entry({ line, note, jump }: { line: string; note: string; jump: ReactNode }) {
-  return <ListRow name={line} meta={note} action={jump} />;
+/** A recorded segment (paste or transfer): its line, the note under it, and the way to it; the section heading carries the tag. */
+function Entry({ line, note, way }: { line: string; note: string; way: ReactNode }) {
+  return <ListRow name={line} meta={note} action={way} />;
 }
 
 function NotesSection({ notes }: { notes: readonly N10Note[] | undefined }) {
@@ -103,48 +139,68 @@ function FacultyRules({ comparison }: { comparison: FacultyComparison }) {
   );
 }
 
-function Sections({ read, anchors, replayHref }: { replayHref: string | null; read: Extract<N10Read, { kind: "ready" }>; anchors: ReadonlySet<string> }) {
+/** What the replay's record knows beyond the summary: the change of an event and the first change of a session. */
+type Known = { changeAt: ChangeAt | null; firsts: ReadonlyMap<string, number> | null };
+
+function Sections({ read, replayHref, record, overview }: {
+  read: Extract<N10Read, { kind: "ready" }>; replayHref: string | null; record: Known;
+  /** The id of "Kako je rad nastao" above, when it is on the page. */
+  overview: string | null;
+}) {
   const { summary, details, versions } = read;
   const { sessions, pastes, gaps } = summary;
-  const hasGaps = gaps.items.length > 0;
+  const hasGaps = gapCount(summary) > 0;
+  const steps = stepsNotReceivedOf(summary);
+  const gapLine = (g: (typeof gaps.items)[number]) =>
+    inOrder(g.previousEndedAt, g.nextStartedAt) ? text.gap(at(g.previousEndedAt), at(g.nextStartedAt)) : text.gapBefore(at(g.nextStartedAt));
   const span = period(sessions.items);
   const versionList = versions === null ? null : versionLines(versions);
   const transfers = details === null ? null : assistantTransfers(details);
+  const savedAt = new Map(versions?.map((v) => [v.revision, v.savedMinute]));
+  const inSession = (minute: string) => sessions.items.some((x) => x.from <= minute && minute <= x.to);
   return (
     <>
       <RecordState read={read} />
       <Section title={text.periodTitle}>
         {span === null ? <Unavailable /> : (
           <>
-            <Kv label={text.periodFirst}>{at(span.from)}</Kv>
-            <Kv label={text.periodLast}>{at(span.to)}</Kv>
+            <Kv label={text.periodFirst}>{at(span.from)} <Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} /></Kv>
+            <Kv label={text.periodLast}>{at(span.to)} <Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} /></Kv>
           </>
         )}
       </Section>
       <Section title={text.sessionsTitle}>
-        <Kv label={text.sessionsLabel}>{sessionsCount(sessions.count)}</Kv>
-        <p className="meta">{text.sessionsMeta(minutesGenitive(sessions.breakAboveMinutes), hasGaps)}</p>
-        <Details summary={text.sessionsList}>
-          <ListRows label={text.sessionsList}>{sessions.items.map((s, i) => (
-            <ListRow key={i} name={sessionLine(s)}
-              action={replayHref && <a aria-label={text.replayLabel(sessionLine(s))}
-                href={replayLink(replayHref, "summary", { kind: "session", at: s.from })}>{text.replay}</a>} />
-          ))}</ListRows>
+        <Kv label={text.sessionsLabel}><Explained to={overview}>{sessionsCount(sessions.count)}</Explained></Kv>
+        <p className="meta">{text.sessionsMeta(minutesGenitive(sessions.breakAboveMinutes), gaps.items.length > 0)}</p>
+        <Details summary={text.sessionsList} data-row="">
+          <ListRows label={text.sessionsList}>{sessions.items.map((x, i) => {
+            const first = record.firsts?.get(x.from);
+            return <ListRow key={i} name={sessionLine(x)}
+              action={replayHref && (first === undefined
+                ? <Moment replayHref={replayHref} name={sessionLine(x)} target={{ kind: "place", at: x.from }} />
+                : <a aria-label={text.replayLabel(sessionLine(x))} href={sessionLink(replayHref, "summary", x.from, first)}>{text.replay}</a>)} />;
+          })}</ListRows>
         </Details>
       </Section>
       <Section title={text.activeTitle} basis={details && "derived"}>
-        {details === null ? <Unavailable /> : <Kv label={text.activeLabel(sessionsGenitive(sessions.count))}>{duration(details.activeEditingMinutes)}</Kv>}
+        {details === null ? <Unavailable /> : <Kv label={text.activeLabel(sessionsGenitive(sessions.count))}><Explained to={overview}>{duration(details.activeEditingMinutes)}</Explained></Kv>}
         <p className="note">{text.activeNote}</p>
       </Section>
       <Section title={text.versionsTitle}>
         {versionList === null ? <Unavailable /> : versionList.length === 0 ? <p className="meta">{text.versionsEmpty}</p>
-          : <ListRows label={text.versionsTitle}>{versionList.map((v) => <ListRow key={v.revision} name={v.line} />)}</ListRows>}
+          : <ListRows label={text.versionsTitle}>{versionList.map((v) => {
+            const saved = savedAt.get(v.revision);
+            // A version saved (or a gap starting) outside every session has no moment of writing to show.
+            return <ListRow key={v.revision} name={v.line} action={saved && inSession(saved)
+              ? <Moment replayHref={replayHref} name={v.line} target={{ kind: "place", at: saved }} /> : null} />;
+          })}</ListRows>}
       </Section>
       <Section title={text.pastesTitle} basis={pastes.listed.length > 0 ? "observed" : null}>
         {pastes.listed.length === 0 ? <p className="meta">{text.pastesEmpty}</p> : (
           <ListRows label={text.pastesTitle}>{pastes.listed.map((p, i) => (
             <Entry key={i} line={`${segmentLine(p.at)}, ${characters(p.characters)}`}
-              note={text.sourceNotObserved} jump={<Jump id={pasteAnchor(i)} anchors={anchors} />} />
+              note={text.sourceNotObserved} way={<Moment replayHref={replayHref} name={segmentLine(p.at)}
+                target={eventTarget(record.changeAt, { kind: "paste", ...p.at, characters: p.characters })} />} />
           ))}</ListRows>
         )}
         <p className="meta">{text.pastesMeta(charactersGenitive(pastes.listedAboveCharacters))}</p>
@@ -153,16 +209,24 @@ function Sections({ read, anchors, replayHref }: { replayHref: string | null; re
         {transfers === null ? <Unavailable /> : transfers.length === 0 ? <p className="meta">{text.assistantEmpty}</p> : (
           <ListRows label={text.assistantTitle}>{transfers.map((t, i) => (
             <Entry key={i} line={segmentLine(t)}
-              note={text.assistantDetailsMissing} jump={<Jump id={assistantAnchor(i)} anchors={anchors} />} />
+              note={text.assistantDetailsMissing} way={<Moment replayHref={replayHref} name={segmentLine(t)}
+                target={eventTarget(record.changeAt, { kind: "assistant", ...t })} />} />
           ))}</ListRows>
         )}
         <p className="meta">{text.assistantNote}</p>
       </Section>
-      <Section title={text.gapsTitle}>
+      <Section title={text.gapsTitle} id={GAPS} basis={steps.length === 0 ? "observed" : gaps.items.length === 0 ? "declared" : null}>
         {hasGaps ? (
-          <ListRows label={text.gapsTitle}>{gaps.items.map((g, i) => (
-            <ListRow key={i} name={text.gap(at(g.previousEndedAt), at(g.nextStartedAt))} meta={text.gapWhy} />
-          ))}</ListRows>
+          <ListRows label={text.gapsTitle}>{[...gaps.items.map((g, i) => (
+            <ListRow key={i} name={gapLine(g)} meta={text.gapWhy}
+              action={inSession(g.previousEndedAt)
+              ? <Moment replayHref={replayHref} name={gapLine(g)} target={{ kind: "place", at: g.previousEndedAt }} /> : null} />
+          )), ...steps.map((step, i) => {
+            const line = stepsNotReceivedLine(step, at);
+            const from = step.previousEndedAt;
+            return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
+              action={from !== undefined && inSession(from) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: from }} /> : null} />;
+          })]}</ListRows>
         )
           : <p>{text.gapsNone}</p>}
       </Section>
@@ -179,7 +243,7 @@ function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
   const { summary } = read;
   return (
     <div className={local.state} data-record-state={summary.recordState}>
-      <Highlight label={text.stateTitle} title={summary.gaps.items.length > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
+      <Highlight label={text.stateTitle} title={gapCount(summary) > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
     </div>
   );
 }
@@ -188,28 +252,36 @@ function Row({ name, value, children }: { name: string; value: ReactNode; childr
   return <div className={local.row}><b>{name}</b><span>{value}</span>{children}</div>;
 }
 
-/** The rows of "O zapisu" the student reads too, from the same answers. */
-export function RecordRows({ summary, notes }: Pick<Extract<N10Read, { kind: "ready" }>, "summary" | "notes">) {
-  const gaps = summary.gaps.items.length;
+/** The rows of "O zapisu" the student reads too, from the same answers; `replayHref`, when given, adds the links. */
+export function RecordRows({ summary, notes, replayHref, from, gapsId = GAPS }: Pick<Extract<N10Read, { kind: "ready" }>, "summary" | "notes"> & {
+  replayHref?: string | null; from?: ReplayOrigin;
+  /** Null where the page has no list of the gaps. */
+  gapsId?: string | null;
+}) {
+  const gaps = gapCount(summary);
   const span = period(summary.sessions.items);
+  const integrity = gaps === 0 ? text.noGaps : text.gapCount(gaps);
   return (
     <>
-      <Row name={text.integrity} value={gaps === 0 ? text.noGaps : text.gapCount(gaps)}>
+      <Row name={text.integrity} value={replayHref === undefined ? integrity : <Explained to={gapsId}>{integrity}</Explained>}>
         <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged}</p>
       </Row>
-      <Row name={text.firstAndLast} value={span === null ? text.unavailable : `${at(span.from)}, ${at(span.to)}`}><p>{text.zagrebTime}</p></Row>
+      <Row name={text.firstAndLast} value={span === null ? text.unavailable : `${at(span.from)}, ${at(span.to)}`}><p>{text.zagrebTime}{span !== null && replayHref !== undefined && <>
+        {" "}<Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} label={text.findFirstSession} from={from} />
+        {" "}<Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} label={text.findLastSession} from={from} />
+      </>}</p></Row>
       <Row name={text.notesTitle} value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length} />
     </>
   );
 }
 
 /** "O zapisu": what the page knows about the record itself, one row each, then what it cannot show and all the data. */
-function AboutRecord({ read, children }: { read: Extract<N10Read, { kind: "ready" }>; children: ReactNode }) {
+function AboutRecord({ read, replayHref, children }: { read: Extract<N10Read, { kind: "ready" }>; replayHref: string | null; children: ReactNode }) {
   const { summary, notes } = read;
   return (
     <section className={local.about} aria-labelledby="o-zapisu">
       <h2 id="o-zapisu">{text.aboutTitle}</h2>
-      <RecordRows summary={summary} notes={notes} />
+      <RecordRows summary={summary} notes={notes} replayHref={replayHref} />
       {children}
     </section>
   );
@@ -230,16 +302,18 @@ function Bar({ work, workHref, replayHref }: { work: string | undefined; workHre
 /**
  * N-10 "Sažetak procesa" as its own page (WEB-2157). Daniel 24. 12. 2026.: the figures and how the work came about across the
  * page; behind "Svi podaci" the summary on the left and, on the right, the origin map
- * (`map`, N-10 br. 18; not part of this task). "Prikaži mjesto u radu" is offered only for an anchor the map
- * reports in `anchors`. There is no role prop: the summary is the one the student sees (PRODUCT §5 rule 5).
+ * (`map`, N-10 br. 18; not part of this task). Every claim about how the work came about leads to its moment in the
+ * replay, its session, or the part of this page that explains it (R-53). There is no role prop: the summary is the one the student sees (PRODUCT §5 rule 5).
  */
 /* The width at which the replay's bar drops the line under its title. */
 const PHONE = "(max-width: 900px)";
 const phoneSubscribe = (notify: () => void) => { const q = window.matchMedia?.(PHONE); q?.addEventListener("change", notify); return () => q?.removeEventListener("change", notify); };
 const phoneNow = () => window.matchMedia?.(PHONE).matches ?? false;
 
-export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, anchors = new Set(), task, header = null, after = null, digest, below, aside }: {
-  port: N10Port; documentId: string; workHref: string; signInHref: string; replayHref?: string | null; map?: ReactNode; anchors?: ReadonlySet<string>;
+export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, changeAt = null, firsts = null, task, header = null, after = null, digest, below, aside }: {
+  port: N10Port; documentId: string; workHref: string; signInHref: string; replayHref?: string | null; map?: ReactNode;
+  /** From the replay's record once it is read and verified: exact places instead of the session around a minute. */
+  changeAt?: ChangeAt | null; firsts?: ReadonlyMap<string, number> | null;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
   header?: ReactNode;
@@ -292,7 +366,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   }
   else {
     body = (
-        <div className={local.page}>
+        <div className={local.page} onClick={onJump}>
           <PlainPanels.Provider value={true}>
           <div className={local.main}>
             <div className={local.lead}>
@@ -306,12 +380,12 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
             {header !== null && <div className={local.overview}>{header}</div>}
             {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
             {below !== undefined && below(read)}
-            <AboutRecord read={read}>
+            <AboutRecord read={read} replayHref={replayHref}>
               <RecordLimits />
               <details className={local.all}>
                 <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
                 <div className={local.two}>
-                  <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} anchors={anchors} /></WorkPanel>
+                  <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} record={{ changeAt, firsts }} overview={header === null ? null : "kako-je-nastao"} /></WorkPanel>
                   {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
                 </div>
               </details>

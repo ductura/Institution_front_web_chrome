@@ -130,9 +130,13 @@ test("a footnote: Otvori shows its text", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Uredi", exact: true })).toBeVisible();
 });
 
-test("plain text keeps its own menu", async ({ page }) => {
+test("plain text opens the ring of tools and keeps its own menu on Shift+F10", async ({ page }) => {
   await newLine(page);
   await page.keyboard.type("Obična sintetična rečenica");
   await page.locator(".ProseMirror > p").nth(1).click({ button: "right", position: { x: 40, y: 10 } });
+  await expect(page.locator("[data-editor-ring] [role=menu]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toContainText("Na ovom mjestu");
 });

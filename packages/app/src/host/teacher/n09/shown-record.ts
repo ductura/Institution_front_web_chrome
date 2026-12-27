@@ -8,6 +8,7 @@
  * link, the saved place) is always the record's own step, which `stepOf` and `shownOf` translate.
  */
 import type { ReplaySession } from "@/client/replay";
+import type { FootnoteText } from "@/client/replay-record/replay-footnotes";
 import type { ParagraphHistoryEntry, ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import { blockStep } from "./block-step";
@@ -29,6 +30,9 @@ const saysNoMore = (step: ReplayPlayerChange, lead: ReplayPlayerChange): boolean
   && step.arrival?.recorded === lead.arrival?.recorded
   && (step.studio === undefined || lead.studio !== undefined)
   && (step.suggestion === undefined || (step.suggestion.beforeRevision === lead.suggestion?.beforeRevision && step.suggestion.authorRole === lead.suggestion.authorRole));
+
+const together = (a: FootnoteText | undefined, b: FootnoteText): FootnoteText =>
+  ({ removed: (a?.removed ?? "") + b.removed, inserted: (a?.inserted ?? "") + b.inserted });
 
 /** The steps shown with the change before them. Every doubt keeps a step on its own. */
 function joinedSteps(record: Player, changes: readonly ReplayPlayerChange[], sessions: readonly ReplaySession[]): Set<number> {
@@ -104,8 +108,8 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
     for (const e of record.paragraphHistory(blockId)) {
       const previous = out[out.length - 1];
       if (e.entry === "gap") out.push({ ...e, beforeIndex: shownOf(e.beforeIndex) });
-      // The joined step moved no text: only the paragraph's last wording is its own.
-      else if (previous?.entry === "change" && previous.index === shownOf(e.index)) out[out.length - 1] = { ...previous, after: e.after };
+      // The joined step moved no text of the paragraph: its last wording is its own, and the footnotes a named paragraph came with.
+      else if (previous?.entry === "change" && previous.index === shownOf(e.index)) out[out.length - 1] = { ...previous, after: e.after, ...(e.footnotes && { footnotes: together(previous.footnotes, e.footnotes) }), ...(e.cells && { cells: [...(previous.cells ?? []), ...e.cells] }) };
       else out.push({ ...e, index: shownOf(e.index) });
     }
     return out;

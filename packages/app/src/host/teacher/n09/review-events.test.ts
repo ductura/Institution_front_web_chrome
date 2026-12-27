@@ -14,11 +14,34 @@ const cite = (index: number, beforeCount: number, afterCount: number) => ({ inde
 
 it("places comments and the declaration at the last change of their revision and nowhere else", () => {
   expect(placeEvents({ threads: [thread(1, "teacher"), thread(null, "student"), thread(9, "student")], revision: 3 }, record, null, i => i))
-    .toEqual({ comments: [{ index: 100, role: "teacher" }], declaration: 300 });
+    .toEqual({ comments: [{ index: 100, role: "teacher" }], declarations: [300] });
+});
+
+it("places every comment, reply and attempt's declaration where the server says, and nowhere else", () => {
+  const row = (id: string, ...roles: ("teacher" | "student")[]) =>
+    ({ id, revision: 1, comments: roles.map((role, i) => ({ id: id + i, role })) }) as unknown as CommentThread;
+  const at = (threadId: string, position: number, revision: number) => ({ threadId, commentId: threadId + position, revision });
+  const moments = {
+    // Before the first saved revision, past the record, and one the list of comments does not have.
+    comments: [at("a", 0, 1), at("a", 1, 2), at("b", 0, 0), at("b", 1, 9), at("c", 0, 3)],
+    declarations: [{ attempt: 1, revision: 2 }, { attempt: 2, revision: 4 }],
+  };
+  const read = { threads: [row("a", "teacher", "student"), row("b", "teacher", "student")], revision: 4, moments };
+  const placed = placeEvents(read, record, null, i => i);
+  expect(placed).toEqual({ comments: [{ index: 100, role: "teacher" }, { index: 200, role: "student", reply: true }], declarations: [200, 400] });
+  const review = captionReview(changes, [], new Map(), [], false, placed);
+  expect(sentences(review.moments.get(200)!)).toBe(
+    "Uz ovu verziju rada student je odgovorio na komentar. Uz ovu verziju rada potvrđena je izjava o uporabi umjetne inteligencije.");
+  expect(review.priority).toEqual(expect.arrayContaining([100, 200, 400]));
+  const both = captionReview(changes, [], new Map(), [], false,
+    { comments: [{ index: 7, role: "teacher" }, { index: 7, role: "student", reply: true }] });
+  expect(sentences(both.moments.get(7)!)).toBe("Uz ovu verziju rada dodani su komentari.");
+  // A record that could not be read to its end places nothing on its last change.
+  expect([...captionReview(changes, [], new Map(), [], true, placed).moments.keys()]).toEqual([100, 200]);
 });
 
 it("titles each recorded moment in one sentence and plays what was written after a submission", () => {
-  const placed = { comments: [{ index: 100, role: "teacher" as const }], declaration: 300 };
+  const placed = { comments: [{ index: 100, role: "teacher" as const }], declarations: [300] };
   // A split moves a citation between two rows of one change: nothing was added.
   const sources = [cite(40, 0, 1), cite(60, 1, 0), cite(60, 0, 1)];
   const review = captionReview(changes, sources, new Map([[300, 1]]), [{ beforeIndex: 350 }], false, placed);

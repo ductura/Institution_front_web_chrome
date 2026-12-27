@@ -2,7 +2,7 @@
 // components with the same structure. The same approach as ED-OGL-4's shell/sample-parts.tsx; one layer later (to consolidate).
 //   svg(k, size)  = svg.icon 24 grid, stroke 1.75, aria-hidden
 //   note(t)       = p.note > svg(Info, 15) + text
-//   entry(...)    = button.entry > svg + span(b, small) + svg(ChevronRight, 15)
+//   entry(...)    = button.entry > svg + span(b, small) + svg(ChevronRight, 15); without an icon only the text
 //   infoBox(t, b) = div.infoBox > b + p
 //   empty(t)      = div.empty
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
@@ -28,12 +28,12 @@ export function OglNote({ children, ...rest }: { children: ReactNode } & Omit<HT
   return <p className={styles.note} {...rest}><OglIcon name="Info" size={15} />{children}</p>;
 }
 
-export function OglEntry({ icon, title, small, ...rest }: { icon: OglGlyph; title: ReactNode; small?: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function OglEntry({ icon, title, small, ...rest }: { icon?: OglGlyph; title: ReactNode; small?: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" className={styles.entry} {...rest}>
-      <OglIcon name={icon} />
+      {icon ? <OglIcon name={icon} /> : null}
       <span><b>{title}</b>{small ? <small>{small}</small> : null}</span>
-      <OglIcon name="ChevronRight" size={15} />
+      {icon ? <OglIcon name="ChevronRight" size={15} /> : null}
     </button>
   );
 }
