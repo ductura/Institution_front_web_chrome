@@ -119,3 +119,9 @@ it("groups the column by session and leaves what belongs to none under its own d
   expect(Array.from(host.querySelectorAll("li a"), (e) => e.textContent)).toEqual(["Prikaži mjesto u radu →"]);
   expect(host.textContent).not.toMatch(/\d{1,2}:\d{2}/);
 });
+
+it("R-53: a way of the legend leads to its first paragraph, only where the page asks", async () => {
+  await act(async () => { root.render(h(TextOrigin, { documentId: "d", call: async () => TEXT, replayHref: "/r", legendLinks: true })); });
+  expect([...host.querySelectorAll("header li a")].map((a) => [a.textContent, a.getAttribute("href")]))
+    .toEqual([["Upisano", "/r?iz=summary&odlomak=p1"], ["Zalijepljeno 1", "/r?iz=summary&odlomak=p2"]]);
+});

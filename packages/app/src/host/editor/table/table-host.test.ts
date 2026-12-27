@@ -250,6 +250,30 @@ describe("a pasted table", () => {
     expect(paste("samo tekst")).toBe(true);
     expect(tables()).toHaveLength(1);
   });
+
+  // ED-POB-11: "Zalijepi kao običan tekst" is the same paste with Shift held; the browser then hands over plain text only.
+  it("makes no table of a paste asked for as plain text, and makes one again on the next ordinary paste", async () => {
+    await render(4);
+    const events: unknown[] = [];
+    editor!.on("transaction", ({ transaction }) => { if (transaction.docChanged) events.push(transaction.getMeta("uiEvent")); });
+    const paste = (shiftKey: boolean, plain: string) => {
+      const key = { key: shiftKey ? "V" : "v", keyCode: 86, ctrlKey: true, shiftKey, bubbles: true, cancelable: true };
+      const clipboardData = { getData: (type: string) => (type === "text/plain" ? plain : "") };
+      act(() => {
+        editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", key));
+        editor!.view.dom.dispatchEvent(Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData }));
+        editor!.view.dom.dispatchEvent(new KeyboardEvent("keyup", key));
+      });
+    };
+    paste(true, "Mlin\tGodina\nOgledni\t1890");
+    expect(tables()).toHaveLength(0);
+    expect(editor!.getJSON().content!.map((node) => node.type)).toEqual(["paragraph", "paragraph"]);
+    expect(editor!.getText({ blockSeparator: "\n" })).toBe("Mlin\tGodina\nOgledni\t1890");
+    paste(true, "");
+    paste(false, "Pila\tGodina\nOgledna\t1901");
+    expect(tables()).toHaveLength(1);
+    expect(events).toEqual(["paste", "paste"]);
+  });
 });
 
 describe("All Tools size insertion", () => {

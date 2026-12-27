@@ -103,7 +103,7 @@ describe.each([4, 5] as const)("a conversion in a v%i work", (version) => {
     sheet.editor.commands.redo();
     sheet.pick("table");
     sheet.editor.commands.updateBlockAtom({ title: "Gradovi", source: "izrada autora" });
-    expect(sheet.to("paragraph")).toEqual(["tableOrigin"]);
+    expect(sheet.to("paragraph")).toEqual(["tableHeader", "tableCaption", "tableOrigin"]);
     expect(sheet.kinds()).toEqual(["paragraph:Uvod", "paragraph:Gradovi", "paragraph:Grad | Broj | ", "paragraph:Zadar | 2 | luka", "paragraph:izrada autora", "paragraph:Kraj"]);
     await sheet.replays();
   });
@@ -179,6 +179,112 @@ describe("what a conversion cannot carry", () => {
     expect(split(["Obična rečenica; s dodatkom.", "Druga rečenica."])).toEqual({ separator: "line", rows: [["Obična rečenica; s dodatkom."], ["Druga rečenica."]] });
     expect(split(["Grad; Broj", "Zadar; 2"], "line")).toEqual({ separator: "line", rows: [["Grad; Broj"], ["Zadar; 2"]] });
     expect(split([""])).toEqual({ blocked: "nothing" });
+  });
+
+  it("reads | round every line as a frame, and keeps the empty columns when a line has none", () => {
+    const rows = (...lines: string[]) => {
+      const sheet = open();
+      sheet.lines(...lines);
+      sheet.editor.commands.selectAll();
+      const plan = planConversion(sheet.editor.state, "table");
+      return plan.blocked === null ? plan.split!.rows : plan.blocked;
+    };
+    expect(rows("| Grad | Broj |", "| Zadar | |")).toEqual([["Grad", "Broj"], ["Zadar", ""]]);
+    expect(rows("| Grad | Broj |", "Zadar | 2")).toEqual([["", "Grad", "Broj", ""], ["Zadar", "2", "", ""]]);
+    expect(rows("|", "|")).toEqual([["", ""], ["", ""]]);
+    expect(rows("Grad | Broj", "", "Zadar | 2 | luka", "")).toEqual([["Grad", "Broj", ""], ["Zadar", "2", "luka"]]);
+  });
+
+  it("leaves out the line of dashes under a header, says so, and keeps dashes that are data", async () => {
+    const plan = (...lines: string[]) => {
+      const sheet = open();
+      sheet.lines(...lines);
+      sheet.editor.commands.selectAll();
+      const made = planConversion(sheet.editor.state, "table");
+      return made.blocked === null ? { rows: made.split!.rows.length, told: made.losses.includes("divider") } : made.blocked;
+    };
+    expect(plan("| Grad | Broj |", "|---|:---:|", "| Zadar | 2 |")).toEqual({ rows: 2, told: true });
+    expect(plan("Grad | Broj", "--- | ---", "Zadar | 2")).toEqual({ rows: 2, told: true });
+    // Not under the header, narrower than it, a dash for "no data", nothing below, or another separator.
+    expect(plan("Grad | Broj", "Zadar | 2", "--- | ---")).toEqual({ rows: 3, told: false });
+    expect(plan("Grad | Broj | Luka", "--- | ---", "Zadar | 2 | da")).toEqual({ rows: 3, told: false });
+    expect(plan("Grad | Broj", "- | -", "Zadar | 2")).toEqual({ rows: 3, told: false });
+    expect(plan("Grad | Broj", "--- | ---")).toEqual({ rows: 2, told: false });
+    expect(plan("Grad\tBroj", "---\t---", "Zadar\t2")).toEqual({ rows: 3, told: false });
+
+    const sheet = open();
+    sheet.lines("| Grad |  Broj |", "|---|---|", "| Zadar | 2 |");
+    sheet.all();
+    const before = sheet.editor.getJSON();
+    expect(sheet.to("table")).toEqual(["divider", "cellOrigin"]);
+    sheet.editor.commands.undo();
+    expect(sheet.editor.getJSON()).toEqual(before);
+    sheet.editor.commands.redo();
+    await sheet.replays();
+  });
+
+  it("takes a heading and list items as rows, with all their text and one step of undo", async () => {
+    const sheet = open();
+    sheet.lines("Grad | Broj", "Zadar | 2");
+    sheet.editor.commands.setTextSelection(2);
+    expect(sheet.to("heading2")).toEqual([]);
+    sheet.editor.commands.setTextSelection(sheet.editor.state.doc.content.size - 1);
+    expect(sheet.to("bulletItem")).toEqual([]);
+    sheet.all();
+    const before = sheet.editor.getJSON();
+    expect(sheet.to("table")).toEqual(["cellOrigin"]);
+    expect(sheet.editor.state.doc.firstChild!.attrs.rows).toEqual([["Grad", "Broj"], ["Zadar", "2"]]);
+    sheet.editor.commands.undo();
+    expect(sheet.editor.getJSON()).toEqual(before);
+    sheet.editor.commands.redo();
+    await sheet.replays();
+  });
+
+  it("puts a tab between cells that hold |, so the columns come back as they were", async () => {
+    const sheet = open();
+    sheet.lines("Skup;Oznaka", "A;a | b", ";");
+    sheet.editor.commands.selectAll();
+    expect(sheet.to("table")).toEqual(["cellOrigin"]);
+    sheet.pick("table");
+    const rows = [["Skup", "Oznaka"], ["A", "a | b"], ["", ""]];
+    sheet.editor.commands.updateBlockAtom({ rows });
+    sheet.pick("table");
+    const before = sheet.editor.getJSON();
+    expect(sheet.to("paragraph")).toEqual(["tableHeader", "tableOrigin"]);
+    expect(sheet.kinds()).toEqual(["paragraph:Skup\tOznaka", "paragraph:A\ta | b", "paragraph:\t", "paragraph"]);
+    sheet.editor.commands.selectAll();
+    expect(planConversion(sheet.editor.state, "table")).toMatchObject({ split: { separator: "tab", rows } });
+    sheet.editor.commands.undo();
+    expect(sheet.editor.getJSON()).toEqual(before);
+    sheet.editor.commands.redo();
+    await sheet.replays();
+  });
+
+  it("tells that a v5 table loses its measures and alignment, each on its own", () => {
+    const looks = { columnWidths: [140, 60], widthPercent: 60, align: "center", columnAligns: ["left", "right"], rowHeights: [20, 30] };
+    for (const [name, value] of Object.entries(looks)) {
+      const sheet = open(5);
+      sheet.lines("Grad | Broj", "Zadar | 2");
+      sheet.all();
+      sheet.to("table");
+      sheet.pick("table");
+      expect(planConversion(sheet.editor.state, "paragraph"), name).toMatchObject({ losses: ["tableHeader", "tableOrigin"] });
+      const pos = sheet.editor.state.selection.from;
+      sheet.editor.view.dispatch(sheet.editor.state.tr.setNodeAttribute(pos, name, value));
+      sheet.pick("table");
+      expect(planConversion(sheet.editor.state, "paragraph"), name).toMatchObject({ losses: ["tableHeader", "tableSizes", "tableOrigin"] });
+    }
+  });
+
+  it("refuses a table chosen together with the text beside it, and changes nothing", () => {
+    const sheet = open();
+    sheet.lines("Uvod", "Grad | Broj");
+    expect(sheet.to("table")).toEqual(["cellOrigin"]);
+    sheet.editor.commands.selectAll();
+    const before = sheet.editor.state.doc;
+    expect(sheet.to("paragraph")).toBe("otherBlock");
+    expect(sheet.to("table")).toBe("otherBlock");
+    expect(sheet.editor.state.doc).toBe(before);
   });
 
   it("leaves one empty paragraph where a table held no text", () => {

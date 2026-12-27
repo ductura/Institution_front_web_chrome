@@ -7,6 +7,7 @@
 .glance li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; min-width: 0; padding: 16px 20px 14px; border-left: 1px solid var(--rule-2); font-size: var(--fs-ui); line-height: 1.45; color: var(--ink-3); }
 .glance li:first-child { border-left: 0; }
 .glance b { font: 500 var(--fs-display-sm)/1.25 var(--ff-ui); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.glance b a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .glance b[data-missing] { font-size: var(--fs-ui); line-height: 30px; letter-spacing: 0; color: var(--ink-3); }
 .picture { display: flex; align-items: center; height: 14px; max-width: 170px; }
 .picture svg:not(.range) { color: var(--ink-3); }

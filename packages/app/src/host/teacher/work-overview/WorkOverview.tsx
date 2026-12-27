@@ -27,7 +27,7 @@ import styles from "./overview.module.css";
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, about, onRecord, replayInBar = false }: {
+export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, about, onRecord, onFirsts, replayInBar = false }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
@@ -39,6 +39,8 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   about?: ReactNode;
   /** A setter of state: told how to find the change of an event once the record is read, and null before that. */
   onRecord?: Dispatch<SetStateAction<ChangeAt | null>>;
+  /** Told the first change of every session the record can name, by the session's start. */
+  onFirsts?: (firsts: ReadonlyMap<string, number>) => void;
 }) {
   const { rows, bursts, known } = useTimeline(documentId, summary);
   const { mixes, changeAt } = useSessionMixes(documentId, rows);
@@ -46,6 +48,12 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   useEffect(() => { onRecord?.(() => changeAt); }, [onRecord, changeAt]);
   const sent = useSent(documentId, rows.length > 0);
   const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
+  useEffect(() => {
+    onFirsts?.(new Map(rows.flatMap((row, i) => {
+      const first = columns[i]?.first ?? null;
+      return first === null ? [] : [[row.from, first] as const];
+    })));
+  }, [onFirsts, rows, columns]);
   const most = useMostColumns();
   const { unit, groups } = useMemo(() => groupSessions(rows.map((r) => r.from), most.sessions, most.periods), [rows, most]);
   const periods = useMemo(() => (unit === "session" ? columns : periodColumns(columns, by, groups)), [unit, groups, columns, by]);

@@ -2,8 +2,9 @@
 // invented.
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
-import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { pressBarItem } from "./fixtures/table-bar";
@@ -26,8 +27,22 @@ const document = {
   ],
 };
 
-async function openWork(page: Page) {
-  const jcs = canonicalizeJcs(document);
+/** A v5 work whose table has its own measures, and lines with | round them. */
+const measured = {
+  ...document,
+  schemaVersion: 5,
+  nodes: [
+    { type: "heading", id: id(10), level: 1, children: [plain("Ogledni rad")] },
+    { type: "table", id: id(16), rows: [["Skup", "Oznaka"], ["Sjeverni", "a | b"]], header: true, stripes: false, landscape: false, title: "Oznake gredica", columnWidths: [140, 60] },
+    { type: "paragraph", id: id(17), children: [plain("| Gredica | Broj |")] },
+    { type: "paragraph", id: id(19), children: [plain("|---|---|")] },
+    { type: "paragraph", id: id(18), children: [plain("| Južna | 4 |")] },
+    { type: "paragraph", id: id(15), children: [plain("Kraj rada.")] },
+  ],
+};
+
+async function openWork(page: Page, content: object = document, version: 4 | 5 = 4) {
+  const jcs = canonicalizeJcs(content as never);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -41,7 +56,7 @@ async function openWork(page: Page) {
     const result = JSON.parse(response.body ?? "{}");
     delete result.schemaVersion;
     return route.fulfill({ json: {
-      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      ...result, workKind: "text", workSchemaVersion: version, revisionZeroHash: version === 4 ? REVISION_ZERO_V4_SHA256 : REVISION_ZERO_V5_SHA256,
       documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
     } });
   });
@@ -220,3 +235,41 @@ test.describe("on a phone", () => {
     await expect(editor.locator('p[data-block="quote"]')).toHaveCount(1);
   });
 });
+
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`from the command list at ${width}px: a table says its measures go, and lines framed by | become one`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const editor = await openWork(page, measured, 5);
+    await setTheme(page, "dark");
+    const run = async (name: string) => {
+      await page.keyboard.press("Control+k");
+      await page.getByRole("combobox", { name: "Pretraži naredbe" }).fill(name);
+      await expect(page.getByRole("option", { name }).first()).toBeVisible();
+      await page.keyboard.press("Enter");
+      // On a phone a command first shows what it does, with one button to run it.
+      if (width === 390) await page.getByRole("complementary", { name }).getByRole("button").click();
+    };
+    await line(page, "| Gredica | Broj |").click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+End");
+    await run("Pretvori retke u tablicu");
+    const toTable = page.getByRole("dialog", { name: "Pretvori u tablicu" });
+    await expect(toTable.getByRole("status")).toHaveText("2 × 2");
+    await expect(toTable).toContainText("redak crtica ispod zaglavlja");
+    await toTable.getByRole("button", { name: "Odustani" }).click();
+    await expect(line(page, "| Južna | 4 |")).toHaveCount(1);
+
+    // From one cell: the whole table is meant, never a part of it.
+    await editor.locator('[data-atom="table"] td').first().click();
+    await run("Pretvori u tekst");
+    const losses = page.getByRole("dialog", { name: "Prije pretvaranja" });
+    for (const lost of ["istaknuti redak zaglavlja", "natpis i broj tablice", "širinu i poravnanje tablice i stupaca"]) await expect(losses).toContainText(lost);
+    await losses.getByRole("button", { name: "Pretvori" }).click();
+    await expect(editor.locator('[data-atom="table"]')).toHaveCount(0);
+    await expect(line(page, "Sjeverni\ta | b")).toHaveCount(1);
+    await page.keyboard.press("Control+z");
+    await expect(editor.locator('[data-atom="table"]')).toHaveCount(1);
+  });
+}

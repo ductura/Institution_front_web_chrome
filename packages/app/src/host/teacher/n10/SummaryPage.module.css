@@ -21,7 +21,12 @@
 .who { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
 @media (max-width: 900px) { .page .figures ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .body { padding: 16px var(--gutter-r) 40px var(--gutter-l); } }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; min-width: 0; }
-@media (min-width: 1200px) { .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(300px, 356px); gap: 56px; align-items: start; } }
+/* Side by side the two columns are parted by a 1 px rule over their whole height, 28 px on each side (Daniel 27. 12. 2026.). */
+@media (min-width: 1200px) {
+  .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(329px, 385px); gap: 28px; }
+  .page > .main { align-content: start; }
+  .page > .aside { padding-inline-start: 28px; border-inline-start: 1px solid var(--rule-2); }
+}
 .main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
 .aside { min-width: 0; }
 .lead { display: grid; gap: 10px; }
@@ -77,4 +82,11 @@ section.roomy:first-of-type { padding-block-start: 12px; }
 .two details > summary { min-block-size: 44px; }
 .two { display: grid; gap: 20px; align-items: start; min-width: 0; }
 .side { min-width: 0; display: grid; gap: 18px; align-content: start; }
+/* No card inside "Svi podaci" either (Daniel): the list of sessions, the record's limits and the tables are ruled rows. */
+.two details[data-row] { --details-line: 1px 0; --details-radius: 0; --details-ground: none; --details-pad: 0px; box-shadow: none; }
+.two details[data-row]:not([open]) > summary::after { content: "›"; margin-inline-start: auto; color: var(--ink-3); }
+.side > section:has(> :global(#record-limits-title)) { padding-inline: 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.all table:has(td[data-label]) { --glass-fill: none; --glass-card: transparent; --glass-rim: transparent; --glass-sheen: none; --radius-glass: 0px; --radius-control: 0px; border-spacing: 0; }
+@media (min-width: 641px) { .all table:has(td[data-label]) tbody tr > * { box-shadow: inset 0 -1px var(--rule-2); } }
+@media (max-width: 640px) { .all table:has(td[data-label]) tbody tr { padding-inline: 0; box-shadow: inset 0 -1px var(--rule-2); } }
 .state { margin-block: 4px 8px; }

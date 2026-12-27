@@ -5,6 +5,7 @@
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-ui); line-height: 1.4; color: var(--ink-2); }
+.legend a { display: flex; align-items: center; gap: 8px; color: inherit; text-underline-offset: 3px; }
 .legend svg { flex: none; color: var(--k); }
 .legend b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .quiet { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); }
