@@ -52,7 +52,7 @@ export const pregledHr = {
   definitionLabel: "Značenje",
   add: "Dodaj pojam",
   remove: "Ukloni",
-  noTerms: "Još nema upisanih pojmova.",
+  noTerms: "Još nema upisanih pojmova. Upišite prvi u polje iznad.",
   termsTitle: "Vaši pojmovi",
   termCount: (n: number) => `Pojam se pojavljuje u tekstu: ${n}`,
   termAbsent: "Pojam se još ne pojavljuje u tekstu.",

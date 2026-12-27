@@ -22,13 +22,13 @@ export const formulaDialogEn: FormulaDialogText = {
     sum: "sum", product: "product", integral: "integral", indefinite: "indefinite integral", limit: "limit",
     derivative: "derivative", partial: "partial derivative",
     matrix: "2×2 matrix", matrix3: "3×3 matrix", determinant: "determinant", system: "system of equations",
-    piecewise: "piecewise function", calculation: "step-by-step calculation",
+    piecewise: "piecewise function", aligned: "aligned equations", calculation: "step-by-step calculation",
     chem: "chemical formula", reaction: "reaction", equilibrium: "equilibrium reaction", quantity: "number and unit",
   },
   shapeNames: {
     fraction: "Fraction", derivative: "Derivative", root: "Root", script: "Power and index", brackets: "Brackets", accent: "Mark above",
     func: "Function", log: "Logarithm", limit: "Limit", binomial: "Binomial", text: "Plain text", sum: "Sum or product",
-    integral: "Integral", matrix: "Matrix", cases: "System", calculation: "Step-by-step calculation", reaction: "Reaction",
+    integral: "Integral", matrix: "Matrix", cases: "System", aligned: "Aligned equations", calculation: "Step-by-step calculation", reaction: "Reaction",
     substance: "Chemical formula", quantity: "Number and unit",
   },
   signNames: {
@@ -72,11 +72,15 @@ export const formulaDialogEn: FormulaDialogText = {
     if (shape === "matrix") { const [r, c] = place(key); return { label: `Row ${r}, column ${c}` }; }
     const row = Number(key.slice(1));
     if (shape === "cases") return key.startsWith("c") ? { label: `Condition ${row}`, example: "x > 0" } : { label: `Expression ${row}`, example: "x+y=1" };
+    if (shape === "aligned") {
+      if (key.startsWith("t")) return { label: `Text after row ${row}`, example: "which gives" };
+      return key.startsWith("l") ? { label: `Row ${row}, left`, example: "x" } : { label: `Row ${row}, right`, example: "2y+1" };
+    }
     return key === "left" ? { label: "What you calculate", example: "F" } : { label: `Step ${row}`, example: row === 1 ? "m a" : "12" };
   },
   controls: {
     kind: "Type", degree: "With a degree", sup: "Power", sub: "Index", partial: "Partial", order: "Order",
-    limits: "With limits", rows: "Rows", cols: "Columns", steps: "Steps", conditions: "With conditions", numbers: "Step numbers",
+    limits: "With limits", rows: "Rows", cols: "Columns", steps: "Steps", conditions: "With conditions", numbers: "Step numbers", text: "Text between rows",
     arrow: "Arrow", over: "Condition above the arrow", fewer: (what) => `${what}: fewer`, more: (what) => `${what}: more`,
   },
   choices: {
@@ -88,6 +92,9 @@ export const formulaDialogEn: FormulaDialogText = {
     sin: "sin", cos: "cos", tan: "tan", cot: "cot", arcsin: "arcsin", arccos: "arccos", arctan: "arctan", ln: "ln", exp: "exp",
   },
   units: "Common units",
+  balanced: "Both sides hold the same atoms and charge. This is a help with checking, not a grade.",
+  unbalanced: (differences) => `The sides differ: ${differences.join("; ")}. This is a help with checking, not a grade.`,
+  difference: (what, left, right) => `${what || "charge"} left ${left}, right ${right}`,
   parts: "Parts of the formula",
   continueAfter: "Continue after this part",
   nextBlank: "Next blank",
@@ -105,6 +112,12 @@ export const formulaDialogEn: FormulaDialogText = {
   broken: "Check the formula syntax. Your input is still here.",
   tooLong: (length, max) => `The formula has ${length} characters. The limit is ${max}.`,
   refused: "Could not save the formula. Check your input and try again.",
+  openWindow: "Open in window",
+  copyLatex: "Copy LaTeX",
+  copyMathml: "Copy MathML",
+  copied: "Copied.",
+  copyFailed: "Copying did not work.",
+  pictureStays: "A picture of a formula stays a picture and is not turned into notation. Insert it as a picture or retype the formula here.",
   confirm: "Confirm",
   cancel: "Cancel",
   close: "Close",

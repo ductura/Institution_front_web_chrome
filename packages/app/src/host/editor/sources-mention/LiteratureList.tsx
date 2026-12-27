@@ -166,7 +166,7 @@ export function LiteratureList({ assignmentId, sync }: {
     </div>
     <SourceList items={items.map((i) => ({ ...i, uses: citationCount(doc, i.id), ...(byChapter ? { here: citedHere.has(i.id) } : {}) }))} editable={editable} byChapter={byChapter}
       // The work page puts StudentBibliographyHost ("Stanje literature") right under this list (WorkEditorPage literature).
-      summaryElsewhere emptyText={t.listEmpty}
+      summaryElsewhere emptyText={editable ? t.listEmptyNext : t.listEmpty}
       lead={<>
         <div className={styles.scope}>
           <div role="group" aria-label={t.scope}>

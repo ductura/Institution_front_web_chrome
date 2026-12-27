@@ -10,6 +10,7 @@ export const readingSettingsHr = {
   lineHeight: "Prored na zaslonu",
   customise: "Prilagodi alate",
   rowParts: "Sadržaj i komentari",
+  contents: "Raspored lijevog stupca",
   font: {
     label: "Pismo za čitanje",
     standard: "Zadani",

@@ -15,10 +15,10 @@ import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./
 
 type Request = { kind: AcademicAtom; document: Node } & (
   | { mode: "insert"; from: number; to: number; picking?: true }
-  | { mode: "read"; pos: number; node: Node; anchor: HTMLElement | null }
+  | { mode: "read"; pos: number; node: Node; anchor: HTMLElement | null; edit: boolean }
 );
 
-export type FootnotePreviewTarget = { preview?: { anchor: HTMLElement; onDismiss: () => void } };
+export type FootnotePreviewTarget = { preview?: { anchor: HTMLElement; onDismiss: () => void; edit?: boolean } };
 
 /** The footnote dialog to open; the host passes its own (PIL-K-FUSNOTA), the old one is the default. */
 export type FootnoteDialogComponent = ComponentType<ComponentProps<typeof FootnoteDialog> & FootnotePreviewTarget>;
@@ -36,13 +36,13 @@ export function useV3EditorDialogs(
   useEffect(() => {
     if (!active) return;
     const view = active.view;
-    const inspect = (pos: number) => {
+    const inspect = (pos: number, edit = false) => {
       const node = view.state.doc.nodeAt(pos);
       const kind = node?.type.name;
       if (!node || (kind !== "footnote" && kind !== "crossReference")) return false;
       const dom = view.nodeDOM(pos);
       const anchor = kind === "footnote" && dom instanceof HTMLElement ? dom : null;
-      setRequest({ kind, mode: "read", pos, node, anchor, document: view.state.doc });
+      setRequest({ kind, mode: "read", pos, node, anchor, edit, document: view.state.doc });
       return true;
     };
     // A touch or assistive click can have zero coordinates or land on a wrapped
@@ -56,9 +56,11 @@ export function useV3EditorDialogs(
     };
     const click = (event: MouseEvent) => {
       const pos = markPos(event);
-      if (pos !== null && inspect(pos)) { event.preventDefault(); return; }
+      // ED-POB-02: a double click goes straight to the text of the note.
+      const edit = event.detail >= 2;
+      if (pos !== null && inspect(pos, edit)) { event.preventDefault(); return; }
       const hit = view.posAtCoords(new DOMRect(event.clientX, event.clientY));
-      if (hit && hit.inside >= 0 && inspect(hit.inside)) event.preventDefault();
+      if (hit && hit.inside >= 0 && inspect(hit.inside, edit)) event.preventDefault();
     };
     // Both inline marks are focusable buttons: Enter and Space inspect them too.
     const key = (event: KeyboardEvent) => {
@@ -158,9 +160,9 @@ export function useV3EditorDialogs(
       const text = request.node.attrs.text;
       if (typeof text === "string") {
         const note = { number, text };
-        const preview = request.anchor ? { anchor: request.anchor, onDismiss: close } : undefined;
+        const preview = request.anchor ? { anchor: request.anchor, onDismiss: close, edit: request.edit } : undefined;
         dialog = writable()
-          ? <Footnote key={request.pos} mode="edit" note={note} preview={preview}
+          ? <Footnote key={`${request.pos}:${request.edit}`} mode="edit" note={note} preview={preview}
               onSave={(next) => change({ text: next })} onRemove={() => change()} onClose={closeToEditor} />
           : <Footnote key={request.pos} mode="read" note={note} preview={preview} onClose={closeToEditor} />;
       }

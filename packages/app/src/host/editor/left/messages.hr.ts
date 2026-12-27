@@ -129,9 +129,9 @@ export const leftHr = {
   },
   figures: {
     none: "Nema prikaza ni fusnota.",
-    noVisuals: "Rad još nema tablica ni slika.",
+    noVisuals: "Rad još nema tablica ni slika. Dodajte ih kroz Umetni.",
     footnotes: "Fusnote",
-    noFootnotes: "Još nema fusnota.",
+    noFootnotes: "Još nema fusnota. Prvu dodajte kroz Umetni.",
     table: "Tablica",
     figure: "Slika",
     footnote: "Fusnota",

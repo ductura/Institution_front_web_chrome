@@ -108,7 +108,11 @@ const shorten = (text: string, max = 80) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
-type Hit = { readonly offset?: number; readonly excerpt: string; readonly note?: string };
+type Hit = {
+  readonly offset?: number; readonly excerpt: string; readonly note?: string;
+  /** What "nije greška" remembers in place of the excerpt, where one place can have several findings with the same words. */
+  readonly remember?: string;
+};
 
 const hasSource = (sentence: string, next: string | undefined) =>
   sentence.includes(CITATION_MARK) || /\([^()]*\d{4}[^()]*\)/u.test(sentence) || (next !== undefined && /^(?:isto|ibid)/iu.test(next));
@@ -298,6 +302,13 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
   doc.blocks.forEach((block, index) => {
     // ED-CIJELI D65: a table or an image needs a title, the caption its number and the references come from.
     if (block.figure && !block.figure.titled) out.push({ kind: "str", block: index, hit: { excerpt: block.figure.kind === "table" ? "Tablica" : "Slika", note: `noCaption:${block.figure.kind}` } });
+    // IDE-R11: only a table; rows of unequal width cannot be written (document schema §5.1), so the columns need no check.
+    if (block.figure?.kind === "table") {
+      const { title = "", sourced, empty = 0 } = block.figure;
+      const excerpt = shorten(title) || "Tablica";
+      if (!sourced) out.push({ kind: "str", block: index, hit: { excerpt, note: "noSource", remember: `izvor:${title}` } });
+      if (empty > 0) out.push({ kind: "str", block: index, hit: { excerpt, note: `emptyCells:${empty}`, remember: `prazno:${title}` } });
+    }
     const m = /^\s*(?:ključne riječi|keywords)\s*:\s*(.+)$/iu.exec(block.text);
     if (!m) return;
     const count = m[1]!.split(/[,;]/u).map((s) => s.trim()).filter((s) => s !== "").length;
@@ -341,7 +352,7 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, opt
     return {
       id: `${base}:${n}`, kind, severity: kind === "hole" ? "required" : "advisory", block: index, blockId: block.id,
       ...(hit.offset !== undefined ? { offset: hit.offset } : {}),
-      pos: block.pos, chapter: block.chapter, excerpt: hit.excerpt, note: hit.note ?? "", key: `${kind}|${hit.excerpt.slice(0, 40)}`,
+      pos: block.pos, chapter: block.chapter, excerpt: hit.excerpt, note: hit.note ?? "", key: `${kind}|${(hit.remember ?? hit.excerpt).slice(0, 40)}`,
     };
   });
 }

@@ -96,17 +96,24 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await picture.click();
     await page.getByRole("button", { name: "Izreži", exact: true }).click();
 
-    const dialog = page.getByRole("dialog", { name: "Izreži sliku", exact: true });
-    await expect(dialog.getByRole("img", { name: "Pregled slike za izrezivanje" })).toBeVisible();
-    const left = dialog.getByRole("slider", { name: "Lijevo", exact: true });
+    // On the picture itself: an edge is dragged, or moved with the keyboard, and written only when applied.
+    const left = editor.getByRole("slider", { name: "Lijevo", exact: true });
+    const box = (await editor.locator("[data-image-crop]").boundingBox())!;
+    const handle = (await left.boundingBox())!;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(handle.x + handle.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + box.width / 4, y, { steps: 5 });
+    await page.mouse.up();
+    await expect(left).toHaveAttribute("aria-valuenow", "25");
     await left.focus();
     await page.keyboard.press("End");
-    await expect(left).toHaveValue("45");
+    await expect(left).toHaveAttribute("aria-valuenow", "45");
     await settle(page);
-    expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations).toEqual([]);
+    expect((await new AxeBuilder({ page }).include("[data-image-crop]").analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    await dialog.getByRole("button", { name: "Izreži", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
+    await page.getByRole("button", { name: "Primijeni izrez", exact: true }).click();
+    await expect(editor.locator("[data-image-crop]")).toHaveCount(0);
 
     // 55 % of 200 px by 100 px is left.
     await expect.poll(ratio).toBe(1.1);

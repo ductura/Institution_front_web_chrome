@@ -143,7 +143,7 @@ describe("the conflict row through the real dialog", () => {
         h(SaveChipMirror, { text: "Izmjene iz druge kartice", dot: "local" }),
         h(SaveStateMirror, { level: "conflict", blocked: false }),
         h(WorkspaceTopBar, { assignmentId: "00000000-0000-4000-8000-000000000612", title: "Ogledni rad" }),
-        h(ConflictDialog, { offer: { serverVersion, local: () => null, resolve } })));
+        h(ConflictDialog, { offer: { serverVersion, local: () => null, resolve, bothOffered: true } })));
     });
     const chip = [...host.querySelectorAll<HTMLButtonElement>("button[aria-haspopup=dialog]")].find((b) => b.getAttribute("aria-label")?.startsWith(saveStateHr.open));
     expect(chip).toBeDefined();
