@@ -16,9 +16,10 @@ const plain = (text: string) => ({ type: "text", text, marks: [] as object[] });
 const FIRST = "Gredica uz potok daje više od gredice na brijegu.";
 const SECOND = "Razlika je najveća u lipnju, kad kiša izostane.";
 const LONG = `${FIRST} ${SECOND} Zato se zalijevanje bilježi svaki dan, i to ujutro i navečer.`;
+const SOURCE = { id: id(60), type: "book", authors: [{ kind: "person", family: "Ogledni", given: "Autor" }], year: 2020, title: "Ogledna knjiga", place: "Zagreb", publisher: "Ogledna naklada" };
 const written = (...fields: object[]) => canonicalizeJcs({
   ...FIXTURE_V4,
-  sources: [],
+  sources: [SOURCE],
   nodes: [
     { type: "heading", id: id(10), level: 1, children: [plain("Ogledni vrt")] },
     { type: "paragraph", id: id(11), children: [plain("Vrt je podijeljen u četiri gredice jednake površine, a svaka ima svoj raspored sadnje i svoju bilježnicu.")] },
@@ -399,7 +400,52 @@ test.describe("on a computer", () => {
     return [state.doc.textBetween(state.selection.from, state.selection.to), state.selection.$from.parent.textContent];
   })).toEqual([text, expect.stringContaining(inside)]);
 
+  /** The reason in red, new for this command: the message stays until it is closed, and an old one would hide a missing one. */
+  const refused = async (page: Page, what: string) => {
+    const reason = page.getByRole("region", { name: "Obavijesti" }).getByRole("alert").locator(":scope > *").filter({ hasText: "Prvo kliknite u tekst rada." });
+    await expect(reason, what).toHaveCount(1);
+    await reason.getByRole("button", { name: "Zatvori" }).click();
+    await expect(reason, what).toHaveCount(0);
+  };
+  /** The button for the place of the cursor ("Navod ▾"), and one of its items. */
+  const chooseHere = async (page: Page, button: string, item: string) => {
+    await page.locator("[data-editor-chrome]").getByRole("button", { name: `${button} ▾`, exact: true }).click();
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
+  };
+  const CITED = [
+    { type: "heading", id: id(50), level: 2, children: [plain("Zalijevanje gredica")] },
+    { type: "paragraph", id: id(51), children: [plain("Suša je kratka "), { type: "citation", sourceId: SOURCE.id }] },
+  ];
+
   for (const [name, field] of ELSEWHERE) {
+    test(`from ${name} the button of the place removes no citation and no picture left in the text`, async ({ page }) => {
+      test.slow();
+      const editor = await openWork(page, ...CITED, ...FIELDS);
+      const kinds = () => editor.evaluate((el) => {
+        const found: string[] = [];
+        (el as unknown as { editor: { state: { doc: { descendants(each: (node: { type: { name: string } }) => void): void } } } }).editor.state.doc.descendants((node) => { found.push(node.type.name); });
+        return found;
+      });
+      const before = await kinds();
+      const picture = editor.locator("[data-image-status]").first();
+      for (const [button, item, kind, go] of [
+        ["Navod", "Ukloni navod", "citation", async () => { await editor.getByText("Suša je kratka").click(); await page.keyboard.press("End"); }],
+        ["Slika", "Ukloni", "image", async () => { await picture.click({ timeout: 9000 }); await expect(page.locator("[data-editor-chrome]").getByRole("button", { name: "Slika ▾", exact: true })).toBeVisible(); }],
+      ] as const) {
+        await go();
+        await field(page).click();
+        await chooseHere(page, button, item);
+        await refused(page, item);
+        expect(await kinds(), item).toEqual(before);
+        // From the text, or with the picture picked, the same item works.
+        await go();
+        await chooseHere(page, button, item);
+        await expect.poll(kinds, { message: item }).not.toContain(kind);
+        await editor.press("Control+z");
+        await expect.poll(kinds, { message: item }).toEqual(before);
+      }
+    });
+
     test(`from ${name} Uredi keeps the other version and the quote`, async ({ page }) => {
       test.slow();
       const editor = await openWork(page, ...CHOICES, ...FIELDS);
@@ -413,7 +459,7 @@ test.describe("on a computer", () => {
         await chosen(page, "", text);
         await field(page).click();
         await choose();
-        await expect(page.getByText("Prvo kliknite u tekst rada.").first()).toBeVisible();
+        await refused(page, text);
         expect(await editor.locator(":scope > *").allInnerTexts(), text).toEqual(before);
         // From the text the same item works.
         await editor.getByText(text).click();
@@ -427,9 +473,10 @@ test.describe("on a computer", () => {
 
     test(`from ${name} the row and Umetni write over no word marked in the text`, async ({ page }) => {
       test.slow();
+      // Wide enough for the bar to show the first three; "Za provjeru" is folded at every width and stands in "Svi alati".
+      await page.setViewportSize({ width: 3200, height: 900 });
       const editor = await openWork(page, ...FIELDS);
       const before = await editor.locator(":scope > *").allInnerTexts();
-      const row = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
       const leave = async () => {
         const at = await spot(page, "travnja");
         // Two double clicks closer than half a second would mark the paragraph.
@@ -439,18 +486,22 @@ test.describe("on a computer", () => {
         await field(page).click();
       };
       const untouched = async (what: string) => {
-        await expect(page.getByText("Prvo kliknite u tekst rada.").first(), what).toBeVisible();
+        await refused(page, what);
         await expect(page.getByRole("dialog"), what).toHaveCount(0);
         expect(await editor.locator(":scope > *").allInnerTexts(), what).toEqual(before);
       };
-      for (const tool of ["footnote", "table", "char", "hole"]) {
-        const button = row.locator(`button[data-tool="${tool}"]`).first();
-        // On a narrower row the tool is in "Svi alati", where it is grey (the tests above).
-        if (!await button.isVisible()) continue;
+      for (const tool of ["footnote", "table", "char"]) {
+        const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`).first();
+        await expect(button, tool).toBeVisible();
         await leave();
         await button.click();
         await untouched(tool);
       }
+      await leave();
+      await openAllTools(page, "Za provjeru");
+      await expect(allTools(page).list.getByRole("option", { name: /^Za provjeru/u }).first()).toHaveAttribute("aria-disabled", "true");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       for (const label of [/^Za provjeru/u, /^Znakovi/u, /^Fusnota/u, /^Tablica/u, /^Formula$/u, /^Vlastite fraze/u]) {
         await leave();
         await clickBarTool(page, "insert", /^Umetni/u);
@@ -468,6 +519,35 @@ test.describe("on a computer", () => {
     });
   }
 
+  test("from a title the button of a heading opens no reference over a word marked in it", async ({ page }) => {
+    const editor = await openWork(page, ...CITED, ...FIELDS);
+    const before = await editor.locator(":scope > *").allInnerTexts();
+    const [, field] = ELSEWHERE[0];
+    const at = await spot(page, "gredica");
+    await page.mouse.dblclick(at.x, at.y);
+    await chosen(page, "gredica", "Zalijevanje");
+    await field(page).click();
+    await chooseHere(page, "Naslov", "Uputi na ovaj naslov");
+    await refused(page, "marked");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await editor.locator(":scope > *").allInnerTexts()).toEqual(before);
+    // With nothing marked the reference only adds, so its window opens.
+    await page.waitForTimeout(600);
+    await page.mouse.click(at.x, at.y);
+    await chosen(page, "", "Zalijevanje");
+    await field(page).click();
+    await chooseHere(page, "Naslov", "Uputi na ovaj naslov");
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+
+  test("from a cell the button of its table removes that table", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await chooseHere(page, "Tablica", "Ukloni");
+    await expect(editor.locator('[data-atom="table"]')).toHaveCount(0);
+    await expect(editor.locator("[data-image]")).toHaveCount(1);
+  });
+
   test("beside the drawn dot a click goes to the text", async ({ page }) => {
     await openWork(page);
     const at = await spot(page, "bilježi svaki");
@@ -483,10 +563,6 @@ test.describe("on a computer", () => {
   test("after a click Tab does what it does without the ring", async ({ page }) => {
     const editor = await openWork(page);
     const at = await spot(page, "travnja");
-    await page.mouse.click(at.x, at.y);
-    await centre(page);
-    await page.keyboard.press("Tab");
-    await expect(page.locator("[data-editor-ring] > button:focus")).toHaveCount(0);
     // At the start of a paragraph the sheet keeps the key and the cursor.
     await page.mouse.click(at.x, at.y);
     await page.keyboard.press("Home");
@@ -499,6 +575,12 @@ test.describe("on a computer", () => {
     await page.keyboard.press("Tab");
     await expect(editor).toBeFocused();
     await expect(paragraph(page, "Mjerenja")).toHaveText("Mjerenja traju od travnja do rujna.");
+    // Elsewhere the key leaves the text, past the dot. Last: the browser then scrolls the sheet to the next button, and
+    // a place measured before that is another place.
+    await page.mouse.click(at.x, at.y);
+    await centre(page);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-editor-ring] > button:focus")).toHaveCount(0);
   });
 
   test("a work locked while the ring is open is not changed", async ({ page }) => {
