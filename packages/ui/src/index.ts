@@ -72,6 +72,7 @@ export { type SearchableListItem } from "./components/searchable-list/search";
 export { foldSearch, searchMatcher } from "./search";
 export { SearchField, type SearchFieldGroup, type SearchFieldItem, type SearchFieldProps, type SearchFieldSize } from "./components/search-field/SearchField";
 export { foldDiacritics, highlightMatch, hrCount, hrPlural, matchesIgnoringDiacritics } from "./components/search-field/search-field-logic";
+export { ToolRing, besidePointer, type RingItem, type RingOpen, type RingPlace, type ToolRingProps } from "./components/tool-ring";
 export { ObjectToolbar, type ObjectToolbarAction, type ObjectToolbarProps } from "./components/object-toolbar";
 export { PreviewDialog, type PreviewDialogProps, type PreviewKind } from "./components/preview-dialog";
 export { CommentThread, replyKeyAction, replyText, visibleEntries, type CommentEntry, type CommentThreadData, type CommentThreadLabels, type CommentThreadProps } from "./components/comment-thread";
