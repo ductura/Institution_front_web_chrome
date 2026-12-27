@@ -68,6 +68,9 @@ export function moveParagraphInEditor(editor: Editor, direction: MoveDirection):
   // Up: in front of the previous block (positions before the cut are unchanged). Down: after the next block.
   const at = direction === "up" ? offsetOf(doc, first - 1) : cut.mapping.map(offsetOf(doc, end + 1));
   editor.view.dispatch(cut);
+  // A filter can refuse the deletion without throwing. Never insert a second
+  // copy of the selection if the original blocks are still in place.
+  if (editor.state.doc === doc) return false;
   const insert = editor.state.tr.insert(at, nodes);
   selectAgain(insert, state, from, at);
   insert.setMeta("appendedTransaction", cut);
