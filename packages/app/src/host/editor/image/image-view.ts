@@ -7,6 +7,7 @@ import type { EditorView, NodeView } from "@tiptap/pm/view";
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments.ts";
 import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
+import { captionHr } from "../caption/messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
 import type { ImageCrop } from "../../../../../editor-core/src/document/document/schema";
@@ -248,7 +249,10 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     }
     if (!written(source)) {
       source.textContent = credit === "" ? "" : t.source(credit);
-      source.hidden = credit === "";
+      // A missing source keeps a pale place on the sheet (caption.css shows it while the picture is chosen), as a
+      // table's does; it takes the focus of a click, so that leaving the title for it does not take it away.
+      if (credit === "") { source.setAttribute("data-empty-caption", captionHr.source); source.tabIndex = -1; }
+      else { source.removeAttribute("data-empty-caption"); source.removeAttribute("tabindex"); }
     }
     // The sample: aria-label is the alternative text, else the caption, else "Slika".
     picture.setAttribute("aria-label", alt !== "" ? alt : title !== "" ? title : t.altFallback);

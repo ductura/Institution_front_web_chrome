@@ -106,7 +106,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
       return;
     }
     place.textContent = field === "source" ? now && sourceLine(now) : `${number} ${now}`.trim();
-    if (kind !== "table") place.hidden = place.textContent === "";
+    if (kind !== "table" && field !== "source") place.hidden = place.textContent === "";
     else if (now) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", label);
   };
   let done = false;
