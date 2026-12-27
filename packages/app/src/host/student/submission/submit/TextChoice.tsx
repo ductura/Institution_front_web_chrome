@@ -2,6 +2,7 @@
 
 // OPORAVAK-SLANJA: "Koji tekst predajete?", in the editor's dialog and on step 4 alike; what a choice does is useSubmit's.
 import { Dialog, StepSpinner } from "@ductura/ui";
+import { useEffect, useRef } from "react";
 import { OglScope, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
 import styles from "../editor-dialog/SubmitDialog.module.css";
 import { submitText } from "./messages.hr";
@@ -18,6 +19,13 @@ export function TextChoice({ asked, busy, sendingMine, onChoose, onBack, onClose
   readonly onBack: () => void;
   readonly onClose: () => void;
 }) {
+  // The buttons are closed while the choice is under way, which drops the focus: a choice that was not applied gets it back.
+  const chosen = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (busy) return;
+    chosen.current?.focus();
+    chosen.current = null;
+  }, [busy]);
   return (
     <Dialog open sheet title={t.title} onClose={onClose} dismissible={!busy}>
       <OglScope />
@@ -28,7 +36,7 @@ export function TextChoice({ asked, busy, sendingMine, onChoose, onBack, onClose
             ["mine", t.mine, fill(t.mineHelp, { n: asked.revision + 1, words: thousands(asked.mine) })],
             ["server", fill(t.server, { n: asked.revision }), fill(t.serverHelp, { words: thousands(asked.words) })],
           ] as const).map(([choice, title, help]) => (
-            <button key={choice} type="button" className={og.entry} disabled={busy} onClick={() => onChoose(choice)}>
+            <button key={choice} type="button" className={og.entry} disabled={busy} onClick={(event) => { chosen.current = event.currentTarget; onChoose(choice); }}>
               <span><b>{title}</b><small className={styles.sub}>{help}</small></span>
             </button>
           ))}

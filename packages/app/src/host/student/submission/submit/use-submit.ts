@@ -159,12 +159,17 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
       return;
     }
     const prior = takeChoice(assignmentId, original);
+    let refusedMeanwhile: DeviceText | null = null;
     // Step 3 already detected a newer version. Even if the queue has since cleared,
     // a request for the latest revision must still check what the server confirmed.
     const result = await submitConfirmed(original, {
       priorChoice: serverChosen.current === original.revision ? "confirmed" : prior,
       hasNewer: async () => held.kind === "pending",
-      ask: (confirmed, notSent) => {
+      ask: async (confirmed, notSent) => {
+        // Refused for good while it was awaited: sending it again cannot succeed, so the student chooses the text instead.
+        const now = notSent ? await deviceText(confirmed.documentId) : null;
+        if (!shown.current) return null;
+        if (now?.kind === "undelivered") { refusedMeanwhile = now; return null; }
         return new Promise<NewerChoice | null>((resolve) => {
           setSending(false);
           setSendingLatest(false);
@@ -178,7 +183,11 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     }).finally(() => { choosing.current = false; });
     choose.current = null;
     if (result.kind === "cancelled") {
-      if (shown.current) { setNewer(null); setSending(false); setDialog(false); }
+      if (!shown.current) return;
+      setNewer(null);
+      setSending(false);
+      setSendingLatest(false);
+      if (refusedMeanwhile !== null) name(refusedMeanwhile, ready); else setDialog(false);
       return;
     }
     const outcome: SubmitOutcome | null = result.answer;

@@ -142,6 +142,30 @@ describe("Koji tekst predajete?", () => {
       expect(sent()).toEqual([3]);
     });
 
+  it("a choice that was not applied gives the focus back to its button", async () => {
+    // A browser drops the focus of a button that closes; jsdom does not.
+    await open({ takeText: async () => { (document.activeElement as HTMLElement).blur(); return "refused"; } });
+    inDialog(d.mine)!.focus();
+    await click(d.mine);
+    expect(document.activeElement).toBe(inDialog(d.mine));
+  });
+
+  it("a newer version refused for good while it was awaited: the choice of the text follows, not the same offer again", async () => {
+    device.now = { kind: "pending" };
+    latest.mockImplementation(async () => { device.now = MINE; return null; });
+    await open();
+    await click(t.submit);
+    expect(heading()).toBe(t.newer.title);
+    await click(t.newer.latest);
+    expect(latest).toHaveBeenCalledTimes(1);
+    expect(heading()).toBe(d.title);
+    expect(inDialog(d.mine)?.disabled).toBe(false);
+    expect(submitWork).not.toHaveBeenCalled();
+    await click(fill(d.server, { n: 2 }));
+    await click(t.submit);
+    expect(sent()).toEqual([2]);
+  });
+
   it("the text reached the server by itself during the choice: the dialog closes, nothing is taken twice or submitted", async () => {
     await open({ takeText: async () => { device.now = { kind: "clear" }; device.revision = 3; return "refused"; } });
     await click(d.mine);

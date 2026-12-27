@@ -168,6 +168,7 @@ test("a version that came after the one shown is not replaced: the student sees 
   await choiceOf(page, KEEP).click();
   await expect(dialogOf(page).getByRole("alert")).toContainText("Odluka nije primijenjena");
   await expect(dialogOf(page).locator("del").filter({ hasText: "Novija" })).toHaveCount(1);
+  await expect(choiceOf(page, KEEP)).toBeFocused();
   expect(server.commits).toHaveLength(before);
   server.refusing = false;
   await choiceOf(page, KEEP).click();

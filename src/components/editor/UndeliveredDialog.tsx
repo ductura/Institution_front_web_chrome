@@ -35,6 +35,8 @@ export function UndeliveredDialog({ offer }: { offer: UndeliveredOffer }) {
   useEffect(() => { offerRef.current = offer; });
   const busy = useRef(false);
   const reading = useRef(0);
+  /** The button of a choice that was not applied. */
+  const chosen = useRef<HTMLButtonElement | null>(null);
 
   const read = useCallback(async () => {
     const mine = (reading.current += 1);
@@ -43,7 +45,7 @@ export function UndeliveredDialog({ offer }: { offer: UndeliveredOffer }) {
       .then((server) => undeliveredShown(server, offerRef.current.local()), (): UndeliveredShown => ({ kind: "unavailable" }));
     if (mine === reading.current) setShown(next);
   }, []);
-  const show = useCallback(() => { setError(undefined); setOpen(true); void read(); }, [read]);
+  const show = useCallback(() => { chosen.current = null; setError(undefined); setOpen(true); void read(); }, [read]);
 
   useEffect(() => {
     const asked = (event: Event) => { event.preventDefault(); show(); };
@@ -51,8 +53,9 @@ export function UndeliveredDialog({ offer }: { offer: UndeliveredOffer }) {
     return () => document.removeEventListener(CONFLICT_DIALOG_EVENT, asked);
   }, [show]);
 
-  const choose = async (choice: UndeliveredChoice) => {
+  const choose = async (choice: UndeliveredChoice, button: HTMLButtonElement) => {
     if (busy.current || shown.kind !== "ready") return;
+    chosen.current = button;
     busy.current = true;
     setWorking(true);
     setError(undefined);
@@ -67,6 +70,12 @@ export function UndeliveredDialog({ offer }: { offer: UndeliveredOffer }) {
 
   const failed = shown.kind === "unavailable" ? shared.unavailable : shown.kind === "signed-out" ? shared.signedOutRead : null;
   const closed = working || shown.kind !== "ready";
+  // The buttons are closed while the choice is under way, which drops the focus: it goes back once they open again.
+  useEffect(() => {
+    if (closed) return;
+    chosen.current?.focus();
+    chosen.current = null;
+  }, [closed]);
   return (
     <>
       <button type="button" className="btn editor-conflict" onClick={show}>{shared.open}</button>
@@ -89,8 +98,8 @@ export function UndeliveredDialog({ offer }: { offer: UndeliveredOffer }) {
           </>
         ) : null}
         <div className={styles.choices}>
-          <OglEntry title={t.keepMine} small={t.keepMineHelp} onClick={() => void choose("mine")} disabled={closed} />
-          <OglEntry title={t.takeServer} small={t.takeServerHelp} onClick={() => void choose("server")} disabled={closed} />
+          <OglEntry title={t.keepMine} small={t.keepMineHelp} onClick={(event) => void choose("mine", event.currentTarget)} disabled={closed} />
+          <OglEntry title={t.takeServer} small={t.takeServerHelp} onClick={(event) => void choose("server", event.currentTarget)} disabled={closed} />
         </div>
         {working ? <p role="status" className={oglStyles.note}>{shared.working}</p> : null}
         {error ? <p role="alert" className={oglStyles.error}>{error}</p> : null}

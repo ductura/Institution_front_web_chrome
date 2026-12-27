@@ -194,6 +194,7 @@ test("another device saved a newer version: it is not replaced, and the choice i
   await pick(page, KEEP).click();
   await expect(choice(page).getByRole("alert")).toBeVisible({ timeout: 20_000 });
   await expect(pick(page, TAKE)).toContainText(`V${server.revision}`);
+  await expect(pick(page, KEEP)).toBeFocused();
   expect(server.commits).toEqual([]);
   expect(server.submitted).toEqual([]);
 });
