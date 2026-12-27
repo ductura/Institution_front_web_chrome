@@ -350,15 +350,53 @@ test.describe("the plate acts on the table the student works in, wherever the mo
     await page.locator(".ProseMirror p").first().click();
     const from = cellOf(page, 0, 1, 0);
     const to = cellOf(page, 1, 1, 0);
-    // Clicking the paragraph scrolls the second table out of sight. A later hover would scroll
-    // the sheet and dismiss its menu. Put both cells in sight before testing pointer movement.
-    await to.evaluate(cell => cell.scrollIntoView({ block: "nearest", behavior: "instant" }));
+    // Let fonts and pagination settle, then centre the pair rather than leaving the second
+    // cell on the clipping edge. Playwright's hover can otherwise scroll and dismiss a menu.
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const cells = from.or(to);
+    await cells.evaluateAll(([a, b]) => {
+      const stage = a!.closest<HTMLElement>("[data-work-scroll]")!;
+      const room = stage.getBoundingClientRect();
+      const mid = (a!.getBoundingClientRect().top + b!.getBoundingClientRect().bottom) / 2;
+      stage.scrollBy({ top: (mid - room.top - room.height / 2) * stage.offsetHeight / room.height, behavior: "instant" });
+    });
+    const settled = () => cells.evaluateAll(async (pair) => {
+      if (pair.length !== 2) return false;
+      const stage = pair[0]!.closest("[data-work-scroll]")!;
+      const geometry = () => [stage.scrollTop, ...pair.flatMap((cell) => {
+        const { x, y, width, height } = cell.getBoundingClientRect();
+        return [x, y, width, height];
+      })];
+      const before = geometry();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return pair.every((cell) => cell.isConnected) && geometry().every((value, i) => value === before[i]);
+    });
+    await expect.poll(settled).toBe(true);
     await expect(from).toBeInViewport({ ratio: 1 });
     await expect(to).toBeInViewport({ ratio: 1 });
     await from.hover();
+    await expect(bar(page)).toHaveAttribute("data-shown", "true");
     const item = await barItem(page, "Redak", "Ukloni redak");
-    await to.hover();
+    const opener = bar(page).getByRole("button", { name: "Redak", exact: true });
+    await expect(opener).toHaveAttribute("aria-expanded", "true");
+    // The menu itself can shift the stage. Move to a hit-tested point without scrolling again.
+    await expect.poll(settled).toBe(true);
+    const target = await to.evaluate((cell) => {
+      const box = cell.getBoundingClientRect();
+      const stage = cell.closest("[data-work-scroll]")!;
+      const y = Math.floor(box.top + box.height / 2);
+      for (const fraction of [0.5, 0.9, 0.1]) {
+        const x = Math.floor(box.left + box.width * fraction);
+        if (cell.contains(document.elementFromPoint(x, y))) return { x, y, scroll: stage.scrollTop };
+      }
+      throw new Error("The second cell is not reachable with the mouse");
+    });
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    // Keep the original observation window beyond the plate's hide timer.
     await page.waitForTimeout(700);
+    expect(await to.evaluate((cell) => cell.matches(":hover"))).toBe(true);
+    expect(await to.evaluate((cell) => cell.closest("[data-work-scroll]")!.scrollTop)).toBe(target.scroll);
+    await expect(opener).toHaveAttribute("aria-expanded", "true");
     await expect(item).toBeVisible();
     await item.click();
     await expect.poll(() => counts(page)).toEqual([first! - 1, second]);
