@@ -4,6 +4,8 @@ import { afterEach, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createTocStore } from "../../../../../editor-core/src/outline/index.ts";
+import { onlyChapterPlugin, showOnlyChapter } from "../left/only-chapter";
 import { selectionShortcuts } from "./selection-shortcuts";
 
 let editor: Editor;
@@ -74,6 +76,33 @@ it.each(["ArrowUp", "ArrowDown"])("widens a subsection to its parent with %s and
   expect(head).toBe(arrow === "ArrowUp" ? from : to);
   expect(expand()).toBe(false);
   expect(editor.state.doc).toBe(doc);
+});
+
+it.each(["ArrowUp", "ArrowDown"])("stops %s at the isolated subsection until the whole work is shown", (arrow) => {
+  const { text } = setup();
+  editor.registerPlugin(onlyChapterPlugin());
+  const subsection = createTocStore(editor).getSnapshot().entries[1]!;
+  const start = editor.state.doc.resolve(0).posAtIndex(3) + 1;
+  editor.commands.setTextSelection({ from: start, to: start + editor.state.doc.child(3).content.size });
+  showOnlyChapter(editor, subsection.key);
+  const doc = editor.state.doc;
+  const expand = () => {
+    const event = new KeyboardEvent("keydown", {
+      key: arrow, keyCode: arrow === "ArrowUp" ? 38 : 40, ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true,
+    });
+    editor.view.dom.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+  expand();
+  expect(text()).toBe("Uzorak Posljednji odlomak.");
+  const visible = editor.state.selection;
+  expand();
+  expect(editor.state.selection.eq(visible)).toBe(true);
+  expect(editor.state.doc).toBe(doc);
+  expect(editor.can().undo()).toBe(false);
+  showOnlyChapter(editor, null);
+  expand();
+  expect(text()).toBe("Uvod Prva rečenica. Druga rečenica. Uzorak Posljednji odlomak.");
 });
 
 it("leaves a blank sheet without headings alone", () => {

@@ -3,7 +3,8 @@ import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Editor
 import type { EditorView } from "@tiptap/pm/view";
 
 import { enableBlockEscape } from "@/components/editor/use-sheet-esc";
-import { numberedHeadings } from "../../../../../editor-core/src/outline/index.ts";
+import { headingPosition, numberedHeadings } from "../../../../../editor-core/src/outline/index.ts";
+import { chapterRange, onlyChapterKey } from "../left/only-chapter";
 import { atUnit, unitRange, type Span } from "./selection-unit";
 
 export const selectionShortcutsKey = new PluginKey("selectionShortcuts");
@@ -100,6 +101,14 @@ export function selectionShortcuts() {
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return false;
           if (!inlineAtom && !(selection instanceof TextSelection)) return false;
           const range = widen(view.state);
+          const only = onlyChapterKey(view.state);
+          if (only !== null) {
+            // Hidden blocks still belong to the document. Consume the shortcut at the
+            // visible boundary so native selection cannot continue into a hidden parent.
+            const pos = headingPosition(view.state, only);
+            const visible = pos === null ? null : chapterRange(view.state.doc, pos);
+            if (!range || !visible || range.from <= visible.start || range.to >= visible.end) return true;
+          }
           if (!range) return false;
           return event.key === "ArrowUp" ? select(view, range.to, range.from) : select(view, range.from, range.to);
         }
