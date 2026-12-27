@@ -119,6 +119,7 @@ describe("ImportHost", () => {
     await choose("rad.docx");
     const dialog = document.querySelector("dialog")!;
     expect(dialog.textContent).toContain("rad.docx, 3 riječi");
+    expect(dialog.textContent).not.toContain("rekonstrukcija");
     expect(dialog.textContent).toContain("Detaljan pregled DOCX-a trenutačno nije dostupan.");
     expect(dialog.textContent).not.toContain("Izostavljeno ili pojednostavljeno");
     expect(dialog.textContent).toContain("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
@@ -306,6 +307,7 @@ describe("ImportHost", () => {
     act(() => { requestDialog("import"); });
     await choose("rad.pdf");
     expect(document.querySelector("dialog")?.textContent).toContain("rad.pdf, 3 riječi");
+    expect(document.querySelector("[data-import-preview]")?.textContent).toContain("rekonstrukcija");
     expect(document.querySelector("dialog")?.textContent).not.toContain("Prepoznato u dokumentu");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id)).toEqual(["work.imports.post"]);
     expect(inserted).toEqual([]);
