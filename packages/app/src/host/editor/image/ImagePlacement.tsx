@@ -15,6 +15,7 @@ import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/b
 import { askForCaption } from "../caption/caption-edit";
 import { captionHr } from "../caption/messages.hr";
 import { startCropOnSheet, type SheetCrop } from "./crop-on-sheet";
+import { IMAGE_ACTION_EVENT, type ImageAction } from "./image-action-event";
 import { imageHostHr as t } from "./messages.hr";
 import { tableHr } from "../table/messages.hr";
 import { chartSourceTable, useTableChart } from "../table/useTableChart";
@@ -127,6 +128,18 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
     if (onSheet && onSheet.selection !== selected) setOnSheet(null);
   }, [onSheet, selected]);
   useEffect(() => () => onSheet?.crop.stop(), [onSheet]);
+  // NAR-5: the same two buttons, asked for from the right-click menu.
+  useEffect(() => {
+    if (editor.isDestroyed) return undefined;
+    const dom = editor.view.dom;
+    const onAction = (event: Event) => {
+      const selection = current(editor);
+      if (!selection) return;
+      if ((event as CustomEvent<ImageAction>).detail === "placement") setTarget(selection); else onReplace?.(selection);
+    };
+    dom.addEventListener(IMAGE_ACTION_EVENT, onAction);
+    return () => dom.removeEventListener(IMAGE_ACTION_EVENT, onAction);
+  }, [editor, onReplace]);
   if (!selected && !target && !cropping) return null;
   // The frame held the focus; it goes back to the text, so that undo reaches the editor.
   const leaveCrop = () => { setOnSheet(null); editor.view.focus(); };
