@@ -3,6 +3,7 @@
  * word it made, on the paper and in the list. Presentation only: the record, its counts and the order of its changes stay as
  * they are. The caret stands after the mark, as it always has.
  */
+import { editText } from "@/client/replay-record/replay-footnotes";
 import { editOf, type ParagraphEdit } from "@/components/replay/replay-view";
 
 import type { ChangeGroup } from "./panel-model";
@@ -99,7 +100,7 @@ export function placeOf({ before, after }: Pick<ChangedParagraph, "before" | "af
  * The words of a list's entry up to change `last`: neighbouring keys are read as one edit, so a word typed or taken out letter
  * by letter is one word. Places apart from each other are kept apart by "…", paragraphs by a space.
  */
-export function groupWords(group: Pick<ChangeGroup, "first" | "last">, last: number, paragraphs: ReadonlyMap<number, readonly ChangedParagraph[]>): GroupWords {
+export function groupWords(group: Pick<ChangeGroup, "first" | "last" | "footnotes">, last: number, paragraphs: ReadonlyMap<number, readonly ChangedParagraph[]>): GroupWords {
   const runs: Run[] = [];
   for (let index = group.first; index <= Math.min(last, group.last); index++) {
     for (const row of paragraphs.get(index) ?? []) {
@@ -124,7 +125,7 @@ export function groupWords(group: Pick<ChangeGroup, "first" | "last">, last: num
     }
     previous = run.blockId;
   }
-  return out;
+  return { ...out, ...editText({ removed: out.removed, inserted: out.inserted, ...(group.footnotes && { footnotes: group.footnotes }) }, " ") };
 }
 
 /** The end of a text for a narrow line, as `lastChars`, but cut between two words. */

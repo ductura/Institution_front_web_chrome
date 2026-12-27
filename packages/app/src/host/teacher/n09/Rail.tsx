@@ -5,6 +5,7 @@
 // kind (paste, deletion, replacement) grouped into packs by the width there is, a preview of the text under the pointer, and
 // the legend. Nothing here speaks of time or of who wrote: the track runs over changes.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { editText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { annotationLabel } from "@/components/replay/replay-view";
 
@@ -83,7 +84,8 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
     for (const history of histories.values()) for (const e of history) {
       if (e.entry !== "change" || !selected.has(e.index)) continue;
       const words = lengths.get(e.index) ?? [];
-      for (const word of (e.inserted || e.removed).split(/\s+/)) if (word) words.push(word.length);
+      const text = editText(e, " ");
+      for (const word of (text.inserted || text.removed).split(/\s+/)) if (word) words.push(word.length);
       lengths.set(e.index, words);
     }
     return lengths;
