@@ -89,6 +89,28 @@ test("the open timeline lets the pointer reach the legend picker above its edge"
   await expect(page.getByRole("button", { name: "Otvori promjenu 5 u reprodukciji" })).toBeVisible();
 });
 
+for (const role of ["student", "teacher"] as const) {
+  test(role + ": go back to the previously viewed change", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    const phone = role === "student";
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    await page.goto(path);
+    await page.locator("[data-session-panel] [data-open-paragraph]").first().press("Enter");
+    const player = page.locator("[data-rp-window]");
+    await player.locator("#rp-paragraph").getByRole("button", { name: "Zatvori" }).first().press("Enter");
+    const position = player.getByLabel("Položaj u zapisu");
+    const back = player.getByRole("button", { name: "Natrag na prethodni pogled" });
+    await position.focus();
+    const before = await position.inputValue();
+    await position.press(before === "1" ? "End" : "Home");
+    await expect(position).not.toHaveValue(before);
+    await expect(back).toBeVisible();
+    if (process.env.DUCTURA_SHOTS) await page.screenshot({ path: `${process.env.DUCTURA_SHOTS}/pogled-${phone ? 390 : 1440}.png` });
+    await back.press("Enter");
+    await expect(position).toHaveValue(before);
+  });
+}
+
 // ZEL-REPLAY-PRODUCERS: a press on the timeline landed on the row that was sliding over it.
 test("the rows of the unfolding record never lie over each other", async ({ page }) => {
   const { path } = await serveReplay(page, "teacher", await annotatedReplay());
