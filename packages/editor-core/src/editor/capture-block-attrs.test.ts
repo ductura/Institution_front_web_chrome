@@ -326,6 +326,102 @@ describe("blocks with their own attributes in a v5 work", () => {
     }), { numRuns: Number(process.env.RUNS ?? 300), seed: Number(process.env.SEED ?? 1) });
   }, 600_000);
 
+  const SOURCE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const ATOMS = ["table", "pageBreak", "citation", "footnote", "inlineFormula"];
+  /** What stands for each sign in the text of `openWith`; O is the character other programs write in place of an atom. */
+  const SIGNS: Record<string, JSONContent> = {
+    C: { type: "citation", attrs: { sourceId: SOURCE, locator: "7" } }, D: { type: "citation", attrs: { sourceId: SOURCE, locator: "8" } },
+    F: { type: "footnote", attrs: { text: "Bilješka" } }, M: { type: "inlineFormula", attrs: { tex: "x^2" } }, O: { type: "text", text: "\ufffc" },
+  };
+
+  /** A work of blocks written as "kind:text", with an atom for each sign in braces; "table:1" is a table with 1 in a cell. */
+  function openWith(kinds: readonly string[]) {
+    const opened = open([p("x")]);
+    const content = kinds.map((written, index): JSONContent => {
+      const [type = "", text = ""] = written.split(":");
+      const nodeId = id(index + 501);
+      if (type === "table") return { type, attrs: { nodeId, rows: [["A", text], ["B", "2"]], header: true, stripes: false, landscape: false } };
+      if (type === "pageBreak") return { type, attrs: { nodeId } };
+      const inline = [...text.matchAll(/\{(\w)\}|[^{]+/gu)].map(([part, sign]) => (sign ? SIGNS[sign]! : { type: "text", text: part }));
+      if (type === "box") return { type, attrs: { nodeId, kind: "remark" }, content: [{ type: "paragraph", attrs: { nodeId: id(index + 601) }, content: inline }] };
+      return { type, attrs: { nodeId, ...(type === "heading" ? { level: 2 } : {}) }, content: inline };
+    });
+    const sources = [{ id: SOURCE, type: "book", title: "Ogledna knjiga", authors: [], year: "2020" }];
+    const work = editor.schema.nodeFromJSON({ type: "doc", attrs: { sources }, content });
+    work.check();
+    editor.view.dispatch(editor.state.tr.replaceWith(0, editor.state.doc.content.size, work.content).setMeta("addToHistory", false));
+    opened.changes.length = 0;
+    return opened;
+  }
+
+  /** The kinds of the atoms in `value`, a slice or a list of steps. */
+  function atomsIn(value: unknown): string[] {
+    if (Array.isArray(value)) return value.flatMap(atomsIn);
+    if (value === null || typeof value !== "object") return [];
+    const { type, slice, content } = value as { type?: unknown; slice?: unknown; content?: unknown };
+    return ATOMS.includes(type as string) ? [type as string] : [...atomsIn(slice), ...atomsIn(content)];
+  }
+  const atomsPut = async (change: Change) => (await eventsOf(change)).flatMap(({ steps }) => atomsIn(steps));
+
+  it.each<[string, string[], Spot, Spot, Spot, string, string[]]>([
+    ["past a table, to a box in front of it", ["box:Prvi okvir", "table:1", "heading", "paragraph:Odlomak", "bulletItem:Stavka", "box:Zadnji okvir"],
+      [1, 0], [4, 1], [0, 99], "OdlomakStavkaZ", []],
+    ["with a table, behind a footnote", ["table:1", "box:x{O}y{C}", "table:1", "paragraph:b{F}c", "pageBreak", "table:1"], [0, 99], [1, 2], [1, 99], "b", ["footnote", "table"]],
+    ["with the sign of an atom in its text, past a table", ["box:Prvi okvir", "table:1", "heading", "paragraph:x{O}y", "box:Zadnji okvir"],
+      [1, 0], [3, 1], [0, 99], "x\ufffcyZ", []],
+    ["with a citation and a formula, past a table", ["box:Prvi okvir", "table:1", "heading", "paragraph:a{C}b{M}", "box:Zadnji okvir"],
+      [1, 0], [3, 1], [0, 99], "abZ", ["citation", "inlineFormula"]],
+  ])("text dragged %s: only what was dragged is put in", async (_name, work, from, to, at, text, atoms) => {
+    const { changes, as } = openWith(work);
+    as("drag", () => { select(from, to); drag(at); });
+    expect(changes).toHaveLength(1);
+    await expectReplay(changes);
+    expect((await put(changes[0]!)).map(([, brought]) => [...brought!].sort().join(""))).toEqual([[...text].sort().join("")]);
+    expect((await atomsPut(changes[0]!)).sort()).toEqual(atoms);
+  });
+
+  it("random drags in works with tables and atoms: no drag puts in more than the dragged text and atoms", async () => {
+    const text = fc.constantFrom("", "a", "Prvi", "Drugi {C}tekst", "{C}{D}", "b{F}c", "{M}", "{O}", "x{O}y{C}", "{D}kraj");
+    const block = fc.oneof(
+      { weight: 6, arbitrary: fc.tuple(fc.constantFrom("paragraph", "paragraph", "bulletItem", "box"), text).map((parts) => parts.join(":")) },
+      { weight: 2, arbitrary: fc.constantFrom("heading", "heading:Naslov", "heading:Na{O}") },
+      { weight: 3, arbitrary: fc.constantFrom("table:1", "table:1", "table:2", "pageBreak") },
+    );
+    await fc.assert(fc.asyncProperty(fc.array(block, { minLength: 2, maxLength: 7 }), spot, spot, spot, async (blocks, from, to, at) => {
+      if (blocks.every((kind) => /^(?:table|pageBreak)/u.test(kind))) return;
+      const { changes, as } = openWith(blocks);
+      try {
+        select(from, to);
+        const { doc, selection } = editor.state;
+        const length = doc.textBetween(selection.from, selection.to).length;
+        const dragged = atomsIn(selection.content().content.toJSON());
+        try {
+          as("drag", () => drag(at));
+        } catch (error) {
+          // A heading takes no footnote: ProseMirror refuses the drop, and there is nothing to record.
+          if (!/^Invalid content for node/u.test((error as Error).message)) throw error;
+          return;
+        }
+        as("undo", () => editor.commands.undo());
+        as("redo", () => editor.commands.redo());
+        for (const change of changes) {
+          if (change.before.eq(change.after)) continue;
+          expect(await fault(change)).toBeNull();
+          expect((await put(change)).map(([, brought]) => brought).join("").length).toBeLessThanOrEqual(length);
+          // Undo may itself put back whole blocks the drag only passed, with their atoms.
+          if (change.name === "undo") continue;
+          const left = [...dragged];
+          for (const atom of await atomsPut(change)) {
+            expect(left).toContain(atom);
+            left.splice(left.indexOf(atom), 1);
+          }
+        }
+      } finally {
+        editor.destroy();
+      }
+    }), { numRuns: Number(process.env.RUNS ?? 400), seed: Number(process.env.SEED ?? 1) });
+  }, 600_000);
+
   it("a paragraph of another version in a v4 work", async () => {
     const { changes, as } = open([p("Prvi stari"), p("Drugi stari", { variantGroup: GROUP })], 4);
     select([0, 5], [1, 5]);

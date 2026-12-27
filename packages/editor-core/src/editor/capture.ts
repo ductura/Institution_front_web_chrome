@@ -255,20 +255,30 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
   } catch (error) {
     const before = change.docs[0]!;
     if (version < 4 || !(error instanceof CaptureError) || error.code !== "unsupported_step" || !before.hasMarkup(change.after.type, change.after.attrs)) throw error;
-    let byText: JcsJsonValue[] | null = null;
+    let byText: Record<string, unknown>[] | null = null;
     let refused: unknown = error;
+    const checkedByText = async (written: Record<string, unknown>[]) => {
+      try {
+        return await checkedSteps(change, version, written);
+      } catch (failure) {
+        if (failure instanceof CaptureError) refused = failure;
+        return null;
+      }
+    };
     try {
       const written = blockSteps(before, change.after);
       const only = putsOnlyNew(before, change.after, change.steps, written);
-      byText = await checkedSteps(change, version, written);
-      if (only) return byText;
+      const steps = only ? await checkedByText(written) : null;
+      if (steps !== null) return steps;
+      if (!only) byText = written;
     } catch (failure) {
       if (failure instanceof CaptureError) refused = failure;
     }
     try {
       return inFormat(await checkedSteps(change, version, blockSteps(before, change.after, change.steps)));
     } catch {
-      if (byText !== null) return byText;
+      const steps = byText && await checkedByText(byText);
+      if (steps !== null) return steps;
       throw refused;
     }
   }

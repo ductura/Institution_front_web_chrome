@@ -131,11 +131,20 @@ function flatAt(blocks: readonly PmNode[], base: number): { node: PmNode; pos: n
   return found;
 }
 
-/** Whether `written` puts in no text but what `steps`, the change's own, brought into the document. */
+/** Whether `written` puts in no text and no atom but what `steps`, the change's own, brought into the document. */
 export function putsOnlyNew(before: PmNode, after: PmNode, steps: readonly Step[], written: readonly Json[]): boolean {
-  const leaf = (node: PmNode) => (node.isInline ? "\ufffc" : "");
   const { base, old, wanted } = changedChildren(before, after);
   const end = base + sizeOf(wanted);
+  // An atom is read as three first halves of a character, which no text holds in a row: one sign for each kind with its
+  // fields, without the id a new block gets.
+  const signs = new Map<string, string>();
+  const leaf = (node: PmNode) => {
+    const key = JSON.stringify([node.type.name, { ...node.attrs, nodeId: null }]);
+    const sign = signs.get(key) ?? String.fromCharCode(0xd800, 0xd801 + Math.floor(signs.size / 1023), 0xd801 + (signs.size % 1023));
+    signs.set(key, sign);
+    return sign;
+  };
+  const lengthOf = (text: string) => text.replace(/\ud800[\ud801-\udbff]{2}/g, "-").length;
   const brought: string[] = [];
   let pos = base;
   for (const run of [...runsOf(base, base + sizeOf(old), steps), { from: 0, to: 0, at: end }]) {
@@ -147,7 +156,7 @@ export function putsOnlyNew(before: PmNode, after: PmNode, steps: readonly Step[
     const { content } = Slice.fromJSON(before.type.schema, slice as Json | undefined);
     return content.textBetween(0, content.size, "\n", leaf).split("\n");
   });
-  return put.every((text) => all.includes(text)) && put.join("").length <= all.replaceAll("\n", "").length;
+  return put.every((text) => all.includes(text)) && lengthOf(put.join("")) <= lengthOf(all.replaceAll("\n", ""));
 }
 
 /** A block the document holds, the one it becomes (null: it is removed), and what of its content stays there. */
