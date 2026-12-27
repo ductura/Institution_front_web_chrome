@@ -30,11 +30,11 @@ const textOf = (body: Record<string, unknown>) => Buffer.from(String(body.docume
 
 
 type Commit = { baseRevision: number; clientTransactionId: string; document: string; segments: string[]; stepsNotReceived?: true };
-/** `refusing`: commits are refused for good; `hang`: openings wait. */
-type Server = { attach: (page: Page) => Promise<void>; refusing: boolean; hang: boolean; waiting: number; revision: number; document: string; head: Record<string, unknown>; commits: Commit[]; submitted: number[] };
+/** `refusing`: commits are refused for good, `refused` counts them; `hang`: openings wait. */
+type Server = { attach: (page: Page) => Promise<void>; refusing: boolean; refused: number; hang: boolean; waiting: number; revision: number; document: string; head: Record<string, unknown>; commits: Commit[]; submitted: number[] };
 
 async function serve(page: Page): Promise<Server> {
-  const state: Server = { attach, refusing: true, hang: false, waiting: 0, revision: 0, document: version(START), head: {}, commits: [], submitted: [] };
+  const state: Server = { attach, refusing: true, refused: 0, hang: false, waiting: 0, revision: 0, document: version(START), head: {}, commits: [], submitted: [] };
   const fake = generatedServer("puno");
   async function attach(tab: Page) {
     await tab.clock.setFixedTime(new Date(FIKSNI_DATUM));
@@ -44,6 +44,7 @@ async function serve(page: Page): Promise<Server> {
       const response = () => fake.answer("student", request.method(), path, request.postData());
       if (path.startsWith("/api/v1/evidence/commit")) {
         const sent = request.postDataJSON() as Commit;
+        if (state.refusing) state.refused += 1;
         if (state.refusing) return route.fulfill({ status: 422, json: { status: "invalid" } });
         state.commits.push(sent);
         const answer = response();
@@ -150,6 +151,37 @@ test("the page is closed before and in the middle of the choice: nothing is subm
   expect(server.commits).toEqual([]);
 });
 
+test("words written just before the choice: the dialog says it was not applied, and the repeated choice sends them too", async ({ page }) => {
+  const server = await serve(page);
+  await refusedText(page);
+  const base = server.revision;
+  await askInEditor(page);
+  await expect(pick(page, KEEP)).toBeVisible();
+  server.refusing = false;
+  // Letters keep coming until the choice is answered, so the last one is always younger than the sheet's pause.
+  await editorOf(page).evaluate((el) => {
+    const { commands } = (el as unknown as { editor: { commands: { insertContent: (text: string) => boolean } } }).editor;
+    commands.insertContent(" kraj");
+    const typing = setInterval(() => {
+      if (document.querySelector('dialog[open] [role="alert"]') === null) commands.insertContent("a");
+      else clearInterval(typing);
+    }, 50);
+  });
+  await pick(page, KEEP).click();
+  await expect(choice(page).getByRole("alert")).toHaveText("Odluka nije primijenjena. Tekst je ostao kakav je bio. Pokušajte ponovno.");
+  expect(server.commits).toEqual([]);
+  expect(server.submitted).toEqual([]);
+  await expect(async () => {
+    if (await choice(page).isVisible()) await pick(page, KEEP).click({ timeout: 1_000 });
+    await expect(confirmation(page)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+  expect(server.commits).toHaveLength(1);
+  expect(server.commits[0]).toMatchObject({ baseRevision: base, stepsNotReceived: true });
+  expect(textOf(server.commits[0]!)).toContain(`${MINE} kraj`);
+  await confirmation(page).getByRole("button", { name: "Predaj rad" }).click();
+  await expect.poll(() => server.submitted).toEqual([base + 1]);
+});
+
 test("another device saved a newer version: it is not replaced, and the choice is about that version", async ({ page }) => {
   const server = await serve(page);
   await refusedText(page);
@@ -178,11 +210,15 @@ test("step 4 in a second tab: the choice opens the work and asks there; nothing 
   await page.close();
   await pick(second, KEEP).click();
   await expect(second).toHaveURL(new RegExp(`/radni-prostor/${T1}$`));
+  // This tab sends the text once by itself as it takes over the work; the choice is made after the server refused that too.
+  await expect.poll(() => server.refused, { timeout: 20_000 }).toBe(2);
   await goOn(second);
+  await expect(pick(second, KEEP)).toBeVisible();
   server.refusing = false;
   await pick(second, KEEP).click();
   await expect(confirmation(second)).toBeVisible({ timeout: 30_000 });
   expect(server.commits).toHaveLength(1);
+  expect(server.commits[0]).toMatchObject({ stepsNotReceived: true });
   expect(server.submitted).toEqual([]);
 });
 

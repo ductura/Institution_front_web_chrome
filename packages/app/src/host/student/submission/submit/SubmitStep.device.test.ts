@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { ASSIGNMENT, CONFIRMED, gateServer } from "../summary/declaration-gate.fixture";
 import { takeSubmitAsk } from "./ask-in-work";
 import type { DeviceText } from "./local-hold";
@@ -119,6 +120,34 @@ describe("Koji tekst predajete?", () => {
     await click(d.mine);
     expect(takeText).toHaveBeenCalledTimes(1);
     expect(heading()).toBe(t.dialogTitle);
+  });
+
+  it.each([["read again", { kind: "undelivered", words: 10 }, 10], ["not readable just then", { kind: "unknown" }, 9]] as const)(
+    "words written just before the choice (device %s): nothing is taken, the dialog says so, and the choice can be repeated", async (_name, held, words) => {
+      const done = taking();
+      const takeText = vi.fn<(revision: number) => Promise<"refused" | "done">>(async () => { device.now = held; return "refused"; });
+      await open({ takeText });
+      await click(d.mine);
+      expect(heading()).toBe(d.title);
+      expect(document.querySelector('dialog [role="alert"]')?.textContent).toBe(messagesHr.editor.conflictDialog.refused);
+      expect(text()).toContain(fill(d.mineHelp, { n: 3, words }));
+      expect(inDialog(d.mine)?.disabled).toBe(false);
+      expect(latest).not.toHaveBeenCalled();
+      takeText.mockImplementation(done);
+      await click(d.mine);
+      expect(takeText.mock.calls).toEqual([[2], [2]]);
+      expect(heading()).toBe(t.dialogTitle);
+      expect(submitWork).not.toHaveBeenCalled();
+      await click(t.submit);
+      expect(sent()).toEqual([3]);
+    });
+
+  it("the text reached the server by itself during the choice: the dialog closes, nothing is taken twice or submitted", async () => {
+    await open({ takeText: async () => { device.now = { kind: "clear" }; device.revision = 3; return "refused"; } });
+    await click(d.mine);
+    expect(heading()).toBeUndefined();
+    expect(latest).not.toHaveBeenCalled();
+    expect(submitWork).not.toHaveBeenCalled();
   });
 
   it("a newer version from another device: nothing is replaced, the choice is about the new version", async () => {

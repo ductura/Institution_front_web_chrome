@@ -221,14 +221,17 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
         const outcome = await takeText!(asked.revision).catch(() => "unavailable" as const);
         if (!shown.current) return;
         if (outcome !== "done") {
-          // The server may hold another version by now: the next choice is about what it holds then.
+          // The server may hold another version by now, or the last words were not kept yet: the choice stays open, says
+          // so, and the next one is about what the server and this device hold then.
           const error = outcomeMessage(outcome, messagesHr.editor.conflictDialog)!;
           const read = await load();
           const held = await deviceText(asked.documentId);
           if (!shown.current) return;
           stay(error);
-          if (read !== null && held.kind === "undelivered") name(held, read, error);
-          else if (read !== null) { setAsked(null); setDialog(false); }
+          if (read === null) return;
+          if (held.kind === "undelivered" || held.kind === "unknown") {
+            name({ kind: "undelivered", words: held.kind === "undelivered" ? held.words : asked.mine }, read, error);
+          } else { setAsked(null); setDialog(false); }
           return;
         }
         taken.current = true;
