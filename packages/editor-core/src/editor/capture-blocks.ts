@@ -9,7 +9,7 @@
  *   - boxes in the changed range are taken off their paragraphs and put around them again at the end;
  *   - a block divided by the change is divided here too, so its text is not written as new;
  *   - a block that stays changes only between the first and the last difference, and its kind if that changed;
- *   - the other old blocks are removed and the new ones put in, without an id (the caller gives it).
+ *   - a block that changed places, and the other old blocks, are removed and the new ones put in, without an id (the caller gives it).
  */
 
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
@@ -76,12 +76,11 @@ export function blockSteps(before: PmNode, after: PmNode): Json[] {
   const byId = new Map(target.filter((block) => idOf(block) !== null).map((block) => [idOf(block), block]));
   let last = -1;
   for (const node of flat(old)) {
-    const becomes = (idOf(node) !== null && byId.get(idOf(node))) || null;
-    if (becomes) {
-      const index = target.indexOf(becomes);
-      if (index <= last) throw new UnwritableStep();
-      last = index;
-    }
+    const same = (idOf(node) !== null && byId.get(idOf(node))) || null;
+    const index = same ? target.indexOf(same) : -1;
+    // A block moved in front of one that stays (dragged text) is removed here and put in there; the caller gives it its id.
+    const becomes = index > last ? same : null;
+    if (becomes) last = index;
     held.push({ node, becomes });
   }
   const start = (index: number) => held.slice(0, index).reduce((sum, { node }) => sum + node.nodeSize, base);

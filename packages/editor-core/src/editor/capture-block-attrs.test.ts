@@ -1,0 +1,279 @@
+// @vitest-environment jsdom
+// ZAPIS-PORAVNANJE: blocks of different alignment, indent, level or version joined, divided, pasted and dragged in a
+// v5 work. Every change is recorded alone and replayed to what the editor holds. Every value is invented.
+import { Editor, type JSONContent } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
+import fc from "fast-check";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
+import type { JcsJsonValue } from "../document/forensics/jcs";
+import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { EvidenceRecorder, changeOf, type CapturedChange } from "./capture";
+import { V4_CORE_EXTENSIONS } from "./extensions-v4";
+import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
+
+type Block = { type: string; text: string; [attr: string]: unknown };
+type Change = { name: string; before: PmNode; after: PmNode; change: CapturedChange };
+
+const GROUP = "99999999-9999-4999-8999-999999999999";
+const id = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}`;
+const p = (text: string, attrs: Record<string, unknown> = {}): Block => ({ type: "paragraph", text, ...attrs });
+const h = (text: string, level = 2): Block => ({ type: "heading", text, level });
+const li = (text: string, level?: number, type = "bulletItem"): Block => ({ type, text, ...(level ? { level } : {}) });
+
+let editor: Editor;
+let version: 4 | 5 = 5;
+afterEach(() => editor?.destroy());
+
+function open(blocks: readonly Block[], schemaVersion: 4 | 5 = 5) {
+  version = schemaVersion;
+  const nodes = blocks.map(({ type, text, ...attrs }, index) => {
+    const own = { type, id: id(index + 1), ...attrs };
+    if (type === "pageBreak") return own;
+    const children = text ? [{ type: "text", text, marks: [] }] : [];
+    return type === "box" ? { ...own, kind: "remark", children: [{ type: "paragraph", id: id(index + 101), children }] } : { ...own, children };
+  });
+  editor = new Editor({
+    element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: (version === 5 ? createEditorExtensionsV5 : createEditorExtensionsV4)(),
+    content: (version === 5 ? canonicalToTiptapV5 : canonicalToTiptapV4)({ schemaVersion, sources: [], nodes } as never) as JSONContent,
+  });
+  const changes: Change[] = [];
+  let name = "";
+  editor.on("transaction", ({ transaction, appendedTransactions }) => {
+    const all: Transaction[] = [transaction, ...appendedTransactions];
+    if (all.some((tr) => tr.docChanged)) {
+      changes.push({ name, before: transaction.before, after: editor.state.doc, change: changeOf(all, "editor", 1000 * (changes.length + 1)) });
+    }
+  });
+  const as = (next: string, act: () => unknown) => {
+    name = next;
+    editor.view.dispatch(closeHistory(editor.state.tr));
+    act();
+  };
+  return { changes, as };
+}
+
+const canonical = (doc: PmNode): JcsJsonValue => {
+  const read = (version === 5 ? tiptapToCanonicalV5 : tiptapToCanonicalV4)(doc.toJSON());
+  if (!read.ok) throw new Error("the document is not canonical");
+  return read.doc as unknown as JcsJsonValue;
+};
+
+/** Null when the change, recorded alone, replays to the document the editor held after it; what went wrong otherwise. */
+async function fault({ name, before, after, change }: Change): Promise<string | null> {
+  if (before.eq(after)) return null;
+  const recorder = new EvidenceRecorder(undefined, version);
+  recorder.record(change);
+  recorder.close();
+  const show = () => ` | ${name} | ${before} -> ${after}`;
+  try {
+    const built = await recorder.takeSegment({
+      documentId: "rad", sessionId: "sesija", segmentId: "segment", evidenceProfileId: "profil", sequenceFrom: 1, predecessorSegmentHash: null,
+    });
+    if (built === null) return `nothing recorded${show()}`;
+    const replay = await replayEvidenceSegmentsV2(canonical(before), [built.segment], createBrowserAcademicReplayer(version));
+    if (!replay.ok) return `${JSON.stringify(replay)}${show()}`;
+    expect(JSON.parse(replay.canonicalDocument)).toEqual(canonical(after));
+    return null;
+  } catch (error) {
+    return `${(error as Error).message}${show()}`;
+  }
+}
+
+/** The steps `change` is written as, without the ones that give new blocks their ids. */
+async function written({ change }: Change) {
+  const recorder = new EvidenceRecorder(undefined, version);
+  recorder.record(change);
+  recorder.close();
+  const built = await recorder.takeSegment({
+    documentId: "rad", sessionId: "sesija", segmentId: "segment", evidenceProfileId: "profil", sequenceFrom: 1, predecessorSegmentHash: null,
+  });
+  return built!.segment.events.flatMap(({ steps }) => steps as { stepType: string }[]).map(({ stepType }) => stepType).filter((type) => type !== "attr");
+}
+
+async function expectReplay(changes: readonly Change[]) {
+  for (const change of changes) expect(await fault(change)).toBeNull();
+}
+
+/** The position `offset` characters into the text block `index` (both cut to what there is). */
+function place(index: number, offset: number): number {
+  const starts: [number, number][] = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (node.isTextblock) starts.push([pos + 1, node.content.size]);
+    return !node.isTextblock;
+  });
+  const [start, size] = starts[index % starts.length]!;
+  const at = start + Math.min(offset, size);
+  // Never between the two halves of one character, where no caret stands.
+  return /[\uD800-\uDBFF]$/u.test(editor.state.doc.textBetween(start, at)) ? at + 1 : at;
+}
+
+/** An atom block alone leaves no text to select. */
+const hasText = () => editor.state.doc.content.content.some((block) => !block.isAtom);
+
+function select(from: readonly [number, number], to = from) {
+  if (!hasText()) return;
+  const [a, b] = [place(...from), place(...to)].sort((x, y) => x - y);
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, a!, b!)));
+}
+
+const press = (key: string) => {
+  const event = new KeyboardEvent("keydown", { key, keyCode: { Enter: 13, Backspace: 8, Delete: 46, Tab: 9 }[key]!, cancelable: true } as KeyboardEventInit);
+  if (editor.view.someProp("handleKeyDown", (handle) => handle(editor.view, event)) || editor.state.selection.empty) return;
+  if (key !== "Tab") editor.view.dispatch(editor.state.tr.deleteSelection());
+};
+
+const paste = (html: string) =>
+  editor.view.pasteHTML(html, { type: "paste", isTrusted: true, clipboardData: { getData: () => html } } as unknown as ClipboardEvent);
+
+/** The selection dragged to `to`, as prosemirror-view drops it. */
+function drag(to: readonly [number, number]) {
+  if (!hasText()) return;
+  const { selection, tr } = editor.state;
+  const at = place(...to);
+  if (selection.empty || (at >= selection.from && at <= selection.to)) return;
+  const slice = selection.content();
+  tr.deleteSelection();
+  tr.replaceRange(tr.mapping.map(at), tr.mapping.map(at), slice);
+  editor.view.dispatch(tr);
+}
+
+const html = (blocks: readonly Block[]) => blocks.map(({ type, text, align, indent, level, variantGroup }) => {
+  const data = Object.entries({ align, indent, level: type === "heading" ? undefined : level, "variant-group": variantGroup })
+    .map(([key, value]) => (value === undefined ? "" : ` data-${key}="${value}"`)).join("");
+  if (type === "heading") return `<h${level}>${text}</h${level}>`;
+  if (type === "bulletItem") return `<ul><li${data}>${text}</li></ul>`;
+  if (type === "orderedItem") return `<ol><li${data}>${text}</li></ol>`;
+  if (type === "codeBlock") return `<pre><code>${text}</code></pre>`;
+  return `<p${data}>${text}</p>`;
+}).join("");
+
+const words = fc.constantFrom("", "a", "Prvi", "Drugi tekst", "Š 😀");
+const paragraph = fc.record({
+  type: fc.constant("paragraph"), text: words, align: fc.constantFrom("center", "right", "justify"), indent: fc.integer({ min: 1, max: 5 }),
+  variantGroup: fc.constant(GROUP),
+}, { requiredKeys: ["type", "text"] });
+const heading = fc.record({ type: fc.constant("heading"), text: words, level: fc.constantFrom(1, 2, 3) });
+const item = fc.record({ type: fc.constantFrom("bulletItem", "orderedItem"), text: words, level: fc.integer({ min: 1, max: 3 }) }, { requiredKeys: ["type", "text"] });
+const textBlock = fc.oneof({ weight: 5, arbitrary: paragraph }, { weight: 2, arbitrary: heading }, { weight: 2, arbitrary: item }) as fc.Arbitrary<Block>;
+const anyBlock = fc.oneof(
+  { weight: 9, arbitrary: textBlock },
+  { weight: 1, arbitrary: fc.record({ type: fc.constantFrom("pageBreak", "codeBlock", "box", "quote"), text: words }) as fc.Arbitrary<Block> },
+);
+const spot = fc.tuple(fc.nat(5), fc.oneof(fc.constant(0), fc.constant(99), fc.nat(6)));
+const step = fc.oneof(
+  { weight: 4, arbitrary: fc.tuple(fc.constant("select" as const), spot, spot) },
+  { weight: 2, arbitrary: fc.tuple(fc.constant("caret" as const), spot) },
+  { weight: 4, arbitrary: fc.tuple(fc.constant("paste" as const), fc.array(textBlock, { minLength: 1, maxLength: 3 })) },
+  { weight: 2, arbitrary: fc.tuple(fc.constant("drag" as const), spot) },
+  { weight: 4, arbitrary: fc.tuple(fc.constantFrom("Enter", "Backspace", "Delete", "Tab")) },
+  { weight: 1, arbitrary: fc.tuple(fc.constant("type" as const), fc.constantFrom("x", "nov ")) },
+  { weight: 3, arbitrary: fc.tuple(fc.constantFrom("undo", "redo")) },
+);
+
+const JUSTIFIED = { align: "justify" };
+const looks = () => editor.state.doc.content.content.map((block) => [block.type.name, block.textContent, block.attrs.align ?? block.attrs.level ?? block.attrs.indent ?? block.attrs.variantGroup ?? null]);
+
+describe("blocks with their own attributes in a v5 work", () => {
+  const over = [[0, 5], [1, 5]] as const;
+  it.each<[string, Block[], Block[], readonly (readonly [number, number])[], unknown[]]>([
+    ["plain paragraphs over justified ones", [p("Prvi stari", JUSTIFIED), p("Drugi stari", JUSTIFIED)], [p("Novi"), p("Zadnji")], over,
+      [["paragraph", "Prvi Novi", "justify"], ["paragraph", "Zadnji stari", "justify"]]],
+    ["justified paragraphs over plain ones", [p("Prvi stari"), p("Drugi stari")], [p("Novi", JUSTIFIED), p("Zadnji", JUSTIFIED)], over,
+      [["paragraph", "Prvi Novi", null], ["paragraph", "Zadnji stari", null]]],
+    ["a heading and a justified paragraph in front of a plain one", [p("Stari")], [h("Naslov"), p("Novi", JUSTIFIED)], [[0, 0]],
+      [["heading", "Naslov", 2], ["paragraph", "NoviStari", null]]],
+    ["a list and a paragraph from a heading into a justified paragraph", [h("Naslov"), p("Drugi stari", JUSTIFIED)], [li("Stavka"), p("Zadnji")], over,
+      [["heading", "NasloStavka", 2], ["paragraph", "Zadnji stari", "justify"]]],
+    ["items over items of another level", [li("Prva stara", 1), li("Druga stara", 2)], [li("Nova", 1), li("Zadnja")], over,
+      [["bulletItem", "Prva Nova", 1], ["bulletItem", "Zadnja stara", null]]],
+    ["plain paragraphs over indented ones", [p("Prvi stari", { indent: 1 }), p("Drugi stari", { indent: 2 })], [p("Novi"), p("Zadnji")], over,
+      [["paragraph", "Prvi Novi", 1], ["paragraph", "Zadnji stari", null]]],
+    ["indented paragraphs over plain ones", [p("Prvi stari"), p("Drugi stari")], [p("Novi", { indent: 1 }), p("Zadnji", { indent: 2 })], over,
+      [["paragraph", "Prvi Novi", null], ["paragraph", "Zadnji stari", 2]]],
+    ["a heading and a paragraph in front of an indented one", [p("Stari", { indent: 1 })], [h("Naslov"), p("Novi")], [[0, 0]],
+      [["heading", "Naslov", 2], ["paragraph", "NoviStari", null]]],
+    ["plain paragraphs over those of another version", [p("Prvi stari", { variantGroup: GROUP }), p("Drugi stari", { variantGroup: GROUP })], [p("Novi"), p("Zadnji")], over,
+      [["paragraph", "Prvi Novi", GROUP], ["paragraph", "Zadnji stari", null]]],
+  ])("%s: recorded, undone and redone", async (_name, work, pasted, [from, to], after) => {
+    const { changes, as } = open(work);
+    const before = looks();
+    select(from!, to);
+    as("paste", () => paste(html(pasted)));
+    expect(looks()).toEqual(after);
+    as("undo", () => editor.commands.undo());
+    expect(looks()).toEqual(before);
+    as("redo", () => editor.commands.redo());
+    expect(looks()).toEqual(after);
+    expect(changes).toHaveLength(3);
+    await expectReplay(changes);
+  });
+
+  it("a paste into a later paragraph is written as the paste and the change of that paragraph's attributes", async () => {
+    const { changes } = open([p("Prvi stari", { indent: 1 }), p("Drugi stari", { indent: 1 })]);
+    select([0, 5], [1, 5]);
+    paste(html([p("Novi"), p("Zadnji")]));
+    expect(await written(changes[0]!)).toEqual(["replace", "replaceAround"]);
+  });
+
+  it("Backspace, Delete and Enter where two paragraphs of another alignment meet, and typing over both", async () => {
+    const { changes, as } = open([p("Prvi", JUSTIFIED), p("Drugi"), p("Treći", { align: "center" }), h("Naslov"), li("Stavka", 2)]);
+    as("Backspace", () => { select([1, 0]); press("Backspace"); });
+    as("Enter", () => press("Enter"));
+    as("type over", () => { select([1, 2], [2, 3]); editor.view.dispatch(editor.state.tr.insertText("x")); });
+    as("Delete", () => { select([1, 0], [2, 3]); press("Delete"); });
+    for (let i = 0; i < 4; i += 1) as("undo", () => editor.commands.undo());
+    for (let i = 0; i < 4; i += 1) as("redo", () => editor.commands.redo());
+    expect(changes.length).toBeGreaterThanOrEqual(10);
+    await expectReplay(changes);
+  });
+
+  it("a selection dragged in front of the paragraph it began behind", async () => {
+    const { changes, as } = open([li("Prva"), p("", JUSTIFIED), p("Treći")]);
+    as("drag", () => { select([0, 2], [2, 2]); drag([0, 0]); });
+    as("undo", () => editor.commands.undo());
+    as("redo", () => editor.commands.redo());
+    expect(changes).toHaveLength(3);
+    await expectReplay(changes);
+  });
+
+  it("a paragraph of another version in a v4 work", async () => {
+    const { changes, as } = open([p("Prvi stari"), p("Drugi stari", { variantGroup: GROUP })], 4);
+    select([0, 5], [1, 5]);
+    as("paste", () => paste(html([p("Novi"), p("Zadnji")])));
+    as("undo", () => editor.commands.undo());
+    expect(changes).toHaveLength(2);
+    await expectReplay(changes);
+  });
+
+  it("random edits of random works: every recorded change replays", async () => {
+    await fc.assert(fc.asyncProperty(fc.array(anyBlock, { minLength: 1, maxLength: 5 }), fc.array(step, { minLength: 1, maxLength: 8 }), async (blocks, steps) => {
+      if (blocks.every(({ type }) => type === "pageBreak")) return;
+      const { changes, as } = open(blocks);
+      try {
+        for (const [kind, a, b] of steps) {
+          as(`${kind} ${JSON.stringify([a, b])}`, () => {
+            if (kind === "select") select(a, b);
+            else if (kind === "caret") select(a);
+            else if (kind === "paste") paste(html(a));
+            else if (kind === "drag") drag(a);
+            else if (kind === "type") editor.view.dispatch(editor.state.tr.insertText(a));
+            else if (kind === "undo") editor.commands.undo();
+            else if (kind === "redo") editor.commands.redo();
+            else press(kind);
+          });
+        }
+        for (const change of changes) {
+          const found = await fault(change);
+          if (found !== null) throw new Error(found);
+        }
+      } finally {
+        editor.destroy();
+      }
+    }), { numRuns: Number(process.env.RUNS ?? 300), ...(process.env.SEED ? { seed: Number(process.env.SEED) } : {}) });
+  }, 600_000);
+});
