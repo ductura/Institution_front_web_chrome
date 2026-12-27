@@ -294,12 +294,10 @@ test.describe("on a computer", () => {
     expect((await marked(page)).trim()).toBe("Mjerenja");
   });
 
-  test("a click in a cell, a title, a source, a formula, code, a caption or a footnote after one in the text gives no ring for the text", async ({ page }) => {
+  test("a click in a title, a source, a formula, code, a caption or a footnote after one in the text gives no ring for the text", async ({ page }) => {
     const editor = await openWork(page, ...FIELDS);
     const text = await editor.locator(":scope > p").allInnerTexts();
-    const table = editor.locator('[data-atom="table"]');
     const places = {
-      cell: table.getByText("340", { exact: true }), header: table.getByText("Prinos", { exact: true }),
       title: editor.getByText("Prinos po gredicama"), source: editor.getByText("izrada autora"),
       formula: editor.locator("[data-formula]"), code: editor.getByText("zbroj = 1 + 2"),
       caption: editor.getByText("Kompostište u dvorištu"), footnote: editor.locator("[data-footnote]"),
@@ -642,6 +640,111 @@ const lineSpot = async (page: Page) => {
   return { x: box.x + 60, y: box.y + box.height / 2 };
 };
 
+test.describe("a cell of a table", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const cell = (page: Page, text: string) => page.locator('.ProseMirror [data-atom="table"]:not(.ring-ghost)').getByText(text, { exact: true });
+  /** In the middle of the window: Undo scrolls the sheet, and at its lower edge a dot has no room. */
+  const enter = async (page: Page) => {
+    await cell(page, "340").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await cell(page, "340").click();
+  };
+  const grid = (page: Page) => page.locator('.ProseMirror [data-atom="table"]:not(.ring-ghost) tr').evaluateAll((rows) => rows.map((row) => [...row.children].map((one) => one.textContent)));
+  const ROWS = [["Gredica", "Prinos"], ["Uz potok", "340"]];
+  const texts = (page: Page) => page.locator(".ProseMirror > p").allInnerTexts();
+
+  test("after a word marked in the text its dot and ring are the cell's own, and change that table only", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    const text = await texts(page);
+    const at = await spot(page, "travnja");
+    await page.mouse.dblclick(at.x, at.y);
+    await centre(page);
+    for (const [name, after] of [["Novi redak", [...ROWS, ["", ""]]], ["Novi stupac", ROWS.map((row) => [...row, ""])]] as const) {
+      await enter(page);
+      await expect(cell(page, "340"), "only the caret until the ring opens").toHaveCSS("box-shadow", "none");
+      await openByDot(page);
+      expect(await ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Novi redak", "Novi stupac", "Ukloni"]);
+      await expect(cell(page, "340")).toHaveCSS("box-shadow", /inset/);
+      await pointAt(page, name);
+      await expect(editor.locator(".ring-ghost tr")).toHaveCount(after.length);
+      expect(await grid(page), "only drawn").toEqual(ROWS);
+      await expect(cell(page, "340"), "the cursor stays").toBeFocused();
+      await pick(page, name);
+      await expect(ring(page)).toHaveCount(0);
+      await expect(editor.locator(".ring-ghost, [data-ring-cell]")).toHaveCount(0);
+      expect(await grid(page)).toEqual(after);
+      await expect(cell(page, "340")).toBeFocused();
+      await page.keyboard.press("Control+z");
+      await expect.poll(() => grid(page)).toEqual(ROWS);
+    }
+    expect(await texts(page)).toEqual(text);
+    await expect(editor.locator("strong")).toHaveCount(0);
+  });
+
+  test("Ukloni opens the second ring: the row, the column, the table, each one step back", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    const text = await texts(page);
+    for (const [name, after] of [["Redak", [ROWS[0]]], ["Stupac", [["Gredica"], ["Uz potok"]]], ["Tablicu", []]] as const) {
+      await enter(page);
+      await openByDot(page);
+      await pick(page, "Ukloni");
+      await pointAt(page, name);
+      expect(await grid(page), "only drawn").toEqual(ROWS);
+      await pick(page, name);
+      await expect.poll(() => grid(page)).toEqual(after);
+      await expect(ring(page)).toHaveCount(0);
+      await page.keyboard.press("Control+z");
+      await expect.poll(() => grid(page)).toEqual(ROWS);
+    }
+    expect(await texts(page)).toEqual(text);
+    await expect(editor.locator(".ring-ghost")).toHaveCount(0);
+  });
+
+  test("typing, the next cell, several cells and the text take the dot away; the right click keeps the table's menu", async ({ page }) => {
+    await openWork(page, ...FIELDS);
+    const click = async () => { await enter(page); await centre(page); };
+    await click();
+    await page.keyboard.press("Shift+Tab");
+    await expect(dot(page)).toHaveCount(0);
+    await click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("5");
+    await expect(dot(page)).toHaveCount(0);
+    await page.keyboard.press("Backspace");
+    const middle = async (text: string) => { const box = (await cell(page, text).boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
+    await drag(page, await middle("Uz potok"), await middle("340"));
+    await expect(page.locator('.ProseMirror [aria-selected="true"]')).toHaveCount(2);
+    await page.waitForTimeout(700);
+    await expect(dot(page)).toHaveCount(0);
+    await cell(page, "340").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Tablica u tekst" }).or(page.getByRole("menu")).first()).toBeVisible();
+    await expect(ring(page)).toHaveCount(0);
+  });
+
+  test("a press with a pull from the dot chooses at once; the ring opened by the keys goes round by arrows", async ({ page }) => {
+    await openWork(page, ...FIELDS);
+    await enter(page);
+    const from = await centre(page);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await expect(ring(page)).toBeVisible();
+    await page.mouse.move(from.x, from.y - 60, { steps: 5 });
+    await expect(part(page, "Novi redak")).toHaveAttribute("data-hot", "true");
+    await page.mouse.up();
+    await expect.poll(() => grid(page)).toEqual([...ROWS, ["", ""]]);
+    await page.keyboard.press("Control+z");
+    await enter(page);
+    await centre(page);
+    await dot(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(part(page, "Novi redak")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => grid(page)).toEqual(ROWS.map((row) => [...row, ""]));
+    await expect(cell(page, "340")).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "Dodan je stupac desno od 2. stupca." })).toBeAttached();
+  });
+});
+
 test.describe("an empty line", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -758,13 +861,31 @@ const EXITS: readonly (readonly [string, (page: Page) => Promise<unknown>])[] = 
   // As the page locks it: without an event.
   ["the work locked", (page) => page.locator(".ProseMirror").first().evaluate((el) => (el as unknown as { editor: { setEditable(on: boolean, tell: boolean): void } }).editor.setEditable(false, false))],
 ];
-for (const [where, tool, drawing] of [["an empty line", "Tablica", ".ring-ghost"], ["the text", "Podebljano", '[style*="font-weight"]']] as const) test.describe(`the preview over ${where}`, () => {
+/** In a cell the real table is unseen while the preview stands: it must come back with every way out. */
+const PLACES = [["an empty line", "Tablica", ".ring-ghost"], ["the text", "Podebljano", '[style*="font-weight"]'], ["a cell", "Novi redak", ".ring-ghost"]] as const;
+for (const [where, tool, drawing] of PLACES) test.describe(`the preview over ${where}`, () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+  const inCell = where === "a cell";
+  const enter = async (page: Page) => {
+    await openWork(page, inCell ? FIELDS[0]! : LINE);
+    if (inCell) await page.getByText("340", { exact: true }).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, inCell ? "340" : "potok");
+    await page.mouse.click(at.x, at.y);
+  };
+  /** Nothing drawn is left, nothing was written, and the student's own table is there to see and to press. */
+  const asBefore = async (page: Page) => {
+    await expect(page.locator(".ProseMirror").first().locator(drawing)).toHaveCount(0);
+    await expect(page.locator(".ProseMirror strong")).toHaveCount(0);
+    const table = page.locator(".ProseMirror [data-atom=table]");
+    await expect(table).toHaveCount(inCell ? 1 : 0);
+    if (!inCell) return;
+    await expect(table.locator("tr")).toHaveCount(2);
+    await expect(table).toHaveCSS("opacity", "1");
+    await expect(table).toHaveCSS("pointer-events", "auto");
+  };
 
   for (const [name, leave] of EXITS) test(`goes with the ring: ${name}`, async ({ page }) => {
-    await openWork(page, LINE);
-    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, "potok");
-    await page.mouse.click(at.x, at.y);
+    await enter(page);
     await openByDot(page);
     await pointAt(page, tool);
     const drawn = page.locator(".ProseMirror").first().locator(drawing);
@@ -777,14 +898,11 @@ for (const [where, tool, drawing] of [["an empty line", "Tablica", ".ring-ghost"
       await page.keyboard.press("Escape");
     }
     await expect(ring(page)).toHaveCount(0);
-    await expect(drawn).toHaveCount(0);
-    await expect(page.locator(".ProseMirror [data-atom=table], .ProseMirror strong")).toHaveCount(0);
+    await asBefore(page);
   });
 
   test("goes with the ring opened by the keyboard when a window takes the focus", async ({ page }) => {
-    await openWork(page, LINE);
-    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, "potok");
-    await page.mouse.click(at.x, at.y);
+    await enter(page);
     await centre(page);
     await dot(page).focus();
     await page.keyboard.press("Enter");
@@ -794,7 +912,7 @@ for (const [where, tool, drawing] of [["an empty line", "Tablica", ".ring-ghost"
     await expect(drawn).not.toHaveCount(0);
     await page.keyboard.press("Control+f");
     await expect(ring(page)).toHaveCount(0);
-    await expect(drawn).toHaveCount(0);
+    await asBefore(page);
   });
 });
 
@@ -869,6 +987,43 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test.describe(
       await look("redak-krug");
       await page.keyboard.press("Escape");
       await expect(ring(page)).toHaveCount(0);
+    }
+  });
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]] as const) test.describe(`a cell at ${width}px`, () => {
+  test.use({ viewport: { width, height }, hasTouch: width === 390 });
+
+  test(`the ring of a cell and Ukloni pass axe in both themes at ${width}px`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const editor = await openWork(page, FIELDS[0]!);
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      const look = async (name: string) => {
+        await page.waitForTimeout(500);
+        await axe(page, info, `krug-${name}-${width}-${theme}`);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme === "light" ? "svijetla" : "tamna"}.png` });
+      };
+      const cell = editor.locator('[data-atom="table"]:not(.ring-ghost)').getByText("340", { exact: true });
+      await cell.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      if (width === 390) await cell.tap(); else await cell.click();
+      const from = await centre(page);
+      await page.waitForTimeout(900);
+      if (width === 390) await page.touchscreen.tap(from.x, from.y); else await page.mouse.click(from.x, from.y);
+      await expect(part(page, "Novi redak")).toBeVisible();
+      await expect(page.locator("[data-table-bar]").first(), "the bar covers no part of the ring").toBeHidden();
+      if (width === 1440) await pointAt(page, "Novi redak");
+      await look("celija-krug");
+      const word = async () => { await pointAt(page, "Ukloni"); return (await part(page, "Ukloni").locator("text").boundingBox())!; };
+      if (width === 1440) await pick(page, "Ukloni"); else { const box = await word(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); }
+      await expect(part(page, "Tablicu")).toBeVisible();
+      if (width === 1440) await pointAt(page, "Stupac");
+      await look("celija-ukloni");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(ring(page)).toHaveCount(0);
+      await expect(page.locator("[data-table-bar]").first()).toBeVisible();
+      expect(await editor.locator(".ring-ghost").count()).toBe(0);
     }
   });
 });
