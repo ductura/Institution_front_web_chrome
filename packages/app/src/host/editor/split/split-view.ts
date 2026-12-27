@@ -194,6 +194,8 @@ export function openSplitView(host: HTMLElement, editor: Editor, load: LoadAttac
     const tr = own.tr.setMeta(drawnKey, drawn);
     if (next.doc !== old.doc) {
       tr.replaceWith(0, own.doc.content.size, next.doc.content);
+      // The sources stand beside the text; a copy from here names them as they are now.
+      for (const [name, value] of Object.entries(next.doc.attrs)) if (own.doc.attrs[name] !== value) tr.setDocAttribute(name, value);
       tr.setSelection(place(tr.doc, own.selection, mapping));
     }
     view.updateState(own.apply(tr));

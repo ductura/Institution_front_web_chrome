@@ -13,7 +13,7 @@ import { setSplitOpen, splitIsOpen } from "@/components/editor/split/split-open"
 import { SplitHost } from "./SplitHost";
 import { citationStyleOf } from "../citation-styles/catalog";
 import { citationLabelKey, citationLabelPlugin } from "../sources-mention/citation-labels";
-import { openSplitView } from "./split-view";
+import { openSplitView, type SplitView } from "./split-view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
@@ -254,32 +254,58 @@ describe("a copy from the second view (ED-POB-37)", () => {
   const cited = { type: "citation", attrs: { sourceId: A, locator: "12" } };
   const note = { type: "footnote", attrs: { text: "Usp.", content: [{ type: "text", text: "Usp. ", marks: ["bold"] }, { type: "citation", sourceId: A }] } };
   const table = content.content![2]!;
+  const alfa = { id: A, type: "book", authors: [{ kind: "organization", name: "Alfa" }], year: 2020, title: "Ogledni naslov", place: "Ogledni grad", publisher: "Ogledni nakladnik" };
+  const setSources = (sources: unknown[]) => editor.view.dispatch(editor.state.tr.setDocAttribute("sources", sources));
+  const opened = () => openSplitView(document.body.appendChild(document.createElement("div")), editor, async () => null as never, () => {});
+  const same = (split: SplitView, from = 0, to = editor.state.doc.content.size) => {
+    const copies = [editor.view, split.view].map((view) => {
+      const { doc, tr } = view.state;
+      view.dispatch(tr.setSelection(from === 0 ? new AllSelection(doc) : TextSelection.create(doc, from, to)));
+      const { dom, text: words } = view.serializeForClipboard(view.state.selection.content());
+      return { html: dom.innerHTML, words };
+    });
+    expect(copies[1]).toEqual(copies[0]);
+    return copies[1]!.html;
+  };
+
   it("is the copy of the main text, for each style, also before the labels are drawn and after a change of the text", async () => {
     editor.commands.setContent({ type: "doc", content: [
       { type: "paragraph", content: [...text("Vrt "), cited, ...text(" raste"), note] }, { type: "paragraph" }, table, { type: "paragraph", content: text("Kraj") },
     ] });
-    editor.view.dispatch(editor.state.tr.setDocAttribute("sources", [{ id: A, type: "book", authors: [{ kind: "organization", name: "Alfa" }], year: 2020, title: "Ogledni naslov", place: "Ogledni grad", publisher: "Ogledni nakladnik" }]));
-    const split = openSplitView(document.body.appendChild(document.createElement("div")), editor, async () => null as never, () => {});
-    const same = (from = 0, to = editor.state.doc.content.size) => {
-      const copies = [editor.view, split.view].map((view) => {
-        const { doc, tr } = view.state;
-        view.dispatch(tr.setSelection(from === 0 ? new AllSelection(doc) : TextSelection.create(doc, from, to)));
-        const { dom, text: words } = view.serializeForClipboard(view.state.selection.content());
-        return { html: dom.innerHTML, words };
-      });
-      expect(copies[1]).toEqual(copies[0]);
-      return copies[1]!.html;
-    };
-    expect(same()).not.toContain("Alfa");
+    setSources([alfa]);
+    const split = opened();
+    expect(same(split)).not.toContain("Alfa");
     for (const id of ["apa", "ieee"]) {
       editor.registerPlugin(citationLabelPlugin(() => citationStyleOf(id)!, () => false, () => null, editor.schema));
-      expect(same()).toMatch(/\(Alfa, 2020[^<]*12\)<\/span>/u);
-      expect(same(2, 13)).toContain("data-content-cited");
+      expect(same(split)).toMatch(/\(Alfa, 2020[^<]*12\)<\/span>/u);
+      expect(same(split, 2, 13)).toContain("data-content-cited");
       if (id === "apa") editor.unregisterPlugin(citationLabelKey);
     }
     editor.commands.insertContentAt(1, "Novi ");
     await tick(1500);
-    expect(same()).toContain("Novi Vrt");
+    expect(same(split)).toContain("Novi Vrt");
+    split.destroy();
+  });
+
+  it.each(["corrected", "added"] as const)("names a source %s while the view is open as the main text does", async (change) => {
+    editor.commands.setContent({ type: "doc", content: [{ type: "paragraph", content: [...text("Vrt "), cited, ...text(" raste"), note] }] });
+    setSources([alfa]);
+    editor.registerPlugin(citationLabelPlugin(() => citationStyleOf("apa")!, () => false, () => null, editor.schema));
+    const split = opened();
+    expect(same(split)).toContain("(Alfa, 2020");
+    if (change === "corrected") setSources([{ ...alfa, year: 2021 }]);
+    else {
+      const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+      setSources([alfa, { ...alfa, id, authors: [{ kind: "organization", name: "Beta" }], year: 1973 }]);
+      editor.commands.insertContentAt(1, [{ type: "citation", attrs: { sourceId: id } },
+        { type: "footnote", attrs: { text: "V.", content: [{ type: "text", text: "V. " }, { type: "citation", sourceId: id }] } }]);
+    }
+    await tick(1500);
+    const copied = same(split);
+    if (change === "corrected") {
+      expect(copied).toContain("(Alfa, 2021");
+      expect(copied).not.toContain("2020");
+    } else expect(copied.match(/\(Beta, 1973\)/gu)).toHaveLength(2);
     split.destroy();
   });
 });
