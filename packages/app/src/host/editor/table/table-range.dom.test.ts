@@ -203,7 +203,16 @@ describe("several cells of a table (ED-POB-85)", () => {
     expect(editor!.getJSON()).toEqual(before);
   });
 
-  it("extends v5 dimensions around a merge without changing the existing cells' look", async () => {
+  it("extends v5 dimensions around a merge without changing the existing cells' look", async ({ onTestFinished }) => {
+    // jsdom's structuredClone returns foreign prototypes for JSON records (merges and fills).
+    // Mirror the browser's same-realm copy for this fixture only. Keep the real table validator.
+    const clone = globalThis.structuredClone;
+    vi.stubGlobal("structuredClone", (value: unknown) => {
+      const copy = clone(value);
+      return Array.isArray(copy) && copy.some(item => item && typeof item === "object" && !Array.isArray(item))
+        ? JSON.parse(JSON.stringify(copy)) : copy;
+    });
+    onTestFinished(() => vi.unstubAllGlobals());
     const merges = [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }];
     const cellFills = [{ row: 1, column: 0, color: "#f2f2f2" }];
     await render({ rows: [["A", ""], ["B", ""]], merges, cellFills, columnWidths: [80, 120],
