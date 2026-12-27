@@ -9,11 +9,20 @@ import { deviceLacksText, type DocumentSnapshot } from "./document-saver";
  */
 export type SheetText = "kept" | "saved" | "unkept" | "unknown";
 
-export async function keepSheetText({ writes, dirty, snapshot, save, limitMs }: {
+type Sheet = {
   readonly writes: () => boolean;
   /** A change waits for its save and no candidate was proposed for it yet. */
   readonly dirty: () => boolean;
   readonly snapshot: () => DocumentSnapshot | null;
+};
+
+/** Whether this tab writes the work and its sheet has words the device's journal lacks. */
+export function sheetLacksText({ writes, dirty, snapshot }: Sheet): boolean {
+  const now = snapshot();
+  return writes() && now !== null && (dirty() || deviceLacksText(now));
+}
+
+export async function keepSheetText({ writes, dirty, snapshot, save, limitMs }: Sheet & {
   /** Proposes what the sheet holds now, also after a failed save, and resolves once it was written or refused. */
   readonly save: () => Promise<void>;
   readonly limitMs?: number;

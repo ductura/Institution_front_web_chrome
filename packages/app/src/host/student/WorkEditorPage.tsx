@@ -117,6 +117,8 @@ import { SampleADialogsHost } from "../editor/ogl-naredbe-a/SampleADialogs";
 import { requestSampleA } from "../../../../../src/components/editor/commands/sample-a-request.ts";
 import { OglViewsHost } from "../editor/ogl-naredbe-b/OglViewsHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
+import { LeaveWorkHost } from "../editor/leave-work/LeaveWorkHost";
+import { leaveWork } from "../leave-work";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
 import { lateNoteFor } from "./submission/submit/late-note";
@@ -344,7 +346,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <PasteFormatHost />
               </PasteOffers></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
-              openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
+              openOrigin={() => leaveWork(() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`)))} />}
             literature={({ documentId }) => <LiteratureList assignmentId={assignmentId}
               // ED-OGL-7: "Stanje literature" opens from the sample's "Uskladi literaturu", in its window.
               sync={(close) => <BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} onClose={close} />} />}
@@ -363,7 +365,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <ResumeEntry workId={assignmentId} editor={editor} />
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
                   replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "mentor")}
-                  onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
+                  onOrigin={() => leaveWork(() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`)))} />
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 {/* Keep Drive actions in the always available work group, inside the viewport. */}
                 <GdocsHost documentId={documentId} />
@@ -371,7 +373,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <RevisionActionsHost documentId={documentId} assignmentId={assignmentId} replayHref={studentReplay && replayLink(studentReplay, "mentor")} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
-                <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} useLate={useLate} onNavigate={(href) => router.push(href)} />
+                <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} useLate={useLate} onNavigate={(href) => leaveWork(() => router.push(href))} />
                 {/* WEB-PRILOZI-ISTR: the work's research attachments under "Predaja rada": the card reads its list once seen,
                     and growing below the block never moves it out of view. */}
                 <AttachmentsCard assignmentId={assignmentId} readOnly={submitted} onSignedOut={() => goToSignIn(here)} />
@@ -429,6 +431,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <WorkHistoryHost documentId={documentId} assignmentId={assignmentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")} />
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
+              {/* OPORAVAK-SLANJA: words only the open sheet holds are named before the student leaves the work. */}
+              <LeaveWorkHost assignmentId={assignmentId} />
               <DialogsBHost workId={assignmentId} />
               <ExportDialog title={read.title} assignmentId={assignmentId} />
               <SentenceLengthDialog />

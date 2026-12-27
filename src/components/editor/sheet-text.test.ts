@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { DocumentSnapshot } from "./document-saver";
-import { keepSheetText } from "./sheet-text";
+import { keepSheetText, sheetLacksText } from "./sheet-text";
 
 const shot = (over: Partial<DocumentSnapshot> = {}): DocumentSnapshot => ({ state: "LOCAL_DURABLE", failure: null, capacity: "ok", ...over });
 
@@ -40,5 +40,18 @@ describe("keepSheetText", () => {
   it("a tab that does not write the work cannot tell", async () => {
     expect(await sheet(shot(), { writes: false }).ask()).toBe("unknown");
     expect(await sheet(null).ask()).toBe("unknown");
+  });
+});
+
+describe("sheetLacksText", () => {
+  const lacks = (snapshot: DocumentSnapshot | null, { writes = true, dirty = false } = {}) =>
+    sheetLacksText({ writes: () => writes, dirty: () => dirty, snapshot: () => snapshot });
+
+  it("words that wait for their save or whose save failed are only in the sheet", () => {
+    expect([lacks(shot()), lacks(shot(), { dirty: true }), lacks(shot({ state: "ERROR", failure: "quota" }))]).toEqual([false, true, true]);
+  });
+
+  it("a tab that does not write the work, or has not opened it, holds nothing back", () => {
+    expect([lacks(shot(), { writes: false, dirty: true }), lacks(null, { dirty: true })]).toEqual([false, false]);
   });
 });

@@ -7,7 +7,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { browserTransport, goToSignIn } from "../../../../../../../src/client/api";
+import { goToSignIn, transportWithin } from "../../../../../../../src/client/api";
+import { withinHoldLimit } from "../../../../../../../src/client/logout-hold";
 import { useOnline } from "../../../../../../../src/client/online-status";
 import { readSubmissionState, submitWork, type LocalCall, type SubmitInput, type SubmitOutcome } from "../../../../../../../src/client/submission";
 import { readWork } from "../../../../../../../src/components/student/Submission";
@@ -42,9 +43,16 @@ import { useRequirements } from "../length/use-requirements";
 export const WHY_ID = "submission-why";
 export const LATE_WHY_ID = "submission-late-why";
 
+/** How long a request of the submission may take: past it the outcome is read again, or stays unknown, and the buttons open. */
+const ANSWER_LIMIT_MS = 30_000;
+/** How long the read before the confirmation may take: past it the dialog says the state could not be read. */
+const READ_LIMIT_MS = 10_000;
+const answeredInTime = transportWithin(ANSWER_LIMIT_MS);
+const readInTime = (assignmentId: string) => withinHoldLimit<Awaited<ReturnType<typeof readWork>> | null>(() => readWork(assignmentId), null, READ_LIMIT_MS);
+
 /** The transport of student.submission.get: the route the host already reads (submitted-work-read.ts). */
 const local: LocalCall = async (_id, { params }) => {
-  const answer = await browserTransport(new URL(`${SERVER_PREFIX}student/assignments/${encodeURIComponent(params.assignmentId)}/submission`, globalThis.location.origin), {
+  const answer = await answeredInTime(new URL(`${SERVER_PREFIX}student/assignments/${encodeURIComponent(params.assignmentId)}/submission`, globalThis.location.origin), {
     method: "GET", credentials: "include", redirect: "manual", cache: "no-store", headers: { accept: "application/json" },
   });
   if (answer.status === 200 && answer.headers.get("content-type")?.startsWith("application/json")) return { ok: true, status: 200, body: await answer.json() };
@@ -99,7 +107,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const onWait = useRef(retry.onWait);
   onWait.current = retry.onWait;
   const send = useRef(oneAtATime((input: SubmitInput) => submitWork(input, {
-    local, signal: halt.current?.signal, current: halt.current?.current, sameSession: halt.current?.sameSession, onWait: (wait) => onWait.current(wait),
+    local, api: { fetchImpl: answeredInTime }, signal: halt.current?.signal, current: halt.current?.current, sameSession: halt.current?.sameSession, onWait: (wait) => onWait.current(wait),
   }))).current;
   const ticket = useRef(0);
   const shown = useRef(false);
@@ -169,7 +177,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     const chosen = serverChosen.current === original.revision;
     const held: Held = chosen ? { kind: "clear" } : await holds(ready.documentId);
     // The student agreed to V<n>: earlier words that reached the server since are in a newer one, which they are asked about.
-    const now = held.unkept && held.kind === "clear" ? await readWork(assignmentId).catch(() => null) : null;
+    const now = held.unkept && held.kind === "clear" ? await readInTime(assignmentId) : null;
     const newest = now?.kind === "ready" && now.revision !== original.revision ? now : null;
     if (!shown.current) { choosing.current = false; return; }
     // Told that the last words are kept nowhere, the student agreed to V<n>; saved since, they are asked again.
@@ -345,7 +353,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     let read = ready;
     // The sheet's last words may have reached the server after the work was read: the version named here is the newest one.
     if (keepText !== undefined && held.kind === "clear") {
-      const now = await readWork(assignmentId).catch(() => null);
+      const now = await readInTime(assignmentId);
       if (now?.kind === "ready") { read = now; onItsWay.current = null; } else held = { kind: "unknown", unkept: held.unkept };
     } else if (held.kind === "pending") onItsWay.current ??= "asks";
     looking.current = false;

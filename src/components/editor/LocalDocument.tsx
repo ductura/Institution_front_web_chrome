@@ -98,7 +98,7 @@ import { StoppedReport } from "./stopped-report/StoppedReport";
 import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
 import { scheduleOpeningPreview } from "./opening-preview";
-import { keepSheetText, type SheetText } from "./sheet-text";
+import { keepSheetText, sheetLacksText, type SheetText } from "./sheet-text";
 import { workText } from "./work-text";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
 import { trackManuscriptEntry } from "./manuscript-entry";
@@ -197,6 +197,8 @@ type LocalDocumentValue = {
   pendingNow: () => Promise<number | null>;
   /** OPORAVAK-SLANJA: saves what the sheet holds once more if the device lacks it, and says what came of it. */
   keepText: () => Promise<SheetText>;
+  /** Whether the author typed words this device does not hold yet, read at the moment of the call. */
+  lacksText: () => boolean;
 };
 
 const LocalDocumentContext = createContext<LocalDocumentValue | null>(null);
@@ -282,6 +284,11 @@ export function useLocalUndeliveredIfAny(): UndeliveredOffer | null {
 /** OPORAVAK-SLANJA: whether the device has every word of the open sheet, asked before a submission; null outside a provider. */
 export function useLocalKeepTextIfAny(): (() => Promise<SheetText>) | null {
   return useContext(LocalDocumentContext)?.keepText ?? null;
+}
+
+/** Whether the open sheet has the author's words this device does not hold, asked before leaving the work; null outside a provider. */
+export function useLocalLacksTextIfAny(): (() => boolean) | null {
+  return useContext(LocalDocumentContext)?.lacksText ?? null;
 }
 
 /** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
@@ -540,10 +547,14 @@ export function LocalDocumentProvider({
     await saved;
   });
 
-  const [keepText] = useState(() => () => keepSheetText({
+  const [held] = useState(() => ({
     writes: () => phaseRef.current === "ready",
     dirty: () => dirtyRef.current,
     snapshot: () => saverRef.current?.snapshot() ?? null,
+  }));
+  const [lacksText] = useState(() => () => typedRef.current && sheetLacksText(held));
+  const [keepText] = useState(() => () => keepSheetText({
+    ...held,
     // A failed candidate is not proposed again by itself: the sheet's text counts as changed until it is written.
     save: () => { dirtyRef.current = true; return flushRef.current(); },
   }));
@@ -1152,7 +1163,7 @@ export function LocalDocumentProvider({
   const keptCopies = useCallback(async () => (await evidenceRef.current?.salvage()) ?? null, []);
   const value: LocalDocumentValue = {
     documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
-    unconfirmedNow, editsNow, pendingNow, keepText,
+    unconfirmedNow, editsNow, pendingNow, keepText, lacksText,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
 }
