@@ -149,6 +149,13 @@ describe("the second view of the work", () => {
     expect(events).toEqual([]);
   });
 
+  it("draws a link as text that leads nowhere, so a click cannot leave the page of writing", async () => {
+    editor.commands.insertContentAt(editor.state.doc.content.size, { type: "paragraph", content: [{ type: "text", text: "izvor", marks: [{ type: "link", attrs: { href: "https://example.org/a" } }] }] });
+    await open();
+    const link = sheet().querySelector("a")!;
+    expect([link.textContent, link.hasAttribute("href")]).toEqual(["izvor", false]);
+  });
+
   it("follows the main text and its headings, and leaves the main selection where it is", async () => {
     await open();
     expect(Array.from(select().options, (o) => o.textContent)).toEqual(["Početak rada", "1 Uvod", "2 Rasprava", "3 Bez naslova"]);

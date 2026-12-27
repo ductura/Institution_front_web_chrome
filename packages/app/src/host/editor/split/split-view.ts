@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/core";
 import { DOMSerializer, type Node as PmNode } from "@tiptap/pm/model";
 import { EditorState, Plugin, PluginKey, TextSelection, type Selection } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
-import { Decoration, DecorationSet, EditorView, type NodeView } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, EditorView, type MarkView, type NodeView } from "@tiptap/pm/view";
 
 import { afterTyping } from "../../../../../../src/components/editor/use-editor-read";
 import { codeViewPlugin } from "../code-block/code-view";
@@ -44,6 +44,9 @@ const specOf = (decorations: readonly Decoration[], name: "number" | "text"): st
   const found = decorations.map(({ spec }) => (spec as Record<string, unknown> | undefined)?.[name]).find((value) => value !== undefined);
   return found === undefined ? "" : String(found);
 };
+
+/** A link keeps its look but leads nowhere: a click here must not leave the page of writing. It opens from the main text. */
+const linkView = (): MarkView => ({ dom: document.createElement("a") });
 
 function footnoteView(node: PmNode, decorations: readonly Decoration[]): NodeView {
   const dom = document.createElement("span");
@@ -126,16 +129,10 @@ export function openSplitView(host: HTMLElement, editor: Editor, load: LoadAttac
     },
     // A selection is this view's own; a change of the text from here is refused, whatever asks for it.
     dispatchTransaction: (tr) => { if (!tr.docChanged) view.updateState(view.state.apply(tr)); },
+    markViews: { link: linkView },
     handleDOMEvents: {
       // Text dragged from here would be moved into the main text as a paste without a source.
       dragstart: (_view, event) => { event.preventDefault(); return true; },
-      click: (_view, event) => {
-        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-        if (!link) return false;
-        event.preventDefault();
-        if (/^https?:$/.test(link.protocol)) window.open(link.href, "_blank", "noopener,noreferrer");
-        return true;
-      },
     },
   });
 

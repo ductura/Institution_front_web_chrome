@@ -28,13 +28,13 @@ const START = "start";
 
 /** The part being read: the last heading at or above the top of the view, or none before the first one. */
 function partAt(view: SplitView["view"], box: HTMLElement, headings: readonly NumberedHeading[]): number {
-  const top = box.getBoundingClientRect().top + 48;
+  const line = box.getBoundingClientRect().top + 48;
   let low = 0;
   let high = headings.length;
   while (low < high) {
     const middle = (low + high) >> 1;
     const dom = view.nodeDOM(headings[middle]!.pos);
-    if (dom instanceof HTMLElement && dom.getBoundingClientRect().top <= top) low = middle + 1; else high = middle;
+    if (dom instanceof HTMLElement && dom.getBoundingClientRect().top <= line) low = middle + 1; else high = middle;
   }
   return low - 1;
 }
