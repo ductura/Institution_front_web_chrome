@@ -78,9 +78,10 @@ function DayTable({ day, onOpen }: Omit<DayProps, "prose">) {
   </table></div>;
 }
 
-function Day({ day, prose, onOpen }: DayProps) {
-  const [open, setOpen] = useState(false);
-  return <Details className={css.day} summary={t.day(day.date, day.changes, day.kinds)} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>{open && <DayRows day={day} prose={prose} onOpen={onOpen} />}</Details>;
+/** The only day of a work is open from the start: there is nothing to choose between. */
+function Day({ day, prose, onOpen, alone }: DayProps & { alone: boolean }) {
+  const [open, setOpen] = useState(alone);
+  return <Details className={css.day} open={open} summary={t.day(day.date, day.changes, day.kinds)} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>{open && <DayRows day={day} prose={prose} onOpen={onOpen} />}</Details>;
 }
 
 /** Every day at once, beside the page, for as long as the print window needs it. */
@@ -113,7 +114,7 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
       {days.length > 0 && <Checkbox label={t.prose} checked={prose} onChange={(e) => setProse(e.currentTarget.checked)} />}
       <button type="button" className={css.print} onClick={() => setPrinting((n) => n + 1)}>{t.print}<LinkArrow /></button>
     </div>
-    {days.map((day, i) => <Day key={i} day={day} prose={prose} onOpen={onOpen} />)}
+    {days.map((day, i) => <Day key={i} day={day} alone={days.length === 1} prose={prose} onOpen={onOpen} />)}
     {printing > 0 && <Paper key={printing} days={days} prose={prose} work={work} onDone={done} />}
   </div>;
 }
