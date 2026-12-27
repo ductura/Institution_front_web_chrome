@@ -634,6 +634,12 @@ test.describe("an empty line", () => {
       .toEqual(["Naslov", "Tablica", "Slika", "Formula", "Popis"]);
     await pointAt(page, "Tablica");
     await expect(editor.locator(".ring-ghost[data-atom=table] tr")).toHaveCount(3);
+    // The drawing stands out: only the student's own text is quieted.
+    expect(await page.evaluate(() => {
+      const rest = [...(CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("ductura-ring-rest")!];
+      const made = document.querySelector(".ring-ghost caption")!;
+      return [rest.length, rest.some((range) => range.intersectsNode(made))];
+    })).toEqual([2, false]);
     await pointAt(page, "Slika");
     await expect(editor.locator("figure.ring-ghost")).toBeVisible();
     await pointAt(page, "Formula");

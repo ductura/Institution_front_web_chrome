@@ -127,5 +127,10 @@ export function shade(editor: Editor, range: Span | null, { rest = false, text =
     return one;
   };
   if (text) registry.set(TEXT, new Ctor(part(range.from, range.to)));
-  if (rest) registry.set(REST, new Ctor(part(0, range.from), part(range.to, size)));
+  if (!rest) return;
+  const before = part(0, range.from);
+  // What an empty line would become is drawn just above it, and is no rest.
+  const made = editor.view.dom.querySelector(":is(figure, div).ring-ghost");
+  if (made) before.setEndBefore(made);
+  registry.set(REST, new Ctor(before, part(range.to, size)));
 }
