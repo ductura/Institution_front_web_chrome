@@ -12,7 +12,7 @@ import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/
 import { setSplitOpen, splitIsOpen } from "@/components/editor/split/split-open";
 import { SplitHost } from "./SplitHost";
 import { citationStyleOf } from "../citation-styles/catalog";
-import { citationLabelKey, citationLabelPlugin } from "../sources-mention/citation-labels";
+import { beforePlainCopy, citationLabelKey, citationLabelPlugin } from "../sources-mention/citation-labels";
 import { openSplitView, type SplitView } from "./split-view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -268,6 +268,21 @@ describe("a copy from the second view (ED-POB-37)", () => {
     return copies[1]!.html;
   };
 
+  it("carries a readable citation and the words of a formatted note into a plain note field", () => {
+    editor.commands.setContent({ type: "doc", content: [
+      { type: "paragraph", content: [...text("Vrt "), cited, ...text(" raste"), note, ...text(" Kraj")] },
+    ] });
+    setSources([alfa]);
+    editor.registerPlugin(citationLabelPlugin(() => citationStyleOf("ieee")!, () => false, () => null, editor.schema), beforePlainCopy);
+    const split = opened();
+    for (const view of [editor.view, split.view]) {
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 13)));
+      const { text: words } = view.serializeForClipboard(view.state.selection.content());
+      expect(words).toBe("(Alfa, 2020, str. 12) raste[Usp. (Alfa, 2020)]");
+    }
+    split.destroy();
+  });
+
   it("is the copy of the main text, for each style, also before the labels are drawn and after a change of the text", async () => {
     editor.commands.setContent({ type: "doc", content: [
       { type: "paragraph", content: [...text("Vrt "), cited, ...text(" raste"), note] }, { type: "paragraph" }, table, { type: "paragraph", content: text("Kraj") },
@@ -276,7 +291,7 @@ describe("a copy from the second view (ED-POB-37)", () => {
     const split = opened();
     expect(same(split)).not.toContain("Alfa");
     for (const id of ["apa", "ieee"]) {
-      editor.registerPlugin(citationLabelPlugin(() => citationStyleOf(id)!, () => false, () => null, editor.schema));
+      editor.registerPlugin(citationLabelPlugin(() => citationStyleOf(id)!, () => false, () => null, editor.schema), beforePlainCopy);
       expect(same(split)).toMatch(/\(Alfa, 2020[^<]*12\)<\/span>/u);
       expect(same(split, 2, 13)).toContain("data-content-cited");
       if (id === "apa") editor.unregisterPlugin(citationLabelKey);
@@ -290,7 +305,7 @@ describe("a copy from the second view (ED-POB-37)", () => {
   it.each(["corrected", "added"] as const)("names a source %s while the view is open as the main text does", async (change) => {
     editor.commands.setContent({ type: "doc", content: [{ type: "paragraph", content: [...text("Vrt "), cited, ...text(" raste"), note] }] });
     setSources([alfa]);
-    editor.registerPlugin(citationLabelPlugin(() => citationStyleOf("apa")!, () => false, () => null, editor.schema));
+    editor.registerPlugin(citationLabelPlugin(() => citationStyleOf("apa")!, () => false, () => null, editor.schema), beforePlainCopy);
     const split = opened();
     expect(same(split)).toContain("(Alfa, 2020");
     if (change === "corrected") setSources([{ ...alfa, year: 2021 }]);
