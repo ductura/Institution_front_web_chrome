@@ -8,3 +8,7 @@
 }
 .phrase:hover { background: var(--hover); }
 .phrase:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.replacements { margin-block: 12px; }
+.replacements summary { cursor: pointer; font-weight: 600; padding-block: 8px; }
+.pair { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 6px; }
+.pair span { flex: 1 1 10rem; overflow-wrap: anywhere; }

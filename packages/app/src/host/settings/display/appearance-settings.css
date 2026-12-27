@@ -647,3 +647,42 @@ html[data-look="Minimal"] [data-page="true"] input[type="search"] {
     font-size: max(16px, var(--fs-md, 1rem));
   }
 }
+
+/* Only the student page behind the content. Leave the rail and phone header on their own ground. */
+@media (forced-colors: none) {
+  [data-shell-role="student"]:has(> main[data-page]) { isolation: isolate; }
+  html:root:not([data-theme="light"], [data-display-contrast="more"], [data-editor-look])
+    [data-shell-role="student"][data-ready]:has(> main[data-page])::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 0 var(--rail-w);
+    z-index: -1;
+    pointer-events: none;
+    background: var(--student-background, transparent);
+    filter: brightness(var(--student-light, 1));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  @media (max-width: 640.98px) {
+    html:root:not([data-theme="light"], [data-display-contrast="more"], [data-editor-look])
+      [data-shell-role="student"][data-ready]:has(> main[data-page])::before {
+      inset: 56px 0 0;
+    }
+  }
+}
+html:is([data-theme="light"], [data-display-contrast="more"]) .studentBackgroundSlot,
+.studentBackgroundSlot:empty { display: none; }
+.appearancePanel .studentBackground {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 0;
+  min-width: 0;
+}
+.appearancePanel .studentBackground legend { padding: 0; font-weight: 600; }
+.appearancePanel .studentBackground input { width: 55%; height: 44px; margin: 0; accent-color: currentColor; cursor: pointer; }
+.appearancePanel .studentBackground div { display: flex; justify-content: space-between; }
+.appearancePanel .studentBackground button { min-height: 44px; padding: 0 6px; }
+.appearancePanel .studentBackground small { display: block; font-size: 13px; letter-spacing: normal; text-transform: none; }
+@media (forced-colors: active) {
+  .studentBackgroundSlot { display: none; }
+}

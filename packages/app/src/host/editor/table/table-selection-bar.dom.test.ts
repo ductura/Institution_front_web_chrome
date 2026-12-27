@@ -132,6 +132,21 @@ describe("TableSelectionBar (C-60)", () => {
     expect(rowsNow()[3]).toEqual(["Ukupno", "19,5"]);
   });
 
+  it("leaves focus in the newly selected table when a move is still settling", async () => {
+    await render(4);
+    await act(async () => { editor!.commands.insertContentAt(1, content([["e", "f"], ["g", "h"]]).content![0]!); });
+    await select();
+    const move = (await barItem(tableHr.moveColumnRight))!;
+    const second = editor!.view.dom.querySelectorAll('[data-atom="table"]')[1]!;
+    const cell = second.querySelector<HTMLElement>('[data-row="1"][data-col="0"]')!;
+    await act(async () => {
+      move.click();
+      cell.focus();
+    });
+    expect(rowsNow()[0]).toEqual(["b", "a"]);
+    expect(document.activeElement).toBe(cell);
+  });
+
   it("refuses an edit the document would not accept and leaves the table alone", async () => {
     await render(4, [["a"]]);
     await select();

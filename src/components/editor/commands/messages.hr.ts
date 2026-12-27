@@ -30,6 +30,10 @@ export const editorCommandsHr = {
   toTable: "Pretvori retke u tablicu",
   toTableHint: "stupci odvojeni znakom |",
   // ED-OGL-3 (prototype tools.js moveUp, moveDown, transform): labels as in the sample.
+  sortBlocksUp: "Poredaj odlomke ili stavke uzlazno",
+  sortBlocksDown: "Poredaj odlomke ili stavke silazno",
+  sortSelection: "Označite barem dva odlomka ili dvije stavke istog popisa s podstavkama.",
+  sortOrder: "Po hrvatskoj abecedi, broju ili datumu",
   moveParagraphUp: "Pomakni odlomak gore",
   moveParagraphDown: "Pomakni odlomak dolje",
   // ED-POB-81: the same four work on whatever block is selected.
