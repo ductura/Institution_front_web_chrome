@@ -1,6 +1,6 @@
-# OS-2b: prijedlog izgleda, čeka odluku vlasnika
+# OS-2b: izgled odobren 27. 12. 2026.
 
-Snimke su prijedlog, a ne stanje proizvoda. Postojeći prozori aplikacije snimljeni su u tamnoj temi (1440 i 390 px), a predloženi tekst i raspored umetnuti su samo za snimku. Svi su podaci izmišljeni.
+Vlasnik je 27. 12. 2026. odobrio izgled i tekst sučelja točno kako su na slikama. Snimke su uzorak za izradu, a ne stanje proizvoda. Postojeći prozori aplikacije snimljeni su u tamnoj temi (1440 i 390 px), a predloženi tekst i raspored umetnuti su samo za snimku. Svi su podaci izmišljeni.
 
 ## a) Zadrži moj tekst (`a-zadrzi-moj-tekst-*`)
 
