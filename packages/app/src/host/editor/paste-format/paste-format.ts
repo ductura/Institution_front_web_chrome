@@ -3,6 +3,8 @@
 // work gained was not carried over. Nothing here changes the paste, and no text or markup leaves this file.
 import type { Node as PmNode } from "@tiptap/pm/model";
 
+import { clipboardDocument } from "../table/paste-table";
+
 type Kind = "bold" | "italic" | "underline" | "strike" | "sup" | "sub" | "link" | "highlight" | "heading" | "list" | "quote" | "code" | "table" | "align";
 type Counts = Map<Kind, number>;
 
@@ -53,9 +55,9 @@ const px = (value: string): string => {
   return points ? `${Math.round((Number(points[1]) * 40) / 3) / 10}px` : value;
 };
 
-function lookOf(el: HTMLElement, around: Look): Look {
+function lookOf(el: HTMLElement, style: CSSStyleDeclaration, around: Look): Look {
   const kinds = new Set(around.kinds);
-  const { style, tagName: tag } = el;
+  const tag = el.tagName;
   const heading = TAGS[tag] === "heading";
   const inTable = kinds.has("table");
   // A heading and a head cell are bold by themselves; that is the look of the block, not of its words.
@@ -91,8 +93,10 @@ function lookOf(el: HTMLElement, around: Look): Look {
 /** The formatted letters of the clipboard, and whether its colours, sizes or typefaces differ from place to place. */
 export function pastedFormat(html: string): { readonly counts: Counts; readonly mixed: boolean } {
   const counts: Counts = new Map();
-  // A parsed document stands outside the page: nothing in it is loaded or run.
-  const { body } = new DOMParser().parseFromString(html, "text/html");
+  const body = clipboardDocument(html)?.body;
+  // The page's CSP (style-src 'self') leaves `style` of a parsed element empty; a style written by the script is read as
+  // it is. The probe is never put into the page.
+  const probe = document.createElement("span").style;
   const seen = { color: new Set<string>(), size: new Set<string>(), font: new Set<string>() };
   const grounds = new Map<string, number>();
   const walk = (within: Node, look: Look) => {
@@ -112,11 +116,12 @@ export function pastedFormat(html: string): { readonly counts: Counts; readonly 
         const el = node as HTMLElement;
         const style = el.getAttribute("style") ?? "";
         if (el.matches(SILENT) || /mso-list\s*:\s*ignore|display\s*:\s*none/iu.test(style) || !el.style) continue;
-        walk(el, lookOf(el, look));
+        if (probe.cssText !== "" || style !== "") probe.cssText = style;
+        walk(el, lookOf(el, probe, look));
       }
     }
   };
-  walk(body, { kinds: new Set(), color: "", size: "", font: "", ground: "" });
+  if (body) walk(body, { kinds: new Set(), color: "", size: "", font: "", ground: "" });
   // One ground under the whole passage is the page's own.
   if (grounds.size > 1) for (const [ground, count] of grounds) if (ground !== "") add(counts, "highlight", count);
   return { counts, mixed: Object.values(seen).some((values) => values.size > 1) };

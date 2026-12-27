@@ -15,7 +15,7 @@ const plural = (n: number, one: string, few: string, many: string): string => {
  * plain text. Null when text, another table or a picture stands beside it: the editor's own paste then takes the whole
  * clipboard and puts each table in its place (editor-core paste-tables.ts), so no text is lost.
  */
-export function parsePastedTable(html: string, text: string, parse: (html: string) => Document | null = defaultParse): string[][] | null {
+export function parsePastedTable(html: string, text: string, parse: (html: string) => Document | null = clipboardDocument): string[][] | null {
   if (/<table[\s>]/i.test(html)) {
     const body = parse(html)?.body;
     const table = body && onlyTable(body);
@@ -26,7 +26,8 @@ export function parsePastedTable(html: string, text: string, parse: (html: strin
   return tableRows(lines.map((line) => line.split("\t").map((cell) => cell.trim())));
 }
 
-function defaultParse(html: string): Document | null {
+/** The HTML of the clipboard as a document that stands outside the page: nothing in it is loaded or run. */
+export function clipboardDocument(html: string): Document | null {
   try { return new DOMParser().parseFromString(html, "text/html"); } catch { return null; }
 }
 
