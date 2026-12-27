@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
 import { undoDepth } from "@tiptap/pm/history";
+import { Plugin } from "@tiptap/pm/state";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { claimDevice, forgetPersonOnDevice } from "@/client/device-forget";
@@ -46,7 +47,9 @@ it("records only the typed shortcut as typing, inserts a personal phrase and und
   const { input, sources, tracker } = setup("np");
   expect(input("k")).toBe(false);
   editor.view.dispatch(editor.state.tr.insertText("k"));
-  expect(input()).toBe(true);
+  const preventDefault = vi.fn();
+  expect(input(" ", { preventDefault })).toBe(true);
+  expect(preventDefault).toHaveBeenCalledTimes(1);
   expect(sources).toEqual(["editor", "unattributed"]);
   expect(editor.state.doc.textContent).toBe(pair.phrase + " ");
   const canonical = tiptapToCanonicalV4(editor.getJSON());
@@ -61,6 +64,30 @@ it("records only the typed shortcut as typing, inserts a personal phrase and und
   expect(editor.state.doc.textContent).toBe("npk");
   editor.commands.redo();
   expect(editor.state.doc.textContent).toBe(pair.phrase + " ");
+});
+
+it("leaves the typed space to the browser if a filter rejects the replacement", () => {
+  const { input, sources } = setup();
+  const preventDefault = vi.fn();
+  const filter = vi.fn((text: string) => text !== pair.phrase + " ");
+  editor.registerPlugin(new Plugin({
+    filterTransaction: (tr) => !tr.docChanged || filter(tr.doc.textContent),
+  }));
+  const before = editor.state.doc;
+  expect(input(" ", { preventDefault })).toBe(false);
+  expect(filter).toHaveBeenCalledWith(pair.phrase + " ");
+  expect(preventDefault).not.toHaveBeenCalled();
+  expect(editor.state.doc).toBe(before);
+  expect(undoDepth(editor.state)).toBe(0);
+  expect(sources).toEqual([]);
+
+  // jsdom does not perform native text entry. Feed the pending space through
+  // the normal typing path without another keydown or beforeinput.
+  editor.view.dispatch(editor.state.tr.insertText(" "));
+  expect(editor.state.doc.textContent).toBe("npk ");
+  expect(sources).toEqual(["editor"]);
+  expect(editor.commands.undo()).toBe(true);
+  expect(editor.state.doc.eq(before)).toBe(true);
 });
 
 it("leaves composition, paste, drop, synthetic input, a selection and read-only work alone", () => {

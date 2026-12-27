@@ -72,8 +72,11 @@ export function expansionPlugin(scope: string) {
         if (protectedText) return false;
         // Match the origin of a personal phrase inserted through the dialog. Never parse markup from storage.
         const tr = closeHistory(view.state.tr).insertText(phrase + " ", begin, from);
-        event.preventDefault();
         view.dispatch(asAppChange(tr.scrollIntoView(), "unknown_input"));
+        // A filter can refuse the replacement. Leave the original space to the
+        // browser and the normal typing record unless the document changed.
+        if (view.state.doc === tr.before) return false;
+        event.preventDefault();
         // Later typing must not join the expansion in the undo stack.
         view.dispatch(closeHistory(view.state.tr));
         return true;
