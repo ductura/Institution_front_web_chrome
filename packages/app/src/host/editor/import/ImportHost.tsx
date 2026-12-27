@@ -46,7 +46,7 @@ function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }
   if (!review) return <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown}</p>;
 
   const { present, omitted, lists } = summarizeDocxReview(review);
-  const { symbols, formats } = lostFormatting(review.formattingOmitted);
+  const { symbols, hidden, formats } = lostFormatting(review.formattingOmitted);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
   return (
     <>
@@ -59,9 +59,10 @@ function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }
         </ul>
       )}
       <h3>{labels.omitted}</h3>
-      {omitted.length + symbols + formats.length === 0 ? <p>{labels.noOmissions}</p> : (
+      {omitted.length + symbols + hidden + formats.length === 0 ? <p>{labels.noOmissions}</p> : (
         <ul className={styles.rows}>{omitted.map(({ omittedKind, count }) => <Row key={omittedKind} name={labels.omittedNames[omittedKind]} value={count} />)}
           {symbols > 0 && <Row name={labels.lostSymbols} value={symbols} />}
+          {hidden > 0 && <Row name={labels.shownHidden} value={hidden} />}
           {formats.length > 0 && <Row className={styles.listed} name={labels.lostFormats} value={labels.lostFormatsShown(formats)} />}
         </ul>
       )}
