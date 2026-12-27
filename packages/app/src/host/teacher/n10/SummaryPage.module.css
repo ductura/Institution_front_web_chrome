@@ -40,9 +40,7 @@
 .overview { min-width: 0; }
 
 /* Nothing on the page stands on a surface of its own. */
-.main :global(.panel), .main details[data-record-limits] { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }
-.main :global(.panel) { padding-inline: 0; }
-.main :global(.panel) > div { padding-inline: 0; }
+.main details[data-record-limits] { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }
 .main details[data-record-limits] { border-block: 1px solid var(--rule-2); padding-inline: 0; }
 .main details[data-record-limits] > summary { padding-inline: 0; }
 .main [data-record-state] section { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; padding-inline: 0; }

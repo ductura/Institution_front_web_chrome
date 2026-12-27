@@ -13,7 +13,7 @@ import { replayLink } from "../../shared/replay-entry/entry";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { goToSignIn } from "../../../../../../src/client/api";
-import { Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
+import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
@@ -284,6 +284,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   else {
     body = (
         <div className={local.page}>
+          <PlainPanels.Provider value={true}>
           <div className={local.main}>
             <div className={local.lead}>
               {/* The heading of the region below names it for a screen reader. */}
@@ -307,6 +308,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
               </details>
             </AboutRecord>
           </div>
+          </PlainPanels.Provider>
           {aside !== undefined && <aside className={local.aside}>{aside(read)}</aside>}
         </div>
     );
