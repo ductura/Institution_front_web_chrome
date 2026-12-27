@@ -490,7 +490,7 @@ describe("a footnote with formatted content", () => {
   it("in the .docx, with its link as a relation of the footnotes and its source in the literature", async () => {
     const { files, body } = await docxOf(paragraph(NOTE));
     const notes = files.get("word/footnotes.xml")!;
-    expect(notes.replace(/<[^>]+>/g, "")).toBe(" Usporedi (Probić, 2020: 4) i važan dio te opis.");
+    expect([...notes.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((run) => run[1]).join("")).toBe(" Usporedi (Probić, 2020: 4) i važan dio te opis.");
     expect(notes).toContain('<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">važan dio');
     const link = /<w:hyperlink r:id="(rId\d+)"/.exec(notes)![1]!;
     expect(files.get("word/_rels/footnotes.xml.rels")).toContain(`Id="${link}"`);
