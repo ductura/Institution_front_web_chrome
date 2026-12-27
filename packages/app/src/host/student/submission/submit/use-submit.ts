@@ -7,7 +7,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { browserTransport, goToSignIn } from "../../../../../../../src/client/api";
+import { goToSignIn, transportWithin } from "../../../../../../../src/client/api";
+import { withinHoldLimit } from "../../../../../../../src/client/logout-hold";
 import { useOnline } from "../../../../../../../src/client/online-status";
 import { readSubmissionState, submitWork, type LocalCall, type SubmitInput, type SubmitOutcome } from "../../../../../../../src/client/submission";
 import { readWork } from "../../../../../../../src/components/student/Submission";
@@ -42,20 +43,29 @@ import { useRequirements } from "../length/use-requirements";
 export const WHY_ID = "submission-why";
 export const LATE_WHY_ID = "submission-late-why";
 
+/** How long a request of the submission may take: past it the outcome is read again, or stays unknown, and the buttons open. */
+const ANSWER_LIMIT_MS = 30_000;
+/** How long the read before the confirmation may take: past it the dialog says the state could not be read. */
+const READ_LIMIT_MS = 10_000;
+const answeredInTime = transportWithin(ANSWER_LIMIT_MS);
+const readInTime = (assignmentId: string) => withinHoldLimit<Awaited<ReturnType<typeof readWork>> | null>(() => readWork(assignmentId), null, READ_LIMIT_MS);
+
 /** The transport of student.submission.get: the route the host already reads (submitted-work-read.ts). */
 const local: LocalCall = async (_id, { params }) => {
-  const answer = await browserTransport(new URL(`${SERVER_PREFIX}student/assignments/${encodeURIComponent(params.assignmentId)}/submission`, globalThis.location.origin), {
+  const answer = await answeredInTime(new URL(`${SERVER_PREFIX}student/assignments/${encodeURIComponent(params.assignmentId)}/submission`, globalThis.location.origin), {
     method: "GET", credentials: "include", redirect: "manual", cache: "no-store", headers: { accept: "application/json" },
   });
   if (answer.status === 200 && answer.headers.get("content-type")?.startsWith("application/json")) return { ok: true, status: 200, body: await answer.json() };
   return { ok: false, status: answer.status, code: "unavailable" };
 };
 
+/** What the device holds; `unkept`: the open sheet has words beside it that are kept nowhere. */
+type Held = DeviceText & { readonly unkept?: boolean };
 /** The open choice between the server's version `revision` and the text of this device (`mine` words). */
 export type TextAsked = Confirmed & { readonly words: number; readonly mine: number; readonly error?: string };
 
 /** Step 4's submission: everything SubmitStep showed, without how it is shown. */
-export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark, readRequirements, takeText, refreshTiming }: SubmitStepProps) {
+export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark, readRequirements, takeText, keepText, refreshTiming }: SubmitStepProps) {
   const router = useRouter();
   const { base } = useHost();
   const online = useOnline();
@@ -73,13 +83,18 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   // PR-7: the second confirmation of a late submission, asked in the dialog each time it opens.
   const [lateOk, setLateOk] = useState(false);
   // OPORAVAK-SLANJA: what the device holds, as read for this confirmation; `asked` is the open choice of a text.
-  const [unknown, setUnknown] = useState(false);
+  /** What the student was told before the confirmation: the device cannot be read, or the sheet's last words are kept nowhere. */
+  const [told, setTold] = useState<"unknown" | "unkept" | null>(null);
   const [asked, setAsked] = useState<TextAsked | null>(null);
   const [resume, setResume] = useState<number | null>(null);
   /** The version the student chose over the text of this device; the choice covers no other version. */
   const serverChosen = useRef<number | null>(null);
   const taken = useRef(false);
+  /** Newer text was seen on its way since the dialog opened: the version read then is not the newest one. */
+  const onItsWay = useRef<"asks" | "goesFirst" | null>(null);
   const looking = useRef(false);
+  /** The sheet, the device and the server are being read before the confirmation opens. */
+  const [opening, setOpening] = useState(false);
   // The deadline can pass while the student chooses: it is read again before the confirmation.
   const [fresh, setFresh] = useState<Timing | null>(null);
   const timing = fresh ?? given ?? timingOf(stage, dueAt, null, Date.now());
@@ -92,7 +107,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const onWait = useRef(retry.onWait);
   onWait.current = retry.onWait;
   const send = useRef(oneAtATime((input: SubmitInput) => submitWork(input, {
-    local, signal: halt.current?.signal, current: halt.current?.current, sameSession: halt.current?.sameSession, onWait: (wait) => onWait.current(wait),
+    local, api: { fetchImpl: answeredInTime }, signal: halt.current?.signal, current: halt.current?.current, sameSession: halt.current?.sameSession, onWait: (wait) => onWait.current(wait),
   }))).current;
   const ticket = useRef(0);
   const shown = useRef(false);
@@ -138,10 +153,20 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   // A second click before React renders must not start another attempt without the consumed choice.
   const choosing = useRef(false);
   /** Shows what the device holds beside `read`: a choice of the text, or the note that it could not be read. */
-  const name = (held: DeviceText, read: { readonly documentId: string; readonly revision: number; readonly nodes: Parameters<typeof wordCount>[0] }, error?: string) => {
-    setUnknown(held.kind === "unknown");
+  const name = (held: Held, read: { readonly documentId: string; readonly revision: number; readonly nodes: Parameters<typeof wordCount>[0] }, error?: string) => {
+    setTold(held.unkept ? "unkept" : held.kind === "unknown" ? "unknown" : null);
     setAsked(held.kind !== "undelivered" ? null
       : { documentId: read.documentId, revision: read.revision, words: wordCount(read.nodes), mine: held.words, error });
+  };
+  /** Another version is the one the confirmation names; the declaration is read again for it. */
+  const named = (read: NonNullable<typeof ready>) => { onItsWay.current = null; setWork(read); readGate(); setResume(read.revision); };
+  /** The open sheet first, then the device: text only the sheet holds is saved once more before anything is said of it. */
+  const holds = async (documentId: string): Promise<Held> => {
+    const sheet = await keepText?.().catch(() => "unknown" as const) ?? "kept";
+    if (sheet === "saved") onItsWay.current = "goesFirst";
+    const held = await deviceText(documentId);
+    if (sheet === "unkept") return { ...held, unkept: true };
+    return sheet === "unknown" && held.kind === "clear" ? { kind: "unknown" } : held;
   };
   const submit = async () => {
     if (ready === null || !online || sending || choosing.current) return;
@@ -149,21 +174,31 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     setSending(true);
     const original = { documentId: ready.documentId, revision: ready.revision };
     // Nothing is sent past a text of this device the student was not told about.
-    const held: DeviceText = serverChosen.current === original.revision ? { kind: "clear" } : await deviceText(ready.documentId);
+    const chosen = serverChosen.current === original.revision;
+    const held: Held = chosen ? { kind: "clear" } : await holds(ready.documentId);
+    // The student agreed to V<n>: earlier words that reached the server since are in a newer one, which they are asked about.
+    const now = held.unkept && held.kind === "clear" ? await readInTime(assignmentId) : null;
+    const newest = now?.kind === "ready" && now.revision !== original.revision ? now : null;
     if (!shown.current) { choosing.current = false; return; }
-    if (held.kind === "undelivered" || (held.kind === "unknown" && !unknown)) {
+    // Told that the last words are kept nowhere, the student agreed to V<n>; saved since, they are asked again.
+    const savedSince = !chosen && told === "unkept" && !held.unkept;
+    if (savedSince) onItsWay.current = "goesFirst";
+    if (held.kind === "undelivered" || savedSince || newest !== null || (held.unkept ? told !== "unkept" : held.kind === "unknown" && told !== "unknown")) {
       choosing.current = false;
       setSending(false);
-      name(held, ready);
+      if (newest !== null) named(newest);
+      name(held, newest ?? ready);
       setDialog(true);
       return;
     }
     const prior = takeChoice(assignmentId, original);
+    const goesFirst = (held.kind === "pending" && onItsWay.current === "goesFirst") || (held.kind === "clear" && onItsWay.current !== null);
     let refusedMeanwhile: DeviceText | null = null;
     // Step 3 already detected a newer version. Even if the queue has since cleared,
     // a request for the latest revision must still check what the server confirmed.
     const result = await submitConfirmed(original, {
-      priorChoice: serverChosen.current === original.revision ? "confirmed" : prior,
+      // Beside words kept nowhere, text still on its way is asked about by name: V<n> would leave it out too.
+      priorChoice: chosen || (held.unkept && held.kind !== "pending") ? "confirmed" : goesFirst && !held.unkept ? "latest" : prior,
       hasNewer: async () => held.kind === "pending",
       ask: async (confirmed, notSent) => {
         // Refused for good while it was awaited: sending it again cannot succeed, so the student chooses the text instead.
@@ -239,7 +274,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
           stay(error);
           if (read === null) return;
           if (held.kind === "undelivered" || held.kind === "unknown") {
-            name({ kind: "undelivered", words: held.kind === "undelivered" ? held.words : asked.mine }, read, error);
+            name({ kind: "undelivered", words: held.kind === "undelivered" ? held.words : asked.mine, unkept: told === "unkept" }, read, error);
           } else { setAsked(null); setDialog(false); }
           return;
         }
@@ -250,6 +285,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
       if (latest === null) { stay(fill(t.newer.notSent, { n: asked.revision })); return; }
       await load();
       readGate();
+      onItsWay.current = null;
     } else serverChosen.current = asked.revision;
     const now = await refreshTiming?.().catch(() => null) ?? null;
     if (!shown.current) return;
@@ -311,11 +347,22 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const openDialog = async (): Promise<boolean> => {
     if (!canSend || ready === null || looking.current) return false;
     looking.current = true;
-    const held = await deviceText(ready.documentId).finally(() => { looking.current = false; });
+    setOpening(true);
+    onItsWay.current = null;
+    let held = await holds(ready.documentId);
+    let read = ready;
+    // The sheet's last words may have reached the server after the work was read: the version named here is the newest one.
+    if (keepText !== undefined && held.kind === "clear") {
+      const now = await readInTime(assignmentId);
+      if (now?.kind === "ready") { read = now; onItsWay.current = null; } else held = { kind: "unknown", unkept: held.unkept };
+    } else if (held.kind === "pending") onItsWay.current ??= "asks";
+    looking.current = false;
     if (!shown.current) return false;
+    setOpening(false);
+    if (read.revision !== ready.revision) named(read);
     serverChosen.current = null;
     taken.current = false;
-    name(held, ready);
+    name(held, read);
     setLateOk(false);
     setDialog(true);
     return true;
@@ -323,8 +370,8 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
 
   return {
     href, idPath, here, work, ready, load, gate, readGate, confirmed, attached, dialog, sending, sendingLatest, checking, newer,
-    latestButton, next, lateOk, setLateOk, timing, retry, submit, pick, recheck, check, saved, late, closed, canSend, canConfirm,
+    latestButton, next, lateOk, setLateOk, timing, retry, submit, pick, recheck, check, saved, late, closed, canSend, canConfirm, opening,
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
-    requirements, length, unknown, asked, chooseText, openWork,
+    requirements, length, unknown: told === "unknown", unkept: told === "unkept", asked, chooseText, openWork,
   };
 }

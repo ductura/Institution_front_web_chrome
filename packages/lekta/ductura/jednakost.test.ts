@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { analyzeFixture } from "../src/analysis/golden-entry.ts";
+import { analyzeFixture, resolveProfile } from "../src/analysis/golden-entry.ts";
 import { writeZip } from "../src/repair/zip-codec.ts";
 
 type Analiza = typeof analyzeFixture;
@@ -150,6 +150,45 @@ describe("paket daje isti izlaz kao Lekta na izmisljenim radovima", () => {
     expect(Object.fromEntries(Object.entries(paket).map(([k, v]) => [k, otisak(v)]))).toEqual(snimak);
     // Ulazi nisu prazni: analiza nalazi citate i naslove, pa jednakost nije jednakost praznog.
     for (const { znakova } of Object.values(snimak)) expect(znakova).toBeGreaterThan(5000);
+  }, 120_000);
+
+  it("nepoznatom profilu ne dodjeljuje pravila drugog fakulteta", async () => {
+    const nepoznat = "nepostojeci-fakultet-zavrsni";
+    expect(() => resolveProfile(nepoznat)).toThrow(nepoznat);
+    const lekta = await lektinaAnaliza();
+    if (lekta) await expect(analiziraj(lekta, { ...ULAZI[0]!, profil: nepoznat })).rejects.toThrow(nepoznat);
+  });
+
+  // Stariji pinovi imaju samo hrvatski katalog. Čim se pojave strani profili,
+  // pripadajući katalog mora biti u paketu i svaka zemlja ulazi u usporedbu.
+  it("pravila, nazivi i rezultat za isti rad po zemlji iz Lektina kataloga", async () => {
+    const indeks = "data/profiles/verified-profiles-index.json";
+    const katalog = "data/catalog/svijet-catalog.json";
+    const procitaj = (dir: string, file: string) => JSON.parse(readFileSync(join(dir, file), "utf8"));
+    const profili = procitaj(PKG, indeks) as { id: string; unitId: string }[];
+    const zemlje = new Set(profili.map(p => p.unitId.match(/^(ba|si|me|mk|rs)-/)?.[1]).filter(Boolean));
+    const imaKatalog = existsSync(join(PKG, katalog));
+    if (zemlje.size) expect(imaKatalog).toBe(true);
+    const ustanove: { country: string; units: { id: string; name: string }[] }[] = imaKatalog ? procitaj(PKG, katalog) : [];
+    const lekta = await lektinaAnaliza();
+    if (IZVOR) {
+      expect(profili).toEqual(procitaj(IZVOR, indeks));
+      if (imaKatalog) expect(ustanove).toEqual(procitaj(IZVOR, katalog));
+    }
+    const uzorak = new Map([["HR", "fpzg-politologija-zavrsni"]]);
+    for (const { country, units } of ustanove) {
+      if (uzorak.has(country)) continue;
+      const profil = profili.find(p => units.some(u => u.id === p.unitId));
+      if (profil) uzorak.set(country, profil.id);
+    }
+    for (const zemlja of zemlje) expect(uzorak.has(zemlja!.toUpperCase())).toBe(true);
+    for (const [zemlja, profil] of uzorak) {
+      const ulaz = { ...ULAZI[0]!, profil };
+      expect(resolveProfile(profil).definitionId).toBe(profil);
+      const rezultat = await analiziraj(analyzeFixture, ulaz);
+      expect(otisak(rezultat).znakova).toBeGreaterThan(5000);
+      if (lekta) expect(rezultat, zemlja).toEqual(await analiziraj(lekta, ulaz));
+    }
   }, 120_000);
 
   it("izmisljeni rad je deterministican, a drugi ulaz daje drugi izlaz (negativna kontrola)", async () => {

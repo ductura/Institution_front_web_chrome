@@ -45,11 +45,13 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
 
   return useCallback((id: string) => {
     if (!editor || editor.isDestroyed || !editor.isEditable) return;
+    // Asked before the table is picked: from a field beside the sheet no block is in use, not even the table of the last cell.
+    if (ON_BLOCK.has(id) && !blockInUse(editor)) return toast(t.failed, "error");
     // While the student writes in a cell the editor's selection is still where it was in the text: the block is the table.
     const table = isBlockAction(id) || id === "convert" || id === "tableToText" ? tableInUse(editor) : null;
     if (table) editor.commands.setNodeSelection(table.target.pos);
     // A selection left in the text while the cursor is in a title or a cell is not the student's choice: nothing of it changes.
-    if ((ON_SELECTION.has(id) && !selectionInUse(editor)) || (table === null && ON_BLOCK.has(id) && !blockInUse(editor))) return toast(t.failed, "error");
+    if (ON_SELECTION.has(id) && !selectionInUse(editor)) return toast(t.failed, "error");
     const { to } = editor.state.selection;
     const { text } = selectionFacts(editor, version);
     const copyText = async () => {

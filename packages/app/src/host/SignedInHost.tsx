@@ -32,6 +32,7 @@ import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk"
 import { NoRoleScreen } from "./signin/SignInScreen";
 import { isUnconfirmed } from "./signin/unconfirmed";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
+import { leaveWork } from "./leave-work";
 import { StudentSearch as ShellSearch, SearchTrigger } from "./shell/search/StudentSearch";
 import { ThemeLock } from "./settings/display/theme-lock";
 import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
@@ -214,7 +215,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             ...guideLink(role, link, catalogues.app.pages),
           ]}
           help={(linkClass, art) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
-            onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
+            onChoose={(next) => leaveWork(() => { choose(next); navigate(signedInHome(next, institutionSlug)); })} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
           tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} role={role} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           // After the end these would act for whoever is signed in now ("Odjava" above all), so they go.

@@ -11,3 +11,9 @@
 .ProseMirror u:has(.ring-no-underline) { text-decoration: none; }
 .ProseMirror mark:has(.ring-no-mark) { background-color: transparent !important; color: inherit !important; }
 .ProseMirror .ring-no-number::before { content: none !important; }
+/* ED-KRUG-02: what an empty line would become, drawn for the look only. */
+.ProseMirror :is(figure, div).ring-ghost { margin: 6px 0 20px; text-indent: 0; }
+.ProseMirror figure.ring-ghost svg { display: block; inline-size: 100%; block-size: auto; }
+.ProseMirror figure.ring-ghost figcaption { padding-block-start: 6px; font-size: .8333em; text-align: start; }
+.ProseMirror div.ring-ghost:not([data-atom]) { text-align: center; font-size: 1.25em; font-style: italic; }
+.ProseMirror .ordered-item[data-ghost]::before { color: inherit; font-style: inherit; }

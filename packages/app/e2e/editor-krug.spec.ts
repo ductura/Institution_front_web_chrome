@@ -38,6 +38,9 @@ const FIELDS = [
   { type: "paragraph", id: id(44), children: [plain("Kompost se okreće svaki tjedan"), { type: "footnote", text: "Osim zimi." }, plain(" i zalijeva.")] },
 ];
 
+/** ED-KRUG-02: an empty line of the work. */
+const LINE = { type: "paragraph", id: id(45), children: [] };
+
 async function openWork(page: Page, ...fields: object[]) {
   const jcs = written(...fields);
   const fake = generatedServer("puno");
@@ -45,6 +48,7 @@ async function openWork(page: Page, ...fields: object[]) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/evidence/commit") return;
+    if (path.endsWith("/profile-tools")) return route.fulfill({ json: { tools: ["formula"] } });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path.endsWith("/origin-segments") && request.method() === "GET") return route.fulfill({ json: { ...JSON.parse(response.body ?? "{}"), revision: null, segments: [] } });
@@ -117,7 +121,12 @@ const pointAt = async (page: Page, name: string) => {
   // Its word: the box of a wedge has its middle outside of the wedge.
   // Again until it holds: a ring that is still opening is smaller.
   await expect(async () => {
-    const box = (await part(page, name).locator("text").boundingBox())!;
+    const word = part(page, name).locator("text");
+    const early = (await word.boundingBox())!;
+    await page.waitForTimeout(50);
+    const box = (await word.boundingBox())!;
+    // While it grows out of the dot its words stand where the edge of the grown ring will be: a press there closes it.
+    expect(Math.hypot(box.x - early.x, box.y - early.y)).toBeLessThan(1);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
     await expect(part(page, name)).toHaveAttribute("data-hot", "true", { timeout: 200 });
   }).toPass({ timeout: 5_000 });
@@ -540,6 +549,27 @@ test.describe("on a computer", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
+  test("from a field beside the sheet the button of the table removes nothing", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    const table = editor.locator('[data-atom="table"]');
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await page.getByRole("button", { name: "Odgovori", exact: true }).first().click();
+    const field = page.getByRole("textbox", { name: /odgovor/iu }).first();
+    await field.click();
+    await expect(field).toBeFocused();
+    await chooseHere(page, "Tablica", "Ukloni");
+    await refused(page, "Ukloni");
+    await expect(table).toHaveCount(1);
+    await field.click();
+    await clickBarTool(page, "convert", /^Uredi/u);
+    await page.getByRole("menuitem", { name: /^Obriši odlomak/u }).click();
+    await page.waitForTimeout(300);
+    await expect(table).toHaveCount(1);
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await chooseHere(page, "Tablica", "Ukloni");
+    await expect(table).toHaveCount(0);
+  });
+
   test("from a cell the button of its table removes that table", async ({ page }) => {
     const editor = await openWork(page, ...FIELDS);
     await page.getByRole("gridcell", { name: "Uz potok" }).click();
@@ -588,8 +618,9 @@ test.describe("on a computer", () => {
     const at = await spot(page, "potok");
     await page.mouse.click(at.x, at.y);
     await openByDot(page);
-    await editor.evaluate((el) => { (el as unknown as { editor: { setEditable(on: boolean): void } }).editor.setEditable(false); });
+    await pointAt(page, "Podebljano");
     const box = (await part(page, "Podebljano").locator("text").boundingBox())!;
+    await editor.evaluate((el) => { (el as unknown as { editor: { setEditable(on: boolean): void } }).editor.setEditable(false); });
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(ring(page)).toHaveCount(0);
     await expect(page.locator(".ProseMirror strong")).toHaveCount(0);
@@ -602,6 +633,168 @@ test.describe("on a computer", () => {
     await page.mouse.click(at.x, at.y);
     await openByDot(page);
     await expect(page.locator("[data-editor-ring] [data-moves]")).toHaveCount(0);
+  });
+});
+
+const emptyLine = (page: Page) => page.locator('.ProseMirror[contenteditable="true"]').first().locator(":scope > p").filter({ hasText: /^$/u }).last();
+const lineSpot = async (page: Page) => {
+  const box = (await emptyLine(page).boundingBox())!;
+  return { x: box.x + 60, y: box.y + box.height / 2 };
+};
+
+test.describe("an empty line", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("its ring gives a heading, a table, a picture, a formula and a list, each previewed and never written by the look", async ({ page }) => {
+    const editor = await openWork(page, LINE);
+    const at = await lineSpot(page);
+    const before = await editor.locator(":scope > *").count();
+    await page.mouse.click(at.x, at.y);
+    await beside(page, at);
+    await openByDot(page);
+    await expect.poll(() => ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((el) => el.getAttribute("aria-label"))))
+      .toEqual(["Naslov", "Tablica", "Slika", "Formula", "Popis"]);
+    await pointAt(page, "Tablica");
+    await expect(editor.locator(".ring-ghost[data-atom=table] tr")).toHaveCount(3);
+    // The drawing stands out: only the student's own text is quieted.
+    expect(await page.evaluate(() => {
+      const rest = [...(CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("ductura-ring-rest")!];
+      const made = document.querySelector(".ring-ghost caption")!;
+      return [rest.length, rest.some((range) => range.intersectsNode(made))];
+    })).toEqual([2, false]);
+    await pointAt(page, "Slika");
+    await expect(editor.locator("figure.ring-ghost")).toBeVisible();
+    await pointAt(page, "Formula");
+    await expect(editor.locator(".ring-ghost sup")).toHaveText("k");
+    await pick(page, "Naslov");
+    await pointAt(page, "Naslov 1");
+    await expect(editor.locator(".ring-ghost")).toHaveText("Novi naslov");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(editor.locator(".ring-ghost")).toHaveCount(0);
+    await expect(editor.locator(":scope > *")).toHaveCount(before);
+  });
+
+  test("a table goes in at once, the cursor to its first cell, and one undo takes it back", async ({ page }) => {
+    const editor = await openWork(page, LINE);
+    const at = await lineSpot(page);
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    await pick(page, "Tablica");
+    const table = editor.locator('[data-atom="table"]');
+    await expect(table).toHaveCount(1);
+    await expect(table.locator("[data-row]")).toHaveCount(9);
+    await expect(table.locator("[data-row]").first()).toBeFocused();
+    await page.keyboard.type("Gredica");
+    await expect(table.locator("[data-row]").first()).toHaveText("Gredica");
+    await page.keyboard.press("Tab");
+    await paragraph(page, "Mjerenja traju").click();
+    await page.keyboard.press("Control+z");
+    await expect(table.locator("[data-row]").first()).toHaveText("");
+    await page.keyboard.press("Control+z");
+    await expect(table).toHaveCount(0);
+    await expect(emptyLine(page)).toHaveCount(1);
+  });
+
+  test("a picture and a formula ask in the toolbar's own windows; a heading and a list are one step", async ({ page }) => {
+    const editor = await openWork(page, LINE);
+    const at = await lineSpot(page);
+    const choose = async (...names: string[]) => {
+      await page.mouse.click(at.x, at.y);
+      await openByDot(page);
+      for (const name of names) await pick(page, name);
+      // The ring takes a moment to go, and the next press would still be its own.
+      await expect(ring(page)).toHaveCount(0);
+    };
+    const chooser = page.waitForEvent("filechooser");
+    await choose("Slika");
+    await chooser;
+    await choose("Formula");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("ormul");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    const list = editor.locator(":scope > p.ordered-item");
+    await choose("Popis", "Brojevi");
+    await expect(list).toHaveCount(1);
+    await page.keyboard.press("Control+z");
+    await expect(list).toHaveCount(0);
+    const headings = await editor.locator("h2").count();
+    await choose("Naslov", "Naslov 2");
+    await expect(editor.locator("h2")).toHaveCount(headings + 1);
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("Berba");
+    await expect(editor.locator("h2").filter({ hasText: "Berba" })).toHaveCount(1);
+  });
+
+  test("the keyboard alone: the arrows to the line, Tab to the dot, the ring; Enter brings no dot", async ({ page }) => {
+    const editor = await openWork(page, LINE);
+    const at = await spot(page, "Mjerenja");
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowRight");
+    await centre(page);
+    await page.keyboard.press("Tab");
+    await expect(dot(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(part(page, "Naslov")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(part(page, "Tablica")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(editor.locator('[data-atom="table"] [data-row]').first()).toBeFocused();
+
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(700);
+    await expect(dot(page)).toHaveCount(0);
+  });
+});
+
+/** Ways out of an open ring that are no press on it: a key of the sheet or the browser, the focus gone, the work locked. */
+const EXITS: readonly (readonly [string, (page: Page) => Promise<unknown>])[] = [
+  ...["Control+Home", "Control+End", "End", "PageDown", "Shift", "Control+c", "Control+f", "Control+k"].map((key) => [key, (page: Page) => page.keyboard.press(key)] as const),
+  ["the focus gone", (page) => page.evaluate(() => (document.activeElement as HTMLElement).blur())],
+  // As the page locks it: without an event.
+  ["the work locked", (page) => page.locator(".ProseMirror").first().evaluate((el) => (el as unknown as { editor: { setEditable(on: boolean, tell: boolean): void } }).editor.setEditable(false, false))],
+];
+for (const [where, tool, drawing] of [["an empty line", "Tablica", ".ring-ghost"], ["the text", "Podebljano", '[style*="font-weight"]']] as const) test.describe(`the preview over ${where}`, () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const [name, leave] of EXITS) test(`goes with the ring: ${name}`, async ({ page }) => {
+    await openWork(page, LINE);
+    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    await pointAt(page, tool);
+    const drawn = page.locator(".ProseMirror").first().locator(drawing);
+    await expect(drawn).not.toHaveCount(0);
+    await leave(page);
+    // These move no cursor and take no focus: the ring stays, with its preview, until Esc.
+    if (["Shift", "Control+c"].includes(name) || (name === "End" && tool === "Tablica")) {
+      await expect(ring(page)).toBeVisible();
+      await expect(drawn).not.toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
+    await expect(ring(page)).toHaveCount(0);
+    await expect(drawn).toHaveCount(0);
+    await expect(page.locator(".ProseMirror [data-atom=table], .ProseMirror strong")).toHaveCount(0);
+  });
+
+  test("goes with the ring opened by the keyboard when a window takes the focus", async ({ page }) => {
+    await openWork(page, LINE);
+    const at = tool === "Tablica" ? await lineSpot(page) : await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    await centre(page);
+    await dot(page).focus();
+    await page.keyboard.press("Enter");
+    if (tool === "Tablica") await page.keyboard.press("ArrowRight");
+    await expect(part(page, tool)).toBeFocused();
+    const drawn = page.locator(".ProseMirror").first().locator(drawing);
+    await expect(drawn).not.toHaveCount(0);
+    await page.keyboard.press("Control+f");
+    await expect(ring(page)).toHaveCount(0);
+    await expect(drawn).toHaveCount(0);
   });
 });
 
@@ -650,6 +843,32 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test.describe(
       box = await word("Bez boje");
       await press(box.x + box.width / 2, box.y + box.height / 2);
       await expect(page.locator(".ProseMirror mark")).toHaveCount(0);
+    }
+  });
+
+  test(`the dot and the ring of an empty line pass axe in both themes at ${width}px`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    await openWork(page, LINE);
+    const press = async (x: number, y: number) => (width === 390 ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      const look = async (name: string) => {
+        await axe(page, info, `krug-${name}-${width}-${theme}`);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme === "light" ? "svijetla" : "tamna"}.png` });
+      };
+      const at = await lineSpot(page);
+      await press(at.x, at.y);
+      const from = await centre(page);
+      await page.waitForTimeout(900);
+      await look("redak-tocka");
+      await press(from.x, from.y);
+      await expect(part(page, "Tablica")).toBeVisible();
+      await page.waitForTimeout(600);
+      if (width === 1440) await pointAt(page, "Tablica");
+      await page.waitForTimeout(400);
+      await look("redak-krug");
+      await page.keyboard.press("Escape");
+      await expect(ring(page)).toHaveCount(0);
     }
   });
 });

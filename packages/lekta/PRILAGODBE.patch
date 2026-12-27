@@ -62,19 +62,6 @@ index 0000000..a5bc71a
 +export function captureKatedraHandoffCandidate(_result: any, _profile: any, _settings: any): boolean {
 +  return false;
 +}
-diff --git a/a/src/repair/intro-numbering.ts b/b/src/repair/intro-numbering.ts
-index ac1f5a8..36cc369 100644
---- a/a/src/repair/intro-numbering.ts
-+++ b/b/src/repair/intro-numbering.ts
-@@ -55,7 +55,7 @@ const SECT = /<w:sectPr\b[^>]*?(?:\/>|>[\s\S]*?<\/w:sectPr>)/g;
- const REF = /<w:(header|footer)Reference\b[^>]*?(?:\/>|>\s*<\/w:\1Reference>)/g;
- const TITLE_PG = /<w:titlePg\b(?![^>]*w:val="(?:0|false|off)")[^>]*?(?:\/>|>\s*<\/w:titlePg>)/;
- /** Tekst koji uz broj stranice smije nestati s naslovnice: samo oznaka samog broja. */
--const NUMBER_ONLY = /^(?:str(?:anica|\.)?|page|od|of|[\s\d.,|/\-\u2013\u2014])*$/i;
-+const NUMBER_ONLY = /^(?:str(?:anica)?|page|od|of|[\s\d.,|/\-\u2013\u2014])*$/i;
- 
- type Kind = 'header' | 'footer';
- interface Ref { kind: Kind; type: string; id: string; xml: string }
 diff --git a/a/src/repair/link-doi-fixer.test.ts b/b/src/repair/link-doi-fixer.test.ts
 index 6b143bd..e56686b 100644
 --- a/a/src/repair/link-doi-fixer.test.ts

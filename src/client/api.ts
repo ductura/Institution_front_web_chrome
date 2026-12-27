@@ -398,12 +398,35 @@ function anyActionCode(schema: Schema): Schema {
   return { ...schema, properties: { ...fields, entries: { ...fields?.entries, items } } };
 }
 
+/**
+ * The fast path answers for a whole assignment, so one record the client cannot read must not hide the others. The
+ * envelope and every student stay closed here; a record is only an object, and `readFastPath` checks each one with
+ * `isFastPathRecord` before anything of it is used.
+ */
+const FAST_PATH = "teacher.fast-path.post";
+type FastPathSchema = { properties: { students: { items: { anyOf: { properties: { record: { type: string } } }[] } } } };
+
+function anyRecordObject(schema: Schema): Schema {
+  const { properties } = schema as unknown as FastPathSchema;
+  const anyOf = properties.students.items.anyOf.map((variant) => variant.properties.record.type !== "object" ? variant
+    : { ...variant, properties: { ...variant.properties, record: { type: "object" } } });
+  return { ...(schema as object), properties: { ...properties, students: { ...properties.students, items: { anyOf } } } } as Schema;
+}
+
+/** True when a record of the fast path is exactly what the contract declares. */
+export function isFastPathRecord(record: unknown): boolean {
+  const { properties } = RESPONSES.get(FAST_PATH)!["200"]!.content!["application/json"]!.schema as unknown as FastPathSchema;
+  return properties.students.items.anyOf.some((variant) => variant.properties.record.type === "object"
+    && matchesSchema(variant.properties.record as unknown as Schema, record));
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
 // one of those has no role, so `roles` may be empty there (and only there).
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
+  if (id === FAST_PATH) return anyRecordObject(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
@@ -601,6 +624,12 @@ function unreadableStatus(status: number): number {
 
 /** The browser's own transport, for a caller that wraps it before handing it to createApi (WEB-38). */
 export const browserTransport: typeof fetch = (input, init) => fetch(input, init);
+
+/** The same transport, ended after `limitMs`: a server that does not answer reads as a request that failed. */
+export const transportWithin = (limitMs: number): typeof fetch => (input, init) => {
+  const limit = AbortSignal.timeout(limitMs);
+  return browserTransport(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit });
+};
 
 /** Request a confirmation only for the teacher's current first page of versions.
  * Keep the fingerprint off unrelated API calls and the live channel. */

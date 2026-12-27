@@ -11,6 +11,9 @@ import { convertTargets, currentKind, planConversion, type ConvertTarget } from 
 import { askToConvert } from "../convert/ask-to-convert";
 import { markerAvailable } from "../insert-blocks/insert-blocks-model";
 import { unitRange, type Span } from "../selection-bubble/selection-unit";
+import { slashCommandsOf } from "../slash-commands";
+import { emptyTable, tableBeforeCaret } from "../table/table-commands";
+import { requestToolbarAction, toolbarActionOffered } from "../toolbar/palette-request";
 import { hasUnderline } from "../toolbar/underline-tool";
 import { ringHr as t } from "./messages.hr";
 
@@ -27,11 +30,15 @@ export const KINDS: Readonly<Record<string, ConvertTarget>> = {
   bullets: "bulletItem", numbers: "orderedItem", "no-list": "paragraph", h1: "heading1", h2: "heading2", h3: "heading3", text: "paragraph",
 };
 
-/** The marked text, or the sentence with the caret in it. The sentence is only pointed at: typing never replaces it. */
+/** ED-KRUG-02: the table the ring puts in, as the prototype draws it. */
+export const NEW_TABLE = { rows: 3, columns: 3 } as const;
+
+/** The marked text, the sentence with the caret in it, or the empty line with the caret (a range of no length). The sentence is only pointed at: typing never replaces it. */
 export function ringRange(state: EditorState): Span | null {
   const { selection, doc } = state;
   if (!(selection instanceof TextSelection || selection instanceof AllSelection)) return null;
   const { empty, from, to, $from } = selection;
+  if (empty && $from.parent.content.size === 0) return TEXT_BLOCKS.includes($from.parent.type.name) && $from.depth === 1 ? { from, to } : null;
   if (empty) return TEXT_BLOCKS.includes($from.parent.type.name) ? unitRange(state, "sentence") : null;
   return doc.textBetween(from, to, " ").trim() === "" ? null : { from, to };
 }
@@ -54,6 +61,14 @@ function common<T>(doc: PmNode, { from, to }: Span, read: (node: PmNode) => T): 
   return values.size === 1 ? [...values][0] : undefined;
 }
 
+/** Three by three little boxes, `on` in the ring's own accent: which part of a table the tool is about. */
+const grid = (...on: number[]): RingItem["sample"] => ({ text: "", style: {
+  display: "block", width: 55, height: 43,
+  background: Array.from({ length: 9 }, (_, n) => {
+    const ink = on.includes(n) ? "var(--ring-accent)" : "color-mix(in srgb, currentColor 75%, transparent)";
+    return `linear-gradient(${ink} 0 0) ${n % 3 * 19}px ${Math.floor(n / 3) * 15}px / 17px 13px no-repeat`;
+  }).join(", "),
+} });
 const aa = (style?: RingItem["style"]) => ({ text: "Aa", ...(style && { style }) });
 
 function kindItems(state: EditorState, all: readonly RingItem[]): RingItem[] {
@@ -70,12 +85,64 @@ function kindItems(state: EditorState, all: readonly RingItem[]): RingItem[] {
   return items.length >= 2 ? items : [];
 }
 
+const small = (text: string): RingItem["sample"] => ({ text, style: { fontSize: 26 } });
+
+function listTool(state: EditorState): RingItem[] {
+  const now = currentKind(state);
+  const items = kindItems(state, [
+    { id: "bullets", label: `•  ${t.bullets}`, name: t.bullets, sample: small("• Aa") },
+    { id: "numbers", label: `1.  ${t.numbers}`, name: t.numbers, sample: small("1. Aa") },
+    ...(now === null || ["paragraph", "bulletItem", "orderedItem"].includes(now) ? [{ id: "no-list", label: t.noList, sample: small("Aa") }] : []),
+  ]);
+  return items.length > 0 ? [{ id: "list", label: `•  ${t.list}`, name: t.list, sample: small("• Aa"), items }] : [];
+}
+
+function headingTool(state: EditorState): RingItem[] {
+  const items = kindItems(state, [
+    { id: "h1", label: t.h1, style: { fontSize: 25, fontWeight: 600 }, sample: aa({ fontSize: 44, fontWeight: 700 }) },
+    { id: "h2", label: t.h2, style: { fontSize: 22, fontWeight: 600 }, sample: aa({ fontSize: 35, fontWeight: 700 }) },
+    { id: "h3", label: t.h3, style: { fontSize: 20, fontWeight: 600, fontStyle: "italic" }, sample: aa({ fontSize: 28, fontWeight: 700, fontStyle: "italic" }) },
+    { id: "text", label: t.text, sample: small("Aa") },
+  ]);
+  return items.length > 0 ? [{ id: "heading", label: t.heading, style: { fontSize: 25, fontWeight: 600 }, sample: aa({ fontSize: 42, fontWeight: 700 }), items }] : [];
+}
+
+/** ED-KRUG-02: what an empty line can become. A table, a picture and a formula stand here only while the toolbar itself offers them. */
+function lineTools(editor: Editor): RingItem[] {
+  const offered = slashCommandsOf(editor);
+  return [
+    ...headingTool(editor.state),
+    ...(offered.tablica ? [{ id: "table", label: t.table, sample: grid(0, 1, 2) }] : []),
+    ...(offered.slika ? [{ id: "image", label: t.image, sample: { text: t.image, style: { fontSize: 24 } } }] : []),
+    ...(toolbarActionOffered("formula") ? [{ id: "formula", label: t.formula, style: { fontStyle: "italic" }, sample: { text: "k ⁄ n", style: { fontSize: 28, fontStyle: "italic" } } }] : []),
+    ...listTool(editor.state),
+  ];
+}
+
+/** Puts in what the empty line was chosen for, by the toolbar's own ways: the picture and the formula ask in their windows. */
+function insertAtLine(editor: Editor, id: string): boolean {
+  if (id === "formula") return requestToolbarAction("formula");
+  if (id === "image") { slashCommandsOf(editor).slika?.(); return true; }
+  const table = emptyTable(NEW_TABLE);
+  if (!table || !editor.chain().focus(undefined, { scrollIntoView: false }).command(({ tr }) => { closeHistory(tr); return true; }).insertTable(table).run()) return false;
+  // What is typed in the first cell at once is a step of its own.
+  editor.view.dispatch(closeHistory(editor.state.tr));
+  // The writing goes on in the first cell, as after the table's own window.
+  const drawn = tableBeforeCaret(editor);
+  requestAnimationFrame(() => drawn?.querySelector<HTMLElement>("[data-row]")?.focus());
+  return true;
+}
+
 /** The tools for the place, always in the prototype's order; null when there is no ring there. */
 export function ringTools(editor: Editor, work: RingWork): RingTools | null {
   if (editor.isDestroyed || !editor.isEditable) return null;
   const { state } = editor;
   const range = ringRange(state);
   if (!range) return null;
+  if (range.from === range.to) {
+    const items = lineTools(editor);
+    return items.length >= MIN_TOOLS ? { range, items } : null;
+  }
   const { doc, schema } = state;
   const blocks = textBlocks(doc, range);
   const takes = (name: string) => {
@@ -99,21 +166,7 @@ export function ringTools(editor: Editor, work: RingWork): RingTools | null {
   }
   // A block inside a box would take the whole box apart.
   if (blocks.every(({ node, pos }) => TEXT_BLOCKS.includes(node.type.name) && doc.resolve(pos).depth === 0)) {
-    const now = currentKind(state);
-    const small = (text: string): RingItem["sample"] => ({ text, style: { fontSize: 26 } });
-    const lists = kindItems(state, [
-      { id: "bullets", label: `•  ${t.bullets}`, name: t.bullets, sample: small("• Aa") },
-      { id: "numbers", label: `1.  ${t.numbers}`, name: t.numbers, sample: small("1. Aa") },
-      ...(now === null || ["paragraph", "bulletItem", "orderedItem"].includes(now) ? [{ id: "no-list", label: t.noList, sample: small("Aa") }] : []),
-    ]);
-    if (lists.length > 0) items.push({ id: "list", label: `•  ${t.list}`, name: t.list, sample: small("• Aa"), items: lists });
-    const headings = kindItems(state, [
-      { id: "h1", label: t.h1, style: { fontSize: 25, fontWeight: 600 }, sample: aa({ fontSize: 44, fontWeight: 700 }) },
-      { id: "h2", label: t.h2, style: { fontSize: 22, fontWeight: 600 }, sample: aa({ fontSize: 35, fontWeight: 700 }) },
-      { id: "h3", label: t.h3, style: { fontSize: 20, fontWeight: 600, fontStyle: "italic" }, sample: aa({ fontSize: 28, fontWeight: 700, fontStyle: "italic" }) },
-      { id: "text", label: t.text, sample: small("Aa") },
-    ]);
-    if (headings.length > 0) items.push({ id: "heading", label: t.heading, style: { fontSize: 25, fontWeight: 600 }, sample: aa({ fontSize: 42, fontWeight: 700 }), items: headings });
+    items.push(...listTool(state), ...headingTool(state));
   }
   return items.length >= MIN_TOOLS ? { range, items } : null;
 }
@@ -124,6 +177,7 @@ export function applyTool(editor: Editor, work: RingWork, opened: Span, { id }: 
   const now = ringTools(editor, work);
   const item = now?.items.flatMap((one) => one.items ?? [one]).find((one) => one.id === id);
   if (!now || !item || now.range.from !== opened.from || now.range.to !== opened.to) return false;
+  if (["table", "image", "formula"].includes(id)) return insertAtLine(editor, id);
   const kind = KINDS[id];
   if (kind) {
     if (!item.checked) askToConvert(editor, kind);

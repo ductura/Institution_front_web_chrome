@@ -41,7 +41,7 @@ import { undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
-  createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
+  createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
@@ -98,6 +98,8 @@ import { StoppedReport } from "./stopped-report/StoppedReport";
 import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
 import { scheduleOpeningPreview } from "./opening-preview";
+import { keepSheetText, sheetLacksText, type SheetText } from "./sheet-text";
+import { workText } from "./work-text";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
 import { trackManuscriptEntry } from "./manuscript-entry";
 
@@ -161,6 +163,8 @@ type LocalDocumentValue = {
   conflict: ConflictOffer | null;
   /** OPORAVAK-SLANJA: the choice while the server takes no more changes of this device's text. */
   undelivered: UndeliveredOffer | null;
+  /** OPORAVAK-SLANJA: the texts of this device kept outside the work, newest first; null when they cannot be read. */
+  keptCopies: () => ReturnType<EvidenceSession["salvage"]>;
   /**
    * Stops writing and says what a sign-out would leave behind (FE-D7), or
    * "leave" when the page's session has ended.
@@ -191,6 +195,10 @@ type LocalDocumentValue = {
    * not answer within the hold limit (the read sign-out uses).
    */
   pendingNow: () => Promise<number | null>;
+  /** OPORAVAK-SLANJA: saves what the sheet holds once more if the device lacks it, and says what came of it. */
+  keepText: () => Promise<SheetText>;
+  /** Whether the author typed words this device does not hold yet, read at the moment of the call. */
+  lacksText: () => boolean;
 };
 
 const LocalDocumentContext = createContext<LocalDocumentValue | null>(null);
@@ -236,6 +244,12 @@ export function useLocalEditorIfAny(): Editor | null {
   return value ? value.editor : (bare ?? null);
 }
 
+/** Reads the texts of this device kept outside the work (`EvidenceSession.salvage`); null outside a provider and until the work has opened. */
+export function useLocalKeptCopies(): LocalDocumentValue["keptCopies"] | null {
+  const value = useContext(LocalDocumentContext);
+  return value === null || value.phase === "loading" ? null : value.keptCopies;
+}
+
 /** Special edits use the same held editor and verified save path; unavailable outside its provider. */
 export function useLocalIsolatedEditIfAny(): IsolatedEdit | null {
   return useContext(LocalDocumentContext)?.isolatedEdit ?? null;
@@ -265,6 +279,16 @@ export function useLocalSignedOut(): boolean {
 /** OPORAVAK-SLANJA: the author's choice while the server takes no more of this device's text; null when there is none to make. */
 export function useLocalUndeliveredIfAny(): UndeliveredOffer | null {
   return useContext(LocalDocumentContext)?.undelivered ?? null;
+}
+
+/** OPORAVAK-SLANJA: whether the device has every word of the open sheet, asked before a submission; null outside a provider. */
+export function useLocalKeepTextIfAny(): (() => Promise<SheetText>) | null {
+  return useContext(LocalDocumentContext)?.keepText ?? null;
+}
+
+/** Whether the open sheet has the author's words this device does not hold, asked before leaving the work; null outside a provider. */
+export function useLocalLacksTextIfAny(): (() => boolean) | null {
+  return useContext(LocalDocumentContext)?.lacksText ?? null;
 }
 
 /** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
@@ -522,6 +546,18 @@ export function LocalDocumentProvider({
     if (live) publisherRef.current?.offer(live);
     await saved;
   });
+
+  const [held] = useState(() => ({
+    writes: () => phaseRef.current === "ready",
+    dirty: () => dirtyRef.current,
+    snapshot: () => saverRef.current?.snapshot() ?? null,
+  }));
+  const [lacksText] = useState(() => () => typedRef.current && sheetLacksText(held));
+  const [keepText] = useState(() => () => keepSheetText({
+    ...held,
+    // A failed candidate is not proposed again by itself: the sheet's text counts as changed until it is written.
+    save: () => { dirtyRef.current = true; return flushRef.current(); },
+  }));
 
   const [editHeld, setEditHeld] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -1124,9 +1160,10 @@ export function LocalDocumentProvider({
       return "done";
     },
   } : null;
+  const keptCopies = useCallback(async () => (await evidenceRef.current?.salvage()) ?? null, []);
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
-    unconfirmedNow, editsNow, pendingNow,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    unconfirmedNow, editsNow, pendingNow, keepText, lacksText,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
 }
@@ -1179,8 +1216,8 @@ const EVIDENCE_TEXT = {
   stopped: t.editor.sendStopped,
 } as const;
 
-function exportText(editor: Editor): void {
-  const text = editor.getText({ blockSeparator: "\n\n" });
+export function exportText(editor: Editor): void {
+  const text = workText(editor.state.doc);
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;

@@ -64,6 +64,7 @@ describe("stepsNotReceived of the summary", () => {
     expect(places.map((p) => p.when.startsWith("prije "))).toEqual([true, true]);
     expect(places[1]!.what).toContain("Vrsta dokaza: izjavljeno.");
     expect(gapsBanner([pair])).not.toContain("Od verzije");
+    expect(momentsOf(reversed, null).map((m) => m.kind === "gap" && m.at)).toEqual([pair.nextStartedAt, pair.nextStartedAt]);
   });
 
   it("is listed as declared rows among the gaps, with its note", () => {

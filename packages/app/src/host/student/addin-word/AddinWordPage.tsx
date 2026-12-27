@@ -11,6 +11,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { LookPage } from "../look/Look";
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
@@ -452,6 +453,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
             </section>
           )}
         </section>
+        <RecordLimits flat saysClipboard />
       </div>
       <section className={sheet.side} aria-labelledby="word-sto">
         <h2 id="word-sto" className={sheet.head}>{t.whatTitle}</h2>

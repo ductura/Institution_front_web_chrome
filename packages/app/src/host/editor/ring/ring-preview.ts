@@ -10,7 +10,8 @@ import { planConversion } from "../../../../../editor-core/src/editor/convert-bl
 import { numberLabels } from "../../../../../editor-core/src/lists/ordered-item";
 import { markerInk } from "../../../../../editor-core/src/editor/marker-ink";
 import type { Span } from "../selection-bubble/selection-unit";
-import { KINDS, textBlocks } from "./ring-tools";
+import { ringHr as t } from "./messages.hr";
+import { KINDS, NEW_TABLE, textBlocks } from "./ring-tools";
 
 const COPIED = ["display", "position", "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-align", "text-indent", "hyphens",
   "list-style-type", "margin-top", "margin-bottom", "margin-left", "margin-right", "padding-left", "padding-right", "border-left-width", "color"];
@@ -34,8 +35,33 @@ function lookOf(editor: Editor, kind: string): string {
   return css;
 }
 
+/** A drawing that only the preview holds: no cursor goes in and a screen reader passes it by. */
+function ghost(tag: string, html = ""): HTMLElement {
+  const dom = document.createElement(tag);
+  dom.className = "ring-ghost";
+  dom.setAttribute("contenteditable", "false");
+  dom.setAttribute("aria-hidden", "true");
+  dom.innerHTML = html; // Our own drawings below, never the student's text.
+  return dom;
+}
+const PICTURE = '<svg viewBox="0 0 600 230"><path fill="#dfe6dc" d="M0 0h600v230H0z"/><circle cx="470" cy="62" r="30" fill="#f3d98b"/><path fill="#9db394" d="M0 170 150 80l120 80 110-60 220 110v20H0z"/><path fill="#6f8a68" d="M0 200q150-50 300-10t300-10v50H0z"/></svg>';
+const row = (cell: string) => `<tr>${`<${cell}></${cell}>`.repeat(NEW_TABLE.columns)}</tr>`;
+const GHOSTS: Readonly<Record<string, () => HTMLElement>> = {
+  table: () => {
+    const dom = ghost("div", `<table><caption>${t.newTable}</caption><tbody>${row("th")}${row("td").repeat(NEW_TABLE.rows - 1)}</tbody></table>`);
+    dom.dataset.atom = "table"; // The sheet's own look of a table (table-sheet.css).
+    return dom;
+  },
+  image: () => ghost("figure", `${PICTURE}<figcaption>${t.newImage}</figcaption>`),
+  formula: () => ghost("div", "u = <sup>k</sup>⁄<sub>n</sub>"),
+};
+
 function drawn(editor: Editor, range: Span, item: RingItem): Decoration[] {
   const { state } = editor;
+  /** An empty line shows the thing itself above it, or its new look with a word to see it by. */
+  const line = range.from === range.to;
+  const made = GHOSTS[item.id];
+  if (made) return [Decoration.widget(range.from - 1, made, { side: -1, ignoreSelection: true })];
   const kind = KINDS[item.id];
   if (kind) {
     if (item.checked) return [];
@@ -43,9 +69,15 @@ function drawn(editor: Editor, range: Span, item: RingItem): Decoration[] {
     if (plan.blocked !== null) return [];
     const style = lookOf(editor, kind);
     const numbers = kind === "orderedItem" ? new Map(numberLabels(plan.tr.doc).map(({ pos, label }) => [pos, label])) : null;
-    return textBlocks(state.doc, range).map(({ node, pos }) => Decoration.node(pos, pos + node.nodeSize, {
+    const blocks = line ? [{ node: state.doc.resolve(range.from).parent, pos: range.from - 1 }] : textBlocks(state.doc, range);
+    const looks = blocks.map(({ node, pos }) => Decoration.node(pos, pos + node.nodeSize, {
       style, class: numbers ? "ordered-item" : "ring-no-number", ...(numbers && { "data-number": numbers.get(pos) ?? "" }),
     }));
+    return line && kind !== "paragraph" ? [...looks, Decoration.widget(range.from, () => {
+      const word = ghost("span");
+      word.textContent = kind.startsWith("heading") ? t.newHeading : t.firstItem;
+      return word;
+    }, { side: 1, ignoreSelection: true })] : looks;
   }
   const attrs = item.mark ? { style: `background-color:${item.mark};color:${markerInk(item.mark)}` }
     : item.id === "no-mark" ? { class: "ring-no-mark" }
@@ -54,19 +86,25 @@ function drawn(editor: Editor, range: Span, item: RingItem): Decoration[] {
   return [Decoration.inline(range.from, range.to, attrs)];
 }
 
-export type RingPreview = { show: (range: Span, item: RingItem | null) => void; remove: () => void };
+/** `show` with no place or no tool takes the drawing back. */
+export type RingPreview = { show: (range: Span | null, item: RingItem | null) => void; remove: () => void };
 
-export function ringPreview(editor: Editor): RingPreview {
+/** `onLocked` is called when the sheet is drawn while it cannot be written in: a work is locked without an event. */
+export function ringPreview(editor: Editor, onLocked?: () => void): RingPreview {
   const key = new PluginKey("toolRingPreview");
   let set = DecorationSet.empty;
   let of = editor.state.doc;
   // A changed text has no preview: the places would no longer be its own.
-  editor.registerPlugin(new Plugin({ key, props: { decorations: (state) => (state.doc === of ? set : null) } }));
+  editor.registerPlugin(new Plugin({
+    key, props: { decorations: (state) => (state.doc === of ? set : null) },
+    view: () => ({ update: (view) => { if (!view.editable) onLocked?.(); } }),
+  }));
   return {
     show: (range, item) => {
-      if (editor.isDestroyed || (!item && set === DecorationSet.empty)) return;
+      const wanted = range && item;
+      if (editor.isDestroyed || (!wanted && set === DecorationSet.empty)) return;
       of = editor.state.doc;
-      set = item ? DecorationSet.create(of, drawn(editor, range, item)) : DecorationSet.empty;
+      set = wanted ? DecorationSet.create(of, drawn(editor, range, item)) : DecorationSet.empty;
       editor.view.updateState(editor.view.state);
     },
     remove: () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); },
@@ -95,5 +133,10 @@ export function shade(editor: Editor, range: Span | null, { rest = false, text =
     return one;
   };
   if (text) registry.set(TEXT, new Ctor(part(range.from, range.to)));
-  if (rest) registry.set(REST, new Ctor(part(0, range.from), part(range.to, size)));
+  if (!rest) return;
+  const before = part(0, range.from);
+  // What an empty line would become is drawn just above it, and is no rest.
+  const made = editor.view.dom.querySelector(":is(figure, div).ring-ghost");
+  if (made) before.setEndBefore(made);
+  registry.set(REST, new Ctor(before, part(range.to, size)));
 }
