@@ -13,6 +13,7 @@ import { expect, test, type Page } from "./fixtures/test";
 
 const WORK = `/aplikacija/student/radni-prostor/${T1}`;
 const TASKS = "/aplikacija/student/moji-zadaci";
+const COURSES = "/aplikacija/student/moji-kolegiji";
 const LAST = "Zadnja rečenica postoji samo u uređivaču";
 
 const editorOf = (page: Page) => page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -31,6 +32,9 @@ const fullDisk = (page: Page, full: boolean) => page.evaluate((now) => {
   w.pun = now;
 }, full);
 
+/** A link of the app: the page is changed without a reload. */
+const follow = (page: Page, to: string) => page.evaluate((href) => { const link = document.createElement("a"); link.href = href; document.body.append(link); link.click(); link.remove(); }, to);
+
 /** The work is opened from "Moji zadaci" without a reload, so Back stays inside the app. */
 async function openFromTasks(page: Page) {
   const server = await serve(page);
@@ -38,7 +42,7 @@ async function openFromTasks(page: Page) {
   await page.goto(TASKS);
   // The list is drawn by the live app; a link clicked before that loads the whole page, and Back would unload it.
   await expect(page.getByRole("region", { name: "Popis zadataka" }).getByRole("listitem").first()).toBeVisible({ timeout: 20_000 });
-  await page.evaluate((href) => { const link = document.createElement("a"); link.href = href; document.body.append(link); link.click(); link.remove(); }, WORK);
+  await follow(page, WORK);
   await expect(editorOf(page)).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   return server;
@@ -74,6 +78,20 @@ test("a link: the student is told, can take the text, stay, or leave", async ({ 
   await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
 });
 
+test("the save can be tried again from the question: it says when the text is still not saved, and goes on once it is", async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  await leaveByLink(page);
+  const again = question(page).getByRole("button", { name: t.again });
+  await again.click();
+  await expect(question(page).getByRole("status")).toHaveText(t.againFailed);
+  await expect(page).toHaveURL(new RegExp(`${WORK}$`));
+  await fullDisk(page, false);
+  await again.click();
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+  await page.goto(WORK);
+  await expect(editorOf(page)).toContainText(LAST, { timeout: 20_000 });
+});
+
 test("Back inside the app asks the same, and goes where it was going once the student leaves", async ({ page }) => {
   await lastWordsOnlyInTheSheet(page);
   await page.evaluate(() => history.back());
@@ -87,6 +105,151 @@ test("Back inside the app asks the same, and goes where it was going once the st
   await question(page).getByRole("button", { name: t.leave }).click();
   await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
   await expect(editorOf(page)).toHaveCount(0);
+});
+
+/**
+ * Back as the browser's own button does it. The page is read past Playwright, whose own reads count as the student's
+ * click: without a click or a key in between, the browser does not let the page stop a second Back. `by`: steps in the
+ * history, as from the list under the button; 1 is Forward.
+ */
+async function backButton(page: Page, by = -1) {
+  const cdp = await page.context().newCDPSession(page);
+  const { currentIndex, entries } = await cdp.send("Page.getNavigationHistory");
+  const read = async (expression: string): Promise<unknown> =>
+    (await cdp.send("Runtime.evaluate", { expression, returnByValue: true, userGesture: false })).result.value;
+  await read(`window.stoppable = []; navigation.addEventListener("navigate", (event) => { if (event.navigationType === "traverse") stoppable.push(event.cancelable); }); 0`);
+  return {
+    read,
+    press: () => cdp.send("Page.navigateToHistoryEntry", { entryId: entries[currentIndex + by]!.id }),
+    /** The length of the history and the place in it. */
+    place: async () => { const now = await cdp.send("Page.getNavigationHistory"); return [now.entries.map(({ url }) => new URL(url).pathname), now.currentIndex]; },
+    /** The question is open or not, and the address and the sheet are the work's. */
+    shows: (open: boolean) => expect.poll(() => read(`[document.querySelector("[data-leave-work]") !== null, location.pathname, document.querySelector(".ProseMirror")?.textContent.includes(${JSON.stringify(LAST)})]`))
+      .toEqual([open, WORK, true]),
+    stoppable: () => read("stoppable"),
+  };
+}
+
+for (const escape of [false, true]) test(`Back pressed again ${escape ? "after Escape" : "over the question"}: the sheet stays and the question is there`, async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  const back = await backButton(page);
+  await back.press();
+  await back.shows(true);
+  // Each Back that cannot be stopped is one step away and one step home.
+  for (const seen of [[true, false, true], [true, false, true, false, true]]) {
+    if (escape) {
+      await page.keyboard.press("Escape");
+      await back.shows(false);
+    }
+    await back.press();
+    await expect.poll(async () => (await back.stoppable() as boolean[]).length).toBe(seen.length);
+    await back.shows(true);
+    expect((await back.stoppable() as boolean[])[1], "the browser did not let the second step be stopped").toBe(false);
+  }
+  if (process.env.SNIMKE && !escape) for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await setTheme(page, "dark");
+    await page.screenshot({ path: `${process.env.SNIMKE}/ponovni-natrag-${width}-dark.png`, animations: "disabled" });
+  }
+  await question(page).getByRole("button", { name: t.stay }).click();
+  await expect(question(page)).toHaveCount(0);
+  await back.press();
+  await question(page).getByRole("button", { name: t.leave }).click();
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+  await expect(editorOf(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Popis zadataka" })).toBeVisible();
+});
+
+for (const [name, by, to] of [["two steps back", -2, COURSES], ["Forward", 1, TASKS]] as const) {
+  test(`${name}, pressed again: the sheet stays, the history is as it was, and leaving goes there`, async ({ page }) => {
+    await openFromTasks(page);
+    if (by === 1) {
+      await follow(page, TASKS);
+      await expect(editorOf(page)).toHaveCount(0);
+      await page.evaluate(() => history.back());
+    } else {
+      // "Moji zadaci" is one step back; the courses stand before it.
+      await follow(page, COURSES);
+      await expect(page).toHaveURL(new RegExp(`${COURSES}$`));
+      await follow(page, TASKS);
+      await expect(page.getByRole("region", { name: "Popis zadataka" })).toBeVisible();
+      await follow(page, WORK);
+    }
+    await expect(editorOf(page)).toBeVisible({ timeout: 20_000 });
+    await typeOnlyInTheSheet(page);
+    const button = await backButton(page, by);
+    const before = await button.place();
+    await button.press();
+    await button.shows(true);
+    await button.press();
+    await expect.poll(button.stoppable).toEqual([true, false, true]);
+    await button.shows(true);
+    expect(await button.place()).toEqual(before);
+    await question(page).getByRole("button", { name: t.leave }).click();
+    await expect(page).toHaveURL(new RegExp(`${to}$`));
+    await expect(editorOf(page)).toHaveCount(0);
+  });
+}
+
+test("the student stays after Back pressed again: a reload opens the same work, and Back leads to the same page", async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  const back = await backButton(page);
+  const before = await back.place();
+  await back.press();
+  await back.shows(true);
+  await back.press();
+  await expect.poll(back.stoppable).toEqual([true, false, true]);
+  await back.shows(true);
+  await question(page).getByRole("button", { name: t.stay }).click();
+  await back.shows(false);
+  expect(await back.place()).toEqual(before);
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(editorOf(page)).toBeVisible({ timeout: 20_000 });
+  expect(await back.place()).toEqual(before);
+  await back.press();
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+  await expect(page.getByRole("region", { name: "Popis zadataka" })).toBeVisible();
+});
+
+test("the session ends in another tab while the question stands: no text is left, and Back is free", async ({ page }) => {
+  const server = await openFromTasks(page);
+  await typeOnlyInTheSheet(page);
+  const back = await backButton(page);
+  await back.press();
+  await back.shows(true);
+  await back.press();
+  await expect.poll(back.stoppable).toEqual([true, false, true]);
+  await back.shows(true);
+  const other = await page.context().newPage();
+  await server.attach(other);
+  await other.goto(TASKS);
+  await other.evaluate(() => {
+    const { tag } = JSON.parse(localStorage.getItem("ductus-session-current")!) as { tag: string };
+    localStorage.setItem("ductus-session-ended", JSON.stringify([tag]));
+    new BroadcastChannel("ductus-session-end").postMessage(tag);
+  });
+  await expect(page.getByText("Prijava više ne vrijedi").first()).toBeVisible();
+  await expect(question(page)).toHaveCount(0);
+  await expect(page.getByText(LAST)).toHaveCount(0);
+  await back.press();
+  await expect.poll(() => back.read("location.pathname")).toBe(TASKS);
+});
+
+test("Back pressed again once the storage works: the last words are kept and the step goes on", async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  const back = await backButton(page);
+  await back.press();
+  await back.shows(true);
+  await page.keyboard.press("Escape");
+  await back.shows(false);
+  await back.read("window.pun = false");
+  await back.press();
+  await expect.poll(() => back.read(`[location.pathname, document.querySelector(".ProseMirror") === null]`)).toEqual([TASKS, true]);
+  expect((await back.stoppable() as boolean[])[1]).toBe(false);
+  await expect(question(page)).toHaveCount(0);
+  await page.goto(WORK);
+  await expect(editorOf(page)).toContainText(LAST, { timeout: 20_000 });
 });
 
 test("Forward inside the app asks the same", async ({ page }) => {
