@@ -15,6 +15,7 @@ export const importHostHr = {
     omitted: "Izostavljeno ili pojednostavljeno",
     noSpecialElements: "U detaljnom pregledu nema elemenata za prikaz.",
     noOmissions: "DOCX pregled ne navodi izostavljene elemente.",
+    loading: "Učitavam detaljan pregled DOCX-a…",
     unavailable: "Detaljan pregled DOCX-a trenutačno nije dostupan.",
     notSaved: (names: readonly string[]) => names.length > 0
       ? `Uvozom se još ne sprema: ${[...names, "fusnote", "struktura tablica"].join(", ")}. To u radu dodajte ručno.`

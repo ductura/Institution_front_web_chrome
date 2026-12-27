@@ -36,7 +36,6 @@ export type ImportPreview = {
   blocks: ImportBlock[];
   words: number;
   expiresAt: string;
-  docxReview?: DocxReview;
 };
 export type ImportRefusalReason = "type" | "tooLarge" | "empty" | "unreadable" | "noTextLayer";
 

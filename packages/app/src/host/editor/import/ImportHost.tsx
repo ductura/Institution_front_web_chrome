@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, FileInput } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import { confirmImport, previewImport, reviewDocxImport, type ImportPreview } from "../../../../../../src/client/import.ts";
+import { confirmImport, previewImport, reviewDocxImport, type DocxReview } from "../../../../../../src/client/import.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
@@ -40,9 +40,10 @@ const STARTS_SHOWN = 5;
 /** Name on the left, value on the right; the space between them is for a screen reader. */
 const Row = ({ name, value }: { name: string; value: string | number }) => <li>{name} <span>{value.toLocaleString("hr-HR")}</span></li>;
 
-function DocxReviewSummary({ review }: { review: ImportPreview["docxReview"] }) {
+/** `undefined` while the review is being read, `null` when it could not be. */
+function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }) {
   const labels = t.docxReview;
-  if (!review) return <p>{labels.unavailable} {labels.notSavedUnknown}</p>;
+  if (!review) return <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown}</p>;
 
   const { present, omitted, lists } = summarizeDocxReview(review);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
@@ -73,6 +74,8 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   const point = useImportPoint(documentId, client);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ImportState>(START);
+  /** The detailed review and the import it is of; an import it was never asked for (a cloud version) has none. */
+  const [review, setReview] = useState<{ importId: string; found: DocxReview | null | undefined } | null>(null);
   const [done, setDone] = useState("");
   const [studio, setStudio] = useState<{ file?: File } | null>(null);
   const [target, setTarget] = useState<ReturnType<typeof captureStudioTarget> | null>(null);
@@ -110,11 +113,11 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     if (mine !== latest.current) return;
     setState(afterPreview(result));
     if (result.kind === "preview" && result.preview.format === "docx") {
-      const docxReview = await reviewDocxImport(documentId, file, client);
-      if (mine !== latest.current || !docxReview) return;
-      setState((current) => current.step === "preview" && current.preview === result.preview
-        ? { ...current, preview: { ...current.preview, docxReview } }
-        : current);
+      const { importId } = result.preview;
+      setReview({ importId, found: undefined });
+      // Kept apart from the preview, so a confirmation started meanwhile and refused does not lose it.
+      const found = await reviewDocxImport(documentId, file, client) ?? null;
+      setReview((current) => current?.importId === importId ? { importId, found } : current);
     }
   };
   const confirm = async () => {
@@ -206,7 +209,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
-              {preview.format === "docx" && <DocxReviewSummary review={preview.docxReview} />}
+              {preview.format === "docx" && <DocxReviewSummary review={review?.importId === preview.importId ? review.found : null} />}
               <h3 id="uvoz-tekst">{t.textHeading}</h3>
               <div className={styles.text} tabIndex={0} role="region" aria-labelledby="uvoz-tekst">
                 {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}

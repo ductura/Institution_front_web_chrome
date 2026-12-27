@@ -198,6 +198,8 @@ describe("ImportHost", () => {
     act(() => { requestDialog("import"); });
     await choose("rad.docx");
     expect(document.querySelector("dialog")!.textContent).toContain("Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.");
+    expect(document.querySelector("dialog")!.textContent).toContain("Detaljan pregled DOCX-a trenutačno nije dostupan.");
+    expect(document.querySelector("dialog")!.textContent).not.toContain("Učitavam detaljan pregled");
   });
 
   it("handles absent DOCX groups without showing zero counts", async () => {
@@ -238,9 +240,31 @@ describe("ImportHost", () => {
     act(() => { requestDialog("import"); });
     await choose("rad.docx");
     expect(document.querySelector("dialog")?.textContent).not.toContain("Fusnote 2");
+    expect(document.querySelector("dialog")?.textContent).toContain("Učitavam detaljan pregled DOCX-a…");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("nije dostupan");
     await review.finish();
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Učitavam detaljan pregled");
     expect(document.querySelector("dialog")?.textContent).toContain("Fusnote 2");
     expect(button("Potvrdi uvoz")?.disabled).toBe(false);
+    expect(inserted).toEqual([]);
+  });
+
+  it("keeps a review that arrives during a confirmation the server then refuses", async () => {
+    let refuse!: (answer: unknown) => void;
+    const review = deferredDocxReview();
+    const api = ((id: string, input: never) => id === "work.imports.confirm.post"
+      ? new Promise((resolve) => { refuse = resolve; }) : review.api(id as never, input)) as unknown as typeof review.api;
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    await act(async () => button("Potvrdi uvoz").click());
+    await settle();
+    await review.finish();
+    await act(async () => { refuse({ ok: false, status: 503, code: "unavailable" }); });
+    await settle();
+    expect(button("Potvrdi uvoz").disabled).toBe(false);
+    expect(document.querySelector("dialog")?.textContent).toContain("Fusnote 2");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Učitavam detaljan pregled");
     expect(inserted).toEqual([]);
   });
 
