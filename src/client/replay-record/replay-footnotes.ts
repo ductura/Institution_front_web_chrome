@@ -100,7 +100,7 @@ export function footnoteReader(source: EvidenceSourceV2, steps: readonly unknown
         : footnotePairs(removed, inserted);
       // One table written over itself is an edit of it whatever the source, as the server reads it; a pasted range is whole.
       const edited = !whole || stepType === "attr" || (to === from + 1 && end === to);
-      const cells = edited ? cellChanges(tables.removed, tables.inserted) : [...cellChanges(tables.removed, undefined), ...cellChanges(undefined, tables.inserted)];
+      const cells = edited ? cellChanges(tables.removed, tables.inserted, whole) : [...cellChanges(tables.removed, undefined), ...cellChanges(undefined, tables.inserted)];
       const change = { blockId, removed: pairs.map((p) => p.removed).join(""), inserted: pairs.map((p) => p.inserted).join(""), ...(cells.length > 0 && { cells }) };
       return change.removed === "" && change.inserted === "" && cells.length === 0 ? [] : [change];
     });

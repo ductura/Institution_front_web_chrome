@@ -7,6 +7,7 @@ import { historiesOf, marksOf, sessionPieces } from "../../../packages/app/src/h
 import { changedParagraphs, groupWords } from "../../../packages/app/src/host/teacher/n09/whole-word";
 import { changeFinder } from "../../../packages/app/src/host/teacher/work-overview/change-at";
 import { REVISION_ZERO_V5_JCS } from "../../../packages/editor-core/src/document/document/revision-zero";
+import { mergeCells } from "@/components/editor/rich/table-image/table-ops";
 import { buildReplayPlayer, playerOf } from "./replay-player";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit, type V4RecordedEdit } from "./replay-record-v4.fixture";
 import { createBrowserReplayStepsV4, createBrowserReplayStepsV5 } from "./replay-steps";
@@ -35,6 +36,9 @@ const rewriteFirst = (rows: string[][], id = TABLE): V4Edit => (s) =>
   s.tr.insert(0, s.schema.nodes.table!.create({ ...s.doc.nodeAt(0)!.attrs, nodeId: null, rows })).delete(1, 2).setNodeAttribute(0, "nodeId", id);
 const drop: V4Edit = (s) => s.tr.delete(placeOf(s.doc), placeOf(s.doc) + 1);
 const paste = (edit: V4Edit): V4RecordedEdit => ({ source: "paste", edit });
+
+const CITIES = [["Grad", "Broj"], ["Split", "tri"], ["Pula", "sedam"], ["Zadar", "devet"]];
+const NOTHING = ["", ""];
 
 async function replay(version: 4 | 5, ...edits: V4RecordedEdit[]) {
   const { segments, head } = await buildRecordV4([edits], { version });
@@ -69,6 +73,31 @@ describe.each([4, 5] as const)("cell text in the replay of a work of form v%i", 
     const rows = [["", "GradBroj"], ["", "S"], ["", "plit"]];
     expect(changed(read(player).texts)).toEqual(rows);
     expect(changed(read(shownRecord(player, []).player as Player).texts)).toEqual(rows);
+  });
+
+  it("counts the texts of two cells that changed places when no whole row or column moved, and all pasted text", async () => {
+    const swapped = [CITIES[0]!, ["Pula", "tri"], ["Split", "sedam"], CITIES[3]!];
+    const start = ["", CITIES.flat().join("")];
+    const both = ["SplitPula", "PulaSplit"];
+    expect(read((await replay(version, put(CITIES), paste(write(swapped)))).player).texts).toEqual([start, both]);
+    expect(read((await replay(version, put(CITIES), write(swapped))).player).texts).toEqual([start, both]);
+    // Pasted over the same grid, a row that says what another one said is new text all the same.
+    expect(read((await replay(version, put([["Split"], ["Pula"]]), paste(write([["Pula"], ["Split"]])))).player).texts).toEqual([["", "SplitPula"], both]);
+  });
+
+  it("counts only the spaces when cells with spaces at their edges are merged", async () => {
+    const all = (...cells: string[]) => {
+      const { rows, merges } = mergeCells({ ...LOOK, rows: [cells] }, { row: 0, column: 0, rowSpan: 1, columnSpan: 3 });
+      return write(rows, { merges });
+    };
+    const merge = async (...cells: string[]) => read((await replay(version, put([cells]), all(...cells))).player).texts[1];
+    // The space at the edge went and the one between the texts came: the same space.
+    expect(await merge("Split ", "tri", "")).toEqual(NOTHING);
+    expect(await merge("Split", "tri", "")).toEqual(["", " "]);
+    expect(await merge("  Split ", " tri", "")).toEqual(["   ", ""]);
+    // Undoing it brings the same spaces back.
+    const { player } = await replay(version, put([["Split  ", "tri", ""]]), all("Split  ", "tri", ""), write([["Split  ", "tri", ""]], { merges: null }));
+    expect(read(player).texts.slice(1)).toEqual([[" ", ""], ["", " "]]);
   });
 });
 
