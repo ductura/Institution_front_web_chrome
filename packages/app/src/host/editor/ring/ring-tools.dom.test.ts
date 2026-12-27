@@ -19,6 +19,8 @@ import { readZip } from "../export/local-lekta.mjs";
 import { buildPrintHtml } from "../export/local-print";
 import { texCitationsOf } from "../stem/latex-export-menu";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
+import { offerSlashCommands } from "../slash-commands";
+import { offerToolbarAction, TOOLBAR_PALETTE_EVENT } from "../toolbar/palette-request";
 import { ringPreview } from "./ring-preview";
 import { applyTool, ringTools } from "./ring-tools";
 
@@ -74,11 +76,8 @@ describe("the tools the ring offers", () => {
     expect(ids({ version: 3, underline: true })).not.toContain("mark");
   });
 
-  it("gives no ring in code, on an empty line, over nothing but spaces or in a locked work", () => {
+  it("gives no ring in code, over nothing but spaces or in a locked work", () => {
     open([block("codeBlock", 1, text("x = 1"))]);
-    expect(ids()).toBeNull();
-    editor.destroy();
-    open([block("paragraph", 1)], 1);
     expect(ids()).toBeNull();
     editor.destroy();
     open([block("paragraph", 1, text("a   b"))], { from: 2, to: 4 });
@@ -227,5 +226,127 @@ describe("the colours", () => {
     expect(JSON.stringify(editor.getJSON())).not.toContain("highlight");
     editor.commands.undo();
     expect(item(colour).checked).toBe(true);
+  });
+});
+
+describe("an empty line (ED-KRUG-02)", () => {
+  const BEFORE = [block("paragraph", 1, text("Prije.")), block("paragraph", 2), block("paragraph", 3, text("Poslije."))];
+  const LINE = 9;
+  const withdraw: (() => void)[] = [];
+  afterEach(() => { for (const take of withdraw.splice(0)) take(); });
+  /** What the toolbar offers for this work. */
+  function offers(image = () => {}, formula = true) {
+    withdraw.push(offerSlashCommands(editor, { tablica: () => {}, slika: image }));
+    if (formula) withdraw.push(offerToolbarAction("formula"));
+  }
+  const kinds = () => editor.getJSON().content!.map(({ type }) => type);
+
+  it("offers a heading, a table, a picture, a formula and a list, in the prototype's order", () => {
+    open(BEFORE, LINE);
+    offers();
+    expect(ids()).toEqual(["heading", "table", "image", "formula", "list"]);
+    expect(ringTools(editor, V4)!.range).toEqual({ from: LINE, to: LINE });
+    expect(sub("heading")).toEqual(["h1", "h2", "h3", "text"]);
+    expect(sub("list")).toEqual(["bullets", "numbers", "no-list"]);
+  });
+
+  it("offers only what the toolbar offers, and nothing in a box, in code or in a locked work", () => {
+    open(BEFORE, LINE);
+    offers(undefined, false);
+    expect(ids()).toEqual(["heading", "table", "image", "list"]);
+    for (const take of withdraw.splice(0)) take();
+    expect(ids()).toBeNull();
+    offers();
+    editor.setEditable(false);
+    expect(ids()).toBeNull();
+    editor.destroy();
+    open([{ type: "box", attrs: { nodeId: id(1), kind: "theorem" }, content: [block("paragraph", 2)] }], 2);
+    offers();
+    expect(ids()).toBeNull();
+    editor.destroy();
+    open([block("codeBlock", 1)], 1);
+    offers();
+    expect(ids()).toBeNull();
+  });
+
+  it("puts a table in place of the line in one transaction and one step of undo, apart from the typing before it", () => {
+    open(BEFORE, LINE);
+    offers();
+    editor.commands.insertContent("x");
+    editor.commands.deleteRange({ from: LINE, to: LINE + 1 });
+    const before = editor.getJSON();
+    let changes = 0;
+    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) changes += 1; });
+    expect(apply("table")).toBe(true);
+    expect(changes).toBe(1);
+    expect(kinds().filter((kind) => kind === "table")).toHaveLength(1);
+    expect(editor.getJSON().content!.find(({ type }) => type === "table")!.attrs).toMatchObject({ header: true, rows: Array(3).fill(["", "", ""]) });
+    editor.commands.undo();
+    expect(editor.getJSON()).toEqual(before);
+  });
+
+  it("asks the toolbar's own windows for a picture and a formula, and changes nothing itself", () => {
+    open(BEFORE, LINE);
+    const asked: string[] = [];
+    offers(() => asked.push("image"));
+    const answer = (event: Event) => { event.preventDefault(); asked.push((event as CustomEvent<string>).detail); };
+    document.addEventListener(TOOLBAR_PALETTE_EVENT, answer);
+    withdraw.push(() => document.removeEventListener(TOOLBAR_PALETTE_EVENT, answer));
+    const before = editor.getJSON();
+    expect(apply("image")).toBe(true);
+    expect(apply("formula")).toBe(true);
+    expect(asked).toEqual(["image", "formula"]);
+    expect(editor.getJSON()).toEqual(before);
+  });
+
+  it("draws every tool without a transaction or a word in the text, and takes it back", () => {
+    open(BEFORE, LINE);
+    offers();
+    const preview = ringPreview(editor);
+    const before = editor.getJSON();
+    let transactions = 0;
+    editor.on("transaction", () => { transactions += 1; });
+    const { range, items } = ringTools(editor, V4)!;
+    const drawn = () => editor.view.dom.innerHTML.replaceAll(/ (style|class)=""/gu, "");
+    const html = drawn();
+    for (const one of items.flatMap((tool) => tool.items ?? [tool])) {
+      preview.show(range, one);
+      if (!one.checked) expect(drawn(), one.id).not.toBe(html);
+      for (const ghost of editor.view.dom.querySelectorAll(".ring-ghost")) expect([ghost.getAttribute("aria-hidden"), ghost.getAttribute("contenteditable")]).toEqual(["true", "false"]);
+      preview.show(range, null);
+      expect(drawn(), one.id).toBe(html);
+    }
+    expect(transactions).toBe(0);
+    expect(editor.getJSON()).toEqual(before);
+    preview.remove();
+  });
+
+  it("draws the number the line would get in a list that goes on", () => {
+    open([block("orderedItem", 1, text("Prva.")), block("paragraph", 2)], 8);
+    offers();
+    const preview = ringPreview(editor);
+    preview.show(ringTools(editor, V4)!.range, item("numbers"));
+    expect([...editor.view.dom.querySelectorAll("[data-number]")].map((el) => el.getAttribute("data-number"))).toEqual(["1.", "2."]);
+    preview.remove();
+  });
+
+  it("the table from the ring is in the record and the replay, as the toolbar's own is", async () => {
+    const zero = revisionZeroDocumentV4();
+    open(canonicalToTiptapV4(zero) as JSONContent, 1);
+    offers();
+    const recorder = new EvidenceRecorder(undefined, 4);
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      const all = [transaction, ...appendedTransactions];
+      if (all.some((tr) => tr.docChanged)) recorder.record(changeOf(all, "editor", 1000));
+    });
+    expect(apply("table")).toBe(true);
+    const saved = tiptapToCanonicalV4(editor.getJSON() as TiptapDocumentJSONV4);
+    expect(saved.ok).toBe(true);
+    recorder.close();
+    const built = (await recorder.takeSegment({ documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni", evidenceProfileId: "profil-izmisljeni", sequenceFrom: 1, predecessorSegmentHash: null }))!;
+    expect(built.eventCount).toBe(1);
+    const replayed = await replayEvidenceSegmentsV2(zero as never, [built.segment], createBrowserAcademicReplayer(4));
+    expect(replayed).toMatchObject({ ok: true });
+    expect(replayed.ok && JSON.parse(replayed.canonicalDocument as string).nodes).toEqual(saved.ok && saved.doc.nodes);
   });
 });

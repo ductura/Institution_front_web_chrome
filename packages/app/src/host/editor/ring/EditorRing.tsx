@@ -3,7 +3,7 @@
 // ED-KRUG-01: the dot beside the pointer and the ring of tools it opens, on the student's sheet (ductura/.github,
 // prototipovi/editor-krug). A click only puts the caret: the sentence round it is shaded, never selected. The dot
 // stands where the mouse was let go and stays by that place of the sheet; for a selection made with the keys it
-// stands at its end, and Tab goes to it. The first change of the text takes it away.
+// stands at its end, and Tab goes to it; so it does for an empty line the caret came to by the keys (ED-KRUG-02). The first change of the text takes it away.
 import "./ring.css";
 
 import type { Editor } from "@tiptap/core";
@@ -128,6 +128,8 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       ({ pos: editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY })?.pos ?? null, touch }); // ["top"]: see the API scanner
     /** The last thing pressed was the mouse: Shift+F10 in the text gives a menu event with a place too. */
     let mouse = false;
+    /** The caret was moved by a key and nothing was written by it: Enter alone brings no dot. */
+    let keyed = false;
     openAt.current = (event) => {
       if (!mouse) return false;
       clearTimeout(timer);
@@ -139,6 +141,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     dom.addEventListener("pointerdown", (event) => {
       clearTimeout(timer);
       pointer = null;
+      keyed = false;
       held = false;
       down = event.button === 0;
       mouse = event.pointerType !== "touch";
@@ -161,9 +164,11 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       timer = setTimeout(() => putNow(at, press), 0);
     }, { signal, capture: true });
     window.addEventListener("pointercancel", () => { down = false; }, { signal, capture: true });
-    dom.addEventListener("keydown", () => { pointer = null; mouse = false; held = false; }, { signal, capture: true });
+    dom.addEventListener("keydown", () => { pointer = null; keyed = true; mouse = false; held = false; }, { signal, capture: true });
     // After the sheet's own keys: Tab goes to the dot of a selection made with the keys, where the text has no use for
     // it. After a click it does what it did without the ring.
+    // On an empty line the sheet only holds the focus on Tab (`blockStartTab`) and nothing is written.
+    const idle = () => { const { parent } = editor.state.selection.$from; return parent.type.name === "paragraph" && parent.content.size === 0; };
     window.addEventListener("keydown", (event) => {
       const dot = host.current?.querySelector("button");
       if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey || !dot) return;
@@ -171,7 +176,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
         // The dot stands at the end of the page, but in the order of keys it follows the text.
         dom.focus({ preventScroll: true });
         if (event.shiftKey) event.preventDefault();
-      } else if (!event.shiftKey && !event.defaultPrevented && event.target === dom && keysDot()) {
+      } else if (!event.shiftKey && (!event.defaultPrevented || idle()) && event.target === dom && keysDot()) {
         dot.focus({ preventScroll: true });
         if (document.activeElement === dot) event.preventDefault();
       }
@@ -182,7 +187,8 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       clearTimeout(timer);
       if (pointer) { putNow(pointer, press, hasSpot()); return; }
       clearNow();
-      if (editor.state.selection.empty) return;
+      const { empty, $from } = editor.state.selection;
+      if (empty && !(keyed && $from.parent.content.size === 0)) return;
       timer = setTimeout(() => {
         if (editor.isDestroyed || !editor.view.hasFocus()) return;
         try {
@@ -197,6 +203,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       if (!jump && !transaction.steps.some((step) => step instanceof ReplaceStep)) return;
       clearTimeout(timer);
       pointer = null;
+      keyed = false;
       clearNow();
     };
     const blur = ({ event }: { event: FocusEvent }) => {
