@@ -11,11 +11,12 @@ import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
-const jcs = canonicalizeJcs({ ...FIXTURE_V4, nodes: FIXTURE_V4.nodes.filter((node) => node.type === "paragraph") });
+const paragraphs = FIXTURE_V4.nodes.filter((node) => node.type === "paragraph");
 const chosen = "let primjer = 1;\n  primjer++;";
 const file = { name: "lokalni-primjer.js", mimeType: "text/plain", buffer: Buffer.from("izostavljeno\r\n" + chosen + "\rizostavljeno") };
 
-async function open(page: Page) {
+async function open(page: Page, nodes: typeof FIXTURE_V4.nodes = paragraphs) {
+  const jcs = canonicalizeJcs({ ...FIXTURE_V4, nodes });
   const fake = generatedServer("puno");
   const points: unknown[] = [];
   const saved: string[] = [];
@@ -119,4 +120,26 @@ test("cancelling while the checkpoint is pending prevents a late insertion", asy
   expect(saved.join("")).not.toContain("primjer++");
   await expect(editor.locator("[data-code-block]")).toHaveCount(0);
   expect(await editor.textContent()).not.toBe(before);
+});
+
+test("importing code after a final table preserves its stored ID, cells and formatting", async ({ page }) => {
+  const table = FIXTURE_V4.nodes.find((node) => node.type === "table")!;
+  const original = [...paragraphs, table];
+  const { editor, points, saved } = await open(page, original);
+  const grid = editor.locator('[data-atom="table"]');
+  await expect(grid).toContainText("Drugi Grad");
+  await editor.locator("p").first().click();
+  const dialog = await preview(page);
+  await dialog.getByRole("button", { name: "Dodaj na kraj rada" }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 20_000 });
+  await expect.poll(() => saved.at(-1), { timeout: 15_000 }).toContain("primjer++");
+  const { nodes } = JSON.parse(saved.at(-1)!) as typeof FIXTURE_V4;
+  expect(nodes).toHaveLength(original.length + 1);
+  expect(nodes.at(-2)?.id).toBe(table.id);
+  expect(nodes.at(-2)).toEqual(table);
+  expect(nodes.at(-1)).toMatchObject({
+    type: "codeBlock", children: [{ type: "text", text: chosen, marks: ["imported"] }],
+  });
+  expect(points).toEqual([{ name: "Prije uvoza" }]);
+  await expect(grid).toContainText("Drugi Grad");
 });
