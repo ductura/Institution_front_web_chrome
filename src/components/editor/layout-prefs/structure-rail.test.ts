@@ -17,6 +17,13 @@ const key = (event: Partial<KeyboardEvent>) => ({
 });
 
 describe("structure rail keys", () => {
+  it("leaves dead keys and AltGraph to typing even on the physical Backslash key", () => {
+    const chord = { code: "Backslash", ctrlKey: true };
+    expect(togglesRail(key({ ...chord, key: "Dead" }), false)).toBe(false);
+    expect(togglesRail(key({ ...chord, key: "\\", getModifierState: (name) => name === "AltGraph" }), false)).toBe(false);
+    expect(togglesRail(key({ ...chord, key: "ž", getModifierState: () => false }), false)).toBe(true);
+  });
+
   it("Ctrl+\\ and Cmd+\\ show or hide it", () => {
     expect(togglesRail(key({ key: "\\", code: "Backslash", ctrlKey: true }), false)).toBe(true);
     expect(togglesRail(key({ key: "\\", code: "Backslash", metaKey: true }), false)).toBe(true);

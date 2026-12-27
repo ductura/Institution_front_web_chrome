@@ -11,7 +11,8 @@ import { editorShortcutsOn } from "../commands/shortcut-settings";
 /** The event the palette sends to the panel layout of this page. */
 export const STRUCTURE_RAIL_EVENT = "ductura:structure-rail";
 
-type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">;
+type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">
+  & Partial<Pick<KeyboardEvent, "getModifierState">>;
 
 /**
  * Whether a key shows or hides the structure. A key someone else took, an IME
@@ -22,6 +23,7 @@ type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey"
 export function togglesRail(event: Key, modalOpen: boolean): boolean {
   if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen || !editorShortcutsOn()) return false;
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey) return false;
+  if (event.key === "Dead" || event.getModifierState?.("AltGraph")) return false;
   if (event.ctrlKey && event.altKey) return false;
   return event.key === "\\" || (!event.altKey && event.code === "Backslash");
 }

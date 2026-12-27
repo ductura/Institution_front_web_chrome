@@ -46,7 +46,8 @@ export function writeVisibility(value: SideVisibility, storage: Pick<Storage, "s
   }
 }
 
-type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">;
+type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">
+  & Partial<Pick<KeyboardEvent, "getModifierState">>;
 
 /**
  * Whether a key shows or hides the side panel: Ctrl+Shift+\ (Cmd+Shift+\ on a Mac), the structure's
@@ -57,6 +58,7 @@ type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey"
 export function togglesPanel(event: Key, modalOpen: boolean): boolean {
   if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen || !editorShortcutsOn()) return false;
   if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return false;
+  if (event.key === "Dead" || event.getModifierState?.("AltGraph")) return false;
   if (event.ctrlKey && event.altKey) return false;
   return event.key === "\\" || event.key === "|" || (!event.altKey && event.code === "Backslash");
 }
