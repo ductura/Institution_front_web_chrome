@@ -229,7 +229,8 @@ test("in a table taller than the window the colours open in sight, with the cell
   for (let n = 0; n < 14; n += 1) await pressBarItem(page, "Redak", "Dodaj redak");
   const cell = cellOf(page, 0, 16, 1);
   await cell.click();
-  await table.evaluate((el) => { const stage = el.closest("[data-work-scroll]")!; stage.scrollTop -= 300; });
+  // At once: the stage scrolls smoothly on its own, and the menu would open while it still moves.
+  await table.evaluate((el) => { el.closest("[data-work-scroll]")!.scrollBy({ top: -300, behavior: "instant" }); });
   await bar(page).getByRole("button", { name: "Boje", exact: true }).click();
   await expect(page.getByRole("menu", { name: "Boje", exact: true })).toBeInViewport({ ratio: 1 });
   await expect(cell).toBeInViewport({ ratio: 1 });

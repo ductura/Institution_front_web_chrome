@@ -14,6 +14,7 @@ import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/b
 import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
+import { blockInUse } from "../text-focus.ts";
 import { tableHr as t } from "./messages.hr.ts";
 import { insertEmptyTable, insertPastedTable, tableAvailability, tableBeforeCaret, type TableAvailability, type TableSize } from "./table-commands.ts";
 
@@ -27,6 +28,9 @@ export type TableHostApi = {
   edit: () => boolean;
   dialog: ReactNode;
 };
+
+/** The table and the cell a command may change: none while the student writes in a field beside the sheet. */
+const usedTable = (editor: Editor | null) => (editor && !editor.isDestroyed && blockInUse(editor) ? tableInUse(editor) : null);
 
 export function useTableHost(editor: Editor | null, schemaVersion: number | undefined): TableHostApi {
   const live = !!editor && !editor.isDestroyed;
@@ -69,7 +73,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
 
   const edit = useCallback(() => {
     if (!available.current) return false;
-    const current = tableInUse(editor);
+    const current = usedTable(editor);
     if (!current) return false;
     setEditing(current.table);
     return true;
@@ -85,7 +89,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     });
   };
   const confirmEdit = (action: CellEdit): boolean => {
-    const current = tableInUse(editor);
+    const current = usedTable(editor);
     const done = current && available.current ? editAtCell(current.table, action, current.cell) : null;
     if (!current || !done || !writeTable(editor, done.table, current.target)) return false;
     const said = { rowAdd: t.rowAdded, columnAdd: t.columnAdded, rowDelete: t.rowDeleted, columnDelete: t.columnDeleted }[action];
@@ -94,7 +98,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     return true;
   };
   const confirmMove = (move: CellMove): boolean => {
-    const current = tableInUse(editor);
+    const current = usedTable(editor);
     const done = current && available.current ? moveAtCell(current.table, move, current.cell) : null;
     if (!current || !done || !writeTable(editor, done.table, current.target)) return false;
     setNotice(move === "rowUp" || move === "rowDown" ? t.rowMoved(done.cell.row + 1) : t.columnMoved(done.cell.column + 1));
