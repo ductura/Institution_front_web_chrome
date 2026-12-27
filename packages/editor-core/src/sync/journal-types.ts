@@ -160,6 +160,8 @@ export type SalvageCopy<TDocument extends VersionedDocument = CanonicalDocument>
   decidedAt: string;
   /** Set when the author kept the text of this device over the version taken (`KeptText`). */
   keep?: KeptText<TDocument>;
+  /** Set when the author chose to keep this text; unlike `keep` it stays after `discardAfterSubmission`, so the copy never reads as a replaced text. */
+  kept?: true;
 };
 
 /**

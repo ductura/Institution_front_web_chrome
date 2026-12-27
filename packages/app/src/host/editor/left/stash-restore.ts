@@ -4,16 +4,36 @@ import type { Editor } from "@tiptap/core";
 import { isHistoryTransaction, redoDepth, undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 
-import { restoreStashed } from "./left-insert";
+import { dragToSheet, placeUnder } from "../sources-mention/source-drag";
+import { restoreStashed, stashTransaction } from "./left-insert";
 import { parseStash, readJson, stashRemove, storageKey, writeJson, type StashItem } from "./left-model";
 import { announceDeviceChange, storage } from "./use-left";
 
 /** Puts the piece at the caret and off the list; false when the editor refused it, and the piece then stays listed. */
 export function restoreFromStash(editor: Editor, workId: string, item: StashItem): boolean {
   if (!restoreStashed(editor, item.text)) return false;
+  afterRestore(editor, workId, item);
+  return true;
+}
+
+export function dragStash(editor: Editor, workId: string, item: StashItem, start: DragEvent, restored: () => void): void {
+  dragToSheet(editor, "application/x-ductura-stash", item.id, start, (point) => {
+    if (editor.isDestroyed || !editor.isEditable) return null;
+    const at = placeUnder(editor.view, point);
+    if (at === null || !editor.state.doc.resolve(at).parent.isTextblock) return null;
+    // Another tab may already have restored or removed this item.
+    const items = readJson(storage(), storageKey("stash", workId), parseStash, []);
+    if (!items.some((entry) => entry.id === item.id && entry.text === item.text)) return null;
+    return { at, tr: stashTransaction(editor, item.text, at) };
+  }, () => {
+    afterRestore(editor, workId, item);
+    restored();
+  });
+}
+
+function afterRestore(editor: Editor, workId: string, item: StashItem): void {
   list(workId, item, false);
   followStep(editor, (inWork) => list(workId, item, !inWork));
-  return true;
 }
 
 /** Writes the current list with or without the piece. Reads it first: the list can have changed since. */

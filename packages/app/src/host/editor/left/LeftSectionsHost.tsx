@@ -39,7 +39,7 @@ import {
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
-import { restoreFromStash } from "./stash-restore";
+import { dragStash, restoreFromStash } from "./stash-restore";
 import { selectionInUse } from "../text-focus";
 import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
@@ -273,7 +273,9 @@ function Stash({ workId }: Props) {
         <ul className={styles.list}>
           {items.map((item) => (
             <li key={item.id} className={styles.item}>
-              <span>{preview(item.text)}</span>
+              <span draggable={live} onDragStart={(event) => {
+                if (editor && live) dragStash(editor, workId, item, event.nativeEvent, () => setMessage(t.stash.restored));
+              }}>{preview(item.text)}</span>
               <span>
                 <Button tone="quiet" disabled={!live} onClick={() => restore(item)}>{t.stash.restore}</Button>
                 <Button tone="quiet" onClick={() => setItems(stashRemove(items, item.id))}>{t.stash.remove}</Button>

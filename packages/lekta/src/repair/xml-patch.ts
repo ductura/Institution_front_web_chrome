@@ -29,6 +29,7 @@ import { coverParagraphIndices, coverTitleIndices, isPreliminary, TITLE_PAGE_MAX
 import { resolveTarget } from './target-constraint.ts';
 import { balancedRanges, readRunProperty } from './run-level.ts';
 import { displayedLatinFont, footnoteRunPattern } from './footnote-run.ts';
+import { findStyleBlock } from './repeated-styles.ts';
 
 export interface PatchResult {
   /** Kratka prva sekcija zadržala je vlastite rubove, čak i kad tijelo već odgovara. */
@@ -645,21 +646,6 @@ function patchNormalParagraphProps(
   return { xml: newXml, applied: true, before: res.before, after: res.after, found: foundAttrs };
 }
 
-// RE-24 (P-B): samozatvarajuci alternativa MORA doci PRIJE uparene u regexu ispod. Bez nje, kad je
-// CILJANI stil samozatvarajuci (`<w:style .../>`, npr. prazan LibreOffice placeholder), lazni
-// `[\s\S]*?<\/w:style>` nastavak "guta" kroz zatvarajuci tag SLJEDECEG (drukcijeg) stila, pa patch
-// zavrsi u pogresnom, susjednom stilu umjesto no-op/kreiranja na ciljanome (H-1 klasa korupcije).
-function findStyleBlock(stylesXml: string, styleId: string) {
-  const escapedId = escapeRegex(styleId);
-  return findBlock(
-    stylesXml,
-    new RegExp(
-      `<w:style\\b[^>]*w:styleId="${escapedId}"[^>]*/>` +
-        `|<w:style\\b[^>]*w:styleId="${escapedId}"[^>]*>[\\s\\S]*?<\\/w:style>`,
-    ),
-  );
-}
-
 /**
  * Razrijesi styleId stila koji je DEFAULT paragraf stil dokumenta: prvo stil tipa paragraph s
  * w:default="1" (ISTI kriterij kao styleData.defaultParagraphStyleId u src/docx/parser.ts, da se
@@ -712,6 +698,9 @@ function isHeadingStyle(stylesXml: string, styleId: string): boolean {
 /** Udio teksta koji dominantni stil tijela mora nositi da bi ga se uopce diralo. */
 const BODY_STYLE_MIN_SHARE = 0.2;
 
+/** Koliki dio teksta mora biti izvan tablica da taj tekst predstavlja tijelo; isti prag ima `analyze-docx.ts`. */
+const MIN_NON_TABLE_SHARE = 0.2;
+
 /**
  * Stil kojim je STVARNO oblikovano tijelo rada, kad to NIJE zadani paragraf stil.
  *
@@ -731,11 +720,16 @@ const BODY_STYLE_MIN_SHARE = 0.2;
  * duljini teksta), a ne s najvise odlomaka: inace bi desetak praznih odlomaka nadglasalo tijelo.
  * Vraca `null` kad tijelo vec koristi zadani stil ili kad nijedan kandidat ne nosi barem
  * `BODY_STYLE_MIN_SHARE` teksta, jer tada nema sto nadjacavati.
+ *
+ * `outsideTables` trazi prored i poravnanje: njih popravak u celijama ne dira, pa se stil trazi samo
+ * izvan tablica. Inace bi u radu s puno tablica stil celije (`TableParagraph`) prosao kao stil tijela:
+ * celije bi dobile prored rada, a pravo tijelo bi ostalo nepopravljeno.
  */
-export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: string): string | null {
+export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: string, outsideTables = false): string | null {
   const defaultId = resolveDefaultParagraphStyleId(stylesXml);
-  const weights = new Map<string, number>();
-  let total = 0;
+  const tables = outsideTables ? balancedRanges(documentXml, 'w:tbl') : [];
+  const everywhere = { total: 0, weights: new Map<string, number>() };
+  const outside = { total: 0, weights: new Map<string, number>() };
 
   // `<w:p\b` namjerno NE hvata `<w:pPr` (iza `p` slijedi `P`, oba su rijec-znakovi pa granice nema).
   const paragraphRe = /<w:p\b[^>]*(?:\/>|>([\s\S]*?)<\/w:p>)/g;
@@ -749,7 +743,9 @@ export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: stri
     while ((t = textRe.exec(inner)) !== null) text += t[1];
     const weight = text.trim().length;
     if (!weight) continue;
-    total += weight;
+    const at = match.index;
+    const scopes = tables.some(([start, end]) => at >= start && at < end) ? [everywhere] : [everywhere, outside];
+    for (const scope of scopes) scope.total += weight;
 
     const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/.exec(inner);
     const styleId = pPr ? /<w:pStyle\b[^>]*w:val="([^"]*)"/.exec(pPr[1])?.[1] ?? null : null;
@@ -757,8 +753,9 @@ export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: stri
     if (!styleId || styleId === defaultId) continue;
     if (NON_BODY_STYLE_RE.test(styleId)) continue;
     if (isHeadingStyle(stylesXml, styleId)) continue;
-    weights.set(styleId, (weights.get(styleId) ?? 0) + weight);
+    for (const scope of scopes) scope.weights.set(styleId, (scope.weights.get(styleId) ?? 0) + weight);
   }
+  const { total, weights } = outside.total >= everywhere.total * MIN_NON_TABLE_SHARE ? outside : everywhere;
 
   if (!total) return null;
   let best: string | null = null;
@@ -2269,13 +2266,19 @@ function paragraphOwnsSectPr(documentXml: string, start: number): boolean {
 // prije pozicije). Poziva se nad MASKIRANIM XML-om (bez komentara) pa zakomentiran zatvarac ne
 // kvari balans.
 function isBodyLevelPosition(documentXml: string, pos: number): boolean {
-  const before = documentXml.slice(0, pos);
-  const openMinusClose = (open: RegExp, close: RegExp) =>
-    (before.match(open)?.length ?? 0) - (before.match(close)?.length ?? 0);
-  const tbl = openMinusClose(/<w:tbl\b/g, /<\/w:tbl>/g);
-  const txbx = openMinusClose(/<w:txbxContent\b/g, /<\/w:txbxContent>/g);
-  const sdt = openMinusClose(/<w:sdtContent\b/g, /<\/w:sdtContent>/g);
-  return tbl <= 0 && txbx <= 0 && sdt <= 0;
+  return bodyLevelScanner(documentXml)(pos);
+}
+
+// Isti sud za niz RASTUCIH pozicija u jednom prolazu. Ponovno brojanje od pocetka dokumenta za svaki
+// odlomak raslo je s kvadratom duljine: rad od 5000 odlomaka blokirao je analizu vise od minute.
+function bodyLevelScanner(documentXml: string): (pos: number) => boolean {
+  const tags = /<w:(tbl|txbxContent|sdtContent)\b|<\/w:(tbl|txbxContent|sdtContent)>/g;
+  const depth: Record<string, number> = { tbl: 0, txbxContent: 0, sdtContent: 0 };
+  let next = tags.exec(documentXml);
+  return (pos) => {
+    for (; next && next.index < pos; next = tags.exec(documentXml)) depth[next[1] ?? next[2]] += next[1] ? 1 : -1;
+    return depth.tbl <= 0 && depth.txbxContent <= 0 && depth.sdtContent <= 0;
+  };
 }
 
 // Umetni prijelom sekcije PRIJE zadanog odlomka (1-based redni broj u dokument-poretku, isti
@@ -2593,10 +2596,11 @@ export function findParagraphEndAfterMatch(
     /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>/g,
     (m) => ' '.repeat(m.length),
   );
+  const atBodyLevel = bodyLevelScanner(masked);
   const pOpen = /<w:p(?=[\s/>])/g;
   for (let m = pOpen.exec(masked); m; m = pOpen.exec(masked)) {
     const start = m.index;
-    if (!isBodyLevelPosition(masked, start)) continue;
+    if (!atBodyLevel(start)) continue;
     const endPos = paragraphEndPosition(masked, start);
     if (endPos < 0) continue;
     if (matches(paragraphPlainText(documentXml, start, endPos))) return endPos;
@@ -2636,11 +2640,12 @@ export function locateBodyHeading(
     /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>/g,
     (m) => ' '.repeat(m.length),
   );
+  const atBodyLevel = bodyLevelScanner(masked);
   const pOpen = /<w:p(?=[\s/>])/g;
   let prevStart = -1;
   for (let m = pOpen.exec(masked); m; m = pOpen.exec(masked)) {
     const start = m.index;
-    if (!isBodyLevelPosition(masked, start)) continue;
+    if (!atBodyLevel(start)) continue;
     const endPos = paragraphEndPosition(masked, start);
     if (endPos < 0) continue;
     if (matches(paragraphPlainText(documentXml, start, endPos))) {
