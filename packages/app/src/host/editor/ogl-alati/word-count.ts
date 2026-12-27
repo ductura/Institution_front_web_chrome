@@ -31,7 +31,8 @@ export function textOf(node: CountNode): string {
   return parts.join(block ? "\n" : "");
 }
 
-export type WorkCount = { readonly words: number; readonly chars: number; readonly footnoteWords: number };
+export type WorkCount = { readonly words: number; readonly chars: number; readonly compactChars: number;
+  readonly cards: number; readonly authorSheets: number; readonly footnoteWords: number };
 
 /** Words and characters of the main text plus the words of every footnote. */
 export function countWorkWords(blocks: readonly CountNode[], footnotes: readonly CountNode[] = []): WorkCount {
@@ -52,7 +53,17 @@ export function countWorkWords(blocks: readonly CountNode[], footnotes: readonly
   for (const b of blocks) collect(b);
   const raw = main.join("");
   const footnoteWords = footnotes.reduce((n, f) => n + countWords(textOf(f)), 0);
-  return { words: countWords(raw) + footnoteWords, chars: raw.replace(/\n/g, "").length, footnoteWords };
+  // ED-NOV-03: publishing units include spaces, but neither paragraph boundaries nor footnotes.
+  // Iterate Unicode code points so a supplementary character counts once in both totals.
+  let chars = 0;
+  let compactChars = 0;
+  for (const char of raw) {
+    if (char === "\n" || char === "\r") continue;
+    chars++;
+    if (!/\s/u.test(char)) compactChars++;
+  }
+  return { words: countWords(raw) + footnoteWords, chars, compactChars, footnoteWords,
+    cards: chars / 1800, authorSheets: chars / 30000 };
 }
 
 export const readingMinutes = (words: number): number => Math.ceil(words / WORDS_PER_MINUTE);
