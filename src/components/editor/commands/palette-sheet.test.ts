@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV4 } from "@/editor";
 
+import { trackUsedCell } from "../../../../packages/app/src/host/editor/table/table-edit";
 import { requestedAction, SELECTION_ACTION_EVENT } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
 import { offerToolbarAction, TOOLBAR_PALETTE_EVENT } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { offerDialog } from "./dialog-request";
+import { sampleDoorsC } from "./palette-sample-c";
 import { sheetEntries } from "./palette-sheet";
 import { SHEET_NAMES } from "./tool-names";
 
@@ -62,6 +64,8 @@ describe("ED-POB-76: the sheet's actions in the tool", () => {
     const asked: unknown[] = [];
     const listen = (event: Event) => asked.push((event as CustomEvent).detail);
     document.addEventListener(TOOLBAR_PALETTE_EVENT, listen);
+    const labels = sheetEntries(editor).map(([, label]) => label);
+    expect(labels).toContain("Ukloni tablicu");
     run(editor, "chartBar");
     document.removeEventListener(TOOLBAR_PALETTE_EVENT, listen);
     expect(asked).toEqual(["chartBar"]);
@@ -73,6 +77,7 @@ describe("ED-POB-76: the sheet's actions in the tool", () => {
     const editor = sample(paragraph(1, text("Vrt.")), picture);
     editor.commands.setNodeSelection(editor.state.doc.firstChild!.nodeSize);
     expect(ids(editor)).toEqual(expect.arrayContaining(["caption", "imagePlacement", "imageReplace", "removeObject"]));
+    expect(sheetEntries(editor).map(([, label]) => label)).toContain("Ukloni sliku");
   });
 
   it("takes a quote back and opens the link the cursor stands in", () => {
@@ -96,6 +101,20 @@ describe("ED-POB-76: the sheet's actions in the tool", () => {
     expect(ids(editor)).not.toEqual(expect.arrayContaining(["variantKeep"]));
     offered.push(...(["variantKeep", "variantAsk", "manualCopy"] as const).map((name) => offerToolbarAction(name)));
     expect(ids(editor)).toEqual(expect.arrayContaining(["variantKeep", "variantAsk", "saveCopy"]));
+  });
+
+  it("lets the table be edited from a used cell, and says truly why not otherwise", () => {
+    offered.push(offerToolbarAction("editTable"));
+    const editor = sample(paragraph(1, text("Vrt.")), table);
+    document.body.append(editor.view.dom);
+    offered.push(trackUsedCell(editor));
+    const door = () => sampleDoorsC(editor, (act) => act, (act) => act).tables!;
+    expect(door()).toMatchObject({ disabled: true, hint: "kursor u tablici" });
+    editor.commands.setNodeSelection(editor.state.doc.firstChild!.nodeSize);
+    expect(door()).toMatchObject({ disabled: true, hint: "Prvo kliknite u ćeliju tablice." });
+    editor.view.dom.querySelector('[data-atom="table"] [data-row]')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(door()).toMatchObject({ disabled: false });
+    editor.view.dom.remove();
   });
 
   it("gives other programs' names only to its own tools", () => {

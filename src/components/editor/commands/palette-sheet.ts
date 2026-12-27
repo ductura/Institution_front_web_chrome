@@ -48,10 +48,10 @@ export function sheetEntries(editor: Editor): SheetEntry[] {
   const picked = block ?? objectAtMenu(editor, null, true);
   const object = picked && picked.node.type.name !== "citation" ? picked : null;
   if (object) {
-    const name = bubble.object.names[object.node.type.name] ?? bubble.object.other;
+    const name = bubble.object.accusative[object.node.type.name] ?? bubble.object.otherAccusative;
     const open = opensObject(editor, object);
-    if (open) add("openObject", `${bubble.object.open} predmet`, open, name);
-    add("removeObject", `${bubble.object.remove} predmet`, () => { removeObject(editor, object); }, name);
+    if (open) add("openObject", `${bubble.object.open} ${name}`, open);
+    add("removeObject", `${bubble.object.remove} ${name}`, () => { removeObject(editor, object); });
   }
   if (block) add("caption", captionHr.open, () => { runBlockAction(editor, "caption", block.pos, null); });
   if (block?.kind === "image") {

@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/react";
 
+import { tableInUse } from "../../../../packages/app/src/host/editor/table/table-edit";
 import { requestToolbarAction, toolbarActionOffered, type ToolbarPaletteRequest } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { editorCommandsHr as text } from "./messages.hr";
 
@@ -53,7 +54,9 @@ function toolbarDoor(name: ToolbarPaletteRequest, later: Later, hint?: string, d
  */
 export function sampleDoorsC(editor: Editor, later: Later, edit: Edit): Record<string, Door> {
   const empty = editor.state.selection.empty;
-  const inTable = editor.isActive("table");
+  // The command acts on the cell last used; a table picked as a block has none yet.
+  const inCell = tableInUse(editor) !== null;
+  const tableHint = !inCell && editor.isActive("table") ? text.allTools.inCell : text.sample.inTable;
   const inLink = editor.isActive("link");
   return {
     // startLink edits the link at the caret too (extendMarkRange); elsewhere it needs a selection.
@@ -71,7 +74,7 @@ export function sampleDoorsC(editor: Editor, later: Later, edit: Edit): Record<s
     sup: markDoor(editor, "sup", edit),
     highlight: toolbarDoor("marker", later),
     clean: { run: edit(() => { cleanFormatting(editor); }), hint: text.selectedText, disabled: !editor.isEditable || empty },
-    tables: toolbarDoor("editTable", later, text.sample.inTable, !inTable),
+    tables: toolbarDoor("editTable", later, tableHint, !inCell),
     // tools.js transform: "Prvo odaberi tekst." without a selection, so the entry waits for one.
     transform: toolbarDoor("caseMenu", later, text.selectedText, !editor.isEditable || empty),
   };
