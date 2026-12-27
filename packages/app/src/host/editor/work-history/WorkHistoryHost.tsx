@@ -12,7 +12,7 @@ import { commentReturn } from "../../shared/replay-entry/entry";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { offerWorkHistory, WORK_COMPARE_EVENT, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
-import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
+import { useLocalEditorIfAny, useLocalSignedOutIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import type { TimeMachinePort } from "../../student/time-machine/model";
 import { workBlocks } from "../../shared/work-paper/saved-work";
@@ -56,7 +56,9 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   const realPort = useMemo(() => port ?? clientTimeMachinePort(), [port]);
   const realClient = useMemo(() => client ?? createApi(), [client]);
   // Only once the document is known: before that a request is not taken, so it is not kept for later.
-  const known = documentId !== "";
+  // Once the session has ended the windows go too, with every text they have read, as the sheet does.
+  const signedOut = useLocalSignedOutIfAny();
+  const known = documentId !== "" && !signedOut;
   useEffect(() => {
     if (!known) return undefined;
     const search = new URLSearchParams(window.location.search);

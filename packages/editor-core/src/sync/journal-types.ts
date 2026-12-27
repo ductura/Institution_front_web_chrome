@@ -162,6 +162,11 @@ export type SalvageCopy<TDocument extends VersionedDocument = CanonicalDocument>
   keep?: KeptText<TDocument>;
   /** Set when the author chose to keep this text; unlike `keep` it stays after `discardAfterSubmission`, so the copy never reads as a replaced text. */
   kept?: true;
+  /**
+   * OPORAVAK-SLANJA: a kept text this device has no receipt for, of a submitted work. `readSalvage` tells it with the
+   * author's last words while the device holds them; `discardAfterSubmission` writes only the text that was chosen.
+   */
+  unreceived?: TDocument;
 };
 
 /**
