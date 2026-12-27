@@ -33,6 +33,7 @@ import { DEFAULT_PREFERENCES, RIGHT_GROUPS, effectiveLayout, readPreferences, ro
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
+import { setSplitOpen, splitIsOpen, useSplitOpen } from "../split/split-open";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
 import { DOCK_GROUPS, LandscapeKeyboardButton, StudentDock, type DockPart } from "./StudentDock";
 
@@ -66,9 +67,11 @@ export type EditorPanelLayoutProps = {
   renderWork?: (closeDrawer: () => void) => ReactNode;
   /** Only these right tabs may show, whatever the person keeps (the teacher's live view has no Pomoćnik). */
   rightGroups?: readonly PanelGroup[];
+  /** ED-POB-71: the second, read-only view of the work; while open it takes the right panel's column. */
+  split?: ReactNode;
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, titleField, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed = RIGHT_GROUPS }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, titleField, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed = RIGHT_GROUPS, split }: EditorPanelLayoutProps) {
   const merged = toolsInHeader && tools != null;
   const student = merged && leftSections?.workTitle != null;
   const panelQuery = student ? workPanelQuery : genericPanelQuery;
@@ -87,7 +90,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // ED-PANEL-PREKIDAC: the wide-window columns, kept by the browser (side-visibility.ts).
   const [sides, setSides] = useState<SideVisibility>(DEFAULT_VISIBILITY);
   const railVisible = sides.rail;
-  const panelVisible = sides.panel;
+  // The second view and the panel take turns, so the sheet between the columns is never squeezed. The kept choice stays.
+  const splitOpen = useSplitOpen() && split != null;
+  const panelVisible = sides.panel && !splitOpen;
   const changeSides = (change: (old: SideVisibility) => Partial<SideVisibility>) => setSides((old) => {
     const next = { ...old, ...change(old) };
     writeVisibility(next);
@@ -95,8 +100,11 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   });
   const setRailVisible = (value: boolean | ((old: boolean) => boolean)) =>
     changeSides((old) => ({ rail: typeof value === "function" ? value(old.rail) : value }));
-  const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) =>
+  const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) => {
+    // Behind the second view the panel is hidden, so every request for it is a request to open it.
+    if (splitIsOpen()) { setSplitOpen(false); changeSides(() => ({ panel: true })); return; }
     changeSides((old) => ({ panel: typeof value === "function" ? value(old.panel) : value }));
+  };
   // Undefined follows the layout's default. Null means the icon strip was explicitly closed.
   const [picked, setSelection] = useState<PanelGroup | null | undefined>(undefined);
   // Explicitly opened hidden groups stay mounted for this visit, including unsent replies.
@@ -401,6 +409,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       {!merged && rightToggle}
     </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <TopBarCenterSlot.Provider value={<></>}><div className={shell.tools} role="region" aria-label={t.toolsRegion} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></TopBarCenterSlot.Provider> : toolRow} status={status} dock={dock}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
+    split={split}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
       aria-label={w.panelTabs} hidden={!panelVisible}>{right}</aside>}

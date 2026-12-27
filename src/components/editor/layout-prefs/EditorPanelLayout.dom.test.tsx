@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ContentsMenuSlot } from "./contents-menu";
 import { EditorPanelLayout } from "./EditorPanelLayout";
+import { setSplitOpen, splitIsOpen } from "../split/split-open";
 
 // The outline is independent of panel visibility. Keep the real right panel so
 // these checks also catch a hidden group's contents being unmounted.
@@ -42,14 +43,14 @@ function DraftReply() {
   return <textarea aria-label="Ogledni odgovor" value={draft} onChange={(event) => setDraft(event.currentTarget.value)} />;
 }
 
-function mount(headerNote?: ReactNode, student = false) {
+function mount(headerNote?: ReactNode, student = false, split?: ReactNode) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   roots.push(root);
   act(() => root.render(<EditorPanelLayout header={<span>Ogledni kolegij</span>} headerNote={headerNote} tools={<span>Ogledni alati</span>} status={null}
     title="Ogledni seminar" toolsInHeader={student} leftSections={student ? { workTitle: "Ogledni seminar" } : undefined}
-    rightSections={{ comments: <DraftReply /> }}>
+    rightSections={{ comments: <DraftReply /> }} split={split}>
     <p>Ogledni tekst.</p>
   </EditorPanelLayout>));
 }
@@ -328,6 +329,27 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
     expect(rail()).toBeNull();
     expect(panel()).toBeNull();
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("the second view of the work takes the panel's place, and asking for the panel closes the view (ED-POB-71)", () => {
+    width = 1440;
+    mount(undefined, false, <p data-second="">Drugi dio</p>);
+    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!;
+    reply.value = "Ogledni neposlani odgovor";
+    act(() => setSplitOpen(true));
+    expect(panel()).toBeNull();
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("false");
+    // Between the text and the panel, in the order the person reads and tabs.
+    expect(document.querySelector("main")!.nextElementSibling!.querySelector("[data-second]")).not.toBeNull();
+    act(() => setSplitOpen(false));
+    expect(panel()).not.toBeNull();
+    for (const ask of [() => act(() => panelToggle().click()), () => press({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true })]) {
+      act(() => setSplitOpen(true));
+      ask();
+      expect(splitIsOpen()).toBe(false);
+      expect(panel()).not.toBeNull();
+    }
+    expect(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!.value).toBe("Ogledni neposlani odgovor");
   });
 
   it("on a narrow screen the right button opens the panel's drawer", () => {

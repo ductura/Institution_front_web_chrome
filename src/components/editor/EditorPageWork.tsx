@@ -100,6 +100,8 @@ export type HostSections = {
   sheetBottom?: (ctx: HostSectionContext) => ReactNode;
   /** ED-CIJELI D38: the notes of the chapter under the cursor, in the "Uz tekst" layout of the right panel. */
   hints?: (ctx: HostSectionContext) => ReactNode;
+  /** ED-POB-71: the second, read-only view of the same work beside the place of writing; none without it. */
+  split?: (ctx: HostSectionContext) => ReactNode;
 };
 
 export type OpenRead =
@@ -409,6 +411,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         review: hostSections?.review?.(ctx),
         assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,
         footer: hostSections?.footer?.(ctx), hints: hostSections?.hints?.(ctx) }}
+      split={hostSections?.split?.(ctx)}
       renderWork={(closeDrawer) => phase === "loading" ? <SheetNote>{t.workspace.openLoading}</SheetNote> : <>
         <WorkHead assignmentId={assignmentId} title={title} readOnly={submitted || signedOut} />
         {!signedOut && <SubmissionRehearsal editor={editor} assignmentId={assignmentId} documentId={documentId}
