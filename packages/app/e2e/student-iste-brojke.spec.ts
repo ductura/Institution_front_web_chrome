@@ -132,8 +132,9 @@ for (const width of [390, 1440]) {
     expect(Math.max(...heights)).toBeGreaterThan(100);
     expect(Math.min(...heights)).toBeLessThan(60);
     const origin = window.getByRole("region", { name: "Odakle je tekst" });
-    await expect(origin.getByRole("link")).toHaveCount(6);
-    await expect(origin.getByRole("link").first()).toHaveAttribute("href", /iz=submitted&odlomak=/);
+    const originLinks = origin.getByRole("link");
+    for (const link of await originLinks.all()) await expect(link).toHaveAttribute("href", /\/reprodukcija\?iz=submitted&odlomak=[^?]+$/);
+    await expect(origin.getByRole("list").first().getByRole("link").first()).toBeVisible();
     // The places of the record stand as on the teacher's page: by session, each row with its kind.
     const places = window.getByRole("region", { name: "Važna mjesta" });
     await expect(places.getByRole("listitem")).toHaveText([
@@ -183,5 +184,45 @@ for (const width of [360, 1280]) {
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     await settle(page);
     await axe(page, info, `iste-brojke-vracanje-${width}`);
+  });
+}
+
+// R-53: a claim leads its student to that place of their own replay; a claim without a place is not a link.
+for (const width of [390, 1440]) {
+  test(`the student opens the replay at the place a claim names (${width} px)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { summary, details } = await overviewSummary();
+    await student(page, true, details);
+    await page.route("**/api/v1/process-summary", (r) => r.fulfill({ json: summary }));
+    await serveOverviewReplay(page);
+    const { document: text, segments } = overviewText();
+    const body = canonicalizeJcs(text);
+    await page.route("**/api/v1/live/*", (r) => r.fulfill({ contentType: "application/json", body, headers: { etag: `"${createHash("sha256").update(body).digest("hex")}"` } }));
+    await page.route("**/api/v1/works/*/origin-segments*", (r) => r.fulfill({ json: { revision: 22, segments, lektaEdits: [] } }));
+    await page.route("**/api/v1/works/*/versions/22", (r) => r.fulfill({ json: { revision: 22, document: body } }));
+    const window = await openSubmitted(page);
+    const record = window.getByRole("region", { name: "O zapisu" });
+    const first = record.getByRole("link", { name: /^Potraži prvu sesiju/ });
+    await expect(first).toHaveAttribute("href", /\/reprodukcija\?iz=submitted&mjesto=[^?&]+$/);
+    await expect(record.getByRole("link", { name: /^Potraži zadnju sesiju/ })).toHaveAttribute("href", /iz=submitted&mjesto=/);
+    // The window lists no gaps, and a note of the student has no place in the text: neither is a link.
+    for (const row of ["Cjelovitost", "Napomene studenta"]) await expect(record.getByText(row, { exact: true }).locator("..").locator("a")).toHaveCount(0);
+    // A figure at the top leads to the part of this window that explains it.
+    await window.getByRole("list", { name: "Pokazatelji rada" }).getByRole("link", { name: "2.030" }).click();
+    await expect(window.locator("#kako-je-nastao")).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`/radni-prostor/${T3}$`));
+    await setTheme(page, "dark");
+    await record.scrollIntoViewIfNeeded();
+    await settle(page);
+    await page.screenshot({ path: info.outputPath(`student-veze-zapis-${width}.png`) });
+    await window.getByRole("region", { name: "Odakle je tekst" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`student-veze-tekst-${width}.png`) });
+    await axe(page, info, `student-veze-${width}`);
+    const paste = window.getByRole("region", { name: "Važna mjesta" }).getByRole("link", { name: /Prikaži mjesto u radu/ });
+    const target = await paste.getAttribute("href");
+    expect(target).toMatch(/\/reprodukcija\?iz=submitted&promjena=\d+$/);
+    await paste.click();
+    await expect(page).toHaveURL(new RegExp(`${target!.replace("?", "\\?")}$`));
+    await expect(page.getByRole("slider").first()).toBeVisible();
   });
 }

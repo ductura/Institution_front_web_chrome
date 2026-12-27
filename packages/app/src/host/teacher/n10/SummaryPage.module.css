@@ -21,7 +21,12 @@
 .who { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
 @media (max-width: 900px) { .page .figures ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .body { padding: 16px var(--gutter-r) 40px var(--gutter-l); } }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; min-width: 0; }
-@media (min-width: 1200px) { .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(300px, 356px); gap: 56px; align-items: start; } }
+/* Side by side the two columns are parted by a 1 px rule over their whole height, 28 px on each side (Daniel 27. 12. 2026.). */
+@media (min-width: 1200px) {
+  .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(329px, 385px); gap: 28px; }
+  .page > .main { align-content: start; }
+  .page > .aside { padding-inline-start: 28px; border-inline-start: 1px solid var(--rule-2); }
+}
 .main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
 .aside { min-width: 0; }
 .lead { display: grid; gap: 10px; }
@@ -77,4 +82,23 @@ section.roomy:first-of-type { padding-block-start: 12px; }
 .two details > summary { min-block-size: 44px; }
 .two { display: grid; gap: 20px; align-items: start; min-width: 0; }
 .side { min-width: 0; display: grid; gap: 18px; align-content: start; }
+/* No card inside "Svi podaci" either (Daniel): the list of sessions, the record's limits and the tables are ruled rows. */
+.two details[data-row] { --details-line: 1px 0; --details-radius: 0; --details-ground: none; --details-pad: 0px; box-shadow: none; }
+.two details[data-row]:not([open]) > summary::after { content: "›"; margin-inline-start: auto; color: var(--ink-3); }
+.side > section:has(> :global(#record-limits-title)) { padding-inline: 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.all table:has(td[data-label]) { --glass-fill: none; --glass-card: transparent; --glass-rim: transparent; --glass-sheen: none; --radius-glass: 0px; --radius-control: 0px; border-spacing: 0; }
+@media (min-width: 641px) { .all table:has(td[data-label]) tbody tr > * { box-shadow: inset 0 -1px var(--rule-2); } }
+@media (max-width: 640px) { .all table:has(td[data-label]) tbody tr { padding-inline: 0; box-shadow: inset 0 -1px var(--rule-2); } }
 .state { margin-block: 4px 8px; }
+
+/* "Karta podrijetla" inside "Svi podaci" (Daniel): the text stands on the page, actions are links at the end of a
+   ruled row and the basis of a fact is plain text. The map itself, and every other screen with it, stays as it is. */
+.all h2 + span { padding: 0; border: 0; background: none; box-shadow: none; font-weight: 400; color: var(--ink-3); }
+.all :global([data-marked-text]) :global([data-map-text]) { inline-size: auto; max-inline-size: none; margin-inline: 0; padding-inline: 0; border-block: 1px solid var(--rule-2); border-radius: 0; background: none; box-shadow: none; color: var(--ink); color-scheme: inherit; }
+/* The paper carries its own dark ink for a dark sheet; without the sheet the page's ink holds, in either theme. */
+.all :global([data-marked-text]) :global([data-map-text]) { --ink: inherit; --ink-2: inherit; --ink-3: inherit; --ink-muted: inherit; --rule: inherit; --rule-2: inherit; --accent: inherit; --accent-hover: inherit; --accent-soft: inherit; --warn: inherit; --cmt: inherit; --cmt-ink: inherit; --cmt-bg: inherit; --well: inherit; --card: inherit; --link-rule: inherit; --field: inherit; --error: inherit; }
+.all :global([data-fact-sentence]) ul { margin: 0; padding: 0; list-style: none; }
+.all :global([data-fact-sentence]) li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; border-bottom: 1px solid var(--rule-2); }
+.all :global([data-marked-text]) div:has(> button[data-next-mark]) { justify-content: flex-end; border-bottom: 1px solid var(--rule-2); }
+.all :global([data-marked-text]) button[data-tone] { flex: 0 0 auto; min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent); font-weight: 400; text-align: end; text-decoration: underline; text-underline-offset: 3px; }
+.all :global([data-marked-text]) button[data-tone]:disabled { color: var(--ink-3); text-decoration: none; }
