@@ -49,7 +49,7 @@ describe("panelSections", () => {
       { label: t.period.last, value: "5. 11. 2026. u 21:05" },
     ] });
     expect(s.sessions.meta).not.toContain(t.sessions.gapNotCounted.trim());
-    expect(s.gaps).toEqual({ items: [], hint: undefined });
+    expect(s.gaps).toEqual({ items: [], declared: [], hint: undefined });
     expect(s.record).toEqual({ state: t.record.complete, unchanged: t.record.unchanged });
   });
 
@@ -138,5 +138,29 @@ describe("NoteForm", () => {
     expect(html).toContain(t.notes.hint);
     expect(html).toContain(t.notes.add);
     expect(html).toContain(t.notes.cancel);
+  });
+});
+
+describe("steps not received (OS-2)", () => {
+  const summary = {
+    ...COMPLETE, recordState: "has_gaps",
+    stepsNotReceived: { evidenceKind: "declared", items: [{ nextStartedAt: "2026-10-19T12:05:00.000Z" }] },
+  } as ProcessSummaryV1;
+
+  it("counts them apart, offers no note beside them and keeps the record state", () => {
+    const s = panelSections(summary, { submitted: false });
+    expect(s.gaps.items).toEqual([]);
+    expect(s.gaps.declared).toHaveLength(1);
+    expect(s.gaps.declared[0]).toContain("Dio ranijih koraka nije stigao na poslužitelj: prije");
+    expect(s.gaps.hint).toBeUndefined();
+    expect(s.record.state).toBe(t.record.hasGaps);
+  });
+
+  it("lists them among the gaps as declared, without the observed note", () => {
+    const html = render({ summary: { kind: "ready", summary } });
+    expect(html).toContain("Vrsta dokaza: izjavljeno.");
+    expect(html).toContain(t.gaps.count.replace("{n}", "1"));
+    expect(html).not.toContain(t.gaps.why);
+    expect(html).not.toContain(t.gaps.none);
   });
 });

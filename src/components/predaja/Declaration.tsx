@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 
 import { countHr } from "../../lib/i18n/hr";
 import { messagesHr } from "../../lib/i18n/messages.hr";
+import { gapCount } from "../summary/steps-not-received";
 import { readJournalScope } from "../editor/EditorPage.scope";
 import { confirmationKey, samePath, stepHref } from "./flow";
 
@@ -37,7 +38,7 @@ export type RecordedRead =
 
 function isEmpty(summary: RecordedSummary): boolean {
   return summary.sessions.count === 0 && summary.pastes.listed.length === 0
-    && summary.pastes.smallerCount === 0 && summary.gaps.items.length === 0;
+    && summary.pastes.smallerCount === 0 && gapCount(summary) === 0;
 }
 
 /** Each number with the threshold that decides it (PRODUCT §5 rule 12); nothing summed. */
@@ -49,7 +50,7 @@ export function recordedRows(summary: RecordedSummary): readonly string[] {
     `${s.sessions.count}: ${sessions.count} (${s.sessions.threshold} ${countHr(sessions.breakAboveMinutes, minutes.one, minutes.few, minutes.many)})`,
     `${t.pastesListed}: ${pastes.listed.length} (${s.pastes.listedThreshold} ${countHr(pastes.listedAboveCharacters, chars.one, chars.few, chars.many)})`,
     `${s.pastes.smaller}: ${pastes.smallerCount}`,
-    `${s.gaps.heading}: ${gaps.items.length}`,
+    `${s.gaps.heading}: ${gapCount(summary)}`,
     `${s.recordState.label}: ${summary.recordState === "complete" ? s.recordState.complete : t.hasGaps}`,
   ];
 }
