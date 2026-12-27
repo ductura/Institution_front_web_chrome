@@ -10,6 +10,7 @@ export { writtenSteps } from "./capture-rewrite";
 export * from "./chapter-numbers";
 export * from "./citation";
 export * from "./comment-anchor";
+export * from "./field-text";
 export * from "./find-replace";
 export * from "./foreign-steps";
 export * from "./history";

@@ -9,6 +9,8 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
 import type { FootnotePreviewTarget } from "@/components/editor/footnotes/useV3EditorDialogs";
+import { useNoteField } from "@/components/editor/footnotes/use-note-field";
+import type { FieldSource } from "@/editor";
 import { fitsBesideText } from "../marks/beside-text";
 import { crossReferenceTargets, prepareFootnoteText } from "./footnote-model";
 import { crossReferenceHr as cr, footnoteHr as t } from "./messages.hr";
@@ -19,9 +21,9 @@ import ogl from "../shell/ogl-dialog.module.css";
 type Note = { readonly number: number; readonly text: string; readonly words?: ReactNode };
 
 export type FootnoteDialogHostProps = { onClose: () => void } & FootnotePreviewTarget & (
-  | { mode: "insert"; onSave: (text: string) => boolean }
+  | { mode: "insert"; onSave: (text: string, from: FieldSource | null) => boolean }
   | { mode: "read"; note: Note }
-  | { mode: "edit"; note: Note; onSave: (text: string) => boolean; onRemove: () => boolean }
+  | { mode: "edit"; note: Note; onSave: (text: string, from: FieldSource | null) => boolean; onRemove: () => boolean }
 );
 
 /** Esc leaves the note as it was; a click outside is `onLeave`. */
@@ -54,14 +56,15 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const [text, setText] = useState(note?.text ?? "");
   const [error, setError] = useState<string>();
   const field = useRef<HTMLTextAreaElement>(null);
+  const written = useNoteField(text);
   const locked = note?.words !== undefined;
   const showField = props.mode !== "read" && editing && !locked;
   const prepared = showField ? prepareFootnoteText(text) : null;
   const finish = (applied: boolean) => (applied ? props.onClose() : setError(t.unavailable));
   const title = note ? `${t.title} ${note.number}` : t.title;
-  const edit = () => { setText(note?.text ?? ""); setError(undefined); setEditing(true); };
+  const edit = () => { setText(note?.text ?? ""); written.restart(note?.text ?? ""); setError(undefined); setEditing(true); };
   const textarea = <label className={ogl.field}><span>{t.text}</span>
-    <textarea ref={field} data-work-text="" rows={4} value={text} aria-invalid={prepared === null || undefined}
+    <textarea ref={field} data-work-text="" rows={4} value={text} aria-invalid={prepared === null || undefined} {...written.events}
       onChange={(event) => { setText(event.target.value); setError(undefined); }} />
     {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>;
 
@@ -83,14 +86,14 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
     const { preview, onSave, onRemove } = props;
     const leave = () => {
       if (prepared === null) return;
-      if (prepared === "" || prepared === note?.text || onSave(prepared)) preview.onDismiss();
+      if (prepared === "" || prepared === note?.text || onSave(prepared, written.whole())) preview.onDismiss();
       else setError(t.unavailable);
     };
     return <FootnotePreview key="edit" target={preview} title={title} focus={field} onLeave={leave}>
       {textarea}
       <div className={styles.actions}>
         <Button size="small" disabled={prepared === null}
-          onClick={() => { if (prepared !== null) finish(prepared === "" ? onRemove() : prepared === note?.text || onSave(prepared)); }}>
+          onClick={() => { if (prepared !== null) finish(prepared === "" ? onRemove() : prepared === note?.text || onSave(prepared, written.whole())); }}>
           {prepared === "" ? t.remove : t.save}
         </Button>
         <Button size="small" tone="ghost" onClick={props.onClose}>{t.cancel}</Button>
@@ -107,7 +110,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
           <Button disabled={prepared === null || (props.mode === "insert" && prepared === "")}
             onClick={() => {
               if (prepared === null) return;
-              if (prepared !== "") finish(props.onSave(prepared));
+              if (prepared !== "") finish(props.onSave(prepared, written.whole()));
               else if (props.mode === "edit") finish(props.onRemove());
             }}>
             {props.mode === "insert" ? t.insert : prepared === "" ? t.remove : t.save}
