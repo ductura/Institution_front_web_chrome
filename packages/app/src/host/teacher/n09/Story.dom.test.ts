@@ -114,10 +114,10 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
     kind: "replace" as const, annotation: null, evidence, place: null, removed: "", inserted: `tekst ${first}` });
   vi.mocked(storyOf).mockReturnValue([
     { date: "14. 10. 2026.", changes: 3, kinds: [], rows: [
-      change(1), change(2), { row: "gap", id: "d3", declaredFor: "c3", text: "Prijava prije 3.", note: null }, change(3, null),
+      change(1), { row: "gap", id: "d2", declaredFor: ["c2", "c3"], text: "Prijava prije 2.", note: null }, change(2), change(3, null),
     ] },
     { date: "15. 10. 2026.", changes: 2, kinds: [], rows: [{ row: "gap", id: "g0", text: "Prekid.", note: null }, change(4),
-      { row: "gap", id: "d5", declaredFor: "c5", text: "Prijava prije 5.", note: null }, change(5)] },
+      { row: "gap", id: "d5", declaredFor: ["c5"], text: "Prijava prije 5.", note: null }, change(5)] },
     { date: "16. 10. 2026.", changes: 1, kinds: [], rows: [change(6), { row: "gap", id: "g1", text: "Kraj zapisa.", note: null }] },
   ]);
   const host = document.body.appendChild(document.createElement("div"));
@@ -144,13 +144,16 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
     let text = printed();
     expect(text).toContain(t.partNote(1, 6));
     expect(text).not.toContain("Vrsta dokaza: opaženo.");
-    expect(text).toContain("Prijava prije 3.");
+    expect(text).toContain("Prijava prije 2.");
     expect(text).not.toContain("tekst 2");
     expect(text).not.toContain("Prijava prije 5.");
     expect(text).toContain(t.noLevel);
     expect(text).not.toContain("Prekid.");
     expect(text).not.toContain("tekst 4");
     expect(text).toContain(limits.person);
+    act(() => box(t.range(2, 2)).click());
+    expect(printed().split("Prijava prije 2.")).toHaveLength(2);
+    act(() => box(t.range(2, 2)).click());
     act(() => box(t.range(4, 4)).click());
     expect(printed()).toContain("Prekid.");
     act(() => box(t.pickDay("16. 10. 2026.")).click());
@@ -165,7 +168,7 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
     expect(paper()).toBeNull();
     expect(text).toContain(t.noLevel);
     expect(text).toContain("tekst 6");
-    expect(text).toContain("Prijava prije 3.");
+    expect(text).toContain("Prijava prije 2.");
     expect(text).toContain("Prijava prije 5.");
     expect(text).not.toContain("tekst 5");
     act(() => button(t.cancel).click());

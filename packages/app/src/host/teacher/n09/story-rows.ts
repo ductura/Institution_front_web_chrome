@@ -18,7 +18,7 @@ import { historiesOf } from "./video";
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
 export type StoryRow =
-  | { row: "gap"; id: string; text: string; note: string | null; /** The change row carrying a browser report. */ declaredFor?: string }
+  | { row: "gap"; id: string; text: string; note: string | null; /** Rows of the event carrying a browser report. */ declaredFor?: readonly string[] }
   | {
       row: "change"; id: string; first: number; last: number; kind: LookKind;
       /** The record's own name of an event (a restored version, an accepted suggestion). */
@@ -47,7 +47,24 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
   const places = placesOf(replayBlocks(player.documentAt(player.total)) ?? []);
   // A break ends a row, so it always stands between the changes it parts.
   const breaks = new Map(gaps.map((g) => [g.beforeIndex - 1, true]));
-  for (const change of changes) if (change.stepsNotReceived) breaks.set(change.index - 1, true);
+  // One recovery event can replace a document in several steps. A selection must not carry its report into the next event.
+  const reports = new Map<number, number>();
+  for (let i = 0; i < changes.length; i++) {
+    const start = changes[i]!;
+    if (!start.stepsNotReceived) continue;
+    let last = start.index;
+    if (start.sequence !== undefined && Number.isSafeInteger(start.sequence) && start.sequence > 0) {
+      while (i + 1 < changes.length && !breaks.has(last)) {
+        const next = changes[i + 1]!;
+        if (next.index !== last + 1 || next.stepsNotReceived || next.segment !== start.segment || next.sequence !== start.sequence) break;
+        last = next.index;
+        i++;
+      }
+    }
+    reports.set(start.index, last);
+    breaks.set(start.index - 1, true);
+    breaks.set(last, true);
+  }
   const dates = new Map(spans.map((s) => [s.number, sessionDate(s.startedAt)]));
 
   const days: (StoryDay & { from: number; to: number })[] = [];
@@ -61,6 +78,7 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
     }
     return rows;
   };
+  let report: { last: number; rows: string[] } | undefined;
   for (const g of groupChanges(changes, texts, spans, paragraphs, breaks)) {
     const date = g.session === null ? null : dates.get(g.session) ?? null;
     let day = days.at(-1);
@@ -68,13 +86,16 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
     day.to = g.last;
     const id = `c${g.first}`;
     day.rows.push(...gapRows(g.first));
-    if (changes[g.first - 1]?.stepsNotReceived) {
+    const last = reports.get(g.first);
+    if (last !== undefined) {
+      report = { last, rows: [] };
       day.rows.push({
-        row: "gap", id: `d${g.first}`, declaredFor: id,
+        row: "gap", id: `d${g.first}`, declaredFor: report.rows,
         text: fill(messagesHr.replay.stepsNotReceivedText, { n: g.first }),
         note: `${messagesHr.replay.stepsNotReceivedNote} ${eventMessages.level("declared")}`,
       });
     }
+    if (report && g.first <= report.last) report.rows.push(id);
     day.rows.push({
       row: "change", id, first: g.first, last: g.last, kind: kinds.get(g.first) ?? "format", annotation: g.annotation ?? null,
       evidence: rowEvidence(recorded, { first: stepOf(g.first), last: g.last === player.total ? record.total : stepOf(g.last + 1) - 1 }),

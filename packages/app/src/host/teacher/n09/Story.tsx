@@ -34,7 +34,7 @@ const changeRows = (day: StoryDay) => day.rows.filter((row): row is ChangeRow =>
 const countOf = (rows: readonly ChangeRow[]) => rows.reduce((n, row) => n + row.last - row.first + 1, 0);
 const rowsOf = (day: StoryDay, keep: DayProps["keep"]) => (keep === undefined ? day.rows : day.rows.filter((row) => keep.has(row.id)));
 
-/** Keep breaks within the selection or a whole day, and the report carried by the first chosen row. */
+/** Keep breaks within the selection or a whole day, and the report of any selected recovery step. */
 function partOf(days: readonly StoryDay[], picked: ReadonlySet<string>): ReadonlySet<string> {
   const rows = days.flatMap((day) => {
     const whole = changeRows(day).every((row) => picked.has(row.id)) && changeRows(day).length > 0;
@@ -45,7 +45,7 @@ function partOf(days: readonly StoryDay[], picked: ReadonlySet<string>): Readonl
   const [from, to] = [chosen[0]!, chosen.at(-1)!];
   return new Set(rows.filter(({ row, whole }, i) => {
     if (row.row === "change") return picked.has(row.id);
-    return whole || (i > from && i < to) || (row.declaredFor !== undefined && picked.has(row.declaredFor));
+    return whole || (i > from && i < to) || row.declaredFor?.some(id => picked.has(id));
   }).map(({ row }) => row.id));
 }
 
