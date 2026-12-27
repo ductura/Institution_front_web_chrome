@@ -22,9 +22,12 @@ describe("structure rail keys", () => {
     expect(togglesRail(key({ key: "\\", code: "Backslash", metaKey: true }), false)).toBe(true);
   });
 
-  it("a Croatian keyboard reaches it both by AltGr+Q and by the key where \\ is on an English one", () => {
-    // AltGr+Q types "\" and the browser reports Ctrl and Alt held.
-    expect(togglesRail(key({ key: "\\", code: "KeyQ", ctrlKey: true, altKey: true }), false)).toBe(true);
+  it("leaves AltGr+Q for typing a backslash and keeps the Croatian physical shortcut", () => {
+    // On Windows AltGr can appear as Ctrl+Alt, even without an explicit AltGraph flag.
+    expect(togglesRail(key({ key: "\\", code: "KeyQ", ctrlKey: true, altKey: true }), false)).toBe(false);
+    expect(togglesRail(key({ key: "\\", ctrlKey: true, altKey: true }), false)).toBe(false);
+    expect(togglesRail(key({ key: "\\", ctrlKey: true }), false)).toBe(true);
+    expect(togglesRail(key({ key: "ž", code: "Backslash", metaKey: true }), false)).toBe(true);
     // The key right of the brackets types "ž" on a Croatian keyboard.
     expect(togglesRail(key({ key: "ž", code: "Backslash", ctrlKey: true }), false)).toBe(true);
     expect(togglesRail(key({ key: "ž", code: "Backslash", ctrlKey: true, altKey: true }), false)).toBe(false);
