@@ -222,6 +222,50 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     });
   }
 
+  test("text hidden in Word is visible in the preview and enters the work only after confirmation", async ({ page }) => {
+    const hidden = "Ogledni skriveni navod.";
+    const text = `Prije. ${hidden} Poslije.`;
+    const paragraph = { type: "paragraph", id: NODE, children: [{ type: "text", text, marks: [] }] };
+    const preview = { ...PREVIEW, json: { ...PREVIEW.json as object, content: { schemaVersion: 2, sources: [], nodes: [paragraph] } } };
+    const review = reviewOf({ schemaVersion: 5, sources: [], nodes: [
+      { ...paragraph, children: [run(text)] },
+    ] }, [], [{ kind: "hiddenText", count: 1 }]);
+    const answers: Answers = { preview, review, confirm: CONFIRMED };
+    const { dialog, asked } = await openEditor(page, answers);
+    const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+    const before = await editor.innerText();
+    const inspect = async () => {
+      await fromMenu(page, "Uvezi Word ili tekst");
+      await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+      await press(page, "Pregledaj uvoz");
+      await expect(dialog.getByText("Tekst koji se u Wordu ne prikazuje, a u radu postaje vidljiv 1")).toBeVisible();
+      const shown = dialog.getByRole("region", { name: "Tekst koji ulazi u rad" }).getByRole("paragraph");
+      await expect(shown).toBeVisible();
+      await expect(shown).toHaveText(text, { useInnerText: true });
+      expect(await editor.innerText()).toBe(before);
+    };
+
+    await inspect();
+    await press(page, "Odustani");
+    await expect(dialog).toHaveCount(0);
+    expect(await editor.innerText()).toBe(before);
+    expect(asked).toEqual(["preview", "review v5"]);
+
+    // The second preview has its own identity. Do not confirm the cancelled one or the read-only review.
+    const next = { importId: id(9), manifestSha256: "d".repeat(64) };
+    answers.preview = { ...preview, json: { ...preview.json, ...next } };
+    answers.confirm = { ...CONFIRMED, json: { ...CONFIRMED.json as object, importId: next.importId } };
+    await inspect();
+    const confirmation = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith(`/imports/${next.importId}/confirm`));
+    await press(page, "Potvrdi uvoz");
+    expect((await confirmation).postDataJSON()).toEqual(next);
+    await expect(dialog).toHaveCount(0);
+    const imported = editor.locator("p").filter({ hasText: hidden });
+    await expect(imported).toBeVisible();
+    await expect(imported).toHaveText(text, { useInnerText: true });
+    expect(asked).toEqual(["preview", "review v5", "preview", "review v5", "point Prije uvoza", "confirm"]);
+  });
+
   // UVOZ-IZOSTAVLJENO-WEB
   const KINDS = ["alignment", "bold", "caps", "color", "fontSize", "headingLevel", "headingNumber", "highlight", "indent", "italic", "laterKind", "lineBreak",
     "link", "listMarker", "pageBreak", "strikethrough", "subscript", "superscript", "symbol", "tab", "underline", "underlineStyle"];
