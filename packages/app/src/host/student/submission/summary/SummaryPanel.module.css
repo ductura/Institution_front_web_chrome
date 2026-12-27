@@ -18,6 +18,11 @@
 .event{display:grid;gap:2px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .event>span{font:600 var(--fs-ui)/1.45 var(--ff-ui);color:var(--ink)}
 .event>small{font-size:var(--fs-sm);line-height:1.45;color:var(--ink-3)}
+.kind{font-size:var(--fs-sm);color:var(--ink-3)}
+/* The supplements and disputes under an event are rows too: the name in small text, the sentence under it (the list
+   and its tag are @ductura/ui's EventDispute, changed here only). */
+.events ul[aria-label]>li{padding:0;background:none;border:0;border-radius:0}
+.events ul[aria-label]>li>span>span{padding:0;border:0;border-radius:0;background:none;font-size:var(--fs-sm);font-weight:600;color:var(--ink-3)}
 /* What a record does not see: one more line of the summary, not a box of its own. */
 .limits{--details-line:1px 0 0;--details-radius:0;--details-ground:transparent;--details-pad:0px;--details-rule:0px}
 .limits summary{justify-content:space-between;gap:12px;font-size:var(--fs-ui)}

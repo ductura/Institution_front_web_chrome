@@ -2,7 +2,7 @@
 
 // PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's order, the eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
-import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, ToastRegion, Tag, useToasts } from "@ductura/ui";
+import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, ToastRegion, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
@@ -84,8 +84,9 @@ function Extra<T>({ read, fallback, children }: { read: Read<T> | undefined; fal
   return <>{children(read.value)}</>;
 }
 
-const observed = <Tag>{t.observed}</Tag>;
-const declared = <Tag tone="open">{t.declared}</Tag>;
+/* Observed or declared, in plain words. */
+const observed = <span className={styles.kind}>{t.observed}</span>;
+const declared = <span className={styles.kind}>{t.declared}</span>;
 
 /** Section 9: the notes and, before the submission, the PD-4 form (R-36, R-37). */
 function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = false, onNoteOpen = () => undefined }:
