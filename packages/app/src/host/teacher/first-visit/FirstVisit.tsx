@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { GUIDE_AGAIN } from "../../../../../../src/components/shell/nav.ts";
 import { introStep, rememberIntroStep } from "../../../../../../src/lib/intro-memory.ts";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
+import { shellScope } from "../../shell-session";
 import { useOnce } from "../../student/home/stored";
 import { Tour, type TourAnchor } from "../../shared/tour/Tour";
 import { bellLabels } from "../../shell/notifications/text";
@@ -44,8 +45,8 @@ const RAIL = `nav[aria-label="${messagesHr.shell.workNav}"]`;
 export function FirstVisit({ role }: { readonly role: FirstVisitRole }) {
   const [show, dismiss] = useOnce(`intro-${role}`, GUIDE_AGAIN, useSearchParams()?.get(GUIDE_AGAIN));
   const close = (finished: boolean, title: string) => {
-    rememberIntroStep(role, finished ? null : title);
+    rememberIntroStep(shellScope(), role, finished ? null : title);
     dismiss();
   };
-  return <Tour show={show} onClose={close} resume={() => introStep(role)} steps={t[role]} anchors={ANCHORS[role]} within={RAIL} text={t.text} />;
+  return <Tour show={show} onClose={close} resume={() => introStep(shellScope(), role)} steps={t[role]} anchors={ANCHORS[role]} within={RAIL} text={t.text} />;
 }

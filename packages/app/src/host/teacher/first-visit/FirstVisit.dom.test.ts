@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 
 import { navFor } from "../../../../../../src/components/shell/nav.ts";
+import { me } from "../../../../e2e/fixtures/me";
+import { forgetPersonOnDevice } from "../../../../../../src/client/device-forget.ts";
+import { readShellSession } from "../../shell-session";
 import { HOME_KEY } from "../../student/home/stored";
 import { ANCHORS, FirstVisit, type FirstVisitRole } from "./FirstVisit";
 import { firstVisitText as t } from "./messages.hr";
@@ -19,7 +22,15 @@ const bubble = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const button = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === name);
 const remembered = () => JSON.parse(localStorage.getItem(HOME_KEY) ?? "{}");
 
-beforeEach(() => { host = document.body.appendChild(document.createElement("div")); root = createRoot(host); window.history.replaceState(null, "", "/"); });
+/** The shell reads the session of this invented person, as SignedInHost does before it draws a page. */
+const signIn = async (journalScope: string | null) => {
+  const body = journalScope === null ? { error: "unauthorized", code: "unauthorized" } : me({ roles: ["teacher"], journalScope });
+  await readShellSession((async () => new Response(JSON.stringify(body), { status: journalScope === null ? 401 : 200, headers: { "content-type": "application/json" } })) as typeof fetch);
+};
+const ANA = "a".repeat(64);
+const BOR = "b".repeat(64);
+
+beforeEach(async () => { await signIn(ANA); host = document.body.appendChild(document.createElement("div")); root = createRoot(host); window.history.replaceState(null, "", "/"); });
 afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); localStorage.clear(); });
 
 describe("ZAJ-2: the first-visit tour of the teacher and the administrator", () => {
@@ -40,6 +51,17 @@ describe("ZAJ-2: the first-visit tour of the teacher and the administrator", () 
     window.history.pushState(null, "", "/nastavnik/moji-kolegiji?vodic=1");
     await mount("teacher");
     expect(bubble()?.textContent).toContain(t.teacher[1]!.title);
+  });
+
+  it("EF-219: never hands one teacher's step to another on the same browser", async () => {
+    await mount("teacher");
+    await act(async () => button(t.text.next)!.click());
+    await act(async () => button(t.text.skip)!.click());
+    forgetPersonOnDevice();
+    await signIn(BOR);
+    window.history.pushState(null, "", "/nastavnik/moji-kolegiji?vodic=1");
+    await mount("teacher");
+    expect(bubble()?.textContent).toContain(t.teacher[0]!.title);
   });
 
   it("does not open for a role that has closed it, and the other role is not affected", async () => {

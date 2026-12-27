@@ -72,8 +72,6 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.edit-place.",
   // STE-RAD-1, STE-KOL-2: own tags of works, star and colour of courses (packages/app/src/host/student/courses/study-marks.ts).
   "ductura.study-marks.v1",
-  // EF-219, EF-237: where the first-visit guides were left and how much of them was asked for (src/lib/intro-memory.ts).
-  "ductura.intro.v1:",
 ];
 
 /**
@@ -102,6 +100,9 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.read-voice.v1",
   "ductura.editor.typewriter.v1",
   "ductura.editor.simple-view.v1",
+  // EF-219, EF-237: where a first-visit guide was left and how much of it was asked for, each key under the person's
+  // opaque scope and read only for them (src/lib/intro-memory.ts). A step title and a switch, nothing written.
+  "ductura.intro.v1:",
   // ED-POB-09: when this browser was last asked to keep its storage for good (src/components/editor/durable-storage.ts).
   "ductura.editor.storage-asked.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).

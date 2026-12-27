@@ -76,7 +76,7 @@ export function useEditorTour(scope: string | null) {
         booted.disconnect();
         if (!fromHelp.current && !tourSeen(key, store) && opensByItself(document.activeElement, document.body)) {
           // EF-237: whoever asked for the basics on the home gets the short tour by itself; Pomoć always has every step.
-          const basic = introLevel() === "basic";
+          const basic = introLevel(scope) === "basic";
           const remaining = tracker.remaining().filter((step) => !basic || BASIC_TITLES.includes(step.title));
           if (remaining.length) setSteps(remaining);
         }
@@ -91,7 +91,7 @@ export function useEditorTour(scope: string | null) {
       booted.disconnect();
       clearTimeout(timer);
     };
-  }, [key]);
+  }, [key, scope]);
 
   const start = useCallback(() => {
     fromHelp.current = true;
@@ -99,13 +99,13 @@ export function useEditorTour(scope: string | null) {
   }, []);
   const close = useCallback((how: TourClose, title = "") => {
     // EF-219: a skipped or closed tour goes on from its step the next time it is shown.
-    if (title) rememberIntroStep("editor", how === "finish" ? null : title);
+    if (title) rememberIntroStep(scope, "editor", how === "finish" ? null : title);
     if (how !== "dismiss" && key) {
       tracking.current?.stop();
       tracking.current = null;
       markTourSeen(key, store);
     }
     setSteps(null);
-  }, [key]);
-  return { open: steps !== null, steps: steps ?? [], startAt: introStep("editor"), start, close };
+  }, [key, scope]);
+  return { open: steps !== null, steps: steps ?? [], startAt: introStep(scope, "editor"), start, close };
 }

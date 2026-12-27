@@ -69,7 +69,7 @@ describe("useEditorTour by itself", () => {
   }
 
   it("EF-237: the short level opens the short tour, Pomoć keeps every step", async () => {
-    rememberIntroLevel("basic");
+    rememberIntroLevel(SCOPE, "basic");
     await mount();
     await act(async () => { vi.advanceTimersByTime(TOUR_DELAY_MS); });
     expect(guide.steps.map((step) => step.title)).toEqual(BASIC_TITLES);

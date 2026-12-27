@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The router's query is the address, as in the app.
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 
-import { claimDevice, forgetPersonOnDevice } from "../../../../../../src/client/device-forget.ts";
-import { introStep } from "../../../../../../src/lib/intro-memory.ts";
+import { forgetPersonOnDevice } from "../../../../../../src/client/device-forget.ts";
+import { INTRO_KEY_PREFIX, introStep } from "../../../../../../src/lib/intro-memory.ts";
+import { me } from "../../../../e2e/fixtures/me";
+import { readShellSession } from "../../shell-session";
 import { Guide } from "./Guide";
 import { homeText as t } from "./messages.hr";
 import { HOME_KEY } from "./stored";
@@ -23,7 +25,16 @@ const button = (name: string) => [...document.querySelectorAll("button")].find((
 const click = async (name: string) => { await act(async () => button(name)!.click()); };
 const remembered = () => JSON.parse(localStorage.getItem(HOME_KEY) ?? "{}");
 
-beforeEach(() => {
+/** The shell reads the session of this invented person, as SignedInHost does before it draws a page. */
+const signIn = async (journalScope: string | null) => {
+  const body = journalScope === null ? { error: "unauthorized", code: "unauthorized" } : me({ roles: ["student"], journalScope });
+  await readShellSession((async () => new Response(JSON.stringify(body), { status: journalScope === null ? 401 : 200, headers: { "content-type": "application/json" } })) as typeof fetch);
+};
+const ANA = "a".repeat(64);
+const BOR = "b".repeat(64);
+
+beforeEach(async () => {
+  await signIn(ANA);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -165,16 +176,32 @@ describe("EF-219, EF-237: going on where the guide was skipped, with as much hel
   });
 
   it("never hands one person's place to another on the same browser", async () => {
-    const mine = "a".repeat(64);
-    claimDevice(mine);
+    await mount();
+    await click(t.desk.introLevelBasic);
+    await click(t.desk.introNext);
+    await click(t.desk.introSkip);
+    // Ana signs out without ever opening the editor; Bor signs in on the same browser.
+    forgetPersonOnDevice();
+    await signIn(BOR);
+    // Another person gets a page of their own: nothing of the earlier one stays mounted.
+    act(() => root.unmount());
+    root = createRoot(host);
+    await again();
+    expect(bubble()?.textContent).toContain(`Korak 1 od ${steps.length}`);
+    expect(introStep(BOR, "student")).toBeNull();
+    forgetPersonOnDevice();
+    await signIn(ANA);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await again();
+    expect(bubble()?.textContent).toContain("Korak 2 od 3");
+  });
+
+  it("remembers nothing while it does not know who is signed in", async () => {
+    await signIn(null);
     await mount();
     await click(t.desk.introNext);
     await click(t.desk.introSkip);
-    forgetPersonOnDevice();
-    claimDevice("b".repeat(64));
-    expect(introStep("student")).toBeNull();
-    forgetPersonOnDevice();
-    claimDevice(mine);
-    expect(introStep("student")).toBe(steps[1]!.title);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith(INTRO_KEY_PREFIX))).toEqual([]);
   });
 });
