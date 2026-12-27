@@ -376,7 +376,10 @@
 .sheetClose:hover { background: var(--hover); }
 .sheetClose:focus-visible { outline: 2px solid var(--pk-focus, var(--accent)); outline-offset: 2px; box-shadow: none; }
 
+/* Positioned, so the visually hidden text in it scrolls with it: placed on the dialog, that text lets the whole sheet
+   scroll and the head with its X leave the view. */
 :global(:root[data-editor-look]) .dialog.sheet[aria-modal="true"] > .body {
+  position: relative;
   display: block;
   padding: var(--pk-top) var(--pk-side) 23px;
   overflow: auto;
