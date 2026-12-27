@@ -79,6 +79,12 @@ describe("work digest model (NTE-RS-1)", () => {
     expect(sources.detail).toBe("3 navoda u tekstu, 2 izvora na popisu rada, 1 navod bez izvora s popisa.");
   });
 
+  it("counts the citations inside a formatted footnote (ED-POB-38)", () => {
+    const note = { type: "footnote", text: "Vidi", content: [text("Vidi "), cite(SRC.id), cite(MISSING)] };
+    const doc = { schemaVersion: 4, sources: [SRC], nodes: [para(text("Tvrdnja"), note, { type: "footnote", text: "Obična." })] } as unknown as LiveTextDocument;
+    expect(sourcesOf(doc)).toEqual({ citations: 2, cited: 1, listed: 1, open: 1 });
+  });
+
   it("reads a v1 text (no sources) as no citation, not as unavailable", () => {
     const v1 = { schemaVersion: 1, nodes: [para(text("Kratki ogledni tekst."))] } as unknown as LiveTextDocument;
     expect(sourcesOf(v1)).toEqual({ citations: 0, cited: 0, listed: 0, open: 0 });

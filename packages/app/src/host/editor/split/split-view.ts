@@ -7,6 +7,8 @@ import { AllSelection, EditorState, Plugin, PluginKey, TextSelection, type Selec
 import { Mapping } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet, EditorView, type MarkView, type NodeView } from "@tiptap/pm/view";
 
+import { footnoteWords, type FootnoteLike } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
+import { citationLabel } from "../../../../../../src/lib/document/citation-label.ts";
 import { afterTyping } from "../../../../../../src/components/editor/use-editor-read";
 import { codeViewPlugin } from "../code-block/code-view";
 import { formulaViewPlugin } from "../formula/formula-view";
@@ -69,7 +71,7 @@ function readSelection(view: EditorView): boolean {
   return false;
 }
 
-function footnoteView(node: PmNode, decorations: readonly Decoration[]): NodeView {
+function footnoteView(node: PmNode, view: EditorView, decorations: readonly Decoration[]): NodeView {
   const dom = document.createElement("span");
   const sup = document.createElement("sup");
   dom.setAttribute("data-footnote", "");
@@ -78,8 +80,9 @@ function footnoteView(node: PmNode, decorations: readonly Decoration[]): NodeVie
   const show = (next: PmNode, around: readonly Decoration[]) => {
     const number = specOf(around, "number");
     sup.textContent = number;
-    dom.setAttribute("aria-label", t.footnote(number, String(next.attrs.text)));
-    dom.title = String(next.attrs.text);
+    const words = footnoteWords(next.attrs as FootnoteLike, (cited) => citationLabel(cited, (view.state.doc.attrs.sources ?? []) as unknown[]));
+    dom.setAttribute("aria-label", t.footnote(number, words));
+    dom.title = words;
   };
   show(node, decorations);
   return { dom, ignoreMutation: () => true, update: (next, around) => next.type === node.type && (show(next, around), true) };
@@ -121,7 +124,7 @@ function plugins(state: EditorState, load: LoadAttachment): Plugin[] {
       props: {
         decorations: (own) => drawnKey.getState(own),
         nodeViews: {
-          footnote: (node, _view, _pos, decorations) => footnoteView(node, decorations),
+          footnote: (node, view, _pos, decorations) => footnoteView(node, view, decorations),
           crossReference: (node, _view, _pos, decorations) => referenceView(node, decorations),
           table: (node) => tableView(node),
         },

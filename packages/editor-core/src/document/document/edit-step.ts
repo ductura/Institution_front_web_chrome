@@ -69,9 +69,11 @@ import {
   type PlainBlockType,
   type RequestId,
   type SourceId,
+  type FootnoteNodeV4,
 } from "./schema";
 import type { ValidationError } from "./validate";
 import { validateSources } from "./validate-sources";
+import { validateFootnoteV4 } from "./validate-v4";
 import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
@@ -224,7 +226,7 @@ export type EditStepInlineFormula = { tex: string; type: "inlineFormula" };
 export type EditStepInlineV4 =
   | EditStepTextV4
   | EditStepCitationV3
-  | EditStepFootnote
+  | FootnoteNodeV4
   | EditStepCrossReference
   | EditStepInlineFormula;
 /** Atom blocks in document form: `nodeId` instead of `id`, no `children`. */
@@ -610,7 +612,8 @@ function citation(value: unknown, path: string, budget: Budget): EditStepCitatio
 }
 
 /** Contract v3 §3.3: tidy plain text of 1 to 2000 code points. */
-function footnote(value: unknown, path: string, budget: Budget): EditStepFootnote {
+function footnote(value: unknown, path: string, budget: Budget): EditStepFootnote | FootnoteNodeV4 {
+  if (budget.version >= 4 && isPlainObject(value) && Object.hasOwn(value, "content")) return footnoteV4(value, path, budget);
   const own = fields(value, path, ["type", "text"]);
   const content = atomText(
     own.text,
@@ -620,6 +623,16 @@ function footnote(value: unknown, path: string, budget: Budget): EditStepFootnot
   );
   spend(budget, MIN_OBJECT_BYTES + content.length, path);
   return { text: content, type: "footnote" };
+}
+
+/** Contract v4 §3.3: a footnote with `content`, in its document form (§9, point 1). */
+function footnoteV4(value: Record<string, unknown>, path: string, budget: Budget): FootnoteNodeV4 {
+  const own = fields(value, path, ["type", "text", "content"]);
+  const version = budget.version === 5 ? 5 : 4;
+  const parsed = checked((errors) => validateFootnoteV4(own, path, errors, version), path);
+  const content = sortKeys(parsed.content!);
+  spend(budget, MIN_OBJECT_BYTES * (1 + content.length) + 2 * parsed.text.length, path);
+  return { content, text: parsed.text, type: "footnote" };
 }
 
 /** Contract v3 §3.4: a block id as a step writes it. */

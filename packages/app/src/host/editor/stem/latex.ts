@@ -5,6 +5,7 @@ import type {
   CanonicalDocumentV4, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
+import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
 import { isSubNumbered } from "../formula/align.ts";
 import { citationKeys } from "../bibliography/student/export-refs.ts";
@@ -130,6 +131,14 @@ function cite(sourceId: string, text: string, ctx: Ctx): string {
 }
 
 function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
+  // A citation inside a footnote is met at the footnote's place, before the citations after it.
+  const inOrder = withFootnoteContent(children);
+  if (inOrder !== children) for (const c of inOrder) {
+    const source = c.type === "citation" ? ctx.sources.get(c.sourceId) : undefined;
+    if (source === undefined) continue;
+    ctx.cited.add(source.id);
+    ctx.citations.inText(source);
+  }
   const cites = blockCitations(children, (c): c is Extract<InlineNodeV4, { type: "citation" }> => c.type === "citation", (c) => {
     const source = ctx.sources.get(c.sourceId);
     if (source === undefined) return null;
@@ -140,7 +149,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
     switch (c.type) {
       case "text": return markText(c.text, c.marks, ctx);
       case "inlineFormula": return `$${normalizeUnits(c.tex)}$`;
-      case "footnote": return `\\footnote{${texEscape(c.text)}}`;
+      case "footnote": return `\\footnote{${c.content ? inline(c.content, ctx) : texEscape(c.text)}}`;
       case "crossReference": {
         const kind = ctx.targets.get(c.targetId);
         return kind === undefined ? "[referenca?]" : `\\ref{${labelOf(kind, c.targetId)}}`;
