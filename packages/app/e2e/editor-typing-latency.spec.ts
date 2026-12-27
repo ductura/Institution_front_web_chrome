@@ -153,8 +153,8 @@ async function openLongDocument(page: Page, commits: { at: number; length: numbe
 }
 
 /** Starts the observers: keystroke -> paint, long tasks, Event Timing of the key events and frame gaps. */
-async function startProbe(page: Page) {
-  await page.evaluate(() => {
+async function startProbe(page: Page, editorKeysOnly = false) {
+  await page.evaluate((editorKeysOnly) => {
     const w = window as unknown as { __perf: Record<string, unknown> };
     const pm = document.querySelector('.ProseMirror[contenteditable="true"]')!;
     const keys: { start: number; paint: number | null }[] = [];
@@ -174,7 +174,10 @@ async function startProbe(page: Page) {
       requestAnimationFrame(() => channel.port2.postMessage(0));
     });
     mo.observe(pm, { childList: true, characterData: true, subtree: true });
-    window.addEventListener("keydown", (e) => { if (e.key.length === 1) keys.push({ start: e.timeStamp, paint: null }); }, true);
+    window.addEventListener("keydown", (e) => {
+      if (editorKeysOnly && (!(e.target instanceof Node) || !pm.contains(e.target))) return;
+      if (e.key.length === 1) keys.push({ start: e.timeStamp, paint: null });
+    }, true);
     try {
       new PerformanceObserver((list) => {
         for (const e of list.getEntries()) longTasks.push({ start: e.startTime, duration: e.duration });
@@ -199,7 +202,7 @@ async function startProbe(page: Page) {
       if (records.some((r) => [...r.addedNodes, ...r.removedNodes].some(isGap))) perf.pageDraws += 1;
     }).observe(pm.parentElement!, { childList: true, subtree: true });
     w.__perf = perf;
-  });
+  }, editorKeysOnly);
 }
 
 const readProbe = (page: Page) => page.evaluate(() => (window as unknown as { __perf: unknown }).__perf) as Promise<Probe>;
@@ -218,21 +221,34 @@ async function report(testInfo: TestInfo, file: string, result: Record<string, u
 /** Opens a document of `paragraphs`, types into its middle in bursts with pauses and reports what it measured to `file`. */
 async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number, file: string, mobile?: { cpuSlowdown: number; bursts: number; chars: number }) {
   const commits: { at: number; length: number }[] = [];
-  const { words } = await openLongDocument(page, commits, paragraphs);
+  const { editor, words } = await openLongDocument(page, commits, paragraphs);
+  let target: { index: number; offset: number; text: string } | undefined;
   if (mobile) {
+    await expect(editor).toBeFocused();
+    // End moves to the end of a visual line on a narrow phone. Record the actual insertion
+    // offset in the intended paragraph before starting the probe, independently of line wraps.
+    target = await editor.evaluate((el) => {
+      type Point = { index(depth: number): number; parentOffset: number; parent: { textContent: string } };
+      const { selection } = (el as unknown as { editor: { state: { selection: { empty: boolean; $from: Point } } } }).editor.state;
+      if (!selection.empty) throw new Error("Expected a caret before typing");
+      const at = selection.$from;
+      return { index: at.index(0), offset: at.parentOffset, text: at.parent.textContent };
+    });
+    expect(target.index).toBe(1 + Math.floor(paragraphs / 2)); // The first node is the heading.
     const session = await page.context().newCDPSession(page);
     await session.send("Emulation.setCPUThrottlingRate", { rate: mobile.cpuSlowdown });
   }
-  await startProbe(page);
+  await startProbe(page, Boolean(mobile));
 
   // Realistic typing: bursts of characters with a pause after each, so that the 400 ms debounce flush lands in the pauses.
   const bursts = mobile?.bursts ?? BURSTS;
   const perBurst = Math.ceil((mobile?.chars ?? CHARS) / bursts);
   // ASCII only: for characters without a key definition (š, č, ž) Playwright sends insertText and no keydown, which would not be measured.
   const sample = "Invented sentence about compost and soil moisture that is typed slowly. ";
+  const burstText = (b: number) => sample.repeat(4).slice(b * 3, b * 3 + perBurst);
   let typed = 0;
   for (let b = 0; b < bursts; b++) {
-    const text = sample.repeat(4).slice(b * 3, b * 3 + perBurst);
+    const text = burstText(b);
     await page.evaluate(() => { ((window as unknown as { __perf: Probe }).__perf.bursts).push({ start: performance.now(), end: 0 }); });
     await page.keyboard.type(text, { delay: KEY_DELAY_MS });
     typed += text.length;
@@ -243,6 +259,16 @@ async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number
   await page.waitForTimeout(500);
 
   const perf = await readProbe(page);
+  if (target) {
+    // Read the document model after the final sample. Keydown alone cannot prove text was inserted.
+    const actual = await editor.evaluate((el, index) => {
+      type Doc = { child(index: number): { textContent: string } };
+      return (el as unknown as { editor: { state: { doc: Doc } } }).editor.state.doc.child(index).textContent;
+    }, target.index);
+    const inserted = Array.from({ length: bursts }, (_, b) => burstText(b)).join("");
+    expect(actual).toBe(target.text.slice(0, target.offset) + inserted + target.text.slice(target.offset));
+    expect(perf.keys).toHaveLength(typed);
+  }
   const inTyping = (t: number) => perf.bursts.some((b) => t >= b.start - 50 && t <= b.end + 50);
   const paint = perf.keys.filter((k) => k.paint !== null).map((k) => k.paint! - k.start);
   const typingTasks = perf.longTasks.filter((t) => inTyping(t.start)).map((t) => t.duration);
@@ -318,8 +344,7 @@ test(`benchmark: typing on a work of ${pages} pages`, async ({ page }, testInfo)
 // EF-59/85: emulate a small phone with a slow CPU during typing only. Two short bursts keep
 // the exclusive run bounded. Collect a baseline separately from the desktop latency gates.
 // From packages/app: MOBILE_TYPING=1 pnpm exec playwright test editor-typing-latency.spec.ts --workers=1 -g "mobile typing benchmark.*300 pages"
-test.describe("mobile typing benchmark", () => {
-  test.skip(process.env.MOBILE_TYPING !== "1", "Run the slow mobile benchmark with MOBILE_TYPING=1");
+if (process.env.MOBILE_TYPING === "1") test.describe("mobile typing benchmark", () => {
   test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
   for (const pages of [100, 200, 300]) {
     test(`typing on a work of ${pages} pages with 4x CPU slowdown`, async ({ page }, testInfo) => {
