@@ -17,7 +17,7 @@ import { selectUnit, unitRange, type Span } from "./selection-unit";
 import styles from "./SelectionBubble.module.css";
 import { toolbarGlyph } from "../toolbar/ToolbarGlyph";
 
-type Props = { editor: Editor; workId: string; version: number | undefined };
+type Props = { editor: Editor; workId: string; version: number | undefined; /** The ring of tools is open over the text. */ covered?: boolean };
 type Spot = { readonly left: number; readonly top: number };
 
 const HIGHLIGHT = "ductura-sentence-preview";
@@ -59,7 +59,7 @@ function spotOf(editor: Editor, zoom: number): Spot | null {
   }
 }
 
-export function SentencePlus({ editor, workId, version }: Props) {
+export function SentencePlus({ editor, workId, version, covered = false }: Props) {
   const run = useSelectionActions(editor, workId, version);
   const [spot, setSpot] = useState<Spot | null>(null);
 
@@ -100,7 +100,7 @@ export function SentencePlus({ editor, workId, version }: Props) {
     };
   }, [editor, offer]);
 
-  if (spot === null) return null;
+  if (spot === null || covered) return null;
   const show = () => preview(editor, unitRange(editor.state, "sentence"));
   const hide = () => preview(editor, null);
   return createPortal(

@@ -86,6 +86,11 @@ async function markJournal(state: string): Promise<number> {
 }
 
 const kinds = (page: Page) => page.getByRole("menu", { name: "Pretvori u" });
+/** The menu of the text (ED-KRUG-01: a right click opens the ring there), at the caret after a press on the line. */
+const menuOn = async (page: Page, text: string) => {
+  await line(page, text).click({ position: { x: 20, y: 10 } });
+  await page.keyboard.press("Shift+F10");
+};
 const line = (page: Page, text: string) => page.locator(".ProseMirror p").filter({ hasText: text });
 
 test.describe("on a computer", () => {
@@ -93,7 +98,7 @@ test.describe("on a computer", () => {
 
   test("a paragraph becomes a chapter, and a paragraph with a footnote says why it cannot", async ({ page }) => {
     const editor = await openWork(page);
-    await line(page, "Metoda").click({ button: "right" });
+    await menuOn(page, "Metoda");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await expect(kinds(page).getByRole("menuitem", { name: "Običan tekst" })).toBeDisabled();
     await kinds(page).getByRole("menuitem", { name: "Poglavlje", exact: true }).click();
@@ -103,7 +108,7 @@ test.describe("on a computer", () => {
     await page.keyboard.type(" rada");
     await expect(editor.locator("h2").filter({ hasText: "Metoda rada" })).toBeVisible();
 
-    await line(page, "Tvrdnja").click({ button: "right", position: { x: 20, y: 10 } });
+    await menuOn(page, "Tvrdnja");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Poglavlje", exact: true }).click();
     const refusal = page.getByRole("dialog", { name: "To se ne može pretvoriti" });
@@ -118,7 +123,7 @@ test.describe("on a computer", () => {
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Shift+End");
-    await line(page, "Gredica | Broj").click({ button: "right", position: { x: 30, y: 10 } });
+    await page.keyboard.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Tablica" }).click();
     const toTable = page.getByRole("dialog", { name: "Pretvori u tablicu" });
@@ -170,7 +175,7 @@ test.describe("on a computer", () => {
     await page.keyboard.press("Enter");
     await page.evaluate(() => navigator.clipboard.writeText("Ogledni | redak"));
     await page.keyboard.press("Control+v");
-    await line(page, "Ogledni | redak").click({ button: "right", position: { x: 20, y: 10 } });
+    await menuOn(page, "Ogledni | redak");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Tablica" }).click();
     await expect(page.getByRole("dialog", { name: "To se ne može pretvoriti" })).toContainText("bez potvrđenog izvora");
@@ -181,7 +186,7 @@ test.describe("on a computer", () => {
   test("without a connection the conversion is kept on this device, and a conflict leaves it as it is", async ({ page, context }) => {
     const editor = await openWork(page);
     await context.setOffline(true);
-    await line(page, "Metoda").click({ button: "right" });
+    await menuOn(page, "Metoda");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Poglavlje", exact: true }).click();
     const converted = editor.locator("h2").filter({ hasText: "Metoda" });

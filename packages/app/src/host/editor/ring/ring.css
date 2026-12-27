@@ -1,0 +1,13 @@
+/* ED-KRUG-01: the text the ring works on, drawn over the sheet and never in it (CSS Custom Highlight API). The shade
+   is the prototype's #e6e1d6 on its paper, as a tint, so it also stands on a dark sheet. */
+::highlight(ductura-ring-text) { background-color: color-mix(in srgb, #8f7a4c 22%, transparent); }
+/* A highlight's own currentcolor is the page's, not the sheet's, so the ink comes as a variable (ring-preview.ts). */
+::highlight(ductura-ring-rest) { color: color-mix(in srgb, var(--ring-ink, currentcolor) 30%, transparent); }
+/* A number is not in the text, so no highlight reaches it. */
+.ProseMirror[data-ring-open="text"] > :is(h1, h2, h3, h4)::before { opacity: .3; }
+/* While the ring is open its shade stands for the selection, so the previewed colours are seen as they will be. */
+.ProseMirror[data-ring-open]::selection, .ProseMirror[data-ring-open] ::selection { background: transparent !important; }
+/* What a preview takes away from an element that stands round the text. */
+.ProseMirror u:has(.ring-no-underline) { text-decoration: none; }
+.ProseMirror mark:has(.ring-no-mark) { background-color: transparent !important; color: inherit !important; }
+.ProseMirror .ring-no-number::before { content: none !important; }

@@ -201,7 +201,7 @@ export const toolbarBehaviourHr = {
   needsAssignment: "Izvori se vode uz rad iz zadatka.",
   barCiteTip: "Navod (ili upišite @)",
   barComment: names.comment,
-  barCommentTip: "Komentar uz označeni tekst (Ctrl+Alt+M ili desni klik)",
+  barCommentTip: "Komentar uz označeni tekst (Ctrl+Alt+M ili Shift+F10)",
   barHole: names.hole,
   barHoleTip: "Za provjeru: nastavite pisati, vratite se poslije",
   barFocus: "Fokus",

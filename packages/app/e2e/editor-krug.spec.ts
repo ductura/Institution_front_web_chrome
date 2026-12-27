@@ -1,0 +1,345 @@
+// ED-KRUG-01: the dot beside the pointer and the ring of tools it opens, on the student's sheet. Every value is invented.
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { axe, setTheme } from "./a11y/check";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const id = (n: number) => `00000000-0000-4000-8000-0000000008${String(n).padStart(2, "0")}`;
+const plain = (text: string) => ({ type: "text", text, marks: [] as object[] });
+const FIRST = "Gredica uz potok daje više od gredice na brijegu.";
+const SECOND = "Razlika je najveća u lipnju, kad kiša izostane.";
+const LONG = `${FIRST} ${SECOND} Zato se zalijevanje bilježi svaki dan, i to ujutro i navečer.`;
+const jcs = canonicalizeJcs({
+  ...FIXTURE_V4,
+  sources: [],
+  nodes: [
+    { type: "heading", id: id(10), level: 1, children: [plain("Ogledni vrt")] },
+    { type: "paragraph", id: id(11), children: [plain("Vrt je podijeljen u četiri gredice jednake površine, a svaka ima svoj raspored sadnje i svoju bilježnicu.")] },
+    { type: "paragraph", id: id(12), children: [plain(LONG)] },
+    { type: "paragraph", id: id(13), children: [plain("Mjerenja traju od travnja do rujna.")] },
+    ...Array.from({ length: 14 }, (_, i) => ({ type: "paragraph", id: id(20 + i), children: [plain(`Bilješka ${i + 1}. ${LONG}`)] })),
+  ],
+});
+
+async function openWork(page: Page) {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path.endsWith("/origin-segments") && request.method() === "GET") return route.fulfill({ json: { ...JSON.parse(response.body ?? "{}"), revision: null, segments: [] } });
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ headers: { "ductura-underline": "v4" }, json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  // The text stands under the cover page.
+  const box = editor.locator("p").filter({ hasText: "Mjerenja traju" });
+  await box.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(box).toBeInViewport();
+  return editor;
+}
+
+const paragraph = (page: Page, text: string) => page.locator(".ProseMirror > p").filter({ hasText: text }).first();
+const dot = (page: Page) => page.locator("[data-editor-ring] > button[data-on]");
+const ring = (page: Page) => page.locator("[data-editor-ring] [role=menu]");
+const part = (page: Page, name: string) => ring(page).locator(`[role^=menuitem][aria-label="${name}"]`);
+
+/** The middle of the letters `text` on the screen. */
+const spot = (page: Page, text: string) => page.locator('.ProseMirror[contenteditable="true"]').first().evaluate((el, wanted) => {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const at = node.textContent!.indexOf(wanted);
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + wanted.length);
+    const box = range.getClientRects()[0]!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+  throw new Error(`no text ${wanted}`);
+}, text);
+const centre = async (page: Page) => {
+  await expect(dot(page)).toBeVisible();
+  return dot(page).evaluate((el) => { const box = el.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; });
+};
+/** The dot stands beside the place, as in the prototype: down and to the right of the pointer. */
+const beside = async (page: Page, at: { x: number; y: number }) => {
+  await expect(async () => {
+    const now = await centre(page);
+    expect(now.x - at.x).toBeGreaterThan(8);
+    expect(now.x - at.x).toBeLessThan(32);
+    expect(now.y - at.y).toBeGreaterThan(8);
+    expect(now.y - at.y).toBeLessThan(32);
+  }).toPass({ timeout: 5_000 });
+};
+const drag = async (page: Page, from: { x: number; y: number }, to: { x: number; y: number }) => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+};
+const marked = (page: Page) => page.evaluate(() => getSelection()!.toString());
+const openByDot = async (page: Page) => {
+  const { x, y } = await centre(page);
+  await page.mouse.click(x, y);
+  await expect(ring(page)).toBeVisible();
+};
+const pointAt = async (page: Page, name: string) => {
+  // Its word: the box of a wedge has its middle outside of the wedge.
+  // Again until it holds: a ring that is still opening is smaller.
+  await expect(async () => {
+    const box = (await part(page, name).locator("text").boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+    await expect(part(page, name)).toHaveAttribute("data-hot", "true", { timeout: 200 });
+  }).toPass({ timeout: 5_000 });
+};
+const pick = async (page: Page, name: string) => {
+  await pointAt(page, name);
+  await page.mouse.down();
+  await page.mouse.up();
+};
+
+const SHOTS = process.env.SNIMKE;
+
+test.describe("on a computer", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("the dot stands where the mouse let go, down or up, and stays by that place when the sheet scrolls", async ({ page }) => {
+    await openWork(page);
+    const low = await spot(page, "bilježi svaki");
+    const high = await spot(page, "podijeljen");
+    await page.mouse.click(low.x, low.y);
+    await beside(page, low);
+    // The click only puts the caret.
+    expect(await marked(page)).toBe("");
+
+    await drag(page, low, high);
+    expect((await marked(page)).length).toBeGreaterThan(40);
+    await beside(page, high);
+    await drag(page, high, low);
+    await beside(page, low);
+
+    const before = await centre(page);
+    const text = await spot(page, "Mjerenja traju");
+    await page.mouse.move(700, 600);
+    await page.mouse.wheel(0, 120);
+    await expect.poll(async () => (await spot(page, "Mjerenja traju")).y).toBeLessThan(text.y - 60);
+    await expect(async () => {
+      const [moved, now] = [text.y - (await spot(page, "Mjerenja traju")).y, await centre(page)];
+      expect(Math.abs(before.y - now.y - moved)).toBeLessThan(3);
+      expect(Math.abs(before.x - now.x)).toBeLessThan(3);
+    }).toPass({ timeout: 5_000 });
+  });
+
+  test("a double and a triple click still mark the word and the paragraph", async ({ page }) => {
+    await openWork(page);
+    const at = await spot(page, "travnja");
+    await page.mouse.dblclick(at.x, at.y);
+    await expect.poll(async () => (await marked(page)).trim()).toBe("travnja");
+    await beside(page, at);
+    await page.mouse.click(at.x, at.y, { clickCount: 3 });
+    await expect.poll(async () => (await marked(page)).trim()).toBe("Mjerenja traju od travnja do rujna.");
+    await beside(page, at);
+  });
+
+  test("typing after a click writes at the caret, never over the sentence, and takes the dot away", async ({ page }) => {
+    await openWork(page);
+    const at = await spot(page, "travnja");
+    await page.mouse.click(at.x, at.y);
+    await centre(page);
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Dalje.");
+    await expect(paragraph(page, "Mjerenja")).toHaveText("Mjerenja traju od travnja do rujna. Dalje.");
+    await expect(dot(page)).toHaveCount(0);
+  });
+
+  test("a tool is previewed without touching the text, chosen once and undone in one step", async ({ page }) => {
+    const editor = await openWork(page);
+    const line = paragraph(page, FIRST);
+    const at = await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    await expect(ring(page).locator("[role^=menuitem]")).toHaveCount(6);
+    await pointAt(page, "Kurziv");
+    const drawn = line.locator('span[style*="italic"]');
+    await expect(drawn).toHaveText(FIRST);
+    await expect(line.locator("em, i")).toHaveCount(0);
+    // Leaving the tool takes the preview back.
+    const middle = (await ring(page).boundingBox())!;
+    await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2, { steps: 3 });
+    await expect(drawn).toHaveCount(0);
+
+    await pick(page, "Podebljano");
+    await expect(line.locator("strong")).toHaveText(FIRST);
+    await expect(ring(page)).toHaveCount(0);
+    await expect(editor).toBeFocused();
+    expect(await marked(page)).toBe("");
+    await page.keyboard.press("Control+z");
+    await expect(line.locator("strong")).toHaveCount(0);
+    await expect(line).toHaveText(LONG);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(line.locator("strong")).toHaveText(FIRST);
+  });
+
+  test("the second ring gives the colours, lists and headings, and a press with a pull chooses at once", async ({ page }) => {
+    const editor = await openWork(page);
+    const line = paragraph(page, FIRST);
+    let at = await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    await pick(page, "Istakni");
+    await expect(part(page, "Zeleno")).toBeVisible();
+    await expect(ring(page).locator("[role^=menuitem]")).toHaveCount(5);
+    await expect(part(page, "Bez boje")).toHaveAttribute("aria-checked", "true");
+    await pick(page, "Zeleno");
+    const mark = line.locator("mark");
+    await expect(mark).toHaveText(FIRST);
+    await expect(mark).toHaveCSS("background-color", "rgb(185, 226, 176)");
+    await openByDot(page);
+    await pick(page, "Istakni");
+    await expect(part(page, "Zeleno")).toHaveAttribute("aria-checked", "true");
+    await pick(page, "Bez boje");
+    await expect(mark).toHaveCount(0);
+
+    await openByDot(page);
+    await pick(page, "Naslov");
+    await pick(page, "Naslov 2");
+    await expect(editor.locator("h2").filter({ hasText: FIRST })).toHaveCount(1);
+    await page.keyboard.press("Control+z");
+    await expect(line).toHaveText(LONG);
+
+    // Press the dot, pull towards the first tool and let go: one movement.
+    at = await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    const from = await centre(page);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await expect(ring(page)).toBeVisible();
+    await page.mouse.move(from.x, from.y - 60, { steps: 5 });
+    await expect(part(page, "Podebljano")).toHaveAttribute("data-hot", "true");
+    await page.mouse.up();
+    await expect(line.locator("strong")).toHaveText(FIRST);
+  });
+
+  test("a right click opens the same ring; Shift+F10 keeps the menu with everything else", async ({ page }) => {
+    await openWork(page);
+    const at = await spot(page, "potok");
+    await page.mouse.click(at.x, at.y, { button: "right" });
+    await expect(part(page, "Podebljano")).toBeVisible();
+    await expect(page.getByRole("menu", { name: "Izbornik teksta" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(ring(page)).toHaveCount(0);
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menu", { name: "Izbornik teksta" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Pretvori u…" })).toBeVisible();
+  });
+
+  test("the keyboard alone: mark, Tab to the dot, the ring by arrows, and back to the text", async ({ page }) => {
+    const editor = await openWork(page);
+    const at = await spot(page, "Mjerenja");
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.press("Home");
+    await expect(dot(page)).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+ArrowRight");
+    await centre(page);
+    await page.keyboard.press("Tab");
+    await expect(dot(page)).toBeFocused();
+    await expect(dot(page)).toHaveAttribute("aria-haspopup", "menu");
+    await page.keyboard.press("Enter");
+    await expect(part(page, "Podebljano")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(part(page, "Kurziv")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(paragraph(page, "Mjerenja").locator("em, i")).toHaveText(/^Mjerenja ?$/u);
+    await expect(ring(page)).toHaveCount(0);
+    await expect(editor).toBeFocused();
+    expect((await marked(page)).trim()).toBe("Mjerenja");
+  });
+
+  test("a work locked while the ring is open is not changed", async ({ page }) => {
+    const editor = await openWork(page);
+    const at = await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    await editor.evaluate((el) => { (el as unknown as { editor: { setEditable(on: boolean): void } }).editor.setEditable(false); });
+    const box = (await part(page, "Podebljano").locator("text").boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(ring(page)).toHaveCount(0);
+    await expect(page.locator(".ProseMirror strong")).toHaveCount(0);
+  });
+
+  test("with less motion nothing in the ring moves", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openWork(page);
+    const at = await spot(page, "potok");
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    await expect(page.locator("[data-editor-ring] [data-moves]")).toHaveCount(0);
+  });
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]] as const) test.describe(`the look at ${width}px`, () => {
+  test.use({ viewport: { width, height }, hasTouch: width === 390, isMobile: width === 390 });
+
+  test(`the dot, the ring and the colours pass axe in both themes at ${width}px`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    await openWork(page);
+    const press = async (x: number, y: number) => (width === 390 ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      const look = async (name: string) => {
+        await axe(page, info, `krug-${name}-${width}-${theme}`);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme === "light" ? "svijetla" : "tamna"}.png` });
+      };
+      const word = async (name: string) => (await part(page, name).locator("text").boundingBox())!;
+      const at = await spot(page, "najveća");
+      await press(at.x, at.y);
+      let from = await centre(page);
+      await page.waitForTimeout(900); // the dot has opened
+      await look("tocka");
+      await press(from.x, from.y);
+      await expect(part(page, "Istakni")).toBeVisible();
+      await page.waitForTimeout(600);
+      if (width === 1440) { const box = await word("Podebljano"); await page.mouse.move(box.x + 20, box.y + 10, { steps: 3 }); await page.waitForTimeout(400); }
+      await look("krug");
+      let box = await word("Istakni");
+      await press(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(part(page, "Plavo")).toBeVisible();
+      await page.waitForTimeout(600);
+      box = await word("Plavo");
+      if (width === 1440) { await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 }); await page.waitForTimeout(400); }
+      await look("boje");
+      await press(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.locator(".ProseMirror mark").first()).toHaveText(SECOND);
+      await expect(ring(page)).toHaveCount(0);
+      from = await centre(page);
+      await press(from.x, from.y);
+      await expect(part(page, "Istakni")).toBeVisible();
+      await page.waitForTimeout(600);
+      box = await word("Istakni");
+      await press(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(part(page, "Bez boje")).toBeVisible();
+      await page.waitForTimeout(600);
+      box = await word("Bez boje");
+      await press(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.locator(".ProseMirror mark")).toHaveCount(0);
+    }
+  });
+});
