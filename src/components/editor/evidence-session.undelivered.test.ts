@@ -12,7 +12,7 @@ import { CaptureError, EvidenceRecorder } from "@/editor/capture";
 import type { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
-import { DOC, DOMAIN, journalKit, json, PROFILE, server, sha256, trusted, type Answer } from "@/lib/sync/evidence-test-kit";
+import { conflict, DOC, DOMAIN, journalKit, json, PROFILE, server, sha256, trusted, type Answer } from "@/lib/sync/evidence-test-kit";
 
 import { applyKeptDocument, documentText } from "./conflict-resolution";
 import { EvidenceSession } from "./evidence-session";
@@ -277,4 +277,85 @@ describe("OPORAVAK-SLANJA: the commit of the kept text", () => {
     expect(new Set(net.calls.map(({ text }) => text)).size).toBe(1);
     expect(sent(net)[0]!.stepsNotReceived).toBe(true);
   });
+
+  it("a newer version of another device before the marked text is accepted: kept again, it still has the mark", async () => {
+    const { journal, session, page, work } = await refusedAfterOne();
+    session.close();
+    const choosing = sessionFor(journal, server(1, refuse), () => work);
+    await choosing.load();
+    await vi.waitFor(() => expect(choosing.snapshot().undelivered).toBe(true));
+    await choosing.adoptServer(true, 1, page.document(), "undelivered");
+
+    const conflicting = server(1, () => conflict("stale_base", 2));
+    const queued = sessionFor(journal, conflicting, () => work);
+    const first = await sheet(queued);
+    first.keep();
+    await first.save();
+    await vi.waitFor(() => expect(queued.snapshot().state).toBe("CONFLICT"));
+    expect(sent(conflicting)).toMatchObject([{ stepsNotReceived: true }]);
+    expect((await journal.readEvidence(DOC)).pending.map(({ tx }) => tx.stepsNotReceived)).toEqual([true]);
+
+    // The other device's version, on top of the same revision.
+    const other = server(1);
+    const otherJournal = openJournal();
+    const otherSession = sessionFor(otherJournal, other, () => work);
+    const otherPage = await sheet(otherSession);
+    await otherPage.type(" S drugog uređaja.");
+    const newer = holding(sent(other)[0]!, 2);
+
+    const deciding = sessionFor(journal, server(2), () => newer);
+    await deciding.load();
+    expect(await deciding.adoptServer(true, 2, first.document())).toMatchObject({ kind: "adopted" });
+    expect(await journal.readKept(DOC)).toMatchObject({ revision: 2, stepsNotReceived: true });
+    const net = server(2);
+    const last = sessionFor(journal, net, () => newer);
+    const lastPage = await sheet(last);
+    expect(lastPage.keep()).toBe(true);
+    await lastPage.save();
+    await vi.waitFor(() => expect(last.snapshot().state).toBe("SYNCED"));
+    expect(sent(net)).toHaveLength(1);
+    expect(sent(net)[0]).toMatchObject({ baseRevision: 2, stepsNotReceived: true, resolution: { kind: "keep_local" } });
+    expect(lastPage.text()).toBe(ALL);
+  });
+});
+
+describe("OPORAVAK-SLANJA: words written just before the choice", () => {
+  it.each([["the server refused a change for good", refusedAfterOne], ["the recorder stopped", stoppedAfterOne]] as const)(
+    "%s: a text proposed while the server is asked is in the copy", async (_name, start) => {
+      const { journal, session, page, work } = await start();
+      session.close();
+      let asked: (() => void) | null = null;
+      const choosing = sessionFor(journal, server(1, refuse), () => { asked?.(); return work; });
+      const sheetNow = await sheet(choosing);
+      await vi.waitFor(() => expect(choosing.snapshot().undelivered).toBe(true));
+      await choosing.settled();
+      expect(sheetNow.text()).toBe(page.text());
+      asked = () => {
+        asked = null;
+        sheetNow.write(" Zadnje riječi.");
+        choosing.edit();
+        void choosing.propose(sheetNow.document());
+      };
+      expect(await choosing.adoptServer(true, 1, undefined, "undelivered")).toMatchObject({ kind: "adopted" });
+      expect((await journal.readSalvage(DOC)).map((copy) => documentText(copy.document))).toEqual([`${ALL} Zadnje riječi.`]);
+      expect(documentText((await journal.readEvidence(DOC)).snapshot!.document)).toBe("Prvi dio.");
+    });
+
+  it.each([["the server refused a change for good", refusedAfterOne], ["the recorder stopped", stoppedAfterOne]] as const)(
+    "%s: an edit not proposed yet makes the choice wait, and the next choice keeps it in the copy", async (_name, start) => {
+      const { journal, session, work } = await start();
+      session.close();
+      const choosing = sessionFor(journal, server(1, refuse), () => work);
+      const sheetNow = await sheet(choosing);
+      await vi.waitFor(() => expect(choosing.snapshot().undelivered).toBe(true));
+      await choosing.settled();
+      sheetNow.write(" Zadnje riječi.");
+      choosing.edit();
+      expect(await choosing.adoptServer(true, 1, undefined, "undelivered")).toEqual({ kind: "refused", code: "pending_write" });
+      expect(await journal.readSalvage(DOC)).toEqual([]);
+      await choosing.propose(sheetNow.document());
+      await choosing.settled();
+      expect(await choosing.adoptServer(true, 1, undefined, "undelivered")).toMatchObject({ kind: "adopted" });
+      expect((await journal.readSalvage(DOC)).map((copy) => documentText(copy.document))).toEqual([`${ALL} Zadnje riječi.`]);
+    });
 });

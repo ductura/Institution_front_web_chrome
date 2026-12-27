@@ -1366,7 +1366,9 @@ export class AtomicDexieJournal {
         if (confirmed !== true && (prior.evidenceStopped !== undefined || undelivered || adoptDiscardsNewerRows(rows, documentId, held))) {
           throw new JournalError("confirmation_required");
         }
-        const unreceived = undelivered || prior.evidenceStopped !== undefined || prior.stepsNotReceived === true;
+        // A dropped row that carries the mark hands it to the text kept in its place.
+        const unreceived = undelivered || prior.evidenceStopped !== undefined || prior.stepsNotReceived === true ||
+          rows.some(({ tx }) => tx.kind === "EVIDENCE_SEGMENT" && tx.stepsNotReceived === true);
         const reached = prior.state === "CONFLICT"
           ? syncReducer(prior.state, { type: "CONFLICT_RESOLVED", via: "discard" })
           : prior.state === "RECOVERY_REQUIRED"
