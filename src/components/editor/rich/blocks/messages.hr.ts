@@ -31,7 +31,7 @@ export const richBlocksMessages = {
   codeNote: "Bojenje je samo na zaslonu. U Wordu kod ide u pismu jednake širine, na sivoj podlozi.",
   codeNoCaption: "bez naslova",
   boxTitle: "Okvir",
-  boxRemove: "Ukloni okvir — tekst ostaje",
+  boxRemove: "Ukloni okvir, tekst ostaje",
   boxHint: "Okvir obuhvaća odlomak u kojem je kursor ili označene odlomke.",
   boxNeedsParagraph: "Okvir se može staviti oko običnih odlomaka.",
   boxKinds: {

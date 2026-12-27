@@ -32,8 +32,8 @@ const CHOICES: Partial<Record<ShapeId, { option: string; values: readonly string
   matrix: { option: "env", values: MATRIX_ENVS, label: "kind" },
   reaction: { option: "arrow", values: ARROWS, label: "arrow" },
 };
-const SWITCHES: Partial<Record<ShapeId, readonly ("degree" | "sup" | "sub" | "partial" | "limits" | "conditions" | "numbers" | "over")[]>> = {
-  root: ["degree"], script: ["sup", "sub"], derivative: ["partial"], sum: ["limits"], integral: ["limits"], cases: ["conditions"],
+const SWITCHES: Partial<Record<ShapeId, readonly ("degree" | "sup" | "sub" | "partial" | "limits" | "conditions" | "numbers" | "over" | "text")[]>> = {
+  root: ["degree"], script: ["sup", "sub"], derivative: ["partial"], sum: ["limits"], integral: ["limits"], cases: ["conditions"], aligned: ["text"],
   calculation: ["numbers"], reaction: ["over"],
 };
 
@@ -69,7 +69,7 @@ export function FormulaShapePanel({ id, opts, values, t, inputRef, onField, onFo
         <h3 className={ogl.group}>{t.shapeNames[id]}</h3>
         <button type="button" className={ogl.quiet} onClick={onContinue}>{t.continueAfter}</button>
       </div>
-      <div className={matrix ? styles.cells : styles.fields} data-shape-fields="" data-cols={matrix ? Number(opts.cols) : id === "cases" && opts.conditions ? 2 : undefined}>
+      <div className={matrix ? styles.cells : styles.fields} data-shape-fields="" data-cols={matrix ? Number(opts.cols) : id === "cases" && opts.conditions || id === "aligned" && !opts.text ? 2 : undefined}>
         {keys.map((key) => {
           const text = t.fields[id]?.[key] ?? t.countedField(id, key);
           return (
@@ -100,7 +100,7 @@ export function FormulaShapePanel({ id, opts, values, t, inputRef, onField, onFo
             </select>
           </label>
         ) : null}
-        {matrix || id === "cases" ? stepper("rows", t.controls.rows, 1, MAX_SIDE) : null}
+        {matrix || id === "cases" || id === "aligned" ? stepper("rows", t.controls.rows, 1, MAX_SIDE) : null}
         {matrix ? stepper("cols", t.controls.cols, 1, MAX_SIDE) : null}
         {id === "calculation" ? stepper("rows", t.controls.steps, 1, MAX_STEPS) : null}
         {id === "derivative" ? stepper("order", t.controls.order, 1, 3) : null}

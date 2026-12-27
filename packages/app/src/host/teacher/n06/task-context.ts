@@ -18,14 +18,14 @@ export function taskHeading(studentName: string | null, context: Context | null)
   return context === null ? `${student}, ${text.workKind}` : `${student}, ${WORK_TYPES[context.workType]} „${context.title}”`;
 }
 
-export type WorkContext = { readonly studentName: string | null; readonly context: Context | null };
+export type WorkContext = { readonly studentName: string | null; readonly context: Context | null; readonly assignmentId?: string };
 
 /** teacher.work.get for the student and the assignment, then readContext; null when the work itself cannot be read. */
 export async function readWorkContext(documentId: string, options?: ApiOptions): Promise<WorkContext | null> {
   try {
     const work = await createApi(options)("teacher.work.get", { params: { documentId }, query: undefined, body: undefined });
     if (!work.ok || work.body.documentId !== documentId) return null;
-    return { studentName: work.body.studentName, context: await readContext(work.body.assignmentId, options) };
+    return { studentName: work.body.studentName, assignmentId: work.body.assignmentId, context: await readContext(work.body.assignmentId, options) };
   } catch {
     return null;
   }

@@ -25,6 +25,7 @@ import { useDictation } from "@/components/editor/addons/dictation/useDictation"
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
 import { requestEditorGuide } from "@/components/editor/help/EditorHelpMenu";
 import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
+import { splitHr } from "../split/messages.hr";
 import { useOpenFind } from "@/components/editor/commands/open-find";
 import { editorCommandsHr } from "@/components/editor/commands/messages.hr";
 import { registerEditorToolbarActions } from "@/components/editor/commands/palette";
@@ -41,6 +42,7 @@ import { EditorWorkParts } from "@/components/editor/parts/EditorWorkParts";
 import { workPartsMessages } from "@/components/editor/parts/messages.hr";
 import type { ContextualWorkPart } from "@/components/editor/parts/WorkPartsDialog";
 import { useWorkPartLinks } from "@/components/editor/parts/useWorkPartLinks";
+import { setSplitOpen, useSplitOpen } from "@/components/editor/split/split-open";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import {
   glyphOf, insertChar, insertHole, pushRecent, readRecent, SPECIAL_CHARS, writeRecent,
@@ -57,7 +59,8 @@ import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/F
 import { formulaHostHr } from "../formula/messages.hr";
 import { mentorActionHr } from "../../../../../../src/components/editor/experience/work-experience.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
-import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
+import { useMarkerClick } from "../marker-click/MarkerClickHost";
+import { RICH_BLOCK_IDS, useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
 import { CaptionHost } from "../caption/CaptionHost";
@@ -99,6 +102,7 @@ import { ReadingSettingsDialog } from "../reading-settings/ReadingSettingsDialog
 import { moveChapterInEditor, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { BLOCK_ACTIONS, isBlockAction, requestSelectionAction } from "../selection-bubble/selection-action-event";
 import { placeFromFlags, type ContextAction, type CursorPlace } from "./context-button";
+import { contextObject, runObjectAction } from "./context-object";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
@@ -169,6 +173,8 @@ import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
+import { undoSentence } from "../undo-name/messages.hr";
+import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
@@ -388,13 +394,17 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     numbered: inNumberedList(editor),
     underline: !!editor && !editor.isDestroyed && !!editor.schema.marks?.underline && editor.isActive("underline"),
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
+    undoName: undoNameOf(editor),
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
     alignment: live(editor) && editor.isEditable ? alignmentOf(editor) : null,
     citation: live(editor) && editor.isEditable ? citationAtCursor(editor.state) : null,
+    object: live(editor) ? contextObject(editor)?.kind : undefined,
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
+    // Before the listener below, so the names are ready when it reads them.
+    if (editor && !editor.isDestroyed) trackUndoSteps(editor);
     // A transition (Daniel 7. 12.: at most 20 ms a letter): the read runs inside the browser's input event,
     // where React would draw the toolbar before the letter.
     const read = () => {
@@ -414,7 +424,11 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
       read();
     };
     editor.on("transaction", onTransaction);
-    return () => { editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
+    // NAR-1: entering a table's cell moves no selection; the context button still has to follow.
+    const dom = editor.view.dom;
+    const later = () => { requestAnimationFrame(() => { if (!editor.isDestroyed) read(); }); };
+    dom.addEventListener("focusin", later);
+    return () => { dom.removeEventListener("focusin", later); editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
   }, [editor, version]);
   return state;
 }
@@ -447,6 +461,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ? commitFixWithPoint(editor, documentId, isolated) : undefined, [personal, assignmentId, documentId, isolated, editor]);
   const state = useEditorSnapshot(editor, confirmedWorkSchemaVersion);
   const theme = useSheetTheme();
+  const splitOpen = useSplitOpen();
   // The host title is separate from the manuscript; its outline includes first-level chapters.
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog, true);
   // The general academic work until the caller names a profile; the student's choice of rules is the server's (FAK-3).
@@ -537,6 +552,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const toast = useStudentToast();
   const look = useCarryLook(editor, writeOk, toast);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
+  const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open(RICH_BLOCK_IDS[0]));
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
   const startComment = () => {
@@ -781,6 +797,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...textSizeItems(zoom),
     { kind: "heading", label: "Na zaslonu" },
     ...viewItems(clean, sheetToc),
+    // ED-POB-71: only where the page draws the second view of the work.
+    ...(editor && documentId && !personal ? [{ id: "splitView", label: `${splitOpen ? "✓ " : ""}${splitHr.menu}`, hint: splitHr.menuHint }] : []),
     ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
     // Prototype toolbar2.js 124: offered only where the gutter can be drawn (wider than 1050 px).
     ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewGutter", label: `${gutterOn ? "✓ " : ""}${marksHr.gutterToggle}` }] : []),
@@ -945,6 +963,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "resumeEdit") { if (!resumeEdit()) toast("Još nema zapamćenog mjesta pisanja."); }
         else if (id === "formatMarks") writingView.toggleMarks();
         else if (id === "compactGaps") writingView.toggleCompact();
+        else if (id === "splitView") setSplitOpen(!splitOpen);
         else if (id === "viewPages") togglePages();
         else if (id === "a4") toggleA4();
         else if (id === "structure") requestStructureRail();
@@ -1004,8 +1023,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,
           onSelect: () => setMarkerOpen(true) }}
         behaviour={{
+          undoText: state.undoName ? undoSentence(state.undoName) : undefined,
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
-          place: state.citation !== null ? { kind: "citation" } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
+          place: state.citation !== null ? { kind: "citation" } : state.object ? { kind: state.object } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
           hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
@@ -1015,6 +1035,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
               const tr = at === null ? null : removeCitation(editor!.state, at);
               if (tr) { editor!.view.dispatch(tr); editor!.view.focus(); }
             }
+            else if (id === "object.edit" || id === "object.remove") runObjectAction(editor, id, () => table.edit());
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools: readingMode?.active
@@ -1115,6 +1136,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {formula.dialog}
       {code.dialog}
       {richBlocks.dialog}
+      {marks.dialog}
       {table.dialog}
       {image.ui}
       <CaptionHost editor={editor} />

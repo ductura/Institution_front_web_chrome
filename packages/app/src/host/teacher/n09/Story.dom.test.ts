@@ -23,6 +23,29 @@ const days: StoryDay[] = [
   ] },
 ];
 
+it("says the evidence of a day once and leaves a row without it its own words", () => {
+  const change = (first: number, evidence: "observed" | null) => ({ row: "change" as const, id: `c${first}`, first, last: first,
+    kind: "replace" as const, annotation: null, evidence, place: null, removed: "", inserted: "" });
+  vi.mocked(storyOf).mockReturnValue([{ date: null, changes: 3, kinds: [], rows: [change(1, "observed"), change(2, "observed"), change(3, null)] }]);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    act(() => root.render(h(Story, { player: {} as Parameters<typeof storyOf>[0], sessions: [] })));
+    for (const selector of ["details", "details details"]) act(() => {
+      const details = host.querySelector<HTMLDetailsElement>(selector)!;
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+    });
+    expect(host.textContent!.split("Vrsta dokaza: opaženo.")).toHaveLength(2);
+    expect(host.textContent).toContain(t.unlessRow);
+    const rows = [...host.querySelectorAll("tbody tr")].map((row) => row.textContent);
+    expect(rows.map((text) => text!.includes(t.noLevel))).toEqual([false, false, true]);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});
+
 it("reads the table in order as paragraphs and prints all days with the limits for the current record only", () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
@@ -39,6 +62,7 @@ it("reads the table in order as paragraphs and prints all days with the limits f
   try {
     render(days);
     open(host.querySelector("details")!);
+    expect(host.textContent).toContain(t.limit);
     open(host.querySelector<HTMLDetailsElement>("details details")!);
     expect(host.querySelectorAll("th[scope=col]")).toHaveLength(4);
     const imported = "Vrsta dokaza: uvezeno. U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.";
@@ -62,6 +86,7 @@ it("reads the table in order as paragraphs and prints all days with the limits f
     expect(print).toHaveBeenCalledOnce();
     const paper = document.querySelector("[data-story-paper]")!;
     expect(paper.querySelector("button")).toBeNull();
+    expect(paper.textContent).toContain(t.limit);
     expect(paper.querySelector("table")).toBeNull();
     expect([...paper.querySelectorAll("section p")].map(p => p.textContent)).toEqual([
       expect.stringContaining("Kišni vrt"), "Prekid. Zapis se nastavlja.", expect.stringContaining("Promjena 3. Vraćena verzija 1 kao verzija 3"),

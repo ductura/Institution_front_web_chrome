@@ -1,10 +1,18 @@
-.jump { min-inline-size: 44px; min-block-size: 44px; padding: 0; color: inherit; background: none; border: 0; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.jump { display: inline-flex; align-items: flex-start; min-inline-size: 44px; min-block-size: 44px; padding: 0; color: inherit; background: none; border: 0; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .days { display: grid; gap: 8px; }
+/* A day is a heading with its table under it: no box, only the line below the heading and between rows. */
+.days .day { border: 0; border-radius: 0; background: transparent; --details-pad: 0px; }
+.days .day > summary { justify-content: space-between; gap: 12px; }
+.days .day > summary::after { content: "+" / ""; font-size: 20px; font-weight: 400; color: var(--accent); }
+.days .day[open] > summary::after { content: "−" / ""; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.print { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding: 0; color: inherit; background: none; border: 0; font: inherit; font-weight: 600; cursor: pointer; }
 .prose { overflow-wrap: anywhere; }
 .prose p + p { margin-block-start: 1em; }
 .wrap { overflow-x: auto; }
 .table { inline-size: 100%; border-collapse: collapse; text-align: start; }
-.table :is(th, td) { padding: 6px 8px; border: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.table :is(th, td) { padding: 6px 8px; border: 0; border-block-end: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.table :is(th, td):first-child { padding-inline-start: 0; }
 /* Only the text may break inside a word, so the other columns keep whole words. */
 .table td:last-child { inline-size: 60%; overflow-wrap: anywhere; }
 .table th:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -15,9 +23,11 @@
   /* Keep the headers available to screen readers when the rows stack. */
   .table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .table, .table :is(tbody, tr, th, td) { display: block; }
-  .table :is(th, td, td:last-child) { inline-size: auto; padding-block: 2px; }
-  .table :is(th, td):not(:first-child) { border-block-start: 0; }
-  .table tr { margin-block-end: 8px; }
+  /* One change: its number beside what, where and the text, and one line under it. */
+  .table tr { display: grid; grid-template-columns: 56px minmax(0, 1fr); padding-block: 6px; border-block-end: 1px solid var(--rule); }
+  .table :is(th, td, td:last-child) { grid-column: 2; inline-size: auto; padding: 2px 0; border: 0; }
+  .table th:first-child { grid-column: 1; grid-row: 1 / span 3; }
+  .table td[colspan] { grid-column: 1 / -1; }
 }
 .paper { display: none; }
 @media print {
@@ -25,8 +35,15 @@
   body:has(> .paper) > :not(.paper) { display: none; }
   .paper { display: block; color: #000; background: #fff; --details-ground: #fff; --rule-2: #000; }
   .paper .wrap { overflow: visible; }
-  .paper :is(th, td) { border-color: #000; overflow-wrap: anywhere; }
+  /* On paper too a short column keeps whole words; the header row is printed again on every page. */
+  .paper :is(th, td) { border-color: #000; overflow-wrap: break-word; }
+  .paper .table td:last-child { overflow-wrap: anywhere; }
+  .paper thead { display: table-header-group; break-inside: avoid; }
   .paper .prose p { break-inside: avoid; }
+  /* What the record does not see is a heading and a list, set apart from the last table. */
+  .paper details { margin-block-start: 18pt; border: 0; border-radius: 0; --details-pad: 0px; --details-rule: 0px; }
   .paper :is(h1, h2) { margin-block: 12pt 6pt; break-after: avoid; }
+  /* The last heading is a day's heading in size and weight. */
+  .paper :is(h2, details > summary) { font: 700 14pt/1.3 var(--ff-ui); }
   .table tr { break-inside: avoid; }
 }

@@ -7,3 +7,5 @@
    and a step tag of a calculation stays inside it. */
 :is(.ProseMirror [data-formula], [data-sheet-formula])[data-number] { position: relative; padding-inline: 2.75em; }
 :is(.ProseMirror [data-formula], [data-sheet-formula])[data-number]::after { content: attr(data-number); position: absolute; inset-inline-end: 0; top: 50%; translate: 0 -50%; }
+/* ED-POB-145: the rows of an aligned formula are tagged (3a), (3b), so the number is not drawn again. */
+:is(.ProseMirror [data-formula], [data-sheet-formula])[data-subnumbered][data-number]::after { content: none; }

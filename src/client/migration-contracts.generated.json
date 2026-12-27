@@ -23853,8 +23853,8 @@
       ]
     }
   },
-  "student.portable-record.get": {
-    "path": "/api/v1/student/submissions/{submissionId}/portable-record",
+  "student.portable-record-second.get": {
+    "path": "/api/v1/student/submissions/{submissionId}/portable-record/v2",
     "method": "GET",
     "params": {
       "type": "object",
@@ -30446,6 +30446,78 @@
       ],
       "403": [
         "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.attachments-usage.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/attachments/usage",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "Used and allowed space of the attachments of the work",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "usedBytes",
+                "count",
+                "maxBytes",
+                "maxCount"
+              ],
+              "properties": {
+                "usedBytes": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "count": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxBytes": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "maxCount": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
       ],
       "404": [
         "not_found"

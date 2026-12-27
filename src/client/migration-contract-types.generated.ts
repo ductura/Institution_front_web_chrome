@@ -1,3 +1,4 @@
+// SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
 // f2507b621172abf47a5ddca1050fca85adfc25ae (API 1.350.0). Existing legacy vectors remain regression fixtures.
 // evidence.replay.post from Institution_server 5e51ed5906ef285ef819a2fe4a4a7899799ffaca (API 1.350.0): optional restore and suggestion events.
@@ -138,6 +139,7 @@
 // student.questionnaire-results.get and .list.get from Institution_server abdb287d (API 1.474.0).
 // R-189: apiVersion and componentsSha256 of student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2086 (API 1.480.0), before it is in main.
 // work.origin-thresholds.get and work.origin-thresholds-second.get: optional rules in the answer (Institution_server API 1.483.0, R-155).
+// R-25: student.portable-record-second.get from Institution_server 28ca3f4 (API 1.487.0), in place of student.portable-record.get, which the client no longer calls.
 // OC-55, OC-54: closing and criterion of a question in work.interview-appointment.put, work.interview-held.post, work.interview-invite.post, work.interview-questions.post, work.interview.get from Institution_server#2100 (API 1.489.0), before it is merged. Both are optional and nothing shows them yet.
 // work.similarity.get, work.similarity.post, work.similarity-exclusions.post, work.similarity-exclusion-restore.post from Institution_server API 1.491.0 (PODUDARNOST).
 export type MigrationOperations = {
@@ -1163,7 +1165,7 @@ export type MigrationOperations = {
     success: { status: 200; body: { "state": "none" | "draft" | "confirmed" | "stale" | "bound"; "submitted": boolean; "currentRevision": number | null; "version": number; "formText": string | null; "currentForm": { "formId": string; "formVersion": number; "formSha256": string; "text": string } | null; "draft": { "baseVersion": number; "revision": number; "form": { "formId": string; "formVersion": number; "formSha256": string }; "ownWork": { "confirmed": boolean }; "humanHelp": { "received": boolean; "entries": ({ "kind": "language" | "structure" | "sources" | "content" | "technical" | "other"; "text": string })[] }; "ai": { "use": "used" | "not_used" | null; "declaredTools": ({ "toolLabel": string; "purposeText": string; "phaseText": string })[]; "attachments": ({ "conversationId": string; "throughSeq": number; "messagesSha256": string })[]; "externalAttachmentIds": (string)[] }; "confirm": boolean } | null; "payload": { "declarationSchema": "ductura-declaration-v1"; "declarationId": string; "declarationVersion": number; "principalId": string; "assignmentId": string; "assignmentVersion": number; "documentId": string; "revision": number; "form": { "formId": string; "formVersion": number; "formSha256": string }; "ownWork": { "confirmed": true }; "humanHelp": { "received": boolean; "entries": ({ "kind": "language" | "structure" | "sources" | "content" | "technical" | "other"; "text": string })[] }; "ai": { "use": "used" | "not_used"; "declaredTools": ({ "toolLabel": string; "purposeText": string; "phaseText": string })[]; "recorded": ({ "aiTransferId": string; "aiTransferSha256": string })[]; "attachments": ({ "externalAttachmentId": string; "format": "application/pdf" | "text/plain"; "byteLength": number; "contentSha256": string; "reason": "external_upload" })[] }; "confirmedAt": string } | null; "declarationSha256": string | null; "uploads": ({ "externalAttachmentId": string; "format": "application/pdf" | "text/plain"; "byteLength": number; "contentSha256": string })[]; "declarationRequired"?: boolean; "teacherQuestion"?: { "questionId": string; "text": string } | null; "questionAnswer"?: { "questionId": string; "questionText": string; "text": string } | null; "mismatchExplanation"?: string | null; "reflection"?: string | null }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "conflict" | "invalid_input" | "unavailable" | "invalid_json" | "unsupported_media_type" | "invalid_attachment" | "already_submitted" | "form_outdated" | "incomplete" | "declaration_conflict" | "stale_revision" | "mandatory_attachment_missing" | "attachment_stale";
   };
-  "student.portable-record.get": {
+  "student.portable-record-second.get": {
     params: { "submissionId": string };
     query: undefined;
     body: undefined;
@@ -1400,6 +1402,13 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "days": ({ "date": string; "entries": ({ "id": string; "at": string; "role": "teacher" | "mentor" | "seminar_teacher" | "unknown"; "surface": "live_view" | "process_summary" | "fast_path" | "replay" | "submitted_text" | "declaration" | "unknown"; "reader": { "givenName": string; "familyName": string } | null })[] })[]; "next": { "beforeAt": string; "beforeId": string } | null; "continued": boolean }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "work.attachments-usage.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "usedBytes": number; "count": number; "maxBytes": number; "maxCount": number }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "work.attachments.get": {
     params: { "attachmentId": string };

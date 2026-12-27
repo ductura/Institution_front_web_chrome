@@ -1,3 +1,5 @@
+import { commandNamesHr as names } from "../../components/editor/commands/command-names.hr";
+
 /**
  * Interface text, Croatian (D-84: demo interface text in keys).
  *
@@ -22,7 +24,6 @@ export const editorPanelLayoutsHr = {
   // STUD-1: the bottom dock on a phone (student package, workspace.js `dock()`).
   dock: { label: "Dijelovi radnog prostora", contents: "Sadržaj", sources: "Izvori", write: "Piši", mentor: "Mentor", check: "Provjera" },
   // ED-POB-69: the rail's way into the one window of view modes.
-  reading: "Prikaz i čitanje",
   layout: "Raspored",
   mobile: "Na mobitelu",
   same: "Kao na računalu",
@@ -1744,6 +1745,10 @@ export const hr = {
       takeServerHelp: "Lokalne promjene se odbacuju iz rada. Tekst s ovog uređaja ostaje samo kao kopija na uređaju.",
       keepLocal: "Zadrži tekst s ovog uređaja",
       keepLocalHelp: "Uzima se svježa verzija s poslužitelja, a tekst s ovog uređaja šalje se kao nova verzija iznad nje.",
+      keepBoth: "Zadrži obje verzije",
+      keepBothHelp: "Rad se nastavlja s tekstom s ovog uređaja, a verzija s poslužitelja ostaje u Povijesti rada. Vidi je i nastavnik, a u timskom radu i članovi tima.",
+      serverCopyName: "Verzija s poslužitelja",
+      notHolder: "Obje verzije u ovom radu može zadržati samo član tima na čije se ime rad vodi. Ništa se nije promijenilo. Odaberite jednu od dvije mogućnosti iznad.",
       working: "Radim…",
       refused: "Odluka nije primijenjena. Tekst je ostao kakav je bio. Pokušajte ponovno.",
       failed: "Odluka nije primijenjena jer poslužitelj ne odgovara. Tekst je ostao kakav je bio.",
@@ -1804,9 +1809,9 @@ export const hr = {
       variant: "Inačica odlomka",
     },
     convertItems: {
-      toQuote: "Označeno u blok-citat",
+      toQuote: names.toQuote,
       fromQuote: "Blok-citat u odlomak",
-      toFootnote: "Označeno u fusnotu",
+      toFootnote: names.toFootnote,
     },
     exportItems: {
       docx: "Word (.docx)",

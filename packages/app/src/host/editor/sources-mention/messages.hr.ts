@@ -54,6 +54,7 @@ export const sourcesMentionHr = {
   noSources: "U popisu još nema izvora.",
   /** The sample's empty() of the sources pane. */
   listEmpty: "Još nema izvora.",
+  listEmptyNext: "Još nema izvora. Dodajte prvi gumbom „Novi izvor”.",
   placeChanged: "Mjesto se u međuvremenu promijenilo. Pokušajte ponovno.",
   editTitle: "Uredi izvor",
   editUnavailable: "Ovaj izvor nije moguće urediti u obrascu.",

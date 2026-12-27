@@ -32,3 +32,18 @@
     align-items: start;
   }
 }
+
+/* ED-POB-93: the whole picture with the kept area framed; what is cut away is dimmed. */
+.cropStage { position: relative; overflow: hidden; }
+.cropStage canvas { display: block; width: 100%; }
+.cropKept { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgb(0 0 0 / 55%); }
+/* A third of the kept area for each column, so that on a small picture no two handles lie on each other. */
+.cropEdge { position: absolute; width: min(44px, 33%); height: min(44px, 100%); touch-action: none; cursor: ew-resize; }
+.cropEdge::after { content: ""; position: absolute; inset: 18% 40%; border-radius: 4px; background: var(--accent); }
+.cropEdge[data-side="left"], .cropEdge[data-side="right"] { top: 0; bottom: 0; margin: auto 0; }
+.cropEdge[data-side="left"] { left: 0; }
+.cropEdge[data-side="right"] { right: 0; }
+.cropEdge[data-side="top"], .cropEdge[data-side="bottom"] { left: 0; right: 0; margin: 0 auto; height: min(44px, 50%); cursor: ns-resize; }
+.cropEdge[data-side="top"] { top: 0; }
+.cropEdge[data-side="bottom"] { bottom: 0; }
+.cropEdge[data-side="top"]::after, .cropEdge[data-side="bottom"]::after { inset: 40% 18%; }

@@ -10,6 +10,7 @@ export const readingSettingsHr = {
   lineHeight: "Prored na zaslonu",
   customise: "Prilagodi alate",
   rowParts: "Sadržaj i komentari",
+  contents: "Raspored lijevog stupca",
   font: {
     label: "Pismo za čitanje",
     standard: "Zadani",
@@ -27,6 +28,7 @@ export const readingSettingsHr = {
     sheet: "Papir", sheetLight: "Svijetli", sheetDark: "Tamni",
     size: "Veličina teksta", smaller: "Manji", larger: "Veći", sizeSlider: "Veličina teksta od 85 do 170 posto",
   },
+  pageZoom: { label: "Zum stranice", normal: "Uobičajeno", width: "Širina stranice", page: "Cijela stranica" },
   density: { label: "Gustoća panela", full: "Prostrano", compact: "Zbijeno" },
   simpleView: "Bez animacija i ukrasnih sjena u uređivaču",
   typewriter: "Zadrži redak pisanja u sredini",

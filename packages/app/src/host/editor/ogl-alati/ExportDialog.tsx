@@ -14,16 +14,20 @@ import { copyText } from "./copy-text";
 import { docParts } from "./doc-parts";
 import { oglAlatiHr } from "./messages.hr";
 import { downloadPlainText, plainTextFileName, workToPlainText } from "./plain-text";
+import { askedFor, UncitedChoice } from "./UncitedChoice";
 
 const t = oglAlatiHr.export;
 
 /** `saved`: false for a text no version of which is kept as a work (a skica): the Word file and the print preview are made from one. */
-export function ExportDialog({ title, saved = true }: { title: string; saved?: boolean }) {
+export function ExportDialog({ title, saved = true, assignmentId }: { title: string; saved?: boolean; assignmentId?: string }) {
   const [open, setOpen] = useState(false);
   const [manual, setManual] = useState<string | null>(null);
+  // ED-POB-106: the sources on offer and those ticked, for this opening only.
+  const [offered, setOffered] = useState<readonly string[]>([]);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const editor = useLocalEditorIfAny();
   const toast = useStudentToast();
-  useDialogRequest("export", () => { setManual(null); setOpen(true); });
+  useDialogRequest("export", () => { setManual(null); setOffered([]); setChosen(new Set()); setOpen(true); });
   const page = useDialogOffered("pageFormat");
   const evidence = useDialogOffered("evidence");
   const latex = useDialogOffered("latex");
@@ -57,6 +61,12 @@ export function ExportDialog({ title, saved = true }: { title: string; saved?: b
     close();
   };
 
+  const asked = askedFor(offered, chosen);
+  // With something to choose, each way out says what it takes.
+  const extra = offered.length > 0 ? t.uncited.added(asked.count) : null;
+  const without = offered.length > 0 ? t.uncited.added(0) : null;
+  const tooMany = asked.tooMany;
+
   if (!open) return null;
   return (
     <OglModal title={manual === null ? t.title : t.manualTitle} onClose={close}>
@@ -67,12 +77,13 @@ export function ExportDialog({ title, saved = true }: { title: string; saved?: b
         </>
       ) : (
         <>
+          {saved && live && <UncitedChoice editor={editor} assignmentId={assignmentId} chosen={chosen} onChosen={setChosen} onOffered={setOffered} />}
           <OglLead title={title} />
-          {saved && <OglEntry icon="FileDown" title={t.docx.title} small={t.docx.note} onClick={() => { close(); askWordDownload(); }} />}
-          {saved && <OglEntry icon="Printer" title={t.print.title} small={t.print.note} onClick={() => { close(); askPrintPreview(); }} />}
-          {live && <OglEntry icon="FileText" title={t.txt.title} small={t.txt.note} onClick={saveText} />}
-          {latex && <OglEntry icon="FileText" title={t.latex.title} small={t.latex.note} onClick={() => { close(); requestDialog("latex"); }} />}
-          {live && <OglEntry icon="Copy" title={t.copy.title} small={t.copy.note} onClick={() => { void copy(); }} />}
+          {saved && <OglEntry icon="FileDown" title={t.docx.title} small={extra ?? t.docx.note} disabled={tooMany} onClick={() => { close(); askWordDownload(document, asked.query); }} />}
+          {saved && <OglEntry icon="Printer" title={t.print.title} small={extra ?? t.print.note} disabled={tooMany} onClick={() => { close(); askPrintPreview(document, asked.query); }} />}
+          {live && <OglEntry icon="FileText" title={t.txt.title} small={without ?? t.txt.note} onClick={saveText} />}
+          {latex && <OglEntry icon="FileText" title={t.latex.title} small={without ?? t.latex.note} onClick={() => { close(); requestDialog("latex"); }} />}
+          {live && <OglEntry icon="Copy" title={t.copy.title} small={without ?? t.copy.note} onClick={() => { void copy(); }} />}
           {page && <OglEntry icon="FileText" title={t.page.title} small={t.page.note} onClick={() => { close(); requestDialog("pageFormat"); }} />}
           {evidence && <OglEntry icon="FileDown" title={t.evidence.title} small={t.evidence.note} onClick={() => { close(); requestDialog("evidence"); }} />}
           <OglNote>{t.note}</OglNote>

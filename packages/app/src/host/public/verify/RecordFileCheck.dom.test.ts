@@ -122,4 +122,8 @@ it("never confirms a list whose key is not published or cannot be compared", asy
     expect(host.textContent).toContain(text);
     expect(host.textContent).not.toContain(t.verified);
   }
+  // One message about the key: the answer replaces the first one.
+  expect(host.querySelector('[role="alert"]')!.textContent).toContain(t.listKeyUnknown);
+  expect(host.textContent).not.toContain(t.listKey);
+  expect(host.textContent).toContain(t.problemNext);
 });

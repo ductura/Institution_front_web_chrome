@@ -23,6 +23,7 @@ import { tableHr as t } from "./messages.hr.ts";
 import {
   canMergeRect, cellOfTarget, clampCell, evenColumns, gridTarget, moveAtCell, moveLines, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, widenColumn, writeTable, type CellMove,
 } from "./table-edit.ts";
+import { sortByColumn, sortRefusal, totalAbove, withTotal, type Total } from "./table-calc.ts";
 import { tableAvailability } from "./table-commands.ts";
 import { rememberFill } from "./table-fills.ts";
 import "./table-edges.css";
@@ -198,6 +199,24 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     setAt({ grid, ...done.cell });
     setAnnounce(way === "rowUp" || way === "rowDown" ? t.rowMoved(done.cell.row + 1) : t.columnMoved(done.cell.column + 1));
   };
+  const sort = (down: boolean) => {
+    const done = sortByColumn(table, cell, rect, down);
+    if (!done) return;
+    if (!done.changed) { setAnnounce(t.sortKept); return; }
+    apply(done.table);
+    if (!changed.current) return;
+    if (!chosen) {
+      moved.current = done.cell;
+      setAt({ grid, ...done.cell });
+    }
+    setAnnounce(t.sorted(cell.column + 1, down));
+  };
+  const total = (kind: Total) => {
+    const value = totalAbove(table, kind, cell), next = withTotal(table, kind, cell);
+    if (!value || !next) return;
+    apply(next);
+    if (changed.current) setAnnounce(t.totalWritten(kind, value.text, value.count, value.rounded));
+  };
   const changeWidth = (way: WidthChange) => {
     const shares = sharesOf(grid, table.rows[0]!.length, table.columnWidths);
     const next = way === "even" ? evenColumns(table) : widenColumn(table, shares, cell.column, way === "wider" ? WIDER : -WIDER);
@@ -208,7 +227,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   return <>
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
       <TableMenus grid={grid} table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
-        picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
+        picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move}
+        sortable={sortRefusal(table, rect)} canTotal={!chosen && totalAbove(table, "sum", cell) !== null} onSort={sort} onTotal={total} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
         onCellFill={(color, whole) => { rememberFill(color); apply(withRectFill(table, whole ? wholeLine(table, rect, whole) : rect, color)); }}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}

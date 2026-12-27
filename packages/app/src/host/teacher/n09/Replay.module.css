@@ -1119,6 +1119,8 @@ div.caps :is(a, button):hover { color: var(--ink); }
   background: #e3c285; color: #1d1c1a;
 }
 
+/* A text action with its arrow, as "Otvori" in the rows above the folds. */
+.openChange { display: inline-flex; align-items: center; justify-self: end; gap: 6px; min-height: 44px; padding: 0; color: inherit; background: none; border: 0; font: 550 14.5px/1.4 var(--ff-ui); text-align: end; cursor: pointer; }
 .overviewPage { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: auto; width: 100%; }
 .crumb { display: inline-flex; align-items: center; min-height: 32px; margin-bottom: 6px; color: var(--ink-2); font: 400 14px/1.45 var(--ff-ui); text-decoration: none; }
 .crumb svg { inline-size: 16px; block-size: 16px; margin: 0 8px 0 0; vertical-align: -3px; color: var(--accent); transform: scaleX(-1); }

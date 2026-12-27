@@ -124,6 +124,10 @@ export function measuredLine(row: ThresholdRow): string | null {
   return `${text.rulesMeasured(percentHr(x, 0), percentHr(y, 0))}, ${matchText.notProof}`;
 }
 
+/** R-113: the figures read the same as shown (one decimal), so the label rests on less than a tenth of a percent. */
+export const atEdge = ({ measuredPercent: x, thresholdPercent: y }: ThresholdRow): boolean =>
+  x !== undefined && y !== undefined && percentHr(x, 0) === percentHr(y, 0);
+
 /** R-155: one sentence on the rules the comparison follows; null when the server does not say it. */
 export function rulesLine({ rows, rules }: FacultyComparison): string | null {
   if (rules === undefined) return null;

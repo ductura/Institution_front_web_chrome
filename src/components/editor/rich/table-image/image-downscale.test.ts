@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
-  chooseType, encodeWithin, hasTransparency, prepareImage, scaledSize, JPEG_QUALITIES, MAX_UPLOAD_BYTES,
+  chooseType, encodeWithin, hasTransparency, looksLikeGraphic, prepareImage, prepareSmaller, scaledSize, JPEG_QUALITIES, MAX_UPLOAD_BYTES,
   type Decoded, type ImageIO, type Rendered, type UploadType,
 } from "./image-downscale";
 
@@ -79,8 +79,11 @@ function ioOf(width: number, height: number, rendered: Rendered, draws: number[]
 it("passes a png or jpeg within the limits on unchanged and re-encodes the rest", async () => {
   const draws: number[][] = [];
   const { rendered } = fakeRendered({ jpeg: { 0.85: 40 } });
-  expect(await prepareImage(blob(1000, "image/jpeg"), ioOf(800, 600, rendered, draws))).toEqual({ kind: "original" });
-  expect(draws).toEqual([]);
+  // SL-2: a jpeg within the limits goes as it came only when encoding it again saves too little
+  const little = fakeRendered({ jpeg: { 0.85: 900 } });
+  expect(await prepareImage(blob(1000, "image/jpeg"), ioOf(800, 600, little.rendered))).toEqual({ kind: "original" });
+  const much = await prepareImage(blob(1000, "image/jpeg"), ioOf(800, 600, rendered));
+  expect(much.kind === "encoded" && much.bytes.length).toBe(40);
   // a webp is always re-encoded, a big one is scaled, a png over 5 MiB is re-encoded even when small in pixels
   const webp = await prepareImage(blob(1000, "image/webp"), ioOf(800, 600, rendered, draws));
   expect(webp.kind === "encoded" && webp.type).toBe("image/jpeg");
@@ -96,6 +99,40 @@ it("fails with decode when an unreadable file is not a png or jpeg the server ta
   expect(await prepareImage(blob(10, "image/webp"), none)).toEqual({ kind: "failed", reason: "decode" });
   expect(await prepareImage(blob(MAX_UPLOAD_BYTES + 1, "image/png"), none)).toEqual({ kind: "failed", reason: "decode" });
   expect(await prepareImage(blob(10, "image/png"), none)).toEqual({ kind: "original" });
+  expect(await prepareImage(blob(10, "image/png"), ioOf(100, 100, fakeRendered({ png: 90, jpeg: { 0.85: 90 } }).rendered))).toEqual({ kind: "original" });
   const { rendered } = fakeRendered({ jpeg: { 0.85: MAX_UPLOAD_BYTES + 1, 0.75: MAX_UPLOAD_BYTES + 1, 0.65: MAX_UPLOAD_BYTES + 1 } });
   expect(await prepareImage(blob(10, "image/webp"), ioOf(100, 100, rendered))).toEqual({ kind: "failed", reason: "size" });
+});
+
+it("keeps a screenshot or chart lossless and never sends a heavier file than the picked one", async () => {
+  const graphic = fakeRendered({ png: 600, jpeg: { 0.85: 100 } });
+  const flat: Rendered = { ...graphic.rendered, isGraphic: () => true };
+  const sent = await prepareImage(blob(1000, "image/png"), ioOf(800, 600, flat));
+  expect(sent.kind === "encoded" && sent.type).toBe("image/png");
+  // the same picture as a heavier png stays as it came, also when it had to be drawn smaller
+  const heavier: Rendered = { ...fakeRendered({ png: 2000, jpeg: { 0.85: 100 } }).rendered, isGraphic: () => true };
+  expect(await prepareImage(blob(1000, "image/png"), ioOf(800, 600, heavier))).toEqual({ kind: "original" });
+  expect(await prepareImage(blob(1000, "image/png"), ioOf(4000, 3000, heavier))).toEqual({ kind: "original" });
+});
+
+it("leaves a transparent picture of the same size as it came", async () => {
+  const { rendered, calls } = fakeRendered({ png: 10, jpeg: {} }, true);
+  expect(await prepareImage(blob(1000, "image/png"), ioOf(800, 600, rendered))).toEqual({ kind: "original" });
+  expect(calls).toEqual([]);
+});
+
+it("finds the largest smaller version that fits, or none", async () => {
+  const draws: number[][] = [];
+  const { rendered } = fakeRendered({ jpeg: { 0.85: 500, 0.75: 90, 0.65: 80 } });
+  const smaller = await prepareSmaller(blob(1000, "image/jpeg"), 100, ioOf(4000, 3000, rendered, draws));
+  expect(smaller).toMatchObject({ type: "image/jpeg", width: 1600 });
+  expect(smaller?.bytes.length).toBe(90);
+  expect(await prepareSmaller(blob(1000, "image/jpeg"), 10, ioOf(4000, 3000, rendered))).toBeNull();
+});
+
+it("tells flat areas from a photograph", () => {
+  const flat = new Uint8ClampedArray(4 * 100 * 8).fill(200);
+  expect(looksLikeGraphic(flat, 100)).toBe(true);
+  const noisy = Uint8ClampedArray.from(flat, (_, i) => (i * 37) % 251);
+  expect(looksLikeGraphic(noisy, 100)).toBe(false);
 });

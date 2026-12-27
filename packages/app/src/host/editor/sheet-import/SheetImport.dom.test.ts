@@ -110,9 +110,9 @@ describe("SheetImport", () => {
     await click("Uvezi");
     expect(document.body.textContent).toContain("knjiga.xlsx · Podaci: 2 retka, 1 stupac, popunjenih ćelija: 2.");
     expect(document.body.textContent).toContain("Spojene ćelije (1) razdvojene su");
-    expect(document.body.textContent).toContain("Formule (1) nisu uvezene");
+    expect(document.body.textContent).toContain("Formule (1) su uvezene i računaju se u tablici.");
     await click("Uvezi");
-    expect(state.doc.sheets[0]!.cells).toEqual({ A1: { value: "Zbroj" }, A2: { value: 3 } });
+    expect(state.doc.sheets[0]!.cells).toEqual({ A1: { value: "Zbroj" }, A2: { value: null, formula: "=1+2" } });
   });
 
   it("says the import stopped half-way when the page refuses a change, never that it finished", async () => {

@@ -318,6 +318,43 @@ test("ED-POB-100: Prenesi oblikovanje gives the look to one word, or to more unt
   await expect(line).toHaveCount(1);
 });
 
+test("ED-POB-97: a click on a list marker, a heading number or a box name changes it", async ({ page }) => {
+  const editor = await newLine(page);
+  // The marker stands left of where the text starts, on its first line.
+  const marker = async (selector: string, hasText: RegExp) => {
+    const at = await editor.locator(selector, { hasText }).first().evaluate((el) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const node = walk.nextNode()!;
+      const range = document.createRange();
+      range.setStart(node, 0); range.setEnd(node, 1);
+      const r = range.getBoundingClientRect();
+      return { x: r.x - 9, y: r.y + r.height / 2 };
+    });
+    await page.mouse.click(at.x, at.y);
+  };
+  const choose = (dialog: string, name: string) => page.getByRole("dialog", { name: dialog }).getByRole("button", { name, exact: true }).click();
+
+  await page.keyboard.type("- stavka");
+  await marker('p[data-block="bullet-item"]', /^stavka$/u);
+  await choose("Vrsta popisa", "Numerirani popis");
+  await expect(editor.locator("p.ordered-item", { hasText: /^stavka$/u })).toHaveAttribute("data-number", "1.");
+  await marker("p.ordered-item", /^stavka$/u);
+  await choose("Vrsta popisa", "Običan tekst");
+  await expect(editor.locator('p:not(.ordered-item):not([data-block])', { hasText: /^stavka$/u })).toHaveCount(1);
+
+  await editor.locator("h2").first().scrollIntoViewIfNeeded();
+  await marker("h2[data-chapter-number]", /Kućno/u);
+  await choose("Razina naslova", "Naslov 3");
+  await expect(editor.locator("h3", { hasText: "Kućno kompostiranje" })).toHaveCount(1);
+
+  // The box of the work carries its kind as a button.
+  const box = editor.locator("[data-box]").first();
+  await box.getByRole("button", { name: /^Vrsta okvira: / }).click();
+  await choose("Okvir", "Lema");
+  await expect(box).toHaveAttribute("data-box", "lemma");
+  await expect(box.getByRole("button", { name: "Vrsta okvira: Lema" })).toBeVisible();
+});
+
 // The quoted sentence is selected with its marks; the three ways must give the same sheet.
 for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
   test(`ED-POB-76: U blok-citat leaves the quote in its place without its marks (${way})`, async ({ page }) => {
@@ -336,7 +373,7 @@ for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
     await expect.poll(() => page.evaluate(() => String(getSelection()))).toBe(quoted);
     if (way === "Uredi") {
       await clickBarTool(page, "convert", /^Uredi$/u);
-      await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
+      await page.getByRole("menuitem", { name: /^U blok-citat/u }).click();
     } else if (way === "desni klik") {
       await page.keyboard.press("Shift+F10");
       await page.getByRole("menuitem", { name: "U blok-citat" }).click();

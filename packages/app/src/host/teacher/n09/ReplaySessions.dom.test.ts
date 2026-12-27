@@ -273,6 +273,7 @@ describe("N09Player sessions", () => {
     expect(host.textContent).toContain(m.jumpNote);
     expect(host.querySelector("#replay-sessions")).toBeNull();
     expect(host.querySelector("datalist")).toBeNull();
+    expect(host.textContent).not.toContain("Poslužitelj je primio zapis");
   });
 
   it("lists the sessions with date, length and changes, and marks their starts on the slider", async () => {
@@ -284,6 +285,12 @@ describe("N09Player sessions", () => {
     expect(list).toContain("Sesija 2: 15. 10. 2026., oko 28 min, promjena 3");
     expect([...host.querySelectorAll("datalist option")].map((o) => [o.getAttribute("value"), o.getAttribute("label")])).toEqual([["0", "Sesija 1"], ["2", "Sesija 2"]]);
     expect(host.textContent).toContain(m.markersNote("Sesija 1 (1), Sesija 2 (3)"));
+  });
+
+  it("says up to when the server received the record, from the last session (R-132)", async () => {
+    const host = await mount(SESSIONS);
+    expect(host.querySelector("[data-record-limits]")!.textContent).toContain("Poslužitelj je primio zapis do 15. listopada 2026. u 10:30.");
+    expect(host.textContent).not.toContain("potpun do");
   });
 
   it("jumps to the start of a session and keeps playing the whole work", async () => {

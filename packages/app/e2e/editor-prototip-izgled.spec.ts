@@ -217,7 +217,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
             await expect(allTools(page).search).toBeVisible();
             continue;
           }
-          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name === "Posebni znak" ? "Znakovi" : name;
+          const title = name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name === "Posebni znak" ? "Znakovi" : name;
           expect(items.some((item) => item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
         }
         await page.keyboard.press("Escape");
@@ -241,7 +241,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       })).toEqual({ text: size, icon: true });
     }
     await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
-    await expect(allTools(page).list.getByRole("option", { name: /^Komentiraj/ }).first()).toBeVisible();
+    await expect(allTools(page).list.getByRole("option", { name: /^Komentar/ }).first()).toBeVisible();
   });
   test("1440: adding a chapter from the outline is one undoable edit", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -433,7 +433,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Rečenica za provjeru");
-    await clickBarTool(page, "hole", /^Mjesto za dopunu/u);
+    await clickBarTool(page, "hole", /^Za provjeru/u);
     await expect(editor).toContainText("?");
     await clickBarTool(page, "comment", /^Komentar/u);
     await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
@@ -724,25 +724,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
     const variant = rail.locator("[data-rail-variant]");
     await expect(variant).toHaveCSS("border-top-width", "1px");
-    // STUD-2 (package `.preferences`): one row "Prikaz"; the way of listing and "Prilagodi panel" open from it.
+    // STUD-2 (package `.preferences`): one row "Prikaz"; ED-POB-69: it opens the one window of view modes itself.
     const view = variant.locator("details[data-rail-view] > summary");
     await expect(view).toHaveText("Prikaz");
     await view.click();
-    // ED-PRIKAZ: the sample's menu actions (editor.css button.row, .subhead, #modal surface): a 13 px card, rows of
-    // 42 px at the interface size (13.5 px), the way of listing as radio items with the current one at weight 600.
-    const menu = variant.locator("[data-rail-view-menu]");
-    await expect(menu).toHaveAttribute("role", "menu");
-    await expect(menu).toHaveCSS("border-top-left-radius", "13px");
-    const current = menu.getByRole("menuitemradio", { checked: true });
-    await expect(current).toHaveCSS("font-weight", "600");
-    await expect(current).toHaveCSS("min-height", "42px");
-    await expect(current).toHaveCSS("font-size", "13.5px");
-    const customise = menu.getByRole("menuitem", { name: "Prilagodi panel", exact: true });
-    await expect(customise).toHaveCSS("text-decoration-line", "none");
-    await expect(customise).toHaveCSS("font-weight", "500");
-    await expect(customise).toHaveCSS("min-height", "42px");
-    await view.click();
-    await expect(menu).toBeHidden();
+    const reading = page.getByRole("dialog", { name: "Prikaz i čitanje" });
+    await expect(reading.getByLabel("Raspored lijevog stupca")).toBeVisible();
+    await expect(reading.getByRole("button", { name: "Sadržaj i komentari" })).toBeVisible();
+    await expect(variant.locator("[data-rail-view-menu]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(reading).toBeHidden();
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Sadržaj rada");
