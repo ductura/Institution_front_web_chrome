@@ -82,12 +82,24 @@ function Replacements({ scope }: { scope: string }) {
     setError("");
     field.current?.focus();
   };
+  // Another tab can edit this list while the dialog is open. Refresh the list but leave the fields intact.
+  const current = () => {
+    const latest = readExpansions(scope);
+    if (latest.length === rows.length && latest.every((row, i) =>
+      row.shortcut === rows[i]?.shortcut && row.phrase === rows[i]?.phrase)) return true;
+    const original = rows.find((row) => row.shortcut === editing);
+    if (original && !latest.some((row) => row.shortcut === editing && row.phrase === original.phrase)) setEditing(null);
+    setRows(latest);
+    setError(t.conflict);
+    return false;
+  };
   const save = (next: Expansion[]) => {
     if (!saveExpansions(scope, next)) { setError(t.notKept); return; }
     setRows(next);
     edit();
   };
   const submit = () => {
+    if (!current()) return;
     const pair = { shortcut: shortcut.trim(), phrase: ownPhraseFrom(phrase) };
     if (!validShortcut(pair.shortcut) || !pair.phrase) { setError(t.invalid); return; }
     if (rows.some((r) => r.shortcut !== editing && r.shortcut === pair.shortcut)) { setError(t.duplicate); return; }
@@ -99,7 +111,7 @@ function Replacements({ scope }: { scope: string }) {
     {rows.map((row) => <div key={row.shortcut} className={styles.pair} data-expansion="">
       <span><b>{row.shortcut}</b> → {row.phrase}</span>
       <OglButton kind="quiet" aria-label={t.edit + " " + row.shortcut} onClick={() => edit(row)}>{t.edit}</OglButton>
-      <OglButton kind="quiet" aria-label={t.remove + " " + row.shortcut} onClick={() => save(rows.filter((r) => r !== row))}>{t.remove}</OglButton>
+      <OglButton kind="quiet" aria-label={t.remove + " " + row.shortcut} onClick={() => { if (current()) save(rows.filter((r) => r !== row)); }}>{t.remove}</OglButton>
     </div>)}
     <OglField name={t.shortcut}><input ref={field} value={shortcut} onChange={(e) => setShortcut(e.currentTarget.value)} /></OglField>
     <OglField name={t.replacement}><input value={phrase} onChange={(e) => setPhrase(e.currentTarget.value)}

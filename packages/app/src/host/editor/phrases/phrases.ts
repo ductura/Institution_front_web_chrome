@@ -31,6 +31,7 @@ export const phrasesHr = {
   replacement: "Umetni tekst",
   example: "Upišite kraticu i pritisnite razmaknicu. Zamjena vrijedi za vaše radove na ovom uređaju. Umetnuti tekst bilježi se odvojeno od tipkanog.",
   invalid: "Za kraticu upišite do 32 slova ili znamenke i dodajte tekst zamjene.",
+  conflict: "Popis se promijenio u drugoj kartici. Provjerite osvježeni popis prije spremanja.",
   duplicate: "Ta kratica već postoji. Uredite je ili odaberite drugu.",
   add: "Dodaj zamjenu",
   update: "Spremi zamjenu",

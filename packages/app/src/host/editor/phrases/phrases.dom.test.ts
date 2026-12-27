@@ -9,7 +9,7 @@ import type { Transaction } from "@tiptap/pm/state";
 
 import { BareEditorProvider } from "@/components/editor/LocalDocument";
 import { claimDevice } from "@/client/device-forget";
-import { expansionPlugin, readExpansions } from "./expansion";
+import { expansionPlugin, readExpansions, saveExpansions } from "./expansion";
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { createEditorExtensionsV2, NO_OBSERVATION, sourceOfChange } from "@/editor";
 
@@ -176,7 +176,7 @@ describe("Fraze (ED-94)", () => {
     expect(Object.values(window.localStorage).join()).toContain("Moja fraza");
   });
 
-  it("adds, edits and removes a replacement, preserving the previous list when storage refuses a write", () => {
+  function mountReplacements() {
     const scope = "a".repeat(64);
     claimDevice(scope);
     editor = editorWith("Ogledni tekst.");
@@ -196,6 +196,39 @@ describe("Fraze (ED-94)", () => {
     const click = (name: string) => act(() => {
       [...details.querySelectorAll("button")].find((button) => button.textContent?.trim() === name)!.click();
     });
+    return { scope, details, set, click };
+  }
+
+  it("refuses stale adds, edits and deletes after another tab changes the list, retaining the draft", () => {
+    const { scope, details, set, click } = mountReplacements();
+    const first = { shortcut: "pr", phrase: "Primjer." };
+    const draft = { shortcut: "moj", phrase: "Moj tekst." };
+    const changed = { ...first, phrase: "Drugi primjer." };
+    const fields = () => [...details.querySelectorAll("input")].map((input) => input.value);
+    set(0, draft.shortcut); set(1, draft.phrase);
+    saveExpansions(scope, [first]);
+    click(t.add);
+    expect(details.textContent).toContain(t.conflict);
+    expect(fields()).toEqual([draft.shortcut, draft.phrase]);
+    expect(readExpansions(scope)).toEqual([first]);
+    click(t.add);
+    expect(readExpansions(scope)).toEqual([first, draft]);
+    click(t.edit); set(1, "Nacrt.");
+    saveExpansions(scope, [changed, draft]);
+    click(t.update);
+    expect(details.textContent).toContain(t.conflict);
+    expect(fields()).toEqual([first.shortcut, "Nacrt."]);
+    expect(readExpansions(scope)).toEqual([changed, draft]);
+    saveExpansions(scope, [first]);
+    click(t.remove);
+    expect(details.textContent).toContain(t.conflict);
+    expect(fields()).toEqual([first.shortcut, "Nacrt."]);
+    expect(readExpansions(scope)).toEqual([first]);
+    expect(details.querySelectorAll("[data-expansion]")).toHaveLength(1);
+  });
+
+  it("adds, edits and removes a replacement, preserving the previous list when storage refuses a write", () => {
+    const { scope, details, set, click } = mountReplacements();
     set(0, "np k"); set(1, "Prva fraza."); click(t.add);
     expect(details.textContent).toContain(t.invalid);
     set(0, "npk"); click(t.add);
