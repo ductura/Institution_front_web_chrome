@@ -26,7 +26,6 @@ import Document from "@tiptap/extension-document";
 import Heading from "@tiptap/extension-heading";
 import History from "@tiptap/extension-history";
 import Italic from "@tiptap/extension-italic";
-import Paragraph from "@tiptap/extension-paragraph";
 import Placeholder from "@tiptap/extension-placeholder";
 import Text from "@tiptap/extension-text";
 import { PluginKey } from "@tiptap/pm/state";
@@ -57,6 +56,7 @@ import {
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
 import { BulletItemV5, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike, TableV5 } from "./extensions-v5";
+import { ParagraphWithLook } from "./paste-look";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
 import { createNodeIdentityPlugin, mintMissingIds, repeatedNodeIds, type NodeIdMinter } from "./identity";
@@ -254,7 +254,7 @@ export function createEditorExtensions(
 ): Extensions {
   return [
     Document,
-    Paragraph,
+    ParagraphWithLook,
     MarkedHeading.configure({ levels: [...F1_HEADING_LEVELS] }),
     BulletItem,
     Text,
@@ -299,7 +299,7 @@ export function createEditorExtensionsV2(
 ): Extensions {
   return [
     DocumentV2,
-    Paragraph,
+    ParagraphWithLook,
     MarkedHeading.extend({ content: "text*" }).configure({ levels: [...F1_HEADING_LEVELS] }),
     BulletItem,
     Text,
