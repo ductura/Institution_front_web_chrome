@@ -24,6 +24,12 @@ const sizes = async (page: Page) => {
   return { sheet, room };
 };
 
+// One page, gap below it included, stands in the stage.
+const onePage = async (page: Page) => {
+  const { sheet, room } = await sizes(page);
+  return sheet.width * 1123 / 794 <= room.height + 2;
+};
+
 async function choose(page: Page, label: string) {
   await pickAllTool(page, /^Prikaz i čitanje$/u);
   const settings = page.getByRole("dialog", { name: "Prikaz i čitanje", exact: true });
@@ -35,7 +41,7 @@ async function choose(page: Page, label: string) {
 test.describe("1440px", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("page width and whole page scale the page and stay after a reload", async ({ page }, info) => {
+  test("page width and whole page scale the page", async ({ page }, info) => {
     await openDraft(page);
     const shot = async (name: string) => {
       for (const theme of ["dark", "light"] as const) {
@@ -55,18 +61,21 @@ test.describe("1440px", () => {
     await shot("sirina");
 
     await choose(page, "Cijela stranica");
-    // One page, gap below it included, stands in the stage.
-    const onePage = async () => {
-      const { sheet, room } = await sizes(page);
-      return sheet.width * 1123 / 794 <= room.height + 2;
-    };
-    await expect.poll(onePage).toBe(true);
+    await expect.poll(() => onePage(page)).toBe(true);
     await shot("cijela");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  // Its own test: with the six axe passes above, one test ran past 30 s on a loaded CI runner.
+  test("the chosen zoom stays after a reload", async ({ page }) => {
+    await openDraft(page);
+    await choose(page, "Cijela stranica");
+    await expect.poll(() => onePage(page)).toBe(true);
 
     await page.reload();
     await expect(paper(page).locator('.ProseMirror[contenteditable="true"]')).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    await expect.poll(onePage).toBe(true);
+    await expect.poll(() => onePage(page)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });

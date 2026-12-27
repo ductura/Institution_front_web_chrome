@@ -222,11 +222,12 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       // A rounded zoom must not change the page width and move words between pages.
       el.style.setProperty("--a4-width", SHEET_TRUE_WIDTH + "px");
       el.style.setProperty("--sheet-fit", String(fit));
+      if (pageZoom === "normal") delete el.dataset.pageZoom; else el.dataset.pageZoom = pageZoom;
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     measure();
-    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); el.style.removeProperty("--a4-width"); };
+    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); el.style.removeProperty("--a4-width"); delete el.dataset.pageZoom; };
   }, [pageZoom]);
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
   // whole tree (30 000 words: ~100 ms a key).
