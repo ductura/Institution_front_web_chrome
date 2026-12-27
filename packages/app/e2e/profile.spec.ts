@@ -207,7 +207,7 @@ test("student retries a failed settings read, then saves without losing another 
   await expect(comment).not.toBeChecked();
 });
 
-test("every section of the settings opens alone, passes axe in both themes and fits a phone", async ({ page }) => {
+async function openSettings(page: Page) {
   await fakeServer(page, { saved: null, posts: [], me: 0, login: 0 });
   await page.goto("/aplikacija/profil");
   const index = page.getByRole("navigation", { name: "Postavke profila" });
@@ -215,7 +215,12 @@ test("every section of the settings opens alone, passes axe in both themes and f
   const names = await index.getByRole("link").allTextContents();
   expect(names).toEqual(["Vaš profil", "Jezik i regija", "Izgled", "Zadani prikazi", "Obavijesti u aplikaciji", "Veza za kalendar", "Prečaci", "Dvostruka potvrda"]);
   const open = page.getByRole("main").locator("[data-settings-section]:visible");
-  for (const theme of ["dark", "light"] as const) {
+  return { index, names, open };
+}
+
+for (const theme of ["dark", "light"] as const) {
+  test(`every settings section opens alone and passes axe in the ${theme} theme`, async ({ page }) => {
+    const { index, names, open } = await openSettings(page);
     await setTheme(page, theme);
     for (const name of names) {
       await index.getByRole("link", { name, exact: true }).click();
@@ -224,7 +229,14 @@ test("every section of the settings opens alone, passes axe in both themes and f
       await expect(open.getByRole("heading", { level: 2 })).toHaveText(name);
       await axe(page);
     }
-  }
+  });
+}
+
+test("every settings section fits a phone and returns to the index", async ({ page }) => {
+  const { index, names, open } = await openSettings(page);
+  await setTheme(page, "light");
+  await index.getByRole("link", { name: "Dvostruka potvrda" }).click();
+  await expect(open.getByRole("heading", { level: 2 })).toHaveText("Dvostruka potvrda");
   await page.setViewportSize({ width: 320, height: 740 });
   for (const name of names) {
     await page.getByRole("link", { name: "Sve postavke" }).click();
