@@ -196,11 +196,10 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     const z = cssZoomOf(dom);
     // On a phone the full-width rendering is independent of the stored desktop percentage.
     const w0 = dom.hasAttribute("data-wrap") ? full * Number(node.attrs.widthPercent) / 100 : box.getBoundingClientRect().width / z;
-    const win = dom.ownerDocument.defaultView;
-    const viewportWidth = win?.innerWidth;
+    const viewportWidth = dom.ownerDocument.defaultView?.innerWidth;
     // A rotated sheet changes the relation between the pointer and the stored
     // percentage. Never commit a preview measured against the old sheet.
-    const reflowed = () => win?.innerWidth !== viewportWidth || available() !== full || cssZoomOf(dom) !== z;
+    const reflowed = () => dom.ownerDocument.defaultView?.innerWidth !== viewportWidth || available() !== full || cssZoomOf(dom) !== z;
     const onResize = () => { if (reflowed()) reset(); };
     let width = Number(node.attrs.widthPercent);
     const move = (e: PointerEvent) => {
@@ -210,7 +209,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     };
     const reset = () => {
       cancel = undefined;
-      win?.removeEventListener("resize", onResize);
+      dom.ownerDocument.defaultView?.removeEventListener("resize", onResize);
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
@@ -225,7 +224,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
       if (e.type === "pointerup" && !reflowed()) save(width, true);
     };
     cancel = reset;
-    win?.addEventListener("resize", onResize);
+    dom.ownerDocument.defaultView?.addEventListener("resize", onResize);
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);
