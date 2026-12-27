@@ -150,7 +150,7 @@ export function ProofDialog({ state, dispatch, onSave, onCancel, onPdfPage, onFi
         <p className={styles.notice} role="status" data-notice={state.notice.kind}>{noticeText(state.notice)}</p>
       )}
       {pdf && !pdf.loading && picture && (
-        <ParaphraseCheck key={JSON.stringify([state.sourceId, pdf.page, state.page])} runs={state.runs} sending={sending} />
+        <ParaphraseCheck key={JSON.stringify([state.sourceId, pdf.page])} runs={state.runs} sending={sending} />
       )}
       <div className={styles.stage} tabIndex={0} role="group" aria-label={t.canvasLabel} onKeyDown={key}>
         {/* The sheet is exactly the drawn canvas: the pointer and the frame are measured on it, not on the scrolled stage. */}

@@ -5,7 +5,8 @@ import { id } from "./fixtures/teacher-submitted";
 import { expect, test } from "./fixtures/test";
 
 const SOURCE = { id: id(600), type: "book", authors: [{ kind: "person", family: "Oglednić", given: "Ivo" }], year: 2019, title: "Ogledna knjiga o vrtovima", place: "Zagreb", publisher: "Ogledna naklada" };
-const DOCUMENT = Buffer.from(canonicalizeJcs({ schemaVersion: 4, sources: [SOURCE], nodes: [
+const OTHER = { ...SOURCE, id: id(602), year: 2018, title: "Ogledni atlas rijeka" };
+const DOCUMENT = Buffer.from(canonicalizeJcs({ schemaVersion: 4, sources: [SOURCE, OTHER], nodes: [
   { type: "paragraph", id: id(1), children: [{ type: "text", text: "Vrt okuplja susjede.", marks: [] }] },
 ] }));
 
@@ -54,14 +55,16 @@ test("the student compares wording on demand, privately and only on the current 
   });
 
   await page.getByRole("tab", { name: /^Izvori/u }).click();
-  await page.locator("[data-literature-entry]").getByRole("button", { name: "Detalji" }).click();
-  const chooser = page.waitForEvent("filechooser");
-  await page.locator("[data-source-proofs]").getByRole("button", { name: "PDF", exact: true }).click();
-  await (await chooser).setFiles({ name: "vrt.pdf", mimeType: "application/pdf", buffer: localPdf() });
   const dialog = page.getByRole("dialog", { name: "Potvrda iz izvora" });
   const toggle = dialog.getByText("Provjera parafraze", { exact: true });
-  await expect(toggle).toBeVisible({ timeout: 20_000 });
-  await toggle.click();
+  const openPdf = async (source: typeof SOURCE) => {
+    await page.locator("[data-literature-entry]").filter({ hasText: source.title }).getByRole("button", { name: "Detalji" }).click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator(`[data-source-proofs="${source.id}"]`).getByRole("button", { name: "PDF", exact: true }).click();
+    await (await chooser).setFiles({ name: "vrt.pdf", mimeType: "application/pdf", buffer: localPdf() });
+    await expect(toggle).toBeVisible({ timeout: 20_000 });
+    await toggle.click();
+  };
 
   const marker = "PrivatnoEDNOV11";
   const sentence = marker + " U malom vrtu uz rijeku raste nekoliko divljih biljaka.";
@@ -72,9 +75,28 @@ test("the student compares wording on demand, privately and only on the current 
   const field = dialog.getByLabel("Vaša rečenica");
   const check = dialog.getByRole("button", { name: "Usporedi sa stranicom" });
   const close = dialog.getByText(/Dio rečenice vrlo je blizak/u);
+  // Open the same PDF at the same page for another source. No private draft follows it.
+  await openPdf(OTHER);
+  await field.fill(sentence);
+  await check.click();
+  await expect(close).toBeVisible();
+  await dialog.getByRole("button", { name: "Odustani" }).click();
+  await expect(dialog).toHaveCount(0);
+  const edit = page.getByRole("dialog", { name: "Uredi izvor" });
+  await expect(edit).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
+  await openPdf(SOURCE);
+  await expect(field).toHaveValue("");
+  await expect(close).toHaveCount(0);
   await field.fill(sentence);
   await expect(close).toHaveCount(0);
   await check.click();
+  await expect(close).toBeVisible();
+  // The printed page label is metadata, independent of the loaded PDF page.
+  await dialog.getByLabel("Stranica u izvoru").fill("14");
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue(sentence);
   await expect(close).toBeVisible();
   await field.fill(sentence + " Još.");
   await expect(close).toHaveCount(0);
@@ -85,10 +107,11 @@ test("the student compares wording on demand, privately and only on the current 
   await expect(dialog.getByText("Stranica PDF-a 2 od 2")).toBeVisible();
   await expect(close).toHaveCount(0);
   await expect(toggle).toBeVisible();
-  await dialog.getByLabel("Stranica u izvoru").fill("2");
-  await dialog.getByLabel("Bilješka (nije obvezno)", { exact: true }).fill("Javna biljeska");
   await toggle.click();
   await expect(field).toHaveValue("");
+  await expect(close).toHaveCount(0);
+  await dialog.getByLabel("Stranica u izvoru").fill("2");
+  await dialog.getByLabel("Bilješka (nije obvezno)", { exact: true }).fill("Javna biljeska");
   await field.fill(sentence);
   await check.click();
   await expect(dialog.getByText(/To ne potvrđuje ispravnost parafraze/u)).toBeVisible();
