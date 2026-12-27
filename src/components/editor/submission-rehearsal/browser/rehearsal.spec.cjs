@@ -3,8 +3,8 @@ const { expect, test } = require("@playwright/test");
 const fixture = "/__fixture/submission-rehearsal";
 const assignmentId = "a8ee8f83-2949-4a99-b358-be77cd4938dd";
 const requirements = `/api/v1/student/assignments/${assignmentId}/requirements`;
-const declaration = `/api/v1/student/assignments/${assignmentId}/declaration`;
-// WEB-NUZ-PREDAJA-1 (PR-2): invented declaration states as student.declaration.get gives them.
+const declaration = `/api/v1/student/assignments/${assignmentId}/declaration-v3`;
+// WEB-NUZ-PREDAJA-1 (PR-2): invented declaration states as student.declaration-third.get gives them.
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const BASE = {
   submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
