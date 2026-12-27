@@ -62,6 +62,7 @@ import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
 import { useRecordWithheld } from "./useRecordWithheld";
+import { chapterPlayback } from "./chapter-tracks";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
@@ -308,6 +309,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const sourceCounts = useMemo(() => sessionSources(sourceLog, spans), [sourceLog, spans]);
   const blocksBefore = useCallback((index: number) => replayBlocks(player.documentBefore(index)), [player]);
   const blocksAt = useCallback((index: number) => replayBlocks(player.documentAt(index)), [player]);
+  const chapterSteps = useMemo(() => chapterPlayback({ nodes: finalNodes, changes: allChanges, histories, blocksBefore, blocksAt, kinds, spans }, chapters),
+    [finalNodes, allChanges, histories, blocksBefore, blocksAt, kinds, spans, chapters]);
   const chapterOf = useMemo(() => {
     if (chapters.length === 0) return undefined;
     // The chapters come in the order of the document, so the last one that holds a paragraph is the nearest heading above it.
@@ -1184,7 +1187,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     if (fate) { beginPortion(value, fate.label, [...fate.steps], false); return; }
     const chapter = chapters.find((c) => c.value === value);
     if (chapter) {
-      beginPortion(value, chapter.label, allChanges.filter((c) => c.blockIds.some((id) => chapter.ids.has(id))).map((c) => c.index), false);
+      beginPortion(value, chapter.label, chapterSteps(chapter), false);
       return;
     }
     seek(null);

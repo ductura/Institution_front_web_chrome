@@ -92,8 +92,8 @@ export type ChapterInput = {
 };
 
 /** The row every paragraph of the record belongs to, by the paragraph's id; one that is not in the map belongs to `GONE`. */
-export function chapterHomes({ nodes, changes, blocksBefore }: Pick<ChapterInput, "nodes" | "changes" | "blocksBefore">): { readonly chapters: readonly Chapter[]; readonly rowOf: ReadonlyMap<string, string> } {
-  const chapters = mainChapters(chaptersOf(nodes));
+export function chapterHomes({ nodes, changes, blocksBefore }: Pick<ChapterInput, "nodes" | "changes" | "blocksBefore">,
+  chapters = mainChapters(chaptersOf(nodes))): { readonly chapters: readonly Chapter[]; readonly rowOf: ReadonlyMap<string, string> } {
   const rowOf = new Map<string, string>(nodes.map((node) => [node.id, BEFORE]));
   for (const chapter of chapters) for (const id of chapter.ids) rowOf.set(id, chapter.value);
 
@@ -117,15 +117,34 @@ export function chapterHomes({ nodes, changes, blocksBefore }: Pick<ChapterInput
   return { chapters, rowOf };
 }
 
-export function chapterRows(input: ChapterInput, homes = chapterHomes(input)): readonly ChapterRow[] {
-  const { changes, kinds, spans, lineage } = input, { chapters, rowOf } = homes;
-  if (chapters.length === 0) return [];
+function stepsByChapter(input: ChapterInput, rowOf: ReadonlyMap<string, string>) {
   const about = aboutOf(input);
   const steps = new Map<string, number[]>();
-  for (const change of changes) for (const row of new Set(about.get(change.index)!.map((id) => rowOf.get(id) ?? GONE))) {
+  for (const change of input.changes) for (const row of new Set(about.get(change.index)!.map((id) => rowOf.get(id) ?? GONE))) {
     const own = steps.get(row);
     if (own === undefined) steps.set(row, [change.index]); else own.push(change.index);
   }
+  return steps;
+}
+
+/** Resolve the menu on demand, reading the history of deleted paragraphs once across all row selections.
+ * Titles and subheadings outside the grid keep their own range of blocks in the finished document. */
+export function chapterPlayback(input: ChapterInput, chapters: readonly Chapter[]) {
+  let main: readonly Chapter[] | undefined;
+  let steps: ReadonlyMap<string, number[]> | undefined;
+  return (chapter: Chapter) => {
+    main ??= mainChapters(chapters);
+    if (!main.some(c => c.value === chapter.value))
+      return input.changes.filter(c => c.blockIds.some(id => chapter.ids.has(id))).map(c => c.index);
+    steps ??= stepsByChapter(input, chapterHomes(input, main).rowOf);
+    return steps.get(chapter.value) ?? [];
+  };
+}
+
+export function chapterRows(input: ChapterInput, homes = chapterHomes(input)): readonly ChapterRow[] {
+  const { kinds, spans, lineage } = input, { chapters, rowOf } = homes;
+  if (chapters.length === 0) return [];
+  const steps = stepsByChapter(input, rowOf);
 
   // Text is counted where it stands now, so moving it to another chapter loses none; what is gone is counted where it was written.
   const standing = new Map<string, number>();

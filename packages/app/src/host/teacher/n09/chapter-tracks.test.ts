@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import type { DocumentNodeV3 } from "@/domain/document";
-import { chapterRows, mainChapters } from "./chapter-tracks";
+import { chapterPlayback, chapterRows, mainChapters, type ChapterInput } from "./chapter-tracks";
 import type { LookKind } from "./kinds";
 import { chaptersOf } from "./portions";
 import { lineageOf } from "./text-lineage";
@@ -19,7 +19,7 @@ function rowsOf(steps: readonly (readonly Step[])[], final: DocumentNodeV3[], be
     { entry: "change", index: i + 1, kind: was === now ? "format" : "insert", source: "editor", before: was, after: now, removed: "", inserted: "" } as ParagraphHistoryEntry])));
   const half = Math.ceil(steps.length / 2);
   const read: number[] = [];
-  const rows = chapterRows({
+  const input: ChapterInput = {
     nodes: final, changes: steps.map((step, i) => ({ index: i + 1, blockIds: step.map(([id]) => id) })),
     kinds: new Map(steps.map((_, i) => [i + 1, kinds[i + 1] ?? "type"])),
     spans: [
@@ -28,8 +28,8 @@ function rowsOf(steps: readonly (readonly Step[])[], final: DocumentNodeV3[], be
     ],
     histories, lineage: lineageOf(histories, steps.length), blocksBefore: (index) => { read.push(index); return before[index] ?? null; },
     blocksAt: (index) => after[index] ?? null,
-  });
-  return { rows, read };
+  };
+  return { rows: chapterRows(input), read, input };
 }
 
 const UVOD = heading("h1", "Uvod"), KRAJ = heading("h2", "Zaključak");
@@ -49,6 +49,28 @@ describe("the chapters of a work", () => {
     expect(rows.map((r) => [r.label, r.steps, r.sessions, r.begunBefore])).toEqual([["Uvod", [3], [2], null], ["Zaključak", [1, 2, 4], [1, 2], "Uvod"]]);
     expect(rows[1]!.stretches).toEqual([{ kind: "type", first: 1, last: 1 }, { kind: "replace", first: 2, last: 2 }, { kind: "type", first: 4, last: 4 }]);
     // Nothing was deleted, so no earlier state of the work is read.
+    expect(read).toEqual([]);
+  });
+
+  it("replays the same deleted paragraph from the grid and the menu, without the untouched neighbour", () => {
+    const final = nodes(UVOD, paragraph("a", "Uvodni tekst"), KRAJ, paragraph("b", "Kraj"));
+    const was = nodes(UVOD, paragraph("a", "Uvodni tekst"), paragraph("x", "Nacrt"), KRAJ, paragraph("b", "Kraj"));
+    const { rows, input, read } = rowsOf([[["a", "", "Uvodni tekst"]], [["b", "", "Kraj"]], [["x", "", "Nacrt"], ["b", "Kraj", "Kraj"]],
+      [["x", "Nacrt", ""]]], final, { 4: was });
+    expect(rows.map(row => row.steps)).toEqual([[1, 3, 4], [2]]);
+    const chapters = chaptersOf(final);
+    const playback = chapterPlayback(input, chapters);
+    expect(read).toEqual([4]); // The grid alone has read the state before deletion.
+    expect(chapters.map(playback)).toEqual(rows.map(row => row.steps));
+    expect(read).toEqual([4, 4]); // One additional lookup for the entire menu.
+  });
+
+  it("keeps the narrower scope of a subheading and the full scope of a title outside the grid", () => {
+    const final = nodes(heading("title", "Rad"), heading("h1", "Uvod", 2), paragraph("a", "A"),
+      heading("s", "Cilj", 3), paragraph("x", "X"), heading("h2", "Kraj", 2), paragraph("b", "B"));
+    const { input, read } = rowsOf([[["a", "", "A"]], [["x", "", "X"]], [["b", "", "B"]]], final);
+    const chapters = chaptersOf(final);
+    expect(chapters.map(chapterPlayback(input, chapters))).toEqual([[1, 2, 3], [1, 2], [2], [3]]);
     expect(read).toEqual([]);
   });
 

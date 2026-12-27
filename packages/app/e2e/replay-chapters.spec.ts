@@ -66,6 +66,44 @@ async function open(page: Page, role: ReplayRole, width = 1440) {
 }
 
 for (const role of ["student", "teacher"] as const) {
+  test(`${role}: the chart and scope menu replay the same introduction including its deleted paragraph`, async ({ page }) => {
+    const built = await buildRecordV4([[
+      block("heading", 10, "Uvod"), block("paragraph", 11, "Prvi nacrt."),
+      revise(11, "Prvi", "Drugi"), revise(11, "Drugi", "Treći"), drop(11), block("heading", 20, "Zaključak"),
+    ]]);
+    const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 9,
+      record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    const made = page.locator("[data-made]");
+    await made.getByRole("button", { name: "Uvod", exact: true }).click();
+    await made.getByRole("button", { name: "Reproduciraj poglavlje" }).click();
+    const replay = page.locator("[data-rp-window]");
+    const scope = replay.locator("[data-rp-scope]");
+    const track = replay.getByLabel("Položaj u zapisu");
+    const draft = replay.getByRole("document").locator(`[data-node-id="${id(11)}"]`);
+    const steps = async () => {
+      await expect(scope).toHaveText("Uvod");
+      await track.press("End");
+      const last = await track.getAttribute("aria-valuetext");
+      await track.press("ArrowLeft");
+      await expect(draft).toContainText("Treći");
+      const before = await track.getAttribute("aria-valuetext");
+      await track.press("ArrowLeft");
+      await expect(draft).toContainText("Drugi");
+      return [last, before, await track.getAttribute("aria-valuetext")];
+    };
+    const chart = await steps();
+    const count = await track.getAttribute("max");
+    for (const name of ["Cijeli rad", "Uvod"]) {
+      await scope.click();
+      await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name, exact: true }).click();
+      await expect(scope).toHaveText(name);
+    }
+    await expect(track).toHaveAttribute("max", count!);
+    expect(await steps()).toEqual(chart);
+  });
+
   test(`${role}: the chapters stand in the order of the work, under the sessions that worked on them`, async ({ page }) => {
     const made = await open(page, role);
     await setTheme(page, "dark");
