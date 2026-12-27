@@ -1,8 +1,12 @@
 /* SL-1: no card and no filled block, only a line above and the bar; on the editor's own tokens. */
 .space { margin-block-start: 20px; padding-block-start: 14px; border-block-start: 1px solid var(--rule-2); }
+.space.alone { margin: 0; padding: 0; border: 0; }
 .head { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 9px; color: var(--ink); font-size: var(--fs-ui); }
 .track { block-size: 4px; border-radius: 2px; background: var(--rule-2); overflow: hidden; }
 .track span { display: block; block-size: 100%; background: var(--ink-2); }
 .space[data-image-space="near"] .track span { background: var(--accent); }
 .space[data-image-space="full"] .track span { background: var(--error); }
 .about { margin: 9px 0 0; color: var(--ink-2); font-size: var(--fs-ui); line-height: 1.45; }
+
+/* The picture stands off the caption's label, as in the approved sample. */
+canvas.preview:not([hidden]) { margin-block-end: 16px; }

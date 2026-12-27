@@ -13,6 +13,7 @@ import styles from "../shell/ogl-dialog.module.css";
 import { Foot } from "../shell/sample-parts";
 import { fitsToDraw } from "./image-size.ts";
 import { ImageSpace } from "./ImageSpace";
+import spaceStyles from "./ImageSpace.module.css";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { useImageSpace } from "./use-image-space";
 
@@ -75,7 +76,7 @@ export function ImageDialog({ file, initialTitle = "", space, onInsert, onClose 
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
   return (
     <Dialog open sheet title={t.dialogTitle} onClose={onClose} initialFocus={first}>
-      <canvas ref={picture} className={styles.exerciseImage} aria-hidden="true" data-image-preview="" hidden />
+      <canvas ref={picture} className={`${styles.exerciseImage} ${spaceStyles.preview}`} aria-hidden="true" data-image-preview="" hidden />
       <label className={styles.field}><span>{t.captionField}</span>
         <input ref={first} type="text" value={title} maxLength={MAX_FIGURE_TEXT_CODE_POINTS} autoComplete="off" onChange={(event) => setTitle(event.target.value)} onKeyDown={onEnter} /></label>
       {room ? <ImageSpace usage={room.usage} state={room.verdict.state} text={room.verdict.text} /> : null}

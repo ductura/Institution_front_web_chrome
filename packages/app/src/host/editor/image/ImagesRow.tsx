@@ -33,7 +33,7 @@ export function ImagesRow({ assignmentId, row, read = readFromServer }: {
     <>
       {row(`${roomText(usage)}, ${countText(usage)}`, () => setOpen(true))}
       <Dialog open={open} sheet title={imageHostHr.space.title} onClose={() => setOpen(false)}>
-        <ImageSpace usage={usage} state={stateOfRoom(usage)} text={`${countText(usage)}. ${imageHostHr.space.deletedCount}`} />
+        <ImageSpace alone usage={usage} state={stateOfRoom(usage)} text={`${countText(usage)}. ${imageHostHr.space.deletedCount}`} />
       </Dialog>
     </>
   );
