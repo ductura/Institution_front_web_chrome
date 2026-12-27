@@ -47,12 +47,12 @@ describe("DOCX review summary", () => {
       .toEqual({ present: { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0 }, lists: { levels: 0, styles: [], starts: [] }, omitted: [] });
   });
 
-  it("names the formatting left out, adds up kinds it does not know and keeps characters of a symbol font apart", () => {
+  it("names the formatting left out, adds up kinds it does not know and keeps characters of a symbol font and hidden text apart", () => {
     expect(lostFormatting([
       { kind: "alignment", count: 1 }, { kind: "color", count: 1200 }, { kind: "constructor", count: 2 },
-      { kind: "laterKind", count: 3 }, { kind: "strikethrough", count: 4 }, { kind: "symbol", count: 5 },
-    ])).toEqual({ symbols: 5, formats: [["precrtano", 4], ["boja teksta", 1200], ["poravnanje", 1], ["drugo oblikovanje", 5]] });
-    for (const nothing of [undefined, []]) expect(lostFormatting(nothing)).toEqual({ symbols: 0, formats: [] });
+      { kind: "laterKind", count: 3 }, { kind: "strikethrough", count: 4 }, { kind: "symbol", count: 5 }, { kind: "hiddenText", count: 6 },
+    ])).toEqual({ symbols: 5, hidden: 6, formats: [["precrtano", 4], ["boja teksta", 1200], ["poravnanje", 1], ["drugo oblikovanje", 5]] });
+    for (const nothing of [undefined, []]) expect(lostFormatting(nothing)).toEqual({ symbols: 0, hidden: 0, formats: [] });
   });
 
   const text = (value: string, ...marks: ("bold" | "underline" | "imported")[]) => ({ type: "text" as const, text: value, marks: [...marks, "imported" as const] });

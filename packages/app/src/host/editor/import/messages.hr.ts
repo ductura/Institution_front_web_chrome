@@ -47,6 +47,7 @@ export const importHostHr = {
       textBox: "Tekstni okviri",
     },
     lostSymbols: "Znakovi iz fonta sa simbolima koji se ne prenose ispravno",
+    shownHidden: "Tekst koji se u Wordu ne prikazuje, a u radu postaje vidljiv",
     lostFormats: "Oblik koji se ne prenosi, među ostalim",
     lostFormatsShown: (formats: readonly (readonly [name: string, count: number])[]) =>
       formats.map(([name, count]) => `${name}\u00a0(${count.toLocaleString("hr-HR")})`).join(", "),
