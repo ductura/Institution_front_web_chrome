@@ -290,7 +290,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
     const around = host.querySelectorAll('ol[aria-labelledby="rp-around-title"] > li');
     expect([...around].map(row => row.textContent)).toEqual([
-      momentMessages.start, `${momentMessages.current}, 1`, momentMessages.gap(1), momentMessages.end,
+      momentMessages.start, `${momentMessages.current}, 1`, `${momentMessages.gap(1)}. ${m.gapCause}`, momentMessages.end,
     ]);
   });
 

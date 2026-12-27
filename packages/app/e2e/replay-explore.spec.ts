@@ -194,7 +194,7 @@ test("a gap in the record stands between the changes it separates", async ({ pag
   const rows = page.locator("[data-explore]").getByRole("list", { name: "Prije i poslije ovog trenutka" }).getByRole("listitem");
   await expect(rows.filter({ hasText: "Praznina u zapisu nakon promjene 1" })).toHaveCount(1);
   const texts = await rows.allTextContents();
-  const gap = texts.indexOf("Praznina u zapisu nakon promjene 1");
+  const gap = texts.indexOf("Praznina u zapisu nakon promjene 1. Uzrok nepoznat.");
   expect(texts[gap - 1]).toBe("Odabrani trenutak, 1");
   expect(texts[gap + 1]).toContain("NASTAVAK");
 });

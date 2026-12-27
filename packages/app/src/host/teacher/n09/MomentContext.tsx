@@ -1,5 +1,6 @@
 import { type ReactNode, Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { momentMessages as m } from "./moment.messages.hr";
+import { n09Messages } from "./messages.hr";
 import { momentWindow, recordGaps, WINDOW_SIZES, type MomentRow } from "./moment-window";
 import { excerpt, type ChangeGroup } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
@@ -26,7 +27,7 @@ export function MomentContext({ groups, boundaries, step, title, evidence, onPic
   const whole = around.atStart && around.atEnd;
   const canWiden = !whole && level < WINDOW_SIZES.length - 1;
   const row = (item: MomentRow) => item.entry === "gap"
-    ? <li key={`gap-${item.after}`}>{m.gap(item.after)}</li>
+    ? <li key={`gap-${item.after}`}>{m.gap(item.after)}. {n09Messages.gapCause}</li>
     : <li key={item.group.first}><button type="button" onClick={() => { picked.current = true; onPick(item.group.last); }}>
       <span>{item.group.session !== null && pm.session(item.group.session)} <small>{pm.range(item.group.first, item.group.last)}</small></span>
       <strong>{title(item.group)}</strong> <span>{excerpt(item.group.inserted || item.group.removed, 74)}</span>
