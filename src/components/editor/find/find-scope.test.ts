@@ -101,6 +101,18 @@ describe("the scope of a search", () => {
     expect(outcome.tr.doc.textContent).toBe(expected);
   });
 
+  it.each([["«", "»"], ["»", "«"], ['"', '"'], ["„", "“"]])(
+    "keeps prose between spaced %s and %s quotations out of replace-all", (left, right) => {
+      const phrase = (word: string) => `${left} prva ${word} ${right}, veza ${left} druga ${word} ${right}.`;
+      const doc = documentOf([{ type: "paragraph", attrs: id("a"), content: text(phrase("veza")) }]);
+      const result = findMatches(doc, "veza", false, matchInScope(doc, "quote", 0, doc.content.size))!;
+      const outcome = replaceEvery(EditorState.create({ doc }), result, "nova");
+      if (!outcome.ok) throw new Error(outcome.reason);
+      expect(outcome.count).toBe(2);
+      expect(outcome.tr.doc.textContent).toBe(phrase("nova"));
+    },
+  );
+
   it("does not treat two inch marks as a quotation", () => {
     const d = documentOf([{ type: "paragraph", attrs: id("a"), content: text('12" veza 15"') }]);
     expect(findMatches(d, "veza", false, matchInScope(d, "quote", 0, d.content.size))!.matches).toEqual([]);

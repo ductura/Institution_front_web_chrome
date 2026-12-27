@@ -65,8 +65,8 @@ export function matchInScope(doc: ProseMirrorNode, scope: FindScope, from: numbe
   };
 }
 
-/** A double mark can close one pair or open the next one. After whitespace or
- * opening punctuation it starts a new pair, even when the next character is punctuation. */
+/** A double mark can close one pair or open the next. A space inside the closing
+ * mark must not turn it into the start of a quotation over the intervening prose. */
 function quotationRanges(text: string): { from: number; to: number }[] {
   const ranges: { from: number; to: number }[] = [];
   const closes: Record<string, string> = { "„": "“”", "“": "”", "«": "»", "»": "«", '"': '"' };
@@ -75,7 +75,11 @@ function quotationRanges(text: string): { from: number; to: number }[] {
     const at = mark.index;
     const before = text[at - 1] ?? "";
     const after = text[at + 1] ?? "";
-    const opens = Boolean(closes[mark[0]]) && !/[\p{L}\p{N}]/u.test(before);
+    // In « text », the comma belongs to the surrounding sentence. Keep an
+    // opening parenthesis or an ellipsis introducing words inside the quote.
+    const trailing = /\p{Pe}/u.test(after) ||
+      (/[,;:!?.…]/u.test(after) && !/[\p{L}\p{N}.]/u.test(text[at + 2] ?? ""));
+    const opens = !trailing && Boolean(closes[mark[0]]) && !/[\p{L}\p{N}]/u.test(before);
     const ends = start >= 0 && closes[text[start]!]!.includes(mark[0]);
     const openingContext = opens && /[\s\p{Ps}\p{Pi}\p{Pd}:]/u.test(before) && /\S/u.test(after);
     if (ends && !openingContext && !/[\p{L}\p{N}]/u.test(after)) {
