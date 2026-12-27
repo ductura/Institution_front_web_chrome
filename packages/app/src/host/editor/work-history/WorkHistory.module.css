@@ -8,6 +8,9 @@
 /* A text that is no page of the work: no edge, ground or lift of its own. */
 .flat { --work-paper-edge: transparent; --work-stage-padding: 0; --work-paper-width: none; margin-top: 18px; }
 .flat.flat :global(.sheet)[data-paged], .flat.flat :global(.sheet) { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* The lines above the text and the notes below it are in the type of the text. */
+.flat.flat :global(.sheet[data-paged] :is([data-cover], [data-sheet-footnotes])) { font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); }
+.flat.flat :global(.sheet [data-cover]) { margin-bottom: 14px; }
 .flat.flat.flat :global(.sheet[data-paged] [role="document"]) > div { white-space: pre-wrap; }
 .flat.flat.flat :global(.sheet[data-paged] [role="document"]) > div > :is(h1, p) { text-align: start; }
 

@@ -2,19 +2,30 @@
 
 // OPORAVAK-SLANJA: the texts of this device that the author replaced with the server's version, in "Povijest rada": a row
 // for each and its text only for reading. The text goes back into the work only by the author's own paste.
-import { useEffect, useState } from "react";
+import type { Editor } from "@tiptap/core";
+import { useEffect, useMemo, useState } from "react";
 
-import { useLocalKeptCopies } from "@/components/editor/LocalDocument";
+import { useLocalEditorIfAny, useLocalKeptCopies } from "@/components/editor/LocalDocument";
 import type { PageFormat } from "@/components/editor/pages/page-format";
-import { nodeText } from "@/components/replay/replay-view";
+import { workText } from "@/components/editor/work-text";
 import { OglEntry, OglIcon, OglNote, oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
-import { savedWork, type WorkBlocks } from "../../shared/work-paper/saved-work";
+import { savedJson, savedWork } from "../../shared/work-paper/saved-work";
 import { copyText } from "../ogl-alati/copy-text";
 import { workHistoryHr as t } from "./messages.hr";
 import { TextPaper } from "./VersionPaper";
 import styles from "./WorkHistory.module.css";
 
-export type DeviceCopy = { readonly id: number; readonly at: string; readonly work: WorkBlocks | null };
+export type DeviceCopy = { readonly id: number; readonly at: string; readonly document: string };
+
+/** The copy as the plain text of a work, by the schema of the open one; "" when it cannot be read. */
+function textOf(editor: Editor | null, document: string): string {
+  try {
+    const json = savedJson(document);
+    return editor === null || json === null ? "" : workText(editor.schema.nodeFromJSON(json));
+  } catch {
+    return "";
+  }
+}
 
 /** The copies of the open work, newest first, read each time the window opens; "failed" when the device does not give them. */
 export function useDeviceCopies(open: boolean): readonly DeviceCopy[] | "failed" {
@@ -26,8 +37,8 @@ export function useDeviceCopies(open: boolean): readonly DeviceCopy[] | "failed"
     void read().then((found) => {
       if (!live) return;
       // A text the author kept went into the work, so it is not listed.
-      setCopies(found === null ? "failed" : found.filter(({ keep }) => keep === undefined)
-        .map(({ id, decidedAt, document }) => ({ id, at: decidedAt, work: savedWork(JSON.stringify(document)) })));
+      setCopies(found === null ? "failed" : found.filter(({ keep, kept }) => keep === undefined && kept === undefined)
+        .map(({ id, decidedAt, document }) => ({ id, at: decidedAt, document: JSON.stringify(document) })));
     });
     return () => { live = false; };
   }, [open, read]);
@@ -52,8 +63,9 @@ export function DeviceCopyRows({ copies, day, onOpen }: { copies: readonly Devic
 
 export function DeviceCopyView({ copy, format, onBack }: { copy: DeviceCopy; format: PageFormat | undefined; onBack: () => void }) {
   const [said, setSaid] = useState<{ readonly text: string; readonly ok: boolean } | null>(null);
-  const { work } = copy;
-  const text = work === null ? "" : work.nodes.map((node) => nodeText(node)).join("\n\n");
+  const editor = useLocalEditorIfAny();
+  const work = useMemo(() => savedWork(copy.document), [copy]);
+  const text = useMemo(() => textOf(editor, copy.document), [editor, copy]);
   const put = async () => {
     const done = await copyText("", text);
     setSaid(done.kind === "copied" ? { text: t.deviceCopied, ok: true } : { text: t.deviceNotCopied, ok: false });

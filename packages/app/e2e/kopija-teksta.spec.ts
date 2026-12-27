@@ -21,7 +21,7 @@ const STARTING = [
 ];
 
 async function serve(page: Page) {
-  const state = { refusing: true };
+  const state: { refusing: boolean; events: { source: string; steps: string }[] } = { refusing: true, events: [] };
   const fake = generatedServer("puno");
   const doc = structuredClone(FIXTURE_V4) as { nodes: unknown[] };
   doc.nodes = STARTING;
@@ -29,7 +29,14 @@ async function serve(page: Page) {
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path.startsWith("/api/v1/evidence/commit")) return state.refusing ? route.fulfill({ status: 422, json: { status: "invalid" } }) : undefined;
+    if (path.startsWith("/api/v1/evidence/commit")) {
+      if (state.refusing) return route.fulfill({ status: 422, json: { status: "invalid" } });
+      for (const segment of (request.postDataJSON() as { segments: string[] }).segments) {
+        const { events } = JSON.parse(Buffer.from(segment, "base64").toString("utf8")) as { events: { source: string; steps: unknown }[] };
+        state.events.push(...events.map(({ source, steps }) => ({ source, steps: JSON.stringify(steps) })));
+      }
+      return undefined; // The receipt is not part of this test.
+    }
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return undefined;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -50,8 +57,8 @@ for (const width of [1440, 390]) {
     test.slow();
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.setViewportSize({ width, height: 900 });
-    const shot = async (name: string) => {
-      if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/${name}-${width}-tamna.png`, animations: "disabled" });
+    const shot = async (name: string, theme = "tamna") => {
+      if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/${name}-${width}-${theme}.png`, animations: "disabled" });
     };
     const server = await serve(page);
     await page.goto(`/aplikacija${work.path}`);
@@ -90,5 +97,21 @@ for (const width of [1440, 390]) {
     await axe(page, test.info(), `kopija-otvorena-${width}`);
     await shot("4-u-meduspremniku");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    // One type for the whole copy, the study and place lines above the text too.
+    const types = await opened.locator('[role="document"] p').evaluateAll((all) => [...new Set(all.map((one) => `${getComputedStyle(one).fontFamily} ${getComputedStyle(one).fontSize}`))]);
+    expect(types).toHaveLength(1);
+    await setTheme(page, "light");
+    await axe(page, test.info(), `kopija-otvorena-svijetla-${width}`);
+    await shot("4-u-meduspremniku", "svijetla");
+
+    // The text goes back only by the author's own paste, and the record says so.
+    expect(server.events).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(opened).toHaveCount(0);
+    await editorOf(page).focus();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Control+V");
+    await expect(editorOf(page)).toContainText(MINE);
+    await expect.poll(() => server.events.filter(({ steps }) => steps.includes(MINE)).map(({ source }) => source), { timeout: 30_000 }).toEqual(["paste"]);
   });
 }

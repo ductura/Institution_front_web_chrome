@@ -1400,6 +1400,7 @@ export class AtomicDexieJournal {
             document: owed.document, revision: opening.currentRevision, ...(owed.over === undefined ? {} : { over: owed.over }),
             ...(unreceived ? { stepsNotReceived: true as const } : {}),
           } } : {}),
+          ...(keep ? { kept: true as const } : {}),
         });
         await this.db.pending.bulkDelete(rows.map((row): [string, number] => [documentId, row.localSeq]));
         // The authorized recovery discards these unconfirmed segments and their labels together.
@@ -1554,7 +1555,10 @@ export class AtomicDexieJournal {
       "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents, this.db.salvage],
       async () => {
         if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
-        await this.db.salvage.where("documentId").equals(documentId).modify((copy) => { delete copy.keep; });
+        await this.db.salvage.where("documentId").equals(documentId).modify((copy) => {
+          if (copy.keep !== undefined) copy.kept = true;
+          delete copy.keep;
+        });
         await this.db.pending.where("documentId").equals(documentId).delete();
         await this.db.restoreIntents.where("documentId").equals(documentId).delete();
         await this.db.works.delete(documentId);
