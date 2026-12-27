@@ -261,7 +261,8 @@ export function parseRis(text: string): RefRecord[] {
     });
     f = null;
   };
-  for (const line of text.split(/\r?\n/)) {
+  // Match the format detector even when a UTF-8 BOM precedes the first record.
+  for (const line of text.trimStart().split(/\r\n?|\n/u)) {
     const m = /^([A-Z][A-Z0-9])\s{1,2}-\s?(.*)$/.exec(line);
     if (!m) continue;
     if (m[1] === "TY") { close(); f = {}; }
