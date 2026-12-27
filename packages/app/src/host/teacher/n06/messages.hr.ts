@@ -77,6 +77,9 @@ export const workFrameMessages = {
   noneAbove: (threshold: string): string => `Nijedan iznad ${threshold}`,
   inserts: "Umetci",
   insertsEmpty: "Nema umetaka iznad praga.",
+  // R-172 with R-112: the student reads this column too, so the line addresses neither reader.
+  insertsRule: (threshold: string): string =>
+    `Popisuju se umetci dulji od ${threshold} u jednoj radnji. Popis ne kaže odakle je tekst i iz njega ništa ne slijedi samo od sebe.`,
   insertsSmaller: (n: number, threshold: string): string => `Još ${n} ${n === 1 ? "manji" : "manjih"} od ${threshold}, bez popisa.`,
   statusVersion: (n: number): string => `Verzija ${n}`,
   // PRIKAZ-RADA-GRAF: "Kako je rad nastao", the sessions as a timeline.
