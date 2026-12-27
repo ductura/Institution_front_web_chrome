@@ -7,9 +7,10 @@ import type { Editor } from "@tiptap/core";
 import { insertAcademicAtom } from "@/components/editor/footnotes/inline-atoms";
 
 import { prepareFootnoteText } from "./footnote-model";
+import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
 
 export const selectionToFootnoteHr = {
-  label: "Označeno u fusnotu",
+  label: names.toFootnote,
   needsText: "Označite tekst unutar jednog odlomka.",
   failed: "Ovdje se fusnota ne može umetnuti.",
 } as const;

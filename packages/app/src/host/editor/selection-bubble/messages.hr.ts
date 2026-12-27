@@ -1,3 +1,5 @@
+import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
+
 export const selectionBubbleHr = {
   label: "Radnje za označeni tekst",
   menuLabel: "Izbornik teksta",
@@ -14,9 +16,9 @@ export const selectionBubbleHr = {
     bold: "Podebljano",
     italic: "Kurziv",
     cite: "Navod",
-    stash: "Odloži",
+    stash: names.stash,
     clipboard: "U međuspremnik",
-    comment: "Komentar",
+    comment: names.comment,
     openLink: "Otvori poveznicu",
     removeLink: "Ukloni poveznicu",
     "heading.level2": "U poglavlje",

@@ -1,4 +1,6 @@
 // ED-108: texts of the "Zalijepljeno. Što je ovo?" offer (prototype toolbar2.js `X.hooks.paste`, `menu-pnote`).
+import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
+
 export const pasteWhatHr = {
   title: "Zalijepljeno. Što je ovo?",
   record: "Zapis rada ovo bilježi kao lijepljenje. Isto vidi i nastavnik.",
@@ -7,7 +9,7 @@ export const pasteWhatHr = {
   quoteHint: "navodnici i izvor",
   note: "Bilješka uz izvor",
   noteHint: "ne ide u tekst rada",
-  stash: "Odloži za poslije",
+  stash: names.stash,
   stashHint: "miče iz teksta",
   keep: "Ostavi u tekstu",
   keepHint: "ostaje kako je",

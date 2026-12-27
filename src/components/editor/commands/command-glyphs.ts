@@ -4,6 +4,7 @@
  * Entries the sample has no command for (ours only: cleanText, heading1, heading2, heading3, heading, aiDeclaration, spellingToggle, spellingNext, nextComment, prevComment, noteSelf, writingStart, writingEnd, tab:work, source) use a Lucide glyph of the same set.
  */
 import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
+import { commandNamesHr as names } from "./command-names.hr";
 
 const GLYPHS: Readonly<Record<string, string>> = {
   GraduationCap: "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>",
@@ -200,7 +201,7 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   firstSteps: "Vodič kroz editor",
   find: "Pronađi",
   "tab:comments": "Razgovori",
-  comment: "Komentiraj",
+  comment: names.comment,
   "tab:sources": "Izvori",
   "tab:assistant": "Pomoćnik",
   notes: "Moje bilješke",
@@ -221,7 +222,7 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   image: "Slika",
   footnote: "Fusnota",
   xref: "Unakrsna uputnica",
-  hole: "Mjesto za dopunu",
+  hole: names.hole,
   specialChar: "Znakovi",
   sheetToc: "Sadržaj",
   importFile: "Uvezi Word ili tekst",
@@ -236,7 +237,7 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   quote: "Blok-citat",
   moveParagraphUp: "Pomakni odlomak gore",
   moveParagraphDown: "Pomakni odlomak dolje",
-  toFootnote: "Odabir u fusnotu",
+  toFootnote: names.toFootnote,
 };
 
 /** ED-OGL-15: the name of the focus command while focus mode is on, as the tool row's button names it (workspace.js:99). */
