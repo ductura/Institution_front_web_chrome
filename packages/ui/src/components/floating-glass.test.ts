@@ -48,7 +48,7 @@ function contrast(a: number[], b: number[]): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
+describe("floating surfaces share dialog glass (VIZ-STAKLO 3/5)", () => {
   const surfaces = [
     ["drawer", ".drawer", null],
     ["toast", ".toast", "var(--radius-card)"],
@@ -56,11 +56,11 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
     ["picker", ".popup", "var(--radius-card)"],
   ] as const;
 
-  it.each(surfaces)("%s fills with glass-raised under the fill, on the glass rim", (key, selector, radius) => {
+  it.each(surfaces)("%s matches the dialog fill, rim and sheen", (key, selector, radius) => {
     const block = decls(css[key], selector);
-    expect(value(block, "background")).toBe("var(--glass-fill), var(--glass-raised)");
-    if (key !== "drawer") expect(value(block, "border")).toBe("1px solid var(--glass-rim)");
-    expect(value(block, "box-shadow")).toContain("var(--glass-sheen)");
+    expect(value(block, "background")).toBe("var(--dialog-fill), var(--dialog-base)");
+    if (key !== "drawer") expect(value(block, "border")).toBe("1px solid var(--dialog-rim)");
+    expect(value(block, "box-shadow")).toContain("var(--dialog-sheen)");
     if (radius) expect(value(block, "border-radius")).toBe(radius);
   });
 
@@ -98,7 +98,7 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
 
   it("floats the drawer, toast and popover on glass-float", () => {
     for (const [key, selector] of [["drawer", ".drawer"], ["toast", ".toast"], ["popover", ".popover"]] as const) {
-      expect(value(decls(css[key], selector), "box-shadow")).toBe("var(--glass-sheen), var(--glass-float)");
+      expect(value(decls(css[key], selector), "box-shadow")).toBe("var(--dialog-sheen), var(--glass-float)");
     }
   });
 

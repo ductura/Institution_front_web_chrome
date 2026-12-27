@@ -103,7 +103,6 @@
   --appearance-wash: #ffffff0d;
   --appearance-active: #ffffff19;
   color: #f8f6f2;
-  background: #202021;
   position: fixed;
   inset: 0 0 0 auto;
   width: 380px;
@@ -121,7 +120,6 @@
   --appearance-wash: #161b2009;
   --appearance-active: #161b2011;
   color: #232323;
-  background: #faf9f6;
   color-scheme: light;
 }
 .appearancePanel header {
@@ -1101,3 +1099,97 @@ html[data-theme="light"] .appearancePanel .motionActions button:first-child { ba
   .appearancePanel .motionCatalogue[open] .motionBody { row-gap:2px; }
   .appearancePanel .motionTune label { padding:0; }
 }
+
+/* Use the shared dialog material, including light, contrast and opaque variants. */
+html .appearancePanel,
+html .quickAppearance .lookPopover,
+html .savedLooks dialog {
+  background: var(--dialog-fill), var(--dialog-base);
+  border-color: var(--dialog-rim);
+  box-shadow: var(--dialog-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  scrollbar-width: thin;
+  scrollbar-color: var(--dialog-rim) transparent;
+}
+html .savedLooks dialog::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: var(--glass-scrim-blur);
+  backdrop-filter: var(--glass-scrim-blur);
+}
+html .appearancePanel {
+  border-radius: 20px;
+  inset: 8px 8px 8px auto;
+}
+html .appearancePanel > header {
+  background: var(--dialog-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: none;
+  padding-bottom: 10px;
+}
+.appearancePanel .inner { padding-top: 6px; }
+.appearancePanel .motionCatalogue summary {
+  border-radius: 12px;
+  padding: 0 12px;
+  background: var(--appearance-wash);
+}
+.appearancePanel .motionCatalogue summary::after { font-weight:400; }
+.appearancePanel .motionCatalogue[open] summary { border:0; margin-bottom:6px; }
+.appearancePanel .themes, .quickAppearance .lookTabs {
+  padding: 4px;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.quickAppearance .lookTabs button[aria-pressed=true]:not([data-theme-switch] *) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--dialog-rim);
+}
+.appearancePanel .pagePalette { margin-top: 18px; }
+@media (max-width:1100px) {
+  html .appearancePanel { inset:auto 4px 4px; width:auto; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :is(.appearancePanel,.lookPopover) :is(button,summary) {
+    transition: background-color 180ms ease, box-shadow 180ms ease, scale 150ms ease;
+  }
+  html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :is(.appearancePanel,.lookPopover) :is(button,summary):active {
+    scale: .97;
+  }
+}
+html:root[data-solid-dialogs][data-page-appearance] {
+  --dialog-base: var(--dialog-ground);
+  --dialog-fill: linear-gradient(transparent, transparent);
+  --dialog-sheen: inset 0 0 transparent;
+}
+.appearancePanel button.windowGlass {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:44px;
+  padding:0 6px 0 0;
+  width:100%;
+}
+.windowGlass span {
+  width:36px;
+  height:22px;
+  border-radius:20px;
+  background:var(--appearance-active);
+  box-shadow:inset 0 0 0 1px var(--appearance-line);
+}
+.windowGlass span::before {
+  content:"";
+  display:block;
+  margin:3px;
+  width:16px;
+  height:16px;
+  background:currentColor;
+  border-radius:50%;
+}
+.windowGlass[aria-checked=true] span { background:var(--page-accent,currentColor); }
+.windowGlass[aria-checked=true] span::before { transform:translateX(14px); background:var(--dialog-ground); }
+@media (prefers-reduced-transparency:reduce) {
+  .appearancePanel button.windowGlass { display:none; }
+}
+html[data-display-contrast=more] .appearancePanel button.windowGlass { display:none; }

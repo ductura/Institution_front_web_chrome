@@ -76,7 +76,7 @@ function observeTheme(changed: () => void) {
   return () => observer.disconnect();
 }
 
-type Variant = { motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
+type Variant = { solid?: boolean; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
 function fresh(light: boolean): Collection {
   return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
@@ -95,7 +95,7 @@ function read(key: string, light: boolean): Collection {
       const row = entry as Partial<Variant> | null;
       if (!row?.background) continue;
       const name = typeof row.name === "string" ? row.name.trim().slice(0, 28) : "";
-      items.push({ motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
+      items.push({ solid: row.solid === true, motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
         background: parseBackground(JSON.stringify(row.background)), type: parseType(row.type) });
     }
     const selected = saved.selected === "b" ? 1 : saved.selected;
@@ -117,6 +117,11 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   const pair = light ? pale : dark;
   const current = pair.items[pair.selected]!;
   const { background: choice, type } = current;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (current.solid) root.dataset.solidDialogs = "true";
+    return () => { delete root.dataset.solidDialogs; };
+  }, [current.solid]);
   useMotion(current.motion, route);
   usePageType(type);
   usePalette(current.palette, light);
@@ -216,6 +221,10 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   </fieldset></>;
   const typography = <PageTypePicker value={type} change={next => patch({ type: next })} />;
   return slot ? createPortal(<>{saved}{zoom}
+    <button className="windowGlass" type="button" role="switch" aria-checked={!current.solid}
+      onClick={() => patch({ solid: !current.solid })}>
+      Stakleni prozori<span aria-hidden="true" />
+    </button>
     <MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />
     <PagePalette value={current.palette} light={light} change={palette => patch({ palette })} />
     {background}{typography}</>, slot) :

@@ -1,9 +1,10 @@
 import { play, standard, type Part } from "./motion-catalogue";
 
+export const toggles = '[role=checkbox],[role=switch],[data-motion-toggle]';
 const choices: Record<Part, string[]> = {
   focus: ['input:not([type=hidden],[type=checkbox],[type=radio]),textarea,select'],
   expand: ['button[aria-expanded],summary'],
-  check: ['[role=checkbox],[role=switch],input[type=checkbox],input[type=radio]'],
+  check: [toggles, 'input[type=checkbox],input[type=radio]'],
   page: ["h1"],
   tabs: ['[role=group] button[aria-pressed], [role=tab]', 'button[aria-pressed],button[aria-selected]'],
   hover: ["a[href],button:not(:disabled)"],
@@ -30,6 +31,7 @@ export function targets(part: Part) {
           results.some(item => item.el === el) || el.offsetWidth < 4 || el.offsetHeight < 2) continue;
       const labelled = document.getElementById(el.getAttribute("aria-labelledby") || "");
       const name = (el.getAttribute("aria-label") || labelled?.textContent || el.getAttribute("title") || el.getAttribute("placeholder") ||
+        (el instanceof HTMLInputElement && el.labels?.[0]?.textContent?.trim()) ||
         el.querySelector("h2,h3")?.textContent || el.firstChild?.nodeValue?.trim() || el.innerText ||
         (part === "loading" ? "Traka napretka" : "")).trim().replace(/\s+/g," ").slice(0,58);
       if (name) results.push({ el, name });
