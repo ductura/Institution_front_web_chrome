@@ -14,6 +14,8 @@ const fake = vi.hoisted(() => ({
   hook: { state: "ready" as string, dues: {} as Record<string, string>, set: null as unknown as (n: string, d: string | null) => Promise<string>, busy: false },
   set: null as unknown as (nodeId: string, day: string | null) => Promise<string>,
   editable: false,
+  level: 1,
+  dispatch: vi.fn(),
 }));
 const setSpy = () => vi.fn(async (_nodeId: string, _day: string | null) => "saved");
 
@@ -35,13 +37,13 @@ vi.mock("./use-chapter-dues", async () => {
 });
 vi.mock("@/components/editor/LocalDocument", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  useLocalEditor: () => ({ isDestroyed: false, registerPlugin() {}, unregisterPlugin() {}, state: { doc: {} }, isEditable: false }),
+  useLocalEditor: () => ({ isDestroyed: false, registerPlugin() {}, unregisterPlugin() {}, state: { doc: {} }, view: { dispatch: fake.dispatch }, isEditable: false }),
   useLocalDocumentId: () => "dok-1",
 }));
 vi.mock("../../../../../editor-core/src/outline/index.ts", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   createTocStore: () => {
-    const snapshot = { entries: [{ key: KEY, id: KEY, level: 1, number: "2", title: "Metode" }], currentKey: KEY, canMoveUp: false, canMoveDown: false, editable: false };
+    const snapshot = { entries: [{ key: KEY, id: KEY, level: fake.level, number: "2", title: "Metode" }], currentKey: KEY, canMoveUp: false, canMoveDown: false, editable: false };
     return { subscribe: () => () => {}, getSnapshot: () => snapshot };
   },
   headingPosition: () => 1,
@@ -65,7 +67,7 @@ HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { th
 describe("ChapterPanel deadline", () => {
   let root: Root | undefined;
   let host: HTMLElement;
-  beforeEach(() => { fake.editable = false; fake.hook.state = "ready"; fake.hook.dues = {}; fake.set = setSpy(); localStorage.clear(); });
+  beforeEach(() => { fake.level = 1; fake.dispatch.mockClear(); fake.editable = false; fake.hook.state = "ready"; fake.hook.dues = {}; fake.set = setSpy(); localStorage.clear(); });
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
   const mount = async () => {
@@ -88,6 +90,34 @@ describe("ChapterPanel deadline", () => {
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
   };
+
+  it("describes the level limit without changing a third-level heading", async () => {
+    fake.editable = true;
+    fake.level = 3;
+    await mount();
+    await openMenu();
+    const sheet = document.body.querySelector("[data-chapter-sheet]")!;
+    const menu = sheet.querySelector('[role="menu"]')!;
+    const note = document.getElementById(menu.getAttribute("aria-describedby")!);
+    expect(note?.getAttribute("role")).toBe("note");
+    expect(note?.textContent).toContain("Četvrta razina naslova nije dostupna.");
+    expect(button(t.chapter.raise).disabled).toBe(false);
+    expect(button(t.chapter.lower)).toBeUndefined();
+    expect(button(t.chapter.addSub)).toBeUndefined();
+    expect(fake.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("still offers a subheading on the second level without a fourth-level notice", async () => {
+    fake.editable = true;
+    fake.level = 2;
+    await mount();
+    await openMenu();
+    const sheet = document.body.querySelector("[data-chapter-sheet]")!;
+    expect(sheet.textContent).not.toContain("Četvrta razina");
+    expect(button(t.chapter.addSub).disabled).toBe(false);
+    expect(button(t.chapter.lower).disabled).toBe(false);
+    expect(fake.dispatch).not.toHaveBeenCalled();
+  });
 
   it("says the chapter has no deadline yet", async () => {
     await mount();

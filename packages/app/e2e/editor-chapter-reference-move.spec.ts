@@ -17,7 +17,7 @@ const paragraph = (n: number, value: string) => ({
 const heading = (n: number, level: number, value: string) => ({ ...paragraph(n, value), type: "heading", level });
 const chapterA = { id: id(3), title: "Prvi sintetički ogled" };
 const chapterB = { id: id(5), title: "Drugi sintetički ogled" };
-const jcs = canonicalizeJcs({
+const documentFor = (deep: boolean) => canonicalizeJcs({
   schemaVersion: 4,
   nodes: [
     heading(1, 1, "Uvodna analiza"),
@@ -26,11 +26,13 @@ const jcs = canonicalizeJcs({
     paragraph(4, "A: Pokusni rezultat."),
     heading(5, 2, chapterB.title),
     paragraph(6, "B: Pokusni rezultat."),
+    ...(deep ? [heading(7, 3, "Treća razina pokusa"), paragraph(8, "Zaključak pokusa.")] : []),
   ],
   sources: [],
 });
 
-async function moveAndCheck(page: Page, touch: boolean) {
+async function openWork(page: Page, deep = false) {
+  const jcs = documentFor(deep);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -52,6 +54,11 @@ async function moveAndCheck(page: Page, touch: boolean) {
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
+  return editor;
+}
+
+async function moveAndCheck(page: Page, touch: boolean) {
+  const editor = await openWork(page);
 
   const toc = page.getByRole("navigation", { name: "Sadržaj na listu" });
   const aBefore = /^1\.1\.?\s+Prvi sintetički ogled/u;
@@ -130,3 +137,21 @@ for (const touch of [false, true]) {
     test("chapter move updates the sheet TOC and live reference without changing the target", ({ page }) => moveAndCheck(page, touch));
   });
 }
+
+test.describe("chapter depth on a phone", () => {
+  test.use({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
+  test("explains the limit without changing the heading", async ({ page }) => {
+    const editor = await openWork(page, true);
+    const before = await editor.textContent();
+    await page.locator('[data-editor-chrome] button[data-shell-icon="rail"]').tap();
+    const drawer = page.locator('dialog[data-drawer-side="left"]');
+    await drawer.getByRole("button", { name: /Radnje za poglavlje: .*Treća razina pokusa/u }).tap();
+    const menu = drawer.locator("[data-chapter-sheet]");
+    const note = menu.getByRole("note").filter({ hasText: "Četvrta razina naslova nije dostupna." });
+    await expect(note).toBeVisible();
+    expect(await note.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    expect(await editor.textContent()).toBe(before);
+  });
+});
