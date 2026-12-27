@@ -36,6 +36,8 @@ async function openFromTasks(page: Page) {
   const server = await serve(page);
   server.refusing = false;
   await page.goto(TASKS);
+  // The list is drawn by the live app; a link clicked before that loads the whole page, and Back would unload it.
+  await expect(page.getByRole("region", { name: "Popis zadataka" }).getByRole("listitem").first()).toBeVisible({ timeout: 20_000 });
   await page.evaluate((href) => { const link = document.createElement("a"); link.href = href; document.body.append(link); link.click(); link.remove(); }, WORK);
   await expect(editorOf(page)).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
@@ -46,12 +48,14 @@ async function typeLast(page: Page) {
   await page.keyboard.press("Control+End");
   await page.keyboard.type(`. ${LAST}`);
 }
-async function lastWordsOnlyInTheSheet(page: Page) {
-  const server = await openFromTasks(page);
+async function typeOnlyInTheSheet(page: Page) {
   await fullDisk(page, true);
   await typeLast(page);
   await expect(page.locator("body")).toContainText("pa se promjene više ne spremaju", { timeout: 20_000 });
-  return server;
+}
+async function lastWordsOnlyInTheSheet(page: Page) {
+  await openFromTasks(page);
+  await typeOnlyInTheSheet(page);
 }
 
 test("a link: the student is told, can take the text, stay, or leave", async ({ page }) => {
@@ -83,6 +87,44 @@ test("Back inside the app asks the same, and goes where it was going once the st
   await question(page).getByRole("button", { name: t.leave }).click();
   await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
   await expect(editorOf(page)).toHaveCount(0);
+});
+
+test("Forward inside the app asks the same", async ({ page }) => {
+  await openFromTasks(page);
+  await leaveByLink(page);
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+  await page.evaluate(() => history.back());
+  await expect(editorOf(page)).toBeVisible({ timeout: 20_000 });
+  await typeOnlyInTheSheet(page);
+  await page.evaluate(() => history.forward());
+  await expect(question(page)).toContainText(t.unsaved);
+  await question(page).getByRole("button", { name: t.leave }).click();
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+});
+
+test("Back after the work was loaded whole: the browser asks, and the work stays", async ({ page }) => {
+  (await serve(page)).refusing = false;
+  await page.goto(TASKS);
+  await page.goto(WORK);
+  await expect(editorOf(page)).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await typeOnlyInTheSheet(page);
+  const asked = page.waitForEvent("dialog");
+  await page.evaluate(() => { setTimeout(() => history.back()); });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await expect(page).toHaveURL(new RegExp(`${WORK}$`));
+  await expect(editorOf(page)).toContainText(LAST);
+});
+
+test("a command of the editor's search (Ctrl+K) that leaves the work asks the same", async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog", { name: "Svi alati" }).getByRole("option", { name: /^Novi rad/u }).click();
+  await expect(question(page)).toContainText(t.unsaved);
+  await question(page).getByRole("button", { name: t.leave }).click();
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
 });
 
 test("the storage works again: the last words are kept and nobody is asked", async ({ page }) => {

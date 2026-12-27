@@ -13,7 +13,15 @@ export function holdLeaving(hold: LeaveHold): () => void {
   return () => { if (held === hold) held = null; };
 }
 
+let leaving = false;
+
 /** Leaves at once, unless the open work took the step over. `to` is the app's path, without the base. */
 export function leaveWork(go: () => void, to?: string): void {
-  if (held?.(go, to) !== true) go();
+  // A step that was let go may itself go through `navigate`; it is not asked about twice.
+  const through = () => {
+    const outer = leaving;
+    leaving = true;
+    try { go(); } finally { leaving = outer; }
+  };
+  if (leaving || held?.(through, to) !== true) through();
 }

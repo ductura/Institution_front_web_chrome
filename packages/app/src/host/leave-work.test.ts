@@ -26,3 +26,16 @@ it("a work that closes late does not release the one opened after it", () => {
   expect(go).not.toHaveBeenCalled();
   second();
 });
+
+it("a step let go later may leave through the host again without a second question", () => {
+  const go = vi.fn();
+  let later: (() => void) | undefined;
+  const hold = vi.fn((step: () => void) => { later = step; return true; });
+  const release = holdLeaving(hold);
+  leaveWork(() => leaveWork(go, "/ogledni-popis"));
+  expect(go).not.toHaveBeenCalled();
+  later!();
+  expect(go).toHaveBeenCalledOnce();
+  expect(hold).toHaveBeenCalledOnce();
+  release();
+});
