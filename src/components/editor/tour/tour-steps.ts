@@ -39,3 +39,6 @@ export const TOUR_STEPS: readonly TourStep[] = [
 
   { section: "Donja traka", title: "Donja traka", text: "Broj riječi, Lekta, povećanje, tema i izvoz u Word.", target: 'footer[aria-label="Stanje rada"]' },
 ];
+
+/** EF-237: the steps of the short tour: the modes, saving, submitting, the contents, every command, citing, writing and the mentor. */
+export const BASIC_TITLES: readonly string[] = ["Načini rada", "Stanje spremanja", "Predaj rad", "Sadržaj rada", "Pronađi alat", "Navod", "Pisanje", "Mentor"];

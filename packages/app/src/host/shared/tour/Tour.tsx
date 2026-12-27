@@ -16,9 +16,16 @@ export type TourStep = { readonly title: string; readonly body: string };
 /** The bubble's words; `step` holds {n} and {total}. */
 export type TourText = { readonly label: string; readonly step: string; readonly skip: string; readonly back: string; readonly next: string; readonly done: string };
 
+/** A choice offered on the first step, such as how much of the guide the person wants. */
+export type TourChoice = { readonly label: string; readonly options: readonly { readonly id: string; readonly label: string }[]; readonly value: string; readonly onChange: (id: string) => void };
+
 export type TourProps = {
   readonly show: boolean;
-  readonly onClose: () => void;
+  /** `finished` on the last step's button; otherwise the person skipped, at the step of that title. */
+  readonly onClose: (finished: boolean, title: string) => void;
+  /** Asked once when the guide opens: the title of the step to go on from. An unknown title starts at the top. */
+  readonly resume?: () => string | null;
+  readonly choice?: TourChoice;
   readonly steps: readonly TourStep[];
   /** One for one with `steps`; a step without a place found shows the bubble in the middle. */
   readonly anchors: readonly TourAnchor[];
@@ -52,19 +59,28 @@ function cutOut(x: number, y: number, w: number, h: number, r: number): string {
 
 /**
  * The page dims and each place is lit in turn, with a bubble beside it. Every close (the last step's button,
- * skip, Escape) calls `onClose`. The step heading takes the focus, not a button, so no ring shows until the
+ * skip, Escape) calls `onClose`, saying whether the end was reached. The step heading takes the focus, not a button, so no ring shows until the
  * keyboard is used.
  */
-export function Tour({ show, onClose: dismiss, steps, anchors, within, text }: TourProps) {
+export function Tour({ show, onClose, resume, choice, steps, anchors, within, text }: TourProps) {
   const [index, setIndex] = useState(0);
-  useEffect(() => { if (show) setIndex(0); }, [show]);
+  const from = useRef({ resume, steps });
+  useEffect(() => { from.current = { resume, steps }; });
+  useEffect(() => {
+    if (!show) return;
+    const title = from.current.resume?.();
+    setIndex(Math.max(0, from.current.steps.findIndex((item) => item.title === title)));
+  }, [show]);
   const id = useId();
   const hole = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const veil = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const step = steps[index]!;
-  const last = index === steps.length - 1;
+  // A shorter list (another choice) can leave the index past the end.
+  const at = Math.min(index, steps.length - 1);
+  const step = steps[at]!;
+  const last = at === steps.length - 1;
+  const skip = () => onClose(false, step.title);
 
   // The hole over the rail place and the bubble beside it, through the CSSOM (CSP has no inline styles).
   useLayoutEffect(() => {
@@ -74,7 +90,7 @@ export function Tour({ show, onClose: dismiss, steps, anchors, within, text }: T
       const lit = hole.current;
       const dim = veil.current;
       if (box === null || lit === null) return;
-      const anchor = anchorOf(anchors, within, index);
+      const anchor = anchorOf(anchors, within, at);
       const rect = anchor?.getBoundingClientRect();
       const found = rect !== undefined && rect.width > 0 && rect.height > 0;
       box.dataset.placed = found ? "beside" : "centre";
@@ -110,18 +126,18 @@ export function Tour({ show, onClose: dismiss, steps, anchors, within, text }: T
       watch?.disconnect();
       removeEventListener("resize", place);
     };
-  }, [show, index, anchors, within]);
+  }, [show, at, anchors, within]);
 
   useEffect(() => {
     if (show) heading.current?.focus();
-  }, [show, index]);
+  }, [show, at]);
 
   if (!show) return null;
 
   function onKeyDown(event: React.KeyboardEvent) {
     if (event.key === "Escape") {
       event.preventDefault();
-      dismiss();
+      skip();
       return;
     }
     if (event.key !== "Tab") return;
@@ -149,19 +165,27 @@ export function Tour({ show, onClose: dismiss, steps, anchors, within, text }: T
         <div className={styles.head}>
           <p className={styles.label}>{text.label}</p>
           <p className={styles.count} aria-live="polite">
-            {text.step.replace("{n}", String(index + 1)).replace("{total}", String(steps.length))}
+            {text.step.replace("{n}", String(at + 1)).replace("{total}", String(steps.length))}
           </p>
         </div>
         <h2 id={id} ref={heading} tabIndex={-1} className={styles.title}>{step.title}</h2>
         <p className={styles.body}>{step.body}</p>
+        {at === 0 && choice !== undefined ? (
+          <div className={styles.choice} role="group" aria-label={choice.label}>
+            <span>{choice.label}</span>
+            {choice.options.map((option) => (
+              <Button key={option.id} tone={option.id === choice.value ? "secondary" : "ghost"} size="dense" aria-pressed={option.id === choice.value} onClick={() => choice.onChange(option.id)}>{option.label}</Button>
+            ))}
+          </div>
+        ) : null}
         <div className={styles.foot}>
           <ol className={styles.dots} aria-hidden="true">
-            {steps.map((item, at) => <li key={item.title} data-on={at === index ? "" : undefined} />)}
+            {steps.map((item, n) => <li key={item.title} data-on={n === at ? "" : undefined} />)}
           </ol>
           <div className={styles.actions}>
-            {last ? null : <Button tone="ghost" size="dense" onClick={dismiss}>{text.skip}</Button>}
-            {index > 0 ? <Button tone="secondary" size="dense" onClick={() => setIndex(index - 1)}>{text.back}</Button> : null}
-            <Button size="dense" onClick={last ? dismiss : () => setIndex(index + 1)}>{last ? text.done : text.next}</Button>
+            {last ? null : <Button tone="ghost" size="dense" onClick={skip}>{text.skip}</Button>}
+            {at > 0 ? <Button tone="secondary" size="dense" onClick={() => setIndex(at - 1)}>{text.back}</Button> : null}
+            <Button size="dense" onClick={last ? () => onClose(true, step.title) : () => setIndex(at + 1)}>{last ? text.done : text.next}</Button>
           </div>
         </div>
       </div>

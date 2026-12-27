@@ -68,6 +68,6 @@ export function EditorHelpMenu({ editor, onSelect, scope = null }: { editor: Edi
     </div>
     <ContextMenu anchor={moreAt} label={HELP} entries={items.map((item) => ({ kind: "item", id: item.key, label: item.label }))}
       onClose={() => setMoreAt(null)} onSelect={(key) => { setMoreAt(null); choose(key); }} />
-    {guide.open && <SpotlightTour steps={guide.steps} onClose={guide.close} focusText={focusText} />}
+    {guide.open && <SpotlightTour steps={guide.steps} startAt={guide.startAt} onClose={guide.close} focusText={focusText} />}
   </>;
 }

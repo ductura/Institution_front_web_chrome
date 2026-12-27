@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The router's query is the address, as in the app.
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 
+import { forgetPersonOnDevice } from "../../../../../../src/client/device-forget.ts";
+import { INTRO_KEY_PREFIX, introStep } from "../../../../../../src/lib/intro-memory.ts";
+import { me } from "../../../../e2e/fixtures/me";
+import { readShellSession } from "../../shell-session";
 import { Guide } from "./Guide";
 import { homeText as t } from "./messages.hr";
 import { HOME_KEY } from "./stored";
@@ -21,7 +25,16 @@ const button = (name: string) => [...document.querySelectorAll("button")].find((
 const click = async (name: string) => { await act(async () => button(name)!.click()); };
 const remembered = () => JSON.parse(localStorage.getItem(HOME_KEY) ?? "{}");
 
-beforeEach(() => {
+/** The shell reads the session of this invented person, as SignedInHost does before it draws a page. */
+const signIn = async (journalScope: string | null) => {
+  const body = journalScope === null ? { error: "unauthorized", code: "unauthorized" } : me({ roles: ["student"], journalScope });
+  await readShellSession((async () => new Response(JSON.stringify(body), { status: journalScope === null ? 401 : 200, headers: { "content-type": "application/json" } })) as typeof fetch);
+};
+const ANA = "a".repeat(64);
+const BOR = "b".repeat(64);
+
+beforeEach(async () => {
+  await signIn(ANA);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -126,5 +139,69 @@ describe("the first-visit guide (Daniel 5. 12.)", () => {
     expect(window.location.search).toBe("");
     await mount();
     expect(bubble()).not.toBeNull();
+  });
+});
+
+describe("EF-219, EF-237: going on where the guide was skipped, with as much help as asked", () => {
+  const steps = t.desk.introSteps;
+  const again = async () => {
+    window.history.pushState(null, "", "/aplikacija/student/moji-zadaci?vodic=1");
+    await mount();
+  };
+
+  it("goes on from the skipped step, and from the top after it was finished", async () => {
+    await mount();
+    await click(t.desk.introNext);
+    await click(t.desk.introNext);
+    await click(t.desk.introSkip);
+    await again();
+    expect(bubble()?.textContent).toContain(`Korak 3 od ${steps.length}`);
+    for (let n = 3; n < steps.length; n++) await click(t.desk.introNext);
+    await click(t.desk.introDone);
+    await again();
+    expect(bubble()?.textContent).toContain(`Korak 1 od ${steps.length}`);
+  });
+
+  it("offers the choice on the first step only and remembers the short one", async () => {
+    await mount();
+    expect(button(t.desk.introLevelAll)?.getAttribute("aria-pressed")).toBe("true");
+    await click(t.desk.introLevelBasic);
+    expect(bubble()?.textContent).toContain("Korak 1 od 3");
+    await click(t.desk.introNext);
+    expect(button(t.desk.introLevelBasic)).toBeUndefined();
+    expect(bubble()?.textContent).toContain(steps[3]!.title);
+    await click(t.desk.introSkip);
+    await again();
+    expect(bubble()?.textContent).toContain("Korak 2 od 3");
+  });
+
+  it("never hands one person's place to another on the same browser", async () => {
+    await mount();
+    await click(t.desk.introLevelBasic);
+    await click(t.desk.introNext);
+    await click(t.desk.introSkip);
+    // Ana signs out without ever opening the editor; Bor signs in on the same browser.
+    forgetPersonOnDevice();
+    await signIn(BOR);
+    // Another person gets a page of their own: nothing of the earlier one stays mounted.
+    act(() => root.unmount());
+    root = createRoot(host);
+    await again();
+    expect(bubble()?.textContent).toContain(`Korak 1 od ${steps.length}`);
+    expect(introStep(BOR, "student")).toBeNull();
+    forgetPersonOnDevice();
+    await signIn(ANA);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await again();
+    expect(bubble()?.textContent).toContain("Korak 2 od 3");
+  });
+
+  it("remembers nothing while it does not know who is signed in", async () => {
+    await signIn(null);
+    await mount();
+    await click(t.desk.introNext);
+    await click(t.desk.introSkip);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith(INTRO_KEY_PREFIX))).toEqual([]);
   });
 });
