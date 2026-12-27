@@ -52,6 +52,7 @@ import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
 import type { ChangeAt } from "../work-overview/change-at";
 import WorkOverview from "../work-overview/WorkOverview";
+import TaskLine from "../work-overview/TaskLine";
 import ParagraphOrigin from "../../shared/paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
 import { replayLink } from "../../shared/replay-entry/entry";
@@ -218,7 +219,7 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
     digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief />}
+    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief about={<TaskLine documentId={documentId} />} />}
     below={(read) => <div className={originStyles.pair}>
       <TextOrigin documentId={documentId} call={text} replayHref={replayHref} />
       <Talk changeAt={changeAt} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />

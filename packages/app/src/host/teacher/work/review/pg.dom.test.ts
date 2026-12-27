@@ -89,6 +89,9 @@ describe("NF-5 sections of Pregled rada", () => {
     expect(el.querySelector("[aria-live]")).toBeNull();
     expect(el.textContent).toContain("Lijepljenje, 420 znakova");
     expect(el.textContent).toContain("razmak");
+    // R-112: the threshold a listed paste passed, and that nothing follows from it by itself.
+    expect(el.textContent).toContain("dulje od 200 znakova");
+    expect(el.textContent).toContain("ništa ne slijedi samo od sebe");
   });
 
   it("PG-5: without the details the list is never „nema”; it says so and reads again on retry", async () => {

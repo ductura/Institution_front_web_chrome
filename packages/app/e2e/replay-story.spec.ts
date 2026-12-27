@@ -14,7 +14,13 @@ for (const width of [1440, 360]) {
     await story.locator("summary").first().focus();
     await page.keyboard.press("Enter");
     await expect(story.getByText("5 promjena", { exact: false })).toBeVisible();
-    await page.keyboard.press("Tab");
+    // The reading and printing controls stand above the days: the checkbox, "Ispiši", then the only day, open from the start.
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+    const day = story.locator("details").first();
+    await expect(day.locator("summary")).toBeFocused();
+    await expect(day).toHaveAttribute("open", "");
+    await page.keyboard.press("Enter");
+    await expect(day).not.toHaveAttribute("open", "");
     await page.keyboard.press("Enter");
     const rows = story.getByRole("row");
     await expect(rows.filter({ hasText: OWN_TEXT })).toHaveCount(1);
@@ -45,9 +51,14 @@ for (const width of [1440, 360]) {
     await settle(page);
     const paper = page.locator("[data-story-paper]");
     await expect(paper).toBeVisible();
+    await expect(paper.getByText("nije isto što i proces pisanja", { exact: false })).toBeVisible();
+    await expect(paper.locator("thead").first()).toHaveCSS("display", "table-header-group");
+    await expect(paper.locator("tbody td").first()).toHaveCSS("overflow-wrap", "break-word");
     const limits = paper.locator("details[data-record-limits]");
     await expect(limits).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(limits.locator("li").first()).toHaveCSS("color", "rgb(0, 0, 0)");
+    const size = (el: Element) => getComputedStyle(el).fontSize;
+    expect(await limits.locator("summary").evaluate(size)).toBe(await paper.locator("h2").first().evaluate(size));
     await expect(paper.getByText(OWN_TEXT)).toBeVisible();
     await expect(paper.locator("details[data-record-limits] ul").first()).toBeVisible();
     await expect(page.locator("main").first()).toBeHidden();

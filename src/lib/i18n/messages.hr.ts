@@ -1,3 +1,5 @@
+import { commandNamesHr as names } from "../../components/editor/commands/command-names.hr";
+
 /**
  * Interface text, Croatian (D-84: demo interface text in keys).
  *
@@ -1807,9 +1809,9 @@ export const hr = {
       variant: "Inačica odlomka",
     },
     convertItems: {
-      toQuote: "Označeno u blok-citat",
+      toQuote: names.toQuote,
       fromQuote: "Blok-citat u odlomak",
-      toFootnote: "Označeno u fusnotu",
+      toFootnote: names.toFootnote,
     },
     exportItems: {
       docx: "Word (.docx)",

@@ -5,7 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPersonOnDevice } from "@/client/device-forget";
-import { TOUR_STEPS } from "./tour-steps";
+import { rememberIntroLevel } from "../../../lib/intro-memory";
+import { BASIC_TITLES, TOUR_STEPS } from "./tour-steps";
 import { trackTourProgress } from "./tour-progress";
 import { opensByItself, TOUR_DELAY_MS, tourKey, tourSeen, useEditorTour } from "./useEditorTour";
 
@@ -66,6 +67,25 @@ describe("useEditorTour by itself", () => {
     await act(async () => { root!.render(<Probe scope={scope} />); });
     await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
   }
+
+  it("EF-237: the short level opens the short tour, Pomoć keeps every step", async () => {
+    rememberIntroLevel(SCOPE, "basic");
+    await mount();
+    await act(async () => { vi.advanceTimersByTime(TOUR_DELAY_MS); });
+    expect(guide.steps.map((step) => step.title)).toEqual(BASIC_TITLES);
+    act(() => guide.close("dismiss", ""));
+    act(() => guide.start());
+    expect(guide.steps).toHaveLength(TOUR_STEPS.length);
+  });
+
+  it("EF-219: remembers the step a tour was left at and forgets it once finished", async () => {
+    await mount();
+    act(() => guide.start());
+    act(() => guide.close("skip", "Navod"));
+    expect(guide.startAt).toBe("Navod");
+    act(() => guide.close("finish", "Donja traka"));
+    expect(guide.startAt).toBeNull();
+  });
 
   it("opens after the delay when nothing has the focus", async () => {
     await mount();

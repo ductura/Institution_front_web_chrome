@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FAKE_DETAILS, FAKE_SUMMARY, FAKE_THRESHOLDS, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import { n10Messages as text } from "./messages.hr";
 import { loadSummary, measuredLine, noComparisonLine, rulesLine, thresholdRows, type N10Port, type ThresholdsOutcome } from "./model";
+import { atEdge } from "./model";
 import { ORIGIN_KINDS } from "../../shared/provenance/origin";
 import { readOriginThresholds } from "./port";
 import SummaryPage from "./SummaryPage";
@@ -249,4 +250,11 @@ describe("faculty rules: view", () => {
       document.body.innerHTML = "";
     }
   });
+});
+
+it("R-113: figures that read the same as shown are called the edge", () => {
+  const row = { origin: "pasted_unknown" as const, state: "exceeded" as const, measuredPercent: 20.04, thresholdPercent: 20 };
+  expect(atEdge(row)).toBe(true);
+  expect(atEdge({ ...row, measuredPercent: 20.4 })).toBe(false);
+  expect(atEdge({ origin: "pasted_unknown", state: "exceeded" })).toBe(false);
 });

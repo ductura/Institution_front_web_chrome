@@ -16,7 +16,7 @@ export const TOOL_NAMES: Readonly<Record<string, string>> = {
   "sample:citationStyle": "stil navođenja, reference, citation style, apa, mla, chicago, harvard",
   "sample:importBib": "bibliografska baza podataka, reference, import references, bibtex, ris, zotero, mendeley",
   footnote: "umetni fusnotu, umetanje fusnote, bilješka ispod crte, reference, insert footnote, bilješka, napomena, podrubna",
-  toFootnote: "convert to footnote",
+  toFootnote: "odabir u fusnotu, označeno u fusnotu, convert to footnote",
   xref: "unakrsna referenca, umetni unakrsnu referencu, reference, insert cross-reference, cross reference, uputnica, referenca, vidi",
   sheetToc: "tablica sadržaja, umetni tablicu sadržaja, kazalo, reference, table of contents, toc, pregled",
   table: "umetni tablicu, tabela, opis tablice, umetni opis, insert table, insert caption",
@@ -57,7 +57,8 @@ export const TOOL_NAMES: Readonly<Record<string, string>> = {
   chapter: "novi naslov, new heading",
   // Pregled, Prikaz, Raspored, Datoteka
   outline: "navigacija, navigacijsko okno, navigator, navigation pane, document map",
-  comment: "komentar, umetni komentar, insert comment",
+  comment: "komentar, komentiraj, umetni komentar, insert comment",
+  hole: "mjesto za dopunu, oznaka za poslije",
   history: "povijest verzija, inačice, version history, versions",
   compare: "usporedi dokumente, compare documents, razlike, verzije",
   "sample:changes": "evidentiranje promjena, praćenje promjena, track changes",

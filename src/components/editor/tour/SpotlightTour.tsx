@@ -33,16 +33,16 @@ function measure(selector: string): Box | null {
 }
 
 /** `focusText` puts the keyboard into the text without moving the sheet; asked only when the tour had no opener. */
-export function SpotlightTour({ steps: all, onClose, focusText }: { steps: readonly TourStep[]; onClose: (how: TourClose) => void; focusText?: () => void }) {
+export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { steps: readonly TourStep[]; startAt?: string | null; onClose: (how: TourClose, title: string) => void; focusText?: () => void }) {
   // A step whose part is not on the page (a closed panel, a narrow screen) is skipped for the whole tour.
   const [steps] = useState(() => all.filter((s) => visible(s.target) !== null));
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => Math.max(0, steps.findIndex((s) => s.title === startAt)));
   const [box, setBox] = useState<Box | null>(null);
   const [vw, setVw] = useState(0);
   const [vh, setVh] = useState(0);
   const card = useRef<HTMLDivElement>(null);
   const step = steps[index] ?? { section: "", title: "", text: "", target: "body" };
-  useEffect(() => { if (steps.length === 0) onClose("dismiss"); }, [steps.length, onClose]);
+  useEffect(() => { if (steps.length === 0) onClose("dismiss", ""); }, [steps.length, onClose]);
 
   const place = useCallback(() => {
     setVw(window.innerWidth);
@@ -81,9 +81,9 @@ export function SpotlightTour({ steps: all, onClose, focusText }: { steps: reado
   }, [shown]);
   useEffect(() => { card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus(); }, [index]);
 
-  useEscLayer(true, () => onClose("dismiss"));
+  useEscLayer(true, () => onClose("dismiss", step.title));
   const last = index === steps.length - 1;
-  const next = () => (last ? onClose("finish") : setIndex((i) => i + 1));
+  const next = () => (last ? onClose("finish", step.title) : setIndex((i) => i + 1));
   const back = () => setIndex((i) => Math.max(0, i - 1));
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -142,7 +142,7 @@ export function SpotlightTour({ steps: all, onClose, focusText }: { steps: reado
         <h2 id="tour-title" key={`t${index}`} className={styles.title}>{step.title}</h2>
         <p id="tour-text" key={`p${index}`} className={styles.text}>{step.text}</p>
         <div className={styles.actions}>
-          <button type="button" className={styles.skip} onClick={() => onClose("skip")}>Preskoči vodič</button>
+          <button type="button" className={styles.skip} onClick={() => onClose("skip", step.title)}>Preskoči vodič</button>
           <span className={styles.spacer} />
           {index > 0 && <button type="button" className={styles.soft} onClick={back}>Natrag</button>}
           <button type="button" data-next className={styles.next} onClick={next}>{last ? "Završi" : "Dalje"}</button>

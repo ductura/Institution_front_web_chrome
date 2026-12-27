@@ -99,6 +99,7 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
       <Section icon={icon(PasteIcon)} title={text.inserts} extra={s === null ? undefined : String(s.pastes.listed.length)}>
         {s === null ? summary === null ? null : <Unavailable />
           : <>
+            <p className={styles.muted}>{text.insertsRule(threshold)}</p>
             {s.pastes.listed.length === 0 ? <p className={styles.muted}>{text.insertsEmpty}</p>
               : <ol className={styles.inserts}>
                 {s.pastes.listed.map((p, i) => <li key={`${p.at.from}:${i}`}><b>{i + 1}</b><span>{at(p.at.from)}</span><span>{characters(p.characters)}</span></li>)}

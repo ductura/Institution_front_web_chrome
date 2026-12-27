@@ -93,6 +93,8 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
   "ductura.editor.sides.v1",
+  // ED-POB-68: how large the page is drawn.
+  "ductura.editor.page-zoom",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
   // ED-OGL-7: the panel layouts, the read-aloud voice and the typewriter switch (how the editor looks and reads, no text).
@@ -100,6 +102,9 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.read-voice.v1",
   "ductura.editor.typewriter.v1",
   "ductura.editor.simple-view.v1",
+  // EF-219, EF-237: where a first-visit guide was left and how much of it was asked for, each key under the person's
+  // opaque scope and read only for them (src/lib/intro-memory.ts). A step title and a switch, nothing written.
+  "ductura.intro.v1:",
   // ED-POB-09: when this browser was last asked to keep its storage for good (src/components/editor/durable-storage.ts).
   "ductura.editor.storage-asked.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).

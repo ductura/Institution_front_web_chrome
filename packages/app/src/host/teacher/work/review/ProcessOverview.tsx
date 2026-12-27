@@ -10,6 +10,7 @@ import { assistantTransfers, noComparisonLine, rulesLine, sessionsCount } from "
 import { matchPart, matchShareLine, partOf, ruleLines, type Outcome, type Part } from "./model";
 import type { ReviewReads } from "./read";
 import { reviewMessages as t } from "./messages.hr";
+import { n10Messages as n10 } from "../../n10/messages.hr";
 import stack from "../card-stack.module.css";
 
 /** One read per part, each with its own retry; a failed part never hides the others (PG-4). */
@@ -101,7 +102,7 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
         {(c) => c.rows.length === 0 ? <p className="meta">{noComparisonLine(c, t.rulesNone)}</p> : <>
           <ul>{ruleLines(c.rows).map((line) => <li key={line}>{line}</li>)}</ul>
           {rulesLine(c) !== null && <p className="meta">{rulesLine(c)}</p>}
-          <p className="meta">{t.rulesNote}</p>
+          <p className="meta">{t.rulesNote} {n10.rulesMethod} {n10.rulesLimits}</p>
         </>}
       </PartBlock>
     </div>

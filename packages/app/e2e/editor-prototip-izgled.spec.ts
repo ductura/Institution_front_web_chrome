@@ -217,7 +217,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
             await expect(allTools(page).search).toBeVisible();
             continue;
           }
-          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name === "Posebni znak" ? "Znakovi" : name;
+          const title = name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name === "Posebni znak" ? "Znakovi" : name;
           expect(items.some((item) => item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
         }
         await page.keyboard.press("Escape");
@@ -241,7 +241,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       })).toEqual({ text: size, icon: true });
     }
     await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
-    await expect(allTools(page).list.getByRole("option", { name: /^Komentiraj/ }).first()).toBeVisible();
+    await expect(allTools(page).list.getByRole("option", { name: /^Komentar/ }).first()).toBeVisible();
   });
   test("1440: adding a chapter from the outline is one undoable edit", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -433,7 +433,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Rečenica za provjeru");
-    await clickBarTool(page, "hole", /^Mjesto za dopunu/u);
+    await clickBarTool(page, "hole", /^Za provjeru/u);
     await expect(editor).toContainText("?");
     await clickBarTool(page, "comment", /^Komentar/u);
     await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();

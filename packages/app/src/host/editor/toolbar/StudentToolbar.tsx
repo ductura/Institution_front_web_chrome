@@ -59,7 +59,8 @@ import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/F
 import { formulaHostHr } from "../formula/messages.hr";
 import { mentorActionHr } from "../../../../../../src/components/editor/experience/work-experience.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
-import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
+import { useMarkerClick } from "../marker-click/MarkerClickHost";
+import { RICH_BLOCK_IDS, useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
 import { CaptionHost } from "../caption/CaptionHost";
@@ -101,6 +102,7 @@ import { ReadingSettingsDialog } from "../reading-settings/ReadingSettingsDialog
 import { moveChapterInEditor, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { BLOCK_ACTIONS, isBlockAction, requestSelectionAction } from "../selection-bubble/selection-action-event";
 import { placeFromFlags, type ContextAction, type CursorPlace } from "./context-button";
+import { contextObject, runObjectAction } from "./context-object";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
@@ -397,6 +399,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
     alignment: live(editor) && editor.isEditable ? alignmentOf(editor) : null,
     citation: live(editor) && editor.isEditable ? citationAtCursor(editor.state) : null,
+    object: live(editor) ? contextObject(editor)?.kind : undefined,
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
@@ -421,7 +424,11 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
       read();
     };
     editor.on("transaction", onTransaction);
-    return () => { editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
+    // NAR-1: entering a table's cell moves no selection; the context button still has to follow.
+    const dom = editor.view.dom;
+    const later = () => { requestAnimationFrame(() => { if (!editor.isDestroyed) read(); }); };
+    dom.addEventListener("focusin", later);
+    return () => { dom.removeEventListener("focusin", later); editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
   }, [editor, version]);
   return state;
 }
@@ -545,6 +552,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const toast = useStudentToast();
   const look = useCarryLook(editor, writeOk, toast);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
+  const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open(RICH_BLOCK_IDS[0]));
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
   const startComment = () => {
@@ -1017,7 +1025,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         behaviour={{
           undoText: state.undoName ? undoSentence(state.undoName) : undefined,
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
-          place: state.citation !== null ? { kind: "citation" } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
+          place: state.citation !== null ? { kind: "citation" } : state.object ? { kind: state.object } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
           hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
@@ -1027,6 +1035,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
               const tr = at === null ? null : removeCitation(editor!.state, at);
               if (tr) { editor!.view.dispatch(tr); editor!.view.focus(); }
             }
+            else if (id === "object.edit" || id === "object.remove") runObjectAction(editor, id, () => table.edit());
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools: readingMode?.active
@@ -1127,6 +1136,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {formula.dialog}
       {code.dialog}
       {richBlocks.dialog}
+      {marks.dialog}
       {table.dialog}
       {image.ui}
       <CaptionHost editor={editor} />
