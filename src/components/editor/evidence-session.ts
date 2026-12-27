@@ -75,7 +75,7 @@ export type AdoptResult =
 
 /** ED-86: the server's version read for the difference, or why there is none. */
 export type ServerVersionRead =
-  | { kind: "version"; doc: SheetDocument }
+  | { kind: "version"; doc: SheetDocument; revision: number }
   | { kind: "signed-out" }
   | { kind: "none" };
 
@@ -1206,7 +1206,7 @@ export class EvidenceSession {
       if (this.deps.schemaVersion !== undefined && !(await verifiedAs(this.deps.schemaVersion, this.id, opened.work))) return { kind: "none" };
       const parsed: unknown = JSON.parse(new TextDecoder().decode(opened.work.document));
       const valid = this.deps.schemaVersion !== undefined ? validAs(this.deps.schemaVersion, parsed) : validateDocument(parsed);
-      return valid.ok ? { kind: "version", doc: valid.doc } : { kind: "none" };
+      return valid.ok ? { kind: "version", doc: valid.doc, revision: opened.work.currentRevision } : { kind: "none" };
     } catch {
       return { kind: "none" };
     }

@@ -31,6 +31,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { CONFLICT_DIALOG_EVENT } from "./save-state/save-state-store";
 import { saveStateHr } from "./save-state/save-state-view";
 import { OglEntry, OglInfoBox, OglScope, oglStyles } from "./ogl-dialog/parts";
+import type { ConflictDetail } from "./conflict-details";
 import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
@@ -41,6 +42,26 @@ const valueOf = (field: string, value: string) => {
   }
   return value || t.details.empty;
 };
+
+/** The differences that the text alone does not show; nothing when there are none. */
+export function ConflictDetails({ details }: { details: readonly ConflictDetail[] }) {
+  if (details.length === 0) return null;
+  return (
+    <>
+      <h3 className={oglStyles.group}>{t.details.title}</h3>
+      {details.some((d) => d.field === "spacing") && <p className={oglStyles.note}>{t.details.key}</p>}
+      <ul className={styles.changes} tabIndex={0} aria-label={t.details.title}>
+        {details.map(({ block, field, local, server }) => (
+          <li key={block + field}>
+            <strong>{t.details.block} {block} · {t.details[field]}</strong>
+            <p>{t.details.device} · <bdi>{valueOf(field, local)}</bdi></p>
+            <p>{t.details.server} · <bdi>{valueOf(field, server)}</bdi></p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 type Shown = { kind: "loading" } | ConflictShown;
 
@@ -111,21 +132,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         ) : null}
         {shown.kind === "ready" ? (
           <>
-            {shown.details.length > 0 && (
-              <>
-                <h3 className={oglStyles.group}>{t.details.title}</h3>
-                {shown.details.some((d) => d.field === "spacing") && <p className={oglStyles.note}>{t.details.key}</p>}
-                <ul className={styles.changes} tabIndex={0} aria-label={t.details.title}>
-                  {shown.details.map(({ block, field, local, server }) => (
-                    <li key={block + field}>
-                      <strong>{t.details.block} {block} · {t.details[field]}</strong>
-                      <p>{t.details.device} · <bdi>{valueOf(field, local)}</bdi></p>
-                      <p>{t.details.server} · <bdi>{valueOf(field, server)}</bdi></p>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+            <ConflictDetails details={shown.details} />
             {(shown.details.length === 0 || shown.parts.some((part) => part.kind !== "same")) && (
               <>
                 <h3 className={oglStyles.group}>{t.diffHeading}</h3>

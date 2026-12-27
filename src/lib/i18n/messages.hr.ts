@@ -1756,6 +1756,17 @@ export const hr = {
       signedOutRead: "Prijava je istekla, pa se verzija s poslužitelja ne može pročitati. Tekst ostaje na uređaju. Prijavite se ponovno pa pokušajte opet.",
       cancel: "Zatvori",
     },
+    // OPORAVAK-SLANJA: owner approved the text on 27 Dec (docs/snimke/OS-2b).
+    undeliveredDialog: {
+      title: "Poslužitelj ne preuzima promjene s ovog uređaja",
+      introTitle: "Vaš tekst je na ovom uređaju",
+      intro: "Odaberite s kojim tekstom nastavljate rad. Ništa se ne briše bez vašeg izbora.",
+      diffHeading: "Istaknuto je ono što postoji samo na ovom uređaju.",
+      keepMine: "Zadrži moj tekst",
+      keepMineHelp: "Šalje se kao nova verzija, a u zapisu ostaje napomena da dio koraka pisanja nije zaprimljen. Vidi je i nastavnik.",
+      takeServer: "Uzmi verziju s poslužitelja",
+      takeServerHelp: "Rad se nastavlja od zadnje zaprimljene verzije. Tekst s ovog uređaja ostaje samo kao kopija na uređaju.",
+    },
     exportText: "Izvezi tekst",
   },
   // F-8 (DAN-211): the browser reports no network. Says nothing about the
