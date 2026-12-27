@@ -199,6 +199,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
   if (!shown || editor.isDestroyed) return null;
   const object = objectAtMenu(editor, null, true);
   const { $from, $to, empty } = editor.state.selection;
+  const marker = canMark && !placeOfSelection(editor).startsWith("heading");
   const paragraph = !empty && $from.sameParent($to) && $from.parent.type.name === "paragraph"
     ? $from.parent.attrs[NODE_ID_ATTRIBUTE] : null;
   return createPortal(
@@ -210,10 +211,10 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
           {a === "openLink"
             ? <a data-act={a} href={openHref(editor) ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => setShown(null)}>{t.actions[a]}</a>
             : <button type="button" data-act={a} title={t.help[a]} onClick={() => act(a)}>{t.actions[a]}</button>}
-          {a === "italic" && canMark && (
+          {a === "italic" && marker && (
             <button type="button" data-act="menu-hl" title={t.markerHelp} aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
           )}
-          {a === "italic" && canMark && markerOpen && (
+          {a === "italic" && marker && markerOpen && (
             <div className={styles.markerPop} data-marker-pop="">
               <MarkerPalette current={(editor.getAttributes("highlight")["color"] as string | undefined) ?? null}
                 onPick={(value) => mark(value)} onRemove={() => mark(null)} />

@@ -63,8 +63,13 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
       }
     };
     const bubble = page.locator("[data-selection-bubble]");
+    // What does not fit goes to the next row, the menu never slides sideways.
+    const noSlide = async () => expect(await bubble.evaluate((menu) => menu.scrollWidth - menu.clientWidth)).toBeLessThanOrEqual(0);
     await editor.locator("h2").first().click({ clickCount: 3 });
     await expect(bubble.getByRole("button", { name: "U podnaslov" })).toBeVisible();
+    for (const name of ["Podebljano", "Kurziv", "Odloži"]) await expect(bubble.getByRole("button", { name })).toBeVisible();
+    await expect(bubble.getByRole("button", { name: "Navod" })).toHaveCount(0);
+    await noSlide();
     await look("naslov");
     const paragraph = editor.locator("p").first();
     await paragraph.click({ clickCount: 3 });
@@ -82,6 +87,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
       getSelection()!.selectAllChildren(link);
     });
     await expect(bubble.getByRole("button", { name: "Ukloni poveznicu" })).toBeVisible();
+    await noSlide();
     await look("poveznica");
   });
 });

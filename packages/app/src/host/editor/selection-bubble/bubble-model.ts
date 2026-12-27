@@ -36,11 +36,14 @@ export type BubbleInput = {
   readonly object?: BubbleObject | null;
 };
 
-/** A heading takes no bold, citation or stash of its words; the level changes to the other one instead. */
+/**
+ * A heading holds text only (contract §3.1): bold, italic and the stash of its words are ordinary text edits, a citation
+ * is an atom and cannot stand there. The level changes to the other one.
+ */
 const HEADING: Partial<Record<BubblePlaceKind, readonly BubbleAction[]>> = {
-  heading1: ["clipboard", "comment"],
-  heading2: ["heading.level3", "clipboard", "comment"],
-  heading3: ["heading.level2", "clipboard", "comment"],
+  heading1: ["bold", "italic", "stash", "clipboard", "comment"],
+  heading2: ["heading.level3", "bold", "italic", "stash", "clipboard", "comment"],
+  heading3: ["heading.level2", "bold", "italic", "stash", "clipboard", "comment"],
 };
 
 /** The buttons, what fits the selection first and then the prototype's order, or null when the bubble stays hidden. */

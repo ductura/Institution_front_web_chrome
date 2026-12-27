@@ -58,10 +58,10 @@ describe("bubbleActions by what is selected (ED-POB-01)", () => {
     expect(bubbleActions({ ...base, link: { opens: false } })).toEqual(["removeLink", ...general]);
   });
 
-  it("offers the other heading level and no styling in a heading", () => {
-    expect(bubbleActions({ ...base, place: "heading2" })).toEqual(["heading.level3", "clipboard", "comment"]);
-    expect(bubbleActions({ ...base, place: "heading3" })).toEqual(["heading.level2", "clipboard", "comment"]);
-    expect(bubbleActions({ ...base, place: "heading1" })).toEqual(["clipboard", "comment"]);
+  it("offers what the words of a heading take, never a citation", () => {
+    expect(bubbleActions({ ...base, place: "heading2" })).toEqual(["heading.level3", "bold", "italic", "stash", "clipboard", "comment"]);
+    expect(bubbleActions({ ...base, place: "heading3" })).toEqual(["heading.level2", "bold", "italic", "stash", "clipboard", "comment"]);
+    expect(bubbleActions({ ...base, place: "heading1" })).toEqual(["bold", "italic", "stash", "clipboard", "comment"]);
   });
 
   it("offers the way out of a quote and of a list", () => {
