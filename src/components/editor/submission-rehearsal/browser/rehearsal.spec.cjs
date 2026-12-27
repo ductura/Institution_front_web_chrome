@@ -56,15 +56,19 @@ test("uses the assignment's GET range, displays the prototype form row and selec
   await expect(dialog.getByText("Provjera oblika još nije pokrenuta.", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Potvrđena 20. 11. 2026. u 11:00.", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Mjesta ostavljena za kasnije: 1 (ne zaustavljaju predaju).", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Oznake za dopunu (1)", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /Blokira predaju/ })).toHaveCount(0);
   await expect(dialog.getByText("Predaj rad", { exact: true })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: /pravila oblika|pokreni provjeru/i })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Predajni paket" }).click();
   const preview = page.getByRole("dialog", { name: "Predajni paket" });
   await expect(preview.getByText("Kod nastaje pri predaji.")).toBeVisible();
+  await expect(preview.getByText("Mjesta ostavljena za kasnije: 1 (ne zaustavljaju predaju).", { exact: true })).toBeVisible();
+  await expect(preview.getByText("Prvo riješite mjesta za provjeru.")).toHaveCount(0);
   await expect(preview.getByRole("link")).toHaveCount(0);
   await preview.getByRole("button", { name: "Natrag na probu predaje" }).click();
   await expect(dialog.getByRole("button", { name: "Predajni paket" })).toBeFocused();
-  await dialog.getByRole("list", { name: "Blokira predaju" }).getByRole("button", { name: "Idi na nalaz" }).click();
+  await dialog.getByRole("list", { name: "Oznake za dopunu" }).getByRole("button", { name: "Idi na nalaz" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator(".tiptap")).toBeFocused();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("[izvor]");
@@ -80,6 +84,7 @@ test("says what the server holds for the declaration, not this browser's own mar
   await page.getByRole("button", { name: "Proba predaje" }).click();
   const dialog = page.getByRole("dialog", { name: "Proba predaje" });
   await expect(dialog.getByText("Izjava je ispunjena, ali još nije potvrđena.", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("list", { name: "Oznake za dopunu" }).getByRole("button", { name: "Idi na nalaz" })).toBeVisible();
   await expect(dialog.getByText(/^Potvrda izjave \(blokira predaju\)\./)).toBeVisible();
   await expect(dialog.getByText(/^Potvrđena/)).toHaveCount(0);
 });
@@ -147,11 +152,11 @@ test("keeps the drawer on Escape and leaves it when jumping to the work", async 
   const opener = drawer.getByRole("button", { name: "Proba predaje" });
   const rehearsal = page.getByRole("dialog", { name: "Proba predaje" });
   await opener.click();
-  // ED-OGL-6: the sheet's close X stands first in the dialog, then the first place that blocks.
+  // ED-OGL-6: the sheet's close X stands first in the dialog, then the first optional finding.
   await page.keyboard.press("Tab");
   await expect(rehearsal.locator(":scope > header").getByRole("button", { name: "Zatvori" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(rehearsal.getByRole("list", { name: "Blokira predaju" }).getByRole("button")).toBeFocused();
+  await expect(rehearsal.getByRole("list", { name: "Oznake za dopunu" }).getByRole("button")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(rehearsal).toBeHidden();
   await expect(opener).toBeFocused();
