@@ -540,6 +540,27 @@ test.describe("on a computer", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
+  test("from a field beside the sheet the button of the table removes nothing", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    const table = editor.locator('[data-atom="table"]');
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await page.getByRole("button", { name: "Odgovori", exact: true }).first().click();
+    const field = page.getByRole("textbox", { name: /odgovor/iu }).first();
+    await field.click();
+    await expect(field).toBeFocused();
+    await chooseHere(page, "Tablica", "Ukloni");
+    await refused(page, "Ukloni");
+    await expect(table).toHaveCount(1);
+    await field.click();
+    await clickBarTool(page, "convert", /^Uredi/u);
+    await page.getByRole("menuitem", { name: /^Obriši odlomak/u }).click();
+    await page.waitForTimeout(300);
+    await expect(table).toHaveCount(1);
+    await page.getByRole("gridcell", { name: "Uz potok" }).click();
+    await chooseHere(page, "Tablica", "Ukloni");
+    await expect(table).toHaveCount(0);
+  });
+
   test("from a cell the button of its table removes that table", async ({ page }) => {
     const editor = await openWork(page, ...FIELDS);
     await page.getByRole("gridcell", { name: "Uz potok" }).click();

@@ -58,15 +58,23 @@ export function selectionInUse(editor: Editor): boolean {
 /** An insertion would write over text marked elsewhere. With nothing marked it only adds, so it needs no cursor in the text. */
 export const writesOverHidden = (editor: Editor): boolean => !editor.state.selection.empty && !selectionInUse(editor);
 
+/** The cursor is in a field beside the sheet: nothing on the sheet is in use, whichever cell was the last one. */
+function besideSheet(editor: Editor): boolean {
+  const place = places.get(editor);
+  return typeof place === "object" && place.block === null;
+}
+
 /** The same for a command on whole blocks, which from a cell or a title of the picked block acts on that block. */
 export function blockInUse(editor: Editor): boolean {
+  if (besideSheet(editor)) return false;
   if (selectionInUse(editor) || tableInUse(editor) !== null) return true;
   const place = places.get(editor);
   return typeof place === "object" && picked(editor, place);
 }
 
-/** The picked table or picture is the one the cursor was in: from a cell of another table it is left alone. */
+/** The picked table or picture is the one the cursor was in: from a cell of another table, or a field beside the sheet, it is left alone. */
 export function objectInUse(editor: Editor): boolean {
+  if (besideSheet(editor)) return false;
   const table = tableInUse(editor);
   const { selection } = editor.state;
   return table === null ? blockInUse(editor) : !(selection instanceof NodeSelection) || selection.from === table.target.pos;
