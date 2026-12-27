@@ -66,6 +66,7 @@ export const summaryText = {
   gaps: {
     title: "Praznine u zapisu",
     item: "Od verzije {from} do verzije {to}.",
+    itemBefore: "Prije verzije {to}.",
     why: "Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.",
     none: "Zapis nema praznina.",
     count: "Praznina: {n}",

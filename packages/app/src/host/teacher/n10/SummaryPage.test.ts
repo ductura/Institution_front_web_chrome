@@ -284,3 +284,21 @@ describe("N-10 SummaryPage", () => {
     expect(document.activeElement?.id).toBe("kako-je-nastao");
   });
 });
+
+describe("N-10 SummaryPage, steps not received (OS-2)", () => {
+  it("lists them among the gaps and states the record has gaps", async () => {
+    const summary = {
+      ...FAKE_COMPLETE, recordState: "has_gaps" as const,
+      stepsNotReceived: { evidenceKind: "declared" as const, items: [{ nextStartedAt: FAKE_COMPLETE.sessions.items[0]!.from }] },
+    };
+    const port: N10Port = { ...fakeN10Port(FAKE_COMPLETE), summary: async () => ({ kind: "ok", summary }) };
+    const host = await show(port);
+    const text = host.textContent!;
+    expect(text).toContain("Dio ranijih koraka nije stigao na poslužitelj: prije");
+    expect(text).toContain("Vrsta dokaza: izjavljeno.");
+    expect(text).toContain("Zapis ima praznine (vidi popis).");
+    expect(text).not.toContain("Zapis nema praznina.");
+    // Only declared rows: the section is tagged so, never as observed.
+    expect(host.querySelector("#sm-praznine h2")!.parentElement!.textContent).toBe("Praznine u zapisuizjavljeno");
+  });
+});
