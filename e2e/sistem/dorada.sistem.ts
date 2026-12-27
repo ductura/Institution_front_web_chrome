@@ -352,19 +352,24 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
       // R-104: compare both rendered documents with the accepted text, independently of the replay API.
       const checkLastPage = async (page: Page, workPath: string) => {
         await page.goto(workPath + '/reprodukcija');
-        await expect(page.getByText('Samo bitno', { exact: true })).toBeHidden();
+        const summary = page.getByText('Priča rada', { exact: true });
+        await expect(summary).toHaveCount(1);
+        await expect(summary).toBeHidden();
         await page.setViewportSize({ width: 360, height: 800 });
-        const summary = page.getByText('Samo bitno', { exact: true });
+        const panel = page.locator('details').filter({ has: summary });
+        await expect(panel).toHaveJSProperty('open', false);
         await expect(summary).toBeVisible();
         await summary.focus();
         await page.keyboard.press('Enter');
-        const panel = page.locator('details').filter({ has: summary });
+        await expect(panel).toHaveJSProperty('open', true);
         await expect(panel.getByRole('button', { name: /Prva zabilježena promjena/ })).toBeVisible();
         await expect(panel.locator('[data-moment="first"]')).toBeVisible();
         await panel.getByRole('button', { name: 'Prikaži izjavu' }).click();
         await expect(panel.getByRole('status')).toHaveText('U izjavi je navedeno da umjetna inteligencija nije korištena.');
         expect(await panel.evaluate(el => el instanceof HTMLElement && el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= innerHeight)).toBe(true);
         await summary.click();
+        await expect(panel).toHaveJSProperty('open', false);
+        await expect(panel.getByRole('status')).toHaveCount(0);
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.getByRole('button', { name: replayText.popOpen, exact: true }).click();
         const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
@@ -381,9 +386,9 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
         const changeNumber = (await choice.textContent())?.match(/^Promjena (\d+):/)?.[1];
         expect(changeNumber).toBeDefined();
         await choice.press('Enter');
-        const imagined = page.getByRole('dialog', { name: 'Rad bez umetka iz promjene ' + changeNumber, exact: true });
-        await expect(imagined.getByText(/^Zamišljeni prikaz\./)).toBeVisible();
-        await expect(imagined.getByRole('document').locator('[data-node-id]')).toHaveText([opening + addition]);
+        const imagined = player.locator('[data-imagined]');
+        await expect(imagined).toContainText('Zamišljeni prikaz bez umetka iz promjene ' + changeNumber + '.');
+        await expect(acceptedText).toHaveText([opening + addition]);
         await page.keyboard.press('Escape');
         await expect(player.locator('dialog')).toHaveCount(0);
         await expect(acceptedText).toHaveText([original + addition]);

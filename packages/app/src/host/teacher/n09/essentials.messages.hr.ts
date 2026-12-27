@@ -1,5 +1,5 @@
 export const essentialsMessages = {
-  title: "Samo bitno",
+  title: "Priča rada",
   session: (n: number) => `Sesija ${n}`,
   first: "Prva zabilježena promjena",
   last: "Zadnja zabilježena promjena",

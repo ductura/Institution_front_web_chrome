@@ -2,12 +2,28 @@
 @media screen and (max-width: 640px) {
   .brief {
     display: block;
+    flex: 1 1 100%;
+    width: 100%;
     min-width: 0;
+    margin: 12px 0 2px;
+    border-block: 1px solid var(--rule);
     color: var(--ink);
     font: 400 14px/1.45 var(--ff-ui);
     overflow-wrap: anywhere;
   }
-  .brief summary { display: flex; align-items: center; cursor: pointer; padding: 12px 0; font-weight: 600; }
+  .brief > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 12px 0;
+    list-style: none;
+    font: 600 15px/1.4 var(--ff-ui);
+  }
+  .brief > summary::-webkit-details-marker { display: none; }
+  .brief > summary::after { content: "+" / ""; font: 400 20px/1 var(--ff-ui); color: var(--ink-2); }
+  .brief[open] > summary { border-bottom: 1px solid var(--rule); margin-bottom: 10px; }
+  .brief[open] > summary::after { content: "−" / ""; }
   .brief p { margin: 0 0 10px; }
   .brief button:focus-visible, .brief summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
   .brief ol { display: block; min-height: 0; margin-bottom: 12px; }
