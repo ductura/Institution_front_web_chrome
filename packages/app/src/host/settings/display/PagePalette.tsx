@@ -1,7 +1,7 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-const palettes = [
+const originals = [
   ["original", "Ductura", "#e3c285", "#76551e"],
   ["silver", "Srebro", "#d4d7dc", "#454c59"],
   ["blue", "Safir", "#99c6ff", "#164780"],
@@ -33,18 +33,32 @@ const palettes = [
   ["olive","Maslina","#c5ce8c","#48501d"],
   ["lime","Limeta","#d8e88d","#495408"],
 ] as const;
+const families = ["Crvene","Narančaste","Zlatne","Limeta","Zelene","Menta","Tirkizne","Plave","Indigo","Ljubičaste","Orhideje","Ružičaste"];
+type Swatch = readonly [string,string,string,string];
+const collections: (readonly Swatch[])[] = [originals, ...families.map((name, family) =>
+  Array.from({length:30}, (_, i): Swatch => {
+    const hue = (family * 30 + (i % 6) * 5 + 348) % 360;
+    const band = Math.floor(i / 6);
+    const saturation = 42 + band * 14;
+    return ["tone-" + family + "-" + i, name + " " + (i + 1),
+      "hsl(" + hue + " " + saturation + "% " + (87 - band * 4) + "%)",
+      "hsl(" + hue + " " + saturation + "% " + (16 + band * 2) + "%)"];
+  }))];
+const palettes = collections.flat();
+const hex = (id:unknown): id is string => typeof id === "string" && /^#[0-9a-f]{6}$/i.test(id);
 export type Palette = { id: string; tint: number };
 export const defaultPalette: Palette = { id: "original", tint: 0 };
 
 export function parsePalette(raw: unknown): Palette {
   if (!raw || typeof raw !== "object") return defaultPalette;
   const { id, tint } = raw as Partial<Palette>;
-  if (!id || !palettes.some(row => row[0] === id)) return defaultPalette;
+  if (!id || (!hex(id) && !palettes.some(row => row[0] === id))) return defaultPalette;
   return { id, tint: typeof tint === "number" && Number.isInteger(tint) && tint >= 0 && tint <= 100 ? tint : 0 };
 }
 
-function selected(value: Palette) {
-  return palettes.find(row => row[0] === value.id) ?? palettes[0];
+function selected(value: Palette): Swatch {
+  if (hex(value.id)) return [value.id, value.id.toUpperCase(), value.id, value.id];
+  return palettes.find(row => row[0] === value.id) ?? originals[0];
 }
 
 export function usePalette(value: Palette, light: boolean) {
@@ -71,23 +85,33 @@ export function PagePalette({ value, light, change }: {
 }) {
   const index = light ? 3 : 2;
   const active = selected(value);
+  const [family, browse] = useState(() => Math.max(0, collections.findIndex(rows => rows.includes(active))));
   return <fieldset className="pagePalette">
     <legend>Boje i akcenti</legend>
     <div className="toneSample" aria-label="Primjer izgleda">
       <div><small>Aktivna paleta</small><strong style={{ color: active[index] }}>{active[1]}</strong></div>
       <span style={{ backgroundColor: active[index], color: light ? "#fff" : "#161719" }}>Aa</span>
     </div>
+    <label>Paleta
+      <select value={family} onChange={event => browse(Number(event.target.value))}>
+        {["Ductura", ...families].map((name,i) => <option key={name} value={i}>{name}</option>)}
+      </select>
+    </label>
     <div className="tones" role="group" aria-label="Paleta boja">
-      {palettes.map(row => <button key={row[0]} aria-label={row[1]} title={row[1]} type="button" aria-pressed={row === active}
+      {collections[family]!.map(row => <button key={row[0]} aria-label={row[1]} title={row[1]} type="button" aria-pressed={row === active}
         onClick={() => change({ ...value, id: row[0] })}>
         <span aria-hidden="true" style={{ backgroundColor: row[index], color: light ? "#fff" : "#161719" }}>
           {row === active ? "✓" : ""}
         </span>
       </button>)}
     </div>
+    <label className="customAccent">Vlastiti akcent
+      <input type="color" value={hex(active[index]) ? active[index] : light ? "#76551e" : "#e3c285"}
+        onChange={event => change({ ...value, id:event.target.value })} />
+    </label>
     <label>Nijansa površina<input type="range" min="0" max="100" value={value.tint}
       aria-valuetext={value.tint + " %"} onChange={e => change({ ...value, tint: e.target.valueAsNumber })} /></label>
     <small className="contrastNote">Pojačani kontrast ima prednost pred paletom.</small>
-    <button className="restorePalette" type="button" onClick={() => change(defaultPalette)}>Vrati izvorne boje</button>
+    <button className="restorePalette" type="button" onClick={() => { browse(0); change(defaultPalette); }}>Vrati izvorne boje</button>
   </fieldset>;
 }

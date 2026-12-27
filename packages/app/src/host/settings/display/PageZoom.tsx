@@ -39,7 +39,7 @@ export function usePageZoom(storage: string, slot: HTMLElement | null) {
     if (level > 100) root.dataset.enlarged = "true";
     return () => { delete root.dataset.enlarged; root.style.removeProperty("--content-zoom"); };
   }, [level]);
-  return <div className="pageZoom" role="group" aria-label="Uvećanje prikaza">
+  return { level, control: <div className="pageZoom" role="group" aria-label="Uvećanje prikaza">
     <span>Uvećanje prikaza</span>
     <div>
       <button type="button" aria-label="Smanji prikaz" disabled={level <= 25} onClick={() => save(levels[levels.indexOf(level) - 1] ?? level)}>−</button>
@@ -49,5 +49,5 @@ export function usePageZoom(storage: string, slot: HTMLElement | null) {
       <button type="button" aria-label="Povećaj prikaz" disabled={level >= 500} onClick={() => save(levels[levels.indexOf(level) + 1] ?? level)}>+</button>
     </div>
     {temporary && <span role="status">Uvećanje vrijedi samo na otvorenoj stranici.</span>}
-  </div>;
+  </div> };
 }

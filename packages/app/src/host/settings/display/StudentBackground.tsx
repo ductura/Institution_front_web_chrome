@@ -10,6 +10,7 @@ import { MotionPicker, useMotion } from "./MotionPicker";
 import { parseMotion, type Motion } from "./motion-catalogue";
 import { SavedLooks } from "./SavedLooks";
 import { readGlass, useWindowGlass, WindowGlass, type Glass } from "./WindowGlass";
+import { AppearanceSections } from "./AppearanceSections";
 import { QuickAppearance } from "./QuickAppearance";
 
 // The panel lives outside the signed-in subtree. Only a regular signed-in page fills this slot.
@@ -233,10 +234,14 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker value={type} change={next => patch({ type: next })} />;
-  return slot ? createPortal(<>{saved}{zoom}
-    <WindowGlass key={"glass-" + String(light) + pair.selected} value={current} light={light} change={patch} />
-    <MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />
-    <PagePalette value={current.palette} light={light} change={palette => patch({ palette })} />
-    {background}{typography}</>, slot) :
+  return slot ? createPortal(<>{saved}
+    <AppearanceSections storage={storage} sections={[
+      ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],
+      ["Tipografija", type.face || "Zadano", "M4 19 10 5l6 14M6 14h8m3-4h5m-2.5 0v9", typography],
+      ["Boje i akcenti", "", "M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 3-12-6-12ZM7 11h.2M10 7h.2M15 8h.2", <PagePalette key={String(light) + pair.selected} value={current.palette} light={light} change={palette => patch({ palette })} />],
+      ["Stakleni prozori", current.solid ? "Isključeno" : (current.transparency ?? (light ? 12 : 18)) + "%", "M4 4h12v12H4zM9 19v1h11V9h-1M7 11l4-4", <WindowGlass key={String(light) + pair.selected} value={current} light={light} change={patch} />],
+      ["Uvećanje prikaza", zoom.level + "%", "M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M7 10h6m-3-3v6", zoom.control],
+    ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
+  </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />;
 }

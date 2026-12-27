@@ -8,7 +8,10 @@ import { StudentBackground } from "./StudentBackground";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-it("accepts only predefined colours and bounded integer surface tints", () => {
+it("accepts known tones, hex accents and bounded integer surface tints", () => {
+  expect(parsePalette({id:"#01acb0",tint:5})).toEqual({id:"#01acb0",tint:5});
+  expect(parsePalette({id:"tone-11-29",tint:20}).id).toBe("tone-11-29");
+  expect(parsePalette({id:"tone-12-30",tint:20})).toEqual(defaultPalette);
   expect(parsePalette(null)).toEqual(defaultPalette);
   expect(parsePalette({ id: "red", tint: 80 })).toEqual(defaultPalette);
   expect(parsePalette({ id: "blue", tint: 101 })).toEqual({ id: "blue", tint: 0 });

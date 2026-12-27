@@ -158,7 +158,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
   return <details className="motionCatalogue" onToggle={event => {
     stop(); open(event.currentTarget.open);
     const panel = event.currentTarget.closest(".appearancePanel");
-    if (panel) panel.scrollTop = 0;
+    if (panel && !panel.querySelector(".settingsLayout[data-all]")) panel.scrollTop = 0;
   }}>
     <summary>Animacije <span>{opened ? "Zatvori" : parts.reduce((sum,key) => sum + groups[key].effects.length, 0) + " efekata"}</span></summary>
     {opened && <div className="motionBody">
