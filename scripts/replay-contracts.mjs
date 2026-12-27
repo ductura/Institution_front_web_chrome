@@ -20,14 +20,14 @@ const errors = {};
 for (const [status, response] of Object.entries(responses)) {
   if (status.startsWith("2")) continue;
   const schema = response.content["application/json"].schema;
-  errors[status] = (schema.oneOf ?? [schema]).map((item) => item.properties.error.const);
+  errors[status] = (schema.oneOf ?? [schema]).map((item) => (item.properties.error ?? item.properties.status).const);
 }
 const routes = JSON.parse(read("migration-contracts.generated.json"));
 if (!routes[id]) throw Error("The extract has no route " + id);
 routes[id] = {
   path, method: "POST",
-  params: { type: "object", required: parameters.map((p) => p.name),
-    properties: Object.fromEntries(parameters.map((p) => [p.name, p.schema])), additionalProperties: false },
+  ...(parameters.length > 0 && { params: { type: "object", required: parameters.map((p) => p.name),
+    properties: Object.fromEntries(parameters.map((p) => [p.name, p.schema])), additionalProperties: false } }),
   body: requestBody.content["application/json"].schema,
   responses: Object.fromEntries(Object.entries(responses).filter(([status]) => status.startsWith("2"))), errors,
 };
