@@ -7,6 +7,7 @@ import { savedJson } from "../../shared/work-paper/saved-work";
 import { versionText } from "../../student/time-machine/model";
 import { workHistoryHr } from "../work-history/messages.hr";
 import { historyRows } from "../work-history/work-history";
+import { submittedChangeJump } from "./submitted-change-highlight";
 
 type Block = ReturnType<typeof readReviewDoc>["blocks"][number];
 const keyOf = (block: Block) => `${block.kind === "heading" ? "# " : ""}${block.text.trim()}`;
@@ -110,7 +111,7 @@ export function jumpToChangedBlock(editor: Editor, block: Block): void {
   );
   if (!found) return;
   const at = landingOf(doc, found);
-  const chain = editor.chain().focus();
+  const chain = submittedChangeJump(editor, found.pos);
   (at === found.pos ? chain.setNodeSelection(at) : chain.setTextSelection(at)).scrollIntoView().run();
 }
 
