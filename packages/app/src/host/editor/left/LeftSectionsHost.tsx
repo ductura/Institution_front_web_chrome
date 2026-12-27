@@ -38,6 +38,7 @@ import {
   progressRatio, stashRemove, zagrebDay, type OwnDeadline, type StashItem,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
+import { dragPicture } from "./drag-picture";
 import { leftHr as t } from "./messages.hr";
 import { dragStash, restoreFromStash } from "./stash-restore";
 import { selectionInUse } from "../text-focus";
@@ -233,7 +234,10 @@ function Figures() {
   const notes = figures.filter((f) => f.kind === "footnote");
   const row = (f: (typeof figures)[number], label: string) => (
     <li key={`${f.kind}-${f.pos}`} className={styles.item}>
-      <span>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
+      <span {...(f.image && editor && !editor.isDestroyed && editor.isEditable ? {
+        draggable: true, title: t.figures.dragPicture,
+        onDragStart: (event: React.DragEvent<HTMLSpanElement>) => dragPicture(editor, f.image!, f.pos, event.nativeEvent),
+      } : {})}>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
       <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
     </li>
   );
