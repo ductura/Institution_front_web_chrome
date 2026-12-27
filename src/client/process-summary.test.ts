@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import vectors from "./migration-contract-vectors.generated.json";
 import { fetchProcessSummary, type ProcessSummaryV1 } from "./process-summary";
 
 // WEB-34: ported from Ductus src/client/process-summary.test.ts at 0cdb0f1.
@@ -130,5 +131,25 @@ describe("fetchProcessSummary", () => {
   it("answers a network failure as unavailable", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => { throw new TypeError("offline"); });
     expect(await read(() => true, fetcher)).toEqual({ kind: "unavailable" });
+  });
+});
+
+// OS-2: the contract's vector of 1.509.0 with the optional stepsNotReceived.
+describe("steps not received (OS-2)", () => {
+  const vector = vectors.find((v) => v.route === "projection.process-summary.post" && v.name === "summary-steps-not-received")!
+    .response.body as Record<string, unknown>;
+  const field = vector.stepsNotReceived as { evidenceKind: string; items: unknown[] };
+
+  it("accepts the field, and a summary without it", async () => {
+    expect(await send(vector)).toEqual({ kind: "ok", summary: vector });
+    expect((await send(summary())).kind).toBe("ok");
+  });
+
+  it.each([
+    ["another kind", { ...field, evidenceKind: "observed" }],
+    ["an item without a time", { ...field, items: [{}] }],
+    ["not an object", "x"],
+  ])("answers unavailable to %s", async (_, broken) => {
+    expect(await send({ ...vector, stepsNotReceived: broken })).toEqual({ kind: "unavailable" });
   });
 });

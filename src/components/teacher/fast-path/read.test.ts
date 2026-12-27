@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import vectors from "@/client/migration-contract-vectors.generated.json";
 import { DEMO_FAST_PATH } from "@/lib/i18n/demo-fast-path.hr";
 
 import { FAST_PATH_REFRESH_MS, readFastPath, readRevisionPreview, startFastPathReader } from "./read";
@@ -30,6 +31,15 @@ describe("assignment read", () => {
     expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: empty })).toEqual({ kind: "ok", students: [] });
     expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: denied })).toEqual({ kind: "signedOut" });
     expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: unexpected })).toEqual({ kind: "unavailable" });
+  });
+});
+
+// OS-2: the contract's vector of 1.509.0, a record whose summary carries stepsNotReceived.
+describe("steps not received (OS-2)", () => {
+  it("accepts the roster with the field", async () => {
+    const body = vectors.find((v) => v.route === "teacher.fast-path.post" && v.name === "students-steps-not-received")!.response.body;
+    expect(JSON.stringify(body)).toContain("stepsNotReceived");
+    expect((await readFastPath(assignmentId, { baseUrl, fetchImpl: answer(body) })).kind).toBe("ok");
   });
 });
 
