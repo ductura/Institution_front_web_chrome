@@ -96,6 +96,7 @@ export const uiMessagesEn = {
     empty: "No steps to replay.",
     step: (value: number, last: number) => `Step ${value} of ${last}`,
   },
+  toolRing: { open: "Open the ring of tools", close: "Close", back: "Back" },
   fingerprint: {
     copy: "Fingerprint to clipboard",
     copied: "The fingerprint is on the clipboard (64 characters, no spaces).",
