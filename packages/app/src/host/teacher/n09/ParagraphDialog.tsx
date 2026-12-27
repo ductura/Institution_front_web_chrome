@@ -12,7 +12,8 @@ import { displayMessages as d } from "./display.messages.hr";
 import { kindClass, kindTitle, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { brief } from "./panel-model";
-import { paragraphLinks, type LinkSnapshot } from "./paragraph-links";
+import { useThreads } from "./made/SessionContext";
+import { paragraphComments, paragraphLinks, type LinkSnapshot } from "./paragraph-links";
 import { linkMessages as m } from "./paragraph-links.messages.hr";
 import { ReplayDialog } from "./ReplayDialog";
 
@@ -22,6 +23,9 @@ type Links = LinkSnapshot & { onOpen: (id: string) => void };
 
 function ParagraphLinks({ snapshot }: { snapshot: Links }) {
   const links = paragraphLinks(snapshot);
+  const threads = useThreads();
+  const comments = links && snapshot.revision != null && threads instanceof Map
+    ? paragraphComments(links.node, snapshot.revision, [...threads.values()].flat()) : [];
   const direction = (title: string, places: NonNullable<typeof links>["incoming"]) => places.length > 0 && <>
     <h4 className="pod">{title}</h4>
     <ul className="popis">
@@ -40,7 +44,19 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
       {links.broken > 0 && <p className="nema">{m.broken(links.broken)}</p>}
       {links.unknown > 0 && <p className="nema">{m.unknown(links.unknown)}</p>}
       {links.sameBlock && <p className="nema">{m.sameBlock}</p>}
-      {!links.sameBlock && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
+      {!links.citations.length && !links.notes.length && !comments.length && !links.sameBlock && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
+      {links.citations.length > 0 && <>
+        <h4 className="pod">{m.citations}</h4>
+        {links.citations.map(({ label, title }, i) => <p key={i} className="nema">{label} {title}</p>)}
+      </>}
+      {links.notes.length > 0 && <>
+        <h4 className="pod">{m.notes}</h4>
+        {links.notes.map((note, i) => <p key={i} className="nema">{note}</p>)}
+      </>}
+      {comments.length > 0 && <>
+        <h4 className="pod">{m.comments}</h4>
+        {comments.map(number => <p key={number} className="nema">{m.comment(number)}</p>)}
+      </>}
       {direction(m.outgoing, links.outgoing)}
       {direction(m.incoming, links.incoming)}
     </>}

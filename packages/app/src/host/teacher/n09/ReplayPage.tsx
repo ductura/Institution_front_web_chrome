@@ -38,6 +38,7 @@ import { practiceMoments } from "./practice-moments";
 import { PracticeDialog } from "./PracticeDialog";
 import { practiceText } from "./practice-text";
 import { practiceMessages } from "./practice.messages.hr";
+import { paragraphRevision } from "./paragraph-links";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
 import palettes from "./Palette.module.css";
@@ -1367,7 +1368,10 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       {linkHref !== null && <LinkDialog href={linkHref} onClose={closeDialog} />}
       {paragraphId !== null && (
         <ParagraphDialog key={paragraphId} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
-          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph }}
+          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
+            sources: replaySources(peeking ? priorDocument : currentDocument),
+            revision: player.end === "complete" && gaps.length === 0
+              ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
           trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "", levelOf }}
           without={lineage !== null && !peeking && <WithoutChoice lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setWithout({ change: index, paragraph: paragraphId }); }} />}
           isScoped={scoped === paragraphId} narrowed={scoped !== null}

@@ -1,7 +1,40 @@
-import { replayRichBlock } from "@/components/replay/replay-view";
+import type { CommentThread } from "@/client/comments";
+import type { ReplayPlayerEntry } from "@/client/replay-record/replay-player";
+import { withFootnoteContent } from "@/domain/citation/footnote-words";
+import { resolveTextAnchor } from "@/domain/collaboration";
+import { atomLabel, nodeText, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
 
-export type LinkSnapshot = { nodes: readonly DocumentNodeV3[] | null; id: string; complete: boolean };
+export type LinkSnapshot = {
+  nodes: readonly DocumentNodeV3[] | null;
+  id: string;
+  complete: boolean;
+  sources?: readonly unknown[];
+  revision?: number | null;
+};
+
+// Only the final raw step of a revision can carry its comments. The player
+// may have joined several steps into one visible change.
+export function paragraphRevision(entries: readonly ReplayPlayerEntry[], step: number) {
+  const end = entries[step - 1];
+  const next = entries[step];
+  if (end?.entry !== "change" || end.change.index !== step) return null;
+  if (next && (next.entry !== "change" || next.change.segment === end.change.segment)) return null;
+  return end.change.segment + 1;
+}
+
+// A reply can belong to a later revision, and secondary anchors have no
+// revision of their own. Use only the original, still visible comment.
+export function paragraphComments(node: DocumentNodeV3, revision: number, threads: readonly CommentThread[]) {
+  const text = nodeText(node);
+  return threads.flatMap(({ anchor, number, revision: at, comments }) => {
+    const first = comments[0];
+    if (at !== revision || !anchor || !first?.body || first.deletedWindow !== null) return [];
+    if (resolveTextAnchor(anchor, node.id, text).status !== "exact") return [];
+    return [number];
+  });
+}
+
 type Place = { node: DocumentNodeV3; position: number };
 
 // Same destinations as the editor's export labels. Rich blocks project to plain paragraphs in replay.
@@ -12,7 +45,7 @@ function destination(node: DocumentNodeV3) {
 }
 
 /** R-150. Only direct references in one snapshot, never similarity of wording or a neighbouring revision. */
-export function paragraphLinks({ nodes, id, complete }: LinkSnapshot) {
+export function paragraphLinks({ nodes, id, complete, sources = [] }: LinkSnapshot) {
   if (!nodes) return null;
   const places = new Map<string, Place>();
   for (const [index, node] of nodes.entries()) {
@@ -36,5 +69,24 @@ export function paragraphLinks({ nodes, id, complete }: LinkSnapshot) {
       else incoming.add(place);
     }
   }
-  return { position: selected.position, outgoing: [...outgoing], incoming: [...incoming], sameBlock, broken: complete ? unresolved : 0, unknown: complete ? 0 : unresolved };
+  // An ambiguous id must not silently give even a nested citation the first title.
+  const byId = new Map<string, object | null>();
+  for (const source of sources) {
+    if (!source || typeof source !== "object" || !("id" in source) || typeof source.id !== "string") continue;
+    byId.set(source.id, byId.has(source.id) ? null : source);
+  }
+  const unique = [...byId.values()].filter(source => source !== null);
+  const notes = selected.node.children.flatMap(child => child.type === "footnote" ? [atomLabel(child, unique)] : []);
+  const citations = [];
+  for (const child of withFootnoteContent(selected.node.children)) {
+    if (child.type !== "citation") continue;
+    const source = byId.get(child.sourceId);
+    if (!source) {
+      unresolved++;
+      continue;
+    }
+    const title = "title" in source && typeof source.title === "string" ? source.title : "";
+    citations.push({ label: atomLabel(child, [source]), title });
+  }
+  return { node: selected.node, citations, notes, position: selected.position, outgoing: [...outgoing], incoming: [...incoming], sameBlock, broken: complete ? unresolved : 0, unknown: complete ? 0 : unresolved };
 }
