@@ -15,19 +15,21 @@ it("fits the real highlights and mandatory pauses into a dense selection at norm
   const frames = schedule(1000, review, changes.map(({ index }) => ({ index, weight: 5 })), [500, 1000], new Set([152, 306]));
   expect(frames).toHaveLength(45);
   expect(frames.every(({ ms, index }, i) => ms === 4000 && index > (frames[i - 1]?.index ?? 0))).toBe(true);
-  expect(frames.map(f => f.index)).toEqual(expect.arrayContaining([1, 71, 121, 152, 202, 298, 306, 500, 805, 1000]));
+  expect(frames.map(f => f.index)).toEqual(expect.arrayContaining([1, 71, 121, 152, 202, 298, 306, 500, 805]));
+  // The submission is the last moment.
+  expect(frames.at(-1)!.index).toBe(805);
   expect(frames.find(f => f.index === 152)).toMatchObject({ pause: true });
   const title = (n: number) => captionOf(review, changes[n - 1]!, "type", 2, false);
-  expect(title(121)).toBe("Sesija 2 – Promjena broja navoda u dijelu rada");
+  expect(title(121)).toBe("Sesija 2. Promjena broja navoda u dijelu rada.");
   expect(title(71)).toContain("Promjena popisa izvora");
   expect(title(202)).toContain("Vraćena verzija 1 kao verzija 3");
   expect(title(298)).toContain("Prihvaćen prijedlog nastavnika");
-  expect(title(805)).toContain("Predaja rada");
-  expect(title(806)).not.toContain("Predaja");
+  expect(title(805)).toContain("Ova je verzija rada predana.");
+  expect(title(806)).not.toContain("predana");
 });
 
 it("never guesses a submission at a broken end or a session without a span", () => {
   const review = captionReview([step(1)], [], new Map([[1, 3]]), [], true);
-  expect(captionOf(review, step(1), "type", undefined, true)).toBe("praznina u zapisu – Upisano u Ducturi");
+  expect(captionOf(review, step(1), "type", undefined, true)).toBe("Praznina u zapisu. Upisano u Ducturi.");
   expect(schedule(1, review, [], [], new Set())).toMatchObject([{ index: 1, ms: 4000 }]);
 });
