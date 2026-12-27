@@ -58,12 +58,31 @@ export function matchInScope(doc: ProseMirrorNode, scope: FindScope, from: numbe
       const text = block.textBetween(0, block.content.size, "", (leaf) => "￼".repeat(leaf.nodeSize));
       // Only complete pairs delimit a quotation. A missing closing mark must never
       // let a scoped replacement reach the rest of the paragraph.
-      const pairs = /„[^„“”]*(?:”|“(?![\p{L}\p{N}]))|“[^„“”]*”|»[^»«]*«(?![\p{L}\p{N}])|«[^»«]*»(?![\p{L}\p{N}])|"[^"]*"(?![\p{L}\p{N}])/gu;
-      quotes = Array.from(text.matchAll(pairs))
-        .filter((part) => part[0][0] !== '"' || !/[\p{L}\p{N}]/u.test(text[part.index - 1] ?? ""))
-        .map((part) => ({ from: part.index + 1, to: part.index + part[0].length - 1 }));
+      quotes = quotationRanges(text);
       quotesByBlock.set(block, quotes);
     }
     return quotes.some((quote) => position.parentOffset >= quote.from && position.parentOffset + match.to - match.from <= quote.to);
   };
+}
+
+/** A double mark can close one pair or open the next one. After a space and
+ * before non-space text it starts a new pair, even before punctuation. */
+function quotationRanges(text: string): { from: number; to: number }[] {
+  const ranges: { from: number; to: number }[] = [];
+  const closes: Record<string, string> = { "„": "“”", "“": "”", "«": "»", "»": "«", '"': '"' };
+  let start = -1;
+  for (const mark of text.matchAll(/[„“”«»"]/gu)) {
+    const at = mark.index;
+    const before = text[at - 1] ?? "";
+    const after = text[at + 1] ?? "";
+    const opens = Boolean(closes[mark[0]]) && !/[\p{L}\p{N}]/u.test(before);
+    const ends = start >= 0 && closes[text[start]!]!.includes(mark[0]);
+    if (ends && !(opens && /\s/u.test(before) && /\S/u.test(after)) && !/[\p{L}\p{N}]/u.test(after)) {
+      if (at > start + 1) ranges.push({ from: start + 1, to: at });
+      start = -1;
+    } else {
+      start = opens ? at : -1;
+    }
+  }
+  return ranges;
 }
