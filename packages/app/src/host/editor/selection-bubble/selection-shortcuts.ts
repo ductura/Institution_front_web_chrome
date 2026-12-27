@@ -8,14 +8,19 @@ import { atUnit, unitRange, type Span } from "./selection-unit";
 
 export const selectionShortcutsKey = new PluginKey("selectionShortcuts");
 
-function chapterRange(state: EditorState): Span | null {
-  const { doc, selection } = state;
+function* chapterRanges({ doc, selection }: EditorState): Generator<Span> {
   const headings = numberedHeadings(doc);
-  const start = headings.findLast((h) => h.pos < selection.from);
-  if (!start) return null;
-  const end = headings.find((h) => h.pos > start.pos && h.level <= start.level)?.pos ?? doc.content.size;
-  const last = Selection.findFrom(doc.resolve(end), -1, true);
-  return last ? { from: start.pos + 1, to: last.head } : null;
+  // Walk outward from the nearest heading. An earlier sibling cannot contain this selection.
+  let level = Infinity;
+  for (let i = headings.findLastIndex((h) => h.pos < selection.from); i >= 0; i--) {
+    const start = headings[i]!;
+    if (start.level >= level) continue;
+    level = start.level;
+    const end = headings.find((h) => h.pos > start.pos && h.level <= level)?.pos ?? doc.content.size;
+    const last = Selection.findFrom(doc.resolve(end), -1, true);
+    if (last) yield { from: start.pos + 1, to: last.head };
+    if (level === 1) break;
+  }
 }
 
 function widen(state: EditorState): Span | null {
@@ -26,8 +31,10 @@ function widen(state: EditorState): Span | null {
     const range = unitRange(state, unit);
     if (grows(range)) return range;
   }
-  const chapter = chapterRange(state);
-  return grows(chapter) ? chapter : null;
+  for (const chapter of chapterRanges(state)) {
+    if (grows(chapter)) return chapter;
+  }
+  return null;
 }
 
 function select(view: EditorView, anchor: number, head: number) {

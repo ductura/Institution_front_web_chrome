@@ -60,6 +60,30 @@ it("grows to sentence, paragraph, chapter with descendants, never into its sibli
   expect(editor.state.doc).toBe(doc);
 });
 
+it.each(["ArrowUp", "ArrowDown"])("widens a subsection to its parent with %s and stops before the next chapter", (arrow) => {
+  const { key, text } = setup();
+  const doc = editor.state.doc;
+  const start = doc.resolve(0).posAtIndex(3) + 1;
+  editor.commands.setTextSelection({ from: start, to: start + doc.child(3).content.size });
+  const expand = () => key(arrow, { metaKey: true });
+  expect(expand()).toBe(true);
+  expect(text()).toBe("Uzorak Posljednji odlomak.");
+  expect(expand()).toBe(true);
+  expect(text()).toBe("Uvod Prva rečenica. Druga rečenica. Uzorak Posljednji odlomak.");
+  const { from, to, head } = editor.state.selection;
+  expect(head).toBe(arrow === "ArrowUp" ? from : to);
+  expect(expand()).toBe(false);
+  expect(editor.state.doc).toBe(doc);
+});
+
+it("leaves a blank sheet without headings alone", () => {
+  const { key } = setup();
+  editor.commands.clearContent();
+  const before = editor.state.selection;
+  expect(key("ArrowUp", { ctrlKey: true })).toBe(false);
+  expect(editor.state.selection).toBe(before);
+});
+
 it("crosses the inline formula as a whole in either direction and leaves ordinary arrows alone", () => {
   const { key } = setup();
   const end = editor.state.doc.content.size - 1;
