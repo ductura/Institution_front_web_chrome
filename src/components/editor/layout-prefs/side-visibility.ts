@@ -51,11 +51,12 @@ type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey"
 /**
  * Whether a key shows or hides the side panel: Ctrl+Shift+\ (Cmd+Shift+\ on a Mac), the structure's
  * Ctrl+\ with Shift. With Shift an English keyboard reports "|"; the key where it has "\" ("Ž" on a
- * Croatian one) counts by its code, and a typed "\" (AltGr+Q) with Shift counts too. Keys someone
- * else took, IME composition, a held key and a key while a modal dialog is open stay with their owner.
+ * Croatian one) counts by its code. NAR-6: leave Ctrl+Alt to typing with AltGr on Windows.
+ * Keys someone else took, IME composition, a held key and a key while a modal dialog is open stay with their owner.
  */
 export function togglesPanel(event: Key, modalOpen: boolean): boolean {
   if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen || !editorShortcutsOn()) return false;
   if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return false;
+  if (event.ctrlKey && event.altKey) return false;
   return event.key === "\\" || event.key === "|" || (!event.altKey && event.code === "Backslash");
 }

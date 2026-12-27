@@ -52,7 +52,15 @@ describe("togglesPanel", () => {
     expect(togglesPanel(key({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true }), false)).toBe(true);
     expect(togglesPanel(key({ key: "|", code: "Backslash", metaKey: true, shiftKey: true }), false)).toBe(true);
     expect(togglesPanel(key({ key: "Ž", code: "Backslash", ctrlKey: true, shiftKey: true }), false)).toBe(true);
-    expect(togglesPanel(key({ key: "\\", code: "KeyQ", ctrlKey: true, altKey: true, shiftKey: true }), false)).toBe(true);
+    expect(togglesPanel(key({ key: "Ž", code: "Backslash", metaKey: true, shiftKey: true }), false)).toBe(true);
+    expect(togglesPanel(key({ key: "\\", ctrlKey: true, shiftKey: true }), false)).toBe(true);
+  });
+
+  it("leaves Shift+AltGr for typing even when the browser reports Ctrl+Alt", () => {
+    const mods = { ctrlKey: true, altKey: true, shiftKey: true };
+    expect(togglesPanel(key({ ...mods, key: "\\", code: "KeyQ" }), false)).toBe(false);
+    expect(togglesPanel(key({ ...mods, key: "|", code: "KeyW" }), false)).toBe(false);
+    expect(togglesPanel(key({ ...mods, key: "\\" }), false)).toBe(false);
   });
 
   it("leaves the structure's Ctrl+\\, held keys, taken keys and an open dialog alone", () => {
