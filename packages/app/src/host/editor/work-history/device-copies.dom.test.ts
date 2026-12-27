@@ -125,3 +125,20 @@ it("says that a copy cannot be shown, with nothing to put into the clipboard", a
   expect(document.querySelector("[role=alert]")!.textContent).toContain(t.deviceUnreadable);
   expect([...document.querySelectorAll("button")].map((one) => one.textContent)).toEqual([expect.stringContaining(t.back)]);
 });
+
+it("drops the old rows during loading, after sign-out and on a late answer from another journal", async () => {
+  local.read = async () => [copy(1)];
+  await draw();
+  expect(rows()).toHaveLength(1);
+  let finish!: (found: unknown[]) => void;
+  local.read = () => new Promise<unknown[]>((resolve) => { finish = resolve; });
+  await draw();
+  expect(rows()).toEqual([]);
+  local.read = async () => [copy(2)];
+  await draw();
+  await act(async () => { finish([copy(3)]); });
+  expect(rows()).toEqual([expect.stringContaining(t.deviceSmall("2026-12-02"))]);
+  local.read = null;
+  await draw();
+  expect(document.body.textContent).toBe("");
+});

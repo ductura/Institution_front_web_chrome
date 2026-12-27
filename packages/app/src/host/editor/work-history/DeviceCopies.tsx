@@ -35,20 +35,22 @@ function textOf(editor: Editor | null, document: string): string {
 /** The copies of the open work, newest first, read each time the window opens. */
 export function useDeviceCopies(open: boolean): DeviceCopies {
   const read = useLocalKeptCopies();
-  const [copies, setCopies] = useState<DeviceCopies>(NONE);
+  // A new opening or a different journal invalidates the previous answer before effects run; a sign-out leaves no reader.
+  const request = useMemo(() => ({ read: open ? read : null }), [open, read]);
+  const [answer, setAnswer] = useState<{ request: typeof request; copies: DeviceCopies } | null>(null);
   useEffect(() => {
-    if (!open || read === null) return undefined;
+    if (request.read === null) return undefined;
     let live = true;
-    void read().then((found) => {
+    void request.read().then((found) => {
       if (!live) return;
       // `kept` says only that the author chose the text; whether the work has it is in `unreceived`.
-      setCopies(found === null ? "failed" : found === "elsewhere" ? found : found.filter(outsideWork)
-        .map(({ id, decidedAt, document, unreceived }) => ({ id, at: decidedAt, document: JSON.stringify(unreceived ?? document), keptByAuthor: unreceived !== undefined })));
+      const copies = found === null ? "failed" : found === "elsewhere" ? found : found.filter(outsideWork)
+        .map(({ id, decidedAt, document, unreceived }) => ({ id, at: decidedAt, document: JSON.stringify(unreceived ?? document), keptByAuthor: unreceived !== undefined }));
+      setAnswer({ request, copies });
     });
     return () => { live = false; };
-  }, [open, read]);
-  // After a sign-out nothing read before it stays.
-  return read === null ? NONE : copies;
+  }, [request]);
+  return answer?.request === request ? answer.copies : NONE;
 }
 
 export function DeviceCopyRows({ copies, day, onOpen }: { copies: DeviceCopies; day: (at: string) => string; onOpen: (copy: DeviceCopy) => void }) {

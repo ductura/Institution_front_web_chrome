@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, START, summarizeDocxReview } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, notSaved, START, summarizeDocxReview } from "./import-model";
+
+import type { DocxReview } from "../../../../../../src/client/import";
 
 // ED-20 (NF2-P19): invented text only.
 const preview = {
@@ -37,11 +39,40 @@ describe("DOCX review summary", () => {
       ] },
       omitted: [{ omittedKind: "table", count: 3 }, { omittedKind: "textBox", count: 1 }],
     })).toEqual({
-      present: { heading: 1, footnote: 2, table: 1, paragraph: 0, bulletItem: 1, quote: 1 },
+      present: { heading: 1, footnote: 2, table: 1, paragraph: 0, bulletItem: 1, orderedItem: 0, quote: 1, underline: 0, formula: 0, image: 0 },
+      lists: { levels: 1, styles: [], starts: [] },
       omitted: [{ omittedKind: "table", count: 3 }, { omittedKind: "textBox", count: 1 }],
     });
     expect(summarizeDocxReview({ content: { schemaVersion: 4, sources: [], nodes: [] }, omitted: [] }))
-      .toEqual({ present: { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, quote: 0 }, omitted: [] });
+      .toEqual({ present: { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0 }, lists: { levels: 0, styles: [], starts: [] }, omitted: [] });
+  });
+
+  const text = (value: string, ...marks: ("bold" | "underline" | "imported")[]) => ({ type: "text" as const, text: value, marks: [...marks, "imported" as const] });
+  const v5 = (nodes: Extract<DocxReview["content"], { schemaVersion: 5 }>["nodes"], omitted: DocxReview["omitted"] = []): DocxReview =>
+    ({ content: { schemaVersion: 5, sources: [], nodes }, omitted });
+
+  it("counts underlined parts, both kinds of formula and what the file says of its lists", () => {
+    const review = v5([
+      { type: "paragraph", id: "p1", children: [
+        text("Jedan ", "underline"), text("dio", "bold", "underline"), text(" i "), text("drugi", "underline"), { type: "inlineFormula", tex: "x^2" },
+      ] },
+      { type: "formula", id: "f1", tex: "a+b" },
+      { type: "orderedItem", id: "o1", listStyle: "lowerLetterParen", start: 3, children: [text("Treća")] },
+      { type: "orderedItem", id: "o2", level: 1, listStyle: "lowerLetterParen", children: [text("Ispod nje")] },
+      { type: "bulletItem", id: "b1", listStyle: "dash", children: [text("Crtica")] },
+    ]);
+    expect(summarizeDocxReview(review)).toMatchObject({
+      present: { paragraph: 1, underline: 2, formula: 2, orderedItem: 2, bulletItem: 1, image: 0 },
+      lists: { levels: 2, styles: ["lowerLetterParen", "dash"], starts: [3] },
+    });
+    expect(notSaved(review)).toEqual(["underline", "formula", "lists"]);
+  });
+  it("names only what this file loses, and pictures also when the review left them out", () => {
+    expect(notSaved(v5([{ type: "paragraph", id: "p1", children: [text("Običan tekst.")] }, { type: "bulletItem", id: "b1", children: [text("Stavka")] }]))).toEqual([]);
+    expect(notSaved(v5([], [{ omittedKind: "image", count: 2 }]))).toEqual(["image"]);
+    expect(notSaved(v5([], [{ omittedKind: "comment", count: 1 }]))).toEqual([]);
+    // The v4 review reads as before.
+    expect(notSaved({ content: { schemaVersion: 4, sources: [], nodes: [] }, omitted: [{ omittedKind: "image", count: 1 }] })).toEqual([]);
   });
 });
 

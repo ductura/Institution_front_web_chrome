@@ -1168,7 +1168,8 @@ export function LocalDocumentProvider({
   } : null;
   const blocked = phase === "blocked";
   const keptCopies = useCallback(async (): Promise<KeptCopies> => {
-    const read = await evidenceRef.current?.salvage();
+    // A mounted history can outlive a session. A reader belongs to exactly one journal and work.
+    const read = sheetOwnerRef.current === `${scope}\n${documentId}` ? await evidenceRef.current?.salvage() : null;
     if (read) return read;
     // Without them it is said only when this device has some, or cannot tell.
     const some = await withinHoldLimit<boolean | null>(() => AtomicDexieJournal.peekCopies(scope, documentId), null);

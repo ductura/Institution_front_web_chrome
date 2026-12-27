@@ -14,8 +14,8 @@ for (const width of [1440, 360]) {
     await story.locator("summary").first().focus();
     await page.keyboard.press("Enter");
     await expect(story.getByText("5 promjena", { exact: false })).toBeVisible();
-    // The reading and printing controls stand above the days: the checkbox, "Ispiši", then the only day, open from the start.
-    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+    // The reading and printing controls stand above the days: the checkbox, the two print buttons, then the only day, open from the start.
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
     const day = story.locator("details").first();
     await expect(day.locator("summary")).toBeFocused();
     await expect(day).toHaveAttribute("open", "");
@@ -42,9 +42,9 @@ for (const width of [1440, 360]) {
     await setTheme(page, "dark");
     // On paper there is only the text: every day open, what the record does not see at the end, nothing of the page.
     await page.evaluate(() => { window.print = () => { document.body.dataset.printed = String(Number(document.body.dataset.printed ?? 0) + 1); }; });
-    await story.getByRole("button", { name: "Ispiši" }).click();
+    await story.getByRole("button", { name: "Ispiši", exact: true }).click();
     // A browser that never says the print window closed: pressing again still prints, on one sheet.
-    await story.getByRole("button", { name: "Ispiši" }).click();
+    await story.getByRole("button", { name: "Ispiši", exact: true }).click();
     await expect(page.locator("body")).toHaveAttribute("data-printed", "2");
     await expect(page.locator("[data-story-paper]")).toHaveCount(1);
     await page.emulateMedia({ media: "print" });
