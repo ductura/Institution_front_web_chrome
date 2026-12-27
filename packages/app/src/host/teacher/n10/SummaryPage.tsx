@@ -19,7 +19,7 @@ import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shar
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantTransfers, at, atEdge, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive,
+  assistantTransfers, at, atEdge, characters, charactersGenitive, declaredAt, duration, loadSummary, measuredLine, minutesGenitive,
   period, rulesLine, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type FacultyComparison,
   type ThresholdState,
 } from "./model";
@@ -222,7 +222,7 @@ function Sections({ read, replayHref, record, overview }: {
               action={inSession(g.previousEndedAt)
               ? <Moment replayHref={replayHref} name={gapLine(g)} target={{ kind: "place", at: g.previousEndedAt }} /> : null} />
           )), ...steps.map((step, i) => {
-            const line = stepsNotReceivedLine(step, at);
+            const line = stepsNotReceivedLine(step, declaredAt);
             const minute = declaredGapMinute(step);
             return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
               action={inSession(minute) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: minute }} /> : null} />;

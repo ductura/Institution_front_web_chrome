@@ -310,6 +310,21 @@ describe("N-10 SummaryPage, steps not received (OS-2)", () => {
     },
   );
 
+  it.each([
+    ["2026-12-27T23:20:00.000Z", "28. 12. 2026. u 00:20"],
+    ["2026-10-12T07:02:00.000Z", "12. 10. 2026. u 09:02"],
+    [minute, "12. 10. 2026. u 10:02"],
+  ])("matches the student's declared gap time for %s", async (nextStartedAt, time) => {
+    const summary = {
+      ...FAKE_EMPTY, recordState: "has_gaps" as const,
+      stepsNotReceived: { evidenceKind: "declared" as const, items: [{ nextStartedAt }, { previousEndedAt: nextStartedAt, nextStartedAt }] },
+    };
+    const host = await show(fakeN10Port(summary));
+    const rows = host.querySelectorAll("#sm-praznine li");
+    expect(rows[0]?.textContent).toContain(`Dio ranijih koraka nije stigao na poslužitelj: prije ${time}.`);
+    expect(rows[1]?.textContent).toContain(`Dio ranijih koraka nije stigao na poslužitelj: ${time}.`);
+  });
+
   it("offers no replay link for a declared minute outside the sessions", async () => {
     const summary = {
       ...FAKE_COMPLETE, recordState: "has_gaps" as const,
