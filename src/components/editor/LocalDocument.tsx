@@ -247,7 +247,7 @@ export function useLocalEditorIfAny(): Editor | null {
 /** Reads the texts of this device kept outside the work (`EvidenceSession.salvage`); null outside a provider and until the work has opened. */
 export function useLocalKeptCopies(): LocalDocumentValue["keptCopies"] | null {
   const value = useContext(LocalDocumentContext);
-  return value === null || value.phase === "loading" ? null : value.keptCopies;
+  return value === null || value.phase === "loading" || value.phase === "signed-out" ? null : value.keptCopies;
 }
 
 /** Special edits use the same held editor and verified save path; unavailable outside its provider. */
@@ -1160,7 +1160,11 @@ export function LocalDocumentProvider({
       return "done";
     },
   } : null;
-  const keptCopies = useCallback(async () => (await evidenceRef.current?.salvage()) ?? null, []);
+  // A mounted history can outlive a session. A reader belongs to exactly one journal and work.
+  const keptCopies = useCallback(async () => {
+    if (sheetOwnerRef.current !== `${scope}\n${documentId}`) return null;
+    return (await evidenceRef.current?.salvage()) ?? null;
+  }, [scope, documentId]);
   const value: LocalDocumentValue = {
     documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow, keepText, lacksText,
