@@ -83,9 +83,9 @@ export const similarityMessages = {
     usual: "Vrijede zadane postavke.",
     incomplete: "Odaberite barem jednu vrstu podudaranja i barem jednu vrstu izvora.",
     save: "Spremi postavke provjere",
-    saved: "Postavke su spremljene i vrijede odmah.",
-    failed: "Postavke nisu spremljene. Pokušajte ponovno.",
-    unconfirmed: "Nije potvrđeno jesu li postavke spremljene. Osvježite stranicu i provjerite.",
+    saved: "Nove postavke vrijede od sada.",
+    failed: "Postavke nisu promijenjene. Pokušajte ponovno.",
+    unconfirmed: "Nije potvrđeno jesu li postavke promijenjene. Osvježite stranicu i provjerite.",
     unavailable: "Postavke provjere podudarnosti nisu se učitale.",
   },
   explain: {
