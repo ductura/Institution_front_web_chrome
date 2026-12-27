@@ -72,7 +72,7 @@
 }
 :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is([data-editor-chrome], aside, dialog[data-drawer-side], [data-student-dock], [data-card-quote]) { box-shadow: none; }
 :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] > [data-editor-chrome]::after { background: var(--part-line); }
-:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] :is(aside, [data-above-sheet], [data-student-dock], .right-tabs__list, .mentor-tab__foot, dialog[data-drawer-side]) { border-color: var(--part-line); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] :is(aside, [data-split-view], [data-above-sheet], [data-student-dock], .right-tabs__list, .mentor-tab__foot, dialog[data-drawer-side]) { border-color: var(--part-line); }
 :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] > div:has([data-status-bar]) { border-block-start: 1px solid var(--part-line); }
 
 /* The sheet: a second black with a thin line, and a citation in a tint of the gold (the well is darker than the sheet). */

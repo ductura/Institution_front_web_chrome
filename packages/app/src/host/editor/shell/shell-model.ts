@@ -44,7 +44,7 @@ export function shellCss(view: ShellView): string {
     `[style*="--rail-w"] { --rail-w: ${shellRailWidth(view.widths.rail)} !important; }`,
     `@media (min-width: ${BREAKPOINTS.panel + 1}px) { [style*="--panel-w"] { --panel-w: ${shellPanelWidth(view.widths.panel)} !important; } }`,
   ];
-  if (view.outlineOnly) rules.push(`.ProseMirror > :not(h1):not(h2):not(h3) { display: none !important; }`);
+  if (view.outlineOnly) rules.push(`#sadrzaj .ProseMirror > :not(h1):not(h2):not(h3) { display: none !important; }`);
   return rules.join("\n");
 }
 

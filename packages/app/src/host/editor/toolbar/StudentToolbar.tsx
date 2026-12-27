@@ -25,6 +25,7 @@ import { useDictation } from "@/components/editor/addons/dictation/useDictation"
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
 import { requestEditorGuide } from "@/components/editor/help/EditorHelpMenu";
 import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
+import { splitHr } from "../split/messages.hr";
 import { useOpenFind } from "@/components/editor/commands/open-find";
 import { editorCommandsHr } from "@/components/editor/commands/messages.hr";
 import { registerEditorToolbarActions } from "@/components/editor/commands/palette";
@@ -41,6 +42,7 @@ import { EditorWorkParts } from "@/components/editor/parts/EditorWorkParts";
 import { workPartsMessages } from "@/components/editor/parts/messages.hr";
 import type { ContextualWorkPart } from "@/components/editor/parts/WorkPartsDialog";
 import { useWorkPartLinks } from "@/components/editor/parts/useWorkPartLinks";
+import { setSplitOpen, useSplitOpen } from "@/components/editor/split/split-open";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import {
   glyphOf, insertChar, insertHole, pushRecent, readRecent, SPECIAL_CHARS, writeRecent,
@@ -452,6 +454,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ? commitFixWithPoint(editor, documentId, isolated) : undefined, [personal, assignmentId, documentId, isolated, editor]);
   const state = useEditorSnapshot(editor, confirmedWorkSchemaVersion);
   const theme = useSheetTheme();
+  const splitOpen = useSplitOpen();
   // The host title is separate from the manuscript; its outline includes first-level chapters.
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog, true);
   // The general academic work until the caller names a profile; the student's choice of rules is the server's (FAK-3).
@@ -786,6 +789,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...textSizeItems(zoom),
     { kind: "heading", label: "Na zaslonu" },
     ...viewItems(clean, sheetToc),
+    // ED-POB-71: only where the page draws the second view of the work.
+    ...(editor && documentId && !personal ? [{ id: "splitView", label: `${splitOpen ? "✓ " : ""}${splitHr.menu}`, hint: splitHr.menuHint }] : []),
     ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
     // Prototype toolbar2.js 124: offered only where the gutter can be drawn (wider than 1050 px).
     ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewGutter", label: `${gutterOn ? "✓ " : ""}${marksHr.gutterToggle}` }] : []),
@@ -950,6 +955,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "resumeEdit") { if (!resumeEdit()) toast("Još nema zapamćenog mjesta pisanja."); }
         else if (id === "formatMarks") writingView.toggleMarks();
         else if (id === "compactGaps") writingView.toggleCompact();
+        else if (id === "splitView") setSplitOpen(!splitOpen);
         else if (id === "viewPages") togglePages();
         else if (id === "a4") toggleA4();
         else if (id === "structure") requestStructureRail();
