@@ -216,9 +216,9 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
         <Fragment key={a}>
           {a === "openLink"
             ? <a data-act={a} href={openHref(editor) ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => setShown(null)}>{t.actions[a]}</a>
-            : <button type="button" data-act={a} onClick={() => act(a)}>{t.actions[a]}</button>}
+            : <button type="button" data-act={a} title={t.help[a]} onClick={() => act(a)}>{t.actions[a]}</button>}
           {a === "italic" && canMark && (
-            <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
+            <button type="button" data-act="menu-hl" title={t.markerHelp} aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
           )}
           {a === "italic" && canMark && markerOpen && (
             <div className={styles.markerPop} data-marker-pop="">

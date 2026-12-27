@@ -3,8 +3,9 @@
 import { Drawer } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, SHEET_TRUE_WIDTH, loadSettings, sheetFit, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
+import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, SHEET_TRUE_WIDTH, loadSettings, pageFit, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
 import styles from "./Layout.module.css";
+import { pageZoomNow, pageZoomOnServer, subscribePageZoom } from "./page-zoom";
 
 const wideOnServer = () => false;
 
@@ -205,24 +206,29 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       reset();
     };
   }, [experience]);
+  const pageZoom = useSyncExternalStore(subscribePageZoom, pageZoomNow, pageZoomOnServer);
   // STUD-3: the sheet keeps its true width (794 px) when the stage has room; a narrower stage draws it scaled down to fit,
   // like "page width" in Word. Only the view changes, not the document. A phone reflows the text instead.
+  // ED-POB-68: the writer can also ask for the page as wide as the stage, or whole in it (page-zoom.ts).
   useEffect(() => {
     const el = stage.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       const style = getComputedStyle(el);
       const inner = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const fit = window.innerWidth <= BREAKPOINTS.phone ? 1 : sheetFit(inner);
+      // The foot's breathing room is not counted: a whole page may stand in it.
+      const tall = el.clientHeight - 2 * parseFloat(style.paddingTop);
+      const fit = window.innerWidth <= BREAKPOINTS.phone ? 1 : pageFit(pageZoom, inner, tall);
       // A rounded zoom must not change the page width and move words between pages.
       el.style.setProperty("--a4-width", SHEET_TRUE_WIDTH + "px");
       el.style.setProperty("--sheet-fit", String(fit));
+      if (pageZoom === "normal") delete el.dataset.pageZoom; else el.dataset.pageZoom = pageZoom;
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     measure();
-    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); el.style.removeProperty("--a4-width"); };
-  }, []);
+    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); el.style.removeProperty("--a4-width"); delete el.dataset.pageZoom; };
+  }, [pageZoom]);
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
   // whole tree (30 000 words: ~100 ms a key).
   return <div ref={frame} className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus} data-work-experience={experience ? "" : undefined}>
