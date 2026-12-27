@@ -84,11 +84,25 @@ export const TOOL_NAMES: Readonly<Record<string, string>> = {
   heading3: "naslov, podnaslov, h3, heading 3",
 };
 
+/** ED-POB-76: the same for the tools listed only where they apply (palette-sheet.ts). */
+export const SHEET_NAMES: Readonly<Record<string, string>> = {
+  findSource: "pronađi izvor, istraživač, search for source, smart lookup",
+  editCite: "uredi citat, uredi navod, edit citation",
+  removeCite: "ukloni citat, izbriši navod, remove citation",
+  caption: "umetni opis, opis slike, opis tablice, insert caption",
+  imagePlacement: "prelamanje teksta, položaj, wrap text, position",
+  imageReplace: "promijeni sliku, change picture, replace image",
+  tableToText: "pretvori tablicu u tekst, convert to text, table to text",
+  chartBar: "umetni grafikon, stupčasti grafikon, insert chart, column chart",
+  chartLine: "umetni grafikon, linijski grafikon, insert chart, line chart",
+  openLink: "otvori hipervezu, open hyperlink",
+};
+
 /** Every id with other names, for the test that each is a command of ours. */
 export const NAMED_TOOLS: readonly string[] = Object.keys(TOOL_NAMES);
 
 /** The commands as the dialog shows and searches them: the sample's own name, the label it replaced, and the other names. */
 export const withToolNames = (commands: readonly ToolCommand[]): ToolCommand[] => commands.map((command) => ({
   ...command, label: sampleTitle(command.id, command.label), was: command.label,
-  also: [command.also, TOOL_NAMES[command.id]].filter(Boolean).join(", "),
+  also: [command.also, TOOL_NAMES[command.id] ?? SHEET_NAMES[command.id]].filter(Boolean).join(", "),
 }));

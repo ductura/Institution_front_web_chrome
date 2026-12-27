@@ -136,7 +136,7 @@ import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-t
 import { useCarryLook } from "./use-carry-look";
 import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
-import { citationAtCursor, removeCitation } from "../marks/cite-source";
+import { citationAtCursor, removeCitationAtCursor } from "../marks/cite-source";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
@@ -631,6 +631,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       .then((message) => { if (message) toast(message); })
       .finally(() => { changePending.current = false; });
   }, [documentId, editor, toast]);
+  // ED-POB-76: the palette's choice among a paragraph's variants, offered while the cursor stands in one.
+  useToolbarActionRequest("variantKeep", () => editVariant(true), !!state.variantGroup);
+  useToolbarActionRequest("variantAsk", () => editVariant(false), !!state.variantGroup);
   useToolbarActionRequest("nextChange", () => stepChange(1), !!editor && !!documentId);
   useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
   // DIKTAT-GOVOR-WEB-LOGIKA: null (no item, no command) unless our server offers dictation for this work.
@@ -1031,9 +1034,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
             else if (id === "citation.open") requestDialog("cite");
             else if (id === "citation.remove") {
-              const at = live(editor) ? citationAtCursor(editor.state) : null;
-              const tr = at === null ? null : removeCitation(editor!.state, at);
-              if (tr) { editor!.view.dispatch(tr); editor!.view.focus(); }
+              if (live(editor)) removeCitationAtCursor(editor);
             }
             else if (id === "object.edit" || id === "object.remove") runObjectAction(editor, id, () => table.edit());
             else runContextAction(editor, id, openCrossReference);

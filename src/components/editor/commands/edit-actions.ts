@@ -68,10 +68,16 @@ const call = (code: string, ...files: string[]): Proof[] => files.map((file) => 
 /** The palette asks the right click's runner for the action (selection-action-event.ts). */
 const asked = (id: string): Proof[] => [[PALETTE, `requestSelectionAction("${id}")`], [`${APP}selection-bubble/TextMenu.tsx`, "const run = useSelectionActions("]];
 
+const SHEET = "src/components/editor/commands/palette-sheet.ts";
+const TEXT_MENU = `${APP}selection-bubble/TextMenu.tsx`;
+/** The right click's runner of an action on a block, and the palette's call of it. */
+const block = (inTool: string, inMenu = "runBlockAction(editor, id,"): Proof[] => [[SHEET, inTool], [TEXT_MENU, inMenu]];
+/** The palette asks the part that holds the command (toolbar/palette-request.ts). */
+const requested = (id: string, file: string, code: string): Proof[] => [[SHEET, `requestToolbarAction("${id}")`], [file, code]];
+
 const NO_INSERT = "na listu nema puta za umetanje; krug za umetanje je ED-POB-80";
 const NO_BLOCK_HANDLE = "na listu nema puta; dolazi ručka uz blok (ED-POB-77 i 82)";
 const NO_LOOK = "na listu nema puta: ni desni klik ni oblačić ne nude ovo oblikovanje";
-const NO_OBJECT_TOOL = "u alatu nema naredbe za ovu radnju nad predmetom";
 
 export const EDIT_ACTIONS: readonly EditAction[] = [
   // The selected text and the place of the cursor.
@@ -94,14 +100,14 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("sample:pageBreak", [[TOOLBAR, 'pageBreak: { run: () => blocks.run("pageBreak")'], [TOOLBAR, 'useEffectEvent(() => { blocks.run("pageBreak"); })']], "key:pageBreak"),
   pressed("undo", "key:undo"),
   pressed("redo", "key:redo"),
-  sheetGap("u alatu nema traženja izvora za rečenicu na kojoj je pokazivač", "menu:findSource"),
+  both("findSource", [[SHEET, 'requestSelectionAction("findSource")'], [BUBBLE, 'run("findSource")'], [TEXT_MENU, "run(id)"]], "menu:findSource"),
   sheetOnly("međuspremnik označenog teksta; naredba „copy” uzima cijeli rad", "menu:cut", "menu:copy", "bubble:clipboard"),
   sheetOnly("lijepljenje ide samo iz međuspremnika uređaja", "key:pastePlain"),
   sheetOnly("dopisuje stranicu dok se piše, odmah iza navoda", "key:citePage"),
   sheetOnly("otvara popis naredbi u tekstu, sam ništa ne mijenja", "key:slashKey"),
   sheetOnly("otvara izbornik na mjestu, sam ništa ne mijenja", "key:rightClick", "key:contextMenu"),
-  sheetGap("u alatu nema naredbe za spremanje radne kopije", "key:manualCopy"),
-  sheetGap("u alatu nema naredbe za otvaranje poveznice", "bubble:openLink"),
+  both("saveCopy", requested("manualCopy", `${APP}work-history/manual-copy.ts`, "if (!event.repeat && editorShortcutsOn()) copy();"), "key:manualCopy"),
+  both("openLink", [[SHEET, "openHref(editor)"], [BUBBLE, "href={openHref(editor)"]], "bubble:openLink"),
   // The shape of a paragraph.
   pressed("paragraph", "key:paragraph"),
   pressed("heading1", "key:heading1"),
@@ -110,9 +116,9 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   pressed("bulletItem", "key:bulletList", call("commands.toggleBulletList()", TOOLBAR), "context:list.leave", "bubble:list.leave"),
   pressed("numberedList", "key:numberedList"),
   pressed("quote", "key:quote"),
-  sheetGap("u alatu nema naredbe koja citat vraća u odlomak s navodnicima", "context:quote.back", "bubble:quote.back"),
-  sheetGap("u alatu nema naredbe za izmjenu navoda na kojem je pokazivač", "context:citation.open", "object:editCite"),
-  sheetGap("u alatu nema naredbe za uklanjanje navoda", "context:citation.remove"),
+  both("quoteBack", [[SHEET, "quoteToParagraph(editor)"], [TOOLBAR, "quoteToParagraph(editor)"]], "context:quote.back", "bubble:quote.back"),
+  both("editCite", [[SHEET, 'runBlockAction(editor, "editCite"'], [TOOLBAR, 'requestDialog("cite")'], [TEXT_MENU, "runBlockAction(editor, id,"]], "context:citation.open", "object:editCite"),
+  both("removeCite", call("removeCitationAtCursor(editor)", SHEET, TOOLBAR), "context:citation.remove"),
   both("sample:sentenceUp", [[`${APP}sentence/sentence-menu.ts`, "moveSentenceInEditor(editor, direction)"], [`${CORE}sentence-move.ts`, '"Alt-ArrowUp": () => moveSentenceInEditor(this.editor, "up")']], "key:moveSentence"),
   both("sample:sentenceDown", [[`${APP}sentence/sentence-menu.ts`, "moveSentenceInEditor(editor, direction)"], [`${CORE}sentence-move.ts`, '"Alt-ArrowDown": () => moveSentenceInEditor(this.editor, "down")']], "key:moveSentence"),
   both("sample:order", [[`${APP}ogl-naredbe-a/SampleADialogs.tsx`, "moveChapterInEditor(editor, "], [`${CORE}editor.ts`, '"Alt-Shift-ArrowUp": () => moveChapterInEditor(this.editor, "up")'], [TOOLBAR, 'moveChapterInEditor(editor, id === "heading.up" ? "up" : "down")']],
@@ -128,14 +134,17 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("sample:tables", [[TOOLBAR, "editTable: { run: () => { if (!table.edit())"], [TOOLBAR, "runObjectAction(editor, id, () => table.edit())"]], "context:object.edit"),
   sheetGap("alat otvara prozor tablice, a ovo mijenja tablicu izravno, drugim kodom",
     "click:table", "object:rowAdd", "object:columnAdd", "object:rowDelete", "object:columnDelete", "object:tableHeader"),
-  sheetGap(NO_OBJECT_TOOL, "context:object.remove", "object:removeObject", "bubble:removeObject"),
-  sheetGap(NO_OBJECT_TOOL, "object:openObject", "bubble:openObject"),
-  sheetGap(NO_OBJECT_TOOL, "object:tableToText", "bubble:tableToText"),
-  sheetGap("u alatu nema naredbe za natpis", "object:caption"),
-  sheetGap("u alatu nema naredbe za položaj i zamjenu slike", "object:placement", "object:replace"),
-  sheetGap("u alatu nema naredbe za grafikon iz tablice", "object:chartBar", "object:chartLine"),
+  both("removeObject", [[SHEET, "removeObject(editor, object)"], [TEXT_MENU, "removeObject(editor, open.object)"], [BUBBLE, "removeObject(editor, object)"]], "context:object.remove", "object:removeObject", "bubble:removeObject"),
+  both("openObject", [[SHEET, "opensObject(editor, object)"], [TEXT_MENU, "opensObject(editor, open.object)"]], "object:openObject", "bubble:openObject"),
+  both("tableToText", [[SHEET, 'requestSelectionAction("tableToText")'], [TEXT_MENU, "run(id)"]], "object:tableToText", "bubble:tableToText"),
+  both("caption", block('runBlockAction(editor, "caption"'), "object:caption"),
+  both("imagePlacement", block('runBlockAction(editor, "placement"'), "object:placement"),
+  both("imageReplace", block('runBlockAction(editor, "replace"'), "object:replace"),
+  both("chartBar", requested("chartBar", TEXT_MENU, 'makeChart(id === "chartBar"'), "object:chartBar"),
+  both("chartLine", requested("chartLine", TEXT_MENU, 'makeChart(id === "chartBar"'), "object:chartLine"),
   toolGap("sample:variant", "na listu nema puta za novu inačicu odlomka"),
-  sheetGap("u alatu nema naredbe za izbor među inačicama (postoji samo u izborniku Uredi)", "context:variant.keep", "context:variant.ask"),
+  both("variantKeep", requested("variantKeep", TOOLBAR, 'editVariant(id === "variant.keep")'), "context:variant.keep"),
+  both("variantAsk", requested("variantAsk", TOOLBAR, 'editVariant(id === "variant.keep")'), "context:variant.ask"),
   ...["chapter", "specialChar", "importFile", "sheetToc", "sample:math", "sample:inline", "sample:chem", "sample:code", "sample:part", "sample:cover"].map((id) => toolGap(id, NO_INSERT)),
   // The look of the text.
   ...["caseUp", "caseLow", "caseFirst", "sample:strike", "sample:sub", "sample:sup", "sample:clean", "sample:transform"].map((id) => toolGap(id, NO_LOOK)),

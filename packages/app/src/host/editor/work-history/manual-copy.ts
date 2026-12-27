@@ -7,6 +7,7 @@
 import type { CheckpointResult } from "../../../../../../src/client/time-machine.ts";
 import { workHistoryHr as t } from "./messages.hr";
 import { editorShortcutsOn } from "@/components/editor/commands/shortcut-settings";
+import { offerToolbarAction, TOOLBAR_PALETTE_EVENT } from "../toolbar/palette-request";
 
 /** How long the key waits for the changes in this tab to reach the server before it says the copy was not made. */
 export const MANUAL_COPY_WAIT_MS = 8_000;
@@ -69,12 +70,8 @@ export function manualCopyNote(outcome: ManualCopyOutcome): { readonly text: str
 export function listenManualCopyKey(deps: ManualCopyDeps, target: Document = document): () => void {
   let busy = false;
   let live = true;
-  const onKey = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || !isManualCopyKey(event)) return;
-    if (target.querySelector('dialog[open][aria-modal="true"]') !== null) return;
-    event.preventDefault();
-    // Shortcuts switched off: still no "Save page" over the work, and no copy.
-    if (busy || event.repeat || !editorShortcutsOn()) return;
+  const copy = () => {
+    if (busy) return;
     busy = true;
     void saveManualCopy(deps).then((outcome) => {
       if (!live) return;
@@ -82,9 +79,26 @@ export function listenManualCopyKey(deps: ManualCopyDeps, target: Document = doc
       deps.say(text, tone);
     }).finally(() => { busy = false; });
   };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || !isManualCopyKey(event)) return;
+    if (target.querySelector('dialog[open][aria-modal="true"]') !== null) return;
+    event.preventDefault();
+    // Shortcuts switched off: still no "Save page" over the work, and no copy.
+    if (!event.repeat && editorShortcutsOn()) copy();
+  };
+  // ED-POB-76: the palette asks for the same copy.
+  const onAsked = (event: Event) => {
+    if ((event as CustomEvent).detail !== "manualCopy") return;
+    event.preventDefault();
+    copy();
+  };
+  target.addEventListener(TOOLBAR_PALETTE_EVENT, onAsked);
   target.addEventListener("keydown", onKey);
+  const withdraw = offerToolbarAction("manualCopy");
   return () => {
     live = false;
     target.removeEventListener("keydown", onKey);
+    target.removeEventListener(TOOLBAR_PALETTE_EVENT, onAsked);
+    withdraw();
   };
 }
