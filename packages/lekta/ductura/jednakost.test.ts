@@ -12,6 +12,8 @@ import { cpus } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { analyzeFixture, resolveProfile } from "../src/analysis/golden-entry.ts";
+import { findVerifiedProfile } from "../src/profiles/profile-registry.ts";
+import { composeAnalysisProfile } from "../src/profiles/compose-profile.ts";
 import { writeZip } from "../src/repair/zip-codec.ts";
 
 type Analiza = typeof analyzeFixture;
@@ -166,22 +168,52 @@ describe("paket daje isti izlaz kao Lekta na izmisljenim radovima", () => {
     const katalog = "data/catalog/svijet-catalog.json";
     const procitaj = (dir: string, file: string) => JSON.parse(readFileSync(join(dir, file), "utf8"));
     const profili = procitaj(PKG, indeks) as { id: string; unitId: string }[];
-    const zemlje = new Set(profili.map(p => p.unitId.match(/^(ba|si|me|mk|rs)-/)?.[1]).filter(Boolean));
     const imaKatalog = existsSync(join(PKG, katalog));
-    if (zemlje.size) expect(imaKatalog).toBe(true);
-    const ustanove: { country: string; units: { id: string; name: string }[] }[] = imaKatalog ? procitaj(PKG, katalog) : [];
+    const ustanove: { country: string; units: { id: string; family: string }[] }[] = imaKatalog ? procitaj(PKG, katalog) : [];
     const lekta = await lektinaAnaliza();
     if (IZVOR) {
       expect(profili).toEqual(procitaj(IZVOR, indeks));
+      expect(imaKatalog).toBe(existsSync(join(IZVOR, katalog)));
       if (imaKatalog) expect(ustanove).toEqual(procitaj(IZVOR, katalog));
+      const pravila = "data/profiles/verified-profiles-heavy.json";
+      expect(procitaj(PKG, pravila)).toEqual(procitaj(IZVOR, pravila));
     }
     const uzorak = new Map([["HR", "fpzg-politologija-zavrsni"]]);
-    for (const { country, units } of ustanove) {
-      if (uzorak.has(country)) continue;
-      const profil = profili.find(p => units.some(u => u.id === p.unitId));
-      if (profil) uzorak.set(country, profil.id);
+    const zemlje = new Map(ustanove.flatMap(({ country, units }) => units.map(u => [u.id, country] as const)));
+    const sProfilom = new Set(profili.map(p => p.unitId));
+    for (const { id, unitId } of profili) {
+      // Strane jedinice nose prefiks zemlje. I nova zemlja mora imati katalog.
+      const oznaka = unitId.match(/^([a-z]{2})-/)?.[1]?.toUpperCase();
+      if (oznaka) expect(zemlje.get(unitId), unitId).toBe(oznaka);
+      const zemlja = zemlje.get(unitId);
+      if (zemlja && !uzorak.has(zemlja)) uzorak.set(zemlja, id);
     }
-    for (const zemlja of zemlje) expect(uzorak.has(zemlja!.toUpperCase())).toBe(true);
+    const izvorni = IZVOR ? (await import(/* @vite-ignore */ join(IZVOR, "src/profiles/compose-profile.ts"))).composeAnalysisProfile : null;
+    // Usporedi i zastavice bodovanja nakon primjene preporuka, za svaki strani profil.
+    if (izvorni) {
+      for (const { id, unitId } of profili) {
+        if (!zemlje.has(unitId)) continue;
+        const profil = findVerifiedProfile(id);
+        expect(profil?.rules, id).toBeDefined();
+        const definition = { id, rules: { ...profil!.rules } };
+        const ulaz = { definition, unitId, workType: profil!.workTypes[0] ?? "final", citationStyle: "apa" };
+        expect(composeAnalysisProfile(ulaz), id).toEqual(izvorni(ulaz));
+      }
+    }
+    // Bez posebnih pravila ostaje osnovni profil obitelji studija.
+    const provjereno = new Set<string>();
+    for (const { country, units } of ustanove) {
+      for (const { id, family } of units) {
+        const kljuc = country + "/" + family;
+        if (sProfilom.has(id) || provjereno.has(kljuc)) continue;
+        provjereno.add(kljuc);
+        const opci = { family, workType: "final", citationStyle: "apa" };
+        const ulaz = { ...opci, unitId: id };
+        const rezultat = composeAnalysisProfile(ulaz);
+        expect(rezultat, id).toEqual(composeAnalysisProfile(opci));
+        if (izvorni) expect(rezultat, id).toEqual(izvorni(ulaz));
+      }
+    }
     for (const [zemlja, profil] of uzorak) {
       const ulaz = { ...ULAZI[0]!, profil };
       expect(resolveProfile(profil).definitionId).toBe(profil);
