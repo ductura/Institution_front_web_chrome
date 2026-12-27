@@ -16,15 +16,18 @@ import { SERVER_PREFIX } from "../../../../../../../src/client/api";
 import { appHref } from "../../../../../../../src/components/index";
 import { useHost } from "../../../context";
 import { submitText as t } from "./messages.hr";
-import { atOf, nextOf, wordCount, type Answer, type Known, type Next } from "./model";
+import { outcomeMessage } from "../../../../../../../src/components/editor/conflict-resolution";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+import { atOf, fill, nextOf, wordCount, type Answer, type Known, type Next } from "./model";
 import { OUTCOME_ID } from "./OutcomePanel";
 import { readPageMark, useRetryHalt } from "./retry-halt";
-import { isLate, lateLine, timingOf, timingTag } from "./timing";
+import { isLate, lateLine, timingOf, timingTag, type Timing } from "./timing";
 import { useRecheck } from "./use-recheck";
 import { useRetryWait } from "./retry-wait";
 import { useSavedOnServer } from "./use-saved-on-server";
 import { submitConfirmed, type Confirmed, type NewerChoice } from "./newer-local";
-import { deviceHasNewer, sendLatestFromDevice } from "./local-hold";
+import { deviceHasNewer, deviceText, sendLatestFromDevice, type DeviceText } from "./local-hold";
+import { askSubmitInWork } from "./ask-in-work";
 import { takeChoice } from "./newer-choice";
 import { serverAttachedCount, type AttachedCount } from "../declaration/attached-count";
 import { routerPath } from "../../../../bases";
@@ -48,8 +51,11 @@ const local: LocalCall = async (_id, { params }) => {
   return { ok: false, status: answer.status, code: "unavailable" };
 };
 
+/** The open choice between the server's version `revision` and the text of this device (`mine` words). */
+export type TextAsked = Confirmed & { readonly words: number; readonly mine: number; readonly error?: string };
+
 /** Step 4's submission: everything SubmitStep showed, without how it is shown. */
-export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark, readRequirements }: SubmitStepProps) {
+export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark, readRequirements, takeText, refreshTiming }: SubmitStepProps) {
   const router = useRouter();
   const { base } = useHost();
   const online = useOnline();
@@ -66,7 +72,17 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const [next, setNext] = useState<Extract<Next, { go: null }> | null>(null);
   // PR-7: the second confirmation of a late submission, asked in the dialog each time it opens.
   const [lateOk, setLateOk] = useState(false);
-  const timing = given ?? timingOf(stage, dueAt, null, Date.now());
+  // OPORAVAK-SLANJA: what the device holds, as read for this confirmation; `asked` is the open choice of a text.
+  const [unknown, setUnknown] = useState(false);
+  const [asked, setAsked] = useState<TextAsked | null>(null);
+  const [resume, setResume] = useState<number | null>(null);
+  /** The version the student chose over the text of this device; the choice covers no other version. */
+  const serverChosen = useRef<number | null>(null);
+  const taken = useRef(false);
+  const looking = useRef(false);
+  // The deadline can pass while the student chooses: it is read again before the confirmation.
+  const [fresh, setFresh] = useState<Timing | null>(null);
+  const timing = fresh ?? given ?? timingOf(stage, dueAt, null, Date.now());
   const idPath = `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
   const here = `${idPath}/predaja/slanje`;
   // WEB-429-PREDAJA: a 429 is sent again after its Retry-After; the wait ends when this step goes or the
@@ -97,10 +113,11 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     setWork({ kind: "loading" });
     setNext(null);
     const read = await readWork(assignmentId);
-    if (mine !== ticket.current) return;
+    if (mine !== ticket.current) return null;
     if (read.kind === "notice") router.push(routerPath(href(`/student/zadatak/${encodeURIComponent(assignmentId)}`)));
     else if (read.kind === "signIn") goToSignIn(href(here));
-    else setWork(read);
+    else { setWork(read); return read.kind === "ready" ? read : null; }
+    return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId, here, base, router]);
 
@@ -120,16 +137,33 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const ready = work.kind === "ready" ? work : null;
   // A second click before React renders must not start another attempt without the consumed choice.
   const choosing = useRef(false);
+  /** Shows what the device holds beside `read`: a choice of the text, or the note that it could not be read. */
+  const name = (held: DeviceText, read: { readonly documentId: string; readonly revision: number; readonly nodes: Parameters<typeof wordCount>[0] }, error?: string) => {
+    setUnknown(held.kind === "unknown");
+    setAsked(held.kind !== "undelivered" ? null
+      : { documentId: read.documentId, revision: read.revision, words: wordCount(read.nodes), mine: held.words, error });
+  };
   const submit = async () => {
     if (ready === null || !online || sending || choosing.current) return;
     choosing.current = true;
     setSending(true);
     const original = { documentId: ready.documentId, revision: ready.revision };
+    // Nothing is sent past a text of this device the student was not told about.
+    const held: DeviceText = serverChosen.current === original.revision ? { kind: "clear" } : await deviceText(ready.documentId);
+    if (!shown.current) { choosing.current = false; return; }
+    if (held.kind === "undelivered" || (held.kind === "unknown" && !unknown)) {
+      choosing.current = false;
+      setSending(false);
+      name(held, ready);
+      setDialog(true);
+      return;
+    }
+    const prior = takeChoice(assignmentId, original);
     // Step 3 already detected a newer version. Even if the queue has since cleared,
     // a request for the latest revision must still check what the server confirmed.
     const result = await submitConfirmed(original, {
-      priorChoice: takeChoice(assignmentId, original),
-      hasNewer: deviceHasNewer,
+      priorChoice: serverChosen.current === original.revision ? "confirmed" : prior,
+      hasNewer: async () => held.kind === "pending",
       ask: (confirmed, notSent) => {
         return new Promise<NewerChoice | null>((resolve) => {
           setSending(false);
@@ -166,6 +200,62 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     if (choice !== null) setSending(true);
     resolve(choice);
   };
+  /**
+   * OPORAVAK-SLANJA: the choice of the text. "server" goes on to the confirmation of the version shown. "mine" puts the
+   * device's text over exactly that version and waits until the server confirms it; only then is there something to submit.
+   */
+  const chooseText = async (choice: "mine" | "server") => {
+    if (asked === null || choosing.current || sending) return;
+    if (choice === "mine" && takeText === undefined) {
+      askSubmitInWork(assignmentId);
+      openWork();
+      return;
+    }
+    choosing.current = true;
+    setSending(true);
+    setAsked({ ...asked, error: undefined });
+    const stay = (error: string) => { setSendingLatest(false); setSending(false); choosing.current = false; setAsked({ ...asked, error }); };
+    if (choice === "mine") {
+      setSendingLatest(true);
+      if (!taken.current) {
+        const outcome = await takeText!(asked.revision).catch(() => "unavailable" as const);
+        if (!shown.current) return;
+        if (outcome !== "done") {
+          // The server may hold another version by now: the next choice is about what it holds then.
+          const error = outcomeMessage(outcome, messagesHr.editor.conflictDialog)!;
+          const read = await load();
+          const held = await deviceText(asked.documentId);
+          if (!shown.current) return;
+          stay(error);
+          if (read !== null && held.kind === "undelivered") name(held, read, error);
+          else if (read !== null) { setAsked(null); setDialog(false); }
+          return;
+        }
+        taken.current = true;
+      }
+      const latest = await sendLatestFromDevice(assignmentId, asked);
+      if (!shown.current) return;
+      if (latest === null) { stay(fill(t.newer.notSent, { n: asked.revision })); return; }
+      await load();
+      readGate();
+    } else serverChosen.current = asked.revision;
+    const now = await refreshTiming?.().catch(() => null) ?? null;
+    if (!shown.current) return;
+    // A failed read does not undo what is known of the deadline.
+    if (now !== null && now.kind !== "unavailable") setFresh(now);
+    setResume(choice === "mine" ? asked.revision + 1 : asked.revision);
+  };
+  // The confirmation opens only for the version the choice named, with the declaration and the deadline as they stand now;
+  // otherwise the dialog closes to the step, which says what is missing.
+  useEffect(() => {
+    if (resume === null || gate.kind === "loading" || work.kind === "loading") return;
+    choosing.current = false;
+    setResume(null);
+    setAsked(null);
+    setSending(false);
+    setSendingLatest(false);
+    if (ready?.revision !== resume || !confirmed || !online || timing.kind === "forbidden") setDialog(false);
+  }, [resume, gate, work]); // eslint-disable-line react-hooks/exhaustive-deps
   // PR-9: an unknown outcome is read again on its own; "Provjeri stanje predaje" is one more read of the same count.
   const recheck = useRecheck(next?.recheck === true, () => readSubmissionState(local, assignmentId),
     (state) => whileShown(shown, (answer: Answer) => follow(answer))({ kind: "check", state }));
@@ -195,7 +285,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const closeDialog = () => {
     if (sending) return;
     if (choose.current !== null) pick(null);
-    else setDialog(false);
+    else { setAsked(null); setDialog(false); }
   };
   const dueText = dueAt === null ? t.stageUnavailable : atOf(stage.kind === "extended" ? stage.until : stage.kind === "closed" ? stage.dueAt : dueAt);
   const lines = next === null ? [] : next.text;
@@ -204,16 +294,25 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const panelTag = offline ? t.offlineTag : timingTag(timing) ?? kind;
   const goBack = () => router.push(routerPath(href(`${idPath}/predaja/pregled`)));
   const late_line = lateLine(timing);
-  const openDialog = () => {
-    if (!canSend) return;
+  const openWork = () => router.push(routerPath(href(idPath)));
+  /** Opens the confirmation once the device was read; false when nothing opened. */
+  const openDialog = async (): Promise<boolean> => {
+    if (!canSend || ready === null || looking.current) return false;
+    looking.current = true;
+    const held = await deviceText(ready.documentId).finally(() => { looking.current = false; });
+    if (!shown.current) return false;
+    serverChosen.current = null;
+    taken.current = false;
+    name(held, ready);
     setLateOk(false);
     setDialog(true);
+    return true;
   };
 
   return {
     href, idPath, here, work, ready, load, gate, readGate, confirmed, attached, dialog, sending, sendingLatest, checking, newer,
     latestButton, next, lateOk, setLateOk, timing, retry, submit, pick, recheck, check, saved, late, closed, canSend, canConfirm,
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
-    requirements, length,
+    requirements, length, unknown, asked, chooseText, openWork,
   };
 }

@@ -74,6 +74,10 @@
   outline-offset: 2px;
 }
 
+/* OPORAVAK-SLANJA: the two texts as rows in line with the intro; the rule under the last one is the foot's own. */
+.choices > button[type="button"] { padding-inline: 0; }
+.choices > button[type="button"]:last-child { margin-top: 4px; border-bottom: 0; }
+
 /* `.entry small` of the sample: small is --muted at .855rem. */
 .sub {
   color: var(--muted, var(--ink-2));
@@ -282,4 +286,4 @@
   .stack[data-submit-stage] > div:last-child > button { flex-basis: 100%; }
 }
 
-.stack[data-submit-stage="confirm"] > div:last-child > button { min-height: 44px; }
+:is(.stack[data-submit-stage="confirm"], .stack[data-submit-stage="text"]) > div:last-child > button { min-height: 44px; }

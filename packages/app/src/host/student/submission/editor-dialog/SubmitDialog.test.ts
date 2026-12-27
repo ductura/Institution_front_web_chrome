@@ -24,7 +24,7 @@ const hostContext = { base: "" };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../../context", () => ({ useHost: () => hostContext }));
 vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () => net.online }));
-vi.mock("../submit/local-hold", () => ({ deviceHasNewer: async () => false, sendLatestFromDevice: async () => null }));
+vi.mock("../submit/local-hold", () => ({ deviceHasNewer: async () => false, deviceText: async () => ({ kind: "clear" }), sendLatestFromDevice: async () => null }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
   readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ children: [{ text: "Ogledni tekst rada." }] }] }),

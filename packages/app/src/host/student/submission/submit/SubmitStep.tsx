@@ -35,6 +35,8 @@ import type { SubmitStage } from "./model";
 import { LengthLine } from "../length/LengthNote";
 import type { RequirementsRead } from "../length/use-requirements";
 import { deadlineNow } from "./time-left";
+import type { ConflictOutcome } from "../../../../../../../src/components/editor/conflict-resolution";
+import { TextChoice, UnknownText } from "./TextChoice";
 import TimeLeft from "./TimeLeft";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "./use-submit";
 
@@ -78,6 +80,10 @@ export type SubmitStepProps = {
   readonly sessionMark?: PageMarkRead;
   /** IDE-F3-WEB-PREDAJA-BLOK: the assignment's word range; the server's by default, a recorded one in tests. */
   readonly readRequirements?: RequirementsRead;
+  /** OPORAVAK-SLANJA: puts the text of this device over the version named; without it (this page) the choice opens the work. */
+  readonly takeText?: (revision: number) => Promise<ConflictOutcome>;
+  /** Where the deadline stands once the student chose a text. */
+  readonly refreshTiming?: () => Promise<Timing>;
   /** NF-S-PRODULJ-WEB: the calls behind "Zatraži kasnu predaju"; the server's by default, a recorded one in tests. */
   readonly requestPort?: RequestPort;
 };
@@ -98,7 +104,7 @@ function Step(props: SubmitStepProps) {
     href, idPath, here, work, ready, load, gate, readGate, confirmed, attached, dialog, sending, sendingLatest, checking, newer,
     latestButton, next, lateOk, setLateOk, timing, retry, submit, pick, recheck, check, saved, late, closed, canSend, canConfirm,
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
-    requirements, length,
+    requirements, length, unknown, asked, chooseText, openWork,
   } = useSubmit(props);
   const due = deadlineNow(timing, props.dueAt);
   const root = useRef<HTMLDivElement>(null);
@@ -175,7 +181,7 @@ function Step(props: SubmitStepProps) {
             <FlowFoot>
               <Button tone="secondary" onClick={goBack}>{t.back}</Button>
               <Button ref={mainSubmit} aria-disabled={!canSend || undefined} aria-describedby={describedBy}
-                onClick={openDialog}>{sending ? t.inProgress : t.submit}</Button>
+                onClick={() => void openDialog()}>{sending ? t.inProgress : t.submit}</Button>
             </FlowFoot>
             {/* What the click means, right under it: when the submission counts and that the text is then locked. */}
             {ready !== null && !offline && !closed && <p className={flow.fine}>{timing.kind === "extended" ? t.noLonger : t.timeNote}</p>}
@@ -187,17 +193,23 @@ function Step(props: SubmitStepProps) {
       )}
       <DeclarationDialog assignmentId={assignmentId} open={declaring} declarationGate={declarationGate} onSignIn={() => goToSignIn(href(here))}
         onClose={() => { setDeclaring(false); readGate(); }} />
-      {newer === null ? (
+      {asked !== null ? (
+        <div data-editor-look="" style={{ display: "contents" }}>
+          {dialog && <TextChoice asked={asked} busy={sending} sendingMine={sendingLatest} onChoose={(choice) => void chooseText(choice)} onBack={closeDialog} onClose={closeDialog} />}
+        </div>
+      ) : newer === null ? (
         // PD-3 (PR-7): the focus on "Predaj rad"; for a late submission on its confirmation, the dialog's first control.
         <Dialog open={dialog} title={t.dialogTitle} onClose={closeDialog} dismissible={!sending} initialFocus={late ? undefined : submitButton}
           actions={(
             <>
               <Button ref={submitButton} busy={sending} aria-disabled={(lateHold && !sending) || !canConfirm || undefined}
                 aria-describedby={lateHold && !sending ? LATE_WHY_ID : undefined}
-                onClick={() => { if (!lateHold && canConfirm) void submit(); }}>{sending ? t.inProgress : t.submit}</Button>
+                onClick={() => { if (!lateHold && canConfirm) void submit(); }}>{sending ? t.inProgress : unknown && ready !== null ? fill(t.device.submitVersion, { n: ready.revision }) : t.submit}</Button>
+              {unknown && <Button tone="secondary" busy={sending} onClick={openWork}>{t.device.openWork}</Button>}
               <Button tone="secondary" busy={sending} onClick={closeDialog}>{t.cancel}</Button>
             </>
           )}>
+          {unknown && ready !== null && <UnknownText revision={ready.revision} />}
           {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
           <p className="note">{dialogSentence(title, gate.kind === "confirmed", gate.kind === "confirmed" && attached !== null && attached !== "loading" ? attached.attached : 0, words)}</p>
           {length !== null && <p className="note" data-word-range={length.kind}><b>{length.title}.</b> {length.text}</p>}
