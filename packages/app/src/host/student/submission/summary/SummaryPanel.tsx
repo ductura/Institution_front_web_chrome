@@ -15,7 +15,6 @@ import type { NotesRead, SummaryRead } from "../../../../../../../src/components
 import type { NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 
 import { EventDisputeSlot, EventDisputesProvider } from "../../event-dispute/EventDisputes";
-import page from "../../../teacher/n10/SummaryPage.module.css";
 import { FlowPart } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
 import { summaryText as t } from "./messages.hr";
@@ -181,8 +180,8 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
   const body = (
-    <div className={`${page.page} ${styles.root}`}>
-      <div className={page.main}>
+    <div className={styles.root}>
+      <div className={styles.main}>
       {s.intro && <p className="note">{s.intro}</p>}
       <div className={styles.made}>
       <Figures note={t.editing.note} items={[
@@ -248,7 +247,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       </Part>
       </div>
       </div>
-      <div className={page.aside}>
+      <div className={styles.aside}>
       <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}
         state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
         {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
