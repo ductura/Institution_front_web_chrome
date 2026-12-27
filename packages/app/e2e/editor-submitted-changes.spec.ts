@@ -74,6 +74,7 @@ async function openDialog(page: Page, width: number, long = false) {
 
 for (const width of [400, 1050, 1250, 1440]) {
   test(`the changes since the last submission, one at a time, at ${width}px`, async ({ page }, info) => {
+    if (width === 400) await page.emulateMedia({ reducedMotion: "reduce" });
     const dialog = await openDialog(page, width);
     const text = dialog.locator("[data-submitted-change]");
     await expect(dialog.getByRole("heading", { name: "Uvod" })).toBeVisible();
@@ -101,6 +102,7 @@ for (const width of [400, 1050, 1250, 1440]) {
       const style = getComputedStyle(el);
       return style.animationName !== "none" || style.outlineStyle !== "none";
     })).toBe(true);
+    if (width === 400) await expect(place).not.toHaveAttribute("data-submitted-change-jump", "");
     await page.keyboard.type("X");
     await expect(place).toContainText("XZaključno");
     await expect(page.locator(".ProseMirror [data-submitted-change-jump]")).toHaveCount(0);

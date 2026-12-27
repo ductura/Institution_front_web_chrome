@@ -14,7 +14,8 @@ function highlightPlugin() {
       init: () => DecorationSet.empty,
       apply(tr, previous, before) {
         if (tr.docChanged) return DecorationSet.empty;
-        const pos = tr.getMeta(key) as number | undefined;
+        const pos = tr.getMeta(key) as number | null | undefined;
+        if (pos === null) return DecorationSet.empty;
         if (pos === undefined) return tr.selection.eq(before.selection) ? previous : DecorationSet.empty;
         const block = tr.doc.nodeAt(pos);
         if (!block?.isTextblock || !block.content.size) return DecorationSet.empty;
@@ -25,6 +26,25 @@ function highlightPlugin() {
       },
     },
     props: { decorations: (state) => key.getState(state) },
+    view(view) {
+      // The reduced-motion outline has no animation end event. Time both modes from the latest jump.
+      let active: DecorationSet | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const update = () => {
+        const next = key.getState(view.state);
+        if (active === next) return;
+        active = next;
+        clearTimeout(timer);
+        if (!next || next === DecorationSet.empty) return;
+        timer = setTimeout(() => {
+          if (!view.isDestroyed && key.getState(view.state) === next) {
+            view.dispatch(view.state.tr.setMeta(key, null).setMeta("addToHistory", false));
+          }
+        }, 1700);
+      };
+      update();
+      return { update, destroy: () => clearTimeout(timer) };
+    },
   });
 }
 
