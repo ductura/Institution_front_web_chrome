@@ -17,7 +17,7 @@
 .stage { position: sticky; top: -19px; z-index: 1; margin: -19px -24px 0; padding: 14px 24px 0; background: var(--menu-ground); border-bottom: 1px solid var(--line); }
 /* What takes the focus comes to rest below the drawing that stays in place (WCAG 2.4.11). */
 .stage ~ * :is(input, select, textarea, button, summary) { scroll-margin-top: 285px; }
-.preview { display: grid; align-items: center; min-height: 104px; max-height: 210px; overflow: auto; color: var(--text); font-size: 25px; text-align: center; }
+.preview { --formula-error: var(--error); display: grid; align-items: center; min-height: 104px; max-height: 210px; overflow: auto; color: var(--text); font-size: 25px; text-align: center; }
 .preview .empty { max-width: 44ch; text-wrap: balance; margin: auto; color: var(--muted); font-size: 14.4px; line-height: 1.5; }
 .bar { display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--sub); font-size: var(--fs-ui); }
 .bar[data-empty] { min-height: 12px; }

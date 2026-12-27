@@ -63,6 +63,18 @@ describe("ED-76 Prepoznat izvor", () => {
     expect(host.textContent).toContain(t.added);
   });
 
+  it("takes the paste and its citation back in one undo, however late the citation came (ED-POB-14)", async () => {
+    await mount([{ quote: QUOTE, page: "12" }]);
+    const before = children();
+    await paste(`Kao što piše, ${QUOTE}`);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    try { await act(async () => { button(t.add)!.click(); }); } finally { clock.mockRestore(); }
+    expect(children()).toHaveLength(3);
+    editor!.commands.undo();
+    expect(children()).toEqual(before);
+  });
+
   it("lets go of the offer once the text changes, on Zatvori and on Esc", async () => {
     const { host } = await mount([{ quote: QUOTE, page: "12" }]);
     await paste(QUOTE);

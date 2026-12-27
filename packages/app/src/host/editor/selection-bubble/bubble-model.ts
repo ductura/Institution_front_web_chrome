@@ -13,7 +13,14 @@ export const DELAY_MS = 350;
 export const QUIET_SELECTION = "ductura:quiet-selection";
 
 export const BUBBLE_ACTIONS = ["bold", "italic", "cite", "stash", "clipboard", "comment"] as const;
-export type BubbleAction = (typeof BUBBLE_ACTIONS)[number];
+export type BubbleAction = (typeof BUBBLE_ACTIONS)[number]
+  | "openLink" | "removeLink" | "heading.level2" | "heading.level3" | "quote.back" | "list.leave"
+  | "openObject" | "tableToText" | "removeObject";
+
+/** ED-POB-01: what the marked text stands in, when all of it stands in one such place. */
+export type BubblePlaceKind = "text" | "heading1" | "heading2" | "heading3" | "quote" | "list";
+/** An object chosen as a whole (a picture, a formula, a table ...): what can be done with it here. */
+export type BubbleObject = { readonly opens: boolean; readonly table: boolean };
 
 export type BubbleInput = {
   /** The work can be written in and the editor holds the focus. */
@@ -23,12 +30,31 @@ export type BubbleInput = {
   readonly inQuote: boolean;
   /** A footnote can stand where the selection is (schema 3, within one paragraph, not a heading). */
   readonly footnote: boolean;
+  readonly place?: BubblePlaceKind;
+  /** The whole selection is one link; `opens` when its address may be followed. */
+  readonly link?: { readonly opens: boolean } | null;
+  readonly object?: BubbleObject | null;
 };
 
-/** The buttons, in the prototype's order, or null when the bubble stays hidden. */
+/** A heading takes no bold, citation or stash of its words; the level changes to the other one instead. */
+const HEADING: Partial<Record<BubblePlaceKind, readonly BubbleAction[]>> = {
+  heading1: ["clipboard", "comment"],
+  heading2: ["heading.level3", "clipboard", "comment"],
+  heading3: ["heading.level2", "clipboard", "comment"],
+};
+
+/** The buttons, what fits the selection first and then the prototype's order, or null when the bubble stays hidden. */
 export function bubbleActions(input: BubbleInput): BubbleAction[] | null {
-  if (!input.editable || input.text.trim().length < MIN_CHARS) return null;
-  return [...BUBBLE_ACTIONS];
+  if (!input.editable) return null;
+  const { object, link, place = "text" } = input;
+  if (object) return [...(object.opens ? ["openObject" as const] : []), ...(object.table ? ["tableToText" as const] : []), "removeObject"];
+  if (input.text.trim().length < MIN_CHARS) return null;
+  const heading = HEADING[place];
+  if (heading) return [...heading];
+  const own: BubbleAction[] = link ? [...(link.opens ? ["openLink" as const] : []), "removeLink"] : [];
+  if (place === "quote") own.push("quote.back");
+  if (place === "list") own.push("list.leave");
+  return [...own, ...BUBBLE_ACTIONS];
 }
 
 export type Box = { readonly left: number; readonly top: number; readonly width: number; readonly bottom: number };

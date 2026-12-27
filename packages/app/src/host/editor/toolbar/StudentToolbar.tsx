@@ -169,6 +169,8 @@ import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
+import { undoSentence } from "../undo-name/messages.hr";
+import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
@@ -388,6 +390,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     numbered: inNumberedList(editor),
     underline: !!editor && !editor.isDestroyed && !!editor.schema.marks?.underline && editor.isActive("underline"),
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
+    undoName: undoNameOf(editor),
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
     alignment: live(editor) && editor.isEditable ? alignmentOf(editor) : null,
@@ -395,6 +398,8 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
+    // Before the listener below, so the names are ready when it reads them.
+    if (editor && !editor.isDestroyed) trackUndoSteps(editor);
     // A transition (Daniel 7. 12.: at most 20 ms a letter): the read runs inside the browser's input event,
     // where React would draw the toolbar before the letter.
     const read = () => {
@@ -1004,6 +1009,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,
           onSelect: () => setMarkerOpen(true) }}
         behaviour={{
+          undoText: state.undoName ? undoSentence(state.undoName) : undefined,
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
           place: state.citation !== null ? { kind: "citation" } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
           hideContext: hiddenContextActions(Boolean(openCrossReference)),

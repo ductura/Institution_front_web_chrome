@@ -15,6 +15,7 @@ import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
+import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { jumpToBlock as jumpInEditor, jumpToNextHole } from "./jump";
 import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { createReadAloud, READ_ALOUD_MAX_RATE, READ_ALOUD_MIN_RATE, type ReadAloudController, type ReadAloudState } from "../read-aloud/controller";
@@ -62,9 +63,17 @@ const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provj
 // As in the sample work, going to a place closes the window the list is in, then the cursor goes there: a modal window keeps
 // the page behind it inert, and closing it hands the focus back to its opener, so the jump has to come after the close.
 let closeWindow: (() => void) | null = null;
-function jumpToBlock(editor: Editor, pos: number): boolean {
+function leaveWindow(): void {
   const close = closeWindow;
   if (close) flushSync(close);
+}
+/** The same for a list that puts the cursor itself: on a phone the panel under the window covers the sheet too. */
+function toSheet(): void {
+  leaveWindow();
+  closeDrawer();
+}
+function jumpToBlock(editor: Editor, pos: number): boolean {
+  leaveWindow();
   return jumpInEditor(editor, pos);
 }
 
@@ -181,7 +190,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
       {view === "provjere" && <div className={v.view}>
         <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
-          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
+          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} />
           <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />
           {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
           {/* It reads the Word file of a saved work, which a text on this device does not have. */}

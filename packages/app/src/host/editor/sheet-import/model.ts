@@ -7,8 +7,12 @@ import {
   MAX_SHEET_COLUMNS,
   MAX_SHEET_FILLED_CELLS,
   MAX_SHEET_ROWS,
+  computeSheet,
   formatCellRef,
+  parseFormula,
   validateSheetDocument,
+  type ComputedCell,
+  type FormulaNode,
   type Sheet,
   type SheetCell,
   type SheetDocument,
@@ -22,6 +26,12 @@ export const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
 export const CELLS_PER_CHANGE = 400;
 
 export type ImportNotes = SheetNotes & {
+  /** Formulas the sheet keeps and computes. */
+  readonly formulasKept: number;
+  /** Formulas imported as their last calculated value. */
+  readonly formulasAsValues: number;
+  /** Formulas with no saved value that the editor cannot hold: their cells stay empty. */
+  readonly formulasLost: number;
   /** Text that starts with "=" and was kept as text, not as a formula. */
   readonly formulaLikeText: number;
   /** The first row holds only text while a later row holds a number: it reads as a header and stays row 1. */
@@ -68,7 +78,86 @@ export function parseImportedNumber(raw: string): number | null {
   return Number.isFinite(value) ? (Object.is(value, -0) ? 0 : value) : null;
 }
 
-function build(raw: readonly RawCell[], notes: SheetNotes, extra: { legacyEncoding: boolean }, fromText: boolean): ImportedSheet | ImportRefusal {
+/** The far corner of everything a formula reads, or null when the editor would show #NAME? or #REF! for it. */
+function reach(node: FormulaNode): { rows: number; columns: number } | null {
+  switch (node.type) {
+    case "bad-name":
+    case "bad-ref":
+      return null;
+    case "ref":
+      return { rows: node.at.row, columns: node.at.column };
+    case "range":
+      return { rows: node.to.row, columns: node.to.column };
+    case "number":
+    case "text":
+      return { rows: 0, columns: 0 };
+    default: {
+      const parts = node.type === "unary" ? [node.operand] : node.type === "binary" ? [node.left, node.right] : node.args;
+      let out = { rows: 0, columns: 0 };
+      for (const part of parts) {
+        const r = reach(part);
+        if (r === null) return null;
+        out = { rows: Math.max(out.rows, r.rows), columns: Math.max(out.columns, r.columns) };
+      }
+      return out;
+    }
+  }
+}
+
+/** Does the editor's result equal what the file last calculated (true and false come out as 1 and 0, so they do not). */
+function agrees(computed: ComputedCell | undefined, saved: string | number): boolean {
+  if (computed === undefined) return saved === "";
+  if (computed.type === "number") return typeof saved === "number" && Math.abs(computed.value - saved) <= 1e-9 * Math.max(1, Math.abs(saved));
+  return saved === (computed.type === "error" ? computed.code : computed.value);
+}
+
+/** Rounds of "compare and fall back" before every formula is given up (a bound against hostile chains). */
+const MAX_CHECK_ROUNDS = 4;
+
+type Kept = { readonly formula: string; readonly saved: string | number | null; readonly rows: number; readonly columns: number };
+
+/**
+ * Which formulas the sheet keeps: the editor's parser must accept the text with every name and reference known, and its
+ * result must equal the saved one (dates became text and there is no true or false here, so some would not).
+ */
+function keptFormulas(raw: readonly RawCell[]): Map<string, Kept> {
+  const kept = new Map<string, Kept>();
+  for (const c of raw) {
+    if (c.formula === undefined) continue;
+    const parsed = parseFormula(c.formula);
+    const far = parsed.ok ? reach(parsed.node) : null;
+    if (far !== null) kept.set(formatCellRef({ row: c.row, column: c.column }), { formula: c.formula, saved: c.value, ...far });
+  }
+  for (let round = 0; kept.size > 0; round += 1) {
+    const cells: Record<string, SheetCell> = {};
+    for (const c of raw) {
+      const ref = formatCellRef({ row: c.row, column: c.column });
+      const f = kept.get(ref);
+      if (f !== undefined) cells[ref] = { value: null, formula: f.formula };
+      else if (c.value !== null) cells[ref] = { value: c.value };
+    }
+    const size = sizeOf(raw, kept);
+    const computed = computeSheet({ id: "import", name: "import", ...size, cells });
+    const wrong = [...kept].filter(([ref, f]) => f.saved !== null && !agrees(computed[ref], f.saved)).map(([ref]) => ref);
+    if (wrong.length === 0) break;
+    if (round === MAX_CHECK_ROUNDS) kept.clear();
+    else for (const ref of wrong) kept.delete(ref);
+  }
+  return kept;
+}
+
+/** The sheet is as large as its filled cells and everything its formulas read, so no range ends outside it. */
+function sizeOf(raw: readonly RawCell[], kept: ReadonlyMap<string, Kept>): { rows: number; columns: number } {
+  let rows = 0;
+  let columns = 0;
+  for (const c of raw) if (c.value !== null || c.formula !== undefined) { rows = Math.max(rows, c.row); columns = Math.max(columns, c.column); }
+  for (const f of kept.values()) { rows = Math.max(rows, f.rows); columns = Math.max(columns, f.columns); }
+  return { rows, columns };
+}
+
+function build(input: readonly RawCell[], notes: SheetNotes, extra: { legacyEncoding: boolean }, fromText: boolean): ImportedSheet | ImportRefusal {
+  // A formula cell with no saved value and no usable formula holds nothing.
+  const raw = input.filter((c) => c.value !== null || c.formula !== undefined);
   let rows = 0;
   let columns = 0;
   for (const c of raw) { rows = Math.max(rows, c.row); columns = Math.max(columns, c.column); }
@@ -76,10 +165,17 @@ function build(raw: readonly RawCell[], notes: SheetNotes, extra: { legacyEncodi
   if (rows > MAX_SHEET_ROWS) return { kind: "too_large", limit: "rows", found: rows, allowed: MAX_SHEET_ROWS };
   if (columns > MAX_SHEET_COLUMNS) return { kind: "too_large", limit: "columns", found: columns, allowed: MAX_SHEET_COLUMNS };
   if (raw.length > MAX_SHEET_FILLED_CELLS) return { kind: "too_large", limit: "cells", found: raw.length, allowed: MAX_SHEET_FILLED_CELLS };
+  const formulas = keptFormulas(raw);
+  ({ rows, columns } = sizeOf(raw, formulas));
   const cells: Record<string, SheetCell> = {};
   let formulaLikeText = 0;
+  let lost = input.length - raw.length;
   for (const c of raw) {
-    let value: string | number = c.value;
+    const ref = formatCellRef({ row: c.row, column: c.column });
+    const kept = formulas.get(ref);
+    if (kept !== undefined) { cells[ref] = { value: null, formula: kept.formula }; continue; }
+    let value = c.value;
+    if (value === null || value === "") { if (c.value === null) lost += 1; continue; }
     if (typeof value === "string") {
       if ([...value].length > MAX_CELL_TEXT_LENGTH) return { kind: "too_large", limit: "cell_text", found: [...value].length, allowed: MAX_CELL_TEXT_LENGTH };
       if (fromText) {
@@ -88,10 +184,13 @@ function build(raw: readonly RawCell[], notes: SheetNotes, extra: { legacyEncodi
       }
       if (typeof value === "string" && value.startsWith("=")) formulaLikeText += 1;
     } else if (!Number.isFinite(value)) continue;
-    cells[formatCellRef({ row: c.row, column: c.column })] = { value };
+    cells[ref] = { value };
   }
+  const filled = Object.keys(cells).length;
+  if (filled === 0) return { kind: "empty" };
   const header = readsAsHeader(raw);
-  return { rows, columns, cells, filled: Object.keys(cells).length, notes: { ...notes, formulaLikeText, header, legacyEncoding: extra.legacyEncoding } };
+  const formulaNotes = { formulasKept: formulas.size, formulasAsValues: Math.max(0, notes.formulas - formulas.size - lost), formulasLost: lost };
+  return { rows, columns, cells, filled, notes: { ...notes, ...formulaNotes, formulaLikeText, header, legacyEncoding: extra.legacyEncoding } };
 }
 
 function readsAsHeader(raw: readonly RawCell[]): boolean {

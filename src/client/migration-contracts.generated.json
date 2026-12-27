@@ -23853,8 +23853,8 @@
       ]
     }
   },
-  "student.portable-record.get": {
-    "path": "/api/v1/student/submissions/{submissionId}/portable-record",
+  "student.portable-record-second.get": {
+    "path": "/api/v1/student/submissions/{submissionId}/portable-record/v2",
     "method": "GET",
     "params": {
       "type": "object",

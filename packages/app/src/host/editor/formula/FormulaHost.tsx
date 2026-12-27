@@ -12,8 +12,9 @@ import { setupOf } from "../rules/rules-model.ts";
 import { DEFAULT_PROFILE_ID, profileById, type RuleProfile, type ToolKey } from "../rules/profiles.ts";
 import { FormulaDialog, type FormulaDialogResult } from "./FormulaDialog.tsx";
 import { insertFormula, updateFormula } from "./formula-commands.ts";
+import { FormulaPopover } from "./FormulaPopover.tsx";
 import {
-  CHEM_EXAMPLE, chemAvailability, formulaAvailability, formulaViewPlugin, formulaViewKey, supportsFormulas,
+  CHEM_EXAMPLE, chemAvailability, formulaAvailability, formulaAt, formulaViewPlugin, formulaViewKey, supportsFormulas,
   type FormulaAvailability, type FormulaTarget,
 } from "./formula-view.ts";
 import type { FormulaKind } from "./limits.ts";
@@ -75,6 +76,10 @@ export function useFormulaHost(
     ? chemAvailability(editor.schema, schemaVersion, tools, editor.isEditable)
     : { enabled: false, reason: "" };
   const [session, setSession] = useState<Session | null>(null);
+  // ED-POB-95: the formula whose small field is open; its place follows what is typed elsewhere in the meantime.
+  const [quick, setQuick] = useState<(FormulaTarget & { readonly id: number }) | null>(null);
+  const quickId = useRef(0);
+  const quickPos = useRef(0);
   const available = useRef(availability.enabled);
   available.current = availability.enabled;
   const chemOn = useRef(chem.enabled);
@@ -84,11 +89,16 @@ export function useFormulaHost(
   useEffect(() => {
     if (!editor || editor.isDestroyed || !supported) return;
     editor.registerPlugin(formulaViewPlugin(
-      (target: FormulaTarget) => setSession({ kind: target.kind, pos: target.pos, tex: target.tex }),
+      (target: FormulaTarget) => { setQuick(null); setSession({ kind: target.kind, pos: target.pos, tex: target.tex }); },
       // A chemistry formula opens again in a field that has only the chem tool.
       () => available.current || chemOn.current,
+      (target: FormulaTarget) => { quickPos.current = target.pos; setQuick({ ...target, id: ++quickId.current }); },
     ));
-    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(formulaViewKey); };
+    const follow = ({ transaction }: { transaction: { mapping: { map: (pos: number) => number } } }) => {
+      quickPos.current = transaction.mapping.map(quickPos.current);
+    };
+    editor.on("transaction", follow);
+    return () => { editor.off("transaction", follow); if (!editor.isDestroyed) editor.unregisterPlugin(formulaViewKey); };
   }, [editor, supported]);
 
   const open = useCallback((kind: FormulaKind) => {
@@ -111,9 +121,29 @@ export function useFormulaHost(
     return applied;
   };
 
-  const dialog = session
-    ? <FormulaDialog open kind={session.kind} initialTex={session.tex} canChoosePlace={session.pos === null} onConfirm={confirm}
-        onClose={() => { setSession(null); editor?.commands.focus(); }} />
+  const closeQuick = () => { setQuick(null); editor?.commands.focus(); };
+  // The formula may be gone or changed by someone else since the field opened; then nothing is written over it.
+  const unchanged = () => !!quick && !!editor && !editor.isDestroyed && formulaAt(editor.state.doc, quickPos.current)?.tex === quick.tex;
+  const field = quick && editor && !editor.isDestroyed
+    ? <FormulaPopover key={quick.id} kind={quick.kind} initialTex={quick.tex}
+        anchor={() => {
+          const node = editor.isDestroyed ? null : editor.view.nodeDOM(quickPos.current);
+          return node instanceof HTMLElement ? node.getBoundingClientRect() : null;
+        }}
+        onApply={(tex) => {
+          const applied = unchanged() && updateFormula(editor, quickPos.current, quick.kind, tex);
+          if (applied) closeQuick();
+          return applied;
+        }}
+        onWindow={(tex) => { if (unchanged()) setSession({ kind: quick.kind, pos: quickPos.current, tex }); setQuick(null); }}
+        onClose={closeQuick} />
     : null;
+  const dialog = <>
+    {field}
+    {session
+      ? <FormulaDialog open kind={session.kind} initialTex={session.tex} canChoosePlace={session.pos === null} onConfirm={confirm}
+          onClose={() => { setSession(null); editor?.commands.focus(); }} />
+      : null}
+  </>;
   return { availability, open, chem, openChem, dialog };
 }
