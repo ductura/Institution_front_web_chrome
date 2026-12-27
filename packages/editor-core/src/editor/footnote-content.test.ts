@@ -23,17 +23,17 @@ import { createEditorExtensionsV4 } from "./schema";
 import { storableDocumentV4 } from "./storable-text";
 
 const SOURCE = {
-  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }],
-  year: 2019, title: "Izvor 1", place: "Zagreb", publisher: "Izmišljena naklada",
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", authors: [{ kind: "person", family: "Ogledna", given: "Ana" }],
+  year: 2019, title: "Izvor 1", place: "Zagreb", publisher: "Ogledna naklada",
 };
 const plain = (text: string) => ({ type: "text", text, marks: [] });
 // The footnote of the server's golden vector `v4-footnote-with-content`.
 const NOTE = {
-  type: "footnote", text: "Usp. izmišljeni pregled, str. 4.",
+  type: "footnote", text: "Usp. ogledni pregled, str. 4.",
   content: [
     plain("Usp. "),
     { type: "citation", sourceId: SOURCE.id, locator: "str. 4" },
-    { type: "text", text: "izmišljeni pregled", marks: ["bold", "italic", { type: "link", href: "https://primjer.invalid/pregled" }] },
+    { type: "text", text: "ogledni pregled", marks: ["bold", "italic", { type: "link", href: "https://primjer.invalid/pregled" }] },
     plain(", str. 4."),
   ],
 };
@@ -116,8 +116,8 @@ describe("a footnote with formatted content", () => {
     record(editor.state.tr.delete(5, 6));
     recorder.close();
     const built = (await recorder.takeSegment({
-      documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni",
-      evidenceProfileId: "profil-izmisljeni", sequenceFrom: 1, predecessorSegmentHash: null,
+      documentId: "rad-ogledni", sessionId: "sesija-ogledna", segmentId: "segment-ogledni",
+      evidenceProfileId: "profil-ogledni", sequenceFrom: 1, predecessorSegmentHash: null,
     }))!;
     expect(built.eventCount).toBe(6);
     const replayed = await replayEvidenceSegmentsV2(zero as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(4));
@@ -156,14 +156,14 @@ describe("a footnote with formatted content", () => {
     const html = editor.getHTML();
     const read = (from: string) => { const other = editorOf(documentOf(4)); other.commands.setContent(from); const json = jcs(other.getJSON()); other.destroy(); return json; };
     expect(read(html)).toContain(jcs(NOTE.content));
-    const broken = read(html.replace("izmišljeni pregled, str. 4.", "drugi tekst"));
+    const broken = read(html.replace("ogledni pregled, str. 4.", "drugi tekst"));
     expect(broken).toContain('"text":"Usp. drugi tekst"');
-    expect(broken).not.toContain("izmišljeni pregled");
+    expect(broken).not.toContain("ogledni pregled");
     editor.destroy();
   });
 
   it("reads as its words with the citation in its place", () => {
-    expect(footnoteWords(NOTE as never, () => "(Izmišljena, 2019)")).toBe("Usp. (Izmišljena, 2019)izmišljeni pregled, str. 4.");
+    expect(footnoteWords(NOTE as never, () => "(Ogledna, 2019)")).toBe("Usp. (Ogledna, 2019)ogledni pregled, str. 4.");
     expect(footnoteWords(OLD, () => "x")).toBe(OLD.text);
     const old = [plain("a"), OLD];
     expect(withFootnoteContent(old)).toBe(old);
