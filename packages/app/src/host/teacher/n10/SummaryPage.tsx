@@ -1,14 +1,19 @@
 "use client";
 
+// The bar is the replay's own, with the replay's sheet (scoped to `.rp-izvan`).
+import "../n09/uzor/stil.ograden.css";
+
 import { Button, Details, Highlight, ListRow, ListRows, Tag } from "@ductura/ui";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
+import { KindIcon } from "../n09/KindIcon";
+import { TopBar } from "../n09/TopBar";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { replayLink } from "../../shared/replay-entry/entry";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { goToSignIn } from "../../../../../../src/client/api";
-import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
+import { Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
@@ -179,6 +184,40 @@ function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
   );
 }
 
+function Row({ name, value, children }: { name: string; value: ReactNode; children?: ReactNode }) {
+  return <div className={local.row}><b>{name}</b><span>{value}</span>{children}</div>;
+}
+
+/** "O zapisu": what the page knows about the record itself, one row each, then what it cannot show and all the data. */
+function AboutRecord({ read, children }: { read: Extract<N10Read, { kind: "ready" }>; children: ReactNode }) {
+  const { summary, notes } = read;
+  const gaps = summary.gaps.items.length;
+  const span = period(summary.sessions.items);
+  return (
+    <section className={local.about} aria-labelledby="o-zapisu">
+      <h2 id="o-zapisu">{text.aboutTitle}</h2>
+      <Row name={text.integrity} value={gaps === 0 ? text.noGaps : text.gapCount(gaps)}>
+        <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged}</p>
+      </Row>
+      <Row name={text.firstAndLast} value={span === null ? text.unavailable : `${at(span.from)}, ${at(span.to)}`}><p>{text.zagrebTime}</p></Row>
+      <Row name={text.notesTitle} value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length} />
+      {children}
+    </section>
+  );
+}
+
+/** The replay's top bar with the two ways off this page; the teacher's side bar is not shown beside it. */
+function Bar({ work, workHref, replayHref }: { work: string | undefined; workHref: string; replayHref: string | null }) {
+  return (
+    <div className={`rp-izvan ${local.bar}`}>
+      <TopBar title={text.title} work={work ?? null} links={<>
+        {replayHref !== null && <a className="q" aria-label={text.replay} href={replayLink(replayHref, "summary")}><KindIcon name="play" /><span>{text.replay}</span></a>}
+        <a className="q zatvori" aria-label={text.backToWork} href={workHref}><KindIcon name="close" /><span>{text.backToWork}</span></a>
+      </>} />
+    </div>
+  );
+}
+
 /**
  * N-10 "Sažetak procesa" as its own page (WEB-2157). Daniel 24. 12. 2026.: the figures and how the work came about across the
  * page; behind "Svi podaci" the summary on the left and, on the right, the origin map
@@ -215,20 +254,19 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   }, [port, documentId, attempt, signInHref]);
 
   let body: ReactNode;
-  let full = false;
   if (read === null || read.kind === "signedOut") {
-    body = <WorkPanel id="pg-h" title={text.title} busy><p className="note" role="status">{text.loading}</p><div className="skel w80" /><div className="skel w60" /><div className="skel w40" /></WorkPanel>;
+    body = <WorkPanel id="pg-h" level={2} title={text.title} busy><p className="note" role="status">{text.loading}</p><div className="skel w80" /><div className="skel w60" /><div className="skel w40" /></WorkPanel>;
   } else if (read.kind === "unavailable") {
     body = (
-      <WorkPanel id="pg-h" title={text.title}>
+      <WorkPanel id="pg-h" level={2} title={text.title}>
         <p className="note" role="alert">{text.error}</p>
         <div className={styles.acts}><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
       </WorkPanel>
     );
-  } else if (read.kind === "notFound") body = <WorkPanel id="pg-h" title={text.title}><p className="note" role="alert">{text.notFound}</p></WorkPanel>;
+  } else if (read.kind === "notFound") body = <WorkPanel id="pg-h" level={2} title={text.title}><p className="note" role="alert">{text.notFound}</p></WorkPanel>;
   else if (read.kind === "empty") {
     body = (
-      <WorkPanel id="pg-h" title={text.title}>
+      <WorkPanel id="pg-h" level={2} title={text.title}>
         <div data-record-state="insufficient">
           <p role="status"><strong>{text.empty}</strong></p>
           <p className="note">{text.emptyReason}</p>
@@ -238,37 +276,40 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
     );
   }
   else {
-    full = true;
     body = (
-      <>
-        <h1 className="visually-hidden">{text.title}</h1>
         <div className={local.page}>
           <div className={local.main}>
             <div className={local.lead}>
               {/* The heading of the region below names it for a screen reader. */}
               <p className={local.title} aria-hidden="true">{text.heading}</p>
-              <ProcessPerspective initial="teacher" captions={overviewHr.summaryCaptions}>{text.intro}</ProcessPerspective>
+              {/* On a phone the bar has no room for it. Drawn by the style, so the line stands once in the document. */}
+              {crumb !== undefined && <p className={local.who} data-who={crumb} />}
+              <ProcessPerspective initial="teacher" captions={{ student: overviewHr.summaryCaptions.student, teacher: "" }}>{text.intro}</ProcessPerspective>
             </div>
             {digest !== undefined && <div className={local.figures}>{digest(read)}</div>}
             {header !== null && <div className={local.overview}>{header}</div>}
             {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
             {below !== undefined && below(read)}
-            <details className={local.all}>
-              <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
-              <div className={local.two}>
-                <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} anchors={anchors} /></WorkPanel>
-                {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
-              </div>
-            </details>
-            <RecordLimits />
+            <AboutRecord read={read}>
+              <RecordLimits />
+              <details className={local.all}>
+                <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
+                <div className={local.two}>
+                  <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} anchors={anchors} /></WorkPanel>
+                  {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
+                </div>
+              </details>
+            </AboutRecord>
           </div>
           {aside !== undefined && <aside className={local.aside}>{aside(read)}</aside>}
         </div>
-      </>
     );
   }
-  return <WorkPage back={workHref} backLabel={text.backToWork} crumb={crumb} full={full} flat={full}>
-    {body}
-    {!full && read !== null && read.kind !== "signedOut" && read.kind !== "notFound" && <RecordLimits />}
-  </WorkPage>;
+  return <div className={local.wrap}>
+    <Bar work={crumb} workHref={workHref} replayHref={replayHref} />
+    <div className={local.body}>
+      {body}
+      {read !== null && read.kind !== "ready" && read.kind !== "signedOut" && read.kind !== "notFound" && <RecordLimits />}
+    </div>
+  </div>;
 }

@@ -27,12 +27,14 @@ import styles from "./overview.module.css";
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, about, onRecord }: {
+export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, about, onRecord, replayInBar = false }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
   /** On a page that shows the time, the sessions and the shares elsewhere: nothing stands twice. */
   brief?: boolean;
+  /** The page's top bar already leads to the replay. */
+  replayInBar?: boolean;
   /** R-172: what the figures are about, said under the heading (the teacher's page). */
   about?: ReactNode;
   /** A setter of state: told how to find the change of an event once the record is read, and null before that. */
@@ -81,7 +83,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
           {sum.words !== null && <li>{nf.format(sum.words)} {text.statWords(sum.words)}</li>}
           {bursts !== null && sum.perMinute !== null && <li>{text.perMinute(sum.perMinute)}</li>}
         </ul>}
-        {sum !== null && replayHref !== null && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
+        {sum !== null && replayHref !== null && !replayInBar && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
       </header>
       {sum !== null && about}
       {sum === null ? <p className={styles.quiet} role="status">{noSessionsText(summary)}</p> : <>

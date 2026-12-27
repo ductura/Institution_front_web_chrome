@@ -5,7 +5,7 @@ import { n10Messages as m } from "./messages.hr";
 
 describe("N-10 messages", () => {
   it("keeps the prototype wording", () => {
-    expect(m.intro).toBe("Isti sažetak vide student i nastavnik. Vremena su po zagrebačkom vremenu, zaokružena na minutu.");
+    expect(`${m.intro} ${m.zagrebTime}`).toBe("Isti sažetak vide student i nastavnik. Vremena su po zagrebačkom vremenu, zaokružena na minutu.");
     expect(m.loading).toBe("Učitavam sažetak procesa…");
     expect(m.error).toBe("Sažetak procesa trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.");
     expect(m.empty).toBe("Nedovoljno zapisa za sažetak procesa.");

@@ -10,14 +10,12 @@ export { styles as workPageStyles };
  * The frame of the prototype's work pages (`.sb-wrap`, `.sb-bar`, `.sb-page`): a sticky bar with the way back and
  * the page below it. N-07, N-09, N-10 and N-11 share it; the markup follows Ductura_nastavnik.html `page()`.
  */
-export function WorkPage({ back, backLabel, crumb, two = false, wide = false, full = false, flat = false, children }: {
-  back: string; backLabel: string; crumb?: ReactNode; two?: boolean; wide?: boolean; full?: boolean;
-  /** A bar parted from the page by a rule only, on a page without cards. */
-  flat?: boolean; children: ReactNode;
+export function WorkPage({ back, backLabel, crumb, two = false, wide = false, full = false, children }: {
+  back: string; backLabel: string; crumb?: ReactNode; two?: boolean; wide?: boolean; full?: boolean; children: ReactNode;
 }) {
   return (
     <div className={styles.wrap}>
-      <header className={flat ? `${styles.bar} ${styles.flat}` : full ? `${styles.bar} ${styles.card}` : styles.bar}>
+      <header className={full ? `${styles.bar} ${styles.card}` : styles.bar}>
         <a className="btn ghost" href={back}>{backLabel}</a>
         {crumb !== undefined && <p className={styles.crumb}>{crumb}</p>}
       </header>

@@ -104,3 +104,18 @@ it("names an exact change only while its record is available and never for a gap
   expect(host.textContent).toContain(m.moment.paste(640));
   expect(host.textContent).not.toContain(m.findSession);
 });
+
+it("groups the column by session and leaves what belongs to none under its own day", async () => {
+  const at = (day: string) => `2026-11-${day}T10:00:00.000Z`;
+  await act(async () => {
+    root.render(h(Talk, { unlisted: NOTHING, replayHref: "/r", changeAt: () => 3,
+      sessions: [{ from: "2026-11-11T09:00:00.000Z", to: "2026-11-11T11:00:00.000Z" }],
+      versions: [{ kind: "submission" as const, revision: 1, savedMinute: at("11") }, { kind: "submission" as const, revision: 2, savedMinute: at("14") }],
+      moments: [{ kind: "paste", at: at("11"), to: at("11"), characters: 640, session: 1 }, { kind: "note", at: at("12"), id: "n", text: "Bilješke." }] }));
+  });
+  expect(host.querySelector("h2")?.textContent).toBe("Važna mjesta");
+  expect(Array.from(host.querySelectorAll("h3"), (e) => e.textContent)).toEqual(["Sesija 111. 11.", "12. 11.", "14. 11."]);
+  expect(Array.from(host.querySelectorAll("li > b"), (e) => e.textContent)).toEqual(["Lijepljenje", "Verzija", "Napomena studenta", "Verzija"]);
+  expect(Array.from(host.querySelectorAll("li a"), (e) => e.textContent)).toEqual(["Prikaži mjesto u radu →"]);
+  expect(host.textContent).not.toMatch(/\d{1,2}:\d{2}/);
+});

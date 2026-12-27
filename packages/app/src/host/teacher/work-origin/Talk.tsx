@@ -1,4 +1,4 @@
-// "Za razgovor" (Daniel 24. 12. 2026.): the places to open together with the student, each a link to its change in the replay, and
+// "Za razgovor", as a column "Važna mjesta" (Daniel 24. 12. 2026.): the places to open together with the student, each a link to its change in the replay, and
 // the student's own notes. The first few are shown and all of them open in a window; nothing is ranked.
 import { useState } from "react";
 import { Dialog } from "@ductura/ui";
@@ -54,13 +54,53 @@ function SentItem({ sent }: { sent: Sent }) {
   </div></li>;
 }
 
-export default function Talk({ moments, unlisted, replayHref, replayOrigin = "summary", plain = false, changeAt = null, versions }: {
+/** A row of the column: the kind in its colour, what happened and, where the record has a place, the way to it. */
+function Place({ entry, replayHref, from, changeAt }: { entry: Entry; replayHref: string | null; from: ReplayOrigin; changeAt: ChangeAt | null }) {
+  const destination = isSent(entry) || entry.kind === "note" || replayHref === null ? null : target(entry, changeAt);
+  const line = isSent(entry) ? overviewMessages.events[entry.kind]
+    : entry.kind === "note" ? <span className={styles.note}>„{entry.text}”</span>
+    : entry.kind === "paste" ? m.moment.paste(entry.characters) : m.moment[entry.kind];
+  return <li className={styles.place} data-kind={entry.kind}>
+    <span className={styles.sign} aria-hidden="true">
+      {isSent(entry) ? <EventIcon kind={entry.kind} /> : entry.kind === "note" ? <KindIcon name="replace" size={16} />
+        : entry.kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={entry.kind} />}
+    </span>
+    <b>{m.name[entry.kind]}</b>
+    <p>{line}</p>
+    {destination && replayHref !== null && <a href={replayLink(replayHref, from, destination)}>
+      {destination.kind === "step" ? m.showPlace : m.findSession}<span aria-hidden="true"> →</span>
+    </a>}
+  </li>;
+}
+
+type Span = { readonly from: string; readonly to: string };
+
+/** Neighbours of one session stand under its number and date; what belongs to none stands under its own day. */
+function bySession(entries: readonly Entry[], sessions: readonly Span[]) {
+  const groups: { key: string; session: number | null; day: string; items: Entry[] }[] = [];
+  for (const entry of entries) {
+    const at = Date.parse(entry.at);
+    // A note belongs to the submission and not to a minute of writing.
+    const i = entry.kind === "note" ? -1 : sessions.findIndex((s) => Date.parse(s.from) <= at && at <= Date.parse(s.to));
+    const session = i >= 0 ? i + 1 : !isSent(entry) && entry.kind !== "note" ? entry.session ?? null : null;
+    const day = dayOf(i >= 0 ? sessions[i]!.from : entry.at);
+    const key = session === null ? `day:${day}` : `session:${session}`;
+    const last = groups.at(-1);
+    if (last?.key === key) last.items.push(entry);
+    else groups.push({ key, session, day, items: [entry] });
+  }
+  return groups;
+}
+
+export default function Talk({ moments, unlisted, replayHref, replayOrigin = "summary", plain = false, changeAt = null, versions, sessions = [] }: {
   moments: readonly Moment[]; unlisted: Unlisted; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
   changeAt?: ChangeAt | null;
   /** Given: a column beside the page, with the versions sent among the places, every item listed and a row of filters. */
   versions?: readonly N10Version[];
+  /** The sessions of the record, so that a version sent within one stands with it. */
+  sessions?: readonly Span[];
 }) {
   const [all, setAll] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
@@ -78,11 +118,17 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
   const whole = !unlisted.details && !unlisted.notes && unlisted.smaller === null;
   return (
     <section className={`${rail ? styles.rail : plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="za-razgovor">
-      <h2 id="za-razgovor">{m.talk}</h2>
+      <h2 id="za-razgovor">{rail ? m.places : m.talk}</h2>
       {filters.length > 0 && <div className={styles.filters} role="group" aria-label={m.filters}>
         {(["all", ...filters] as const).map((f) => <button key={f} type="button" aria-pressed={chosen === f} onClick={() => setFilter(f)}>{m.filter[f]} {count(f)}</button>)}
       </div>}
-      {entries.length === 0 ? whole && <p className={styles.quiet}>{m.talkEmpty}</p> : list(entries.slice(0, cut).filter((x) => matches(chosen, x)))}
+      {entries.length === 0 ? whole && <p className={styles.quiet}>{m.talkEmpty}</p>
+        : !rail ? list(entries.slice(0, cut)) : bySession(entries.filter((x) => matches(chosen, x)), sessions).map((g, i) => (
+          <section key={`${g.key}:${i}`} className={styles.group} data-group={g.key}>
+            <h3>{g.session === null ? g.day : <>{m.session(g.session)}<span>{g.day}</span></>}</h3>
+            <ul className={styles.moments}>{g.items.map((x, n) => <Place key={`${x.kind}:${x.at}:${n}`} entry={x} replayHref={replayHref} from={replayOrigin} changeAt={changeAt} />)}</ul>
+          </section>
+        ))}
       {cut < entries.length && <button type="button" className={styles.rest} aria-haspopup="dialog" onClick={() => setAll(true)}>{m.all(entries.length)}</button>}
       <Dialog open={all} page sheet title={`${m.talk}, ${m.count(entries.length)}`} onClose={() => setAll(false)}><div className={`${styles.columns} ${kinds.kinds}`}>{list(entries)}</div></Dialog>
       {unlisted.smaller !== null && <p className={styles.quiet}>{m.smaller(unlisted.smaller.count, unlisted.smaller.below)}</p>}
