@@ -32,7 +32,7 @@ import { StudentPlan } from "./StudentPlan";
 import { CommentsWalk, type WalkState } from "./walk";
 import { StudentResponse, hintRequest, initialResponse, studentBody, studentTopic, type ExamplePosition, type ResponseDraft } from "./StudentResponse";
 import {
-  KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, messageFor, openForPrint, printText, quickReply,
+  KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, isNew, messageFor, openForPrint, printText, quickReply,
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
   type Comment, type CommentsPort, type Kind, type Place, type Read, type Role, type Selection, type TurnFilter,
 } from "./model";
@@ -62,7 +62,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, readSubmissionAt, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
@@ -80,6 +80,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   examplePosition?: (selected: Place, source: Place) => ExamplePosition | null;
   matchesSelection?: (place: Place) => boolean;
   selection: () => Selection | null; docSize: () => number; activeId?: string | null; seen?: number;
+  readSubmissionAt?: () => Promise<number | null>;
   onJump: (place: Place) => void; onSessionEnd?: () => void; onSeen?: () => void; now?: () => number;
   /** ED-42: the student's own changes since the last review; absent, the menu has no such item. */
   changes?: ReadMyChanges;
@@ -125,6 +126,14 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [backFor, setBackFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
+  // Load history only on opening the filters. Keep a proven date for this document session.
+  const [submittedAt, setSubmittedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (dlg !== "more" || !readSubmissionAt || submittedAt !== null || !comments.length) return;
+    let active = true;
+    void readSubmissionAt().then((date) => { if (active) setSubmittedAt(date); });
+    return () => { active = false; };
+  }, [dlg, readSubmissionAt, submittedAt, comments.length]);
   const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null; sel: Place | null }>({ text: "", kind: "must", save: false, place: null, sel: null });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setWriting] = useState(false);
@@ -319,7 +328,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const { templates, round } = load;
   const live = comments;
   const counts = countsFor(live, role, seen);
-  const filtered = applyFilters(live, role, seen, turn, kindFilter, activeId ?? replyFor ?? pinned);
+  const sinceSubmission = submittedAt === null ? null : live.filter((c) => isNew(c, role, submittedAt)).length;
+  const filtered = applyFilters(live, role, seen, turn, kindFilter, activeId ?? replyFor ?? pinned, submittedAt);
   // ED-97: in "Ovo poglavlje" the comments placed elsewhere (or whose text is gone) step aside,
   // except the one in focus and the one being answered; a link brings the whole work back.
   const byChapter = chapter !== undefined && chapter !== null && !wholeWork;
@@ -329,7 +339,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const elsewhere = filtered.length - shown.length;
   // IDE-R6: a pinned card may stay visible without being new. Only matching threads
   // are destinations, including older threads with a new reply from the other side.
-  const steps = turn === "new" ? applyFilters(shown, role, seen, turn, kindFilter, null) : shown;
+  const byTime = turn === "new" || turn === "submission";
+  const steps = byTime ? applyFilters(shown, role, seen, turn, kindFilter, null, submittedAt) : shown;
   const at = steps.findIndex((c) => c.id === cursor);
   const step = (by: 1 | -1) => {
     // Mentor filters the already scoped list without remounting cards. Read its current filter at step time.
@@ -468,8 +479,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     setMessage(messageFor(answer.kind, t.saved));
     if (answer.kind === "ok") setLoad((l) => (l.kind === "ready" ? { ...l, templates: answer.templates } : l));
   };
-  // Outside "Novo", the walk still covers the whole work.
-  const walkSource = turn === "new" ? steps : comments;
+  // Outside the time filters, the walk still covers the whole work.
+  const walkSource = byTime ? steps : comments;
   const toWalk = walkList(walkSource, role, submitted);
   const resolveInWalk = async (c: Comment, raw: string): Promise<boolean> => {
     const fix = raw.trim();
@@ -511,10 +522,10 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
       )}
       {stale && <p role="status" className={styles.muted}>{t.stale}</p>}
       <MoreWindow open={dlg === "more"} onClose={() => setDlg((d) => (d === "more" ? null : d))} role={role} submitted={submitted}
-        workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length)} stale={stale}
+        workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length, submittedAt !== null)} stale={stale}
         scope={chapter === undefined ? undefined : { wholeWork, where: chapter ? chapter.title : t.noChapter, onWhole: setWholeWork }}
-        filters={showFilters(live.length, turn, kindFilter, counts.fresh)
-          ? { turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, mentorWord }
+        filters={sinceSubmission !== null || showFilters(live.length, turn, kindFilter, counts.fresh)
+          ? { turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, sinceSubmission, mentorWord }
           : undefined}
         alongside={{ on: alongside, available: anchorView !== undefined, onChange: setAlongside }}
         walk={walk === null ? toWalk.length : 0} onWalk={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}

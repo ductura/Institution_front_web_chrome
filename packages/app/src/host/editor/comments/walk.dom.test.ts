@@ -19,13 +19,13 @@ describe("ED-78 Riješi redom", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
-  const mount = async (port: CommentsPort, role: Role = "student", submitted = false, seen = 0, activeId: string | null = null) => {
+  const mount = async (port: CommentsPort, role: Role = "student", submitted = false, seen = 0, activeId: string | null = null, readSubmissionAt?: () => Promise<number | null>) => {
     const jumps: Place[] = [];
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(h(CommentsPanel, { workId: "w", role, submitted, seen, activeId, port, selection: () => null, docSize: () => 100, onJump: (p: Place) => { jumps.push(p); } }));
+      root?.render(h(CommentsPanel, { workId: "w", role, submitted, seen, activeId, readSubmissionAt, port, selection: () => null, docSize: () => 100, onJump: (p: Place) => { jumps.push(p); } }));
     });
     return { host, jumps };
   };
@@ -75,11 +75,11 @@ describe("ED-78 Riješi redom", () => {
     expect(await inMore(t.walk.start(1))).toBeDefined();
   });
 
-  it("walks only new feedback, excluding a visible old thread with just the student's own reply", async () => {
+  it.each(["new", "submission"])("walks only %s feedback, excluding a visible old thread with just the student's own reply", async (filter) => {
     const replied = { ...FAKE_COMMENTS[0]!, replies: [{ id: "r2", role: "teacher" as const, text: "Dopuna.", ts: 2500 }] };
     const old = FAKE_COMMENTS[1]!;
-    const { jumps } = await mount(fakeCommentsPort([old, replied]), "student", false, 2000, old.id);
-    await pickMore(t.moreWindow.turn, "new");
+    const { jumps } = await mount(fakeCommentsPort([old, replied]), "student", false, filter === "new" ? 2000 : 5000, old.id, async () => 2000);
+    await pickMore(t.moreWindow.turn, filter);
     expect(button(t.walk.start(1))).toBeDefined();
     await pickMore(t.moreWindow.kind, "q");
     expect(button(t.walk.start(1))).toBeUndefined();

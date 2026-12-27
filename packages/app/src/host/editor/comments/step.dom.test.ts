@@ -16,13 +16,13 @@ describe("previous / next comment", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
-  const mount = async (comments = FAKE_COMMENTS, seen = 0, activeId: string | null = null) => {
+  const mount = async (comments = FAKE_COMMENTS, seen = 0, activeId: string | null = null, readSubmissionAt?: () => Promise<number | null>) => {
     const jumps: Place[] = [];
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(h(CommentsPanel, { workId: "w", role: "student", seen, activeId, port: fakeCommentsPort(comments), selection: () => null, docSize: () => 100, onJump: (p: Place) => { jumps.push(p); } }));
+      root?.render(h(CommentsPanel, { workId: "w", role: "student", seen, activeId, readSubmissionAt, port: fakeCommentsPort(comments), selection: () => null, docSize: () => 100, onJump: (p: Place) => { jumps.push(p); } }));
     });
     return { host, jumps };
   };
@@ -62,14 +62,14 @@ describe("previous / next comment", () => {
     expect(one.host.textContent).not.toContain(t.nextComment);
   });
 
-  it("steps in both directions through new threads and replies, past a visible old card", async () => {
+  it.each(["new", "submission"])("steps in both directions through %s feedback, past a visible old card", async (filter) => {
     HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
     HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
     const [old, recent, replied] = [FAKE_COMMENTS[0]!, FAKE_COMMENTS[1]!, FAKE_COMMENTS[2]!] as const;
     const { host, jumps } = await mount([old, recent, {
       ...replied, replies: [{ id: "r2", role: "teacher", text: "Još jedna napomena.", ts: 2100 }],
-    }], 1500, old.id);
-    await pickMore(t.moreWindow.turn, "new");
+    }], filter === "new" ? 1500 : 5000, old.id, async () => 1500);
+    await pickMore(t.moreWindow.turn, filter);
     expect(host.querySelectorAll("li[data-cid]")).toHaveLength(3);
     await press(t.prevComment);
     expect(host.textContent).toContain(t.stepAt(2, 2));
