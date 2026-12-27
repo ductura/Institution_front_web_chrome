@@ -56,7 +56,7 @@ it("a footnote pasted whole in its field is a paste, and gives the text of the s
   });
   const tracker = new OriginTracker();
   const recorder = new EvidenceRecorder(undefined, 4);
-  const sources: string[] = [];
+  const sources: unknown[] = [];
   editor.on("transaction", ({ transaction, appendedTransactions }: { transaction: Transaction; appendedTransactions: Transaction[] }) => {
     const all = [transaction, ...appendedTransactions];
     if (!all.some((tr) => tr.docChanged)) return;
