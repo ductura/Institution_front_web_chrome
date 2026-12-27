@@ -2,7 +2,7 @@
 
 // "Odakle je tekst" (Daniel 24. 12. 2026.): a bar for each chapter, a part for each paragraph, in the colours of "Tijek pisanja".
 // A row opens the replay at the chapter's first paragraph. How the text came in, never who thought of it (D-317).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import type { TextCall, TextState } from "../../shared/provenance/text-read";
@@ -19,10 +19,12 @@ function WayIcon({ way, size }: { way: Way; size?: number }) {
   return way === "other" ? <KindIcon name="add" size={size} /> : <EventIcon kind={way} />;
 }
 
-export default function TextOrigin({ documentId, call, replayHref, replayOrigin = "summary", plain = false }: {
+export default function TextOrigin({ documentId, call, replayHref, replayOrigin = "summary", plain = false, legendLinks = false }: {
   documentId: string; call: TextCall; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
+  /** Each way of the legend leads to the first paragraph that came in that way. */
+  legendLinks?: boolean;
 }) {
   const [state, setState] = useState<TextState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -35,14 +37,21 @@ export default function TextOrigin({ documentId, call, replayHref, replayOrigin 
   const chapters = useMemo(() => (state.kind === "text" ? chaptersOf(state.text) : []), [state]);
   const longest = Math.max(1, ...chapters.map((c) => c.size));
   const count = paragraphsBy(chapters);
+  /** A way of the legend: a link to its first paragraph, where asked and where there is one. */
+  const legend = (way: Way, words: ReactNode) => {
+    const found = legendLinks && replayHref !== null
+      ? chapters.flatMap((c) => c.paragraphs).find((p) => p.pieces.some((x) => x.way === way)) : undefined;
+    return found === undefined ? words
+      : <a href={replayLink(replayHref!, replayOrigin, { kind: "paragraph", id: found.id })} title={m.showPlace}>{words}</a>;
+  };
   return (
     <section className={`${plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="odakle-je-tekst" aria-busy={state.kind === "loading" || undefined}>
       <header className={styles.head}>
         <h2 id="odakle-je-tekst">{m.title}</h2>
         {chapters.length > 0 && (
           <ul className={styles.legend}>
-            {chapters.some((c) => c.paragraphs.some((p) => p.pieces.some((x) => x.way === "type"))) && <li data-kind="type"><WayIcon way="type" />{m.way.type}</li>}
-            {COUNTED.filter((way) => count.has(way)).map((way) => <li key={way} data-kind={way}><WayIcon way={way} />{m.way[way]} <b>{count.get(way)}</b></li>)}
+            {chapters.some((c) => c.paragraphs.some((p) => p.pieces.some((x) => x.way === "type"))) && <li data-kind="type">{legend("type", <><WayIcon way="type" />{m.way.type}</>)}</li>}
+            {COUNTED.filter((way) => count.has(way)).map((way) => <li key={way} data-kind={way}>{legend(way, <><WayIcon way={way} />{m.way[way]} <b>{count.get(way)}</b></>)}</li>)}
             {count.has("none") && <li data-kind="none"><i />{m.way.none}</li>}
           </ul>
         )}

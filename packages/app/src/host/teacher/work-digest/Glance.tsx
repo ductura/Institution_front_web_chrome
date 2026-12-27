@@ -36,7 +36,9 @@ function Lengths({ sessions }: { sessions: readonly number[] }) {
     : <span className={styles.dots}>{sessions.map((m, i) => <i key={i} data-long="" style={{ flexGrow: 0.3 + m / longest }} />)}</span>;
 }
 
-export default function GlanceRow({ glance, time, sessions }: { glance: Glance; time: string | null; sessions: string }) {
+export type GlanceLinks = Partial<Record<IndicatorId, `#${string}`>>;
+
+export default function GlanceRow({ glance, time, sessions, links }: { glance: Glance; time: string | null; sessions: string; links?: GlanceLinks }) {
   const { words, sources, deviations, gaps } = glance;
   const figures: Record<IndicatorId, { value: string | null; note: string; picture: ReactNode }> = {
     words: { value: words === null ? null : nf.format(words.count), picture: words === null ? null : <Range words={words} />,
@@ -54,7 +56,8 @@ export default function GlanceRow({ glance, time, sessions }: { glance: Glance; 
       {INDICATORS.map((id) => (
         <li key={id} data-figure={id}>
           <span className={styles.picture} aria-hidden="true">{figures[id].picture}</span>
-          <b data-missing={figures[id].value === null || undefined}>{figures[id].value ?? t.glance.missing}</b>
+          <b data-missing={figures[id].value === null || undefined}>{figures[id].value === null ? t.glance.missing
+            : links?.[id] === undefined ? figures[id].value : <a href={links[id]} data-jump="">{figures[id].value}</a>}</b>
           <span>{figures[id].note}</span>
         </li>
       ))}

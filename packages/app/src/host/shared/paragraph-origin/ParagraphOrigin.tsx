@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, type DataTableColumn } from "@ductura/ui";
 
+import { replayLink } from "../replay-entry/entry";
 import { WorkPanel, workPageStyles as styles } from "../work-page/WorkPage";
 import { markedTextMessages as mapText } from "../provenance/text-messages.hr";
 import { readMarkedText, type TextCall, type TextState } from "../provenance/text-read";
@@ -30,8 +31,12 @@ function Strip({ row }: { row: ParagraphRow }) {
   );
 }
 
-const COLUMNS: readonly DataTableColumn<ParagraphRow>[] = [
-  { id: "paragraph", header: t.colParagraph, rowHeader: true, cell: (row) => <>{t.place(row.place, row.opening)}<Strip row={row} /></> },
+/** `href` gives the replay of a paragraph; null where the page offers none. */
+const columns = (href: (row: ParagraphRow) => string | null): readonly DataTableColumn<ParagraphRow>[] => [
+  { id: "paragraph", header: t.colParagraph, rowHeader: true, cell: (row) => {
+    const to = href(row), name = t.place(row.place, row.opening);
+    return <>{to === null ? name : <a href={to}>{name}</a>}<Strip row={row} /></>;
+  } },
   ...WAYS.map(([way, header]): DataTableColumn<ParagraphRow> => ({ id: way, header, numeric: true, cell: (row) => t.percent(row[way].percent, row[way].characters) })),
 ];
 
@@ -43,7 +48,11 @@ const COLUMNS: readonly DataTableColumn<ParagraphRow>[] = [
  * Document order only, no sorting; a colour names the way of input, never a level; typed text has no share (D-127). A work of somebody else is
  * 404 on the server and "Rad nije pronađen." here.
  */
-export default function ParagraphOrigin({ documentId, textCall = readMarkedText, panel = true }: { documentId: string; textCall?: TextCall; panel?: boolean }) {
+export default function ParagraphOrigin({ documentId, textCall = readMarkedText, panel = true, replayHref = null }: {
+  documentId: string; textCall?: TextCall; panel?: boolean;
+  /** Given: each row leads to its paragraph in the replay. */
+  replayHref?: string | null;
+}) {
   const [state, setState] = useState<TextState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -65,12 +74,16 @@ export default function ParagraphOrigin({ documentId, textCall = readMarkedText,
       <div className={styles.acts}><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></div>
     </>;
   } else {
-    const origin = paragraphOrigin(state.text);
+    const origin = paragraphOrigin(state.text), { blocks } = state.text;
+    const paragraphHref = (row: ParagraphRow) => {
+      const id = blocks[row.place - 1]?.id;
+      return replayHref === null || !id ? null : replayLink(replayHref, "summary", { kind: "paragraph", id });
+    };
     body = <>
       <p className="meta">{t.revision(origin.revision)} {t.basis}</p>
       {origin.rows.length === 0
         ? <p className="note" data-paragraph-origin-none>{t.none}</p>
-        : <div className={own.rows}><RuledTable caption={t.caption} columns={COLUMNS} rows={origin.rows} rowKey={(row) => String(row.place)} empty={t.none} /></div>}
+        : <div className={own.rows}><RuledTable caption={t.caption} columns={columns(paragraphHref)} rows={origin.rows} rowKey={(row) => String(row.place)} empty={t.none} /></div>}
       {origin.rows.length > 0 && origin.others > 0 && <p className="meta">{t.others(origin.others)}</p>}
       {origin.rows.some((row) => row.unrecorded.characters > 0) && <p className="meta" data-paragraph-origin-unrecorded>{t.unrecordedNote}</p>}
       {origin.skipped > 0 && <p className="meta">{t.skipped(origin.skipped)}</p>}
