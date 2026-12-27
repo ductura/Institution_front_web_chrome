@@ -77,4 +77,11 @@ section.roomy:first-of-type { padding-block-start: 12px; }
 .two details > summary { min-block-size: 44px; }
 .two { display: grid; gap: 20px; align-items: start; min-width: 0; }
 .side { min-width: 0; display: grid; gap: 18px; align-content: start; }
+/* No card inside "Svi podaci" either (Daniel): the list of sessions, the record's limits and the tables are ruled rows. */
+.two details[data-row] { --details-line: 1px 0; --details-radius: 0; --details-ground: none; --details-pad: 0px; box-shadow: none; }
+.two details[data-row]:not([open]) > summary::after { content: "›"; margin-inline-start: auto; color: var(--ink-3); }
+.side > section:has(> :global(#record-limits-title)) { padding-inline: 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.all table:has(td[data-label]) { --glass-fill: none; --glass-card: transparent; --glass-rim: transparent; --glass-sheen: none; --radius-glass: 0px; --radius-control: 0px; border-spacing: 0; }
+@media (min-width: 641px) { .all table:has(td[data-label]) tbody tr > * { box-shadow: inset 0 -1px var(--rule-2); } }
+@media (max-width: 640px) { .all table:has(td[data-label]) tbody tr { padding-inline: 0; box-shadow: inset 0 -1px var(--rule-2); } }
 .state { margin-block: 4px 8px; }

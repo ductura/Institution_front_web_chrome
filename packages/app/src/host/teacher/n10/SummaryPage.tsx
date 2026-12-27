@@ -168,7 +168,7 @@ function Sections({ read, replayHref, record, overview }: {
       <Section title={text.sessionsTitle}>
         <Kv label={text.sessionsLabel}><Explained to={overview}>{sessionsCount(sessions.count)}</Explained></Kv>
         <p className="meta">{text.sessionsMeta(minutesGenitive(sessions.breakAboveMinutes), hasGaps)}</p>
-        <Details summary={text.sessionsList}>
+        <Details summary={text.sessionsList} data-row="">
           <ListRows label={text.sessionsList}>{sessions.items.map((x, i) => {
             const first = record.firsts?.get(x.from);
             return <ListRow key={i} name={sessionLine(x)}
