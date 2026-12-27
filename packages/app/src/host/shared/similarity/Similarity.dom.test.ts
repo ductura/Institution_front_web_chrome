@@ -42,10 +42,24 @@ describe("the cited works", () => {
       ["https://hrcak.example.invalid/mobilnost", "noopener noreferrer"], ["https://dabar.example.invalid/navike", "noopener noreferrer"]]);
     expect([...section()!.querySelectorAll("[data-other-year]")].map((one) => one.textContent)).toEqual([t.otherYear(2015)]);
   });
+  it("completes the foreign works by itself, and marks a retracted one with the notice", async () => {
+    vi.useFakeTimers();
+    const [first] = REPORT.references!.found;
+    const retraction = { kind: "retracted" as const, date: "2020-02-06", url: "https://doi.example.invalid/obavijest" };
+    const running = { ...REPORT, references: { entries: 3, foreign: "running" as const, found: [] } };
+    const done = { ...REPORT, references: { entries: 3, foreign: "partial" as const, found: [{ ...first!, retraction }] } };
+    await show([running, done].map((report) => ready({ state: "done", ...DRAFT, report, exclusions: [], share: SHARE })));
+    expect(section()!.textContent).toContain(t.referencesRunning);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_100); });
+    expect(section()!.textContent).toContain(t.referencesPartial);
+    expect(section()!.textContent).toContain(t.referencesForeign);
+    expect(section()!.querySelector("[data-retraction=retracted]")!.textContent).toContain("Rad je povučen, 06. 02. 2020.");
+    expect(section()!.querySelector("[data-retraction] a")!.getAttribute("href")).toBe(retraction.url);
+  });
   it("stands without any match, and is not there when nothing was compared", async () => {
     await show([ready({ state: "done", ...DRAFT, report: { ...REPORT, matches: [], sources: [] }, exclusions: [], share: LESS })]);
     expect(section()).not.toBeNull();
-    for (const references of [null, { entries: 0, found: [] }]) {
+    for (const references of [null, { entries: 0, foreign: "off" as const, found: [] }]) {
       act(() => root.unmount());
       root = createRoot(host);
       await show([ready({ state: "done", ...DRAFT, report: { ...REPORT, references }, exclusions: [], share: SHARE })]);

@@ -82,6 +82,14 @@ export const similarityMessages = {
   references: "Navedeni radovi u Hrčku i Dabru",
   referencesFound: (found: number, entries: number) => `Pronađeno: ${found} od ${entries} stavki popisa literature.`,
   referencesNote: "Popis nema knjiga, većine stranih izvora ni svih novijih radova. Izvor kojeg ovdje nema može postojati.",
+  referencesForeign: "Navedeni radovi u Hrčku, Dabru i Crossrefu",
+  referencesForeignNote: "Popisi nemaju sve knjige, zbornike i novije radove. Izvor kojeg ovdje nema može postojati.",
+  referencesRunning: "Provjera stranih radova još traje.",
+  referencesPartial: "Crossref nije odgovorio za sve stavke, pa popis nije potpun.",
+  retraction: { retracted: "Rad je povučen", partial: "Rad je djelomično povučen", concern: "Izdavač je objavio upozorenje o radu" },
+  retracted: (kind: "retracted" | "partial" | "concern", date: string | null) => similarityMessages.retraction[kind]
+    + (date === null ? "." : `, ${new Intl.DateTimeFormat("hr-HR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(date))}`),
+  notice: "Obavijest izdavača",
   otherYear: (year: number) => `U popisu je godina ${year}, a u radu druga.`,
   newWindow: "(otvara se u novoj kartici)",
   // Leaving a source out of the share (PODUDARNOST-IZUZIMANJE). The teacher writes, both read the same.

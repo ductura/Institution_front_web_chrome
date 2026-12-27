@@ -27,9 +27,9 @@ export const REPORT: SimilarityReport = {
   ],
   notCompared: [{ kind: "bibliography", start: list, end: TEXT.length }],
   internet: { running: false, passages: 9, notSearched: 2, pages: 31, wholeWeb: true },
-  references: { entries: 3, found: [
-    { start: TEXT.indexOf("Barišić"), end: TEXT.length, title: "Gradska mobilnost", author: "Barišić, Tena", year: 2015, url: "https://hrcak.example.invalid/mobilnost", otherYear: true },
-    { start: TEXT.indexOf("Barišić"), end: TEXT.length, title: "Navike putnika", author: null, year: null, url: "https://dabar.example.invalid/navike", otherYear: false },
+  references: { entries: 3, foreign: "off", found: [
+    { start: TEXT.indexOf("Barišić"), end: TEXT.length, title: "Gradska mobilnost", author: "Barišić, Tena", year: 2015, url: "https://hrcak.example.invalid/mobilnost", otherYear: true, retraction: null },
+    { start: TEXT.indexOf("Barišić"), end: TEXT.length, title: "Navike putnika", author: null, year: null, url: "https://dabar.example.invalid/navike", otherYear: false, retraction: null },
   ] },
 };
 

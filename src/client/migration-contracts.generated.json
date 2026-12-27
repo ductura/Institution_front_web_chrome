@@ -154198,7 +154198,8 @@
                               "type": "object",
                               "required": [
                                 "entries",
-                                "found"
+                                "found",
+                                "foreign"
                               ],
                               "properties": {
                                 "entries": {
@@ -154219,7 +154220,8 @@
                                       "author",
                                       "year",
                                       "url",
-                                      "otherYear"
+                                      "otherYear",
+                                      "retraction"
                                     ],
                                     "properties": {
                                       "start": {
@@ -154267,9 +154269,86 @@
                                       },
                                       "otherYear": {
                                         "type": "boolean"
+                                      },
+                                      "retraction": {
+                                        "anyOf": [
+                                          {
+                                            "additionalProperties": false,
+                                            "type": "object",
+                                            "required": [
+                                              "kind",
+                                              "date",
+                                              "url"
+                                            ],
+                                            "properties": {
+                                              "kind": {
+                                                "anyOf": [
+                                                  {
+                                                    "const": "retracted",
+                                                    "type": "string"
+                                                  },
+                                                  {
+                                                    "const": "partial",
+                                                    "type": "string"
+                                                  },
+                                                  {
+                                                    "const": "concern",
+                                                    "type": "string"
+                                                  }
+                                                ]
+                                              },
+                                              "date": {
+                                                "anyOf": [
+                                                  {
+                                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                                    "type": "string"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "url": {
+                                                "anyOf": [
+                                                  {
+                                                    "pattern": "^https?://",
+                                                    "maxLength": 4096,
+                                                    "type": "string"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
                                       }
                                     }
                                   }
+                                },
+                                "foreign": {
+                                  "anyOf": [
+                                    {
+                                      "const": "off",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "running",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "done",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "partial",
+                                      "type": "string"
+                                    }
+                                  ]
                                 }
                               }
                             },

@@ -15,7 +15,7 @@ import styles from "./similarity.module.css";
 const POLL = { baseMs: 3_000, maxMs: 15_000 } as const;
 
 const running = (read: SimilarityRead | null) => read?.kind === "ready"
-  && (read.value.state === "running" || (read.value.state === "done" && read.value.report.internet?.running === true));
+  && (read.value.state === "running" || (read.value.state === "done" && (read.value.report.internet?.running === true || read.value.report.references?.foreign === "running")));
 
 export default function SimilarityCheck({ port, documentId, role, onSignedOut }: {
   port: SimilarityPort; documentId: string; role: "student" | "teacher"; onSignedOut?: () => void;

@@ -76,18 +76,28 @@ function Chosen({ place, source, documentId, report, children }: { place: Place;
   </>;
 }
 
+type Retraction = NonNullable<NonNullable<Report["references"]>["found"][number]["retraction"]>;
+function Notice({ notice: { kind, date, url } }: { notice: Retraction }) {
+  const address = url === null ? null : sourceAddress(url);
+  return <p data-retraction={kind}><strong>{t.retracted(kind, date)}</strong>
+    {address !== null && <>{" "}<a href={address} target="_blank" rel="noopener noreferrer">{t.notice}<New /></a></>}</p>;
+}
+
 /** The works of the bibliography found in the list of works. How many are not there is said, never which: the list is not complete. */
-function References({ references: { entries, found } }: { references: NonNullable<Report["references"]> }) {
+function References({ references: { entries, found, foreign } }: { references: NonNullable<Report["references"]> }) {
   return <section className={styles.references} aria-labelledby="podudarnost-literatura" data-similarity-references="">
-    <h2 id="podudarnost-literatura">{t.references}</h2>
+    <h2 id="podudarnost-literatura">{foreign === "off" ? t.references : t.referencesForeign}</h2>
     <p>{t.referencesFound(found.length, entries)}</p>
     {found.length > 0 && <ul>{found.map((work, i) => {
       const address = sourceAddress(work.url);
       return <li key={i}>{address === null ? work.title : <a href={address} target="_blank" rel="noopener noreferrer">{work.title}<New /></a>}
         <small>{[work.author, work.year].filter(Boolean).join(", ")}</small>
+        {work.retraction && <Notice notice={work.retraction} />}
         {work.otherYear && work.year !== null && <small data-other-year="">{t.otherYear(work.year)}</small>}</li>;
     })}</ul>}
-    <p className={styles.quiet}>{t.referencesNote}</p>
+    {foreign === "running" && <p>{t.referencesRunning}</p>}
+    {foreign === "partial" && <p>{t.referencesPartial}</p>}
+    <p className={styles.quiet}>{foreign === "off" ? t.referencesNote : t.referencesForeignNote}</p>
   </section>;
 }
 
