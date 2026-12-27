@@ -52,6 +52,7 @@ import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { ProcessPerspective } from "@/components/summary/ProcessPerspective";
 import { madeMessages } from "./made/messages.hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
+import { formatDateTimeHr } from "@/lib/i18n/hr";
 
 import { replayStart, sentenceStart } from "./start";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
@@ -1247,7 +1248,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
                     const prior = pieces[index - 1];
                     const lead = p.apart || (prior && prior.kind !== p.kind) ? " " : "";
                     if (p.kind === "gap") {
-                      return <span key={`g${p.first}`} hidden={p.first > n}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}</span>{" "}</span>;
+                      return <span key={`g${p.first}`} hidden={p.first > n}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}. {m.gapCause}</span>{" "}</span>;
                     }
                     // The prefix ends at the recorded step, including a deletion or a paste as one edit.
                     const c = cutAt(p, n);
@@ -1390,6 +1391,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const sourceHistory = <SourceHistory record={record} events={sourceLog}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   // A record that breaks off is said on the page itself; a whole one is part of the introduction in the limits at the foot.
+  const received = sessions.at(-1)?.endedAt;
   const damaged = checked !== null && (player.end === "stopped" || player.entries.some((e) => e.entry === "gap"));
   const boundary = !damaged && checked && <span data-replay-boundary="">{checked}</span>;
   const tabs = (views || perspective) && <div className={styles.caps}>
@@ -1706,6 +1708,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
         </Story>
         <RecordLimits>
           <div ref={setLimits} />
+          {received && <p>{m.received(formatDateTimeHr(received))}</p>}
           {!perspective && (intro !== undefined || boundary) && <p>{intro}{intro && boundary && " "}{boundary}</p>}
           {spans.length > 0 && <p>{madeMessages.derived}</p>}
         </RecordLimits>

@@ -1,4 +1,9 @@
 export const sourceSearchHr = {
+  library: "Pretraži zajedničku knjižnicu",
+  libraryHint: "Za pretragu znanstvenih radova upišite 3 do 240 znakova. Klikom šaljete samo upit knjižnici.",
+  waiting: "Tražim radove…",
+  failed: "Knjižnica trenutačno nije dostupna. Pokušajte ponovno.",
+  emptyLibrary: "U knjižnici nema rezultata za ovaj upit.",
   title: "Pretraga svih izvora",
   intro: "Traži u bilješkama izvora i u tekstu PDF-ova koje dodate. PDF-ovi ostaju na Vašem uređaju i vrijede dok je ova ploča otvorena.",
   addPdf: "Dodajte PDF-ove u pretragu",

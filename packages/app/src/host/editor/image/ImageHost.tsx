@@ -11,14 +11,15 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
-import { readAttachment } from "../../../../../../src/client/work-attachments.ts";
-import { ACCEPTED_TYPES, type UploadFailure } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
+import { readAttachment, readAttachmentUsage } from "../../../../../../src/client/work-attachments.ts";
+import { ACCEPTED_TYPES, type Ready, type UploadFailure } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr.ts";
 import { ImageDialog } from "./ImageDialog";
 import { imageAvailability, imageViewKey, imageViewPlugin, supportsImages, type ImageAvailability } from "./image-view.ts";
 import { ImagePlacement } from "./ImagePlacement";
 import { imageHostHr as t } from "./messages.hr.ts";
-import { uploadWorkImage } from "./upload-work-image";
+import { heldPictures } from "./held-pictures";
+import { sendWorkImage, uploadWorkImage } from "./upload-work-image";
 
 export type ImageApi = ReturnType<typeof createApi>;
 export type ImageHostApi = {
@@ -60,10 +61,10 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
 
   const [pending, setPending] = useState<File | null>(null);
 
-  const upload = async (file: File, title: string) => {
+  const upload = async (file: File, title: string, ready?: Ready) => {
     if (!editor || assignmentId === null) return;
     setMessage({ text: t.uploading, alert: false });
-    const result = await uploadWorkImage(call(), assignmentId, file);
+    const result = await (ready ? sendWorkImage(call(), assignmentId, ready) : uploadWorkImage(call(), assignmentId, file));
     if (!result.ok) { setMessage({ text: tableImageMessages.failed[result.reason satisfies UploadFailure], alert: true }); return; }
     if (editor.isDestroyed) return;
     const inserted = editor.chain().focus().insertImage({
@@ -115,7 +116,8 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
         onChange={(e) => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; void onFile(file); }} />
       <span data-image-message="" role={message?.alert ? "alert" : "status"} aria-live={message?.alert ? "assertive" : "polite"}>{message?.text ?? ""}</span>
       {pending ? <ImageDialog file={pending} onClose={() => setPending(null)}
-        onInsert={(title) => { const file = pending; setPending(null); void upload(file, title); }} /> : null}
+        space={editor && assignmentId !== null ? { read: () => readAttachmentUsage(call(), assignmentId), held: () => heldPictures(editor) } : undefined}
+        onInsert={(title, ready) => { const file = pending; setPending(null); void upload(file, title, ready); }} /> : null}
     </>
   );
   return { availability, open, ui };
