@@ -1,0 +1,88 @@
+"use client";
+
+// OPORAVAK-SLANJA: mounted beside the open work. Before a page of the app is left, words only the sheet holds are saved
+// once more; if the device still lacks them, the student is told and may take them, stay or leave. Closing the tab has
+// the browser's own question (LocalDocument).
+import { Dialog } from "@ductura/ui";
+import { useEffect, useRef, useState } from "react";
+
+import { exportText, useLocalEditorIfAny, useLocalKeepTextIfAny, useLocalLacksTextIfAny } from "@/components/editor/LocalDocument";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+import { OglScope, oglStyles as og } from "../../../../../../src/components/editor/ogl-dialog/parts";
+import { holdLeaving } from "../../leave-work";
+import styles from "../../student/submission/editor-dialog/SubmitDialog.module.css";
+import { leaveWorkText as t } from "./messages.hr";
+
+type Traverse = Event & {
+  readonly navigationType: string;
+  readonly destination: { readonly key: string; readonly url: string; readonly sameDocument: boolean };
+};
+type History = EventTarget & { readonly traverseTo?: (key: string) => unknown };
+
+export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string }) {
+  const editor = useLocalEditorIfAny();
+  const keepText = useLocalKeepTextIfAny();
+  const lacksText = useLocalLacksTextIfAny();
+  const [asked, setAsked] = useState(false);
+  // The last step asked for; a later one replaces it, and "Ostani" drops it.
+  const step = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (keepText === null || lacksText === null) return undefined;
+    let mounted = true;
+    let saving = false;
+    const hold = (go: () => void) => {
+      if (!lacksText()) return false;
+      step.current = go;
+      if (saving) return true;
+      saving = true;
+      void keepText().catch(() => null).then(() => {
+        saving = false;
+        if (!mounted) return;
+        if (lacksText()) setAsked(true);
+        else step.current?.();
+      });
+      return true;
+    };
+    const work = `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
+    const release = holdLeaving((go, to) => to?.split(/[?#]/, 1)[0] !== work && hold(go));
+
+    // Back and forward inside the app do not unload the page either. Browsers without the Navigation API go as before.
+    const history = "navigation" in window ? window.navigation as unknown as History : null;
+    let passing: string | null = null;
+    const traverse = (event: Event) => {
+      const { navigationType, destination, cancelable } = event as Traverse;
+      if (navigationType !== "traverse" || !cancelable || !destination.sameDocument) return;
+      const { key, url } = destination;
+      if (passing === key) { passing = null; return; }
+      if (new URL(url).pathname === window.location.pathname) return;
+      if (hold(() => { passing = key; history?.traverseTo?.(key); })) event.preventDefault();
+    };
+    history?.addEventListener("navigate", traverse);
+    return () => {
+      mounted = false;
+      release();
+      history?.removeEventListener("navigate", traverse);
+    };
+  }, [assignmentId, keepText, lacksText]);
+
+  if (!asked) return null;
+  const stay = () => { step.current = null; setAsked(false); };
+  return (
+    <Dialog open sheet title={t.title} onClose={stay}>
+      <OglScope />
+      <div className={styles.stack} data-leave-work>
+        <div className={styles.infoBox}>
+          <p>{t.unsaved}</p>
+          {editor !== null && (
+            <div className={styles.choices}><button type="button" className={og.entry} onClick={() => { if (!editor.isDestroyed) exportText(editor); }}><span><b>{messagesHr.editor.exportText}</b></span></button></div>
+          )}
+        </div>
+        <div className={og.foot}>
+          <button type="button" className={og.quiet} onClick={() => { setAsked(false); step.current?.(); }}>{t.leave}</button>
+          <button type="button" className={og.primary} onClick={stay}>{t.stay}</button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

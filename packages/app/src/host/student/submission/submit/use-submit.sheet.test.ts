@@ -182,3 +182,29 @@ describe("the open sheet before a submission", () => {
     expect([step.unknown, step.unkept]).toEqual([true, false]);
   });
 });
+
+describe("a server that does not answer", () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("opens the confirmation without the state it could not read, and the button is free again", async () => {
+    vi.useFakeTimers();
+    held = new Promise(() => undefined);
+    await act(async () => { void step.openDialog(); await vi.advanceTimersByTimeAsync(9_000); });
+    expect([step.opening, step.dialog]).toEqual([true, false]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect([step.opening, step.dialog, step.unknown]).toEqual([false, true, true]);
+  });
+
+  it("ends a request of the submission at its limit", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => new Promise((_done, fail) => { init.signal!.addEventListener("abort", () => fail(init.signal!.reason)); }));
+    await open();
+    await press();
+    const { api } = submitWork.mock.calls[0]![1] as { api: { fetchImpl: typeof fetch } };
+    const answer = api.fetchImpl("/ogledni-zahtjev", { method: "POST" });
+    expect(timeout).toHaveBeenLastCalledWith(30_000);
+    limit.abort(new DOMException("ogledni istek", "TimeoutError"));
+    await expect(answer).rejects.toMatchObject({ name: "TimeoutError" });
+  });
+});

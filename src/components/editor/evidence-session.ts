@@ -25,6 +25,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
 import type { OpenedWork, OpenOutcome } from "@/client/evidence-ingest";
+import { withinHoldLimit } from "@/client/logout-hold";
 import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV5, type VersionedDocument } from "@/domain/document";
 import type { AsyncEvidenceStepReplayerV2 } from "@/domain/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -47,6 +48,9 @@ import {
 import type { DrainRunner } from "@/lib/sync/drain-runner";
 import { canonicalizeJcs } from "../../../packages/editor-core/src/document/forensics/jcs";
 import type { EditBoundary } from "./isolated-edit";
+
+/** How long a choice between two texts waits for the server's own version before the author may decide again. */
+const SERVER_ANSWER_LIMIT_MS = 30_000;
 
 export type EvidenceJournal = Pick<AtomicDexieJournal, "readEvidence" | "startEvidence" | "saveSegment" | "saveUncovered">
   /** PIL-K-V3-OPORAVAK: the way out of a sticky state and its kept copies; without them `adoptServer` and `salvage` do nothing. */
@@ -1110,8 +1114,9 @@ export class EvidenceSession {
     const keepsLate = (this.stopped !== null || decided === "undelivered") && !this.halted;
     let result: AdoptResult = { kind: "unavailable" };
     try {
-      await this.settled();
-      const opened = await this.openSafely();
+      // Nothing is written before the server has answered, and writing waits meanwhile: past the limit the author decides again.
+      const opened = await withinHoldLimit(async () => { await this.settled(); return this.openSafely(); }, null, SERVER_ANSWER_LIMIT_MS);
+      if (opened === null) return result;
       if (!this.closed && opened.status === "unauthenticated") return (result = { kind: "signed-out" });
       if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return result;
       if (only !== undefined && opened.work.currentRevision !== only) return (result = { kind: "refused", code: "other_revision" });
@@ -1210,8 +1215,8 @@ export class EvidenceSession {
   async readServerVersion(): Promise<ServerVersionRead> {
     if (this.closed) return { kind: "none" };
     try {
-      const opened = await this.openSafely();
-      if (this.closed) return { kind: "none" };
+      const opened = await withinHoldLimit(() => this.openSafely(), null, SERVER_ANSWER_LIMIT_MS);
+      if (this.closed || opened === null) return { kind: "none" };
       if (opened.status === "unauthenticated") return { kind: "signed-out" };
       if (opened.status !== "opened" || opened.work.documentId !== this.id) return { kind: "none" };
       if (this.deps.schemaVersion !== undefined && !(await verifiedAs(this.deps.schemaVersion, this.id, opened.work))) return { kind: "none" };
