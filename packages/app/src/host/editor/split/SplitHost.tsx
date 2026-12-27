@@ -67,9 +67,11 @@ function keepMainText(around: HTMLElement): () => void {
 /**
  * The sheet is drawn smaller beside the column, so the same scroll offset would show another place. The paragraph being
  * written, or the first one in sight, stays where the person sees it. Only the stage scrolls; the caret is not touched.
+ * The stage scrolls smoothly by itself, so the correction goes without it: a next switch must not measure a place on the way.
  */
 function keepPlace(editor: Editor): () => void {
   let frame = 0;
+  let held: { readonly block: Element; readonly y: number } | null = null;
   const release = onSplitChange(() => {
     const stage = editor.isDestroyed ? null : editor.view.dom.closest<HTMLElement>("main");
     if (!stage) return;
@@ -81,12 +83,15 @@ function keepPlace(editor: Editor): () => void {
     };
     const own = blocks.find((block) => block.contains(editor.view.domAtPos(editor.state.selection.from).node));
     const kept = inSight(own) ? own : blocks.find(inSight);
-    if (!kept) return;
-    const top = kept.getBoundingClientRect().top;
+    // A switch right after another one comes before the correction: the place is still the one held for the first.
+    if (!held?.block.isConnected) held = kept ? { block: kept, y: kept.getBoundingClientRect().top } : null;
+    if (!held) return;
+    const { block, y } = held;
     cancelAnimationFrame(frame);
     // The scale of the sheet follows the new width in the frame after the column is drawn.
     frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => {
-      if (kept.isConnected) stage.scrollTop += (kept.getBoundingClientRect().top - top) / cssZoomOf(stage);
+      held = null;
+      if (block.isConnected) stage.scrollBy({ top: (block.getBoundingClientRect().top - y) / cssZoomOf(stage), behavior: "instant" });
     }); });
   });
   return () => { release(); cancelAnimationFrame(frame); };

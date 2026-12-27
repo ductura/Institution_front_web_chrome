@@ -178,6 +178,11 @@ test.describe("on a computer", () => {
       await link.dblclick();
       expect(await copied()).toContain('href="https://primjer.invalid/vrt"');
     }
+    // The same after another selection: the new one is copied, not the older one.
+    await text.getByRole("heading", { name: "Rasprava" }).dblclick();
+    await page.waitForTimeout(600);
+    await link.dblclick();
+    expect(await copied()).not.toContain("Rasprava");
     await page.keyboard.press("Control+a");
     const all = await copied();
     expect(all).toContain("Rasprava o vrtu, odlomak 9.");
@@ -281,6 +286,19 @@ for (const [width, height] of [[1440, 900], [1280, 800]] as const) test.describe
     await still();
     await second(page).getByRole("button", { name: "Zatvori drugi dio rada" }).click();
     await same(true);
+    await still();
+    // Switches that follow one another at once, before the sheet has settled, hold the same place too.
+    await openSecond(page);
+    for (const pause of [0, 20, 60, 100, 0]) {
+      await left.evaluate((button: HTMLElement, wait) => new Promise<void>((done) => { button.click(); setTimeout(() => { button.click(); done(); }, wait); }), pause);
+      await still();
+    }
+    await second(page).getByRole("button", { name: "Zatvori drugi dio rada" }).evaluate((close: HTMLElement) => {
+      window.document.querySelector<HTMLElement>('[data-side-toggle="left"]')!.click();
+      return new Promise<void>((done) => { setTimeout(() => { close.click(); done(); }, 40); });
+    });
+    await same(true);
+    await still();
     await openSecond(page);
     await same(false);
     await page.keyboard.press("Escape");

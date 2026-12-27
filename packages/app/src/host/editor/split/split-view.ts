@@ -57,12 +57,12 @@ function selectAll(view: EditorView, event: KeyboardEvent): boolean {
 }
 
 /**
- * A copy right after the selection comes before the browser tells the view of it. The view would then leave the copy to
- * the browser, which takes what is drawn: links without their address. So the selection is read once more here.
+ * A copy right after the selection comes before the browser tells the view of it. The view would then copy its
+ * older selection, or leave it to the browser, which takes what is drawn: links without their address. So it is read here.
  */
 function readSelection(view: EditorView): boolean {
   const drawn = view.dom.ownerDocument.getSelection();
-  if (!view.state.selection.empty || !drawn?.anchorNode || !drawn.focusNode || drawn.isCollapsed) return false;
+  if (!(view.state.selection instanceof TextSelection) || !drawn?.anchorNode || !drawn.focusNode || drawn.isCollapsed) return false;
   if (!view.dom.contains(drawn.anchorNode) || !view.dom.contains(drawn.focusNode)) return false;
   const at = (node: Node, offset: number) => view.state.doc.resolve(view.posAtDOM(node, offset));
   view.dispatch(view.state.tr.setSelection(TextSelection.between(at(drawn.anchorNode, drawn.anchorOffset), at(drawn.focusNode, drawn.focusOffset))));
