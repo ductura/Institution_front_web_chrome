@@ -124,3 +124,38 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await expect(sheet).toBeFocused();
   });
 }
+
+test("ED-NOV-04: checking and visiting a possible personal detail never copies it into the panel or edits it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const points = await student(page);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+  await skipGuide(page);
+  const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await sheet.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  const email = "mlin@example.invalid";
+  await page.keyboard.insertText("Kontakt " + email);
+  await expect(sheet).toContainText(email);
+  const before = await sheet.textContent();
+  await openChecks(page);
+  const panel = page.getByRole("region", { name: "Osobni podaci", exact: true });
+  await panel.getByRole("button", { name: "Provjeri osobne podatke" }).click();
+  const jump = panel.getByRole("button", { name: /Idi na mjesto .*adresa e-pošte/u }).last();
+  await expect(jump).toBeVisible();
+  await expect(panel).not.toContainText(email);
+  await jump.click();
+  await expect(page.getByRole("dialog", { name: "Svi alati pregleda" })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => {
+    const selection = document.getSelection();
+    if (!selection?.rangeCount) return "";
+    const range = selection.getRangeAt(0).cloneRange();
+    const paragraph = range.startContainer.parentElement?.closest("p");
+    if (!paragraph) return "";
+    range.setEndAfter(paragraph);
+    return range.toString();
+  })).toBe(email);
+  expect(await sheet.textContent()).toBe(before);
+  expect(points).toHaveLength(0);
+});
