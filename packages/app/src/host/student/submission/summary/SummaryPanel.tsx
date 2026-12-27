@@ -6,7 +6,7 @@ import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, ToastRegion, 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
-import { stepsNotReceivedMeta } from "../../../../../../../src/components/summary/steps-not-received.ts";
+import { observedGapMeta, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { LoadAlert } from "../../../states/States";
 import { createApi } from "../../../../../../../src/client/api.ts";
 
@@ -181,7 +181,8 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
   const { disputes } = props;
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
-  const gapRows = s.gaps.items.length + s.gaps.declared.length;
+  const trackGaps = [...raw.gaps.items, ...stepsNotReceivedOf(raw).map((step) => ({ ...step, evidenceKind: "declared" as const }))];
+  const gapRows = trackGaps.length;
   const body = (
     <div className={styles.root}>
       <div className={styles.main}>
@@ -192,7 +193,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         { label: t.sessions.title, value: s.sessions.value },
         { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–" },
       ]} />
-      <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: raw.gaps.items }}
+      <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: trackGaps }}
         replayHref={props.replayHref} />
       </div>
       <div className={styles.parts}>
@@ -263,7 +264,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.gaps.title} tag={s.gaps.declared.length === 0 ? observed : s.gaps.items.length === 0 ? declared : undefined} open={gapRows > 0}
         state={gapRows === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(gapRows))}>
         {gapRows === 0 ? <p>{t.gaps.none}</p> : <ul className={styles.events} role="list" aria-label={t.gaps.title}>{s.gaps.items.map((line, i) => (
-          <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={t.gaps.why} />
+          <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={observedGapMeta(t.gaps.why, s.gaps.declared.length > 0)} />
         ))}{s.gaps.declared.map((line, i) => (
           <Event key={`declared-${i}`} section="gaps" index={s.gaps.items.length + i} marked={false}
             title={line} meta={stepsNotReceivedMeta()} />

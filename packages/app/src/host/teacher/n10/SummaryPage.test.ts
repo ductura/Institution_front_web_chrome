@@ -286,6 +286,36 @@ describe("N-10 SummaryPage", () => {
 });
 
 describe("N-10 SummaryPage, steps not received (OS-2)", () => {
+  const minute = "2026-10-12T08:02:00.000Z";
+  it.each([{ previousEndedAt: minute, nextStartedAt: minute }, { nextStartedAt: minute }])(
+    "opens the session of the declared gap for %o", async (step) => {
+      const end = "2026-10-12T08:04:00.000Z";
+      const summary = {
+        ...FAKE_EMPTY, recordState: "has_gaps" as const,
+        sessions: { ...FAKE_EMPTY.sessions, count: 1, items: [{ from: minute, to: end }] },
+        stepsNotReceived: { evidenceKind: "declared" as const, items: [step] },
+      };
+      const host = await show(fakeN10Port(summary), { replayHref: "/w/reprodukcija" });
+      const row = host.querySelector("#sm-praznine li")!;
+      expect(row.textContent).toContain("Vrsta dokaza: izjavljeno.");
+      expect(row.textContent?.match(/10:02/g)).toHaveLength(1);
+      const link = row.querySelector("a")!;
+      expect(link?.textContent).toBe("Potraži sesiju");
+      const { target } = replayEntry(new URL(link.getAttribute("href")!, "https://x").search, "/w", "teacher");
+      expect(target).toEqual({ kind: "place", at: minute });
+      expect(sessionForTarget(target, [{ number: 1, startedAt: minute, endedAt: end }])).toBe(1);
+    },
+  );
+
+  it("offers no replay link for a declared minute outside the sessions", async () => {
+    const summary = {
+      ...FAKE_COMPLETE, recordState: "has_gaps" as const,
+      stepsNotReceived: { evidenceKind: "declared" as const, items: [{ nextStartedAt: minute }] },
+    };
+    const host = await show(fakeN10Port(summary), { replayHref: "/w/reprodukcija" });
+    expect(host.querySelector("#sm-praznine li a")).toBeNull();
+  });
+
   it("lists them among the gaps and states the record has gaps", async () => {
     const summary = {
       ...FAKE_COMPLETE, recordState: "has_gaps" as const,
@@ -312,6 +342,8 @@ describe("N-10 SummaryPage, steps not received (OS-2)", () => {
     const port: N10Port = { ...fakeN10Port(FAKE_COMPLETE), summary: async () => ({ kind: "ok", summary }) };
     const rows = [...(await show(port)).querySelector("#sm-praznine")!.querySelectorAll("li")].map((li) => li.textContent!);
     expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain("Vrsta dokaza: opaženo.");
+    expect(rows[1]).toContain("Vrsta dokaza: izjavljeno.");
     for (const row of rows) {
       expect(row).toMatch(/prije/i);
       expect(row).not.toContain("14:05");

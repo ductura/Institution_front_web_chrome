@@ -31,6 +31,10 @@ export const inOrder = (from: string, to: string): boolean => !(Date.parse(from)
 /** "prije {to}", for a pair that cannot be written as a range. */
 export const beforeText = (to: string): string => messagesHr.summary.gaps.before.replace("{to}", to);
 
+/** In a mixed list there is no section-wide label for the observed rows. */
+export const observedGapMeta = (why: string, mixed: boolean): string =>
+  mixed ? `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds.observed}. ${why}` : why;
+
 export const declaredKind = (): string => `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds.declared}.`;
 
 /** The second line of a row: the kind of evidence and where the statement comes from. */
@@ -38,9 +42,16 @@ export const stepsNotReceivedMeta = (): string => {
   return `${declaredKind()} ${messagesHr.summary.gaps.stepsNotReceived.note}`;
 };
 
+/** The same minute for the track and replay, including a first break or clocks in reverse order. */
+export const declaredGapMinute = (step: StepsNotReceived): string =>
+  step.previousEndedAt !== undefined && inOrder(step.previousEndedAt, step.nextStartedAt) ? step.previousEndedAt : step.nextStartedAt;
+
 /** The row of one item; `at` writes an instant the way the list around it does. */
 export function stepsNotReceivedLine(step: StepsNotReceived, at: (iso: string) => string): string {
   const t = messagesHr.summary.gaps.stepsNotReceived;
+  if (step.previousEndedAt !== undefined && Date.parse(step.previousEndedAt) === Date.parse(step.nextStartedAt)) {
+    return t.at.replace("{at}", at(step.nextStartedAt));
+  }
   return step.previousEndedAt === undefined || !inOrder(step.previousEndedAt, step.nextStartedAt)
     ? t.before.replace("{to}", at(step.nextStartedAt))
     : t.between.replace("{from}", at(step.previousEndedAt)).replace("{to}", at(step.nextStartedAt));

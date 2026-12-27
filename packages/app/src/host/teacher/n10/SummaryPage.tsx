@@ -13,7 +13,7 @@ import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from ".
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
-import { gapCount, inOrder, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
+import { declaredGapMinute, gapCount, inOrder, observedGapMeta, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
@@ -218,14 +218,14 @@ function Sections({ read, replayHref, record, overview }: {
       <Section title={text.gapsTitle} id={GAPS} basis={steps.length === 0 ? "observed" : gaps.items.length === 0 ? "declared" : null}>
         {hasGaps ? (
           <ListRows label={text.gapsTitle}>{[...gaps.items.map((g, i) => (
-            <ListRow key={i} name={gapLine(g)} meta={text.gapWhy}
+            <ListRow key={i} name={gapLine(g)} meta={observedGapMeta(text.gapWhy, steps.length > 0)}
               action={inSession(g.previousEndedAt)
               ? <Moment replayHref={replayHref} name={gapLine(g)} target={{ kind: "place", at: g.previousEndedAt }} /> : null} />
           )), ...steps.map((step, i) => {
             const line = stepsNotReceivedLine(step, at);
-            const from = step.previousEndedAt;
+            const minute = declaredGapMinute(step);
             return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
-              action={from !== undefined && inSession(from) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: from }} /> : null} />;
+              action={inSession(minute) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: minute }} /> : null} />;
           })]}</ListRows>
         )
           : <p>{text.gapsNone}</p>}

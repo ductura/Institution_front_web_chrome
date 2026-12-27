@@ -10,7 +10,7 @@ import { importantPlaces } from "../../../packages/app/src/host/teacher/work/rev
 import { summaryAgrees, type ProcessSummaryV1 } from "../../client/process-summary";
 import { messagesHr } from "../../lib/i18n/messages.hr";
 import { ProcessSummaryView } from "./ProcessSummaryView";
-import { gapCount, readStepsNotReceived } from "./steps-not-received";
+import { gapCount, readStepsNotReceived, stepsNotReceivedLine } from "./steps-not-received";
 
 const t = messagesHr.summary;
 
@@ -49,6 +49,12 @@ describe("stepsNotReceived of the summary", () => {
   ])("refuses %s without throwing", (_, field) => {
     expect(readStepsNotReceived(withField(field))).toBeNull();
     expect(summaryAgrees(withField(field))).toBe(false);
+  });
+
+  it("writes one instant for equal minutes without a range or a guessed duration", () => {
+    const minute = "2026-10-12T08:02:00.000Z";
+    const line = stepsNotReceivedLine({ previousEndedAt: minute, nextStartedAt: minute }, () => "10:02");
+    expect(line).toBe("Dio ranijih koraka nije stigao na poslužitelj: 10:02.");
   });
 
   it("writes a reversed pair as before the later step, without a range, on every surface", () => {
