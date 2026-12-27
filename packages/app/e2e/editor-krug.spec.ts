@@ -274,16 +274,24 @@ test.describe("on a computer", () => {
   });
 
   test("the keyboard customises a text ring, keeps the full menu and restores the default after reopening", async ({ page }) => {
-    await openWork(page);
+    const editor = await openWork(page);
+    const range = () => editor.evaluate((el) => {
+      const { state } = (el as unknown as { editor: import("@tiptap/core").Editor }).editor;
+      const { anchor, head, from, to } = state.selection;
+      return { anchor, head, text: state.doc.textBetween(from, to) };
+    });
     const openFromText = async () => {
       const at = await spot(page, "Mjerenja");
       await page.mouse.click(at.x, at.y);
       await page.keyboard.press("Home");
       await page.keyboard.press("Control+Shift+ArrowRight");
       await centre(page);
+      const selected = await range();
+      expect(selected.text.trim()).toBe("Mjerenja");
       await page.keyboard.press("Tab");
       await expect(dot(page)).toBeFocused();
       await page.keyboard.press("Enter");
+      return selected;
     };
     const settings = page.getByRole("dialog", { name: "Krug za tekst" });
     const fullList = async () => {
@@ -299,7 +307,7 @@ test.describe("on a computer", () => {
       await page.keyboard.press("Enter");
       await expect(settings).toBeVisible();
     };
-    await openFromText();
+    const initial = await openFromText();
     await expect(part(page, "Podebljano")).toBeFocused();
     // The full list has its own submenus. Escape returns to that list before the first ring.
     await fullList();
@@ -310,9 +318,11 @@ test.describe("on a computer", () => {
     await expect(part(page, "Naslov 2")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(ring(page)).toHaveAttribute("aria-label", "Svi alati");
+    expect(await range()).toEqual(initial);
     await expect(part(page, "Podebljano")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(part(page, "Svi alati")).toBeVisible();
+    expect(await range()).toEqual(initial);
     await expect(part(page, "Podebljano")).toBeFocused();
     await customise();
     const first = settings.getByRole("combobox", { name: "Mjesto 1" });
@@ -324,16 +334,24 @@ test.describe("on a computer", () => {
     await skipGuide(page);
     const line = paragraph(page, "Mjerenja traju");
     await line.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
-    await openFromText();
+    const reloaded = await openFromText();
     await expect(part(page, "Naslov")).toBeFocused();
     await expect(part(page, "Podebljano")).toHaveCount(0);
     await customise();
     await expect(first).toHaveValue("heading");
     await settings.getByRole("button", { name: "Vrati zadano" }).click();
     await expect(settings).toBeHidden();
-    await openFromText();
+    expect(await range()).toEqual(reloaded);
+    const selected = await openFromText();
     await expect(part(page, "Podebljano")).toBeFocused();
+    await customise();
+    await first.selectOption({ label: "Naslov" });
     await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+    // Do not click the sheet or reselect the text after cancelling the draft.
+    await expect(editor).toBeFocused();
+    expect(await range()).toEqual(selected);
+    await expect.poll(() => marked(page)).toBe(selected.text);
     await expect(line).toHaveText("Mjerenja traju od travnja do rujna.");
   });
 
