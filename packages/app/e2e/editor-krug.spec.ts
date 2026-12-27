@@ -660,9 +660,10 @@ test.describe("a cell of a table", () => {
     await centre(page);
     for (const [name, after] of [["Novi redak", [...ROWS, ["", ""]]], ["Novi stupac", ROWS.map((row) => [...row, ""])]] as const) {
       await enter(page);
+      await expect(cell(page, "340"), "only the caret until the ring opens").toHaveCSS("box-shadow", "none");
       await openByDot(page);
       expect(await ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Novi redak", "Novi stupac", "Ukloni"]);
-      await expect(cell(page, "340")).toHaveAttribute("data-ring-cell", "");
+      await expect(cell(page, "340")).toHaveCSS("box-shadow", /inset/);
       await pointAt(page, name);
       await expect(editor.locator(".ring-ghost tr")).toHaveCount(after.length);
       expect(await grid(page), "only drawn").toEqual(ROWS);

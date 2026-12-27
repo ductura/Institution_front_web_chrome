@@ -11,8 +11,9 @@
 .ProseMirror u:has(.ring-no-underline) { text-decoration: none; }
 .ProseMirror mark:has(.ring-no-mark) { background-color: transparent !important; color: inherit !important; }
 .ProseMirror .ring-no-number::before { content: none !important; }
-/* ED-KRUG-02: the cell the ring works on. A cell's lines are its background, so the shade lies over it. */
-.ProseMirror [data-atom="table"] [data-ring-cell] { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, #8f7a4c 22%, transparent); }
+/* ED-KRUG-02: the cell the open ring works on; until then one cell shows only the caret (ED-OKVIR-I-RUCICA).
+   A cell's lines are its background, so the shade lies over it. */
+.ProseMirror[data-ring-open] [data-atom="table"] [data-ring-cell] { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, #8f7a4c 22%, transparent); }
 .ProseMirror div.ring-ghost[data-atom="table"]:has([data-row]) { margin: 8pt 0; }
 /* The bar of the table lies over the ring on a narrow screen; it waits until the ring closes. */
 body:has(.ProseMirror[data-ring-open]) [data-table-bar] { visibility: hidden; }

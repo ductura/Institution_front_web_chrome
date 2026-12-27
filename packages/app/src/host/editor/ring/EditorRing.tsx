@@ -283,9 +283,10 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     return () => { editor.off("transaction", draw); one?.removeAttribute("data-ring-cell"); };
   }, [editor, range, cell, open, looked]);
 
-  const status = <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{said}</p>;
+  const status = <p role="status" style={{ position: "fixed", insetBlockStart: 0, inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{said}</p>;
   if (editor.isDestroyed || (!spot && said === "")) return null;
   // The status stands, empty, before there is something to say: a reader hears a change, not a new line that is already full.
+  // Fixed at the top: under the page it would make the page longer, and the sheet would move.
   return createPortal(<>
     {status}
     {spot && <div ref={host} data-editor-ring=""
