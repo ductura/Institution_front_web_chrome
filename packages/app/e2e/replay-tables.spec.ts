@@ -41,8 +41,9 @@ for (const role of ["student", "teacher"] as const) {
         mkdirSync(SHOTS, { recursive: true });
         await page.screenshot({ path: `${SHOTS}/${role}-${width}-dark.png` });
       }
+      // The paragraph, the table with its heading cells, the typed cell, the paste and the deletion.
       const tones = player.locator(".vr[data-tone]");
-      await expect.poll(() => tones.evaluateAll((parts) => parts.map((part) => part.getAttribute("data-tone")))).toEqual(["type", "paste", "delete"]);
+      await expect.poll(() => tones.evaluateAll((parts) => parts.map((part) => part.getAttribute("data-tone")))).toEqual(["type", "type", "type", "paste", "delete"]);
       if (width === 1440) await expect(player).toContainText(`${LENGTH} znakova odjednom`);
       await axe(page, info, `reprodukcija-tablice-${role}-${width}`);
     });
