@@ -12,7 +12,7 @@ import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../../shared/
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantAnchor, assistantTransfers, at, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive, pasteAnchor,
+  assistantAnchor, assistantTransfers, at, atEdge, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive, pasteAnchor,
   period, rulesLine, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type FacultyComparison,
   type ThresholdState,
 } from "./model";
@@ -88,9 +88,10 @@ function FacultyRules({ comparison }: { comparison: FacultyComparison }) {
     <Section title={text.rulesTitle} basis="derived">
       {basis !== null && <p className="note" data-rules-basis>{basis}</p>}
       {rows.length > 0 && <p className="note">{text.rulesNotice}</p>}
+      {rows.length > 0 && <p className="meta">{text.rulesMethod} {text.rulesLimits}</p>}
       {rows.length > 0 && <TaskCardList label={text.rulesTitle}>{rows.map((row) => (
         <TaskCard key={row.origin} as="li" marks={{ "data-origin": row.origin }} title={KIND_LABEL[row.origin]}
-          meta={measuredLine(row) ?? undefined} action={<Tag>{STATE_LABEL[row.state]}</Tag>} />
+          meta={atEdge(row) ? `${measuredLine(row)}. ${text.rulesAtEdge}` : measuredLine(row) ?? undefined} action={<Tag>{STATE_LABEL[row.state]}</Tag>} />
       ))}</TaskCardList>}
     </Section>
   );

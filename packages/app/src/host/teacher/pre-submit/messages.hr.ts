@@ -15,6 +15,8 @@ export const preSubmitMessages = {
   placesUnavailable: "Popis mjesta za izvor trenutačno nije dostupan.",
   pastedHeading: "Zalijepljeno (izvor nije opažen)",
   pastedNone: (threshold: string): string => `Nema lijepljenja duljih od ${threshold}.`,
+  /** R-172: what the listed pastes are measured against. */
+  pastedBasis: (threshold: string): string => `Popisano je svako pojedino lijepljenje dulje od ${threshold}. Prag je postavka fakulteta i nije ocjena.`,
   formHeading: "Pravila oblika",
   formNotRun: "Provjera oblika još nije pokrenuta.",
   fullSummary: "Otvori puni sažetak procesa",
