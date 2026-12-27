@@ -12,6 +12,7 @@ import { useStudentToast } from "../../student/toast/StudentToasts";
 import { imageAvailability } from "../image/image-view";
 import { uploadWorkImage } from "../image/upload-work-image";
 import { tableHr as t } from "./messages.hr";
+import { chartLink, linkedTableId } from "./chart-link";
 import { chartData, chartPng, type ChartKind } from "./table-chart";
 
 export function tableAtMenu(editor: Editor, target: EventTarget | null, keyboard: boolean): string | null {
@@ -33,15 +34,19 @@ export function tableAtMenu(editor: Editor, target: EventTarget | null, keyboard
 
 function findTable(doc: PmNode, nodeId: string): { node: PmNode; at: number; number: number } | null {
   let number = 0;
+  let found: { node: PmNode; at: number; number: number } | null = null;
   for (let index = 0, pos = 0; index < doc.childCount; index += 1) {
     const node = doc.child(index);
     if (node.type.name === "table") {
       number += 1;
-      if (node.attrs.nodeId === nodeId) return { node, at: pos, number };
+      if (node.attrs.nodeId === nodeId) {
+        if (found) return null;
+        found = { node, at: pos, number };
+      }
     }
     pos += node.nodeSize;
   }
-  return null;
+  return found;
 }
 
 /** The number of the table a chart picture says it was drawn from ("... prema Tablici 2"); null for any other source. */
@@ -62,7 +67,7 @@ function tableNumbered(doc: PmNode, number: number): string | null {
 
 /** The picture with these bytes, at `at` when it still stands there. */
 function findPicture(doc: PmNode, picture: PmNode, at: number): number | null {
-  if (at < doc.content.size && doc.nodeAt(at)?.eq(picture)) return at;
+  if (at >= 0 && at < doc.content.size && doc.nodeAt(at)?.eq(picture)) return at;
   let found: number | null = null;
   doc.forEach((node, pos) => { if (found === null && node.eq(picture)) found = pos; });
   return found;
@@ -74,13 +79,27 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
   const attachmentClient = useRef<ReturnType<typeof createApi> | null>(null);
 
   /** Draws the chart of a table: a new picture after it, or `replace` (an earlier chart of it) drawn anew in its place. */
-  return async (kind: ChartKind, tableId: string, replace?: { node: PmNode; at: number }) => {
-    if (editor.isDestroyed || inFlight.current.has(tableId) ||
-        !imageAvailability(editor.schema, version, editor.isEditable, workId !== "").enabled) return;
+  return async (kind: ChartKind, requestedId: string, replace?: { node: PmNode; at: number }) => {
+    if (editor.isDestroyed || !imageAvailability(editor.schema, version, editor.isEditable, workId !== "").enabled) return;
+    // The visible source number may refer to another table after a reorder. In v5 only the link proves the source.
+    const tableId = replace && version === 5 ? linkedTableId(replace.node.attrs.chartSource) : requestedId;
+    if (!tableId || (version === 5 && !editor.schema.nodes.image?.spec.attrs?.chartSource)) return toast(t.chartChanged, "error");
+    if (inFlight.current.has(tableId)) return;
     const table = findTable(editor.state.doc, tableId);
     if (!table) return toast(t.chartChanged, "error");
-    const rows = table.node.attrs.rows as readonly (readonly string[])[];
-    const data = chartData(rows, table.node.attrs.header === true);
+    const snapshot = table.node;
+    const currentTarget = () => {
+      const current = findTable(editor.state.doc, tableId);
+      if (!current || !current.node.eq(snapshot)) return null;
+      const pos = replace ? findPicture(editor.state.doc, replace.node, replace.at) : null;
+      if (replace && (replace.node.type.name !== "image" || pos === null ||
+          (version === 4 && chartTableNumber(replace.node.attrs.source) !== current.number))) return null;
+      return { current, pos };
+    };
+    if (replace && !currentTarget()) return toast(t.chartChanged, "error");
+    const rows = snapshot.attrs.rows as readonly (readonly string[])[];
+    const header = snapshot.attrs.header === true;
+    const data = chartData(rows, header);
     if (!data) return toast(t.chartNeedsNumbers, "error");
 
     const editorDom = editor.view.dom;
@@ -99,24 +118,31 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
     ownerDocument.addEventListener("focusin", watchFocus);
     ownerDocument.addEventListener("scroll", stopReveal, true);
     try {
+      const link = version === 5 ? await chartLink(kind, tableId, header, rows) : null;
+      if (editor.isDestroyed || !editor.isEditable) return;
+      if (!currentTarget()) return toast(t.chartChanged, "error");
       const png = await chartPng(ownerDocument, data, kind);
       if (!png) return toast(t.chartFailed, "error");
       if (editor.isDestroyed || !editor.isEditable) return;
+      if (!currentTarget()) return toast(t.chartChanged, "error");
       const stored = await uploadWorkImage(attachmentClient.current ??= createApi(), workId, png);
       if (!stored.ok) return toast(tableImageMessages.failed[stored.reason], "error");
       if (editor.isDestroyed || !editor.isEditable) return;
-      const current = findTable(editor.state.doc, tableId);
-      if (!current || !current.node.eq(table.node)) return toast(t.chartChanged, "error");
+      const target = currentTarget();
+      if (!target) return toast(t.chartChanged, "error");
+      const { current, pos } = target;
 
       const named = kind === "bar" ? t.chartBar : t.chartLine;
       if (replace) {
-        const pos = findPicture(editor.state.doc, replace.node, replace.at);
         if (pos === null) return toast(t.chartChanged, "error");
         const was = replace.node.attrs;
         // The person's own caption stays; the default one follows the kind. The crop belonged to the old picture.
         const title = was.title === t.chartBar || was.title === t.chartLine ? named : was.title;
         const redrawn = closeHistory(editor.state.tr);
-        redrawn.setNodeMarkup(pos, undefined, fittingAttrs({ ...was, ...stored.value, title, crop: null }));
+        const source = link && chartTableNumber(was.source) !== null ? t.chartSource(current.number) : was.source;
+        redrawn.setNodeMarkup(pos, undefined, fittingAttrs({
+          ...was, ...stored.value, title, source, crop: null, ...(link ? { chartSource: link } : {}),
+        }));
         if (!movedOn) redrawn.setSelection(NodeSelection.create(redrawn.doc, pos));
         editor.view.dispatch(redrawn);
         return toast(t.chartRedrawn);
@@ -130,7 +156,9 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       });
       if (!figure) return toast(t.chartFailed, "error");
       const at = current.at + current.node.nodeSize;
-      const image = editor.schema.nodes.image!.create(blockAtomToAttrs(figure));
+      const image = editor.schema.nodes.image!.create({
+        ...blockAtomToAttrs(figure), ...(link ? { chartSource: link } : {}),
+      });
       const tr = editor.state.tr.insert(at, image);
       // Otherwise let ProseMirror map the user's current selection through the insertion.
       if (!movedOn && editor.view.hasFocus() && ownerDocument.hasFocus()) {
