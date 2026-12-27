@@ -107,6 +107,7 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
             {s.pastes.smallerCount > 0 && <p className={styles.muted}>{text.insertsSmaller(s.pastes.smallerCount, threshold)}</p>}
           </>}
       </Section>
+      <p className={styles.muted}>{text.factsDerived}</p>
     </div>
   );
 }

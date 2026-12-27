@@ -13,6 +13,8 @@ export const workDigestMessages = {
   copy: "Stavi sažetak u međuspremnik",
   copied: "Sažetak je u međuspremniku.",
   copyFailed: "Stavljanje u međuspremnik nije uspjelo.",
+  /** R-27 */
+  derived: "Pokazatelji su izvedeni iz zapisa i teksta rada.",
   /** Under a figure: what it is, in a few words; the whole explanation stands in the list. */
   glance: {
     words: "riječi",

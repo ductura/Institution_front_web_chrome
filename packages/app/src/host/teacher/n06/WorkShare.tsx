@@ -38,6 +38,7 @@ export default function WorkShare({ documentId, folded = false, paragraphs }: {
         {shareSegments(composition).map((s) => <rect key={s.kind} data-kind={s.kind} x={s.from} y={0} width={s.width} height={4} />)}
       </svg>
       <ul className={styles.legend}>{shares.map((s) => <li key={s.kind}><i data-kind={s.kind} />{s.label}</li>)}</ul>
+      <p className={styles.note}>{text.shareDerived}</p>
       {paragraphs !== undefined && <p className={styles.note}><a href={`#${paragraphs}`} data-jump="">{paragraphOriginMessages.title}</a></p>}
     </section>
   );

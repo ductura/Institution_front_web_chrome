@@ -56,6 +56,7 @@ export default function WorkDigest({ port, documentId, summary, details, plain =
       <h2 id="sazetak-rada-h" className="visually-hidden">{t.heading}</h2>
       {read === null || rows === null ? <p className="meta" role="status">{t.loading}</p> : <>
         <GlanceRow links={links} glance={read.glance} time={details === null ? null : duration(details.activeEditingMinutes)} sessions={sessionsCount(summary.sessions.count)} />
+        <p className="meta">{t.derived}</p>
         <details className={styles.more}>
           <summary>{t.meaning}</summary>
           <div>

@@ -74,7 +74,7 @@ export default function TextOrigin({ documentId, call, replayHref, replayOrigin 
           return <li key={first}>{replayHref === null ? <div className={styles.row}>{row}</div>
             : <a className={styles.row} href={replayLink(replayHref, replayOrigin, { kind: "paragraph", id: first })}>{row}</a>}</li>;
         })}</ul>
-        <p className={styles.quiet}>{m.hint}</p>
+        <p className={styles.quiet}>{m.derived} {m.hint}</p>
       </> : (
         <p className={styles.quiet} role="status">{state.kind === "loading" ? m.loading : state.kind === "notSubmitted" ? m.notSubmitted : state.kind === "noRanges" || state.kind === "text" ? m.noRanges : m.unavailable}</p>
       )}
