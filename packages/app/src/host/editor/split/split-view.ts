@@ -3,7 +3,7 @@
 // the device lock are all attached to the main editor, so nothing done here can reach them.
 import type { Editor } from "@tiptap/core";
 import { DOMSerializer, type Node as PmNode } from "@tiptap/pm/model";
-import { EditorState, Plugin, PluginKey, TextSelection, type Selection } from "@tiptap/pm/state";
+import { AllSelection, EditorState, Plugin, PluginKey, TextSelection, type Selection } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet, EditorView, type MarkView, type NodeView } from "@tiptap/pm/view";
 
@@ -47,6 +47,27 @@ const specOf = (decorations: readonly Decoration[], name: "number" | "text"): st
 
 /** A link keeps its look but leads nowhere: a click here must not leave the page of writing. It opens from the main text. */
 const linkView = (): MarkView => ({ dom: document.createElement("a") });
+
+/** Ctrl+A means this text: the browser alone would take the whole page, since nothing here is editable. */
+function selectAll(view: EditorView, event: KeyboardEvent): boolean {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "a") return false;
+  event.preventDefault();
+  view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+  return true;
+}
+
+/**
+ * A copy right after the selection comes before the browser tells the view of it. The view would then leave the copy to
+ * the browser, which takes what is drawn: links without their address. So the selection is read once more here.
+ */
+function readSelection(view: EditorView): boolean {
+  const drawn = view.dom.ownerDocument.getSelection();
+  if (!view.state.selection.empty || !drawn?.anchorNode || !drawn.focusNode || drawn.isCollapsed) return false;
+  if (!view.dom.contains(drawn.anchorNode) || !view.dom.contains(drawn.focusNode)) return false;
+  const at = (node: Node, offset: number) => view.state.doc.resolve(view.posAtDOM(node, offset));
+  view.dispatch(view.state.tr.setSelection(TextSelection.between(at(drawn.anchorNode, drawn.anchorOffset), at(drawn.focusNode, drawn.focusOffset))));
+  return false;
+}
 
 function footnoteView(node: PmNode, decorations: readonly Decoration[]): NodeView {
   const dom = document.createElement("span");
@@ -131,6 +152,8 @@ export function openSplitView(host: HTMLElement, editor: Editor, load: LoadAttac
     dispatchTransaction: (tr) => { if (!tr.docChanged) view.updateState(view.state.apply(tr)); },
     markViews: { link: linkView },
     handleDOMEvents: {
+      keydown: selectAll,
+      copy: readSelection,
       // Text dragged from here would be moved into the main text as a paste without a source.
       dragstart: (_view, event) => { event.preventDefault(); return true; },
     },

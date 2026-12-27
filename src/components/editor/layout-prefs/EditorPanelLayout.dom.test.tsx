@@ -352,6 +352,73 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
     expect(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!.value).toBe("Ogledni neposlani odgovor");
   });
 
+  describe("the structure beside the second view", () => {
+    const kept = () => localStorage.getItem("ductura.editor.sides.v1");
+    const key = () => press({ key: "\\", code: "Backslash", ctrlKey: true });
+    const drawn = () => [rail() !== null, toggle().getAttribute("aria-expanded")];
+    const start = (at = 1440) => { width = at; mount(undefined, false, <p data-second="">Drugi dio</p>); };
+    afterEach(() => act(() => setSplitOpen(false)));
+
+    it("steps aside on opening and comes back on closing, without changing the kept choice", () => {
+      start();
+      act(() => setSplitOpen(true));
+      expect(drawn()).toEqual([false, "false"]);
+      expect(panel()).toBeNull();
+      expect(kept()).toBeNull();
+      act(() => setSplitOpen(false));
+      expect(drawn()).toEqual([true, "true"]);
+      expect(panel()).not.toBeNull();
+      expect(kept()).toBeNull();
+    });
+
+    it("stays hidden after closing when it was hidden before", () => {
+      start();
+      act(() => toggle().click());
+      act(() => setSplitOpen(true));
+      act(() => setSplitOpen(false));
+      expect(drawn()).toEqual([false, "false"]);
+    });
+
+    it.each([["the button", () => act(() => toggle().click())], ["the key", key]])("follows the person's own choice made with %s", (_name, ask) => {
+      start();
+      act(() => setSplitOpen(true));
+      ask();
+      expect(drawn()).toEqual([true, "true"]);
+      expect(splitIsOpen()).toBe(true);
+      ask();
+      expect(drawn()).toEqual([false, "false"]);
+      act(() => setSplitOpen(false));
+      expect(drawn()).toEqual([false, "false"]);
+      // Opened while the second view is there, it stays; the next opening makes it step aside again.
+      act(() => setSplitOpen(true));
+      ask();
+      act(() => setSplitOpen(false));
+      expect(drawn()).toEqual([true, "true"]);
+      act(() => setSplitOpen(true));
+      expect(drawn()).toEqual([false, "false"]);
+      expect(JSON.parse(kept()!)).toEqual({ rail: true, panel: true });
+    });
+
+    it("gives the focus to its button when it goes away with the focus in it", () => {
+      start();
+      for (const hide of [() => act(() => setSplitOpen(true)), key]) {
+        const inside = rail()!.querySelector<HTMLElement>("nav")!;
+        inside.tabIndex = 0;
+        inside.focus();
+        hide();
+        expect(rail()).toBeNull();
+        expect(document.activeElement).toBe(toggle());
+        act(() => setSplitOpen(false));
+      }
+    });
+
+    it("stays where it is while the second view is a drawer", () => {
+      start(1120);
+      act(() => setSplitOpen(true));
+      expect(drawn()).toEqual([true, "true"]);
+    });
+  });
+
   it("on a narrow screen the right button opens the panel's drawer", () => {
     width = 1000;
     mount();

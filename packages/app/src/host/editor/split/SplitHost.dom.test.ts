@@ -86,7 +86,7 @@ describe("the second view of the work", () => {
     expect(sheet().querySelector("table caption")!.textContent).toBe("Tablica 1. Gradovi");
     expect(sheet().querySelector("[data-footnote]")!.getAttribute("aria-label")).toMatch(/^Fusnota .*: Bilješka uz odlomak$/);
     expect(sheet().querySelectorAll('button, input, textarea, [contenteditable="true"]')).toHaveLength(0);
-    expect(pane().textContent).toContain("Samo za čitanje. Pišete u glavnom tekstu.");
+    expect(pane().textContent).toContain("Samo za čitanje. Pišete i poveznice otvarate u glavnom tekstu.");
   });
 
   it("makes no event of the record by scrolling, choosing a part, selecting or trying to write", async () => {
@@ -156,8 +156,8 @@ describe("the second view of the work", () => {
       return [!key.defaultPrevented, reached.mock.calls.length > 0];
     };
     await open();
-    expect(pane().tabIndex).toBe(-1);
     pane().focus();
+    expect(document.activeElement).toBe(pane());
     expect(undone()).toEqual([false, false]);
     act(() => setSplitOpen(false));
     await settle();

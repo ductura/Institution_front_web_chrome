@@ -11,6 +11,11 @@ const closedOnServer = () => false;
 export function setSplitOpen(next: boolean): void {
   if (next === open) return;
   open = next;
+  splitRoomChanges();
+}
+
+/** Said also when the structure comes or goes beside the open view: the sheet then gets another width too. */
+export function splitRoomChanges(): void {
   listeners.forEach((listener) => listener());
 }
 

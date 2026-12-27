@@ -25,6 +25,7 @@ const document = {
   sources: [],
   nodes: [
     ...chapter("Uvod", "Uvodni dio"),
+    { type: "paragraph", id: id(), children: [...words("Više o tome piše u "), { type: "text", text: "vrtnom", marks: [{ type: "link", href: "https://primjer.invalid/vrt" }] }, ...words(" priručniku.")] },
     ...chapter("Metoda", "Opis metode"),
     { type: "table", id: id(), rows: [["Gredica", "Broj"], ["Sjeverna", "2"]], header: true, stripes: false, landscape: false, title: "Gredice", source: "izrada autora" },
     ...chapter("Rasprava", "Rasprava o vrtu"),
@@ -161,6 +162,30 @@ test.describe("on a computer", () => {
     await expect.poll(async () => JSON.stringify(await kept(page))).toContain("Druga dopuna.");
   });
 
+  test("a copy from the second view keeps the address of a link, and Ctrl+A takes this text alone", async ({ page }) => {
+    await openWork(page);
+    await openSecond(page);
+    const text = second(page).locator(".ProseMirror");
+    const copied = async () => {
+      await page.keyboard.press("Control+c");
+      return page.evaluate(async () => (await (await navigator.clipboard.read())[0]!.getType("text/html")).text());
+    };
+    const link = text.locator("a", { hasText: "vrtnom" });
+    // The copy follows the double click at once, before the browser reports the new selection.
+    for (let n = 0; n < 5; n++) {
+      await text.getByRole("heading", { name: "Uvod" }).click();
+      await page.waitForTimeout(600); // the next click is not a third one
+      await link.dblclick();
+      expect(await copied()).toContain('href="https://primjer.invalid/vrt"');
+    }
+    await page.keyboard.press("Control+a");
+    const all = await copied();
+    expect(all).toContain("Rasprava o vrtu, odlomak 9.");
+    expect(all).toContain('href="https://primjer.invalid/vrt"');
+    expect(all).not.toContain("Spremljeno");
+    expect(all).not.toContain("Drugi dio rada");
+  });
+
   test("undo from the places of the column that are not controls leaves the main text alone", async ({ page }) => {
     await undoFrom(page, [
       (pane) => pane.getByRole("heading", { name: "Drugi dio rada", exact: true }).click(),
@@ -208,6 +233,60 @@ test.describe("on a computer", () => {
     const [sheet, column] = [await editor.boundingBox(), await pane.boundingBox()];
     expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(column!.x);
     expect(await page.evaluate(() => window.document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+  });
+});
+
+for (const [width, height] of [[1440, 900], [1280, 800]] as const) test.describe(`at ${width}`, () => {
+  test.use({ viewport: { width, height } });
+
+  test("the structure steps aside for the second view, comes back when asked for, and nothing is cut", async ({ page }) => {
+    const { editor } = await openWork(page);
+    const left = page.locator('[data-side-toggle="left"]');
+    const rail = page.getByRole("complementary", { name: "Struktura rada", exact: true });
+    const stage = page.locator("main").filter({ has: editor });
+    const same = async (open: boolean) => {
+      await expect(rail).toHaveCount(open ? 1 : 0);
+      await expect(left).toHaveAttribute("aria-expanded", String(open));
+    };
+    /** The whole sheet is in sight between its neighbours, and nothing scrolls sideways. */
+    const whole = () => expect.poll(async () => {
+      const [paper, room, column] = [await stage.locator("article.sheet").boundingBox(), await stage.boundingBox(), await second(page).boundingBox()];
+      const from = await rail.count() ? (await rail.boundingBox())! : { x: 0, width: 0 };
+      const sideways = await stage.evaluate((element) => element.scrollWidth > element.clientWidth || window.document.documentElement.scrollWidth > window.innerWidth);
+      return !sideways && from.x + from.width <= room!.x + 1 && paper!.x >= room!.x - 1 && paper!.x + paper!.width <= room!.x + room!.width + 1
+        && room!.x + room!.width <= column!.x + 1 && column!.x + column!.width <= width;
+    }).toBe(true);
+    const sides = () => page.evaluate(() => localStorage.getItem("ductura.editor.sides.v1"));
+
+    // The paragraph with the caret stays where it was, however the sheet is scaled for the room it has.
+    const own = editor.locator("p").filter({ hasText: "Opis metode, odlomak 5." });
+    await own.click();
+    const place = () => own.evaluate((element) => element.getBoundingClientRect().top);
+    const at = await place();
+    const still = () => expect.poll(async () => Math.abs(await place() - at)).toBeLessThan(6);
+
+    await same(true);
+    const start = await sides();
+    await openSecond(page);
+    await same(false);
+    await whole();
+    await still();
+    expect(await sides()).toBe(start);
+    // Its own button brings it back beside the sheet and the second view, and keeps the focus.
+    await left.focus();
+    await page.keyboard.press("Enter");
+    await same(true);
+    await expect(left).toBeFocused();
+    await whole();
+    await still();
+    await second(page).getByRole("button", { name: "Zatvori drugi dio rada" }).click();
+    await same(true);
+    await openSecond(page);
+    await same(false);
+    await page.keyboard.press("Escape");
+    await expect(second(page)).toHaveCount(0);
+    await same(true);
+    await expect.poll(() => page.evaluate(() => window.document.activeElement?.tagName)).toBe("BUTTON");
   });
 });
 

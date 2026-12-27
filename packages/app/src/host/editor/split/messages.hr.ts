@@ -3,7 +3,7 @@ export const splitHr = {
   menu: "Drugi dio rada",
   menuHint: "samo za čitanje",
   title: "Drugi dio rada",
-  readOnly: "Samo za čitanje. Pišete u glavnom tekstu.",
+  readOnly: "Samo za čitanje. Pišete i poveznice otvarate u glavnom tekstu.",
   pick: "Dio rada",
   start: "Početak rada",
   untitled: "Bez naslova",

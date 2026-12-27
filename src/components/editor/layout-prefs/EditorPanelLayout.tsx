@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -33,7 +33,7 @@ import { DEFAULT_PREFERENCES, RIGHT_GROUPS, effectiveLayout, readPreferences, ro
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
-import { setSplitOpen, splitIsOpen, useSplitOpen } from "../split/split-open";
+import { onSplitChange, setSplitOpen, splitRoomChanges, splitIsOpen, useSplitOpen } from "../split/split-open";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
 import { DOCK_GROUPS, LandscapeKeyboardButton, StudentDock, type DockPart } from "./StudentDock";
 
@@ -45,6 +45,10 @@ const genericPanelQuery = atMost(BREAKPOINTS.panel);
 const workPanelQuery = atMost(WORK_EXPERIENCE_BREAKPOINTS.panel);
 const phoneQuery = atMost(BREAKPOINTS.phone);
 const dockQuery = atMost(BREAKPOINTS.grid);
+/** The sides as drawn: the kept choice, and whether the person asked for the structure while the second view was open. */
+type ShownSides = SideVisibility & { readonly beside?: boolean };
+/** ED-POB-71: the second view as a column makes the structure step aside until the person asks for it; its drawer does not. */
+const railShown = (sides: ShownSides, column: boolean) => sides.rail && (!column || sides.beside === true);
 
 export type EditorPanelLayoutProps = {
   header: ReactNode;
@@ -67,7 +71,7 @@ export type EditorPanelLayoutProps = {
   renderWork?: (closeDrawer: () => void) => ReactNode;
   /** Only these right tabs may show, whatever the person keeps (the teacher's live view has no Pomoćnik). */
   rightGroups?: readonly PanelGroup[];
-  /** ED-POB-71: the second, read-only view of the work; while open it takes the right panel's column. */
+  /** ED-POB-71: the second, read-only view of the work; while open it takes the right panel's column, and the structure steps aside. */
   split?: ReactNode;
 };
 
@@ -88,18 +92,23 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
   // ED-PANEL-PREKIDAC: the wide-window columns, kept by the browser (side-visibility.ts).
-  const [sides, setSides] = useState<SideVisibility>(DEFAULT_VISIBILITY);
-  const railVisible = sides.rail;
+  const [sides, setSides] = useState<ShownSides>(DEFAULT_VISIBILITY);
   // The second view and the panel take turns, so the sheet between the columns is never squeezed. The kept choice stays.
   const splitOpen = useSplitOpen() && split != null;
+  const splitNarrow = useSyncExternalStore(genericPanelQuery.subscribe, genericPanelQuery.snapshot, serverSnapshot);
+  const railVisible = railShown(sides, splitOpen && !splitNarrow);
   const panelVisible = sides.panel && !splitOpen;
-  const changeSides = (change: (old: SideVisibility) => Partial<SideVisibility>) => setSides((old) => {
+  const changeSides = (change: (old: ShownSides) => Partial<ShownSides>) => setSides((old) => {
     const next = { ...old, ...change(old) };
-    writeVisibility(next);
+    writeVisibility({ rail: next.rail, panel: next.panel });
     return next;
   });
-  const setRailVisible = (value: boolean | ((old: boolean) => boolean)) =>
-    changeSides((old) => ({ rail: typeof value === "function" ? value(old.rail) : value }));
+  // Each opening starts without the structure; only the person's own click on it is kept, never the opening itself.
+  useEffect(() => onSplitChange(() => { if (!splitIsOpen()) setSides((old) => old.beside ? { ...old, beside: false } : old); }), []);
+  const setRailVisible = (value: boolean | ((old: boolean) => boolean)) => {
+    if (splitIsOpen()) splitRoomChanges();
+    changeSides((old) => ({ beside: splitIsOpen(), rail: typeof value === "function" ? value(railShown(old, splitIsOpen() && !genericPanelQuery.snapshot())) : value }));
+  };
   const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) => {
     // Behind the second view the panel is hidden, so every request for it is a request to open it.
     if (splitIsOpen()) { setSplitOpen(false); changeSides(() => ({ panel: true })); return; }
@@ -122,6 +131,13 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const toolFocusReturn = useRef<HTMLElement | null>(null);
   const moveFocus = useRef(false);
   const { toasts, show, dismiss } = useToasts();
+  // The structure can go away with the focus in it (its key, the second view); the focus then goes to the button that brings it back.
+  const railHadFocus = useRef(false);
+  const railRef = useCallback((rail: HTMLElement) => () => { railHadFocus.current = rail.contains(document.activeElement); }, []);
+  useEffect(() => {
+    if (!railVisible && !focus && railHadFocus.current) document.querySelector<HTMLElement>('[data-side-toggle="left"]')?.focus();
+    railHadFocus.current = false;
+  }, [railVisible, focus]);
 
   useEffect(() => {
     setPrefs(readPreferences());
@@ -408,7 +424,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       <span className={shell.grow} />
       {!merged && rightToggle}
     </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <TopBarCenterSlot.Provider value={<></>}><div className={shell.tools} role="region" aria-label={t.toolsRegion} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></TopBarCenterSlot.Provider> : toolRow} status={status} dock={dock}
-    rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
+    rail={!narrowRail && railVisible && <aside ref={railRef} className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     split={split}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
