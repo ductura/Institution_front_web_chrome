@@ -59,7 +59,7 @@ export function PagePalette({ value, light, change }: {
         </span>{row[1]}
       </button>)}
     </div>
-    <div className="toneSample" aria-label="Primjer izgleda" style={{ borderColor: active[index] }}>
+    <div className="toneSample" aria-label="Primjer izgleda">
       <div><small>Aktivna paleta</small><strong style={{ color: active[index] }}>{active[1]}</strong></div>
       <span style={{ backgroundColor: active[index], color: light ? "#fff" : "#161719" }}>Aa</span>
     </div>

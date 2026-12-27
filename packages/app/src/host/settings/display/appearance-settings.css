@@ -915,8 +915,7 @@ html[data-theme="light"] .openPalette span { background:var(--page-accent,#76551
   justify-content:space-between;
   padding:12px 14px;
   background:color-mix(in srgb,var(--page-accent,transparent) var(--page-tint,0%),var(--appearance-wash));
-  border-left:3px solid;
-  border-radius:4px 12px 12px 4px;
+  border-radius:12px;
 }
 .toneSample strong { display:block; font-size:18px; }
 .toneSample span { padding:8px 18px; border-radius:9px; font-size:17px; }
