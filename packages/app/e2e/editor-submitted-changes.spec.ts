@@ -95,7 +95,15 @@ for (const width of [400, 1050, 1250, 1440]) {
     await expect(dialog).toHaveCount(0);
     const place = page.locator(".ProseMirror p[data-node-id]").filter({ hasText: "Zaključno, pregledani izvori" });
     await expect(place).toBeInViewport();
+    await expect(place).toHaveAttribute("data-submitted-change-jump", "");
     expect(await place.evaluate((el) => el.contains(document.getSelection()?.anchorNode ?? null))).toBe(true);
+    expect(await place.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return style.animationName !== "none" || style.outlineStyle !== "none";
+    })).toBe(true);
+    await page.keyboard.type("X");
+    await expect(place).toContainText("XZaključno");
+    await expect(page.locator(".ProseMirror [data-submitted-change-jump]")).toHaveCount(0);
   });
 }
 
