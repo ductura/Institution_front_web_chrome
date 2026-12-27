@@ -3,7 +3,7 @@
  * with a secondary source, "(Bell, 1973, cit. prema Autor, 2020)". Display only: a decoration reads the text from the
  * sources of the document and the style; nothing is written to the document, and old documents (no `via`) look as before.
  * The editor-core atom stays an empty span, so the export and the canonical document do not change. Only a copy carries the
- * text inside that span, so a work without the source still gets what was read (editor-core `pastedCitations`).
+ * text inside that span, so a work without the source still says who is cited (editor-core `pastedCitations`).
  */
 import { DOMSerializer, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
@@ -12,6 +12,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
 import { styledLiterature } from "../bibliography/student/styled-entries";
+import { citationStyleOf } from "../citation-styles/catalog";
 import { drawnCitations, joinedCitations } from "./citation-text";
 
 export type CitationLabel = { readonly pos: number; readonly size: number; readonly text: string; readonly missing: boolean };
@@ -60,14 +61,19 @@ export function citationPreview(state: EditorState, range: NonNullable<ReturnTyp
 
 const citeKey = (attrs: Record<string, unknown>) => JSON.stringify([attrs.sourceId, attrs.locator ?? null, attrs.via ?? null]);
 
-/** The whole text of every citation of `doc` by its attributes, each with its own brackets; a source with no text is left out. */
+/**
+ * The whole text of every citation of `doc` by its attributes, each with its own brackets; a source with no text is left out.
+ * Never a bare number: in another work the same number is another source, so a numeric style gives the author and the year,
+ * with the page as those styles write it ("str. 7") and no letter of the year, which its reader never saw.
+ */
 function citationTexts(doc: PmNode, style: CitationStyle): Map<string, string> {
   const keys: string[] = [];
   doc.descendants((node) => { if (node.type.name === "citation" && typeof node.attrs.sourceId === "string") keys.push(citeKey(node.attrs)); });
-  return new Map(styledLiterature(doc.toJSON(), style).citations.map(({ index, text }) => [keys[index]!, text]));
+  const worded: CitationStyle = style.style === "numeric" ? { ...citationStyleOf("apa")!, yearLetters: false } : style;
+  return new Map(styledLiterature(doc.toJSON(), worded).citations.map(({ index, text }) => [keys[index]!, text]));
 }
 
-/** The editor's own clipboard form, with the text of a citation inside its span. In the footnote system too: a number says nothing elsewhere. */
+/** The editor's own clipboard form, with the text of a citation inside its span, the same in the footnote system. */
 function copySerializer(schema: Schema, getStyle: () => CitationStyle, getDoc: () => PmNode | undefined): DOMSerializer {
   const { nodes, marks } = DOMSerializer.fromSchema(schema);
   const plain = nodes.citation;
