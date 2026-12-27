@@ -136,7 +136,13 @@ test("ED-NOV-04: checking and visiting a possible personal detail never copies i
   await page.keyboard.press("Control+End");
   await page.keyboard.press("Enter");
   const email = "mlin@example.invalid";
-  await page.keyboard.insertText("Kontakt " + email);
+  await page.keyboard.insertText("Kontakt mlin@");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.insertText("example");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.insertText(".invalid");
+  const bold = sheet.locator("p").filter({ hasText: email }).locator("strong, b");
+  await expect(bold).toHaveText("example");
   await expect(sheet).toContainText(email);
   const before = await sheet.textContent();
   await openChecks(page);
@@ -149,7 +155,7 @@ test("ED-NOV-04: checking and visiting a possible personal detail never copies i
   await expect(page.getByRole("dialog", { name: "Svi alati pregleda" })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => {
     const selection = document.getSelection();
-    if (!selection?.rangeCount) return "";
+    if (!selection?.rangeCount || !selection.isCollapsed) return "";
     const range = selection.getRangeAt(0).cloneRange();
     const paragraph = range.startContainer.parentElement?.closest("p");
     if (!paragraph) return "";
@@ -157,5 +163,6 @@ test("ED-NOV-04: checking and visiting a possible personal detail never copies i
     return range.toString();
   })).toBe(email);
   expect(await sheet.textContent()).toBe(before);
+  await expect(bold).toHaveText("example");
   expect(points).toHaveLength(0);
 });
