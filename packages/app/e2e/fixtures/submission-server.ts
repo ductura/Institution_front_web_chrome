@@ -22,9 +22,9 @@ type Commit = { baseRevision: number; clientTransactionId: string; document: str
 /** `refusing`: commits are refused for good, `refused` counts them; `hang`: openings wait. */
 type Server = { attach: (page: Page) => Promise<void>; refusing: boolean; refused: number; hang: boolean; waiting: number; revision: number; document: string; head: Record<string, unknown>; commits: Commit[]; submitted: number[] };
 
-export async function serve(page: Page): Promise<Server> {
-  const state: Server = { attach, refusing: true, refused: 0, hang: false, waiting: 0, revision: 0, document: version(START), head: {}, commits: [], submitted: [] };
-  const fake = generatedServer("puno");
+export async function serve(page: Page, initialHead?: { headSegmentHash: string; lastSequenceTo: number }): Promise<Server> {
+  const state: Server = { attach, refusing: true, refused: 0, hang: false, waiting: 0, revision: 0, document: version(START), head: initialHead ?? {}, commits: [], submitted: [] };
+  const fake = generatedServer("puno", {}, initialHead?.headSegmentHash);
   async function attach(tab: Page) {
     await tab.clock.setFixedTime(new Date(FIKSNI_DATUM));
     await tab.route("**/api/v1/**", (route) => {

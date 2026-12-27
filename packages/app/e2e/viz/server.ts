@@ -14,7 +14,7 @@ const COMMIT = /^\/api\/v1\/evidence\/commit(?:\/paste)?$/u;
  * The scenario's server. A commit gets a receipt of what was sent, not the contract's fixed vector: the editor rightly
  * refuses a receipt of another revision, and the pictures would then say "Greška" where the real server saves.
  */
-export function generatedServer(scenarij: Scenarij, opcije: Opcije = {}) {
+export function generatedServer(scenarij: Scenarij, opcije: Opcije = {}, initialHead?: string) {
   const server = vizServer(
     read<Contract>("../../../../src/client/migration-contracts.generated.json"),
     read<Vector[]>("../../../../src/client/migration-contract-vectors.generated.json"),
@@ -27,6 +27,8 @@ export function generatedServer(scenarij: Scenarij, opcije: Opcije = {}) {
     if (result === "hang" || method.toUpperCase() !== "POST" || result.status !== 200 || result.body === undefined) return result;
     if (pathname === OPEN) {
       const opened = JSON.parse(result.body) as Parameters<typeof signer.open>[0];
+      // A replay fixture starts from its recorded first segment, not the vector’s placeholder hash.
+      if (initialHead !== undefined) opened.headSegmentHash = initialHead;
       return Array.isArray(opened.receiptKeys) ? { ...result, body: JSON.stringify(signer.open(opened)) } : result;
     }
     if (!COMMIT.test(pathname) || !requestBody) return result;
