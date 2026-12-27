@@ -41,19 +41,25 @@ function partAt(view: SplitView["view"], box: HTMLElement, headings: readonly Nu
 
 /**
  * The browser keeps one undo list for the page: Ctrl+Z pressed anywhere outside a field takes back the last words of the
- * main text. While the person is in this view, neither the keys nor the browser's own menu may do that.
+ * main text. While the person is in this view, neither the keys nor the browser's own menu may do that. The column takes
+ * the focus wherever it is clicked; the drawer is modal, so with no focus at all the person is still in it.
  */
 function keepMainText(around: HTMLElement): () => void {
+  const drawer = around.closest("dialog");
+  const inView = () => {
+    const active = document.activeElement;
+    return drawer ? active === null || active === document.body || drawer.contains(active) : around.contains(active);
+  };
   const keys = (event: KeyboardEvent) => {
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && /^[zy]$/i.test(event.key)) event.preventDefault();
+    if (inView() && (event.ctrlKey || event.metaKey) && !event.altKey && /^[zy]$/i.test(event.key)) event.preventDefault();
   };
   const input = (event: Event) => {
-    if (event instanceof InputEvent && event.inputType.startsWith("history") && around.contains(document.activeElement)) { event.preventDefault(); event.stopPropagation(); }
+    if (event instanceof InputEvent && event.inputType.startsWith("history") && inView()) { event.preventDefault(); event.stopPropagation(); }
   };
-  around.addEventListener("keydown", keys);
+  window.addEventListener("keydown", keys, true);
   window.addEventListener("beforeinput", input, true);
   return () => {
-    around.removeEventListener("keydown", keys);
+    window.removeEventListener("keydown", keys, true);
     window.removeEventListener("beforeinput", input, true);
   };
 }
@@ -168,17 +174,21 @@ export function SplitHost({ editor, documentId }: { editor: Editor | null; docum
   useEffect(() => {
     if (!column) return;
     const timer = setTimeout(() => {
-      opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+      opener.current ??= document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
       select.current?.focus();
     }, 0);
+    return () => clearTimeout(timer);
+  }, [column]);
+  // A window made narrow turns the column into a drawer; the way back stays the same until the view is closed.
+  useEffect(() => {
+    if (!open) return;
     return () => {
-      clearTimeout(timer);
       const back = opener.current;
       opener.current = null;
       const active = document.activeElement;
       if (back?.isConnected && (active === null || active === document.body || active.closest("[data-split-view]"))) setTimeout(() => back.focus(), 0);
     };
-  }, [column]);
+  }, [open]);
 
   if (!open || !editor) return null;
   const text = <SplitText editor={editor} documentId={documentId} select={select} />;
@@ -191,7 +201,7 @@ export function SplitHost({ editor, documentId }: { editor: Editor | null; docum
     takeEsc(event.nativeEvent);
     close();
   };
-  return <section className={styles.column} data-split-view="" aria-label={t.title} onKeyDown={onKeyDown}>
+  return <section className={styles.column} data-split-view="" tabIndex={-1} aria-label={t.title} onKeyDown={onKeyDown}>
     <div className={styles.head}>
       <h2 className={styles.title}>{t.title}</h2>
       <Button tone="quiet" aria-label={t.close} title={`${t.close} (Esc)`} onClick={close}>✕</Button>

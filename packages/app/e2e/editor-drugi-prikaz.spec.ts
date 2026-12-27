@@ -8,6 +8,7 @@ import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
+import type { Locator } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -77,6 +78,32 @@ const openSecond = async (page: Page) => {
   await expect(second(page)).toBeVisible();
 };
 
+/** Writes a sentence, opens the view, goes to a place in it and tries to undo: the text and what is kept stay the same. */
+async function undoFrom(page: Page, places: readonly ((pane: Locator) => Promise<void>)[]) {
+  const { editor, records } = await openWork(page);
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Prva dopuna.");
+  await expect.poll(async () => JSON.stringify(await kept(page))).toContain("Prva dopuna.");
+  await openSecond(page);
+  await page.waitForTimeout(2500); // the save after the last letter is over
+  const [before, sent, written] = [await kept(page), records.length, await editor.innerHTML()];
+  for (const go of places) {
+    await go(second(page));
+    for (const key of ["Control+z", "Control+y", "Control+Shift+z"]) await page.keyboard.press(key);
+    expect(await editor.innerHTML()).toBe(written);
+  }
+  await page.waitForTimeout(2500);
+  expect(await kept(page)).toEqual(before);
+  expect(records.slice(sent)).toEqual([]);
+  // The control: the same key in the main text does take the words back.
+  await page.keyboard.press("Escape");
+  await expect(second(page)).toHaveCount(0);
+  await editor.locator("p").first().click();
+  await page.keyboard.press("Control+z");
+  await expect(editor).not.toContainText("Prva dopuna.");
+}
+
 test.describe("on a computer", () => {
   test.use({ viewport: { width: 1440, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -134,6 +161,25 @@ test.describe("on a computer", () => {
     await expect.poll(async () => JSON.stringify(await kept(page))).toContain("Druga dopuna.");
   });
 
+  test("undo from the places of the column that are not controls leaves the main text alone", async ({ page }) => {
+    await undoFrom(page, [
+      (pane) => pane.getByRole("heading", { name: "Drugi dio rada", exact: true }).click(),
+      (pane) => pane.getByText("Samo za čitanje.").click(),
+      (pane) => pane.locator("article").click({ position: { x: 4, y: 40 } }),
+    ]);
+  });
+
+  test("a column made a drawer by a narrower window gives the focus back to where it was opened", async ({ page }) => {
+    await openWork(page);
+    await openSecond(page);
+    await expect(second(page).getByLabel("Dio rada", { exact: true })).toBeFocused();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(page.getByRole("dialog", { name: "Drugi dio rada", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(second(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => window.document.activeElement?.tagName)).toBe("BUTTON");
+  });
+
   test("the keyboard alone reads the second view, and it has no axe finding in either theme", async ({ page }, info) => {
     const { editor } = await openWork(page);
     // The sheet gets smaller beside the column; the paragraph with the caret stays where it was, also after closing.
@@ -162,6 +208,18 @@ test.describe("on a computer", () => {
     const [sheet, column] = [await editor.boundingBox(), await pane.boundingBox()];
     expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(column!.x);
     expect(await page.evaluate(() => window.document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+  });
+});
+
+test.describe("on a narrow window", () => {
+  test.use({ viewport: { width: 1100, height: 900 } });
+
+  test("undo in the drawer leaves the main text alone, from the moment it opens", async ({ page }) => {
+    const drawer = page.getByRole("dialog", { name: "Drugi dio rada", exact: true });
+    await undoFrom(page, [
+      () => expect(drawer.getByRole("button", { name: "Zatvori drugi dio rada" })).toBeFocused(),
+      (pane) => pane.getByText("Samo za čitanje.").click(),
+    ]);
   });
 });
 

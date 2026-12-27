@@ -143,6 +143,40 @@ describe("the second view of the work", () => {
     expect(reached).toHaveBeenCalledOnce();
   });
 
+  it("keeps it away in the whole drawer and on the places of the column that take no focus", async () => {
+    const reached = vi.fn();
+    editor.view.dom.addEventListener("beforeinput", reached);
+    const undone = () => {
+      reached.mockClear();
+      const target = document.activeElement ?? document.body;
+      const key = new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true });
+      const menu = new InputEvent("beforeinput", { inputType: "historyUndo", bubbles: true, cancelable: true });
+      target.dispatchEvent(key);
+      editor.view.dom.dispatchEvent(menu);
+      return [!key.defaultPrevented, reached.mock.calls.length > 0];
+    };
+    await open();
+    expect(pane().tabIndex).toBe(-1);
+    pane().focus();
+    expect(undone()).toEqual([false, false]);
+    act(() => setSplitOpen(false));
+    await settle();
+    narrow = true;
+    await open();
+    const drawer = pane().closest("dialog")!;
+    const cross = drawer.querySelector("button")!;
+    expect(pane().contains(cross)).toBe(false);
+    cross.focus();
+    expect(undone()).toEqual([false, false]);
+    cross.blur();
+    expect(document.activeElement).toBe(document.body);
+    expect(undone()).toEqual([false, false]);
+    act(() => setSplitOpen(false));
+    await settle();
+    (document.activeElement as HTMLElement).blur();
+    expect(undone()).toEqual([true, true]);
+  });
+
   it("lets no text be dragged out of it into the main text", async () => {
     await open();
     expect(fire(new MouseEvent("dragstart", { bubbles: true, cancelable: true }), { dataTransfer: plain("x") }).defaultPrevented).toBe(true);
