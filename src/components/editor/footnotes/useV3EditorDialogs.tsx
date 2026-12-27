@@ -6,11 +6,14 @@ import type { Attrs, Node } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { createPortal } from "react-dom";
 
+import type { FootnoteLike } from "@/domain/citation/footnote-words";
+import { citationLabel } from "@/lib/document/citation-label";
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { CrossReferenceDialog } from "../crossref/CrossReferenceDialog";
 import { PickTargetOnSheet } from "../crossref/PickTargetOnSheet";
 import { recordJump } from "../crossref/jump-trail";
 import { FootnoteDialog } from "./FootnoteDialog";
+import { FootnoteWords } from "./FootnoteWords";
 import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./inline-atoms";
 
 type Request = { kind: AcademicAtom; document: Node } & (
@@ -141,6 +144,8 @@ export function useV3EditorDialogs(
   const change = (attrs?: Attrs) => {
     if (request.mode !== "read" || !writable()) return false;
     const { pos, node } = request;
+    // The field holds plain text only: written over formatted content it would drop the formatting and the citations.
+    if (attrs && node.attrs.content) return false;
     const tr = active.state.tr;
     if (attrs) tr.replaceWith(pos, pos + node.nodeSize, node.type.create(attrs));
     else tr.delete(pos, pos + node.nodeSize);
@@ -159,7 +164,10 @@ export function useV3EditorDialogs(
       });
       const text = request.node.attrs.text;
       if (typeof text === "string") {
-        const note = { number, text };
+        const words = request.node.attrs.content
+          ? <FootnoteWords note={request.node.attrs as FootnoteLike} links cite={(cited) => citationLabel(cited, (request.document.attrs.sources ?? []) as unknown[])} />
+          : undefined;
+        const note = { number, text, words };
         const preview = request.anchor ? { anchor: request.anchor, onDismiss: close, edit: request.edit } : undefined;
         dialog = writable()
           ? <Footnote key={`${request.pos}:${request.edit}`} mode="edit" note={note} preview={preview}

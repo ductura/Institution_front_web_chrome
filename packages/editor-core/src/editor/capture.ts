@@ -41,7 +41,7 @@ import {
 } from "../document/forensics/evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../document/forensics/jcs";
 import { sha256WebCrypto } from "../document/forensics/crypto";
-import { removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
+import { removedRangeCanonical, removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
 import { removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
@@ -166,10 +166,10 @@ const lastAt = (event: RawEvent) => event.changes[event.changes.length - 1]!.at;
 
 /**
  * `removedSha256` of BACKEND 4.1: SHA-256 of the JCS form of
- * `document.slice(from, to).toJSON()` on the document right before the step.
+ * `document.slice(from, to).toJSON()` on the document right before the step (`removedRangeCanonical`).
  */
 export async function removedSliceSha256(document: PmNode, from: number, to: number): Promise<string> {
-  return sha256WebCrypto(canonicalizeJcs(document.slice(from, to).toJSON() as JcsJsonValue));
+  return sha256WebCrypto(removedRangeCanonical(document, from, to));
 }
 
 type CaptureVersion = 1 | AcademicSchemaVersion;

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
+import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 
 import type {
@@ -52,7 +53,8 @@ export default function V4Blocks({ document, marks = [], style }: {
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
           : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node.type)} marks={byBlock} />)}
-        <FootnoteList notes={references.footnotes} />
+        <FootnoteList notes={references.footnotes} formatted={new Map([...references.formatted].map(([place, note]) =>
+          [place, <FootnoteWords key={place} note={note} cite={(cited) => references.citations.get(cited) ?? MISSING_SOURCE} />]))} />
         <LiteratureList entries={references.literature} style={style} />
       </article>
     </ReferencesContext.Provider>

@@ -36,7 +36,7 @@ import { breakHistory, writingEnter } from "./text-block";
 import { OrderedItem } from "../lists/ordered-item";
 import { BulletItem } from "./bullet-item";
 import { Citation } from "./citation";
-import { CitationV3, CrossReference, Footnote } from "./atoms-v3";
+import { CitationV3, CrossReference, Footnote, FootnoteV4 } from "./atoms-v3";
 import {
   BlockAtomCommands,
   Box,
@@ -412,7 +412,7 @@ export function createEditorExtensionsV4(placeholder: string = DEFAULT_PLACEHOLD
     Formula,
     PageBreak,
     CitationV3,
-    Footnote,
+    FootnoteV4,
     CrossReference,
     InlineFormula,
     BlockAtomCommands,

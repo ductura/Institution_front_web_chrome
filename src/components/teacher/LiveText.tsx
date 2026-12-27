@@ -26,6 +26,7 @@ import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
 import type { CanonicalDocumentV4Plus, DocumentNode, DocumentSource } from "@/domain/document";
+import { footnoteWords } from "@/domain/citation/footnote-words";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { ageWords, liveAge, withWhen } from "./live-age";
@@ -91,9 +92,10 @@ function sourceName(sources: readonly DocumentSource[], sourceId: string): strin
 
 /** The words an atom of a v3 text reads as, in its place (INT-26); the history's own forms. */
 export function atomLabel(atom: LiveAtom, doc: LiveTextDocument): string {
-  if (atom.type === "footnote") return ` [${t.footnote}: ${atom.text}]`;
   const sources = doc.schemaVersion === 1 ? [] : doc.sources;
-  if (atom.type === "citation") return ` [${sourceName(sources, atom.sourceId)}${atom.locator ? `, ${atom.locator}` : ""}]`;
+  const cite = ({ sourceId, locator }: Extract<LiveAtom, { type: "citation" }>) => `[${sourceName(sources, sourceId)}${locator ? `, ${locator}` : ""}]`;
+  if (atom.type === "footnote") return ` [${t.footnote}: ${footnoteWords(atom, cite)}]`;
+  if (atom.type === "citation") return ` ${cite(atom)}`;
   const target = doc.nodes.find((n) => n.id === atom.targetId);
   const heading = target?.type === "heading" ? blockText(target).trim() : "";
   return heading === "" ? ` [${t.crossReference}]` : ` [${t.crossReference}: ${heading}]`;

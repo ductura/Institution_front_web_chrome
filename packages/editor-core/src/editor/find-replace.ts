@@ -161,6 +161,8 @@ function rewrittenAtom(node: ProseMirrorNode, fields: readonly AtomField[], repl
     return out;
   };
   if (node.type.name === FOOTNOTE) {
+    // Formatted content must keep to its text, and nothing here writes it: such a note is found but left as it is.
+    if ((node.attrs.content ?? null) !== null) return null;
     // A note never starts or ends with white space: what a word taken from its edge leaves behind goes too.
     const text = replace(String(node.attrs.text), null).trim();
     return isAllowedTrimmedText(text, MAX_FOOTNOTE_TEXT_CODE_POINTS) ? { ...node.attrs, text } : null;
