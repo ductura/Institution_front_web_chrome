@@ -169,6 +169,7 @@ if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s
     server = await vite.createServer({
       root: fileURLToPath(catalog),
       resolve: { alias: {
+        '@/domain/citation/footnote-words': fileURLToPath(new URL('../packages/editor-core/src/document/citation/footnote-words.ts', import.meta.url)),
         '@/domain/collaboration': fileURLToPath(new URL('../packages/editor-core/src/document/collaboration', import.meta.url)),
         '@': fileURLToPath(new URL('../src', import.meta.url)),
       } },
