@@ -22,10 +22,10 @@ import {
 } from "../../../../../editor-core/src/document/forensics/slides-evidence.ts";
 import type { AtomicDexieJournal } from "../../../../../editor-core/src/journal/atomic-dexie-journal.ts";
 import { failureOf, type SaverFailure } from "../../../../../editor-core/src/journal/local-document-saver.ts";
-import { verifyWorkOpening, type VerifiedWorkOpening } from "../../../../../editor-core/src/serverSync/work-opening.ts";
-import { slidesSnapshotText } from "../../../../../editor-core/src/slides/json.ts";
+import { slidesOf, verifyWorkOpening, type VerifiedWorkOpening } from "../../../../../editor-core/src/serverSync/work-opening.ts";
+import { slidesDocumentsEqual, slidesSnapshotText } from "../../../../../editor-core/src/slides/json.ts";
 import { MAX_SLIDES_SNAPSHOT_BYTES, type SlidesDocument } from "../../../../../editor-core/src/slides/model.ts";
-import type { SlideStep } from "../../../../../editor-core/src/slides/steps.ts";
+import { MAX_SLIDE_STEPS_PER_EVENT, slideNodeSha256, slideTextSha256, type SlideStep } from "../../../../../editor-core/src/slides/steps.ts";
 import { validateSlidesDocument } from "../../../../../editor-core/src/slides/validate.ts";
 import type { EvidenceSegmentTransaction, EvidenceStop, JournalContents, SyncMeta } from "../../../../../editor-core/src/sync/journal-types.ts";
 import type { VersionedDocument } from "../../../../../editor-core/src/document/document/index.ts";
@@ -35,7 +35,7 @@ import type { SyncState } from "../../../../../editor-core/src/sync/states.ts";
 import { shownSaveState, STICKY_STATES, type SlidesLoadResult } from "./recovery.ts";
 
 export type SlidesJournal = Pick<AtomicDexieJournal, "readEvidence" | "startEvidence" | "saveSegment" | "saveUncovered" | "readVerifiedWork">
-  & Partial<Pick<AtomicDexieJournal, "adoptServerEvidence">>;
+  & Partial<Pick<AtomicDexieJournal, "adoptServerEvidence" | "readKept" | "reopenConflict">>;
 
 export type NetworkSignal = { online(): boolean; onOnline(listener: () => void): () => void };
 
@@ -67,7 +67,10 @@ export type SlidesSnapshot = {
   readonly stopped: boolean;
   /** The server refused the last row and only a reload sends it again. */
   readonly refused: boolean;
+  readonly undelivered?: true;
 };
+
+export type SlidesOffer = { mine: SlidesDocument; server: SlidesDocument; revision: number; head: string | null };
 
 export type AdoptResult =
   | { kind: "adopted"; meta: SyncMeta }
@@ -135,6 +138,8 @@ export class SlidesSaver {
     return {
       state, failure: closed ? null : this.failure, receiptVerified: this.syncedHere && state === "SYNCED",
       closedBy: this.closedBy, stopped: !closed && this.stopped !== null,
+      ...(this.loaded && !this.ended && !this.halted && (this.owed ? this.refused : this.stopped)
+        ? { undelivered: true as const } : {}),
       refused: !closed && this.owed > 0 && (this.refused || this.manualOnly),
     };
   }
@@ -158,7 +163,7 @@ export class SlidesSaver {
     });
   }
 
-  /** Reads the journal and opens the work (once). Writes only `startEvidence`, and only when nothing is owed. */
+  /** Opens the work once. Resume a confirmed choice before starting fresh evidence. */
   async load(): Promise<SlidesLoadResult<SlidesDocument>> {
     if (this.loaded || this.halted) throw new Error("SlidesSaver.load() runs once");
     const { journal } = this.deps;
@@ -175,6 +180,24 @@ export class SlidesSaver {
       if (this.closed) return { kind: "unavailable" };
       if (!this.verified) return this.haltLoad("unavailable");
       contents = await this.readJournal();
+      // A choice survives closing the tab between accepting the new base and queuing the recovery.
+      const kept = contents.meta && !contents.pending.length && await journal.readKept?.(this.id, this.verified);
+      if (kept && !this.closed && !(opened.status === "opened" && opened.work.submitted)) {
+        const { meta, snapshot } = contents;
+        const mine = validateSlidesDocument(kept.document);
+        const base = validateSlidesDocument(snapshot?.document);
+        if (!mine.ok || !base.ok || !meta?.evidenceHead || !meta.evidenceProfileId ||
+            !kept.stepsNotReceived || kept.revision !== snapshot?.revision) return this.haltLoad("corrupt");
+        if (opened.status === "opened" && opened.work.currentRevision > kept.revision) {
+          if (!journal.reopenConflict) return this.haltLoad("unavailable");
+          await journal.reopenConflict(this.id, opened.work.currentRevision, this.now().toISOString(), this.verified);
+        } else {
+          const recovery = await this.recovery(base.doc, mine.doc, meta.evidenceHead, meta.evidenceProfileId);
+          if (!recovery || this.closed) return this.haltLoad("unavailable");
+          await journal.saveSegment(this.id, { ...recovery, stepsNotReceived: true }, this.now().toISOString(), meta.localSeq, this.verified);
+        }
+        contents = await this.readJournal();
+      }
     } catch (error) {
       return this.haltLoad(failureOf(error));
     }
@@ -524,12 +547,52 @@ export class SlidesSaver {
     return this.deps.journal.readEvidence(this.id, this.verified!);
   }
 
+  /** A final refusal is distinct from a missing response. Read both versions without replacing either. */
+  async offer(): Promise<SlidesOffer | null> {
+    if (!this.snapshot().undelivered || this.adopting) return null;
+    await this.flush();
+    await this.settled();
+    const opened = await this.openSafely();
+    if (opened.status !== "opened") return null;
+    const verified = await verifiedSlides(this.id, opened.work);
+    if (verified && opened.work.submitted) { this.closeBySubmission(); return null; }
+    const server = verified && slidesOf(verified);
+    if (!server || !this.latest || !this.snapshot().undelivered || this.gen !== this.cleanGen || this.failure) return null;
+    return { mine: this.latest, server, revision: opened.work.currentRevision, head: opened.work.headSegmentHash };
+  }
+
+  async resolve(offer: SlidesOffer, choice: "mine" | "server"): Promise<AdoptResult> {
+    if (!this.snapshot().undelivered || this.adopting || !this.deps.journal.readKept) return { kind: "unavailable" };
+    return this.adopt(true, { offer, choice }).catch(() => ({ kind: "unavailable" as const }));
+  }
+
+  // Verify a complete replacement with the same recorder and limits as a normal save, before the old queue is touched.
+  private async recovery(base: SlidesDocument, mine: SlidesDocument, head: NonNullable<SyncMeta["evidenceHead"]>, profile: string) {
+    const recorder = new SlidesRecorder(base);
+    const steps = await recoverySteps(base, mine);
+    const at = this.clock();
+    for (let i = 0; i < steps.length; i += MAX_SLIDE_STEPS_PER_EVENT) {
+      await recorder.record({ steps: steps.slice(i, i + MAX_SLIDE_STEPS_PER_EVENT), source: "unattributed", at });
+      recorder.close();
+    }
+    if (!slidesDocumentsEqual(recorder.document, mine)) return null;
+    const segment = await recorder.takeSegment({ documentId: this.id, sessionId: this.newId(), segmentId: this.newId(),
+      evidenceProfileId: profile, sequenceFrom: head.lastSequenceTo + 1, predecessorSegmentHash: head.segmentHash });
+    if (!segment || recorder.pendingEvents || segment.document.byteLength > MAX_SLIDES_SNAPSHOT_BYTES) return null;
+    const replay = await replayEvidenceSegmentsV2(base as unknown as JcsJsonValue, [segment.segment], createSlidesReplayer());
+    return replay.ok && replay.documentSha256 === segment.segment.finalDocumentHash ? segment : null;
+  }
+
   /**
    * The way out of CONFLICT, RECOVERY_REQUIRED or a stopped record: take the
    * server's version and keep the local document as a copy (`adoptServerEvidence`).
    * `confirmed` is the author's word. The session closes; a new one loads the server's version.
    */
-  async adoptServer(confirmed: boolean): Promise<AdoptResult> {
+  adoptServer(confirmed: boolean): Promise<AdoptResult> {
+    return this.adopt(confirmed);
+  }
+
+  private async adopt(confirmed: boolean, decision?: { offer: SlidesOffer; choice: "mine" | "server" }): Promise<AdoptResult> {
     const { journal } = this.deps;
     if (this.closed || this.adopting || !journal.adoptServerEvidence || !this.verified) return { kind: "unavailable" };
     this.adopting = true;
@@ -541,9 +604,24 @@ export class SlidesSaver {
       if (this.closed || opened.status !== "opened") return result;
       const fresh = await verifiedSlides(this.id, opened.work).catch(() => null);
       if (!fresh) return result;
+      let keep;
+      if (decision) {
+        const { offer, choice } = decision;
+        const server = slidesOf(fresh);
+        if (opened.work.submitted) { this.closeBySubmission(); return result; }
+        if (!server || fresh.revision !== offer.revision || opened.work.headSegmentHash !== offer.head ||
+            !slidesDocumentsEqual(server, offer.server)) return result;
+        if (choice === "mine") {
+          if (!slidesDocumentsEqual(server, offer.mine) && !await this.recovery(server, offer.mine, {
+            lastSequenceTo: opened.work.lastSequenceTo, segmentHash: opened.work.headSegmentHash,
+          }, opened.work.evidenceProfileId)) return result;
+          keep = { document: offer.mine as unknown as VersionedDocument };
+        }
+        if (!this.snapshot().undelivered || this.latest !== offer.mine || this.gen !== this.cleanGen || this.failure) return result;
+      }
       try {
         const meta = await journal.adoptServerEvidence(
-          this.id, { ...opened.work, documentKind: "slides" } as never, confirmed, this.now().toISOString(), this.seq, fresh);
+          this.id, { ...opened.work, documentKind: "slides" } as never, confirmed, this.now().toISOString(), this.seq, fresh, keep, decision ? "refused" : undefined);
         result = { kind: "adopted", meta };
         this.seq = meta.localSeq;
         this.stored = meta.state;
@@ -602,4 +680,42 @@ async function verifiedSlides(documentId: string, work: OpenedWork): Promise<Ver
   if (work.documentKind !== "slides") return null;
   const verified = await verifyWorkOpening(documentId, work);
   return verified?.documentKind === "slides" ? verified : null;
+}
+
+// Retain every unchanged slide. Empty changed slides before rebuilding them, so moved block IDs
+// are free. The deck must always have at least one slide, even if the two sets of IDs are disjoint.
+async function recoverySteps(base: SlidesDocument, mine: SlidesDocument): Promise<SlideStep[]> {
+  const steps: SlideStep[] = [];
+  const wanted = new Map(mine.slides.map(slide => [slide.id, slide]));
+  const order = base.slides.map(slide => slide.id);
+  const same = new Set<string>();
+  for (const slide of base.slides) {
+    const slideId = slide.id, target = wanted.get(slideId);
+    if (!target) {
+      if (order.length === 1) {
+        const first = mine.slides[0]!;
+        steps.push({ type: "slideAdd", slideId: first.id, layout: first.layout, index: 1 });
+        order.push(first.id);
+      }
+      steps.push({ type: "slideRemove", slideId, removedSha256: await slideNodeSha256(slide) });
+      order.splice(order.indexOf(slideId), 1);
+    } else if (await slideNodeSha256(slide) === await slideNodeSha256(target)) {
+      same.add(slideId);
+    } else {
+      for (const block of slide.blocks) steps.push({ type: "blockRemove", slideId, blockId: block.id, removedSha256: await slideNodeSha256(block) });
+      if (slide.notes) steps.push({ type: "notesRemove", slideId, removedSha256: await slideTextSha256(slide.notes) });
+      if (slide.layout !== target.layout) steps.push({ type: "layoutSet", slideId, layout: target.layout });
+    }
+  }
+  mine.slides.forEach(({ id: slideId, layout, blocks, notes }, index) => {
+    const old = order.indexOf(slideId);
+    if (old < 0) steps.push({ type: "slideAdd", slideId, layout, index });
+    else if (old !== index) steps.push({ type: "slideMove", slideId, toIndex: index });
+    if (old >= 0) order.splice(old, 1);
+    order.splice(index, 0, slideId);
+    if (same.has(slideId)) return;
+    blocks.forEach((block, at) => steps.push({ type: "blockSet", slideId, block, index: at }));
+    if (notes) steps.push({ type: "notesSet", slideId, notes });
+  });
+  return steps;
 }
