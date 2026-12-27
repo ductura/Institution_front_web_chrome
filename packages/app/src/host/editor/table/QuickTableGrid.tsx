@@ -32,6 +32,7 @@ export function QuickTableGrid({ origin, editor, enabled, insert, onClose }: {
   insert: (rows: number, columns: number) => boolean; onClose: () => void;
 }) {
   const grid = useRef<HTMLDivElement>(null);
+  const inserting = useRef(false);
   const [size, setSize] = useState(FIRST_SIZE);
   const [refused, setRefused] = useState(false);
   const cancel = () => {
@@ -50,7 +51,23 @@ export function QuickTableGrid({ origin, editor, enabled, insert, onClose }: {
 
   const pick = ({ rows, columns }: TableSize) => {
     if (!editor || !enabled || !stillHere(editor, origin)) { onClose(); return; }
-    if (!insert(rows, columns)) { setRefused(true); return; }
+    if (inserting.current) return;
+    inserting.current = true;
+    const ran = insert(rows, columns);
+    if (editor.isDestroyed) { onClose(); return; }
+    // A transaction filter can refuse a command even when run() returns true.
+    // The chain's focus() still runs on the next frame. Keep the picker open
+    // through that focus transfer, but respect a user who moved elsewhere.
+    if (!ran || editor.state.doc.eq(origin.state.doc)) {
+      setRefused(true);
+      requestAnimationFrame(() => {
+        inserting.current = false;
+        if (grid.current && stillHere(editor, origin) && document.activeElement === editor.view.dom) {
+          grid.current.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true });
+        }
+      });
+      return;
+    }
     onClose();
     const drawn = tableBeforeCaret(editor);
     requestAnimationFrame(() => {
@@ -64,7 +81,10 @@ export function QuickTableGrid({ origin, editor, enabled, insert, onClose }: {
     <BelowBar>
       <div ref={grid} role="group" aria-label={t.quick} data-quick-table=""
         onMouseDown={event => { if (event.button === 0) event.preventDefault(); }}
-        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) onClose(); }}
+        onBlur={event => {
+          if (inserting.current && editor && !editor.isDestroyed && event.relatedTarget === editor.view.dom) return;
+          if (!event.currentTarget.contains(event.relatedTarget)) onClose();
+        }}
         style={{ background: "var(--chrome)", color: "var(--ink)", padding: 8 }}>
         <div style={{ maxWidth: 384, marginInline: "auto" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

@@ -1,4 +1,6 @@
 // ED-POB-80: Umetni offers the small grid separately from the full table dialog.
+import type { Editor } from "@tiptap/core";
+import type { Plugin } from "@tiptap/pm/state";
 import { clickBarTool } from "./fixtures/bar-tool";
 import { openClipboardWork } from "./fixtures/clipboard-work";
 import { expect, test, type Page } from "./fixtures/test";
@@ -74,4 +76,45 @@ test("a changed selection invalidates the grid without overwriting or restoring 
     return [editor.state.selection.from, editor.state.selection.to];
   })).toEqual([1, 6]);
   await expect(await quickAction(page)).toBeDisabled();
+});
+
+test("a refused insertion keeps the picker focused instead of entering the previous table", async ({ page, context }) => {
+  const prior = {
+    type: "table", id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3", header: true, stripes: false, landscape: false,
+    rows: [["A", "B"], ["C", "D"]],
+  };
+  const { editor, stored, seen } = await openClipboardWork(page, context, [nodes[0]!, prior, nodes[1]!, nodes[2]!]);
+  const before = stored();
+  await editor.locator(":scope > p").nth(1).click();
+  // Use the editor's own ProseMirror instance. Reject just the first document change.
+  await editor.evaluate(el => {
+    const { editor } = el as unknown as { editor: Editor };
+    const Filter = editor.state.plugins[0]!.constructor as typeof Plugin;
+    let refused = false;
+    editor.registerPlugin(new Filter({
+      filterTransaction(tr) {
+        if (!tr.docChanged || refused) return true;
+        refused = true;
+        return false;
+      },
+    }));
+  });
+  await (await quickAction(page)).click();
+  const active = grid(page).locator('[aria-pressed="true"]');
+  await expect(active).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(grid(page).getByRole("alert")).toContainText("Tablicu nije moguće umetnuti");
+  // Let the command's queued focus and the picker's recovery both run before checking focus.
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(active).toBeFocused();
+  const tables = editor.locator('[data-atom="table"]');
+  await expect(tables).toHaveCount(1);
+  await expect(tables.locator("[data-row]")).toHaveText(["A", "B", "C", "D"]);
+  expect(stored()).toBe(before);
+  expect(seen).toHaveLength(0);
+
+  await page.keyboard.press("Enter");
+  await expect(grid(page)).toHaveCount(0);
+  await expect(tables).toHaveCount(2);
+  await expect(tables.last().locator('[data-row="0"][data-col="0"]')).toBeFocused();
 });
