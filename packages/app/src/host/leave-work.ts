@@ -25,3 +25,16 @@ export function leaveWork(go: () => void, to?: string): void {
   };
   if (leaving || held?.(through, to) !== true) through();
 }
+
+let arrival: ((event: Event) => void) | null = null;
+
+/** Hears every step in the history (`popstate`) while a work is open; the returned function stops it. */
+export function holdArrivals(hear: (event: Event) => void): () => void {
+  arrival = hear;
+  return () => { if (arrival === hear) arrival = null; };
+}
+
+/** Called once, before the app's router adds its own listener (instrumentation-client.ts). */
+export function hearArrivals(target: EventTarget): void {
+  target.addEventListener("popstate", (event) => arrival?.(event));
+}

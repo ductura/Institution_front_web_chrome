@@ -89,6 +89,72 @@ test("Back inside the app asks the same, and goes where it was going once the st
   await expect(editorOf(page)).toHaveCount(0);
 });
 
+/**
+ * Back as the browser's own button does it. The page is read past Playwright, whose own reads count as the student's
+ * click: without a click or a key in between, the browser does not let the page stop a second Back.
+ */
+async function backButton(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const { currentIndex, entries } = await cdp.send("Page.getNavigationHistory");
+  const read = async (expression: string): Promise<unknown> =>
+    (await cdp.send("Runtime.evaluate", { expression, returnByValue: true, userGesture: false })).result.value;
+  await read(`window.stoppable = []; navigation.addEventListener("navigate", (event) => { if (event.navigationType === "traverse") stoppable.push(event.cancelable); }); 0`);
+  return {
+    read,
+    press: () => cdp.send("Page.navigateToHistoryEntry", { entryId: entries[currentIndex - 1]!.id }),
+    /** The question is open or not, and the address and the sheet are the work's. */
+    shows: (open: boolean) => expect.poll(() => read(`[document.querySelector("[data-leave-work]") !== null, location.pathname, document.querySelector(".ProseMirror")?.textContent.includes(${JSON.stringify(LAST)})]`))
+      .toEqual([open, WORK, true]),
+    stoppable: () => read("stoppable"),
+  };
+}
+
+for (const escape of [false, true]) test(`Back pressed again ${escape ? "after Escape" : "over the question"}: the sheet stays and the question is there`, async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  const back = await backButton(page);
+  await back.press();
+  await back.shows(true);
+  // Each Back that cannot be stopped is one step away and one step home.
+  for (const seen of [[true, false, true], [true, false, true, false, true]]) {
+    if (escape) {
+      await page.keyboard.press("Escape");
+      await back.shows(false);
+    }
+    await back.press();
+    await expect.poll(async () => (await back.stoppable() as boolean[]).length).toBe(seen.length);
+    await back.shows(true);
+    expect((await back.stoppable() as boolean[])[1], "the browser did not let the second step be stopped").toBe(false);
+  }
+  if (process.env.SNIMKE && !escape) for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await setTheme(page, "dark");
+    await page.screenshot({ path: `${process.env.SNIMKE}/ponovni-natrag-${width}-dark.png`, animations: "disabled" });
+  }
+  await question(page).getByRole("button", { name: t.stay }).click();
+  await expect(question(page)).toHaveCount(0);
+  await back.press();
+  await question(page).getByRole("button", { name: t.leave }).click();
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+  await expect(editorOf(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Popis zadataka" })).toBeVisible();
+});
+
+test("Back pressed again once the storage works: the last words are kept and the step goes on", async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  const back = await backButton(page);
+  await back.press();
+  await back.shows(true);
+  await page.keyboard.press("Escape");
+  await back.shows(false);
+  await back.read("window.pun = false");
+  await back.press();
+  await expect.poll(() => back.read(`[location.pathname, document.querySelector(".ProseMirror") === null]`)).toEqual([TASKS, true]);
+  expect((await back.stoppable() as boolean[])[1]).toBe(false);
+  await expect(question(page)).toHaveCount(0);
+  await page.goto(WORK);
+  await expect(editorOf(page)).toContainText(LAST, { timeout: 20_000 });
+});
+
 test("Forward inside the app asks the same", async ({ page }) => {
   await openFromTasks(page);
   await leaveByLink(page);

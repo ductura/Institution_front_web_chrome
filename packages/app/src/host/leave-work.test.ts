@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { holdLeaving, leaveWork } from "./leave-work";
+import { hearArrivals, holdArrivals, holdLeaving, leaveWork } from "./leave-work";
 
 it("with no open work the step goes at once; an open work may take it over", () => {
   const go = vi.fn();
@@ -38,4 +38,20 @@ it("a step let go later may leave through the host again without a second questi
   expect(go).toHaveBeenCalledOnce();
   expect(hold).toHaveBeenCalledOnce();
   release();
+});
+
+it("the open work hears a step in the history first and may keep it from the router", () => {
+  const page = new EventTarget();
+  hearArrivals(page);
+  const router = vi.fn();
+  page.addEventListener("popstate", router);
+  const first = holdArrivals(() => undefined);
+  const second = holdArrivals((event) => event.stopImmediatePropagation());
+  // A work that closes late does not release the one opened after it.
+  first();
+  page.dispatchEvent(new Event("popstate"));
+  expect(router).not.toHaveBeenCalled();
+  second();
+  page.dispatchEvent(new Event("popstate"));
+  expect(router).toHaveBeenCalledTimes(1);
 });

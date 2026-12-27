@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { exportText, useLocalEditorIfAny, useLocalKeepTextIfAny, useLocalLacksTextIfAny } from "@/components/editor/LocalDocument";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { OglScope, oglStyles as og } from "../../../../../../src/components/editor/ogl-dialog/parts";
-import { holdLeaving } from "../../leave-work";
+import { holdArrivals, holdLeaving } from "../../leave-work";
 import styles from "../../student/submission/editor-dialog/SubmitDialog.module.css";
 import { leaveWorkText as t } from "./messages.hr";
 
@@ -17,7 +17,10 @@ type Traverse = Event & {
   readonly navigationType: string;
   readonly destination: { readonly key: string; readonly url: string; readonly sameDocument: boolean };
 };
-type History = EventTarget & { readonly traverseTo?: (key: string) => unknown };
+type History = EventTarget & {
+  readonly currentEntry?: { readonly key: string } | null;
+  readonly traverseTo?: (key: string) => { readonly committed?: Promise<unknown>; readonly finished?: Promise<unknown> } | undefined;
+};
 
 export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string }) {
   const editor = useLocalEditorIfAny();
@@ -50,19 +53,44 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
     // Back and forward inside the app do not unload the page either. Browsers without the Navigation API go as before.
     const history = "navigation" in window ? window.navigation as unknown as History : null;
     let passing: string | null = null;
+    // A step the browser does not let a page stop: the address moves, the sheet stays, and the address is brought back.
+    let away: { readonly home: string; to: string } | null = null;
+    const move = (key: string) => {
+      const moved = history?.traverseTo?.(key);
+      // A newer step of the student ends this one; its own events say where the address is.
+      for (const end of [moved?.committed, moved?.finished]) end?.catch(() => undefined);
+    };
+    const pass = (key: string) => () => { passing = key; move(key); };
     const traverse = (event: Event) => {
       const { navigationType, destination, cancelable } = event as Traverse;
-      if (navigationType !== "traverse" || !cancelable || !destination.sameDocument) return;
+      if (navigationType !== "traverse" || !destination.sameDocument) return;
       const { key, url } = destination;
       if (passing === key) { passing = null; return; }
+      if (away !== null) { if (key !== away.home) away.to = key; return; }
       if (new URL(url).pathname === window.location.pathname) return;
-      if (hold(() => { passing = key; history?.traverseTo?.(key); })) event.preventDefault();
+      if (cancelable) { if (hold(pass(key))) event.preventDefault(); return; }
+      const home = history?.currentEntry?.key;
+      if (home === undefined || !history?.traverseTo || !lacksText()) return;
+      // A save already under way must not finish an older step while the address is away.
+      step.current = null;
+      away = { home, to: key };
+    };
+    // Heard before the app's router (instrumentation-client.ts), which would otherwise close the sheet.
+    const arrive = (event: Event) => {
+      if (away === null) return;
+      event.stopImmediatePropagation();
+      if (history?.currentEntry?.key !== away.home) { move(away.home); return; }
+      const go = pass(away.to);
+      away = null;
+      if (!hold(go)) go();
     };
     history?.addEventListener("navigate", traverse);
+    const releaseArrivals = holdArrivals(arrive);
     return () => {
       mounted = false;
       release();
       history?.removeEventListener("navigate", traverse);
+      releaseArrivals();
     };
   }, [assignmentId, keepText, lacksText]);
 
