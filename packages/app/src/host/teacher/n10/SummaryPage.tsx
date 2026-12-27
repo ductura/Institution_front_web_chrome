@@ -188,19 +188,28 @@ function Row({ name, value, children }: { name: string; value: ReactNode; childr
   return <div className={local.row}><b>{name}</b><span>{value}</span>{children}</div>;
 }
 
-/** "O zapisu": what the page knows about the record itself, one row each, then what it cannot show and all the data. */
-function AboutRecord({ read, children }: { read: Extract<N10Read, { kind: "ready" }>; children: ReactNode }) {
-  const { summary, notes } = read;
+/** The rows of "O zapisu" the student reads too, from the same answers. */
+export function RecordRows({ summary, notes }: Pick<Extract<N10Read, { kind: "ready" }>, "summary" | "notes">) {
   const gaps = summary.gaps.items.length;
   const span = period(summary.sessions.items);
   return (
-    <section className={local.about} aria-labelledby="o-zapisu">
-      <h2 id="o-zapisu">{text.aboutTitle}</h2>
+    <>
       <Row name={text.integrity} value={gaps === 0 ? text.noGaps : text.gapCount(gaps)}>
         <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged}</p>
       </Row>
       <Row name={text.firstAndLast} value={span === null ? text.unavailable : `${at(span.from)}, ${at(span.to)}`}><p>{text.zagrebTime}</p></Row>
       <Row name={text.notesTitle} value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length} />
+    </>
+  );
+}
+
+/** "O zapisu": what the page knows about the record itself, one row each, then what it cannot show and all the data. */
+function AboutRecord({ read, children }: { read: Extract<N10Read, { kind: "ready" }>; children: ReactNode }) {
+  const { summary, notes } = read;
+  return (
+    <section className={local.about} aria-labelledby="o-zapisu">
+      <h2 id="o-zapisu">{text.aboutTitle}</h2>
+      <RecordRows summary={summary} notes={notes} />
       {children}
     </section>
   );

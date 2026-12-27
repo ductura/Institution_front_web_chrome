@@ -1,13 +1,14 @@
 /* PRIKAZ-RADA-WEB-STUDENT: the teacher's facts (n06) in the student's window "Uz predaju", on the window's own surface. */
 .facts { min-width: 0; overflow-wrap: anywhere; --chrome: transparent; --raised: var(--card); --hover: var(--well); --ink-3: var(--ink-2); }
-/* RIT-1: the same figures the teacher sees. */
-.figures { min-width: 0; overflow-wrap: anywhere; }
-.facts.facts > div, .facts.facts > div > section { padding-inline: 0; }
-.figures + .figures { margin-block-start: 24px; }
-/* The rhythm draws nothing while the faculty has it off. */
-.figures:empty { display: none; }
-/* Side by side as on the teacher's page, further apart since a window has no cards. */
-.pair { display: grid; gap: 28px 44px; }
-@media (min-width: 1200px) { .pair { grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); } }
-.all { min-width: 0; margin-block-start: 12px; }
-.all > summary { width: fit-content; min-height: 44px; padding: 10px 0; font-size: var(--fs-ui); font-weight: 600; line-height: 24px; color: var(--ink); cursor: pointer; }
+/* RIT-1: the teacher's page inside the student's window, in the same serif. */
+.figures { min-width: 0; overflow-wrap: anywhere; --ff-display: var(--font-display-plain), Georgia, serif; --fw-heading: 500; position: relative; }
+/* The window is narrower than the teacher's page: the figures go to a second line before a value breaks. */
+.figures :global([data-work-digest]) ul b { white-space: nowrap; }
+/* The window's own button shape stays off the filters of "Važna mjesta": words with a line under the chosen one. */
+.figures.figures aside [role="group"] > button { padding-inline: 0; border-radius: 0; }
+/* In "O zapisu" the rhythm is one row among the others. */
+.figures section[aria-labelledby="o-zapisu"] h2[id="rhythm-h"] { font: 600 var(--fs-ui)/1.5 var(--ff-ui); letter-spacing: 0; }
+/* The heading is the page's own, so on a phone the replay link stands after the totals, not alone above them. */
+@media (max-width: 640px) { .figures header > a { order: 2; } }
+/* In the draft window the section starts right under the rows of what is recorded. */
+.figures[data-origin="work"] { margin-block-start: 32px; }
