@@ -2745,6 +2745,8 @@ export const hr = {
     gapStopped: "Nakon promjene {a} zapis je prekinut. Nije poznato zašto ni što se dalje događalo.",
     gapStoppedStart: "Zapis je prekinut prije prve zabilježene promjene. Nije poznato zašto ni što se dalje događalo.",
     gapStoppedNote: "Ostatak zapisa se ne reproducira: nema provjerenog teksta od kojeg bi se nastavilo.",
+    stepsNotReceivedText: "Dio koraka pisanja prije promjene {n} nije zaprimljen.",
+    stepsNotReceivedNote: "Tako je javio preglednik pri slanju. Uzrok nepoznat.",
     resolutionTitle: "Riješen sukob verzija",
     resolutionText: "Zadržan je tekst iz sesije u kojoj se radilo na starijoj verziji rada.",
     resolutionNote: "Ranije potvrđene promjene iz druge sesije ostaju u zapisu.",

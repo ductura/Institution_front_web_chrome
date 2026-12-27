@@ -59,7 +59,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}, start = V4_START_JCS, resumeDocuments: ReplayRecord["resumeDocuments"] = {}) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions" | "stepsNotReceived"> = {}, start = V4_START_JCS, resumeDocuments: ReplayRecord["resumeDocuments"] = {}) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -208,6 +208,32 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     act(() => first.click());
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("prijedlog");
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("Vraćena verzija");
+  });
+
+  it.each(["teacher", "student"] as const)("%s: says at its own change that steps before it were not received, and nowhere without the mark", async (role) => {
+    const record = await buildRecordV4([
+      [typeAtV4(1, "Prva rečenica.")],
+      [{ source: "unattributed", edit: (state) => state.tr.insertText(" Druga rečenica.", state.doc.content.size - 1) }],
+      [typeAtV4(1, "Treća. ")],
+    ]);
+    const read = async (marks: Pick<ReplayRecord, "stepsNotReceived">) => {
+      serveV4([], record, marks);
+      const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+      const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+      const press = (label: string) => act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+      const note = () => win.querySelector("[data-replay-steps-not-received]");
+      press(m.last);
+      const after = note();
+      press(m.stepBack);
+      const at = note()?.textContent ?? null;
+      press(m.stepBack);
+      const before = note();
+      act(() => root!.unmount());
+      return { after, at, before };
+    };
+    expect(await read({ stepsNotReceived: { [record.hashes[1]!]: { statedBy: "client" } } })).toEqual({ after: null, before: null,
+      at: "Praznina u zapisuDio koraka pisanja prije promjene 2 nije zaprimljen.Tako je javio preglednik pri slanju. Uzrok nepoznat." });
+    expect(await read({})).toEqual({ after: null, at: null, before: null });
   });
 
   it("labels the current source, paragraph history and dialog by the exact change, including an unclassified restore", async () => {

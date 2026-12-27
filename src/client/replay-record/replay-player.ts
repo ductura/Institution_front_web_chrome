@@ -1,5 +1,5 @@
 import type { ReplayCitationChange } from "./replay-citations";
-import type { ArrivalMark, RestoreMark, SuggestionMark } from "../replay-marks";
+import type { ArrivalMark, RestoreMark, StepsNotReceivedMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -72,6 +72,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
    * other device stay before it in the record.
    */
   resolution?: { conflictBaseRevision: number };
+  /** OPORAVAK-SLANJA: only on the first change of a segment whose client said that steps before it were not received. */
+  stepsNotReceived?: true;
 };
 
 export type ReplayPlayerEntry =
@@ -121,6 +123,7 @@ export type ReplayRecord = {
   resumeDocuments: Readonly<Record<string, string>>;
   /** KR-V4-RESOLUTION: the pages' marks per segment hash; none from an older server. */
   resolutions?: Readonly<Record<string, ReplayResolution>>;
+  stepsNotReceived?: Readonly<Record<string, StepsNotReceivedMark>>;
 };
 
 type Gap = { gap: ReplayGap; beforeIndex: number };
@@ -176,8 +179,10 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
 
   // KR-V4-RESOLUTION: a mark before a change past the last one (a segment with no step) names no change.
   const resolvedAt = new Map<number, number>();
+  const notReceivedBefore = new Set<number>();
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
+    if (marker.kind === "stepsNotReceived") notReceivedBefore.add(marker.beforeIndex);
   }
   const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
     const conflictBaseRevision = resolvedAt.get(index);
@@ -197,6 +202,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       ...(suggestion && { suggestion }),
       ...(arrival && { arrival }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
+      ...(notReceivedBefore.has(index) && { stepsNotReceived: true as const }),
     };
   });
   const entries = interleave<ReplayPlayerEntry>(

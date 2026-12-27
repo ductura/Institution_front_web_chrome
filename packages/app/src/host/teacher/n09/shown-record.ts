@@ -23,7 +23,7 @@ export type ShownRecord = {
 
 /** Whether what is said about the step is said about the change before it as well; what a mark of its own names stays apart. */
 const saysNoMore = (step: ReplayPlayerChange, lead: ReplayPlayerChange): boolean =>
-  step.restore === undefined && step.resolution === undefined && step.pasteExternal === undefined
+  step.restore === undefined && step.resolution === undefined && step.stepsNotReceived === undefined && step.pasteExternal === undefined
   && step.arrival?.late === lead.arrival?.late && step.arrival?.received === lead.arrival?.received
   && step.arrival?.recorded === lead.arrival?.recorded
   && (step.studio === undefined || lead.studio !== undefined)
