@@ -188,7 +188,7 @@ it("takes a PDF dropped anywhere in the literature, but not one dropped in its w
   const window_ = host.appendChild(document.createElement("dialog"));
   const mount = host.appendChild(document.createElement("div"));
   const root = createRoot(mount);
-  openPdf.mockReset().mockResolvedValue({ title: async () => "Izmišljeni mlinovi", text: async () => [], close: vi.fn() });
+  openPdf.mockReset().mockResolvedValue({ title: async () => "Ogledni mlinovi", text: async () => [], close: vi.fn() });
   const bytes = new TextEncoder().encode("%PDF-1.6").buffer;
   const file = new File([bytes], "primjer.pdf", { type: "application/pdf" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => bytes });
@@ -207,7 +207,7 @@ it("takes a PDF dropped anywhere in the literature, but not one dropped in its w
     expect(await send(heading, "dragover", ["Files"])).toBe(true);
     expect(await send(heading, "drop", ["Files"])).toBe(true);
     expect(details.open).toBe(true);
-    await vi.waitFor(() => expect(details.textContent).toContain("Izmišljeni mlinovi"));
+    await vi.waitFor(() => expect(details.textContent).toContain("Ogledni mlinovi"));
     expect(openPdf).toHaveBeenCalledOnce();
   } finally {
     act(() => root.unmount());
