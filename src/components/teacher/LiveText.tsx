@@ -26,7 +26,7 @@ import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
 import type { CanonicalDocumentV4Plus, DocumentNode, DocumentSource } from "@/domain/document";
-import { footnoteWords } from "@/domain/citation/footnote-words";
+import { footnoteWords } from "../../../packages/editor-core/src/document/citation/footnote-words";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { ageWords, liveAge, withWhen } from "./live-age";
