@@ -286,17 +286,33 @@ test.describe("on a computer", () => {
       await page.keyboard.press("Enter");
     };
     const settings = page.getByRole("dialog", { name: "Krug za tekst" });
-    const customise = async () => {
+    const fullList = async () => {
       await page.keyboard.press("ArrowLeft");
       await expect(part(page, "Svi alati")).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(part(page, "Podebljano")).toBeFocused();
+    };
+    const customise = async () => {
+      await fullList();
       await page.keyboard.press("ArrowLeft");
       await expect(part(page, "Prilagodi")).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(settings).toBeVisible();
     };
     await openFromText();
+    await expect(part(page, "Podebljano")).toBeFocused();
+    // The full list has its own submenus. Escape returns to that list before the first ring.
+    await fullList();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(part(page, "Naslov")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(part(page, "Naslov 2")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ring(page)).toHaveAttribute("aria-label", "Svi alati");
+    await expect(part(page, "Podebljano")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(part(page, "Svi alati")).toBeVisible();
     await expect(part(page, "Podebljano")).toBeFocused();
     await customise();
     const first = settings.getByRole("combobox", { name: "Mjesto 1" });
@@ -1133,6 +1149,32 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test.describe(
       await expect(page.locator("[data-table-bar]").first()).toBeVisible();
       expect(await editor.locator(".ring-ghost").count()).toBe(0);
     }
+  });
+});
+
+test.describe("returning through nested rings by touch", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+
+  test("a tap in the middle goes back one level and closes only at the root", async ({ page }) => {
+    await openWork(page);
+    const at = await spot(page, "travnja");
+    await page.touchscreen.tap(at.x, at.y);
+    await dot(page).tap();
+    await part(page, "Svi alati").locator("text").tap();
+    await part(page, "Naslov").locator("text").tap();
+    await expect(part(page, "Naslov 2")).toBeVisible();
+    const middle = async () => {
+      const box = (await ring(page).boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await middle();
+    await expect(ring(page)).toHaveAttribute("aria-label", "Svi alati");
+    await expect(part(page, "Naslov")).toBeVisible();
+    await middle();
+    await expect(part(page, "Svi alati")).toBeVisible();
+    await middle();
+    await expect(ring(page)).toHaveCount(0);
+    await expect(paragraph(page, "Mjerenja")).toHaveText("Mjerenja traju od travnja do rujna.");
   });
 });
 
