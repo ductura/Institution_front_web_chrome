@@ -567,10 +567,10 @@ function atomText(
 
 /**
  * Contract v2 §3.1: `sourceId`, and a locator of 1 to 100 allowed code points;
- * v3 §3.2 adds `via` (tidy text up to 200) and `rq` under a v3 budget only.
+ * v3 §3.2 adds `via` (tidy text up to 200) and `rq` from a v3 budget on.
  */
 function citation(value: unknown, path: string, budget: Budget): EditStepCitationV3 {
-  const v3 = budget.version === 3;
+  const v3 = budget.version >= 3;
   const own = fields(
     value,
     path,
