@@ -16,7 +16,7 @@ const BLOCKS: Readonly<Record<string, Kind>> = { heading: "heading", bulletItem:
 export function keptFormat(doc: PmNode, from = 0, to = doc.content.size): Counts {
   const counts: Counts = new Map();
   if (from >= to) return counts;
-  doc.nodesBetween(from, to, (node, pos, parent) => {
+  doc.nodesBetween(from, to, (node, pos, holder) => {
     if (node.type.name === "table") {
       const rows: unknown = node.attrs.rows;
       if (Array.isArray(rows)) add(counts, "table", letters(rows.flat().join(" ")));
@@ -25,9 +25,9 @@ export function keptFormat(doc: PmNode, from = 0, to = doc.content.size): Counts
     if (!node.isText) return;
     const count = letters(node.text!.slice(Math.max(0, from - pos), to - pos));
     for (const mark of node.marks) if (MARKS.has(mark.type.name)) add(counts, mark.type.name as Kind, count);
-    const block = parent && BLOCKS[parent.type.name];
+    const block = holder && BLOCKS[holder.type.name];
     if (block) add(counts, block, count);
-    if (typeof parent?.attrs.align === "string" && parent.attrs.align !== "left") add(counts, "align", count);
+    if (typeof holder?.attrs.align === "string" && holder.attrs.align !== "left") add(counts, "align", count);
   });
   return counts;
 }
@@ -91,13 +91,12 @@ function lookOf(el: HTMLElement, around: Look): Look {
 /** The formatted letters of the clipboard, and whether its colours, sizes or typefaces differ from place to place. */
 export function pastedFormat(html: string): { readonly counts: Counts; readonly mixed: boolean } {
   const counts: Counts = new Map();
-  const template = document.createElement("template");
-  // Template contents are inert: nothing is loaded or run.
-  template.innerHTML = html;
+  // A parsed document stands outside the page: nothing in it is loaded or run.
+  const { body } = new DOMParser().parseFromString(html, "text/html");
   const seen = { color: new Set<string>(), size: new Set<string>(), font: new Set<string>() };
   const grounds = new Map<string, number>();
-  const walk = (parent: Node, look: Look) => {
-    for (const node of parent.childNodes) {
+  const walk = (within: Node, look: Look) => {
+    for (const node of within.childNodes) {
       if (node instanceof Text || node.nodeType === 3) {
         const count = letters(node.textContent ?? "");
         if (count === 0) continue;
@@ -117,7 +116,7 @@ export function pastedFormat(html: string): { readonly counts: Counts; readonly 
       }
     }
   };
-  walk(template.content, { kinds: new Set(), color: "", size: "", font: "", ground: "" });
+  walk(body, { kinds: new Set(), color: "", size: "", font: "", ground: "" });
   // One ground under the whole passage is the page's own.
   if (grounds.size > 1) for (const [ground, count] of grounds) if (ground !== "") add(counts, "highlight", count);
   return { counts, mixed: Object.values(seen).some((values) => values.size > 1) };
