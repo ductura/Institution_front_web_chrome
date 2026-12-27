@@ -166,7 +166,7 @@ import { ExportTocDialog } from "../toc/ExportTocDialog";
 import { requestTocExport } from "../toc/toc-export-request";
 import { requestPregledView } from "../right/pregled-view";
 import { useSelectionActions } from "../selection-bubble/selection-actions";
-import { objectInUse, selectionInUse, writesOverHidden } from "../text-focus";
+import { blockInUse, objectInUse, selectionInUse, writesOverHidden } from "../text-focus";
 import { requestSelfNote } from "../status/SelfNoteStatus";
 import { statusHostHr } from "../status/messages.hr";
 import { countTextWords } from "@/lib/i18n/length-line";
@@ -1048,7 +1048,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
             else if ((id === "quote.back" || id === "citation.remove") && live(editor) && !selectionInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
-            else if ((id === "object.edit" || id === "object.remove") && live(editor) && !objectInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
+            else if (id === "object.edit" && live(editor) && !blockInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
+            else if (id === "object.remove" && live(editor) && !objectInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
             else if (id === "heading.xref" && overHidden()) return;
             else if (id === "citation.open") requestDialog("cite");
             else if (id === "citation.remove") {
