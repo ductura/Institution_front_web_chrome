@@ -19,6 +19,20 @@ describe("the look of a pasted passage, said with elements", () => {
       .toBe('<strong>a </strong><span style="font-weight:normal">b</span> <span style="font-style:normal">c</span>');
   });
 
+  it.each([
+    '<h1 style="font-weight:700">a</h1>',
+    '<h2><span style="font-weight:700">a </span><span style="font-weight:bold">b</span></h2>',
+    google('<h1><span style="font-weight:400">a</span></h1>'),
+    google('<h2><span style="font-weight:700">a</span></h2>'),
+  ])("marks no bold on a heading for the heading's own look: %s", (html) => {
+    expect(body(html)).not.toContain("<strong>");
+  });
+
+  it("keeps the bold part of a heading that is not bold, and a b element in one", () => {
+    expect(body('<h2>a <span style="font-weight:700">b</span></h2>')).toBe('<h2>a <span style="font-weight:700"><strong>b</strong></span></h2>');
+    expect(body('<h2 style="font-weight:700"><b>a</b> c</h2>')).toBe('<h2 style="font-weight:700"><strong>a</strong> c</h2>');
+  });
+
   it("says strikethrough and raised letters with elements", () => {
     expect(body('<span style="text-decoration:line-through">a</span><span style="vertical-align:super">2</span><span style="vertical-align:sub">3</span>'))
       .toBe('<span style="text-decoration:line-through"><s>a</s></span><span style="vertical-align:super"><sup>2</sup></span><span style="vertical-align:sub"><sub>3</sub></span>');

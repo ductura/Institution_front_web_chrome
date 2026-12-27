@@ -126,6 +126,21 @@ for (const version of [1, 4] as const) {
   }
 }
 
+/** Headings as a web page, a Word page and a Google document write them; only the part bold on its own takes the mark. */
+const HEADINGS = `<h1 style="font-weight:700">gobicno naslov</h1>
+<h2 class="MsoHeading2"><span style="font-weight:bold">gkurziv naslov</span></h2>
+${google(`<h1 dir="ltr">${span("gdolje")}</h1><h2 dir="ltr">${span("ggore", "font-weight:700")}</h2>`)}
+<h2>gprecrtano <span style="font-weight:700">gpodebljano</span></h2>`;
+
+for (const version of [1, 4] as const) {
+  test(`v${version}: a heading is not marked bold for being a bold heading`, async ({ page }) => {
+    const sheet = await openSheet(page, version);
+    await paste(page, HEADINGS, "gobicno naslov\ngkurziv naslov\ngdolje\nggore\ngprecrtano gpodebljano");
+    await expect(sheet).toContainText("gpodebljano");
+    expect(await looks(page)).toEqual({ gobicno: "", gkurziv: "", gdolje: "", ggore: "", gprecrtano: "", gpodebljano: "strong" });
+  });
+}
+
 test("a Word page keeps the look of its letters", async ({ page }) => {
   const sheet = await openSheet(page, 4);
   await paste(page, `<html><body><!--StartFragment--><div class="WordSection1">
