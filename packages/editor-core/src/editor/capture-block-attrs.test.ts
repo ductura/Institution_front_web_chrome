@@ -266,7 +266,7 @@ describe("blocks with their own attributes in a v5 work", () => {
   it.each<[string, 4 | 5, Record<string, unknown>]>([["justified", 5, JUSTIFIED], ["indented", 5, { indent: 1 }], ["of another version", 4, { variantGroup: GROUP }]])(
     "text dragged past many paragraphs to one %s: only the dragged text is put in, dragged, undone and redone", async (_name, schemaVersion, attrs) => {
       const works: [Block[], readonly [number, number], readonly [number, number], readonly [number, number]][] = [
-        [[h("Naslov"), p("Kratki"), ...BETWEEN, p("Zadnji", attrs)], [0, 0], [1, 6], [42, 0]],
+        [[h("Naslov"), p("Kratki"), ...BETWEEN, p("Zadnji", attrs)], [0, 0], [2, 0], [42, 0]],
         [[p("Prvi", attrs), ...BETWEEN, h("Naslov"), p("Kratki")], [41, 0], [42, 6], [0, 0]],
       ];
       for (const [work, from, to, at] of works) {
@@ -280,6 +280,51 @@ describe("blocks with their own attributes in a v5 work", () => {
         editor.destroy();
       }
     });
+
+  type Spot = readonly [number, number];
+  it.each<[string, Block[], Spot, Spot, Spot, string]>([
+    ["the end of a paragraph and the start of a heading, to the front of the paragraph", [p("Prvi ostaje"), h("Naslov ostaje")], [0, 11], [1, 6], [0, 0], "Naslov"],
+    ["the end of a heading and the start of a paragraph, to another heading", [h("Prvi ostaje"), p("Drugi ostaje"), h("Naslov")], [0, 4], [1, 5], [2, 0], " ostajeDrugi"],
+    ["two ends that meet, to a paragraph in front", [p("Ovamo"), p("Prvi ostaje"), h("Naslov ostaje")], [1, 11], [2, 6], [0, 0], "Naslov"],
+    ["a whole paragraph between two of another alignment", [p("Prvi ostaje", JUSTIFIED), p("Povučeni"), p("Drugi ostaje")], [0, 11], [2, 0], [0, 0], "Povučeni"],
+    ["a paragraph longer than the one it passes", [p("a"), p("Povučeni odlomak je dulji"), h("Naslov")], [0, 1], [2, 3], [0, 0], "Povučeni odlomak je duljiNas"],
+    ["no text at all, only the edge between two blocks", [h("Naslov"), p("Odlomak ostaje")], [0, 6], [1, 0], [0, 0], ""],
+  ])("dragged %s: only the dragged text is put in, dragged, undone and redone", async (_name, work, from, to, at, text) => {
+    const { changes, as } = open(work);
+    as("drag", () => { select(from, to); drag(at); });
+    as("undo", () => editor.commands.undo());
+    as("redo", () => editor.commands.redo());
+    expect(changes).toHaveLength(3);
+    await expectReplay(changes);
+    // The parts of one drag may be put in from the last to the first.
+    const letters = (value: string) => [...value].sort().join("");
+    for (const [index, change] of changes.entries()) {
+      expect((await put(change)).map(([source, brought]) => [source, letters(brought!)]))
+        .toEqual(text ? [[index === 0 ? "drop" : "unattributed", letters(text)]] : []);
+    }
+  });
+
+  it("random drags in random works: no change puts in more than the dragged text", async () => {
+    await fc.assert(fc.asyncProperty(fc.array(anyBlock, { minLength: 2, maxLength: 5 }), spot, spot, spot, async (blocks, from, to, at) => {
+      if (blocks.every(({ type }) => type === "pageBreak")) return;
+      const { changes, as } = open(blocks);
+      try {
+        select(from, to);
+        const { doc, selection } = editor.state;
+        const dragged = doc.textBetween(selection.from, selection.to).length;
+        as("drag", () => drag(at));
+        as("undo", () => editor.commands.undo());
+        as("redo", () => editor.commands.redo());
+        for (const change of changes) {
+          if (change.before.eq(change.after)) continue;
+          expect(await fault(change)).toBeNull();
+          expect((await put(change)).map(([, text]) => text).join("").length).toBeLessThanOrEqual(dragged);
+        }
+      } finally {
+        editor.destroy();
+      }
+    }), { numRuns: Number(process.env.RUNS ?? 300), seed: Number(process.env.SEED ?? 1) });
+  }, 600_000);
 
   it("a paragraph of another version in a v4 work", async () => {
     const { changes, as } = open([p("Prvi stari"), p("Drugi stari", { variantGroup: GROUP })], 4);
