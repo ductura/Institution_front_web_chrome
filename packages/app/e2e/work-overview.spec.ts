@@ -10,6 +10,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     const region = await openOverview(page);
     const columns = region.getByRole("group", { name: "Sesije pisanja" }).getByRole("button");
     await expect(columns).toHaveCount(11);
+    // Whose work it is stands once, as text, at every width: in the bar, on a phone under the title.
+    await expect(page.getByText(/^Student Ogledni, Seminarski rad/)).toBeVisible();
     // Every column stands whole inside the chart, the last one too.
     expect(await region.getByRole("group", { name: "Sesije pisanja" }).evaluate((group) => group.scrollWidth - group.clientWidth)).toBe(0);
     const edges = await columns.last().evaluate((column) => [...column.querySelectorAll("i")].map((i) => i.getBoundingClientRect().right - column.getBoundingClientRect().right));
@@ -31,6 +33,9 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await columns.nth(3).focus();
     await page.keyboard.press("Enter");
     await expect(columns.nth(3)).toHaveAttribute("aria-pressed", "true");
+    // No surface behind the chosen session; the ring of the keyboard stays.
+    await expect(columns.nth(3)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(columns.nth(3)).toHaveCSS("outline-style", "solid");
     await expect(region.getByRole("heading", { name: "Sesija 4 od 11" })).toBeVisible();
     await expect(region.locator('[data-kind="paste"]').filter({ hasText: "+" })).toHaveText("Zalijepljeno+90");
     await expect(region.getByRole("link", { name: "Pokreni ovu sesiju" })).toHaveAttribute("href", /reprodukcija\?iz=summary&promjena=[1-9]\d*&odsesije=2026-11-02T18%3A00%3A00\.000Z$/);

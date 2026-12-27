@@ -68,7 +68,7 @@ function Place({ entry, replayHref, from, changeAt }: { entry: Entry; replayHref
     <b>{m.name[entry.kind]}</b>
     <p>{line}</p>
     {destination && replayHref !== null && <a href={replayLink(replayHref, from, destination)}>
-      {destination.kind === "step" ? m.showPlace : m.findSession}<span aria-hidden="true"> →</span>
+      <span>{destination.kind === "step" ? m.showPlace : m.findSession}</span><span className={styles.arrow} aria-hidden="true"> →</span>
     </a>}
   </li>;
 }

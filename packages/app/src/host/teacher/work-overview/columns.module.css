@@ -94,6 +94,8 @@
   .columns[data-band] .day { justify-content: flex-start; margin-inline: 3px; }
 }
 .columns[data-band] .column[aria-pressed="true"] .day { box-shadow: none; }
+/* No surface behind the chosen session: its colours, the band with its number and the bold date say it. */
+.columns[data-band] .column:is([aria-pressed], :hover) { background: none; }
 .columns[data-band] :is(.stack i, .down i) { border-radius: 0; }
 .columns[data-band] .down i { background: repeating-linear-gradient(135deg, var(--k) 0 3px, transparent 3px 6px); }
 .columns[data-band] .mark { border: 0; border-radius: 0; background: none; padding: 0; }

@@ -4,7 +4,7 @@
 import "../n09/uzor/stil.ograden.css";
 
 import { Button, Details, Highlight, ListRow, ListRows, Tag } from "@ductura/ui";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
@@ -224,6 +224,11 @@ function Bar({ work, workHref, replayHref }: { work: string | undefined; workHre
  * (`map`, N-10 br. 18; not part of this task). "Prikaži mjesto u radu" is offered only for an anchor the map
  * reports in `anchors`. There is no role prop: the summary is the one the student sees (PRODUCT §5 rule 5).
  */
+/* The width at which the replay's bar drops the line under its title. */
+const PHONE = "(max-width: 900px)";
+const phoneSubscribe = (notify: () => void) => { const q = window.matchMedia?.(PHONE); q?.addEventListener("change", notify); return () => q?.removeEventListener("change", notify); };
+const phoneNow = () => window.matchMedia?.(PHONE).matches ?? false;
+
 export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, anchors = new Set(), task, header = null, after = null, digest, below, aside }: {
   port: N10Port; documentId: string; workHref: string; signInHref: string; replayHref?: string | null; map?: ReactNode; anchors?: ReadonlySet<string>;
   task?: (documentId: string) => Promise<WorkContext | null>;
@@ -240,6 +245,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
 }) {
   // F4-NAS-R12: the student, the kind of work and the assignment's title above the summary.
   const crumb = useTaskCrumb(documentId, task);
+  const phone = useSyncExternalStore(phoneSubscribe, phoneNow, () => false);
   const [read, setRead] = useState<N10Read | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -282,8 +288,8 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
             <div className={local.lead}>
               {/* The heading of the region below names it for a screen reader. */}
               <p className={local.title} aria-hidden="true">{text.heading}</p>
-              {/* On a phone the bar has no room for it. Drawn by the style, so the line stands once in the document. */}
-              {crumb !== undefined && <p className={local.who} data-who={crumb} />}
+              {/* On a phone the bar has no room for it, so it stands here instead: once in the document either way. */}
+              {phone && crumb !== undefined && <p className={local.who}>{crumb}</p>}
               <ProcessPerspective initial="teacher" captions={{ student: overviewHr.summaryCaptions.student, teacher: "" }}>{text.intro}</ProcessPerspective>
             </div>
             {digest !== undefined && <div className={local.figures}>{digest(read)}</div>}
@@ -306,8 +312,9 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
     );
   }
   return <div className={local.wrap}>
-    <Bar work={crumb} workHref={workHref} replayHref={replayHref} />
+    <Bar work={phone ? undefined : crumb} workHref={workHref} replayHref={replayHref} />
     <div className={local.body}>
+      {phone && crumb !== undefined && read?.kind !== "ready" && <p className={local.who}>{crumb}</p>}
       {body}
       {read !== null && read.kind !== "ready" && read.kind !== "signedOut" && read.kind !== "notFound" && <RecordLimits />}
     </div>

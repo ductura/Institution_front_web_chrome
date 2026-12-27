@@ -13,9 +13,8 @@
 :global(html:root [data-shell][data-shell-role]):has(.bar) { background-image: none; }
 :global([data-shell]):has(.bar) > :global(aside), :global([data-shell]):has(.bar) > :global([role="separator"]) { display: none; }
 :global([data-shell]):has(.bar) > :global(main), :global([data-shell]):has(.bar) > div:has(.bar) { grid-column: 1 / -1; max-width: none; padding: 0; }
-.who { display: none; margin: 0; font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
-.who::before { content: attr(data-who); }
-@media (max-width: 900px) { .who { display: block; } .page .figures ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .body { padding: 16px var(--gutter-r) 40px var(--gutter-l); } }
+.who { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
+@media (max-width: 900px) { .page .figures ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .body { padding: 16px var(--gutter-r) 40px var(--gutter-l); } }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; min-width: 0; }
 @media (min-width: 1200px) { .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(300px, 356px); gap: 56px; align-items: start; } }
 .main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
