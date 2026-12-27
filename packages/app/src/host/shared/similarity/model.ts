@@ -1,5 +1,5 @@
 // PODUDARNOST: what the report page shows, computed from the report alone. Pure: no I/O and no clock.
-// The share always is the server's number; a filter changes only what is marked, never the share.
+// A filter changes only what is marked, never the share; what counts is chosen in settings.ts.
 import type { SimilarityExclusion, SimilarityMatch, SimilarityReport, SimilaritySource } from "../../../../../../src/client/work-similarity";
 
 export const CATEGORIES = ["uncited", "cited-without-quotes", "own-earlier", "correctly-cited"] as const;
@@ -10,10 +10,8 @@ export type Filter = {
   readonly category: Category | null;
   /** null: every source. */
   readonly sourceId: string | null;
-  /** The shortest match shown, in words. */
-  readonly minWords: number;
 };
-export const EVERYTHING: Filter = { category: null, sourceId: null, minWords: 0 };
+export const EVERYTHING: Filter = { category: null, sourceId: null };
 
 export type Place = SimilarityMatch & {
   /** Position in the report, the stable name of the place. */
@@ -61,8 +59,7 @@ export const shown = (places: readonly Place[], filter: Filter, excluded: Readon
   places.filter((place) =>
     (filter.sourceId !== null || !excluded.has(place.sourceId))
     && (filter.category === null || place.category === filter.category)
-    && (filter.sourceId === null || place.sourceId === filter.sourceId)
-    && place.words >= filter.minWords);
+    && (filter.sourceId === null || place.sourceId === filter.sourceId));
 
 /** The place before or after `current`, around the ends; the first or the last when nothing is chosen. */
 export function step(places: readonly Place[], current: number | null, by: 1 | -1): Place | null {

@@ -9,10 +9,11 @@ import { similarityCopyHref, sourceAddress, type SimilarityDone, type Similarity
 import type { ActionOutcome } from "../report-exclusions/port";
 import { ExcludedSources, ExcludeSource } from "./Exclusions";
 import { similarityMessages as t } from "./messages.hr";
+import { changes, SettingsPanel } from "./SettingsPanel";
+import { calculator, DEFAULT, sameSettings, sourceKind, type Settings, type SourceKind } from "./settings";
 import { CATEGORIES, EVERYTHING, excludedNow, numbered, paragraphs, parts, shown, step, type Filter, type NumberedSource, type Part, type Piece, type Place } from "./model";
 import styles from "./similarity.module.css";
 
-const MIN_WORDS = [0, 8, 15, 30] as const;
 const at = (n: number): CSSProperties => ({ "--n": n } as CSSProperties);
 const New = () => <span className="visually-hidden"> {t.newWindow}</span>;
 
@@ -35,15 +36,21 @@ const Text = memo(function Text({ lines, chosen, onChoose }: { lines: readonly (
 
 const keyOf = ({ sourceId, start, end }: Place) => `${sourceId}:${start}-${end}`;
 
-function Head({ report, share, left, sources, count, action, onSource }: {
+function Head({ report, share, left, sources, count, action, onSource, changed }: {
   report: Report; share: SimilarityDone["share"]; left: number; sources: readonly NumberedSource[]; count: number; action: ReactNode; onSource: (id: string) => void;
+  /** What differs under the chosen settings; null with the default ones. */
+  changed: { readonly usual: number; readonly text: string; readonly reset: () => void } | null;
 }) {
   const counted = sources.filter(({ words }) => words > 0);
   return <div className={styles.head}>
-    <p className={styles.share}><strong>{t.share(share.percent)}</strong> <span>{t.shareLabel}</span></p>
+    <p className={styles.share}><strong data-similarity-share="">{t.share(share.percent)}</strong> <span>{t.shareLabel}</span></p>
     <div className={styles.facts}>
       <p>{t.shareWords(share.matchedWords, report.countedWords)}. {t.summary(count, sources.length)}.</p>
-      {left > 0 && <p data-similarity-before="">{t.before(report.percent, left)}</p>}
+      {changed !== null && <div className={styles.changed} data-similarity-changed="">
+        <p role="status"><strong>{t.settings.usual(t.share(changed.usual))}</strong> {changed.text}</p>
+        <button type="button" className={styles.act} onClick={changed.reset}>{t.settings.reset}</button>
+      </div>}
+      {left > 0 && changed === null && <p data-similarity-before="">{t.before(report.percent, left)}</p>}
       {counted.length > 0 && <div className={styles.bar} role="group" aria-label={t.bySource}>{counted.map((source) =>
         <button key={source.id} type="button" style={{ width: `${source.percent}%` }} onClick={() => onSource(source.id)}
           aria-label={`${source.number}. ${source.title}: ${t.sourceFacts(source.percent, source.places)}`} title={`${source.title}: ${t.share(source.percent)}`}>{source.number}</button>)}</div>}
@@ -113,7 +120,23 @@ export default function SimilarityReport({ report, exclusions, share, documentId
 }) {
   const { sources, places } = useMemo(() => numbered(report), [report]);
   const excluded = useMemo(() => excludedNow(exclusions), [exclusions]);
-  const counted = useMemo(() => sources.filter(({ id }) => !excluded.has(id)), [sources, excluded]);
+  const searching = report.internet?.running === true;
+  // Nothing is chosen while the first result is still being completed.
+  const [chosenSettings, setSettings] = useState<Settings>(DEFAULT);
+  const settings = searching ? DEFAULT : chosenSettings;
+  const result = useMemo(() => {
+    const ask = calculator(report, sources, places, share, excluded);
+    const known = new Map<string, ReturnType<typeof ask>>();
+    return (one: Settings) => {
+      const key = JSON.stringify(one);
+      return known.get(key) ?? known.set(key, ask(one)).get(key)!;
+    };
+  }, [report, sources, places, share, excluded]);
+  const current = result(settings);
+  const changedNow = !sameSettings(settings, DEFAULT);
+  const counted = useMemo(() => current.sources.filter(({ id }) => !excluded.has(id)), [current, excluded]);
+  const kinds = useMemo(() => (["paper", "web"] satisfies SourceKind[]).filter((kind) => sources.some(({ url }) => sourceKind(url) === kind)), [sources]);
+  const summary = useRef<HTMLElement>(null);
   // Said here, above what changes, and focused: the control that sent the action is gone after the new reading.
   const [done, setDone] = useState<Done | null>(null);
   const notice = useRef<HTMLParagraphElement>(null);
@@ -122,7 +145,7 @@ export default function SimilarityReport({ report, exclusions, share, documentId
   // By its place, not its number: the last result may have more places than the first one the reader began with.
   const [picked, setPicked] = useState<string | null>(null);
   const sheet = useRef<HTMLDivElement>(null);
-  const visible = useMemo(() => shown(places, filter, excluded), [places, filter, excluded]);
+  const visible = useMemo(() => shown(current.places, filter, excluded), [current, filter, excluded]);
   // A place the filter hides is no longer chosen; the first visible one takes its place, so the panel is never empty.
   const chosen = visible.find((place) => keyOf(place) === picked) ?? visible[0] ?? null;
   const chosenIndex = chosen?.index ?? null;
@@ -144,10 +167,14 @@ export default function SimilarityReport({ report, exclusions, share, documentId
   const onlySource = (id: string) => {
     const same = filter.sourceId === id;
     setFilter({ ...EVERYTHING, sourceId: same ? null : id });
-    const first = places.find(({ sourceId }) => sourceId === id);
+    const first = current.places.find(({ sourceId }) => sourceId === id);
     if (!same && first !== undefined) choose(first.index, true);
   };
-  const countOf = (category: Filter["category"]) => shown(places, { ...filter, category }, excluded).length;
+  const countOf = (category: Filter["category"]) => shown(current.places, { ...filter, category }, excluded).length;
+  // A choice of places made under other settings may show nothing under these.
+  const change = (next: Settings) => { setSettings(next); setFilter(EVERYTHING); };
+  const reset = () => { change(DEFAULT); summary.current?.focus(); };
+  const showAll = () => { setFilter(EVERYTHING); setSettings(DEFAULT); };
   const said = async (sent: Promise<ActionOutcome>, ok: Done) => {
     setDone(null);
     const outcome = await sent;
@@ -156,26 +183,23 @@ export default function SimilarityReport({ report, exclusions, share, documentId
   };
   const position = chosen === null ? 0 : visible.indexOf(chosen) + 1;
 
-  const searching = report.internet?.running === true;
   const references = report.references !== null && report.references.entries > 0 ? <References references={report.references} /> : null;
   return <div className={styles.report} data-similarity-report="">
     {searching && <p role="status" className={styles.first} data-similarity-first="">{t.firstResult}</p>}
-    <Head report={report} share={share} left={excluded.size} sources={counted} count={places.filter(({ sourceId }) => !excluded.has(sourceId)).length} action={action} onSource={onlySource} />
+    <Head report={report} share={current} left={excluded.size} sources={counted} count={current.places.filter(({ sourceId }) => !excluded.has(sourceId)).length} action={action} onSource={onlySource}
+      changed={changedNow ? { usual: share.percent, text: changes(settings), reset } : null} />
     {done !== null && <p ref={notice} tabIndex={-1} role="status" className={styles.done} data-similarity-notice={done}>
-      {done === "excluded" ? t.excludedDone(share.percent) : done === "restored" ? t.restoredDone(share.percent) : t.conflict}</p>}
+      {done === "excluded" ? t.excludedDone(current.percent) : done === "restored" ? t.restoredDone(current.percent) : t.conflict}</p>}
     <p className={styles.note}>{t.note}</p>
+    {places.length > 0 && !searching && <SettingsPanel settings={settings} result={result} kinds={kinds} categories={places.map(({ category }) => category)} onChange={change} summaryRef={summary} />}
     {places.length === 0 ? <p role="status" className={styles.none}>{searching ? t.emptySoFar : t.empty}</p> : <>
       <div className={styles.tools}>
         <div role="group" aria-label={t.filters} className={styles.filters}>
-          {[null, ...CATEGORIES].filter((category) => category === null || places.some((place) => place.category === category)).map((category) =>
+          {[null, ...CATEGORIES].filter((category) => category === null || category === filter.category || current.places.some((place) => place.category === category)).map((category) =>
             <button key={category ?? "all"} type="button" aria-pressed={filter.category === category} data-category={category ?? undefined}
               title={category === null ? undefined : t.categories[category].about} onClick={() => setFilter({ ...filter, category })}>
               {category === null ? t.all : t.categories[category].name} <span>{countOf(category)}</span></button>)}
         </div>
-        <label className={styles.length}>{t.minWords}
-          <select value={filter.minWords} onChange={(event) => setFilter({ ...filter, minWords: Number(event.target.value) })}>
-            {MIN_WORDS.map((n) => <option key={n} value={n}>{t.minWordsOption(n)}</option>)}
-          </select></label>
         <div className={styles.steps}>
           <button type="button" aria-label={t.previous} disabled={visible.length === 0} onClick={() => go(-1)}>←</button>
           <output aria-live="polite">{t.position(position, visible.length)}</output>
@@ -191,7 +215,7 @@ export default function SimilarityReport({ report, exclusions, share, documentId
       <section aria-label={t.work} className={styles.sheet} ref={sheet} lang="hr"><Text lines={lines} chosen={chosenIndex} onChoose={chooseHere} /></section>
       {places.length === 0 ? references !== null && <div className={styles.side}>{references}</div> : <div className={styles.side}>
         <section aria-label={t.chosen} className={styles.chosen} data-similarity-chosen="">
-          {chosen === null ? counted.length === 0 && filter === EVERYTHING ? <p>{t.allExcluded}</p> : <p>{t.nothingShown} <button type="button" className={styles.act} onClick={() => setFilter(EVERYTHING)}>{t.showAll}</button></p>
+          {chosen === null ? counted.length === 0 && excluded.size > 0 && !changedNow && filter === EVERYTHING ? <p>{t.allExcluded}</p> : <p>{t.nothingShown} <button type="button" className={styles.act} onClick={showAll}>{t.showAll}</button></p>
             : <Chosen place={chosen} source={sources[chosen.number - 1]!} documentId={documentId} report={report}>
               {excluded.has(chosen.sourceId) ? <p className={styles.quiet}>{t.isExcluded}</p> : actions !== null
                 && <ExcludeSource key={chosen.sourceId} title={sources[chosen.number - 1]!.title} onExclude={(reason, text) => said(actions.exclude(chosen.sourceId, reason, text), "excluded")} />}

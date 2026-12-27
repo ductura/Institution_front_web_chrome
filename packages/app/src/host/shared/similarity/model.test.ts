@@ -18,10 +18,9 @@ describe("numbered", () => {
 });
 
 describe("shown and step", () => {
-  it("filters by kind, source and length", () => {
+  it("filters by kind and source", () => {
     expect(shown(places, { ...EVERYTHING, category: "uncited" })).toHaveLength(1);
     expect(shown(places, { ...EVERYTHING, sourceId: B }).map(({ index }) => index)).toEqual([0]);
-    expect(shown(places, { ...EVERYTHING, minWords: 5 }).map(({ index }) => index)).toEqual([1]);
   });
   it("goes around the ends", () => {
     expect(step(places, null, 1)?.index).toBe(1);
@@ -36,7 +35,7 @@ describe("paragraphs", () => {
     const lines = paragraphs(REPORT, places, null);
     expect(lines.map((line) => line.map(({ text }) => text).join("")).join("\n")).toBe(TEXT);
     const marked = lines.flat().filter(({ place }) => place?.index === 1);
-    expect(marked.map(({ text, same, first }) => [text, same, first])).toEqual([["Građani rjeđe ", true, true], ["koriste ", false, false], ["autobus jer kasni", true, false]]);
+    expect(marked.map(({ text, same, first }) => [text, same, first])).toEqual([["Građani rjeđe ", true, true], ["koriste ", false, false], ["gradski autobus jer kasni", true, false]]);
     expect(lines.at(-1)?.every(({ notCompared }) => notCompared)).toBe(true);
   });
   it("gives overlapping words to the chosen place, else to the longer one", () => {

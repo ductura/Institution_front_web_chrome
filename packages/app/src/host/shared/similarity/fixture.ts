@@ -1,7 +1,7 @@
 // An invented report for the tests of this folder: one place with a changed word, one correctly cited, one overlap.
 import type { SimilarityExclusion, SimilarityReport } from "../../../../../../src/client/work-similarity";
 
-const FIRST = "Građani rjeđe koriste autobus jer kasni";
+const FIRST = "Građani rjeđe koriste gradski autobus jer kasni";
 const SECOND = "Zasebna traka skraćuje put";
 export const TEXT = `Uvod\n${FIRST}. Vlastita rečenica.\n${SECOND}.\nLiteratura\nBarišić, T. (2019).`;
 const second = TEXT.indexOf(SECOND);
@@ -21,7 +21,7 @@ export const REPORT: SimilarityReport = {
     {
       sourceId: A, category: "uncited", start: first, end: first + FIRST.length, words: 6,
       same: [{ start: first, end: first + 14 }, { start: first + 22, end: first + FIRST.length }],
-      source: { before: "Ovako. ", text: "Građani rjeđe biraju autobus jer kasni", after: ".", same: [{ start: 0, end: 14 }, { start: 21, end: 38 }], page: null },
+      source: { before: "Ovako. ", text: "Građani rjeđe biraju gradski autobus jer kasni", after: ".", same: [{ start: 0, end: 14 }, { start: 21, end: 46 }], page: null },
       copy: { part: "page", fragment: "ductura-n0" },
     },
   ],

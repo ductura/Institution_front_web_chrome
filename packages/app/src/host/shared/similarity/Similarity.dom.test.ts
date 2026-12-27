@@ -118,7 +118,7 @@ describe("the report", () => {
     await show([DONE]);
     expect(host.textContent).toContain("37,5 %");
     expect([...chosen().querySelectorAll("dd")].map((one) => [...one.querySelectorAll("mark")].map((m) => m.textContent))).toEqual([
-      ["Građani rjeđe ", "autobus jer kasni"], ["Građani rjeđe ", "autobus jer kasni"]]);
+      ["Građani rjeđe ", "gradski autobus jer kasni"], ["Građani rjeđe ", "gradski autobus jer kasni"]]);
     const copy = chosen().querySelector("a")!;
     expect(copy.getAttribute("href")).toBe(`/api/v1/works/rad-1/similarity/sources/${"a".repeat(16)}?part=page#ductura-n0`);
     expect(copy.rel).toBe("noopener");
@@ -137,7 +137,7 @@ describe("the report", () => {
     await click(button(t.categories["correctly-cited"].name));
     expect(host.querySelectorAll("[id^=mjesto-]")).toHaveLength(1);
     expect(host.textContent).toContain("37,5 %");
-    const length = host.querySelector("select")!;
+    const length = host.querySelector("[data-setting=minWords]") as HTMLSelectElement;
     await act(async () => { length.value = "30"; length.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(chosen().textContent).toContain(t.nothingShown);
     await click(button(t.showAll));
@@ -200,7 +200,7 @@ describe("leaving a source out of the share", () => {
     await click(button(t.restoreConfirm));
     expect(restore).toHaveBeenCalledExactlyOnceWith("rad-1", EXCLUSION.exclusionId, "Ipak nije iz zadatka.");
     expect(host.querySelector("[data-similarity-notice]")?.textContent).toBe(t.restoredDone(37.5));
-    expect(host.querySelector("details")?.textContent).toContain("Ipak nije iz zadatka.");
+    expect(host.querySelector("[data-similarity-excluded] details")?.textContent).toContain("Ipak nije iz zadatka.");
     expect(host.querySelector("[data-similarity-before]")).toBeNull();
   });
   it("shows the student the same record without the means to change it", async () => {
@@ -217,4 +217,39 @@ it("the link stands only where the check exists", async () => {
     await act(async () => { root.render(h(SimilarityLink, { documentId: "rad-1", port, children: "ulaz" })); });
     expect(host.textContent).toBe(shows ? "ulaz" : "");
   }
+});
+
+describe("the settings of the report", () => {
+  const share = () => host.querySelector("[data-similarity-share]")!.textContent;
+  const box = (name: string) => host.querySelector<HTMLInputElement>(`[data-setting="${name}"]`)!;
+
+  it("counts again when a kind is added, says what changed and goes back to the server's number", async () => {
+    await show([DONE], "teacher");
+    expect(share()).toBe("37,5 %");
+    expect(box("correctly-cited").checked).toBe(false);
+    expect(box("correctly-cited").closest("label")!.textContent).toContain(t.settings.with(t.share(62.5)));
+    box("correctly-cited").focus();
+    await click(box("correctly-cited"));
+    expect(share()).toBe("62,5 %");
+    expect(document.activeElement).toBe(box("correctly-cited"));
+    const changed = host.querySelector("[data-similarity-changed]")!;
+    expect(changed.textContent).toContain(t.settings.usual(t.share(37.5)));
+    expect(changed.textContent).toContain(t.settings.added("citat s navodom"));
+    expect(box("correctly-cited").closest("label")!.textContent).toContain(t.settings.without(t.share(37.5)));
+    await click(button(t.settings.reset));
+    expect(share()).toBe("37,5 %");
+    expect(host.querySelector("[data-similarity-changed]")).toBeNull();
+    expect(document.activeElement?.tagName).toBe("SUMMARY");
+  });
+  it("leaves an excluded source out under every setting", async () => {
+    await show([WITHOUT]);
+    expect(share()).toBe("0 %");
+    await click(box("correctly-cited"));
+    expect(share()).toBe("25 %");
+  });
+  it("offers nothing while the internet is still searched", async () => {
+    const report = { ...REPORT, internet: { ...REPORT.internet!, running: true } };
+    await show([ready({ state: "done", ...DRAFT, report, exclusions: [], share: SHARE })]);
+    expect(host.querySelector("[data-similarity-settings]")).toBeNull();
+  });
 });
