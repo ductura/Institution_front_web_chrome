@@ -209,7 +209,7 @@ export function LiteratureList({ assignmentId, sync }: {
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
     {/* Uredjivac-paneli: the work on the whole list, under it. A work that is only read keeps "Uskladi literaturu": its window
         also shows the state of the list. */}
-    {editable && <PdfSourcePreview choose={(query, file) => setOpen({ kind: "new", pdf: { query, file, attach: true } })} />}
+    {editable && <PdfSourcePreview area={anchor} choose={(query, file) => setOpen({ kind: "new", pdf: { query, file, attach: true } })} />}
     {(editable || sync) && <div data-ogl=""><Group title={t.manage}>
       {sync && <Entry icon="Library" title={t.syncSources} onClick={() => setOpen({ kind: "sync" })} />}
       {editable && <Entry icon="FileUp" title={t.importSources} onClick={() => setOpen({ kind: "import" })} />}
