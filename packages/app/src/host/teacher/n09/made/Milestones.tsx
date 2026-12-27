@@ -43,7 +43,7 @@ export function Milestones({ player, spans, texts, sent, submissions, onOpen }: 
           <li key={kind}>
             <button type="button" data-moment={kind} aria-description={level} onClick={(event) => onOpen(event.currentTarget, index)}>
               {kind === "import" ? <EventIcon kind="import" /> : <KindIcon name={icon} />}
-              <strong>{label}{evidence && <span title={level}> ({messagesHr.summary.evidenceKinds[evidence]})</span>}</strong>
+              <strong>{label}{evidence && <span aria-hidden="true" title={level}> ({messagesHr.summary.evidenceKinds[evidence]})</span>}</strong>
               <span title={span ? sessionDate(span.startedAt) : undefined}>{span ? `${sessionDay(span.startedAt)}, ${madeMessages.session(span.number).toLowerCase()}` : `Promjena ${index}`}</span>
               <em aria-hidden="true">Otvori<LinkArrow /></em>
             </button>

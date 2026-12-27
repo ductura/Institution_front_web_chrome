@@ -1027,7 +1027,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   // R-43: the sheet without one insertion. Any move in the record turns it off.
   const left = useMemo(() => (without !== null && lineage !== null && nodes !== null ? withoutChange(nodes, lineage, without.change) : null), [without, lineage, nodes]);
   const places = useMemo(() => (left !== null && lineage !== null && without !== null && nodes !== null ? placesOf(left, lineage, without.change, nodes) : null), [left, lineage, without, nodes]);
-  if (hunt !== null && (scoped !== hunt || compare || !popOpen)) setHunt(null);
+  if (hunt !== null && (scoped !== hunt || compare || peekAt !== null || !popOpen)) setHunt(null);
   if (without !== null && (without.at !== n || playing || compare || peekAt !== null || !popOpen || left === null)) setWithout(null);
   const closeDialog = useCallback(() => { setDialog(null); setLinkHref(null); setParagraphId(null); setWithout(null); }, []);
   const openDialog = (which: NonNullable<typeof dialog>) => { setPlaying(false); setDialog(which); };
@@ -1336,7 +1336,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const fromMore = (to: number) => { closeDialog(); seek(to); };
   // Use the very same documentAt(n) projection as the displayed sheet, including grouped steps.
   const practice = perspective === "student" && submitted !== null && practiceCurrent && record.end === "complete"
-    && popOpen && change !== null && !held && !compare && !peek && !preview && !here.length && nodes !== null;
+    && popOpen && change !== null && !held && !compare && !peek && without === null && !preview && !here.length && nodes !== null;
   // Build examples only on request, from the visible part of this receipt-bound record.
   const examples = () => dialog === "practice" && practice
     ? practiceMoments(player, spans, sent, trackSteps.filter(step => {

@@ -27,5 +27,6 @@ it.each(["observed", "imported", null] as const)("shows %s evidence on the first
   const first = host.querySelector('[data-moment="text"]');
   expect(first?.querySelector("strong")?.textContent).toBe(kind ? `Prvi tekst (${messagesHr.summary.evidenceKinds[kind]})` : "Prvi tekst");
   expect(first?.getAttribute("aria-description")).toBe(kind ? eventMessages.level(kind) : null);
+  expect(first?.querySelector("strong span")?.getAttribute("aria-hidden")).toBe(kind ? "true" : undefined);
   expect(host.querySelector('[data-moment="submission"]')?.getAttribute("aria-description")).toBeNull();
 });

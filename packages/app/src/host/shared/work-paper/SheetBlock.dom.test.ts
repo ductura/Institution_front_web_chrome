@@ -135,3 +135,13 @@ it("keeps an actual removal in a comparison readable as deleted text", () => {
   expect(block.querySelector("del")?.textContent).toBe("Uvod");
   expect(block.querySelector("[data-omission]")).toBeNull();
 });
+
+it("names omissions before, between and after the only remaining atoms without adding selectable words", () => {
+  const node = { ...paragraph(""), children: [{ type: "footnote", text: "Bilješka" }, { type: "citation", sourceId: "s" }] } as unknown as DocumentNodeV3;
+  const block = mount({ node, look: { omissionLabel: "Izostavljeno" }, noteNumbers: new Map([[0, 1]]),
+    highlights: [0, 1, 2].map(atomBoundary => ({ from: 0, to: 0, kind: "removed" as const, atomBoundary })) });
+  expect(Array.from(block.children, el => el.getAttribute("data-atom") ?? el.getAttribute("aria-label")))
+    .toEqual(["Izostavljeno", "footnote", "Izostavljeno", "citation", "Izostavljeno"]);
+  expect(block.querySelectorAll('[data-omission][role="img"]')).toHaveLength(3);
+  expect(block.textContent).not.toContain("Izostavljeno");
+});

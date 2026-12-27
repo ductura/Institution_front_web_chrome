@@ -65,7 +65,12 @@ it("preserves footnote contents and citations even when all paragraph text goes"
   const note = { type: "footnote", text: "Bilješka", content: [text("Bilješka"), citation] };
   const doc = [node("a", text(INSERT), note, citation)];
   const lineage = lineageOf(new Map([["a", [change(1, null, INSERT)]]]), 1);
-  expect(withoutChange(doc, lineage, 1)?.[0]?.children).toEqual([note, citation]);
+  const left = withoutChange(doc, lineage, 1)!;
+  expect(left[0]?.children).toEqual([note, citation]);
+  expect(placesOf(left, lineage, 1, doc).get("a")).toEqual([{ from: 0, to: 0, kind: "removed", atomBoundary: 0 }]);
+  const split = [node("a", note, text(INSERT.slice(0, 3)), text(INSERT.slice(3, 10), ["bold"]), citation, text(INSERT.slice(10)))];
+  const rest = withoutChange(split, lineage, 1)!;
+  expect(placesOf(rest, lineage, 1, split).get("a")?.map(m => m.atomBoundary)).toEqual([1, 2]);
 });
 
 it("keeps Unicode pairs intact and counts characters rather than UTF-16 units for eligibility", () => {

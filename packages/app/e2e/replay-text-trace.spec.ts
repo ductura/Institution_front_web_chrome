@@ -1,7 +1,7 @@
 // R-42, R-43 and R-54 in the replay window: a few questions to a change, the work without one insertion, and only what stayed or
 // was discarded. By keyboard, at 1440 and 360 px, in both themes, for the student and the teacher. Invented text only.
 import { axe, setTheme } from "./a11y/check";
-import { serveReplay } from "./fixtures/replay-annotations";
+import { serveReplay, serveSubmittedReplay } from "./fixtures/replay-annotations";
 import { expect, test } from "./fixtures/test";
 import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, type V4Edit } from "../../../src/client/replay-record/replay-record-v4.fixture";
 
@@ -57,6 +57,12 @@ for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) {
     await expect(pop.getByRole("document")).not.toContainText("anketi");
     await expect(imagined.getByRole("button")).toBeFocused();
     await check("r43-bez-umetka");
+    const sheet = pop.getByRole("region", { name: /Zamišljeni prikaz bez umetka iz promjene 4/ });
+    for (const key of ["Home", "End", "Space"]) {
+      await sheet.press(key);
+      await expect(imagined).toBeVisible();
+      await expect(sheet).toBeFocused();
+    }
     await page.keyboard.press("Escape");
     await expect(pop.locator("dialog")).toHaveCount(0);
     await expect(pop.getByRole("document")).toContainText("anketi");
@@ -90,3 +96,31 @@ for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) {
     await expect(pop.getByLabel("Položaj u zapisu")).toHaveAttribute("max", "1");
   });
 }
+
+test("practice follows the real sheet and a before view ends the hunt", async ({ page }) => {
+  const end = (text: string): V4Edit => s => s.tr.insertText(text, s.doc.content.size - 1);
+  const b = await buildRecordV4([[end("Mediji oblikuju javnu raspravu."), end(INSERT)]]);
+  const { path } = await serveSubmittedReplay(page, { workId: V4_DOCUMENT_ID, total: 2,
+    record: { startDocument: V4_START_JCS, segments: b.segments, head: b.head, resumeDocuments: {} } }, 2);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(path + "&promjena=2");
+  const pop = page.locator("[data-rp-window]");
+  const practice = pop.getByRole("button", { name: "Vježbaj od ovog trenutka" });
+  await expect(practice).toBeVisible();
+  const paragraph = pop.locator("[data-open-paragraph]").first();
+  const dialog = pop.locator("#rp-paragraph");
+  await paragraph.press("Enter");
+  await dialog.getByRole("button", { name: "Rad bez jednog umetka" }).press("Enter");
+  await dialog.getByRole("button", { name: /^Promjena 2: / }).press("Enter");
+  await expect(pop.locator("[data-imagined]")).toBeVisible();
+  await expect(practice).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(practice).toBeVisible();
+
+  await paragraph.press("Enter");
+  await dialog.getByRole("button", { name: "Označi dva mjesta na traci" }).press("Enter");
+  await expect(pop.locator("[data-hunt]")).toBeVisible();
+  await pop.getByRole("button", { name: "Prikaži stanje prije ove promjene" }).press("Enter");
+  await expect(pop.getByRole("document")).not.toContainText("anketi");
+  await expect(pop.locator("[data-hunt]")).toHaveCount(0);
+});

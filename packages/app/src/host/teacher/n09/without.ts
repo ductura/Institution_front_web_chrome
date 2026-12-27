@@ -73,16 +73,19 @@ export function insertsIn(lineage: TextLineage, id: string, nodes?: readonly Doc
 /** Zero-width marks, in sheet order (history order can differ after a move).
  * A whole missing paragraph is marked at the nearest preceding text boundary. */
 export function placesOf(left: readonly DocumentNodeV3[], lineage: TextLineage, change: number, nodes: readonly DocumentNodeV3[]) {
-  const places = new Map<string, { from: number; to: number; kind: "removed" }[]>();
-  const put = (id: string, at: number) => {
+  const places = new Map<string, { from: number; to: number; kind: "removed"; atomBoundary?: number }[]>();
+  const put = (id: string, at: number, atomBoundary?: number) => {
     let own = places.get(id);
     if (!own) places.set(id, own = []);
-    if (own.at(-1)?.from !== at) own.push({ from: at, to: at, kind: "removed" });
+    const last = own.at(-1);
+    if (last?.from !== at || last.atomBoundary !== atomBoundary)
+      own.push({ from: at, to: at, kind: "removed", ...(atomBoundary === undefined ? {} : { atomBoundary }) });
   };
   const kept = new Map<string, DocumentNodeV3>(left.map(node => [node.id, node]));
   let before: DocumentNodeV3 | undefined;
   let leading = false;
-  for (const { id } of nodes) {
+  for (const original of nodes) {
+    const { id } = original;
     const node = kept.get(id);
     if (!node) {
       if (before) put(before.id, nodeText(before).length);
@@ -91,6 +94,16 @@ export function placesOf(left: readonly DocumentNodeV3[], lineage: TextLineage, 
     }
     const writers = lineage.writers.get(id);
     if (leading && nodeText(node)) { put(id, 0); leading = false; }
+    // With only atoms left all text offsets are zero. Count the retained children
+    // to tell an omission before a citation from one after it.
+    if (writers?.length && writers.every(writer => writer === change)) {
+      let boundary = 0;
+      for (const run of original.children) {
+        if (run.type === "text" && run.text) put(id, 0, boundary);
+        else boundary++;
+      }
+      continue;
+    }
     let at = 0;
     for (const writer of writers ?? []) {
       if (writer === change) put(id, at); else at++;

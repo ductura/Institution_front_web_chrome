@@ -32,6 +32,10 @@ export function Stage({ stageRef, folio, children, style, previewLabel }: {
 }) {
   return (
     <div className={`${styles.stage} ${stageStyles.stage}`} ref={stageRef} style={style}
+      onKeyDown={e => {
+        // Leave native scrolling on the focused preview to the browser. Escape and Tab still belong to the window.
+        if (previewLabel && e.target === e.currentTarget && ["Home", "End", "PageUp", "PageDown", "ArrowUp", "ArrowDown", " ", "Spacebar"].includes(e.key)) e.stopPropagation();
+      }}
       {...(previewLabel ? { tabIndex: 0, role: "region", "aria-label": previewLabel } : {})}>
       <div className={`${styles.sheetCol} ${manuscript.frame}`}>
         {folio != null && (
