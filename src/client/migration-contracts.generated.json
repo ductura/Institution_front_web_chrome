@@ -48733,6 +48733,12 @@
                         "description": "Since API 1.257.0: true marks a range of kind pasted_unknown whose source was not confirmed as typing, a paste, an import or the assistant; absent otherwise. Only with kind pasted_unknown and without changeId, otherwise 422.",
                         "const": true,
                         "type": "boolean"
+                      },
+                      "note": {
+                        "minimum": 0,
+                        "maximum": 999999,
+                        "description": "Since API 1.503.0: the range stands in the text of a note (footnote) of the block, start and end counted in that text; the value is the place of the note among the notes of the block in this revision, from 0, other atoms not counted. Absent: the block's own text. Sent only while the server has ranges of notes turned on.",
+                        "type": "integer"
                       }
                     }
                   }
