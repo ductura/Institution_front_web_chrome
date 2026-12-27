@@ -1,7 +1,7 @@
 "use client";
 
 // OPORAVAK-SLANJA: mounted beside the open work. Before a page of the app is left, words only the sheet holds are saved
-// once more; if the device still lacks them, the student is told and may take them, stay or leave. Closing the tab has
+// once more; if the device still lacks them, the student is told and may save again, take them, stay or leave. Closing the tab has
 // the browser's own question (LocalDocument).
 import { Dialog } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
@@ -29,6 +29,7 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
   // Once the session has ended the sheet is gone; the question and its export go with it, and every step is free.
   const signedOut = useLocalSignedOutIfAny();
   const [asked, setAsked] = useState(false);
+  const [trying, setTrying] = useState<"now" | "failed" | null>(null);
   // The last step asked for; a later one replaces it, and "Ostani" drops it.
   const step = useRef<(() => void) | null>(null);
 
@@ -44,7 +45,7 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
       void keepText().catch(() => null).then(() => {
         saving = false;
         if (!mounted) return;
-        if (lacksText()) setAsked(true);
+        if (lacksText()) { setTrying(null); setAsked(true); }
         else step.current?.();
       });
       return true;
@@ -90,6 +91,7 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
     const releaseArrivals = holdArrivals(arrive);
     return () => {
       mounted = false;
+      step.current = null;
       release();
       history?.removeEventListener("navigate", traverse);
       releaseArrivals();
@@ -98,18 +100,32 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
 
   if (!asked || signedOut) return null;
   const stay = () => { step.current = null; setAsked(false); };
+  const leave = () => { const go = step.current; stay(); go?.(); };
+  // Once the device has the words there is nothing to ask, and the step goes on.
+  const again = () => {
+    if (keepText === null || lacksText === null || trying === "now") return;
+    setTrying("now");
+    void keepText().catch(() => null).then(() => {
+      setTrying(lacksText() ? "failed" : null);
+      if (step.current !== null && !lacksText()) leave();
+    });
+  };
   return (
     <Dialog open sheet title={t.title} onClose={stay}>
       <OglScope />
       <div className={styles.stack} data-leave-work>
         <div className={styles.infoBox}>
           <p>{t.unsaved}</p>
-          {editor !== null && (
-            <div className={styles.choices}><button type="button" className={og.entry} onClick={() => { if (!editor.isDestroyed) exportText(editor); }}><span><b>{messagesHr.editor.exportText}</b></span></button></div>
-          )}
+          <div className={styles.choices}>
+            <button type="button" className={og.entry} aria-disabled={trying === "now"} onClick={again}><span><b>{t.again}</b></span></button>
+            {editor !== null && (
+              <button type="button" className={og.entry} onClick={() => { if (!editor.isDestroyed) exportText(editor); }}><span><b>{messagesHr.editor.exportText}</b></span></button>
+            )}
+          </div>
+          <p role="status">{trying === "failed" ? t.againFailed : null}</p>
         </div>
         <div className={og.foot}>
-          <button type="button" className={og.quiet} onClick={() => { setAsked(false); step.current?.(); }}>{t.leave}</button>
+          <button type="button" className={og.quiet} onClick={leave}>{t.leave}</button>
           <button type="button" className={og.primary} onClick={stay}>{t.stay}</button>
         </div>
       </div>

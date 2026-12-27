@@ -78,6 +78,20 @@ test("a link: the student is told, can take the text, stay, or leave", async ({ 
   await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
 });
 
+test("the save can be tried again from the question: it says when the text is still not saved, and goes on once it is", async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  await leaveByLink(page);
+  const again = question(page).getByRole("button", { name: t.again });
+  await again.click();
+  await expect(question(page).getByRole("status")).toHaveText(t.againFailed);
+  await expect(page).toHaveURL(new RegExp(`${WORK}$`));
+  await fullDisk(page, false);
+  await again.click();
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+  await page.goto(WORK);
+  await expect(editorOf(page)).toContainText(LAST, { timeout: 20_000 });
+});
+
 test("Back inside the app asks the same, and goes where it was going once the student leaves", async ({ page }) => {
   await lastWordsOnlyInTheSheet(page);
   await page.evaluate(() => history.back());
