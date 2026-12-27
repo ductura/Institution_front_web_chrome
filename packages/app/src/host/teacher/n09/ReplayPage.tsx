@@ -54,6 +54,7 @@ import { madeMessages } from "./made/messages.hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { replayStart, sentenceStart } from "./start";
+import { previousView, seeView, viewTrail, type View, type ViewTrail } from "./view-history";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
@@ -440,6 +441,29 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
 
   const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: histories.get(id) ?? player.paragraphHistory(id) })), [histories, player, change]);
   const [compare, setCompare] = useState(false);
+  // R-185: the views left behind while this window is open. The quick review and the comparison are not views of their own.
+  const trail = useRef<ViewTrail | null>(null);
+  const [canReturn, setCanReturn] = useState(false);
+  useEffect(() => {
+    if (!popOpen) { trail.current = null; setCanReturn(false); return; }
+    if (preview || compare) return;
+    const view: View = { n, scoped, portion, filter, only };
+    trail.current = trail.current === null ? viewTrail(view) : seeView(trail.current, view, steps, playing, Date.now());
+    setCanReturn(trail.current.past.length > 0);
+  }, [popOpen, preview, compare, n, scoped, portion, filter, only, steps, playing]);
+  const returnToPrevious = () => {
+    const back = trail.current && previousView(trail.current);
+    if (!back) return;
+    trail.current = back.trail;
+    const view = back.view as View & { filter: ReadonlySet<LookKind> };
+    seek(view.n);
+    setParagraphScope(view.scoped);
+    setPortion(view.portion);
+    setFilter(view.filter);
+    setOnly(view.only);
+    setLoop(null);
+    setCanReturn(back.trail.past.length > 0);
+  };
   const [pinned, setPinned] = useState<{
     label: string; document: typeof priorDocument; blocks: typeof priorNodes; at: number; session: number | null;
   } | null>(null);
@@ -1466,6 +1490,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           setPlaying(false);
         }} note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
           closeRef={closeRef} onClose={closePop} {...(leave === undefined ? {} : { exit: leave })} textOnly={textOnly} onTextOnly={toggleTextOnly}
+          onPrevious={canReturn && !compare && !preview ? returnToPrevious : undefined}
           onSearch={() => openSearch()}
           onLook={openLook} />
       <div className={`${panelStyles.main} ${display.main}`}>

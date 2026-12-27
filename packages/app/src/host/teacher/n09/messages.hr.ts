@@ -147,6 +147,8 @@ export const n09Messages = {
   barSearch: "Pretraži zapis",
   barSearchShort: "Pretraži",
   barLook: "Izgled",
+  barPrevious: "Natrag na prethodni pogled",
+  barPreviousShort: "Prethodni pogled",
   barTextOnly: "Samo tekst",
   changeWord: "Promjena",
   popLegend: "Što znače oznake",

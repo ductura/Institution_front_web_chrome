@@ -12,12 +12,14 @@ import { n09Messages as m } from "./messages.hr";
 /** The way out: the name of the place the replay was opened from. With an address it goes there, without one it closes the window. */
 export type Exit = { label: string; href?: string | undefined };
 
-export function TopBar({ review, work, compare = false, onCompare, note, onSearch, onLook, onTextOnly, textOnly = false, exit = { label: m.popClose }, closeRef, onClose }: {
+export function TopBar({ review, work, compare = false, onCompare, note, onPrevious, onSearch, onLook, onTextOnly, textOnly = false, exit = { label: m.popClose }, closeRef, onClose }: {
   review?: ReactNode;
   /** The work under the title, when the page has read it. */
   work?: string | null;
   compare?: boolean; onCompare?: () => void;
   note?: string | null;
+  /** Absent while there is no earlier view to return to. */
+  onPrevious?: (() => void) | undefined;
   onSearch?: () => void; onLook?: () => void; onTextOnly?: () => void; textOnly?: boolean;
   exit?: Exit; closeRef: Ref<HTMLElement>; onClose: () => void;
 }) {
@@ -37,6 +39,9 @@ export function TopBar({ review, work, compare = false, onCompare, note, onSearc
           {work != null && <p data-work>{work}</p>}
         </div>
         <nav aria-label={m.barTools}>
+          {onPrevious && <button type="button" className="q" aria-label={m.barPrevious} onClick={onPrevious}>
+            <KindIcon name="restore" /><span>{m.barPreviousShort}</span>
+          </button>}
           <button type="button" className="q" aria-label={m.barCompareLabel} aria-pressed={compare} onClick={onCompare}>
             <KindIcon name="compare" /><span>{m.barCompare}</span>
           </button>
