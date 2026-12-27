@@ -93,6 +93,7 @@ describe("N-10 SummaryPage", () => {
     // DIZ-MIRNO-SAZETAK: the state of the record is the page's one highlighted surface, above the sections.
     const state = host.querySelector("[data-record-state] section")!;
     expect(document.getElementById(state.getAttribute("aria-labelledby")!)?.textContent).toBe("Stanje zapisa");
+    expect(host.querySelector("[data-record-state]")?.textContent).toContain("izvedeno");
     expect(state.compareDocumentPosition(host.querySelectorAll("h2")[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const text = host.textContent ?? "";
     expect(text).toContain("Isti sažetak vide student i nastavnik.");
@@ -116,6 +117,7 @@ describe("N-10 SummaryPage", () => {
     expect((host.textContent ?? "").match(/Trenutačno nije dostupno\./g)?.length).toBe(4);
     expect(host.textContent).toContain("Zapis nema praznina.");
     expect(host.textContent).toContain("Zapis je cjelovit.");
+    expect(host.querySelector("[data-record-state]")?.textContent).toContain("izvedeno");
     expect(host.textContent).not.toContain("Raspon praznine nije uračunat.");
   });
 
@@ -298,6 +300,7 @@ describe("N-10 SummaryPage, steps not received (OS-2)", () => {
       const host = await show(fakeN10Port(summary), { replayHref: "/w/reprodukcija" });
       const row = host.querySelector("#sm-praznine li")!;
       expect(row.textContent).toContain("Vrsta dokaza: izjavljeno.");
+      expect(host.querySelector("[data-record-state]")?.textContent).toContain("izvedeno");
       expect(row.textContent?.match(/10:02/g)).toHaveLength(1);
       const link = row.querySelector("a")!;
       expect(link?.textContent).toBe("Potraži sesiju");

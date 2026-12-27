@@ -237,13 +237,15 @@ function Sections({ read, replayHref, record, overview }: {
 
 /**
  * DIZ-MIRNO-SAZETAK: the one highlighted surface of this detail page is the state of the record (complete or with
- * gaps), the single fact a reader needs first. The wording is the data's own: the same two lines as before.
+ * gaps). R-27: the state is derived from both lists. Each gap keeps its own kind of evidence.
  */
 function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
   const { summary } = read;
   return (
     <div className={local.state} data-record-state={summary.recordState}>
-      <Highlight label={text.stateTitle} title={gapCount(summary) > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
+      <Highlight label={text.stateTitle}
+        title={<>{gapCount(summary) > 0 ? text.stateGaps : text.stateComplete} <Tag>{text.derived}</Tag></>}
+        meta={text.stateUnchanged} />
     </div>
   );
 }

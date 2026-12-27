@@ -233,7 +233,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
             </>}</Extra>
         </> : undefined}
       </Part>
-      <Part title={t.record.title} tag={observed} state={s.record.state}>
+      <Part title={t.record.title} tag={derived} state={s.record.state}>
         {s.record.unchanged ? <p className="meta">{s.record.unchanged}</p> : undefined}
       </Part>
       <Part title={t.provenance.title}>
