@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { targets, previewOnPage } from "./LiveMotion";
 import { groups, parts, play, reduced, type Motion, type Part } from "./motion-catalogue";
 
 const page = '[data-shell] > [data-page="true"]';
@@ -77,39 +78,75 @@ export function useMotion(value: Motion, route: string) {
 }
 
 export function MotionPicker({ value, change }: { value: Motion; change: (next: Motion) => void }) {
-  const [part, setPart] = useState<Part>("page");
+  const [part, setPart] = useState<Part>("tabs");
   const [trial, setTrial] = useState<number>();
   const [blocked, warn] = useState(false);
-  const sample = useRef<HTMLDivElement>(null);
+  const [items, list] = useState<ReturnType<typeof targets>>([]);
+  const [which, pick] = useState(0);
+  const cancel = useRef<(() => void) | undefined>(undefined);
+  const [opened, open] = useState(false);
   const group = groups[part];
   const index = trial ?? value[part] ?? 0;
-  const preview = (i: number) => {
+  useEffect(() => {
+    if (!opened) return;
+    const update = () => {
+      const next = targets(part);
+      list(old => old.length === next.length && old.every((item,i) => item.el === next[i]?.el && item.name === next[i]?.name) ? old : next);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    const main = document.querySelector("[data-shell] > [data-page]");
+    if (main) observer.observe(main, {childList:true,subtree:true,attributes:true,attributeFilter:["open","aria-busy","hidden"]});
+    window.addEventListener("resize",update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize",update);
+      cancel.current?.();
+    };
+  }, [opened, part]);
+  const active = items[which] ?? items[0];
+  const preview = (i: number, target = active) => {
+    cancel.current?.();
     setTrial(i);
     warn(reduced());
-    if (sample.current) play(sample.current, part, i);
+    if (!reduced() && target?.el.isConnected) cancel.current = previewOnPage(target.el, part, i);
   };
   return <details className="motionCatalogue" onToggle={event => {
-    if (event.currentTarget.open) event.currentTarget.scrollIntoView?.({ block: "start" });
+    open(event.currentTarget.open);
+    const panel = event.currentTarget.closest(".appearancePanel");
+    if (panel) panel.scrollTop = 0;
   }}>
-    <summary>Animacije <span>100 efekata</span></summary>
+    <summary>Animacije <span>{opened ? "Zatvori" : "100 efekata"}</span></summary>
+    {opened && <div className="motionBody">
     <label>Dio sučelja
-      <select value={part} onChange={e => { setPart(e.target.value as Part); setTrial(undefined); warn(false); }}>
+      <select value={part} onChange={e => {
+        const next = e.target.value as Part;
+        setPart(next); list(targets(next)); pick(0); setTrial(undefined); warn(false);
+      }}>
         {parts.map(key => <option key={key} value={key}>{groups[key].title} ({groups[key].effects.length})</option>)}
       </select>
     </label>
-    <div className="motionStage">
-      <div ref={sample} data-example={part}>
-        {part === "status" && "✓ "}{group.sample}
-        {part === "loading" && <progress max={100} value={68} />}
-      </div>
-    </div>
-    <button className="repeatMotion" type="button" onClick={() => preview(index)}>Ponovi pregled</button>
+    {active ? <label>Prikaži na
+      <select value={items.indexOf(active)} onChange={e => {
+        const next = Number(e.target.value);
+        pick(next);
+        preview(index,items[next]);
+      }}>
+        {items.map(({name},i) => <option key={i} value={i}>{name}</option>)}
+      </select>
+    </label> : <p role="status">Ovaj dio trenutačno nije prikazan. Otvori ga za pregled ili odaberi drugu skupinu.</p>}
+    {active && part === "dialog" && active.el.matches("[aria-haspopup=dialog]") &&
+      <small>Za pregled otvaranja odaberi efekt pa otvori dijalog na stranici.</small>}
+    <button className="repeatMotion" type="button" disabled={!active} onClick={() => preview(index)}>
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6Z"/></svg>
+      Ponovi na stranici
+    </button>
     {blocked && <p role="status">Animacije su ograničene u postavkama uređaja, kretanja ili stila Fokus.</p>}
     <div className="motionOptions" role="group" aria-label="Isprobaj efekt">
       {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={i === index}
         onClick={() => preview(i)}>{i === value[part] && "✓ "}{name}</button>)}
     </div>
-    <small aria-live="polite">Aktivno za ovu skupinu: {group.effects[value[part] ?? -1]?.[0] ?? "Zadano"}</small>
+    <small aria-live="polite">Trenutno je odabrano „{group.effects[value[part] ?? -1]?.[0] ?? "Zadano"}”</small>
     <div className="motionActions">
       <button type="button" onClick={() => change({ ...value, [part]: index })}>Primijeni efekt</button>
       <button type="button" onClick={() => {
@@ -119,5 +156,6 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
         setTrial(undefined);
       }}>Vrati zadano</button>
     </div>
+    </div>}
   </details>;
 }
