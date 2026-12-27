@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createApi } from "./api";
+import { createApi, responseMatches } from "./api";
 import { confirmImport, countWords, DOCX_REVIEW_ROUTE, fileBase64, importFormatOf, previewImport, reviewDocxImport, type ImportPreview, type ImportText } from "./import";
 
 // ED-20 (NF2-P19): the import client over the generated contract, with a fake api. Invented ids and text.
@@ -63,6 +63,23 @@ describe("reviewDocxImport", () => {
     const { api, asked } = routes({ [DOCX_REVIEW_ROUTE]: answer, [OLD]: V4 });
     expect(await reviewDocxImport(D, file("rad.docx"), api)).toBeUndefined();
     expect(asked).toEqual([DOCX_REVIEW_ROUTE]);
+  });
+  it("takes underline, formulas and lists through the closed answer check, and nothing beside them", async () => {
+    const node = (n: number) => `66666666-6666-4666-8666-66666666666${n}`;
+    const content = { schemaVersion: 5, sources: [], nodes: [
+      { type: "paragraph", id: node(1), children: [{ type: "text", text: "Podcrtano", marks: ["underline", "imported"] }, { type: "inlineFormula", tex: "x^2" }] },
+      { type: "formula", id: node(2), tex: "a+b" },
+      { type: "orderedItem", id: node(3), level: 1, listStyle: "lowerLetterParen", start: 3, children: [{ type: "text", text: "Stavka", marks: ["imported"] }] },
+    ] };
+    const omitted = [{ omittedKind: "image", count: 2 }];
+    const body = { importId: I, manifestSha256: SHA, source: "import", evidenceKind: "imported", fileFormat: "docx", content, traces: [], omitted, rawByteLength: 10, fileName: "rad.docx" };
+    const matches = (value: object) => responseMatches(DOCX_REVIEW_ROUTE, 200, value, JSON.stringify(value).length);
+    expect(matches(body)).toBe(true);
+    expect(matches({ ...body, invented: true })).toBe(false);
+    const { fileName: _left, ...short } = body;
+    expect(matches(short)).toBe(false);
+    const api = createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async () => Response.json(body) });
+    expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content, omitted });
   });
   it("tells a missing route from an invalid answer through the real client", async () => {
     const paths: string[] = [];

@@ -153901,8 +153901,8 @@
       ]
     }
   },
-  "work.imports.preview-lists.post": {
-    "path": "/api/v1/works/{documentId}/imports/preview-lists",
+  "work.imports.review.post": {
+    "path": "/api/v1/works/{documentId}/imports/review",
     "method": "POST",
     "params": {
       "type": "object",
@@ -153946,7 +153946,7 @@
     },
     "responses": {
       "200": {
-        "description": "the review of a DOCX read as document v5 with its lists, its pictures stored as attachments of the work",
+        "description": "the review of a DOCX read as document v5 with its lists, its pictures counted as left out, nothing stored",
         "content": {
           "application/json": {
             "schema": {

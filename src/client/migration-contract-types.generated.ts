@@ -6242,7 +6242,7 @@ export type MigrationOperations = {
     success: { status: 200; body: { "comments": ({ "threadId": string; "commentId": string; "revision": number })[]; "declarations": ({ "attempt": number; "revision": number })[] }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
-  "work.imports.preview-lists.post": {
+  "work.imports.review.post": {
     params: { "documentId": string };
     query: undefined;
     body: { "fileBase64": string; "fileName": string | null };

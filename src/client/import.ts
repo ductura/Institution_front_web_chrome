@@ -21,7 +21,7 @@ export type ImportBlock =
   | { type: "heading"; level: 1 | 2 | 3; children: ImportText[] };
 
 /** The review as document v5: underline, formulas and the markers, numbers and levels of lists. The only place that names its route. */
-export const DOCX_REVIEW_ROUTE = "work.imports.preview-lists.post";
+export const DOCX_REVIEW_ROUTE = "work.imports.review.post";
 /** The review as document v4, for a server without the route above. */
 const DOCX_REVIEW_ROUTE_V4 = "work.imports.preview.post";
 type DocxReviewBody = MigrationOperations[typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];

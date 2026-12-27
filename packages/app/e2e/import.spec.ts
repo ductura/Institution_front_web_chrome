@@ -51,7 +51,7 @@ async function openEditor(page: Page, answers: Answers) {
     }
     if (req.method() === "POST" && path.endsWith("/imports")) { asked.push("preview"); return route.fulfill({ status: answers.preview.status, json: answers.preview.json }); }
     if (req.method() === "POST" && path.endsWith("/confirm") && path.includes("/imports/")) { asked.push("confirm"); return route.fulfill({ status: answers.confirm.status, json: answers.confirm.json }); }
-    const review = req.method() !== "POST" ? undefined : path.endsWith("/imports/preview") ? "v4" : path.includes("/imports/preview-") ? "v5" : undefined;
+    const review = req.method() !== "POST" ? undefined : path.endsWith("/imports/preview") ? "v4" : path.endsWith("/imports/review") ? "v5" : undefined;
     if (review) { asked.push(`review ${review}`); return route.fulfill((review === "v4" ? answers.reviewV4 : answers.review) ?? NO_ROUTE); }
     const result = generated.answer("student", req.method(), path);
     if (result === "hang") return undefined;
