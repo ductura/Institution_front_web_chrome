@@ -134,6 +134,11 @@ async function openLongDocument(page: Page, commits: { at: number; length: numbe
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 30_000 });
   await skipGuide(page);
+  // On a slow mobile open the first-visit tour can appear after skipGuide's initial wait.
+  if (page.viewportSize()?.width === 360) {
+    await page.addLocatorHandler(page.getByRole("button", { name: "Preskoči vodič" }),
+      (button) => button.click(), { noWaitAfter: true });
+  }
   await expect.poll(() => editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).count(), { timeout: 30_000 }).toBeGreaterThan(paragraphs / 2);
   // A placeholder (a paragraph far from the screen, once the window has settled) stands for one paragraph of WORDS_PER_PARAGRAPH words.
   const words = await editor.evaluate((el, perParagraph) => (el.textContent ?? "").split(/\s+/).filter(Boolean).length + el.querySelectorAll(".long-chapter-placeholder").length * perParagraph, WORDS_PER_PARAGRAPH);
@@ -211,17 +216,22 @@ async function report(testInfo: TestInfo, file: string, result: Record<string, u
 }
 
 /** Opens a document of `paragraphs`, types into its middle in bursts with pauses and reports what it measured to `file`. */
-async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number, file: string) {
+async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number, file: string, mobile?: { cpuSlowdown: number; bursts: number; chars: number }) {
   const commits: { at: number; length: number }[] = [];
   const { words } = await openLongDocument(page, commits, paragraphs);
+  if (mobile) {
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setCPUThrottlingRate", { rate: mobile.cpuSlowdown });
+  }
   await startProbe(page);
 
   // Realistic typing: bursts of characters with a pause after each, so that the 400 ms debounce flush lands in the pauses.
-  const perBurst = Math.ceil(CHARS / BURSTS);
+  const bursts = mobile?.bursts ?? BURSTS;
+  const perBurst = Math.ceil((mobile?.chars ?? CHARS) / bursts);
   // ASCII only: for characters without a key definition (š, č, ž) Playwright sends insertText and no keydown, which would not be measured.
   const sample = "Invented sentence about compost and soil moisture that is typed slowly. ";
   let typed = 0;
-  for (let b = 0; b < BURSTS; b++) {
+  for (let b = 0; b < bursts; b++) {
     const text = sample.repeat(4).slice(b * 3, b * 3 + perBurst);
     await page.evaluate(() => { ((window as unknown as { __perf: Probe }).__perf.bursts).push({ start: performance.now(), end: 0 }); });
     await page.keyboard.type(text, { delay: KEY_DELAY_MS });
@@ -244,7 +254,8 @@ async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number
   const result = {
     measuredAt: new Date().toISOString(),
     document: { words, paragraphs },
-    typing: { characters: typed, keyDelayMs: KEY_DELAY_MS, bursts: BURSTS, pauseMs: PAUSE_MS },
+    ...(mobile && { emulation: { viewport: page.viewportSize(), cpuSlowdown: mobile.cpuSlowdown } }),
+    typing: { characters: typed, keyDelayMs: KEY_DELAY_MS, bursts, pauseMs: PAUSE_MS },
     keystrokeToPaintMs: stats(paint),
     eventTimingThresholdMs: 16,
     eventTimingSlowEventsDurationMs: stats(keyEvents.map((e) => e.duration)),
@@ -303,6 +314,23 @@ test(`benchmark: typing on a work of ${pages} pages`, async ({ page }, testInfo)
   expect(result.pageDraws).toBeLessThanOrEqual(LIMIT_PAGE_DRAWS);
 });
 }
+
+// EF-59/85: emulate a small phone with a slow CPU during typing only. Two short bursts keep
+// the exclusive run bounded. Collect a baseline separately from the desktop latency gates.
+// From packages/app: MOBILE_TYPING=1 pnpm exec playwright test editor-typing-latency.spec.ts --workers=1 -g "mobile typing benchmark.*300 pages"
+test.describe("mobile typing benchmark", () => {
+  test.skip(process.env.MOBILE_TYPING !== "1", "Run the slow mobile benchmark with MOBILE_TYPING=1");
+  test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
+  for (const pages of [100, 200, 300]) {
+    test(`typing on a work of ${pages} pages with 4x CPU slowdown`, async ({ page }, testInfo) => {
+      test.setTimeout(420_000);
+      const { typed, paint } = await typeAndMeasure(page, testInfo, pages * PARAGRAPHS_PER_PAGE,
+        `typing-mobile-${pages}.json`, { cpuSlowdown: 4, bursts: 2, chars: 40 });
+      expect(typed).toBe(40);
+      expect(paint.length).toBeGreaterThan(typed * 0.9);
+    });
+  }
+});
 
 test("a large paste into a document of about 15 000 words stays within the long-task limit", async ({ page }, testInfo) => {
   test.setTimeout(180_000);
