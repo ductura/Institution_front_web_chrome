@@ -163,6 +163,11 @@ export type EvidenceSnapshot = SaverSnapshot & {
   receiptVerified: boolean;
   /** R-51: the server's minute in the last receipt verified in this page session, also while newer changes wait. Display only. */
   confirmedAt?: string;
+  /**
+   * OPORAVAK-SLANJA: the server takes no more changes of this device's text until the author chooses a text
+   * (`adoptServer` with "undelivered"): its oldest owed row was refused for good, or the recorder stopped and nothing is owed.
+   */
+  undelivered?: true;
   /** A send went unanswered and the current text is still in the local journal. Display only. */
   awaitingReply?: true;
   /**
@@ -259,6 +264,8 @@ export class EvidenceSession {
   private unsaved: BuiltSegment | null = null;
   /** KR-V4-RESOLUTION: the next covered segment keeps the local text over a conflict (`keepLocal`). */
   private resolution: EvidenceResolution | null = null;
+  /** OPORAVAK-SLANJA: that segment holds a text kept after steps that were not received. */
+  private stepsNotReceived = false;
   private restoreFromRevision: number | null = null;
   private restoreFlight: Promise<void> | null = null;
   private restoreAgain = false;
@@ -284,7 +291,7 @@ export class EvidenceSession {
   /** PM1-R01: the server revision the load's document is, when nothing was owed at load; else null. */
   private loadedAt: number | null = null;
   /** ED-POB-16: the text of this device the author kept, still to go into the loaded sheet. */
-  private kept: { document: SheetDocument; over?: number } | null = null;
+  private kept: { document: SheetDocument; over?: number; stepsNotReceived?: true } | null = null;
   private readonly id: string;
   private readonly now: () => Date;
   private readonly clock: () => number;
@@ -310,7 +317,9 @@ export class EvidenceSession {
     const state = this.state();
     const waiting = state === "ERROR" && this.waitingSeq === this.seq && this.loaded && !this.ended && !this.halted &&
       !this.saving && !this.unsaved && !failure && !refused && !stopped && !submitted && this.owed > 0;
-    return { ...(waiting ? { awaitingReply: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
+    const undelivered = this.loaded && !this.ended && !this.halted && !submitted &&
+      (this.owed > 0 ? this.refused : stopped);
+    return { ...(waiting ? { awaitingReply: true as const } : {}), ...(undelivered ? { undelivered: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
       ...(this.confirmedAt === null ? {} : { confirmedAt: this.confirmedAt }), failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
   }
 
@@ -411,7 +420,8 @@ export class EvidenceSession {
       const kept = await this.readKept();
       const valid = kept && (this.verified ? validAs(this.verified.schemaVersion, kept.document) : validateDocument(kept.document));
       this.kept = kept && valid?.ok && kept.revision === this.loadedAt
-        ? { document: valid.doc, ...(kept.over === undefined ? {} : { over: kept.over }) } : null;
+        ? { document: valid.doc, ...(kept.over === undefined ? {} : { over: kept.over }),
+          ...(kept.stepsNotReceived ? { stepsNotReceived: true as const } : {}) } : null;
     } catch (error) {
       return this.haltLoad(failureOf(error));
     }
@@ -459,7 +469,7 @@ export class EvidenceSession {
    * ED-POB-16: the text the author kept over exactly the version now loaded, or null. The journal gives it at every
    * load until it is saved into the work, so a closed page or a failed load does not lose it.
    */
-  keptText(): { document: SheetDocument; over?: number } | null {
+  keptText(): { document: SheetDocument; over?: number; stepsNotReceived?: true } | null {
     return this.kept;
   }
 
@@ -626,12 +636,17 @@ export class EvidenceSession {
    * resolution over `conflictBaseRevision`, the revision the text was written
    * on (`AdoptResult.keptOver`), so the replay shows why the text was replaced.
    * Marked only when the change was recorded and the revision is below the one
-   * loaded; false when `apply` refused.
+   * loaded; false when `apply` refused. `stepsNotReceived` (`KeptText`): that
+   * segment is marked too, and sealed, so it holds nothing written after it.
    */
-  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean): boolean {
+  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean, stepsNotReceived = false): boolean {
     const before = this.recorded;
     if (!apply()) return false;
     const base = this.loadedAt;
+    if (stepsNotReceived && this.recorded > before && !this.stopped) {
+      this.recorder?.sealSegment();
+      this.stepsNotReceived = true;
+    }
     if (this.recorded > before && base !== null && conflictBaseRevision !== undefined &&
         Number.isSafeInteger(conflictBaseRevision) && conflictBaseRevision >= 0 && conflictBaseRevision < base) {
       this.resolution = { kind: "keep_local", conflictBaseRevision };
@@ -823,13 +838,16 @@ export class EvidenceSession {
       // KR-V4-RESOLUTION: the first segment after `keepLocal` holds the kept text; it alone carries the resolution.
       const resolution = this.resolution;
       const restoreFromRevision = this.restoreFromRevision;
-      const resolved = resolution === null ? built : { ...built, resolution };
+      const resolved = {
+        ...built, ...(resolution === null ? {} : { resolution }), ...(this.stepsNotReceived ? { stepsNotReceived: true as const } : {}),
+      };
       const input = restoreFromRevision === null ? resolved : { ...resolved, restoreFromRevision };
       const result = this.verified
         ? await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq, this.verified)
         : await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq);
       this.unsaved = null;
       this.resolution = null;
+      this.stepsNotReceived = false;
       this.restoreFromRevision = null;
       this.seq = result.localSeq;
       this.stored = result.meta.state;
@@ -1078,7 +1096,7 @@ export class EvidenceSession {
    * `keep` is the text of this device the author keeps over it; the journal
    * holds it with the take until it is in the work (`keptText`).
    */
-  async adoptServer(confirmed: boolean, only?: number, keep?: SheetDocument): Promise<AdoptResult> {
+  async adoptServer(confirmed: boolean, only?: number, keep?: SheetDocument, decided?: "undelivered"): Promise<AdoptResult> {
     const { journal } = this.deps;
     if (this.closed || this.adopting || !journal.adoptServerEvidence) return { kind: "unavailable" };
     // Review c.7099383404: a write the take overtook would fail on the sequence
@@ -1116,11 +1134,14 @@ export class EvidenceSession {
         // KR-V4-RESOLUTION: in CONFLICT the local text was written on the snapshot's revision. Read under the same
         // sequence the take expects, so a write between the two fails the take (stale_local_sequence).
         const before = await this.readJournal();
-        if (before.meta?.state === "CONFLICT" && before.meta.localSeq === this.seq && before.snapshot !== null &&
+        if ((before.meta?.state === "CONFLICT" || decided === "undelivered") && before.meta && before.meta.localSeq === this.seq && before.snapshot !== null &&
             before.snapshot.revision < opened.work.currentRevision) {
           keptOver = before.snapshot.revision;
         }
-        meta = keep
+        meta = decided === "undelivered"
+          ? await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq, fresh ?? undefined,
+            keep && { document: keep as VersionedDocument, ...(keptOver === undefined ? {} : { over: keptOver }) }, "refused")
+          : keep
           ? await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq, fresh ?? undefined,
             { document: keep as VersionedDocument, ...(keptOver === undefined ? {} : { over: keptOver }) })
           : fresh

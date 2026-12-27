@@ -67,6 +67,7 @@ export function createEvidenceTransport(
       document: tx.document,
       // KR-V4-RESOLUTION: the row's own resolution, the same one on every retry of it.
       ...(tx.resolution === undefined ? {} : { resolution: tx.resolution }),
+      ...(tx.stepsNotReceived === undefined ? {} : { stepsNotReceived: tx.stepsNotReceived }),
     }, watched, protocol);
     // A real HTTP error (including 5xx) must keep its own error indication.
     if (outcome.status === "transport_error" && seen.status === 0) return { ...outcome, unanswered: true };
