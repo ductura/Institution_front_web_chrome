@@ -74,6 +74,45 @@ describe("the chapters of a work", () => {
     expect(read).toEqual([]);
   });
 
+  it("keeps a deleted draft under its own subheading and title without adding an untouched neighbour", () => {
+    const title = heading("t", "Rad"), intro = heading("u", "Uvod", 2), end = heading("k", "Kraj", 2);
+    const goal = heading("s", "Cilj", 3), other = heading("o", "Cilj", 3), next = paragraph("b", "B");
+    const final = nodes(title, intro, goal, other, next, end);
+    const was = nodes(title, intro, goal, paragraph("x", "Nacrt"), other, next, end);
+    const { input, rows, read } = rowsOf([[["b", "", "B"]], [["x", "", "Nacrt"], ["b", "B", "B"]], [["x", "Nacrt", ""]]], final, { 3: was });
+    const chapters = chaptersOf(final);
+    const play = chapterPlayback(input, chapters);
+    expect(read).toEqual([3]); // No menu lookup until the first selection.
+    expect(play(chapters[2]!)).toEqual([2, 3]);
+    expect(chapters.map(play)).toEqual([[1, 2, 3], rows[0]!.steps, [2, 3], [1], []]);
+    expect(read).toEqual([3, 3]);
+  });
+
+  it("does not put a missing paragraph under a subheading without a verified earlier state", () => {
+    const final = nodes(UVOD, heading("s", "Cilj", 2), paragraph("a", "A"), KRAJ);
+    const { input } = rowsOf([[["x", "Nacrt", ""], ["a", "A", "A"]]], final);
+    const chapters = chaptersOf(final);
+    expect(chapters.map(chapterPlayback(input, chapters))).toEqual([[], [], []]);
+  });
+
+  it("keeps a deleted draft in the first chapter when a second chapter was added later", () => {
+    const title = heading("t", "Rad"), intro = heading("u", "Uvod", 2), end = heading("k", "Kraj", 2);
+    const final = nodes(title, intro, end), was = nodes(title, intro, paragraph("x", "Nacrt"));
+    const { rows, input } = rowsOf([[["x", "", "Nacrt"]], [["x", "Nacrt", ""]], [["k", "", "Kraj"]]], final, { 2: was });
+    expect(rows.map(row => [row.label, row.steps])).toEqual([["Uvod", [1, 2]], ["Kraj", [3]]]);
+    const chapters = chaptersOf(final);
+    expect(chapters.map(chapterPlayback(input, chapters))).toEqual([[1, 2, 3], [1, 2], [3]]);
+  });
+
+  it("does not give a removed chapter to the title when only one chapter remains", () => {
+    const title = heading("t", "Rad"), intro = heading("u", "Uvod", 2), end = heading("k", "Kraj", 2);
+    const final = nodes(title, intro), was = nodes(title, intro, end, paragraph("x", "Nacrt"));
+    const { rows, input } = rowsOf([[["x", "", "Nacrt"]], [["x", "Nacrt", ""], ["k", "Kraj", ""]]], final, { 2: was });
+    expect(rows.map(row => [row.kind, row.steps])).toEqual([["chapter", []], ["gone", [1, 2]]]);
+    const chapters = chaptersOf(final);
+    expect(chapters.map(chapterPlayback(input, chapters))).toEqual([[], []]);
+  });
+
   it("are not touched by a new paragraph next door, but by a change of formatting alone they are", () => {
     const { rows } = rowsOf([[["a", "", "Prvi"]], [["a", "Prvi", "Prvi"], ["b", "", "Drugi"]], [["a", "Prvi", "Prvi"]]], nodes(UVOD, paragraph("a", "Prvi"), KRAJ, paragraph("b", "Drugi")));
     expect(rows.map((r) => r.steps)).toEqual([[1, 3], [2]]);
