@@ -1,0 +1,4 @@
+/* The limits read as ruled rows on every page: the teacher's replay and summary as much as the student's. */
+.rows { padding-left: 0; list-style: none; }
+.rows > li { padding-block: 8px; border-bottom: 1px solid var(--rule-2); }
+.rows > li:last-child { border-bottom: 0; }
