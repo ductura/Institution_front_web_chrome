@@ -14,8 +14,8 @@
   background: var(--dialog-fill), var(--dialog-base);
   color: var(--ink);
   box-shadow: var(--dialog-sheen), var(--glass-float);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
   font-size: var(--fs-ui);
   line-height: 1.5;
 }
@@ -25,14 +25,9 @@
   box-shadow: var(--dialog-sheen);
 }
 
-/* The editor reference's #pop uses a solid raised surface in either theme. */
+/* The editor reference's #pop keeps its compact geometry. */
 :global(:root[data-editor-look]) .popover:not(.inline) {
-  border-color: var(--raised-rule);
   border-radius: var(--radius);
-  background: var(--raised);
-  box-shadow: var(--lift);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
   font-size: var(--fs-ui);
 }
 

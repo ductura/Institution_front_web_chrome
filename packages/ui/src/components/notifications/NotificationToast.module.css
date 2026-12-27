@@ -15,8 +15,8 @@
   padding: 6px 4px 6px 12px;
   border-radius: 20px;
   background: var(--dialog-fill), var(--dialog-base);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
   box-shadow: inset 0 0 0 1px var(--dialog-rim), var(--dialog-sheen), var(--glass-float);
   color: var(--ink);
   touch-action: none;

@@ -114,12 +114,14 @@ describe("floating surfaces share dialog glass (VIZ-STAKLO 3/5)", () => {
     for (const [ink, ground] of [["#c9c5bb", "#191a1a"], ["#5c5a54", "#faf9f6"], [value(decls(GLOBALS, ":root"), "--accent"), "#191a1a"], ["#806529", "#faf9f6"]]) expect(contrast(rgb(ink!), rgb(ground!))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("stands on the same near-black ground in the dark editor, whichever window it is", () => {
+  it("keeps the editor rail solid and uses standard glass for floating windows", () => {
     const editor = ':global(:root[data-editor-look]:not([data-theme="light"]))';
-    for (const [key, selector] of [["drawer", ".drawer:not(.inline)"], ["picker", ".popup"], ["toast", ".toast"]] as const) {
-      expect(value(decls(css[key], `${editor} ${selector}`), "background"), key).toBe("var(--menu-ground)");
+    expect(value(decls(css.drawer, `${editor} .drawer:not(.inline)`), "background")).toBe("var(--menu-ground)");
+    for (const source of [css.dialog, css.picker, css.toast, css.popover]) {
+      expect(source).not.toContain("background: var(--menu-ground);");
+      expect(source).toContain("background: var(--dialog-fill), var(--dialog-base);");
+      expect(source).toContain("backdrop-filter: var(--window-filter, var(--glass-blur));");
     }
-    expect(css.dialog.match(/background: var\(--menu-ground\);/gu)).toHaveLength(1);
     const look = read("../../../app/src/host/editor/shell/prototype-look.css");
     expect(value(decls(look, ':root[data-editor-look]:not([data-theme="light"])'), "--raised")).toBe("var(--menu-ground)");
     expect(look).not.toMatch(/--menu-ground:/u);
@@ -129,7 +131,7 @@ describe("floating surfaces share dialog glass (VIZ-STAKLO 3/5)", () => {
     for (const [key, selector] of [["dialog", ".dialog"], ["drawer", ".drawer"]] as const) {
       expect(value(decls(css[key], selector), "isolation")).toBe("isolate");
       expect(() => value(decls(css[key], selector), "backdrop-filter")).toThrow();
-      expect(value(decls(css[key], `${selector}::before`), "backdrop-filter")).toBe("var(--glass-blur)");
+      expect(value(decls(css[key], `${selector}::before`), "backdrop-filter")).toBe("var(--window-filter, var(--glass-blur))");
     }
   });
 

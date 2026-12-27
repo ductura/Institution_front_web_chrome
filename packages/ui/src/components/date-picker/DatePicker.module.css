@@ -10,7 +10,7 @@
 /* Glass (25 Nov 2026, prototype.css). */
 .popup {
   padding: 8px; background: var(--dialog-fill), var(--dialog-base); border: 1px solid var(--dialog-rim); border-radius: var(--radius-card);
-  box-shadow: var(--dialog-sheen); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); width: max-content; max-width: 100%;
+  box-shadow: var(--dialog-sheen); -webkit-backdrop-filter: var(--window-filter, var(--glass-blur)); backdrop-filter: var(--window-filter, var(--glass-blur)); width: max-content; max-width: 100%;
   overflow: hidden; animation: popup-grow 0.21s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* Daniel 17. 12.: the calendar unfolds in the page and pushes what follows down. */
@@ -24,11 +24,3 @@
 .day[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
 .day:disabled { color: var(--ink-3); cursor: not-allowed; }
 @media (max-width: 640px) { .day { width: 40px; height: 40px; } .input, .button { min-height: 40px; } }
-
-/* CRNI-DIJALOZI: over the dark editor every window is opaque and near black, never grey glass. */
-:global(:root[data-editor-look]:not([data-theme="light"])) .popup {
-  background: var(--menu-ground);
-  box-shadow: var(--menu-shadow);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
