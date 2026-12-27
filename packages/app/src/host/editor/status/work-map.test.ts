@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { Editor, type JSONContent } from "@tiptap/core";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { createTocStore } from "../../../../../editor-core/src/outline/index";
 import { onlyChapterPlugin, showOnlyChapter } from "../left/only-chapter";
+import { WorkMap } from "./WorkMap";
 import { workMap } from "./work-map";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 const heading = (level: number, text: string): JSONContent => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
 const paragraph = (text: string): JSONContent => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] });
@@ -28,6 +35,38 @@ describe("IDE-V8 work map", () => {
     for (const { blocks } of map.chapters) {
       for (const block of blocks) expect(editor.state.doc.nodeAt(block.pos)?.textContent).toBe(block.preview);
     }
+  });
+
+  it("previews and navigates a long chapter without reading unrelated paragraphs again", () => {
+    openWork(Array.from({ length: 200 }, (_, i) => paragraph(`Tekst ${i}.`)));
+    const map = workMap(editor.state);
+    const middle = map.chapters[0]!.blocks[100]!;
+    const original = middle.preview;
+    let reads = 0;
+    Object.defineProperty(middle, "preview", { get() { reads++; return original; } });
+    const mount = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(mount);
+    try {
+      act(() => root.render(createElement(WorkMap, { map, onPick: () => {}, onBack: () => {}, onClose: () => {} })));
+      const buttons = mount.querySelectorAll<HTMLButtonElement>("[data-block]");
+      const first = buttons[0]!, last = buttons[199]!;
+      act(() => first.focus());
+      expect(reads).toBeGreaterThan(0);
+      reads = 0;
+      act(() => { last.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+      expect(mount.textContent).toContain("Tekst 199.");
+      expect(document.activeElement).toBe(first);
+      expect(first.tabIndex).toBe(0);
+      expect(last.tabIndex).toBe(-1);
+      act(() => { last.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })); });
+      expect(mount.textContent).toContain("Tekst 0.");
+      act(() => { first.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })); });
+      expect(document.activeElement).toBe(last);
+      expect(mount.querySelector("[data-preview]")).toBe(last);
+      expect(mount.querySelectorAll('[data-block][tabindex="0"]')).toHaveLength(1);
+      expect(last.tabIndex).toBe(0);
+      expect(reads).toBe(0);
+    } finally { act(() => root.unmount()); mount.remove(); }
   });
 
   it("invalidates old positions on edits, but keeps them across selection changes", () => {
