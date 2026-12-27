@@ -48,7 +48,11 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await expect(region.getByText(/^Pauza prije sesije|^Zalijepljeno: 2\. 11\. 2026\./).first()).toBeVisible();
     await axe(page, info, `pregled-${width}-odabrana`);
     const origin = page.getByRole("region", { name: "Odakle je tekst" });
-    await expect(origin.getByRole("link")).toHaveCount(6);
+    // Six places in the map, and one link for each way of writing named in the legend (R-53).
+    await expect(origin.getByRole("link")).toHaveCount(10);
+    const legend = origin.locator('a[title="Prikaži mjesto u radu"]');
+    await expect(legend).toHaveCount(4);
+    for (const way of await legend.all()) await expect(way).toHaveAttribute("href", /reprodukcija\?iz=summary&odlomak=[0-9a-f-]{36}$/);
     await expect(origin.getByRole("link", { name: /^2\. Teorijski okvir 485 riječi, Zalijepljeno u 1 odlomku$/ })).toHaveAttribute("href", /iz=summary&odlomak=44444444-/);
     // "Važna mjesta": grouped by session, each place under its number and date; a note stands under its own day.
     const talk = page.getByRole("region", { name: "Važna mjesta" });
@@ -79,5 +83,54 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.goto(paste!);
     await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue(/promjena=(\d+)/.exec(paste!)![1]!);
     await expect(page.locator('[data-rp-window] button[aria-current="step"]').first()).toContainText("Lijepljenje");
+    // R-53: the statements about how the work was made lead to the view or the moment that explains them.
+    await page.goBack();
+    await page.goBack();
+    await expect(columns).toHaveCount(11);
+    const glance = page.getByRole("list", { name: "Pokazatelji rada" });
+    await glance.getByRole("link", { name: "2.030" }).click();
+    await expect(page.locator("#kako-je-nastao")).toBeFocused();
+    // Its heading is read, not seen: the section it names is what comes into view.
+    await expect(region).toBeInViewport();
+    // The gaps stand inside the folded "Svi podaci": the link opens it and takes the reader there.
+    const gaps = page.locator("#sm-praznine");
+    await expect(gaps).toBeHidden();
+    await glance.getByRole("link", { name: /^Cjelovit/ }).click();
+    await expect(gaps).toBeFocused();
+    await expect(gaps).toBeInViewport();
+    // What the fold holds loads once it opens and moves the page under axe; it is scanned when it has settled.
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("button", { name: "Isključi iz izvještaja" }).first()).toBeVisible();
+    await axe(page, info, `pregled-${width}-podaci`);
+    // "Karta podrijetla" in the fold has no surface of its own, and its actions read as links.
+    const map = page.getByRole("region", { name: "Karta podrijetla" });
+    await expect(map.locator("[data-map-text]")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(map.getByRole("button", { name: "Sljedeće lijepljenje ili prijenos" })).toHaveCSS("border-top-width", "0px");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    // A paste in the folded data opens the replay at that very change.
+    const exact = page.getByRole("link", { name: /^Prikaži mjesto u radu, / }).first();
+    const change = /promjena=(\d+)/.exec((await exact.getAttribute("href"))!)![1]!;
+    await exact.click();
+    await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue(change);
+    await page.goBack();
+    await expect(columns).toHaveCount(11);
+    // The share of the work leads to the table of paragraphs, and a row of it to that paragraph in the replay.
+    await page.getByText("Svi podaci", { exact: true }).click();
+    await page.getByText("Udio rada", { exact: true }).first().click();
+    await page.getByRole("link", { name: "Nastanak po odlomcima" }).click();
+    const paragraphs = page.getByRole("region", { name: "Nastanak po odlomcima" });
+    await expect(paragraphs).toBeInViewport();
+    const row = paragraphs.getByRole("link").first();
+    const paragraph = /odlomak=([0-9a-f-]+)/.exec((await row.getAttribute("href"))!)![1]!;
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`odlomak=${paragraph}`));
+    await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toBeAttached();
+    await page.goBack();
+    await expect(columns).toHaveCount(11);
+    // A way of writing in the legend opens the replay at its first paragraph.
+    const way = await legend.first().getAttribute("href");
+    await legend.first().click();
+    await expect(page).toHaveURL(new RegExp(`odlomak=${/odlomak=([0-9a-f-]+)/.exec(way!)![1]}`));
+    await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toBeAttached();
   });
 }

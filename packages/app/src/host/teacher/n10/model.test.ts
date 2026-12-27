@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_SUMMARY, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import {
-  assistantAnchor, assistantTransfers, at, characters, duration, isEmpty, loadSummary, pasteAnchor, period, segmentLine,
+  assistantTransfers, at, characters, duration, isEmpty, loadSummary, period, segmentLine,
   sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Port,
 } from "./model";
 
@@ -58,10 +58,9 @@ describe("N-10 text forms", () => {
     ]);
     expect(versionLines([])).toEqual([]);
   });
-  it("takes only AI transfers from the key events, and names the map anchors", () => {
+  it("takes only AI transfers from the key events", () => {
     const imports = { kind: "import" as const, at: { from: "2026-10-21T08:00:00.000Z", to: "2026-10-21T08:00:00.000Z" } };
     expect(assistantTransfers({ ...FAKE_DETAILS, keyEvents: [imports, ...FAKE_DETAILS.keyEvents] })).toEqual([FAKE_DETAILS.keyEvents[0]!.at]);
-    expect([pasteAnchor(0), assistantAnchor(1)]).toEqual(["pv-paste-1", "pv-ai-2"]);
   });
 });
 
