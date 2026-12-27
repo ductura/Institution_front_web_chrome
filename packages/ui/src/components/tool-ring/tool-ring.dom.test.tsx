@@ -21,12 +21,12 @@ let host: HTMLElement;
 let room: number[] = [];
 let textEnd = 220;
 
-function Page() {
+function Page({ touch }: { touch?: boolean }) {
   const [open, setOpen] = useState<RingOpen>(false);
   return (
     <>
       <textarea aria-label="List" />
-      <ToolRing label="Alati za pisanje" items={ITEMS} open={open} onOpenChange={setOpen} onPreview={preview} onPick={picked}
+      <ToolRing label="Alati za pisanje" items={ITEMS} open={open} onOpenChange={setOpen} onPreview={preview} onPick={picked} touch={touch}
         place={() => ({ x: 400, y: 230, textStart: 200, textEnd, left: 0, right: 1000, ceiling: 60 })} makeRoom={(px) => { room.push(px); }} />
     </>
   );
@@ -63,6 +63,12 @@ afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); 
 const C = { x: 400, y: 398 };
 
 describe("ToolRing (ED-KRUG-01)", () => {
+  it("gives a finger a wider place to press than a mouse", () => {
+    expect(dot().hasAttribute("data-touch")).toBe(false);
+    act(() => root.render(<Page touch />));
+    expect(dot().hasAttribute("data-touch")).toBe(true);
+  });
+
   it("shows a dot with as many petals as there are tools and opens the ring without taking the focus", () => {
     expect(dot().dataset.on).toBe("true");
     expect(dot().style.left).toBe("400px");

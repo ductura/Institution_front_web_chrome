@@ -13,6 +13,7 @@ import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from ".
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
+import { gapCount, inOrder, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
@@ -148,7 +149,10 @@ function Sections({ read, replayHref, record, overview }: {
 }) {
   const { summary, details, versions } = read;
   const { sessions, pastes, gaps } = summary;
-  const hasGaps = gaps.items.length > 0;
+  const hasGaps = gapCount(summary) > 0;
+  const steps = stepsNotReceivedOf(summary);
+  const gapLine = (g: (typeof gaps.items)[number]) =>
+    inOrder(g.previousEndedAt, g.nextStartedAt) ? text.gap(at(g.previousEndedAt), at(g.nextStartedAt)) : text.gapBefore(at(g.nextStartedAt));
   const span = period(sessions.items);
   const versionList = versions === null ? null : versionLines(versions);
   const transfers = details === null ? null : assistantTransfers(details);
@@ -167,7 +171,7 @@ function Sections({ read, replayHref, record, overview }: {
       </Section>
       <Section title={text.sessionsTitle}>
         <Kv label={text.sessionsLabel}><Explained to={overview}>{sessionsCount(sessions.count)}</Explained></Kv>
-        <p className="meta">{text.sessionsMeta(minutesGenitive(sessions.breakAboveMinutes), hasGaps)}</p>
+        <p className="meta">{text.sessionsMeta(minutesGenitive(sessions.breakAboveMinutes), gaps.items.length > 0)}</p>
         <Details summary={text.sessionsList} data-row="">
           <ListRows label={text.sessionsList}>{sessions.items.map((x, i) => {
             const first = record.firsts?.get(x.from);
@@ -211,13 +215,18 @@ function Sections({ read, replayHref, record, overview }: {
         )}
         <p className="meta">{text.assistantNote}</p>
       </Section>
-      <Section title={text.gapsTitle} id={GAPS}>
+      <Section title={text.gapsTitle} id={GAPS} basis={steps.length === 0 ? "observed" : gaps.items.length === 0 ? "declared" : null}>
         {hasGaps ? (
-          <ListRows label={text.gapsTitle}>{gaps.items.map((g, i) => (
-            <ListRow key={i} name={text.gap(at(g.previousEndedAt), at(g.nextStartedAt))} meta={text.gapWhy}
+          <ListRows label={text.gapsTitle}>{[...gaps.items.map((g, i) => (
+            <ListRow key={i} name={gapLine(g)} meta={text.gapWhy}
               action={inSession(g.previousEndedAt)
-              ? <Moment replayHref={replayHref} name={text.gap(at(g.previousEndedAt), at(g.nextStartedAt))} target={{ kind: "place", at: g.previousEndedAt }} /> : null} />
-          ))}</ListRows>
+              ? <Moment replayHref={replayHref} name={gapLine(g)} target={{ kind: "place", at: g.previousEndedAt }} /> : null} />
+          )), ...steps.map((step, i) => {
+            const line = stepsNotReceivedLine(step, at);
+            const from = step.previousEndedAt;
+            return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
+              action={from !== undefined && inSession(from) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: from }} /> : null} />;
+          })]}</ListRows>
         )
           : <p>{text.gapsNone}</p>}
       </Section>
@@ -234,7 +243,7 @@ function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
   const { summary } = read;
   return (
     <div className={local.state} data-record-state={summary.recordState}>
-      <Highlight label={text.stateTitle} title={summary.gaps.items.length > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
+      <Highlight label={text.stateTitle} title={gapCount(summary) > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
     </div>
   );
 }
@@ -249,7 +258,7 @@ export function RecordRows({ summary, notes, replayHref, from, gapsId = GAPS }: 
   /** Null where the page has no list of the gaps. */
   gapsId?: string | null;
 }) {
-  const gaps = summary.gaps.items.length;
+  const gaps = gapCount(summary);
   const span = period(summary.sessions.items);
   const integrity = gaps === 0 ? text.noGaps : text.gapCount(gaps);
   return (

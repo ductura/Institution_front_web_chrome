@@ -74,7 +74,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     const paragraph = editor.locator("p").first();
     await paragraph.click({ clickCount: 3 });
     await expect(bubble.getByRole("button", { name: "Kurziv" })).toBeVisible();
-    await paragraph.click({ button: "right" });
+    await page.keyboard.press("Shift+F10");
     await expect(page.getByText("Ctrl+Shift+V lijepi običan tekst.")).toBeAttached();
     await look("desni");
     await page.keyboard.press("Escape");

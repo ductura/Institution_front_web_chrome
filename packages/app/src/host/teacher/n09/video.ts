@@ -204,12 +204,14 @@ export function sessionPieces(
   histories: Histories, gaps: readonly { gap: ReplayGap; beforeIndex: number }[], first: number, last: number,
 ): SessionPiece[] {
   const parts: { index: number; order: number; block: string; kind: "studio" | "text" | "paste" | "delete"; text: string }[] = [];
-  for (const [block, history] of histories) {
+  for (const [id, history] of histories) {
     for (const e of history) {
       if (e.entry !== "change" || e.index < first || e.index > last) continue;
       const text = editText(e, " ");
       const removed = text.removed.replace(/\s+/g, " ");
       const inserted = text.inserted.replace(/\s+/g, " ");
+      // Words of two cells of a table never join, as those of two paragraphs do not.
+      const block = e.cells ? `${id} ${e.cells.length === 1 ? e.cells[0]!.place : e.index}` : id;
       if (removed.trim() !== "") parts.push({ index: e.index, order: 0, block, kind: "delete", text: removed });
       if (inserted !== "") parts.push({ index: e.index, order: 1, block, kind: e.studio ? "studio" : pasted(e.source) ? "paste" : "text", text: inserted });
     }

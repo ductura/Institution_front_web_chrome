@@ -39,6 +39,8 @@ export type ToolRingProps = {
   place: () => RingPlace | null;
   /** Scrolls the sheet by `px` (window px) at once, so that the ring fits. */
   makeRoom?: (px: number) => void;
+  /** The dot came from a finger: it feels a wider place than its drawing. A mouse gets the drawing alone, so the text beside it can be clicked. */
+  touch?: boolean | undefined;
   open: RingOpen;
   onOpenChange: (open: RingOpen) => void;
   /** The tool under the pointer or the focus; null takes the preview back. Not called after `onPick`. */
@@ -63,7 +65,7 @@ function measure(place: () => RingPlace | null, el: Element): { place: RingPlace
 
 /** Give it a new `key` for every new place, so the dot appears anew there. */
 export function ToolRing(props: ToolRingProps) {
-  const { items, place, open, onOpenChange } = props;
+  const { items, place, touch, open, onOpenChange } = props;
   const t = uiMessagesFor(useUiLocale()).toolRing;
   const dot = useRef<HTMLButtonElement>(null);
   const [spot, setSpot] = useState<ReturnType<typeof dotSpot> | null>(null);
@@ -87,7 +89,7 @@ export function ToolRing(props: ToolRingProps) {
   const shown = !!spot?.visible && !open;
   return (
     <>
-      <button ref={dot} type="button" className={styles.dot} data-on={shown || undefined} data-moves={moving || undefined} aria-label={t.open} aria-haspopup="menu" aria-expanded={!!open}
+      <button ref={dot} type="button" className={styles.dot} data-on={shown || undefined} data-touch={touch || undefined} data-moves={moving || undefined} aria-label={t.open} aria-haspopup="menu" aria-expanded={!!open}
         style={{ left: spot?.x ?? 0, insetBlockStart: spot?.y ?? 0, "--n": items.length } as CSSProperties}
         onMouseDown={(e) => e.preventDefault()}
         onPointerDown={(e) => {

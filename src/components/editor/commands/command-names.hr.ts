@@ -5,4 +5,5 @@ export const commandNamesHr = {
   toQuote: "U blok-citat",
   toFootnote: "U fusnotu",
   stash: "Odloži",
+  cut: "Izreži",
 } as const;

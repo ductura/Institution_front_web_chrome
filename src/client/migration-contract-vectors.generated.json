@@ -33248,6 +33248,13 @@
             "wordsAdded": 412,
             "wordsDeleted": 37
           }
+        ],
+        "sessionRestores": [
+          {
+            "from": "2026-11-02T09:00:00.000Z",
+            "to": "2026-11-02T10:15:00.000Z",
+            "restored": false
+          }
         ]
       }
     }
@@ -280152,6 +280159,80 @@
     }
   },
   {
+    "route": "projection.process-summary-details.post",
+    "name": "summary-steps-not-received",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "documentId": "izmisljeni-rad-0001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "summary": {
+          "summaryFormat": "ductus-process-summary-v1",
+          "sessions": {
+            "evidenceKind": "observed",
+            "breakAboveMinutes": 30,
+            "count": 1,
+            "items": [
+              {
+                "from": "2026-11-02T09:00:00.000Z",
+                "to": "2026-11-02T10:15:00.000Z"
+              }
+            ]
+          },
+          "pastes": {
+            "evidenceKind": "observed",
+            "listedAboveCharacters": 200,
+            "listed": [],
+            "smallerCount": 2
+          },
+          "gaps": {
+            "evidenceKind": "observed",
+            "items": []
+          },
+          "recordState": "has_gaps",
+          "stepsNotReceived": {
+            "evidenceKind": "declared",
+            "items": [
+              {
+                "previousEndedAt": "2026-11-02T09:30:00.000Z",
+                "nextStartedAt": "2026-11-02T09:41:00.000Z"
+              }
+            ]
+          }
+        },
+        "activeEditingMinutes": 75,
+        "keyEvents": [],
+        "largestPasteCharacters": 0,
+        "deletionCount": 0,
+        "sessionWords": [
+          {
+            "from": "2026-11-02T09:00:00.000Z",
+            "to": "2026-11-02T10:15:00.000Z",
+            "wordsAdded": 412,
+            "wordsDeleted": 37
+          }
+        ],
+        "sessionRestores": [
+          {
+            "from": "2026-11-02T09:00:00.000Z",
+            "to": "2026-11-02T10:15:00.000Z",
+            "restored": false
+          }
+        ]
+      }
+    }
+  },
+  {
     "route": "projection.process-summary.post",
     "name": "second-factor-required",
     "request": {
@@ -280176,6 +280257,59 @@
         "requestId": "00000000-0000-4000-8000-0000009f3072",
         "reason": "second_factor_required",
         "reasonKey": "adminSettings.secondFactorRequired"
+      }
+    }
+  },
+  {
+    "route": "projection.process-summary.post",
+    "name": "summary-steps-not-received",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "documentId": "izmisljeni-rad-0001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "summaryFormat": "ductus-process-summary-v1",
+        "sessions": {
+          "evidenceKind": "observed",
+          "breakAboveMinutes": 30,
+          "count": 1,
+          "items": [
+            {
+              "from": "2026-11-02T09:00:00.000Z",
+              "to": "2026-11-02T10:15:00.000Z"
+            }
+          ]
+        },
+        "pastes": {
+          "evidenceKind": "observed",
+          "listedAboveCharacters": 200,
+          "listed": [],
+          "smallerCount": 2
+        },
+        "gaps": {
+          "evidenceKind": "observed",
+          "items": []
+        },
+        "recordState": "has_gaps",
+        "stepsNotReceived": {
+          "evidenceKind": "declared",
+          "items": [
+            {
+              "previousEndedAt": "2026-11-02T09:30:00.000Z",
+              "nextStartedAt": "2026-11-02T09:41:00.000Z"
+            }
+          ]
+        }
       }
     }
   },
@@ -281732,6 +281866,98 @@
         "requestId": "00000000-0000-4000-8000-0000009f3086",
         "reason": "second_factor_required",
         "reasonKey": "adminSettings.secondFactorRequired"
+      }
+    }
+  },
+  {
+    "route": "teacher.fast-path.post",
+    "name": "students-steps-not-received",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nastavnika-000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "assignmentId": "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "kind": "ok",
+        "students": [
+          {
+            "id": "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d01",
+            "givenName": "Marija",
+            "surname": "Anić",
+            "documentId": "izmisljeni-rad-0001",
+            "work": "submitted",
+            "lastChangeAt": "2026-11-05T18:05:00.000Z",
+            "record": {
+              "pastesWithoutSource": 4,
+              "blocks": [
+                {
+                  "kind": "heading",
+                  "text": "Naslov"
+                },
+                {
+                  "kind": "paragraph",
+                  "text": "Odlomak teksta."
+                }
+              ],
+              "summary": {
+                "summaryFormat": "ductus-process-summary-v1",
+                "sessions": {
+                  "evidenceKind": "observed",
+                  "breakAboveMinutes": 30,
+                  "count": 2,
+                  "items": [
+                    {
+                      "from": "2026-11-02T09:00:00.000Z",
+                      "to": "2026-11-02T10:15:00.000Z"
+                    },
+                    {
+                      "from": "2026-11-05T17:40:00.000Z",
+                      "to": "2026-11-05T18:05:00.000Z"
+                    }
+                  ]
+                },
+                "pastes": {
+                  "evidenceKind": "observed",
+                  "listedAboveCharacters": 200,
+                  "listed": [
+                    {
+                      "at": {
+                        "from": "2026-11-02T09:20:00.000Z",
+                        "to": "2026-11-02T09:20:00.000Z"
+                      },
+                      "characters": 340,
+                      "origin": "not_observed"
+                    }
+                  ],
+                  "smallerCount": 3
+                },
+                "gaps": {
+                  "evidenceKind": "observed",
+                  "items": []
+                },
+                "recordState": "has_gaps",
+                "stepsNotReceived": {
+                  "evidenceKind": "declared",
+                  "items": [
+                    {
+                      "previousEndedAt": "2026-11-02T09:30:00.000Z",
+                      "nextStartedAt": "2026-11-02T09:41:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
       }
     }
   },
@@ -314869,6 +315095,168 @@
         "messageKey": "errors.forbidden",
         "status": 403,
         "requestId": "00000000-0000-4000-8000-0000009f3049",
+        "reason": "second_factor_required",
+        "reasonKey": "adminSettings.secondFactorRequired"
+      }
+    }
+  },
+  {
+    "route": "work.replay-moments.get",
+    "name": "moments",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "comments": [
+          {
+            "threadId": "00000000-0000-4000-8000-000000540001",
+            "commentId": "00000000-0000-4000-8000-000000540011",
+            "revision": 12
+          },
+          {
+            "threadId": "00000000-0000-4000-8000-000000540001",
+            "commentId": "00000000-0000-4000-8000-000000540012",
+            "revision": 19
+          },
+          {
+            "threadId": "00000000-0000-4000-8000-000000540002",
+            "commentId": "00000000-0000-4000-8000-000000540013",
+            "revision": 0
+          }
+        ],
+        "declarations": [
+          {
+            "attempt": 1,
+            "revision": 15
+          },
+          {
+            "attempt": 3,
+            "revision": 27
+          }
+        ]
+      }
+    }
+  },
+  {
+    "route": "work.replay-moments.get",
+    "name": "empty",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "comments": [],
+        "declarations": []
+      }
+    }
+  },
+  {
+    "route": "work.replay-moments.get",
+    "name": "unauthorized",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      }
+    },
+    "response": {
+      "status": 401,
+      "contentType": "application/json",
+      "body": {
+        "error": "unauthorized",
+        "code": "unauthorized",
+        "messageKey": "errors.unauthorized",
+        "status": 401,
+        "requestId": "00000000-0000-4000-8000-000054020001"
+      }
+    }
+  },
+  {
+    "route": "work.replay-moments.get",
+    "name": "not-found",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-nema"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001"
+      }
+    },
+    "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "error": "not_found",
+        "code": "not_found",
+        "messageKey": "errors.notFound",
+        "status": 404,
+        "requestId": "00000000-0000-4000-8000-000054020002"
+      }
+    }
+  },
+  {
+    "route": "work.replay-moments.get",
+    "name": "unavailable",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001"
+      }
+    },
+    "response": {
+      "status": 503,
+      "contentType": "application/json",
+      "body": {
+        "error": "unavailable",
+        "code": "unavailable",
+        "messageKey": "errors.unavailable",
+        "status": 503,
+        "requestId": "00000000-0000-4000-8000-000054020003"
+      }
+    }
+  },
+  {
+    "route": "work.replay-moments.get",
+    "name": "second-factor-required",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001"
+      }
+    },
+    "response": {
+      "status": 403,
+      "contentType": "application/json",
+      "body": {
+        "error": "forbidden",
+        "code": "forbidden",
+        "messageKey": "errors.forbidden",
+        "status": 403,
+        "requestId": "00000000-0000-4000-8000-000054020004",
         "reason": "second_factor_required",
         "reasonKey": "adminSettings.secondFactorRequired"
       }

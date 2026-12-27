@@ -6,6 +6,7 @@ import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, TaskCard, Tas
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
+import { stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { LoadAlert } from "../../../states/States";
 import { createApi } from "../../../../../../../src/client/api.ts";
 
@@ -180,6 +181,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
   const { disputes } = props;
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
+  const gapRows = s.gaps.items.length + s.gaps.declared.length;
   const body = (
     <>
       {s.intro && <p className="note">{s.intro}</p>}
@@ -229,10 +231,13 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         )}</Extra>
         <p className="meta">{t.assistant.meta}</p>
       </Part>
-      <Part title={t.gaps.title} tag={observed} open={s.gaps.items.length > 0}
-        state={s.gaps.items.length === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
-        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <TaskCardList label={t.gaps.title}>{s.gaps.items.map((line, i) => (
+      <Part title={t.gaps.title} tag={s.gaps.declared.length === 0 ? observed : s.gaps.items.length === 0 ? declared : undefined} open={gapRows > 0}
+        state={gapRows === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(gapRows))}>
+        {gapRows === 0 ? <p>{t.gaps.none}</p> : <TaskCardList label={t.gaps.title}>{s.gaps.items.map((line, i) => (
           <Event key={i} section="gaps" index={i} marked={marked} slot={SLOT.gaps} from={raw.gaps.items[i]?.previousEndedAt ?? ""} title={line} meta={t.gaps.why} />
+        ))}{s.gaps.declared.map((line, i) => (
+          <Event key={`declared-${i}`} section="gaps" index={s.gaps.items.length + i} marked={false} slot={SLOT.gaps}
+            from={stepsNotReceivedOf(raw)[i]?.nextStartedAt ?? ""} title={line} meta={stepsNotReceivedMeta()} />
         ))}</TaskCardList>}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
       </Part>
