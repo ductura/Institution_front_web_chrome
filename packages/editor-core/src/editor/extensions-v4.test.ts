@@ -78,10 +78,13 @@ describe("v4 editor schema", () => {
     expect(schema.nodes.codeBlock!.spec.code).toBe(true);
   });
 
-  it("renders underline without an automatic HTML parser and toggles only the requested mark", () => {
+  it("parses no underline unless the host says so, and toggles only the requested mark", () => {
     const mark = schema.marks.underline!;
     expect(mark.spec.toDOM!(mark.create(), true)).toEqual(["u", {}, 0]);
-    expect(mark.spec.parseDOM ?? []).toHaveLength(0);
+    // One rule, for what the paste look marked, and it says no without the host.
+    const rules = mark.spec.parseDOM ?? [];
+    expect(rules.map((rule) => rule.tag)).toEqual(["u[data-carried]"]);
+    expect(rules[0]!.getAttrs!({} as never)).toBe(false);
     const e = setUp([paragraph("riječ", [{ type: "italic" }, PASTE])]);
     e.commands.selectAll();
     expect(e.commands.toggleMark("underline")).toBe(true);

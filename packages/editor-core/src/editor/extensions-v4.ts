@@ -53,7 +53,7 @@ import { markerInk } from "./marker-ink";
 import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedCitations } from "./paste-citations";
-import { pastedLook } from "./paste-look";
+import { pastedLook, pastedSpaces } from "./paste-look";
 import { pastedTables } from "./paste-tables";
 import { wordPaste, type WordPictures } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
@@ -207,6 +207,9 @@ function plainEnter(editor: Editor): boolean {
 export const ParagraphV4 = Paragraph.extend({
   addKeyboardShortcuts() {
     return { ...this.parent?.(), Tab: () => flatListTab(this.editor) || blockStartTab(this.editor), "Shift-Enter": () => plainEnter(this.editor) };
+  },
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), pastedSpaces()];
   },
   transformPastedHTML(html) {
     const { empty, $from } = this.editor.state.selection;

@@ -63,9 +63,16 @@ import { createNodeIdentityPlugin, mintMissingIds, repeatedNodeIds, type NodeIdM
 import { NODE_ID_ATTRIBUTE } from "./interop";
 
 // Render canonical v4 content. Only the host knows whether a work can write
-// underline, so this mark must not opt in to HTML paste or a key binding.
-const Underline = Mark.create({
+// underline, so this mark has no key binding, and reads a paste only while the host has said so (`storage.paste`): the
+// underline of a Google document, which `pastedLook` marks.
+const Underline = Mark.create<Record<string, never>, { paste: boolean }>({
   name: "underline",
+  addStorage: () => ({ paste: false }),
+  parseHTML() {
+    // The editor's storage, read at the paste: `this.storage` of a schema rule is a copy nobody writes to.
+    const carried = () => (this.editor?.storage as unknown as { underline?: { paste: boolean } } | undefined)?.underline?.paste;
+    return [{ tag: "u[data-carried]", getAttrs: () => (carried() ? null : false) }];
+  },
   renderHTML: ({ HTMLAttributes }) => ["u", HTMLAttributes, 0],
 });
 
