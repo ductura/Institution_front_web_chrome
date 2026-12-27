@@ -3,7 +3,7 @@
 import type { CommentThread } from "../../../../../../../src/client/comments";
 import type { DisputeKind, EventDispute } from "../../../../../../../src/client/event-disputes";
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary";
-import { stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received";
+import { beforeText, declaredKind, inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received";
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
@@ -38,13 +38,18 @@ export function importantPlaces(summary: ProcessSummaryV1, details: SummaryDetai
   const places: Place[] = [
     ...summary.pastes.listed.map((p, i) => ({ key: `paste:${i}`, at: p.at.from, when: minute(p.at.from, stamp), what: t.paste(p.characters) })),
     ...summary.gaps.items.map((g, i) => ({
-      key: `gap:${i}`, at: g.previousEndedAt, when: t.gapRange(minute(g.previousEndedAt, stamp), minute(g.nextStartedAt, stamp)), what: t.gap,
+      key: `gap:${i}`, what: t.gap, at: inOrder(g.previousEndedAt, g.nextStartedAt) ? g.previousEndedAt : g.nextStartedAt,
+      when: inOrder(g.previousEndedAt, g.nextStartedAt)
+        ? t.gapRange(minute(g.previousEndedAt, stamp), minute(g.nextStartedAt, stamp)) : beforeText(minute(g.nextStartedAt, stamp)),
     })),
-    ...stepsNotReceivedOf(summary).map((step, i) => ({
-      key: `steps:${i}`, at: step.previousEndedAt ?? step.nextStartedAt,
-      when: step.previousEndedAt === undefined ? minute(step.nextStartedAt, stamp) : t.gapRange(minute(step.previousEndedAt, stamp), minute(step.nextStartedAt, stamp)),
-      what: stepsNotReceivedLine(step, (iso) => minute(iso, stamp)),
-    })),
+    ...stepsNotReceivedOf(summary).map((step, i) => {
+      const from = step.previousEndedAt !== undefined && inOrder(step.previousEndedAt, step.nextStartedAt) ? step.previousEndedAt : null;
+      return {
+        key: `steps:${i}`, at: from ?? step.nextStartedAt,
+        when: from === null ? beforeText(minute(step.nextStartedAt, stamp)) : t.gapRange(minute(from, stamp), minute(step.nextStartedAt, stamp)),
+        what: `${stepsNotReceivedLine(step, (iso) => minute(iso, stamp))} ${declaredKind()}`,
+      };
+    }),
     ...(details?.keyEvents ?? []).map((e, i) => ({
       key: `event:${i}`, at: e.at.from, when: minute(e.at.from, stamp), what: e.kind === "import" ? t.importFile : t.transfer,
     })),

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { digestOf, glanceOf } from "../../../packages/app/src/host/teacher/work-digest/model";
+import { gapsBanner } from "../../../packages/app/src/host/teacher/n06/model";
 import { momentsOf } from "../../../packages/app/src/host/teacher/work-origin/moments";
 import { isEmpty } from "../../../packages/app/src/host/teacher/n10/model";
 import { importantPlaces } from "../../../packages/app/src/host/teacher/work/review/pg-model";
@@ -50,9 +51,19 @@ describe("stepsNotReceived of the summary", () => {
     expect(summaryAgrees(withField(field))).toBe(false);
   });
 
-  it("refuses a break that ends before it starts", () => {
-    const items = [{ previousEndedAt: "2026-10-19T08:20:00.000Z", nextStartedAt: "2026-10-19T08:10:00.000Z" }];
-    expect(summaryAgrees(withField({ evidenceKind: "declared", items }))).toBe(false);
+  it("writes a reversed pair as before the later step, without a range, on every surface", () => {
+    const pair = { previousEndedAt: "2026-10-19T08:20:00.000Z", nextStartedAt: "2026-10-19T08:10:00.000Z" };
+    const reversed = withField({ evidenceKind: "declared", items: [pair] }, { gaps: { evidenceKind: "observed", items: [pair] } });
+    expect(summaryAgrees(reversed)).toBe(true);
+    const html = renderToStaticMarkup(createElement(ProcessSummaryView, { summary: reversed }));
+    const part = html.slice(html.indexOf('data-part="gaps"'));
+    expect(part).toContain("prije");
+    expect(part).not.toContain("između 19.");
+    expect(part).not.toContain(" – ");
+    const places = importantPlaces(reversed, null);
+    expect(places.map((p) => p.when.startsWith("prije "))).toEqual([true, true]);
+    expect(places[1]!.what).toContain("Vrsta dokaza: izjavljeno.");
+    expect(gapsBanner([pair])).not.toContain("Od verzije");
   });
 
   it("is listed as declared rows among the gaps, with its note", () => {

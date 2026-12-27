@@ -1,5 +1,5 @@
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
-import { stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
+import { inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { countHr } from "../../../../../../../src/lib/i18n/hr.ts";
 
 import { atOf, clockOf, dayOf } from "../steps/time";
@@ -119,7 +119,9 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
       meta: fill(t.pastes.meta, { n: pastes.listedAboveCharacters }),
     },
     gaps: {
-      items: gaps.items.map((g) => fill(t.gaps.item, { from: at(g.previousEndedAt), to: at(g.nextStartedAt) })),
+      items: gaps.items.map((g) => inOrder(g.previousEndedAt, g.nextStartedAt)
+        ? fill(t.gaps.item, { from: at(g.previousEndedAt), to: at(g.nextStartedAt) })
+        : fill(t.gaps.itemBefore, { to: at(g.nextStartedAt) })),
       declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, at)),
       hint: gaps.items.length > 0 && !submitted ? t.gaps.noteHint : undefined,
     },

@@ -25,16 +25,23 @@ export const stepsNotReceivedOf = (summary: object): readonly StepsNotReceived[]
 export const gapCount = (summary: { readonly gaps: { readonly items: readonly unknown[] } }): number =>
   summary.gaps.items.length + stepsNotReceivedOf(summary).length;
 
+/** Times come from different device clocks, so either order is valid; a reversed pair is written without a range. */
+export const inOrder = (from: string, to: string): boolean => !(Date.parse(from) > Date.parse(to));
+
+/** "prije {to}", for a pair that cannot be written as a range. */
+export const beforeText = (to: string): string => messagesHr.summary.gaps.before.replace("{to}", to);
+
+export const declaredKind = (): string => `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds.declared}.`;
+
 /** The second line of a row: the kind of evidence and where the statement comes from. */
 export const stepsNotReceivedMeta = (): string => {
-  const t = messagesHr.summary;
-  return `${t.evidenceKind}: ${t.evidenceKinds.declared}. ${t.gaps.stepsNotReceived.note}`;
+  return `${declaredKind()} ${messagesHr.summary.gaps.stepsNotReceived.note}`;
 };
 
 /** The row of one item; `at` writes an instant the way the list around it does. */
 export function stepsNotReceivedLine(step: StepsNotReceived, at: (iso: string) => string): string {
   const t = messagesHr.summary.gaps.stepsNotReceived;
-  return step.previousEndedAt === undefined
+  return step.previousEndedAt === undefined || !inOrder(step.previousEndedAt, step.nextStartedAt)
     ? t.before.replace("{to}", at(step.nextStartedAt))
     : t.between.replace("{from}", at(step.previousEndedAt)).replace("{to}", at(step.nextStartedAt));
 }

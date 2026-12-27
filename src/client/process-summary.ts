@@ -32,8 +32,8 @@ export function summaryAgrees(summary: ProcessSummaryV1): boolean {
   return sessions.count === sessions.items.length
     && sessions.items.every(forward)
     && pastes.listed.every((paste) => forward(paste.at) && paste.characters > pastes.listedAboveCharacters)
-    && gaps.items.every((gap) => gap.previousEndedAt <= gap.nextStartedAt)
-    && steps !== null && steps.every((step) => step.previousEndedAt === undefined || step.previousEndedAt <= step.nextStartedAt)
+    // The two times of a gap come from different device clocks, so either order is valid.
+    && steps !== null
     && recordState === (gapCount(summary) === 0 ? "complete" : "has_gaps");
 }
 

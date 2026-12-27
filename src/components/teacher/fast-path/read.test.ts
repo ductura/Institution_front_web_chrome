@@ -43,6 +43,22 @@ describe("steps not received (OS-2)", () => {
   });
 });
 
+// Times come from different device clocks, so either order is valid.
+describe.each([["reversed", "2026-10-19T12:05:00.000Z", "2026-10-19T08:41:00.000Z"], ["equal", "2026-10-19T08:41:00.000Z", "2026-10-19T08:41:00.000Z"]])("%s times in a roster", (_, previousEndedAt, nextStartedAt) => {
+  it("keep every student, for both kinds of gap", async () => {
+    const roster = vectors.find((v) => v.route === "teacher.fast-path.post" && v.name === "students-steps-not-received")!.response.body as unknown as
+      { kind: string; students: { id: string; record: { summary: Record<string, unknown> } | null }[] };
+    const body = structuredClone(roster);
+    const first = body.students.find((s) => s.record)!;
+    first.record!.summary.gaps = { evidenceKind: "observed", items: [{ previousEndedAt, nextStartedAt }] };
+    first.record!.summary.stepsNotReceived = { evidenceKind: "declared", items: [{ previousEndedAt, nextStartedAt }] };
+    first.record!.summary.recordState = "has_gaps";
+    const students = [first, { ...started, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d09" }, pending];
+    const result = await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students }) });
+    expect(result).toEqual({ kind: "ok", students });
+  });
+});
+
 describe("revision preview", () => {
   const at = "2026-11-18T09:30:00.000Z";
   const row = {
