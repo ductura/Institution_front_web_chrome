@@ -145,6 +145,11 @@ const saved = { ok: true, value: { attachmentId: "00000000-0000-4000-8000-000000
 async function withV5(run: (editor: Editor, draw: ReturnType<typeof useTableChart>) => Promise<void>) {
   toast.mockClear();
   vi.stubGlobal("crypto", webcrypto);
+  // vmForks clones plain JSON into the host realm. Keep this fixture in the
+  // validator's realm, as in the browser, without replacing the validator.
+  if (Object.getPrototypeOf(structuredClone({})) !== Object.prototype) {
+    vi.stubGlobal("structuredClone", (value: unknown) => value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+  }
   vi.mocked(uploadWorkImage).mockReset().mockResolvedValue(saved);
   vi.mocked(chartPng).mockClear();
   const element = document.createElement("div");
@@ -179,6 +184,16 @@ async function withV5(run: (editor: Editor, draw: ReturnType<typeof useTableChar
     vi.unstubAllGlobals();
   }
 }
+
+it("rejects a malformed source hash in the same v5 projection", () => withV5(async (editor) => {
+  const picture = editor.state.doc.child(2);
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(2, undefined, {
+    ...picture.attrs, chartSource: { ...oldLink, tableSha256: "invalid" },
+  }));
+  const result = tiptapToCanonicalV5(editor.getJSON());
+  expect(result.ok).toBe(false);
+  if (!result.ok) expect(result.errors).toContainEqual(expect.objectContaining({ code: "IMAGE_CHART_SOURCE_INVALID" }));
+}));
 
 it("records a validated v5 chart link when inserting a picture", () => withV5(async (editor, draw) => {
   await draw("bar", linkedId);
