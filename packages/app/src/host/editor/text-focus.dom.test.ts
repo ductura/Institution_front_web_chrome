@@ -24,10 +24,10 @@ function open() {
 const at = (which: number) => { const found: number[] = []; editor.state.doc.forEach((node, pos) => { if (node.type.name === "table") found.push(pos); }); return found[which]!; };
 const cell = (which: number) => editor.view.dom.querySelectorAll('[data-atom="table"]')[which]!.querySelector<HTMLElement>('[data-row="1"][data-col="0"]')!;
 /** A field in a new element of the page: a reply to the mentor, or one in a window or a menu. */
-const field = (around: string) => {
+const field = (role?: string) => {
   const box = document.body.appendChild(document.createElement("div"));
-  box.innerHTML = around.replace("*", "<textarea></textarea>");
-  return box.querySelector("textarea")!;
+  if (role) box.setAttribute("role", role);
+  return box.appendChild(document.createElement("textarea"));
 };
 
 describe("objectInUse", () => {
@@ -54,16 +54,16 @@ describe("objectInUse", () => {
   it("nothing is in use from a field beside the sheet, until the cursor comes back to a cell", () => {
     open();
     cell(0).focus();
-    field("*").focus();
+    field().focus();
     expect([objectInUse(editor), blockInUse(editor)]).toEqual([false, false]);
     cell(0).focus();
     expect([objectInUse(editor), blockInUse(editor)]).toEqual([true, true]);
   });
 
-  it.each(['<div role="dialog">*</div>', '<div role="menu">*</div>'])("a field in %s leaves the table of the cell in use", (around) => {
+  it.each(["dialog", "menu"])("a field in a %s leaves the table of the cell in use", (role) => {
     open();
     cell(0).focus();
-    field(around).focus();
+    field(role).focus();
     expect(objectInUse(editor)).toBe(true);
   });
 });
