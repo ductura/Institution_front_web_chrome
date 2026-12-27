@@ -64,3 +64,10 @@ export function blockInUse(editor: Editor): boolean {
   const place = places.get(editor);
   return typeof place === "object" && picked(editor, place);
 }
+
+/** The picked table or picture is the one the cursor was in: from a cell of another table it is left alone. */
+export function objectInUse(editor: Editor): boolean {
+  const table = tableInUse(editor);
+  const { selection } = editor.state;
+  return table === null ? blockInUse(editor) : !(selection instanceof NodeSelection) || selection.from === table.target.pos;
+}
