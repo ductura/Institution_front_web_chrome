@@ -207,26 +207,40 @@ test("student retries a failed settings read, then saves without losing another 
   await expect(comment).not.toBeChecked();
 });
 
-test("every section of the settings opens alone, passes axe in both themes and fits a phone", async ({ page }) => {
+const SECTIONS = ["Vaš profil", "Jezik i regija", "Izgled", "Zadani prikazi", "Obavijesti u aplikaciji", "Veza za kalendar", "Prečaci", "Dvostruka potvrda"];
+
+async function openSettings(page: Page) {
   await fakeServer(page, { saved: null, posts: [], me: 0, login: 0 });
   await page.goto("/aplikacija/profil");
   const index = page.getByRole("navigation", { name: "Postavke profila" });
   await expect(index.getByRole("link", { name: "Dvostruka potvrda" })).toBeVisible();
-  const names = await index.getByRole("link").allTextContents();
-  expect(names).toEqual(["Vaš profil", "Jezik i regija", "Izgled", "Zadani prikazi", "Obavijesti u aplikaciji", "Veza za kalendar", "Prečaci", "Dvostruka potvrda"]);
-  const open = page.getByRole("main").locator("[data-settings-section]:visible");
-  for (const theme of ["dark", "light"] as const) {
+  expect(await index.getByRole("link").allTextContents()).toEqual(SECTIONS);
+  return { index, open: page.getByRole("main").locator("[data-settings-section]:visible") };
+}
+
+// One test per theme and one for the phone: all 16 axe runs in one test did not fit the time of a slower CI runner.
+for (const theme of ["dark", "light"] as const) {
+  test(`every section of the settings opens alone and passes axe in the ${theme} theme`, async ({ page }) => {
+    const { index, open } = await openSettings(page);
     await setTheme(page, theme);
-    for (const name of names) {
+    for (const name of SECTIONS) {
       await index.getByRole("link", { name, exact: true }).click();
       await expect(open).toHaveCount(1);
       await expect(open).toBeFocused();
       await expect(open.getByRole("heading", { level: 2 })).toHaveText(name);
       await axe(page);
     }
-  }
+  });
+}
+
+test("every section of the settings opens alone and fits a phone", async ({ page }) => {
+  const { index, open } = await openSettings(page);
+  await setTheme(page, "light");
+  // The phone view is entered from an open section, as after turning a window narrow.
+  await index.getByRole("link", { name: SECTIONS.at(-1), exact: true }).click();
+  await expect(open).toHaveCount(1);
   await page.setViewportSize({ width: 320, height: 740 });
-  for (const name of names) {
+  for (const name of SECTIONS) {
     await page.getByRole("link", { name: "Sve postavke" }).click();
     await index.getByRole("link", { name, exact: true }).click();
     await expect(open).toHaveCount(1);
