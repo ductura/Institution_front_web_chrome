@@ -3,7 +3,6 @@
 /* RIT-1: the teacher's page inside the student's window, in the same serif. */
 .figures { min-width: 0; overflow-wrap: anywhere; --ff-display: var(--font-display-plain), Georgia, serif; --fw-heading: 500; position: relative; }
 /* The window is narrower than the teacher's page: the figures go to a second line before a value breaks. */
-.figures :global([data-work-digest]) ul { flex-wrap: wrap; }
 .figures :global([data-work-digest]) ul b { white-space: nowrap; }
 /* The window's own button shape stays off the filters of "Važna mjesta": words with a line under the chosen one. */
 .figures.figures aside [role="group"] > button { padding-inline: 0; border-radius: 0; }

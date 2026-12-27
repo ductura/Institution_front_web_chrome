@@ -144,6 +144,8 @@ for (const width of [390, 1440]) {
       /U uvodu su bilješke s predavanja/]);
     await expect(places.getByRole("heading", { level: 3 })).toHaveText(["Sesija 324. 10.", "Sesija 42. 11.", "Sesija 69. 11.", "Sesija 922. 11.", "26. 11."]);
     await expect(window.getByRole("region", { name: "O zapisu" }).getByText("Što zapis ne vidi i ne pokazuje")).toBeVisible();
+    // The record's own rows, the same three the teacher reads.
+    for (const row of ["Cjelovitost", "Prvi i posljednji događaj", "Napomene studenta"]) await expect(window.getByRole("region", { name: "O zapisu" }).getByText(row, { exact: true })).toBeVisible();
     // The rhythm is one line until it is asked for.
     await expect(window.getByText("Razmaci pri tipkanju, zapis bez ocjene.")).toBeVisible();
     await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeHidden();

@@ -14,6 +14,7 @@ import WorkOverview from "../teacher/work-overview/WorkOverview";
 import { readSummaryDetails } from "../teacher/n10/port";
 import type { N10Note, SummaryDetails } from "../teacher/n10/model";
 import { n10Messages } from "../teacher/n10/messages.hr";
+import { RecordRows } from "../teacher/n10/SummaryPage";
 // The teacher's "Kako je rad nastao" sheet, so the two pages are laid out by the same rules.
 import page from "../teacher/n10/SummaryPage.module.css";
 import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
@@ -79,6 +80,8 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
         <section className={page.about} aria-labelledby="o-zapisu">
           <h2 id="o-zapisu">{n10Messages.aboutTitle}</h2>
           {/* The rhythm draws nothing while the faculty has it off. */}
+          {/* The notes are kept by the assignment, so without one there are none. */}
+          {known !== null && <RecordRows summary={known.summary} notes={assignmentId === null ? [] : known.notes ?? undefined} />}
           <RhythmSection plain documentId={documentId} />
           {children}
           <RecordLimits />
