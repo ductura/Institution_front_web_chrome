@@ -2,7 +2,7 @@
 // ED-POB-71 (E3): the second view of the work is for reading. Whatever the person does in it (scrolling, choosing a part,
 // selecting, copying, typing, pasting, dropping), the main editor sees no transaction, so the writing record gets no event.
 import { Editor, type JSONContent } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { AllSelection, TextSelection } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,9 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { setSplitOpen, splitIsOpen } from "@/components/editor/split/split-open";
 import { SplitHost } from "./SplitHost";
+import { citationStyleOf } from "../citation-styles/catalog";
+import { citationLabelKey, citationLabelPlugin } from "../sources-mention/citation-labels";
+import { openSplitView } from "./split-view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
@@ -243,5 +246,40 @@ describe("the second view of the work", () => {
     await open();
     await act(async () => { root.render(createElement(SplitHost, { editor, documentId: "drugi" })); });
     expect(splitIsOpen()).toBe(false);
+  });
+});
+
+describe("a copy from the second view (ED-POB-37)", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const cited = { type: "citation", attrs: { sourceId: A, locator: "12" } };
+  const note = { type: "footnote", attrs: { text: "Usp.", content: [{ type: "text", text: "Usp. ", marks: ["bold"] }, { type: "citation", sourceId: A }] } };
+  const table = content.content![2]!;
+  it("is the copy of the main text, for each style, also before the labels are drawn and after a change of the text", async () => {
+    editor.commands.setContent({ type: "doc", content: [
+      { type: "paragraph", content: [...text("Vrt "), cited, ...text(" raste"), note] }, { type: "paragraph" }, table, { type: "paragraph", content: text("Kraj") },
+    ] });
+    editor.view.dispatch(editor.state.tr.setDocAttribute("sources", [{ id: A, type: "book", authors: [{ kind: "organization", name: "Alfa" }], year: 2020, title: "Ogledni naslov", place: "Ogledni grad", publisher: "Ogledni nakladnik" }]));
+    const split = openSplitView(document.body.appendChild(document.createElement("div")), editor, async () => null as never, () => {});
+    const same = (from = 0, to = editor.state.doc.content.size) => {
+      const copies = [editor.view, split.view].map((view) => {
+        const { doc, tr } = view.state;
+        view.dispatch(tr.setSelection(from === 0 ? new AllSelection(doc) : TextSelection.create(doc, from, to)));
+        const { dom, text: words } = view.serializeForClipboard(view.state.selection.content());
+        return { html: dom.innerHTML, words };
+      });
+      expect(copies[1]).toEqual(copies[0]);
+      return copies[1]!.html;
+    };
+    expect(same()).not.toContain("Alfa");
+    for (const id of ["apa", "ieee"]) {
+      editor.registerPlugin(citationLabelPlugin(() => citationStyleOf(id)!, () => false, () => null, editor.schema));
+      expect(same()).toMatch(/\(Alfa, 2020[^<]*12\)<\/span>/u);
+      expect(same(2, 13)).toContain("data-content-cited");
+      if (id === "apa") editor.unregisterPlugin(citationLabelKey);
+    }
+    editor.commands.insertContentAt(1, "Novi ");
+    await tick(1500);
+    expect(same()).toContain("Novi Vrt");
+    split.destroy();
   });
 });

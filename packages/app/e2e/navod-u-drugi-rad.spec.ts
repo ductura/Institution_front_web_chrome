@@ -3,6 +3,7 @@
 // Pictures for docs/snimke/ed-pob-37 are taken with SNIMKE=1.
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { axe, setTheme, settle } from "./a11y/check";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { openInEditor } from "./fixtures/long-work";
 import { id } from "./fixtures/teacher-submitted";
 import { expect, test } from "./fixtures/test";
@@ -56,3 +57,48 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await expect(sheet).toContainText("Drugi rad ima svoj uvod.");
   });
 }
+
+test("a formatted footnote pasted into another work follows the same rule, and a copy from the second view is the same", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const note = { type: "footnote", text: "Usporedi i , o vrtu.", content: [run("Usporedi "), cite(LISTED.id, "12"), { ...run("i "), marks: ["italic"] }, cite(SECOND.id), cite(THIRD.id, "7"), run(", o vrtu.")] };
+  const first = work([LISTED, SECOND, THIRD], [run("Vrt okuplja susjede"), note, run(" i traje "), cite(SECOND.id), run(".")]);
+  const copied = async () => {
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Control+C");
+    return page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      const read = async (type: string) => (await item!.getType(type)).text();
+      return { html: await read("text/html"), text: await read("text/plain") };
+    });
+  };
+  let sheet = await openInEditor(page, first);
+  await expect(sheet.locator("[data-citation]")).toHaveAttribute("data-cite-label", "(Primjerić, 2020)");
+  await sheet.click();
+  const main = await copied();
+  expect(main.html).toContain("(Primjerić, 2020)</span>");
+  await page.evaluate(() => navigator.clipboard.writeText("prazno"));
+  await clickBarTool(page, "view", /^Prikaz ›/u);
+  await page.getByRole("menuitem", { name: /Drugi dio rada/u }).click();
+  await page.locator("[data-split-view] .ProseMirror").click();
+  expect(await copied()).toEqual(main);
+
+  // What is pasted is the copy from the second view.
+  sheet = await openInEditor(page, OTHER);
+  await expect(sheet).toContainText("Drugi rad ima svoj uvod.");
+  await sheet.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+V");
+  await expect(sheet).toContainText("i traje (Primjerić, 2020).");
+  const pasted = sheet.locator("[data-footnote]");
+  await expect(pasted).toHaveCount(1);
+  await expect(pasted).toHaveAttribute("data-text", "Usporedi i (Primjerić, 2020; Uzorković, 2021, str. 7), o vrtu.");
+  expect(JSON.parse((await pasted.getAttribute("data-content"))!)).toEqual([
+    run("Usporedi "), cite(LISTED.id, "12"), { ...run("i "), marks: ["italic"] }, run("(Primjerić, 2020; Uzorković, 2021, str. 7), o vrtu."),
+  ]);
+  await sheet.press("Control+Z");
+  await expect(pasted).toHaveCount(0);
+  await expect(sheet).toContainText("Drugi rad ima svoj uvod.");
+});

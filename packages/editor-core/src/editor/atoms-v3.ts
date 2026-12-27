@@ -211,7 +211,7 @@ function referenceDecorations(doc: PmNode): DecorationSet {
 }
 
 /** The formatted content of a copied footnote, or null when it does not hold with its text. */
-function copiedContent(element: HTMLElement): FootnoteContentNode[] | null {
+export function copiedFootnoteContent(element: Element): FootnoteContentNode[] | null {
   const json = element.getAttribute("data-content");
   if (json === null) return null;
   try {
@@ -232,7 +232,7 @@ export const FootnoteV4 = Footnote.extend({
       ...this.parent?.(),
       content: {
         default: null,
-        parseHTML: copiedContent,
+        parseHTML: copiedFootnoteContent,
         renderHTML: (attributes: Record<string, unknown>) =>
           attributes.content ? { "data-content": JSON.stringify(attributes.content) } : {},
       },
