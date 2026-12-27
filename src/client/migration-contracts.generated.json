@@ -154083,12 +154083,16 @@
                               "additionalProperties": false,
                               "type": "object",
                               "required": [
+                                "running",
                                 "passages",
                                 "notSearched",
                                 "pages",
                                 "wholeWeb"
                               ],
                               "properties": {
+                                "running": {
+                                  "type": "boolean"
+                                },
                                 "passages": {
                                   "minimum": 0,
                                   "maximum": 4194304,

@@ -55,6 +55,19 @@ describe("the state of the check", () => {
     expect(host.querySelector("[data-similarity-report]")).not.toBeNull();
     expect(read).toHaveBeenCalledTimes(4);
   });
+  it("says a first result is not the last one, and completes it by itself", async () => {
+    vi.useFakeTimers();
+    const first = { ...REPORT, matches: [], sources: [], internet: { running: true, passages: 9, notSearched: 9, pages: 0, wholeWeb: false } };
+    const { read } = await show([ready({ state: "done", ...DRAFT, report: first, exclusions: [], share: LESS }), { kind: "unavailable" }, DONE]);
+    expect(host.querySelector("[data-similarity-first]")?.textContent).toBe(t.firstResult);
+    expect(host.textContent).toContain(t.emptySoFar);
+    expect(host.textContent).not.toContain(t.empty);
+    await act(async () => { await vi.advanceTimersByTimeAsync(9_200); });
+    expect(host.querySelector("[data-similarity-first]")).toBeNull();
+    expect(host.textContent).toContain("37,5 %");
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(read).toHaveBeenCalledTimes(3);
+  });
   it("keeps the button after a refusal and says to wait", async () => {
     await show([ready({ state: "outdated", ...DRAFT })], "student", vi.fn(async () => "wait") as never);
     await click(button(t.startAgain));

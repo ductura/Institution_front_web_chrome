@@ -20,6 +20,7 @@
 .main:disabled,.act:disabled{opacity:.6;cursor:default}
 .note{margin:14px 0 0;font-size:var(--fs-sm)}
 .none{margin-top:20px}
+.first{margin:0 0 18px;font-weight:600}
 
 .tools{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:18px;border-bottom:1px solid var(--line);background:var(--ground)}
 .filters{display:flex;flex-wrap:wrap;gap:0 4px;flex:1 1 auto}

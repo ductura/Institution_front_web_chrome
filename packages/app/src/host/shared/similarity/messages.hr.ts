@@ -38,10 +38,14 @@ export const similarityMessages = {
   summary: (p: number, s: number) => `${places(p)}, ${sources(s)}`,
   checkedAt: (iso: string) => `Provjereno ${new Intl.DateTimeFormat("hr-HR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Zagreb" }).format(new Date(iso))}`,
   note: "Postotak pokazuje koliko se riječi podudara s pronađenim izvorima. Ne govori o autorstvu ni o namjeri, ne zaustavlja predaju i ne ulazi u ocjenu.",
-  internet: (read: { passages: number; notSearched: number; pages: number; wholeWeb: boolean } | null) =>
+  internet: (read: { running: boolean; passages: number; notSearched: number; pages: number; wholeWeb: boolean } | null) =>
     read === null ? "Internet nije pretražen."
+      : read.running ? "Pretraga interneta još traje."
+      : !read.wholeWeb && read.notSearched === read.passages ? "Internet nije pretražen. Uspoređene su samo stranice koje je sustav već čitao."
       : read.wholeWeb ? `Na internetu je pretraženo ${read.passages - read.notSearched} od ${read.passages} odlomaka rada. Pročitanih stranica: ${read.pages}.`
-      : "Na internetu su pretražene samo stranice koje je sustav već čitao.",
+      : "Na internetu su pretraženi samo znanstveni radovi, Narodne novine i stranice koje je sustav već čitao.",
+  firstResult: "Ovo je prvi rezultat. Pretraga interneta još traje, pa se izvještaj može promijeniti. Dopunit će se sam.",
+  emptySoFar: "Zasad nema podudaranja. Pretraga interneta još traje.",
   empty: "U dostupnim izvorima nema podudaranja.",
   bySource: "Udio po izvorima",
   map: "Mjesta podudaranja kroz rad",

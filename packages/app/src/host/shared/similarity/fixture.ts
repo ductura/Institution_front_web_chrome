@@ -26,7 +26,7 @@ export const REPORT: SimilarityReport = {
     },
   ],
   notCompared: [{ kind: "bibliography", start: list, end: TEXT.length }],
-  internet: { passages: 9, notSearched: 2, pages: 31, wholeWeb: true },
+  internet: { running: false, passages: 9, notSearched: 2, pages: 31, wholeWeb: true },
 };
 
 export const EXCLUSION: SimilarityExclusion = {

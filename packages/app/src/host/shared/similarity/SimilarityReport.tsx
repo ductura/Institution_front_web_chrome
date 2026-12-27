@@ -33,6 +33,8 @@ const Text = memo(function Text({ lines, chosen, onChoose }: { lines: readonly (
   })}</p>)}</>;
 });
 
+const keyOf = ({ sourceId, start, end }: Place) => `${sourceId}:${start}-${end}`;
+
 function Head({ report, share, left, sources, count, action, onSource }: {
   report: Report; share: SimilarityDone["share"]; left: number; sources: readonly NumberedSource[]; count: number; action: ReactNode; onSource: (id: string) => void;
 }) {
@@ -92,15 +94,21 @@ export default function SimilarityReport({ report, exclusions, share, documentId
   const notice = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (done !== null) notice.current?.focus(); }, [done]);
   const [filter, setFilter] = useState<Filter>(EVERYTHING);
-  const [picked, setPicked] = useState<number | null>(null);
+  // By its place, not its number: the last result may have more places than the first one the reader began with.
+  const [picked, setPicked] = useState<string | null>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const visible = useMemo(() => shown(places, filter, excluded), [places, filter, excluded]);
   // A place the filter hides is no longer chosen; the first visible one takes its place, so the panel is never empty.
-  const chosen = visible.find(({ index }) => index === picked) ?? visible[0] ?? null;
+  const chosen = visible.find((place) => keyOf(place) === picked) ?? visible[0] ?? null;
   const chosenIndex = chosen?.index ?? null;
   const lines = useMemo(() => paragraphs(report, visible, chosenIndex), [report, visible, chosenIndex]);
   const jump = useRef(false);
-  const choose = useCallback((index: number, move: boolean) => { jump.current = move; setPicked(index); }, []);
+  const choose = useCallback((index: number, move: boolean) => {
+    const place = places.find((one) => one.index === index);
+    if (place === undefined) return;
+    jump.current = move;
+    setPicked(keyOf(place));
+  }, [places]);
   const chooseHere = useCallback((index: number) => choose(index, false), [choose]);
   useEffect(() => {
     if (!jump.current || chosenIndex === null) return;
@@ -123,12 +131,14 @@ export default function SimilarityReport({ report, exclusions, share, documentId
   };
   const position = chosen === null ? 0 : visible.indexOf(chosen) + 1;
 
+  const searching = report.internet?.running === true;
   return <div className={styles.report} data-similarity-report="">
+    {searching && <p role="status" className={styles.first} data-similarity-first="">{t.firstResult}</p>}
     <Head report={report} share={share} left={excluded.size} sources={counted} count={places.filter(({ sourceId }) => !excluded.has(sourceId)).length} action={action} onSource={onlySource} />
     {done !== null && <p ref={notice} tabIndex={-1} role="status" className={styles.done} data-similarity-notice={done}>
       {done === "excluded" ? t.excludedDone(share.percent) : done === "restored" ? t.restoredDone(share.percent) : t.conflict}</p>}
     <p className={styles.note}>{t.note}</p>
-    {places.length === 0 ? <p role="status" className={styles.none}>{t.empty}</p> : <>
+    {places.length === 0 ? <p role="status" className={styles.none}>{searching ? t.emptySoFar : t.empty}</p> : <>
       <div className={styles.tools}>
         <div role="group" aria-label={t.filters} className={styles.filters}>
           {[null, ...CATEGORIES].filter((category) => category === null || places.some((place) => place.category === category)).map((category) =>

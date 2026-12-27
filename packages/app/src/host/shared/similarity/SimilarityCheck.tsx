@@ -14,6 +14,9 @@ import styles from "./similarity.module.css";
 
 const POLL = { baseMs: 3_000, maxMs: 15_000 } as const;
 
+const running = (read: SimilarityRead | null) => read?.kind === "ready"
+  && (read.value.state === "running" || (read.value.state === "done" && read.value.report.internet?.running === true));
+
 export default function SimilarityCheck({ port, documentId, role, onSignedOut }: {
   port: SimilarityPort; documentId: string; role: "student" | "teacher"; onSignedOut?: () => void;
 }) {
@@ -34,7 +37,8 @@ export default function SimilarityCheck({ port, documentId, role, onSignedOut }:
   }, [load]);
 
   const state = read?.kind === "ready" ? read.value : null;
-  const runs = state?.state === "running";
+  // A first result is shown while the internet is still searched; the page keeps asking until the last one.
+  const runs = running(read);
   useEffect(() => {
     if (!runs) return;
     const poll = visiblePoll({ ...POLL, read: async () => {
@@ -42,7 +46,7 @@ export default function SimilarityCheck({ port, documentId, role, onSignedOut }:
       // One missed answer keeps the page waiting; it asks again.
       if (next.kind === "unavailable") return false;
       if (live.current) setRead(next);
-      return next.kind !== "ready" || next.value.state !== "running";
+      return !running(next);
     } });
     return () => poll.stop();
   }, [runs, port, documentId]);

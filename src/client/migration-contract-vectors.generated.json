@@ -314437,6 +314437,7 @@
             }
           ],
           "internet": {
+            "running": false,
             "passages": 2,
             "notSearched": 0,
             "pages": 5,
@@ -314784,6 +314785,7 @@
             }
           ],
           "internet": {
+            "running": false,
             "passages": 2,
             "notSearched": 0,
             "pages": 5,
