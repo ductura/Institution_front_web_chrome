@@ -74,6 +74,10 @@ describe("Svi alati", () => {
     expect(actions.find((a) => a.id === "sample:variant")?.disabled).toBe(false);
   });
 
+  it("gives the two conversions an icon, not the plain circle", () => {
+    for (const id of ["convert", "toTable"]) expect(commandGlyph(id), id).not.toBe(commandGlyph("unknown-id"));
+  });
+
   it("keeps the sample entries out of a read-only work", () => {
     const locked = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable: false });
     expect(paletteActions(locked, () => {}).some((a) => a.id.startsWith("sample:"))).toBe(false);
