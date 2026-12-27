@@ -2,3 +2,8 @@
 .rows { padding-left: 0; list-style: none; }
 .rows > li { padding-block: 8px; border-bottom: 1px solid var(--rule-2); }
 .rows > li:last-child { border-bottom: 0; }
+/* A screen without the teacher's stylesheet: the same fold as in the replay, a heading between two lines with + or −. */
+.flat { --details-line: 1px 0; --details-radius: 0; --details-ground: transparent; --details-pad: 0px; }
+.flat > summary { justify-content: space-between; gap: 12px; }
+.flat > summary::after { content: "+" / ""; font-size: var(--fs-title-sm); font-weight: 400; color: var(--accent); }
+.flat[open] > summary::after { content: "−" / ""; }

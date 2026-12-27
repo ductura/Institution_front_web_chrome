@@ -453,7 +453,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
             </section>
           )}
         </section>
-        <RecordLimits />
+        <RecordLimits flat saysClipboard />
       </div>
       <section className={sheet.side} aria-labelledby="word-sto">
         <h2 id="word-sto" className={sheet.head}>{t.whatTitle}</h2>

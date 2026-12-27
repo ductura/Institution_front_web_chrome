@@ -77,6 +77,9 @@ describe("Poveži dokument iz Worda", () => {
     expect(section.textContent).toContain(limits.title);
     expect(section.textContent).toContain(limits.person);
     expect(section.hasAttribute("open")).toBe(false);
+    // The column beside it already says the add-in never takes the clipboard.
+    expect(section.textContent).not.toContain(limits.clipboard);
+    expect([...section.querySelectorAll("li")]).toHaveLength(limits.notSeenItems.length + limits.notShownItems.length - 1);
   });
 
   it("plays only snapshots of this pairing, oldest first, and stops on a manual selection", async () => {
