@@ -1127,7 +1127,7 @@ div.caps :is(a, button):hover { color: var(--ink); }
 .crumb:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
 .overviewPage > :global(.meta) { margin-top: 22px; font-size: 14px; color: var(--ink-2); }
-.video[data-overview] .top > [data-made] > header li { border: 0; }
+.video[data-overview] .top > [data-made] > header > ul > li { border: 0; }
 :global([data-page="true"]) div:has(> .video[data-overview]) > :global([data-page-back]) a { text-decoration: none; }
 :global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) { margin-top: 18px; }
 /* The student's way to the list of openings is one more row, as the folds above it. */
