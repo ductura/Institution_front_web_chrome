@@ -33,7 +33,7 @@ const picture = { type: "image", attrs: { nodeId: id(6), attachmentId: id(7), wi
 
 describe("ED-POB-76: the sheet's actions in the tool", () => {
   it("lists only finding a source in plain text", () => {
-    const editor = sample(paragraph(1, text("Izmišljena rečenica o vrtu.")));
+    const editor = sample(paragraph(1, text("Ogledna rečenica o vrtu.")));
     editor.commands.setTextSelection(5);
     expect(ids(editor)).toEqual(["findSource"]);
     const asked: unknown[] = [];
