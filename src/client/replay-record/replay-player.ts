@@ -1,4 +1,5 @@
 import type { ReplayCitationChange } from "./replay-citations";
+import type { FootnoteText } from "./replay-footnotes";
 import type { ArrivalMark, RestoreMark, StepsNotReceivedMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
@@ -93,6 +94,8 @@ export type ParagraphHistoryEntry =
       after: string | null;
       removed: string;
       inserted: string;
+      /** The text of the paragraph's footnotes the change took out and put in; never part of the texts above (`editText`). */
+      footnotes?: FootnoteText;
     })
   | { entry: "gap"; gap: ReplayGap; beforeIndex: number };
 
@@ -220,10 +223,12 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
     interleave<ParagraphHistoryEntry>(
       timeline.blockHistory(blockId).map(({ index, before, after, removed, inserted }) => {
         const change = kindAt.get(index) as ReplayPlayerChange;
+        const footnotes = timeline.changes[index - 1]?.footnoteChanges?.find((row) => row.blockId === blockId);
         return {
           index,
           item: {
             entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted,
+            ...(footnotes && { footnotes: { removed: footnotes.removed, inserted: footnotes.inserted } }),
             ...(change.studio && { studio: change.studio }),
             ...(change.restore && { restore: change.restore }),
             ...(change.suggestion && { suggestion: change.suggestion }),
