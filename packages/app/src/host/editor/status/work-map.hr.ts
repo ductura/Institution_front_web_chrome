@@ -9,5 +9,5 @@ export const workMapHr = {
   start: "Tekst bez naslova",
   blank: "Prazan odlomak",
   summary: (n: number) => countHr(n, "odlomak", "odlomka", "odlomaka"),
-  label: (n: number, words: number) => `Odlomak ${n} · ${wordsHr(words)}`,
+  label: (n: number, words: number) => `Odlomak ${n}, ${wordsHr(words)}`,
 };

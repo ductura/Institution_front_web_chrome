@@ -19,8 +19,8 @@ export function workMap(state: EditorState) {
   let longest = 0;
   let count = 0;
   if (key === null || range) {
-    doc.nodesBetween(range?.start ?? 0, range?.end ?? doc.content.size, (node, offset, parent) => {
-      if (parent === doc && node.type.name === "heading") {
+    doc.nodesBetween(range?.start ?? 0, range?.end ?? doc.content.size, (node, offset, container) => {
+      if (container === doc && node.type.name === "heading") {
         const level = Number(node.attrs.level);
         while (headings.length && headings.at(-1)!.level >= level) headings.pop();
         headings.push({ level, title: node.textContent.trim() || t.untitled });
