@@ -10,6 +10,7 @@ import { loadNotebook } from "../source-notebook/notebook";
 import { sourceSearchHr as t } from "./messages.hr";
 import { openWithPdfJs, pdfKey, readPdf, type PdfOpener } from "./read-pdf";
 import { searchSources, type Hit, type PdfDoc } from "./search-model";
+import { searchLibrary, type LibraryHit } from "../search-library";
 import styles from "./SourceSearch.module.css";
 
 type Props = {
@@ -90,6 +91,13 @@ function Search({ documentId, sources, supported, open = openWithPdfJs }: Props)
   const partial = notes !== "failed" && notes?.kind === "ready" && notes.incomplete;
   const deferred = useDeferredValue(query);
   const result = useMemo(() => searchSources(deferred, entries, docs), [deferred, entries, docs]);
+  const [library, setLibrary] = useState<{ term: string; hits: LibraryHit[] | null | undefined } | null>(null);
+  const busy = library?.hits === undefined && library !== null;
+  async function lookup() {
+    setLibrary({ term: query, hits: undefined });
+    const hits = await searchLibrary(query).catch(() => null);
+    setLibrary({ term: query, hits });
+  }
   const asked = deferred.trim() !== "";
   const canOpen = supported && sources.length > 0;
 
@@ -119,6 +127,18 @@ function Search({ documentId, sources, supported, open = openWithPdfJs }: Props)
       <Button tone="quiet" onClick={() => { setNotes(null); setAttempt((n) => n + 1); }}>{t.retry}</Button>
     </div>}
     <SearchField fill label={t.search} value={query} onChange={setQuery} />
+    <p>{t.libraryHint}</p>
+    <Button tone="quiet" disabled={busy || query.trim().length < 3 || query.length > 240}
+      onClick={() => { void lookup(); }}>{t.library}</Button>
+    {library && library.term === query && <section aria-label={t.library}>
+      {library.hits === undefined ? <p role="status">{t.waiting}</p>
+        : library.hits === null ? <p role="alert">{t.failed}</p>
+        : library.hits.length === 0 ? <p role="status">{t.emptyLibrary}</p>
+        : <ul>{library.hits.map((hit) => <li key={hit.url}>
+          <a href={hit.url} target="_blank" rel="noopener noreferrer">{hit.title}</a>
+          <p>{hit.authors} {hit.doi}</p>
+        </li>)}</ul>}
+    </section>}
     <p role="status">
       {!asked ? null : result.total === 0 ? (notes === null || reading !== null ? null : t.noMatches)
         : result.total > result.hits.length ? t.shown(result.hits.length, result.total) : t.found(result.total)}
