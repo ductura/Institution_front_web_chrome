@@ -214,6 +214,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
+              {preview.format === "pdf" && <p>{t.pdfReconstruction}</p>}
               {preview.format === "docx" && <DocxReviewSummary review={review?.importId === preview.importId ? review.found : null} />}
               <h3 id="uvoz-tekst">{t.textHeading}</h3>
               <div className={styles.text} tabIndex={0} role="region" aria-labelledby="uvoz-tekst">
