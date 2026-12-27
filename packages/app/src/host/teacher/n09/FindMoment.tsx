@@ -5,12 +5,12 @@ import { useMemo, useRef, useState } from "react";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import { displayMessages as d } from "./display.messages.hr";
-import { firstReport, LEAST_STATES, narrow, statesOf } from "./narrowing";
+import { firstReport, LEAST_STATES, narrow, statesOf, type ReportedEvent } from "./narrowing";
 import { narrowingMessages as t } from "./narrowing.messages.hr";
 import styles from "./SentenceTrail.module.css";
 
 export function FindMoment({ history, reports = [], at, onJump }: {
-  reports?: readonly number[];
+  reports?: readonly ReportedEvent[];
   history: readonly ParagraphHistoryEntry[]; at: number; onJump: (index: number) => void;
 }) {
   const states = useMemo(() => statesOf(history, at), [history, at]);

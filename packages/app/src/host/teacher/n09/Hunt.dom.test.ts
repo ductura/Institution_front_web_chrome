@@ -17,7 +17,7 @@ function mount(entries = history, reports: readonly number[] = []) {
   const root = createRoot(host);
   const onShow = vi.fn();
   const render = (at: number) => act(() => root.render(createElement(Hunt, {
-    history: entries, reports, ordinal: 1, total: 10, at, onShow, onClose: vi.fn(), timeOf: () => null,
+    history: entries, reports: reports.map(before => ({ before, last: before })), ordinal: 1, total: 10, at, onShow, onClose: vi.fn(), timeOf: () => null,
   })));
   const button = (text: string) => [...host.querySelectorAll("button")].find(b => b.textContent === text)!;
   const click = (text: string) => act(() => button(text).click());

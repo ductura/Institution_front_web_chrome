@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import { displayMessages as d } from "./display.messages.hr";
 import { FindMoment } from "./FindMoment";
-import { narrow, statesOf } from "./narrowing";
+import { firstReport, narrow, reportsOf, statesOf } from "./narrowing";
 import { narrowingMessages as t } from "./narrowing.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -47,7 +47,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 function mount(entries: readonly ParagraphHistoryEntry[], onJump = vi.fn(), reports: readonly number[] = []) {
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  act(() => root!.render(h(FindMoment, { history: entries, at: 9, onJump, reports })));
+  act(() => root!.render(h(FindMoment, { history: entries, at: 9, onJump, reports: reports.map(before => ({ before, last: before })) })));
   const press = (name: string) => act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!.click());
   return { host, onJump, press };
 }
@@ -115,4 +115,27 @@ it("does not qualify a later result once the report is outside the narrowed inte
   press(t.no);
   expect(host.textContent).toContain(t.found(4));
   expect(host.textContent).not.toContain("nije zaprimljen");
+});
+
+describe("a browser report belongs to the entire recorded event", () => {
+  const step = (index: number, segment: number, sequence?: number, reported = false) => ({
+    index, segment, ...(sequence !== undefined && { sequence }), ...(reported && { stepsNotReceived: true as const }),
+  });
+
+  it("still qualifies a paragraph restored under its own id later in that event", () => {
+    const reports = reportsOf([step(5, 3, 5, true), step(6, 3, 5), step(7, 3, 5), step(8, 3, 6)]);
+    expect(firstReport(reports, 6, 7)).toBe(5);
+    expect(firstReport(reports, 5, 6)).toBe(5);
+    expect(firstReport(reports, 7, 8)).toBeUndefined();
+    expect(firstReport(reports, 6, 8)).toBeUndefined();
+    expect(firstReport(reports, 0, 4)).toBeUndefined();
+  });
+
+  it("does not join equal sequence numbers across segments or unknown events", () => {
+    const reports = reportsOf([step(1, 0, 7, true), step(2, 1, 7), step(3, 1, undefined, true), step(4, 1), step(5, 1, 8)]);
+    expect(firstReport(reports, 1, 2)).toBeUndefined();
+    expect(firstReport(reports, 2, 3)).toBe(3);
+    expect(firstReport(reports, 3, 4)).toBeUndefined();
+    expect(firstReport(reports, 4, 5)).toBeUndefined();
+  });
 });

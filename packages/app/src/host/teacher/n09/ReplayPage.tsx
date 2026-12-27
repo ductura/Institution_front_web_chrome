@@ -85,6 +85,7 @@ import { placesOf, withoutChange } from "./without";
 import { withoutMessages } from "./without.messages.hr";
 import { WithoutBar, WithoutChoice } from "./WithoutInsert";
 import { Hunt } from "./Hunt";
+import { reportsOf } from "./narrowing";
 import { chaptersOf, type Portion } from "./portions";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
@@ -626,7 +627,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const [paragraphId, setParagraphId] = useState<string | null>(null);
   const [hunt, setHunt] = useState<string | null>(null);
   const finding = paragraphId !== null || hunt !== null;
-  const reports = useMemo(() => finding ? allChanges.filter(change => change.stepsNotReceived).map(change => change.index) : [], [allChanges, finding]);
+  const reports = useMemo(() => finding ? reportsOf(allChanges) : [], [allChanges, finding]);
   const [without, setWithout] = useState<{ change: number; at: number } | null>(null);
   const lineage = useMemo(() => (paragraphId !== null || without !== null ? lineageOf(histories, n) : null), [paragraphId, without, histories, n]);
   const [drawerOpen, setDrawerOpen] = useState(false);

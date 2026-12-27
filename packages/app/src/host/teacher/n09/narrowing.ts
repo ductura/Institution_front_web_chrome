@@ -1,6 +1,6 @@
 // Narrowing down when a paragraph came to look as it does (R-42): the reader says of one state after another whether what they
 // look for is already there, and each answer halves the changes left. Pure; it reads the record and judges nothing by itself.
-import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 type Change = Extract<ParagraphHistoryEntry, { entry: "change" }>;
 /** `gap`: the record has a break between the change before and this one. */
@@ -33,9 +33,33 @@ export function canHunt(history: readonly ParagraphHistoryEntry[], total: number
   return statesOf(history, total).some((state, index, states) => follows(states[index - 1], state));
 }
 
-/** Reports refer to the whole record, including changes to other paragraphs. The earlier mark is already known. */
-export function firstReport(reports: readonly number[], after: number, through: number): number | undefined {
-  return reports.find(index => index > after && index <= through);
+type Step = Pick<ReplayPlayerChange, "index" | "segment" | "sequence" | "stepsNotReceived">;
+export type ReportedEvent = { before: number; last: number };
+
+/** Recovery can replace a document in several steps of one event. The paragraph id may return only on the last step. */
+export function reportsOf(changes: readonly Step[]): readonly ReportedEvent[] {
+  const reports: ReportedEvent[] = [];
+  for (let i = 0; i < changes.length; i++) {
+    const start = changes[i]!;
+    if (!start.stepsNotReceived) continue;
+    let last = start.index;
+    if (start.sequence !== undefined && Number.isSafeInteger(start.sequence) && start.sequence > 0) {
+      while (i + 1 < changes.length) {
+        const next = changes[i + 1]!;
+        if (next.index !== last + 1 || next.segment !== start.segment || next.sequence !== start.sequence || next.stepsNotReceived) break;
+        last = next.index;
+        i++;
+      }
+    }
+    reports.push({ before: start.index, last });
+  }
+  return reports;
+}
+
+/** Include a report between the two states, or on the event that contains the result itself. */
+export function firstReport(reports: readonly ReportedEvent[], after: number, through: number): number | undefined {
+  if (through <= after) return undefined;
+  return reports.find(({ before, last }) => before <= through && (before > after || through <= last))?.before;
 }
 
 export type Narrowing =

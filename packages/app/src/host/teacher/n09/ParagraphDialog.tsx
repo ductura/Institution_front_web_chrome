@@ -6,7 +6,7 @@
 import { nodeText } from "@/components/replay/replay-view";
 import type { ComponentProps, ReactNode } from "react";
 
-import { canHunt } from "./narrowing";
+import { canHunt, type ReportedEvent } from "./narrowing";
 import { FindMoment } from "./FindMoment";
 import { huntMessages } from "./hunt.messages.hr";
 import trailStyles from "./SentenceTrail.module.css";
@@ -67,7 +67,7 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
 }
 
 export function ParagraphDialog({ ordinal, links, trail, reports = [], without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
-  reports?: readonly number[];
+  reports?: readonly ReportedEvent[];
   huntTotal?: number;
   onHunt?: () => void;
   links?: Links;

@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
-import { firstReport, follows, statesOf } from "./narrowing";
+import { firstReport, follows, statesOf, type ReportedEvent } from "./narrowing";
 import { narrowingMessages } from "./narrowing.messages.hr";
 import { huntMessages as t } from "./hunt.messages.hr";
 import styles from "./Hunt.module.css";
@@ -25,7 +25,7 @@ function indexHistory(history: readonly ParagraphHistoryEntry[], total: number) 
 }
 
 export function Hunt({ history, reports = [], ordinal, at, total, timeOf, onShow, onClose }: {
-  reports?: readonly number[];
+  reports?: readonly ReportedEvent[];
   history: readonly ParagraphHistoryEntry[]; ordinal: number | null; at: number; total: number;
   timeOf: (index: number) => string | null; onShow: (index: number) => void; onClose: () => void;
 }) {
