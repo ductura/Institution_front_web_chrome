@@ -41,11 +41,20 @@ let last: AbortController | null = null;
 
 /** Starts the drag of one source of `editor`'s work. Everything it listens to goes with the end of the drag. */
 export function dragSource(editor: Editor, sourceId: string, start: DragEvent): void {
+  dragToSheet(editor, SOURCE_DRAG_TYPE, sourceId, start, (point) => dropOf(editor, sourceId, point));
+}
+
+/** Only an id travels in the browser. Rebuild the transaction on drop, since the document may have changed. */
+export function dragToSheet(
+  editor: Editor, type: string, id: string, start: DragEvent,
+  resolve: (point: Point) => { at: number; tr: Transaction } | null,
+  onApplied?: () => void,
+): void {
   if (!start.isTrusted || !start.dataTransfer) return;
   // The row of an earlier drag may have gone from the page before it could tell of its end.
   last?.abort();
   const drag = last = new AbortController();
-  start.dataTransfer.setData(SOURCE_DRAG_TYPE, sourceId);
+  start.dataTransfer.setData(type, id);
   start.dataTransfer.effectAllowed = "copy";
 
   const line = document.createElement("div");
@@ -55,10 +64,10 @@ export function dragSource(editor: Editor, sourceId: string, start: DragEvent): 
   document.body.append(line);
   drag.signal.addEventListener("abort", () => line.remove());
 
-  const ours = (event: DragEvent) => event.isTrusted && event.dataTransfer?.types.includes(SOURCE_DRAG_TYPE) === true;
+  const ours = (event: DragEvent) => event.isTrusted && event.dataTransfer?.types.includes(type) === true;
   const onSheet = (event: DragEvent) => !editor.isDestroyed && event.target instanceof Node && editor.view.dom.contains(event.target);
   const over = (event: DragEvent) => {
-    const drop = ours(event) ? dropOf(editor, sourceId, event) : null;
+    const drop = ours(event) ? resolve(event) : null;
     line.hidden = drop === null;
     if (drop) {
       const place = editor.view.coordsAtPos(drop.at);
@@ -76,9 +85,11 @@ export function dragSource(editor: Editor, sourceId: string, start: DragEvent): 
     if (!ours(event) || !onSheet(event)) return;
     // The editor leaves a drop that is already answered alone.
     event.preventDefault();
-    const found = event.dataTransfer!.getData(SOURCE_DRAG_TYPE) === sourceId ? dropOf(editor, sourceId, event) : null;
+    const found = event.dataTransfer!.getData(type) === id ? resolve(event) : null;
     if (!found) return;
+    const before = editor.state.doc;
     editor.view.dispatch(found.tr);
+    if (!editor.state.doc.eq(before)) onApplied?.();
     editor.view.focus();
   };
   const listen = { capture: true, signal: drag.signal };
