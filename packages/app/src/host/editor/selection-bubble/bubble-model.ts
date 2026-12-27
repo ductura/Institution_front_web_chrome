@@ -66,12 +66,17 @@ export type Size = { readonly width: number; readonly height: number };
 /**
  * Above the selection, centred on it; below it on a narrow sheet or when there is no room above. As in the sample work
  * (engine.js `popSelection`), it never leaves `sheet`, the visible part of the text, so it covers no column and no tools.
+ * A menu that does not fit on its side goes to the other one, so a tall one does not stand over the marked words.
  */
 export function bubblePlace(selection: Box, size: Size, sheet: Box): { left: number; top: number } {
   const above = selection.top - size.height - 6;
-  const below = sheet.width <= 700 || above < sheet.top;
+  const under = selection.bottom + 10;
+  const fitsAbove = above >= sheet.top;
+  const fitsUnder = under + size.height <= sheet.bottom - 8;
+  const below = !fitsAbove || (sheet.width <= 700 && fitsUnder);
   const left = Math.max(sheet.left + 8, Math.min(sheet.left + sheet.width - size.width - 8, selection.left + selection.width / 2 - size.width / 2));
-  const y = below ? Math.max(sheet.top + 8, Math.min(sheet.bottom - size.height - 8, selection.bottom + 10)) : above;
+  // With room on neither side (the words fill the sheet) the menu stays on the sheet, over them.
+  const y = below ? Math.max(sheet.top + 8, Math.min(sheet.bottom - size.height - 8, under)) : above;
   // Written as ["top"]: the API scanner reads a bare `top` key as the window alias.
   return { left, ["top"]: y };
 }

@@ -82,12 +82,31 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     await expect(bubble.getByRole("button", { name: "Ukloni" })).toBeVisible();
     await look("slika");
     // A click on a link opens its own card; the bubble is for a link marked by the keyboard or a drag.
-    await editor.locator("a").first().evaluate((link) => {
-      link.closest<HTMLElement>('[contenteditable="true"]')!.focus();
-      getSelection()!.selectAllChildren(link);
-    });
-    await expect(bubble.getByRole("button", { name: "Ukloni poveznicu" })).toBeVisible();
-    await noSlide();
+    // Near the top, in the middle and near the bottom of the sheet the whole menu shows and leaves the words free.
+    const link = editor.locator("a").first();
+    for (const block of ["start", "end", "center"] as const) {
+      // A caret in the link first, so that each round marks the words anew.
+      await link.evaluate((node, at) => {
+        node.closest<HTMLElement>('[contenteditable="true"]')!.focus({ preventScroll: true });
+        getSelection()!.collapse(node.firstChild, 0);
+        node.scrollIntoView({ block: at, behavior: "instant" });
+      }, block);
+      await expect(bubble).toHaveCount(0);
+      // The scroll above hides the menu; the words are marked once it is over.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await link.evaluate((node) => getSelection()!.selectAllChildren(node));
+      await expect(bubble.getByRole("button", { name: "Ukloni poveznicu" })).toBeVisible();
+      await noSlide();
+      await expect.poll(() => bubble.evaluate((menu) => {
+        const box = menu.getBoundingClientRect();
+        const words = getSelection()!.getRangeAt(0).getBoundingClientRect();
+        // A point of the menu that something else covers, or that is off the screen, is not a point of the menu.
+        const covered = [[box.left + 3, box.top + 3], [box.right - 3, box.top + 3], [box.left + 3, box.bottom - 3], [box.right - 3, box.bottom - 3]]
+          .filter(([x, y]) => !menu.contains(document.elementFromPoint(x!, y!))).length;
+        return { covered, overWords: box.top < words.bottom && box.bottom > words.top && box.left < words.right && box.right > words.left };
+      }), block).toEqual({ covered: 0, overWords: false });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/mjesto-${block}-${width}.png` });
+    }
     await look("poveznica");
   });
 });
