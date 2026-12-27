@@ -102,6 +102,10 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("button", { name: "Isključi iz izvještaja" }).first()).toBeVisible();
     await axe(page, info, `pregled-${width}-podaci`);
+    // "Karta podrijetla" in the fold has no surface of its own, and its actions read as links.
+    const map = page.getByRole("region", { name: "Karta podrijetla" });
+    await expect(map.locator("[data-map-text]")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(map.getByRole("button", { name: "Sljedeće lijepljenje ili prijenos" })).toHaveCSS("border-top-width", "0px");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     // A paste in the folded data opens the replay at that very change.
     const exact = page.getByRole("link", { name: /^Prikaži mjesto u radu, / }).first();
