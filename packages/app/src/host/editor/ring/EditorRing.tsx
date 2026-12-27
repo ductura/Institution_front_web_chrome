@@ -24,7 +24,9 @@ import { applyTool, ringRange, ringTools, type RingWork } from "./ring-tools";
 
 type Point = { readonly x: number; readonly y: number };
 /** `x` and `y` are from the sheet's corner in its own px, so the place holds when the sheet scrolls or is zoomed. */
-type Spot = Point & { readonly id: number; readonly range: Span; readonly items: readonly RingItem[] };
+type Spot = Point & { readonly id: number; readonly press: Press | null; readonly range: Span; readonly items: readonly RingItem[] };
+/** Where the pointer was pressed: the place in the document (null outside of it), and whether by a finger. */
+type Press = { readonly pos: number | null; readonly touch: boolean };
 /** Opens the ring for a right click of the mouse in the text; false for any other way to the menu, or when no ring stands there. */
 export type OpenRingAt = (event: MouseEvent) => boolean;
 type Props = { editor: Editor; work: RingWork; open: RingOpen; onOpenChange: (open: RingOpen) => void; openAt: RefObject<OpenRingAt | null> };
@@ -41,21 +43,35 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     setLooked(null);
     onOpenChange(false);
   };
-  /** The dot at a place of the window; `same` keeps it where it is and only reads the text again. */
-  const put = (at: Point, same = false): boolean => {
+  /**
+   * The tools for the text the student is in. A table's cell, a caption and the other fields on the sheet take the
+   * focus and leave the editor's selection where it was, so the selection counts only with the focus in the text
+   * itself (or in the ring), and only when it stands where the pointer was pressed. One letter to spare on each side:
+   * a press between two sentences.
+   */
+  const toolsAt = (press: Press | null) => {
+    if (editor.isDestroyed) return null;
+    const active = document.activeElement;
+    if (active !== editor.view.dom && !host.current?.contains(active)) return null;
     const tools = ringTools(editor, work);
+    if (!tools || !press) return tools;
+    return press.pos !== null && press.pos >= tools.range.from - 1 && press.pos <= tools.range.to + 1 ? tools : null;
+  };
+  /** The dot at a place of the window; `same` keeps it where it is and only reads the text again. */
+  const put = (at: Point, press: Press | null, same = false): boolean => {
+    const tools = toolsAt(press);
     if (!tools) { clear(); return false; }
     const { dom } = editor.view;
     const sheet = dom.getBoundingClientRect();
     const zoom = cssZoomOf(dom);
-    setSpot((old) => ({ ...tools, x: (at.x - sheet.x) / zoom, y: (at.y - sheet.y) / zoom, id: (old?.id ?? 0) + (same && old ? 0 : 1) }));
+    setSpot((old) => ({ ...tools, press, x: (at.x - sheet.x) / zoom, y: (at.y - sheet.y) / zoom, id: (old?.id ?? 0) + (same && old ? 0 : 1) }));
     return true;
   };
   const change = (next: RingOpen) => {
     if (!next) { onOpenChange(false); return; }
     // What the work can take is read when the ring opens, not when the dot came.
-    const tools = ringTools(editor, work);
-    if (!tools || !spot) { clear(); return; }
+    const tools = spot && toolsAt(spot.press);
+    if (!tools) { clear(); return; }
     setSpot({ ...spot, ...tools });
     onOpenChange(next);
   };
@@ -63,7 +79,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     if (!spot) return;
     preview.current?.show(spot.range, null);
     setLooked(null);
-    if (!applyTool(editor, work, spot.range, item)) toast(t.gone, "error");
+    if (!toolsAt(spot.press) || !applyTool(editor, work, spot.range, item)) toast(t.gone, "error");
   };
   const place = (): RingPlace | null => {
     if (!spot || editor.isDestroyed) return null;
@@ -87,8 +103,10 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   const putNow = useEffectEvent(put);
   const clearNow = useEffectEvent(clear);
   const hasSpot = useEffectEvent(() => spot !== null);
-  const byRightClick = useEffectEvent((at: Point) => {
-    if (!put(at)) return false;
+  /** The dot of a selection made with the keys: the only one Tab goes to. */
+  const keysDot = useEffectEvent(() => (spot && !spot.press ? host.current?.querySelector("button") : null));
+  const byRightClick = useEffectEvent((at: Point, press: Press) => {
+    if (!put(at, press)) return false;
     onOpenChange("pointer");
     return true;
   });
@@ -103,27 +121,49 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     let down = false;
     /** Where the mouse was let go; null once the keys move the selection. */
     let pointer: Point | null = null;
+    let press: Press = { pos: null, touch: false };
+    /** A finger held in the text opened the menu: no dot until the next press or key. */
+    let held = false;
+    const pressAt = (event: MouseEvent, touch: boolean): Press =>
+      ({ pos: editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY })?.pos ?? null, touch }); // ["top"]: see the API scanner
     /** The last thing pressed was the mouse: Shift+F10 in the text gives a menu event with a place too. */
     let mouse = false;
     openAt.current = (event) => {
       if (!mouse) return false;
       clearTimeout(timer);
       pointer = besidePointer(event);
-      return byRightClick(pointer);
+      press = pressAt(event, false);
+      return byRightClick(pointer, press);
     };
 
-    dom.addEventListener("pointerdown", (event) => { clearTimeout(timer); pointer = null; down = event.button === 0; mouse = event.pointerType !== "touch"; clearNow(); }, { signal, capture: true });
+    dom.addEventListener("pointerdown", (event) => {
+      clearTimeout(timer);
+      pointer = null;
+      held = false;
+      down = event.button === 0;
+      mouse = event.pointerType !== "touch";
+      press = pressAt(event, !mouse);
+      clearNow();
+    }, { signal, capture: true });
+    dom.addEventListener("contextmenu", () => {
+      if (mouse || !down) return;
+      held = true;
+      down = false;
+      clearTimeout(timer);
+      clearNow();
+    }, { signal, capture: true });
     window.addEventListener("pointerup", (event) => {
       if (!down) return;
       down = false;
       const at = besidePointer(event);
       pointer = at;
       // The editor reads the click's selection after the release.
-      timer = setTimeout(() => putNow(at), 0);
+      timer = setTimeout(() => putNow(at, press), 0);
     }, { signal, capture: true });
     window.addEventListener("pointercancel", () => { down = false; }, { signal, capture: true });
-    dom.addEventListener("keydown", () => { pointer = null; mouse = false; }, { signal, capture: true });
-    // After the sheet's own keys: Tab goes to the dot only where the text has no use for it.
+    dom.addEventListener("keydown", () => { pointer = null; mouse = false; held = false; }, { signal, capture: true });
+    // After the sheet's own keys: Tab goes to the dot of a selection made with the keys, where the text has no use for
+    // it. After a click it does what it did without the ring.
     window.addEventListener("keydown", (event) => {
       const dot = host.current?.querySelector("button");
       if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey || !dot) return;
@@ -131,23 +171,23 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
         // The dot stands at the end of the page, but in the order of keys it follows the text.
         dom.focus({ preventScroll: true });
         if (event.shiftKey) event.preventDefault();
-      } else if (!event.shiftKey && !event.defaultPrevented && event.target === dom) {
+      } else if (!event.shiftKey && !event.defaultPrevented && event.target === dom && keysDot()) {
         dot.focus({ preventScroll: true });
         if (document.activeElement === dot) event.preventDefault();
       }
     }, { signal });
 
     const moved = () => {
-      if (down) return;
+      if (down || held) return;
       clearTimeout(timer);
-      if (pointer) { putNow(pointer, hasSpot()); return; }
+      if (pointer) { putNow(pointer, press, hasSpot()); return; }
       clearNow();
       if (editor.state.selection.empty) return;
       timer = setTimeout(() => {
         if (editor.isDestroyed || !editor.view.hasFocus()) return;
         try {
           const end = editor.view.coordsAtPos(editor.state.selection.to, -1);
-          putNow({ x: end.right + 16, y: end.bottom + 16 });
+          putNow({ x: end.right + 16, y: end.bottom + 16 }, null);
         } catch { /* not drawn yet: no dot */ }
       }, DELAY_MS);
     };
@@ -164,13 +204,17 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       clearTimeout(timer);
       clearNow();
     };
+    // A tap gives the focus only after the finger is lifted, and may leave the caret where it was.
+    const focus = () => { if (pointer && !hasSpot()) moved(); };
     editor.on("selectionUpdate", moved);
+    editor.on("focus", focus);
     editor.on("transaction", changed);
     editor.on("blur", blur);
     return () => {
       on.abort();
       clearTimeout(timer);
       editor.off("selectionUpdate", moved);
+      editor.off("focus", focus);
       editor.off("transaction", changed);
       editor.off("blur", blur);
       openAt.current = null;
@@ -197,7 +241,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   if (!spot || editor.isDestroyed) return null;
   return createPortal(
     <div ref={host} data-editor-ring="">
-      <ToolRing key={spot.id} label={t.label} items={spot.items} place={place} open={open} onOpenChange={change} onPreview={setLooked} onPick={pick}
+      <ToolRing key={spot.id} label={t.label} items={spot.items} place={place} touch={spot.press?.touch} open={open} onOpenChange={change} onPreview={setLooked} onPick={pick}
         makeRoom={(px) => { const box = scrollBoxOf(editor.view.dom); if (box) box.scrollTop += px; else window.scrollBy(0, px); }} />
     </div>,
     document.body,

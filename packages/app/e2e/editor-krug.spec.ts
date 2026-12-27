@@ -15,7 +15,7 @@ const plain = (text: string) => ({ type: "text", text, marks: [] as object[] });
 const FIRST = "Gredica uz potok daje više od gredice na brijegu.";
 const SECOND = "Razlika je najveća u lipnju, kad kiša izostane.";
 const LONG = `${FIRST} ${SECOND} Zato se zalijevanje bilježi svaki dan, i to ujutro i navečer.`;
-const jcs = canonicalizeJcs({
+const written = (...fields: object[]) => canonicalizeJcs({
   ...FIXTURE_V4,
   sources: [],
   nodes: [
@@ -23,11 +23,19 @@ const jcs = canonicalizeJcs({
     { type: "paragraph", id: id(11), children: [plain("Vrt je podijeljen u četiri gredice jednake površine, a svaka ima svoj raspored sadnje i svoju bilježnicu.")] },
     { type: "paragraph", id: id(12), children: [plain(LONG)] },
     { type: "paragraph", id: id(13), children: [plain("Mjerenja traju od travnja do rujna.")] },
+    ...fields,
     ...Array.from({ length: 14 }, (_, i) => ({ type: "paragraph", id: id(20 + i), children: [plain(`Bilješka ${i + 1}. ${LONG}`)] })),
   ],
-});
+} as never);
+/** What on the sheet has a cursor of its own: a table with its title and source, a formula and a block of code. */
+const FIELDS = [
+  { type: "table", id: id(40), header: true, stripes: false, landscape: false, rows: [["Gredica", "Prinos"], ["Uz potok", "340"]], title: "Prinos po gredicama", source: "izrada autora" },
+  { type: "formula", id: id(41), tex: "x^{2}" },
+  { type: "codeBlock", id: id(42), language: "python", caption: "Zbroj", children: [plain("zbroj = 1 + 2")] },
+];
 
-async function openWork(page: Page) {
+async function openWork(page: Page, ...fields: object[]) {
+  const jcs = written(...fields);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -273,6 +281,83 @@ test.describe("on a computer", () => {
     expect((await marked(page)).trim()).toBe("Mjerenja");
   });
 
+  test("a click in a cell, a title, a source, a formula or code after one in the text gives no ring for the text", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    const text = await editor.locator(":scope > p").allInnerTexts();
+    const table = editor.locator('[data-atom="table"]');
+    const places = {
+      cell: table.getByText("340", { exact: true }), header: table.getByText("Prinos", { exact: true }),
+      title: editor.getByText("Prinos po gredicama"), source: editor.getByText("izrada autora"),
+      formula: editor.locator("[data-formula]"), code: editor.getByText("zbroj = 1 + 2"),
+    };
+    for (const [name, place] of Object.entries(places)) {
+      const at = await spot(page, "travnja");
+      await page.mouse.click(at.x, at.y);
+      await centre(page);
+      await place.first().click();
+      // Longer than the dot of a click or of a selection takes to come.
+      await page.waitForTimeout(700);
+      await expect(dot(page), name).toHaveCount(0);
+      await place.first().click({ button: "right" });
+      await expect(ring(page), name).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    }
+    // Back in the text the dot is there again, for the text.
+    const at = await spot(page, "travnja");
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    await pick(page, "Podebljano");
+    await expect(editor.locator("strong")).toHaveText("Mjerenja traju od travnja do rujna.");
+    expect(await editor.locator(":scope > p").allInnerTexts()).toEqual(text);
+  });
+
+  test("a tool chosen after the cursor went to a cell changes nothing", async ({ page }) => {
+    const editor = await openWork(page, ...FIELDS);
+    const at = await spot(page, "travnja");
+    await page.mouse.click(at.x, at.y);
+    await openByDot(page);
+    const box = (await part(page, "Podebljano").locator("text").boundingBox())!;
+    await editor.locator('[data-atom="table"]').getByText("340", { exact: true }).evaluate((el) => (el.closest("td") as HTMLElement).focus());
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(300);
+    await expect(ring(page)).toHaveCount(0);
+    await expect(editor.locator("strong")).toHaveCount(0);
+  });
+
+  test("beside the drawn dot a click goes to the text", async ({ page }) => {
+    await openWork(page);
+    const at = await spot(page, "bilježi svaki");
+    await page.mouse.click(at.x, at.y);
+    const from = await centre(page);
+    // The corner of the 48 px a finger gets, outside of the drawn 34 px.
+    await page.mouse.click(from.x + 14, from.y + 14);
+    await expect(ring(page)).toHaveCount(0);
+    await beside(page, { x: from.x + 14, y: from.y + 14 });
+    expect(await dot(page).evaluate((el) => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight])).toEqual([34, 34]);
+  });
+
+  test("after a click Tab does what it does without the ring", async ({ page }) => {
+    const editor = await openWork(page);
+    const at = await spot(page, "travnja");
+    await page.mouse.click(at.x, at.y);
+    await centre(page);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-editor-ring] > button:focus")).toHaveCount(0);
+    // At the start of a paragraph the sheet keeps the key and the cursor.
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.press("Home");
+    const start = await spot(page, "Mj");
+    await page.mouse.click(start.x - 9, start.y);
+    await page.keyboard.type("A");
+    await page.keyboard.press("Backspace");
+    await page.mouse.click(start.x - 9, start.y);
+    await centre(page);
+    await page.keyboard.press("Tab");
+    await expect(editor).toBeFocused();
+    await expect(paragraph(page, "Mjerenja")).toHaveText("Mjerenja traju od travnja do rujna.");
+  });
+
   test("a work locked while the ring is open is not changed", async ({ page }) => {
     const editor = await openWork(page);
     const at = await spot(page, "potok");
@@ -341,5 +426,33 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test.describe(
       await press(box.x + box.width / 2, box.y + box.height / 2);
       await expect(page.locator(".ProseMirror mark")).toHaveCount(0);
     }
+  });
+});
+
+test.describe("a finger", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a tap gives a dot with a wide place; a long press gives the menu and leaves no dot", async ({ page }) => {
+    const editor = await openWork(page);
+    const at = await spot(page, "travnja");
+    await page.touchscreen.tap(at.x, at.y);
+    await centre(page);
+    expect(await dot(page).evaluate((el) => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight])).toEqual([48, 48]);
+
+    const session = await page.context().newCDPSession(page);
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+    // A long press arrives as this event; the test's browser does not make it from a held touch.
+    await editor.locator(":scope > p").first().evaluate((el, { x, y }) =>
+      el.dispatchEvent(new MouseEvent("contextmenu", { clientX: x, clientY: y, bubbles: true, cancelable: true })), at);
+    await expect(page.getByRole("menu", { name: "Izbornik teksta" })).toBeVisible();
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(700);
+    await expect(dot(page)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
+    await expect(dot(page)).toHaveCount(0);
+    await page.touchscreen.tap(at.x, at.y);
+    await centre(page);
+    await expect(editor).toBeFocused();
   });
 });

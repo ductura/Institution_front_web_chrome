@@ -48,10 +48,9 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
     if (table) editor.commands.setNodeSelection(table.target.pos);
     const { to } = editor.state.selection;
     const { text } = selectionFacts(editor, version);
-    const toClipboard = async (cut: boolean) => {
+    const copyText = async () => {
       try {
         await navigator.clipboard.writeText(text);
-        if (cut) editor.chain().deleteSelection().focus().run();
       } catch {
         toast(t.failed, "error");
       }
@@ -126,8 +125,14 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         askToConvert(editor, "paragraph");
         return;
       case "cut":
+        // The browser's own cut, the one Ctrl+X makes: the editor fills the clipboard and the record reads it as a cut.
+        // In a cell the editor's selection is text left elsewhere, so nothing is cut.
+        if (tableInUse(editor)) return toast(t.failed, "error");
+        editor.view.focus();
+        if (!document.execCommand("cut")) toast(t.failed, "error");
+        return;
       case "copy":
-        void toClipboard(id === "cut");
+        void copyText();
         return;
     }
   }, [editor, version, workId, toast]);

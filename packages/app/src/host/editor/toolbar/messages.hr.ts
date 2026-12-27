@@ -85,7 +85,7 @@ export const toolbarBehaviourHr = {
   menuToQuote: names.toQuote,
   menuToFootnote: names.toFootnote,
   menuStash: names.stash,
-  menuCut: "Izreži",
+  menuCut: names.cut,
   menuCopy: "Stavi u međuspremnik",
   menuPlainPaste: "Ctrl+Shift+V lijepi običan tekst.",
   menuHere: "Ovdje",
