@@ -92,6 +92,57 @@ test("the save can be tried again from the question: it says when the text is st
   await expect(editorOf(page)).toContainText(LAST, { timeout: 20_000 });
 });
 
+test("while the save is tried again, the question says so", async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  await leaveByLink(page);
+  await expect(question(page)).toBeVisible();
+  await fullDisk(page, false);
+  // A transaction of the test holds the device's databases, so the save waits its turn.
+  await page.evaluate(async () => {
+    const w = window as unknown as { held?: boolean };
+    w.held = true;
+    for (const { name } of await indexedDB.databases()) await new Promise<void>((taken, failed) => {
+      const open = indexedDB.open(name!);
+      open.onerror = () => failed(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const names = [...db.objectStoreNames];
+        if (names.length === 0) { db.close(); taken(); return; }
+        const store = db.transaction(names, "readwrite").objectStore(names[0]!);
+        const keep = () => { store.count().onsuccess = () => { taken(); if (w.held) keep(); else db.close(); }; };
+        keep();
+      };
+    });
+  });
+  await question(page).getByRole("button", { name: t.again }).click();
+  await expect(question(page).getByRole("status")).toHaveText(t.saving);
+  if (process.env.SNIMKE) for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await setTheme(page, "dark");
+    await page.screenshot({ path: `${process.env.SNIMKE}/spremam-${width}-dark.png`, animations: "disabled" });
+  }
+  await page.evaluate(() => { (window as unknown as { held?: boolean }).held = false; });
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+});
+
+test("a step the browser did not carry out is asked about again", async ({ page }) => {
+  await lastWordsOnlyInTheSheet(page);
+  const back = await backButton(page);
+  await back.press();
+  await back.shows(true);
+  await page.evaluate(() => {
+    const failed = () => Promise.reject(new DOMException("ogledni kvar", "InvalidStateError"));
+    Object.assign((window as unknown as { navigation: object }).navigation, { traverseTo: () => ({ committed: failed(), finished: failed() }) });
+  });
+  await question(page).getByRole("button", { name: t.leave }).click();
+  await back.shows(false);
+  await page.evaluate(() => { delete (window as unknown as { navigation: { traverseTo?: unknown } }).navigation.traverseTo; });
+  await back.press();
+  await back.shows(true);
+  await question(page).getByRole("button", { name: t.leave }).click();
+  await expect(page).toHaveURL(new RegExp(`${TASKS}$`));
+});
+
 test("Back inside the app asks the same, and goes where it was going once the student leaves", async ({ page }) => {
   await lastWordsOnlyInTheSheet(page);
   await page.evaluate(() => history.back());

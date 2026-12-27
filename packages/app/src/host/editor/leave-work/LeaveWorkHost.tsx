@@ -55,20 +55,26 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
 
     // Back and forward inside the app do not unload the page either. Browsers without the Navigation API go as before.
     const history = "navigation" in window ? window.navigation as unknown as History : null;
-    let passing: string | null = null;
+    // The one step let through; an object, so that an older step that fails does not take back a newer one.
+    let passing: { readonly key: string } | null = null;
     // A step the browser does not let a page stop: the address moves, the sheet stays, and the address is brought back.
     let away: { readonly home: string; to: string } | null = null;
-    const move = (key: string) => {
+    const move = (key: string, failed: () => void = () => undefined) => {
       const moved = history?.traverseTo?.(key);
       // A newer step of the student ends this one; its own events say where the address is.
-      for (const end of [moved?.committed, moved?.finished]) end?.catch(() => undefined);
+      for (const end of [moved?.committed, moved?.finished]) end?.catch(failed);
     };
-    const pass = (key: string) => () => { passing = key; move(key); };
+    // A step that did not happen leaves nothing let through: the next one to the same page is asked about again.
+    const pass = (key: string) => () => {
+      const through = { key };
+      passing = through;
+      move(key, () => { if (passing === through) passing = null; });
+    };
     const traverse = (event: Event) => {
       const { navigationType, destination, cancelable } = event as Traverse;
       if (navigationType !== "traverse" || !destination.sameDocument) return;
       const { key, url } = destination;
-      if (passing === key) { passing = null; return; }
+      if (passing?.key === key) { passing = null; return; }
       if (away !== null) { if (key !== away.home) away.to = key; return; }
       if (new URL(url).pathname === window.location.pathname) return;
       if (cancelable) { if (hold(pass(key))) event.preventDefault(); return; }
@@ -122,7 +128,7 @@ export function LeaveWorkHost({ assignmentId }: { readonly assignmentId: string 
               <button type="button" className={og.entry} onClick={() => { if (!editor.isDestroyed) exportText(editor); }}><span><b>{messagesHr.editor.exportText}</b></span></button>
             )}
           </div>
-          <p role="status">{trying === "failed" ? t.againFailed : null}</p>
+          <p role="status">{trying === "now" ? t.saving : trying === "failed" ? t.againFailed : null}</p>
         </div>
         <div className={og.foot}>
           <button type="button" className={og.quiet} onClick={leave}>{t.leave}</button>
