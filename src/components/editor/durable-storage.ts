@@ -12,9 +12,10 @@ type Durable = Partial<Pick<StorageManager, "persist" | "persisted">>;
 const browserStorage = (): Durable | null => (typeof navigator === "undefined" ? null : navigator.storage ?? null);
 
 /** True when the browser keeps the storage, false when it does not or cannot say. Never throws. */
-export async function keepStorage(storage: Durable | null = browserStorage(), now: number = Date.now()): Promise<boolean> {
-  if (!storage?.persist || !storage.persisted) return false;
+export async function keepStorage(storage?: Durable | null, now: number = Date.now()): Promise<boolean> {
   try {
+    if (storage === undefined) storage = browserStorage();
+    if (!storage?.persist || !storage.persisted) return false;
     if (await storage.persisted()) return true;
     const asked = Number(localStorage.getItem(ASKED_KEY));
     // A clock set back does not silence the question for good.
