@@ -132,13 +132,18 @@ export function blockSteps(before: PmNode, after: PmNode): Json[] {
       if (!node.eq(becomes)) throw new UnwritableStep();
       return;
     }
+    // One of the two kinds may not hold what the other does (a heading takes no footnote): the new content goes in while
+    // the block is of a kind that holds it.
+    const kindFirst = !node.type.validContent(becomes.content);
+    const kind = (size: number) => write(...typeChange(doc.nodeAt(position)!, markup(becomes, null), position, size));
+    if (kindFirst) kind(node.content.size);
     if (!node.content.eq(becomes.content)) {
       const same = shared(node.content, becomes.content);
       const content = becomes.content.cut(same.start, becomes.content.size - same.end);
       write(replaceStep(position + 1 + same.start, position + 1 + node.content.size - same.end,
         content.size > 0 ? { content: content.toJSON() as BlockJson[] } : undefined));
     }
-    write(...typeChange(doc.nodeAt(position)!, markup(becomes, null), position, becomes.content.size));
+    if (!kindFirst) kind(becomes.content.size);
   }
 
   pos = base + target.reduce((sum, block) => sum + block.nodeSize, 0);
