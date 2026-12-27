@@ -270,6 +270,7 @@ describe("what is not joined", () => {
     expect(make({}, {})).toBe(1);
     expect(make({}, { restore: { revision: 7, restoredFromRevision: 3 } })).toBe(2);
     expect(make({}, { resolution: { conflictBaseRevision: 2 } })).toBe(2);
+    expect(make({}, { stepsNotReceived: true })).toBe(2);
     expect(make({}, { suggestion })).toBe(2);
     expect(make({ suggestion: { ...suggestion, beforeRevision: 2 } }, { suggestion })).toBe(2);
     expect(make({ suggestion }, { suggestion })).toBe(1);

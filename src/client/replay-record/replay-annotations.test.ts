@@ -40,6 +40,7 @@ function pageOf(value: ReplayRecord, from = 0, size = value.segments.length) {
     ...("restores" in value ? { restores: value.restores } : {}),
     ...("suggestions" in value ? { suggestions: value.suggestions } : {}),
     ...("arrivals" in value ? { arrivals: value.arrivals } : {}),
+    ...("stepsNotReceived" in value ? { stepsNotReceived: value.stepsNotReceived } : {}),
     ...("resolutions" in value ? { resolutions: value.resolutions } : {}) };
 }
 const load = (value: ReplayRecord) => loadReplay(V4_DOCUMENT_ID, () => true,
@@ -67,18 +68,21 @@ describe("changes keep the minutes of their own segment (R-132, R-169)", () => {
   });
 
   it("collects the marks over the pages and leaves out those past an earlier head", async () => {
-    const all = { ...record, arrivals: arrivals() };
+    const all = { ...record, arrivals: arrivals(),
+      stepsNotReceived: { [built.hashes[0]!]: { statedBy: "client" as const }, [built.hashes[2]!]: { statedBy: "client" as const } } };
     const page = (from: number, size: number) => {
       const of = pageOf(all, from, size);
       const on = built.hashes.slice(from, from + size);
       const only = (marks: object | undefined) => Object.fromEntries(Object.entries(marks ?? {}).filter(([hash]) => on.includes(hash)));
-      return Response.json({ ...of, arrivals: only(all.arrivals), restores: only(all.restores), suggestions: only(all.suggestions) });
+      return Response.json({ ...of, arrivals: only(all.arrivals), restores: only(all.restores), suggestions: only(all.suggestions), stepsNotReceived: only(all.stepsNotReceived) });
     };
     const pages = () => vi.fn<typeof fetch>().mockResolvedValueOnce(page(0, 1)).mockResolvedValueOnce(page(1, 2));
     const whole = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, pages());
     expect(whole.kind === "ok" && whole.record.arrivals).toEqual(all.arrivals);
+    expect(whole.kind === "ok" && whole.record.stepsNotReceived).toEqual(all.stepsNotReceived);
     const earlier = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, pages(), undefined, undefined, built.hashes[1]);
     expect(earlier.kind === "ok" && Object.keys(earlier.record.arrivals ?? {}).sort()).toEqual(built.hashes.slice(0, 2).sort());
+    expect(earlier.kind === "ok" && Object.keys(earlier.record.stepsNotReceived ?? {})).toEqual([built.hashes[0]]);
   });
 
   it("refuses a mark of another shape, of no real minute or of a segment that is not there", async () => {
@@ -141,6 +145,28 @@ describe("server annotations explain verified events without replacing their sou
     }
   });
 
+  it("marks only the first change of a segment whose client said that steps before it were not received, and breaks nothing", async () => {
+    const marked = { ...record, stepsNotReceived: { [built.hashes[1]!]: { statedBy: "client" as const } } };
+    const [loaded, plain] = [await load(marked), await play(record)];
+    if (loaded.kind !== "ok" || !plain.ok) throw new Error("the record was rejected");
+    for (const player of [await play(marked), loaded.player]) {
+      if (!player.ok) throw new Error("the mark was rejected");
+      const changes = player.entries.flatMap(entry => entry.entry === "change" ? [entry.change] : []);
+      expect(changes.map(change => change.stepsNotReceived)).toEqual([undefined, true, undefined, undefined, undefined, undefined]);
+      // The chain is whole: no gap, and with the mark taken off this is the record of before.
+      expect(player.entries.some(entry => entry.entry === "gap")).toBe(false);
+      expect(player.entries.map(entry => { if (entry.entry === "gap") return entry; const { stepsNotReceived: _, ...change } = entry.change; return { ...entry, change }; }))
+        .toStrictEqual(plain.entries);
+      expect(player.documentAt(player.total)).toEqual(plain.documentAt(plain.total));
+    }
+  });
+
+  it("reads a page without the field as before", async () => {
+    const outcome = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, async () => Response.json(pageOf(record)));
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    expect(outcome.record).not.toHaveProperty("stepsNotReceived");
+  });
+
   it("drops both annotation maps after a 409 and keeps only the restarted record", async () => {
     const extended = await buildRecordV4([...plans, [typeAtV4(1, "Poslije ")]]);
     expect(extended.segments.slice(0, 3)).toEqual(built.segments);
@@ -181,6 +207,9 @@ describe("the direct player and HTTP reader share annotation validation", () => 
       bad({ suggestions: marked({ ...suggestion, beforeRevision: 2, anchor: { ...suggestion.anchor, extra: true } }) }),
       bad({ suggestions: { [built.hashes[1]!]: suggestion, [hash]: { ...suggestion, beforeRevision: 2 } } }),
       bad({ resolutions: marked({ kind: "keep_local", conflictBaseRevision: 1, extra: true }) }),
+      bad({ stepsNotReceived: null }), bad({ stepsNotReceived: marked(true) }), bad({ stepsNotReceived: marked({ statedBy: "server" }) }),
+      bad({ stepsNotReceived: marked({ statedBy: "client", cause: "x" }) }),
+      bad({ stepsNotReceived: { ["f".repeat(64)]: { statedBy: "client" } } }),
     ];
     for (const value of cases) {
       expect(await play(value)).toMatchObject({ ok: false });

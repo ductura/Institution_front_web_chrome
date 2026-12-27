@@ -1,12 +1,13 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { OpenedWork, OpenOutcome } from "../../../../../../src/client/evidence-ingest.ts";
 import { slidesRevisionZeroDocument } from "../../../../../editor-core/src/slides/model.ts";
 import { slidesSnapshotBytes, slidesSnapshotSha256 } from "../../../../../editor-core/src/slides/json.ts";
 import type { SlideStep } from "../../../../../editor-core/src/slides/steps.ts";
-import type { DrainRunner } from "../../../../../editor-core/src/sync/runner/drain-runner.ts";
-import { journalKit, PROFILE, DOC } from "../../../../../editor-core/src/sync/runner/evidence-test-kit.ts";
+import { createDrainRunner, type DrainJournal, type DrainRunner } from "../../../../../editor-core/src/sync/runner/drain-runner.ts";
+import { createEvidenceTransport, evidenceVerifierFor } from "../../../../../editor-core/src/sync/runner/evidence-transport.ts";
+import { DOC, DOMAIN, journalKit, json, PROFILE, server, trusted } from "../../../../../editor-core/src/sync/runner/evidence-test-kit.ts";
 import { SlidesSaver, type SlidesSaverDeps } from "./slides-saver.ts";
 
 /** Invented work, invented ids; the journal runs on fake-indexeddb, the network is a stub. */
@@ -155,5 +156,46 @@ describe("review findings of #847", () => {
     await saver.flush();
     expect(saver.snapshot().stopped).toBe(false);
     expect(saver.snapshot().state).toBe("LOCAL_DURABLE");
+  });
+});
+
+describe("OPORAVAK-SLANJA: the oldest change of a presentation was refused for good", () => {
+  it("keeps the slides on the device, sends once per load and has no way out through the take", async () => {
+    const scope = kit.nextScope();
+    const net = server(0, ...Array.from({ length: 20 }, () => () => json(422, { status: "invalid" })));
+    const zero = await work({ evidenceDomainId: DOMAIN, receiptKeys: [trusted.key] });
+    const visit = () => {
+      const journal = kit.open(scope);
+      return new SlidesSaver({
+        journal, documentId: DOC, open: async () => ({ status: "opened", work: zero }),
+        createRunner: (opened, verified) => createDrainRunner({
+          journal: {
+            beginSend: journal.beginSend.bind(journal), recordAnswer: journal.recordAnswer.bind(journal),
+            read: (id: string) => journal.readEvidence(id, verified),
+          } as unknown as DrainJournal,
+          transport: createEvidenceTransport(net.fetchImpl, undefined, verified), verifyFor: evidenceVerifierFor(opened),
+        }),
+        network: { online: () => true, onOnline: () => () => {} }, setTimer: () => null, clearTimer: () => {}, saveDebounceMs: 0,
+      });
+    };
+    let saver = visit();
+    await saver.load();
+    saver.record([addSlide], withSlide(), "unattributed", Date.parse("2026-11-26T10:00:00Z"));
+    await saver.flush();
+    await vi.waitFor(() => expect(saver.snapshot().refused).toBe(true));
+    expect(net.calls).toHaveLength(1);
+
+    for (const sent of [2, 3]) {
+      saver.close();
+      saver = visit();
+      const loaded = await saver.load();
+      expect(loaded).toMatchObject({ kind: "ready", document: { slides: withSlide().slides } });
+      // The mark of the refusal is read from the device before the resend, so the send itself is awaited first.
+      await vi.waitFor(() => expect(net.calls).toHaveLength(sent));
+      await vi.waitFor(() => expect(saver.snapshot()).toMatchObject({ state: "ERROR", refused: true }));
+      expect(await saver.adoptServer(true)).toEqual({ kind: "refused", code: "not_in_recovery" });
+    }
+    saver.close();
+    expect(new Set(net.calls.map(({ body }) => body.clientTransactionId)).size).toBe(1);
   });
 });

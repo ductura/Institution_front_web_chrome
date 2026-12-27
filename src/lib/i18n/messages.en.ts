@@ -2573,6 +2573,8 @@ const en = {
     gapStopped: "The record breaks after change {a}. The reason for the gap and what happened next are not known.",
     gapStoppedStart: "The record breaks before the first recorded change. The reason for the gap and what happened next are not known.",
     gapStoppedNote: "The rest of the record is not replayed: there is no verified text to continue from.",
+    stepsNotReceivedText: "Some writing steps before change {n} were not received.",
+    stepsNotReceivedNote: "The browser reported this when sending. The cause is not known.",
     resolutionTitle: "Version conflict resolved",
     resolutionText: "The text from the session based on an earlier version of the work was kept.",
     resolutionNote: "Previously confirmed changes from the other session remain in the record.",
