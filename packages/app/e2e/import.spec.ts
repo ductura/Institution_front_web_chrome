@@ -3,6 +3,7 @@
 // then is the text at the end of the work. The server is the VIZ "puno" scenario with the import
 // routes answered per test. Every text, file and identifier is invented.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { cssTies } from "./css/pravila";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -20,6 +21,12 @@ const PREVIEW: Reply = { status: 201, json: {
   ] },
   traces: [], rawByteLength: 12, fileName: "izmisljeni-rad.docx", baseRevision: 1, expiresAt: "2026-11-25T12:00:00.000Z",
 } };
+// Three paragraphs, so the text that enters the work is seen apart from the notes above it.
+const SAMPLE = ["Ogledni podcrtani dio i formula u prvom odlomku.",
+  "Drugi odlomak opisuje ogledni razred koji svaki tjedan čita naglas i vodi kratke bilješke o pročitanom.",
+  "Treći odlomak zaključuje da su bilješke s vremenom postale dulje."];
+const LONGER: Reply = { status: 201, json: { ...PREVIEW.json as object, content: { schemaVersion: 2, sources: [],
+  nodes: SAMPLE.map((text, n) => ({ type: "paragraph", id: `88888888-8888-4888-8888-88888888888${n}`, children: [{ type: "text", text, marks: [] }] })) } } };
 const CONFIRMED: Reply = { status: 200, json: { importId: IMPORT, eventId: "izmisljeni-dogadaj-1" } };
 
 // What the server read from an invented Word file with underline, formulas and lists, without its picture.
@@ -190,21 +197,27 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
         Object.assign(window, { __importCsp: seen });
         document.addEventListener("securitypolicyviolation", (event) => seen.push(`${event.violatedDirective} ${event.blockedURI}`));
       });
-      const { dialog, asked } = await openEditor(page, { preview: PREVIEW, review: REVIEW, confirm: CONFIRMED });
+      const { dialog, asked } = await openEditor(page, { preview: LONGER, review: REVIEW, confirm: CONFIRMED });
       await setTheme(page, "dark");
       await fromMenu(page, "Uvezi Word ili tekst");
       await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
       await press(page, "Pregledaj uvoz");
       await expect(dialog.getByRole("listitem")).toHaveText([
-        "Odlomci: 1", "Numerirane stavke popisa: 2", "Podcrtani dijelovi teksta: 1", "Formule: 2",
-        "Razine popisa: 2", "Posebne oznake popisa: a)", "Zadani početni brojevi popisa: 3", "Slike i crteži: 1",
+        "Odlomci 1", "Numerirane stavke popisa 2", "Podcrtani dijelovi teksta 1", "Formule 2",
+        "Razine popisa 2", "Posebne oznake popisa a)", "Zadani početni brojevi popisa 3", "Slike i crteži 1",
       ]);
-      await expect(dialog.getByText("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike.")).toBeVisible();
+      await expect(dialog.getByText("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike, fusnote, struktura tablica. To u radu dodajte ručno.")).toBeVisible();
+      await expect(dialog.getByRole("region", { name: "Tekst koji ulazi u rad" }).getByRole("paragraph")).toHaveText(SAMPLE);
       await expect(dialog.getByRole("status")).toHaveText("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
+      expect(await page.evaluate(cssTies)).toEqual([]);
       expect(asked).toEqual(["preview", "review v5"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await axe(page, info, `import-review-${width}-dark`);
       if (process.env.IMPORT_SHOTS) await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-pregled-${width}.png` });
+      if (process.env.IMPORT_SHOTS) {
+        await dialog.getByText("Zadnja verzija rada na poslužitelju").scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-pregled-${width}-kraj.png` });
+      }
       expect(await page.evaluate(() => (window as unknown as { __importCsp: string[] }).__importCsp)).toEqual([]);
     });
   }
@@ -216,7 +229,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     const input = dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)");
     await input.setInputFiles(file("izmisljeni-rad.docx"));
     await press(page, "Pregledaj uvoz");
-    await expect(dialog.getByRole("listitem")).toHaveText(["Odlomci: 1"]);
+    await expect(dialog.getByRole("listitem")).toHaveText(["Odlomci 1"]);
     await expect(dialog.getByText("Uvozom se još ne sprema")).toHaveCount(0);
     expect(asked).toEqual(["preview", "review v5", "review v4"]);
 
@@ -226,7 +239,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     await fromMenu(page, "Uvezi Word ili tekst");
     await input.setInputFiles(file("izmisljeni-rad.docx"));
     await press(page, "Pregledaj uvoz");
-    await expect(dialog.getByText("Podcrtavanje, formule, numeriranje i razine popisa te slike uvozom se još ne spremaju.")).toBeVisible();
+    await expect(dialog.getByText("Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.")).toBeVisible();
     await expect.poll(() => asked).toContain("review v5");
     await page.waitForLoadState("networkidle");
     expect(asked).toEqual(["preview", "review v5"]);

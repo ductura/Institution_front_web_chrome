@@ -120,7 +120,7 @@ describe("ImportHost", () => {
     const dialog = document.querySelector("dialog")!;
     expect(dialog.textContent).toContain("rad.docx, 3 riječi");
     expect(dialog.textContent).toContain("Detaljan pregled DOCX-a trenutačno nije dostupan.");
-    expect(dialog.textContent).not.toContain("Izostavljeno ili preneseno");
+    expect(dialog.textContent).not.toContain("Izostavljeno ili pojednostavljeno");
     expect(dialog.textContent).toContain("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
     expect(inserted).toEqual([]);
     await act(async () => button("Potvrdi uvoz").click());
@@ -145,7 +145,7 @@ describe("ImportHost", () => {
 
     const dialog = document.querySelector("dialog")!;
     expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "Naslovi: 1", "Fusnote: 2", "Tablice: 1", "Odlomci: 1", "Komentari: 2", "Slike i crteži: 1",
+      "Naslovi 1", "Fusnote 2", "Tablice 1", "Odlomci 1", "Komentari 2", "Slike i crteži 1",
     ]);
     expect(dialog.textContent).toContain("Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.");
     // The v4 review reads as before.
@@ -179,11 +179,15 @@ describe("ImportHost", () => {
     await choose("rad.docx");
     const dialog = document.querySelector("dialog")!;
     expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "Odlomci: 1", "Numerirane stavke popisa: 6", "Podcrtani dijelovi teksta: 1", "Formule: 1",
-      "Razine popisa: 2", "Posebne oznake popisa: I.", "Zadani početni brojevi popisa: 4, 1, 7, 9, 2 i još 1", "Slike i crteži: 1",
+      "Odlomci 1", "Numerirane stavke popisa 6", "Podcrtani dijelovi teksta 1", "Formule 1",
+      "Razine popisa 2", "Posebne oznake popisa I.", "Zadani početni brojevi popisa 4, 1, 7, 9, 2 i još 1", "Slike i crteži 1",
     ]);
-    expect(dialog.textContent).toContain("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike.");
+    expect(dialog.textContent).toContain("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike, fusnote, struktura tablica. To u radu dodajte ručno.");
     expect(button("Potvrdi uvoz").disabled).toBe(false);
+    expect([...dialog.querySelectorAll("h3")].map((item) => item.textContent)).toEqual([
+      "Pregled uvoza", "Prepoznato u dokumentu", "Izostavljeno ili pojednostavljeno", "Tekst koji ulazi u rad",
+    ]);
+    expect(dialog.querySelector("[role=region][aria-labelledby=uvoz-tekst]")?.textContent).toBe("Ogledni uvezeni odlomak.");
     expect(asked).not.toContain("work.imports.preview.post");
     expect(inserted).toEqual([]);
   });
@@ -193,7 +197,7 @@ describe("ImportHost", () => {
     act(() => root.render(h(ImportHost, { documentId: D, api })));
     act(() => { requestDialog("import"); });
     await choose("rad.docx");
-    expect(document.querySelector("dialog")!.textContent).toContain("Podcrtavanje, formule, numeriranje i razine popisa te slike uvozom se još ne spremaju.");
+    expect(document.querySelector("dialog")!.textContent).toContain("Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.");
   });
 
   it("handles absent DOCX groups without showing zero counts", async () => {
@@ -233,9 +237,9 @@ describe("ImportHost", () => {
     act(() => root.render(h(ImportHost, { documentId: D, api: review.api })));
     act(() => { requestDialog("import"); });
     await choose("rad.docx");
-    expect(document.querySelector("dialog")?.textContent).not.toContain("Fusnote: 2");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Fusnote 2");
     await review.finish();
-    expect(document.querySelector("dialog")?.textContent).toContain("Fusnote: 2");
+    expect(document.querySelector("dialog")?.textContent).toContain("Fusnote 2");
     expect(button("Potvrdi uvoz")?.disabled).toBe(false);
     expect(inserted).toEqual([]);
   });
@@ -247,7 +251,7 @@ describe("ImportHost", () => {
     act(() => { requestDialog("import"); });
     await choose("rad.pdf");
     expect(document.querySelector("dialog")?.textContent).toContain("rad.pdf, 3 riječi");
-    expect(document.querySelector("dialog")?.textContent).not.toContain("DOCX pregled");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Prepoznato u dokumentu");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id)).toEqual(["work.imports.post"]);
     expect(inserted).toEqual([]);
   });

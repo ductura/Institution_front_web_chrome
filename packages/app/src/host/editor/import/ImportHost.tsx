@@ -37,28 +37,30 @@ const readText = (file: Blob): Promise<string | null> =>
 
 const STARTS_SHOWN = 5;
 
+/** Name on the left, value on the right; the space between them is for a screen reader. */
+const Row = ({ name, value }: { name: string; value: string | number }) => <li>{name} <span>{value.toLocaleString("hr-HR")}</span></li>;
+
 function DocxReviewSummary({ review }: { review: ImportPreview["docxReview"] }) {
   const labels = t.docxReview;
-  if (!review) return <><p>{labels.unavailable}</p><p>{labels.notSavedUnknown}</p></>;
+  if (!review) return <p>{labels.unavailable} {labels.notSavedUnknown}</p>;
 
   const { present, omitted, lists } = summarizeDocxReview(review);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
-  const lost = notSaved(review);
   return (
     <>
-      <h4>{labels.present}</h4>
+      <h3>{labels.present}</h3>
       {elements.length === 0 ? <p>{labels.noSpecialElements}</p> : (
-        <ul>{elements.map((kind) => <li key={kind}>{labels.count(labels.names[kind], present[kind])}</li>)}
-          {lists.levels > 1 && <li>{labels.levels(lists.levels)}</li>}
-          {lists.styles.length > 0 && <li>{labels.styles(lists.styles.map((style) => labels.styleNames[style]))}</li>}
-          {lists.starts.length > 0 && <li>{labels.starts(lists.starts.slice(0, STARTS_SHOWN), lists.starts.length - STARTS_SHOWN)}</li>}
+        <ul className={styles.rows}>{elements.map((kind) => <Row key={kind} name={labels.names[kind]} value={present[kind]} />)}
+          {lists.levels > 1 && <Row name={labels.levels} value={lists.levels} />}
+          {lists.styles.length > 0 && <Row name={labels.styles} value={lists.styles.map((style) => labels.styleNames[style]).join(", ")} />}
+          {lists.starts.length > 0 && <Row name={labels.starts} value={labels.startsShown(lists.starts.slice(0, STARTS_SHOWN), lists.starts.length - STARTS_SHOWN)} />}
         </ul>
       )}
-      <h4>{labels.omitted}</h4>
+      <h3>{labels.omitted}</h3>
       {omitted.length === 0 ? <p>{labels.noOmissions}</p> : (
-        <ul>{omitted.map(({ omittedKind, count }) => <li key={omittedKind}>{labels.count(labels.omittedNames[omittedKind], count)}</li>)}</ul>
+        <ul className={styles.rows}>{omitted.map(({ omittedKind, count }) => <Row key={omittedKind} name={labels.omittedNames[omittedKind]} value={count} />)}</ul>
       )}
-      {lost.length > 0 && <p>{labels.notSaved(lost.map((kind) => labels.notSavedNames[kind]))}</p>}
+      <p className={styles.apart}>{labels.notSaved(notSaved(review).map((kind) => labels.notSavedNames[kind]))}</p>
     </>
   );
 }
@@ -204,11 +206,9 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
-              {preview.format === "docx" && <>
-                <DocxReviewSummary review={preview.docxReview} />
-                <p>{t.docxReview.confirmText}</p>
-              </>}
-              <div tabIndex={0} role="region" aria-label={t.previewHeading}>
+              {preview.format === "docx" && <DocxReviewSummary review={preview.docxReview} />}
+              <h3 id="uvoz-tekst">{t.textHeading}</h3>
+              <div className={styles.text} tabIndex={0} role="region" aria-labelledby="uvoz-tekst">
                 {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}
               </div>
             </section>
