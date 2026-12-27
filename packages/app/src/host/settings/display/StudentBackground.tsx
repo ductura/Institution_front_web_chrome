@@ -83,9 +83,11 @@ export function StudentBackground({ owner }: { owner: string }) {
     const base = id === "custom" ? darkColor(choice.color) : "#000000";
     const strength = id === "black" || id === "custom" ? tune.depth / 100 : Math.min(tune.depth / 50, 1);
     const veil = base + Math.round(255 * (1 - strength)).toString(16).padStart(2, "0");
-    const noise = tune.texture === 0 ? "" : `url("data:image/svg+xml,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><filter id="n"><feTurbulence baseFrequency=".85" type="fractalNoise" numOctaves="3"/></filter><rect width="100%" height="100%" opacity="${tune.texture / 1100}" filter="url(#n)"/></svg>`
-    )}"),`;
+    const grain = tune.texture / 1100;
+    const noise = !grain ? "" : [
+      `radial-gradient(circle at 1px 1px, rgb(145 145 145 / ${grain}) .55px, transparent .95px) 0 0/3px 4px`,
+      `radial-gradient(circle at 2px 2px, rgb(120 120 120 / ${grain}) .6px, transparent 1px) 0 0/5px 3px`,
+    ].join(",") + ",";
     root.style.setProperty("--student-background", `${noise}linear-gradient(${veil},${veil}),${gradient},${base}`);
     root.style.setProperty("--student-light", String(id === "black" || id === "custom" ? 1 : 1 + Math.max(0, tune.depth - 50) / 100));
     return () => {
