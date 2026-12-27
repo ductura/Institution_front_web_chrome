@@ -2,16 +2,19 @@
 // decorations are read from here and the view is drawn again with the state it already has, so there is no
 // transaction, nothing for the work record and nothing for undo.
 import type { Editor } from "@tiptap/core";
+import { DOMSerializer } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { RingItem } from "@ductura/ui";
 
 import { planConversion } from "../../../../../editor-core/src/editor/convert-block";
 import { numberLabels } from "../../../../../editor-core/src/lists/ordered-item";
+import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { markerInk } from "../../../../../editor-core/src/editor/marker-ink";
 import type { Span } from "../selection-bubble/selection-unit";
+import { editAtCell, tableInUse } from "../table/table-edit";
 import { ringHr as t } from "./messages.hr";
-import { KINDS, NEW_TABLE, textBlocks } from "./ring-tools";
+import { CELL_EDITS, KINDS, NEW_TABLE, textBlocks } from "./ring-tools";
 
 const COPIED = ["display", "position", "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-align", "text-indent", "hyphens",
   "list-style-type", "margin-top", "margin-bottom", "margin-left", "margin-right", "padding-left", "padding-right", "border-left-width", "color"];
@@ -41,6 +44,7 @@ function ghost(tag: string, html = ""): HTMLElement {
   dom.className = "ring-ghost";
   dom.setAttribute("contenteditable", "false");
   dom.setAttribute("aria-hidden", "true");
+  dom.setAttribute("inert", ""); // The line under a table is a button on the sheet.
   dom.innerHTML = html; // Our own drawings below, never the student's text.
   return dom;
 }
@@ -56,7 +60,37 @@ const GHOSTS: Readonly<Record<string, () => HTMLElement>> = {
   formula: () => ghost("div", "u = <sup>k</sup>⁄<sub>n</sub>"),
 };
 
-function drawn(editor: Editor, range: Span, item: RingItem): Decoration[] {
+/**
+ * The table as it would be, in the place of the real one. That one stays where it is, unseen: it holds the cursor,
+ * and out of the page it would lose it.
+ */
+function drawnTable(editor: Editor, range: Span, { id, items }: RingItem): Decoration[] {
+  const used = tableInUse(editor);
+  const node = editor.state.doc.nodeAt(range.from);
+  if (!used || !node || items) return [];
+  const unseen = Decoration.node(range.from, range.to, { style: `position:absolute;inline-size:${used.grid.offsetWidth}px;opacity:0;pointer-events:none` });
+  const action = CELL_EDITS[id];
+  if (!action) return [unseen];
+  const next = editAtCell(used.table, action, used.cell)?.table;
+  if (!next) return [];
+  // The same fields the table is written with (`writeTable`).
+  const { rows, headerFill = null, cellFills = null, merges = null, columnWidths = null } = next;
+  const attrs = fittingAttrs({ ...node.attrs, rows, headerFill, cellFills, merges, ...("columnWidths" in node.attrs && { columnWidths }) });
+  const dom = ghost("div");
+  dom.dataset.atom = "table";
+  dom.append(...DOMSerializer.fromSchema(editor.schema).serializeNode(node.type.create(attrs)).childNodes);
+  // The lines over and under it are the ones on the sheet, with the number the sheet gives.
+  for (const line of ["caption", "[data-table-source]"]) {
+    dom.querySelector(line)?.remove();
+    const own = used.grid.querySelector(line)?.cloneNode(true);
+    if (own) dom.querySelector("table")?.[line === "caption" ? "prepend" : "after"](own);
+  }
+  if (action.endsWith("Add")) dom.querySelector(`[data-row="${used.cell.row}"][data-col="${used.cell.column}"]`)?.setAttribute("data-ring-cell", "");
+  return [unseen, Decoration.widget(range.to, dom, { side: -1, ignoreSelection: true })];
+}
+
+function drawn(editor: Editor, range: Span, item: RingItem, cell: boolean): Decoration[] {
+  if (cell) return drawnTable(editor, range, item);
   const { state } = editor;
   /** An empty line shows the thing itself above it, or its new look with a word to see it by. */
   const line = range.from === range.to;
@@ -86,7 +120,7 @@ function drawn(editor: Editor, range: Span, item: RingItem): Decoration[] {
   return [Decoration.inline(range.from, range.to, attrs)];
 }
 
-export type RingPreview = { show: (range: Span, item: RingItem | null) => void; remove: () => void };
+export type RingPreview = { show: (range: Span, item: RingItem | null, cell?: boolean) => void; remove: () => void };
 
 export function ringPreview(editor: Editor): RingPreview {
   const key = new PluginKey("toolRingPreview");
@@ -95,10 +129,10 @@ export function ringPreview(editor: Editor): RingPreview {
   // A changed text has no preview: the places would no longer be its own.
   editor.registerPlugin(new Plugin({ key, props: { decorations: (state) => (state.doc === of ? set : null) } }));
   return {
-    show: (range, item) => {
+    show: (range, item, cell = false) => {
       if (editor.isDestroyed || (!item && set === DecorationSet.empty)) return;
       of = editor.state.doc;
-      set = item ? DecorationSet.create(of, drawn(editor, range, item)) : DecorationSet.empty;
+      set = item ? DecorationSet.create(of, drawn(editor, range, item, cell)) : DecorationSet.empty;
       editor.view.updateState(editor.view.state);
     },
     remove: () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); },
@@ -128,9 +162,10 @@ export function shade(editor: Editor, range: Span | null, { rest = false, text =
   };
   if (text) registry.set(TEXT, new Ctor(part(range.from, range.to)));
   if (!rest) return;
-  const before = part(0, range.from);
-  // What an empty line would become is drawn just above it, and is no rest.
+  const [before, after] = [part(0, range.from), part(range.to, size)];
+  // What the preview draws, above an empty line or in the place of a table, is no rest.
   const made = editor.view.dom.querySelector(":is(figure, div).ring-ghost");
-  if (made) before.setEndBefore(made);
-  registry.set(REST, new Ctor(before, part(range.to, size)));
+  if (made && before.intersectsNode(made)) before.setEndBefore(made);
+  if (made && after.intersectsNode(made)) after.setStartAfter(made);
+  registry.set(REST, new Ctor(before, after));
 }

@@ -20,9 +20,10 @@ import { buildPrintHtml } from "../export/local-print";
 import { texCitationsOf } from "../stem/latex-export-menu";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { offerSlashCommands } from "../slash-commands";
+import { trackUsedCell } from "../table/table-edit";
 import { offerToolbarAction, TOOLBAR_PALETTE_EVENT } from "../toolbar/palette-request";
 import { ringPreview } from "./ring-preview";
-import { applyTool, ringTools } from "./ring-tools";
+import { applyCellTool, applyTool, cellTools, ringTools } from "./ring-tools";
 
 // jsdom's own copy makes objects of another realm, which the validator does not take for plain ones.
 globalThis.structuredClone = ((value: unknown) => JSON.parse(JSON.stringify(value))) as never;
@@ -345,6 +346,119 @@ describe("an empty line (ED-KRUG-02)", () => {
     recorder.close();
     const built = (await recorder.takeSegment({ documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni", evidenceProfileId: "profil-izmisljeni", sequenceFrom: 1, predecessorSegmentHash: null }))!;
     expect(built.eventCount).toBe(1);
+    const replayed = await replayEvidenceSegmentsV2(zero as never, [built.segment], createBrowserAcademicReplayer(4));
+    expect(replayed).toMatchObject({ ok: true });
+    expect(replayed.ok && JSON.parse(replayed.canonicalDocument as string).nodes).toEqual(saved.ok && saved.doc.nodes);
+  });
+});
+
+describe("a cell of a table (ED-KRUG-02)", () => {
+  const ROWS = [["Gredica", "Prinos"], ["Uz potok", "340"], ["Uz brijeg", "210"]];
+  const table = (rows = ROWS, more = {}) => ({ type: "table", attrs: { nodeId: id(2), rows, header: true, stripes: false, landscape: false, ...more } });
+  const rows = () => { let found: unknown; editor.state.doc.descendants((node) => { if (node.type.name === "table") found = node.attrs.rows; }); return found; };
+  let stop = () => {};
+  afterEach(() => stop());
+  const cell = (row: number, column: number) => editor.view.dom.querySelector<HTMLElement>(`.ProseMirror [data-row="${row}"][data-col="${column}"]`)!;
+  /** The word "Prva" stays marked in the text while the cursor is in the cell. */
+  const inCell = (row: number, column: number, atom: JSONContent = table()) => {
+    open([two(), atom, block("paragraph", 3, text("Zadnji odlomak."))], { from: 1, to: 5 });
+    stop = trackUsedCell(editor);
+    cell(row, column).focus();
+  };
+  const names = () => cellTools(editor)?.items.flatMap((one) => [one.id, ...(one.items ?? []).map((in2) => `${one.id}>${in2.id}`)]) ?? null;
+  const all = () => cellTools(editor)!.items.flatMap((one) => one.items ?? [one]);
+  const choose = (name: string, opened = cellTools(editor)!) => applyCellTool(editor, opened, all().find((one) => one.id === name) ?? { id: name, label: "", sample: { text: "" } });
+
+  it("offers a row, a column and Ukloni, without what the table would refuse", () => {
+    inCell(1, 1);
+    expect(names()).toEqual(["row-add", "column-add", "remove", "remove>row-remove", "remove>column-remove", "remove>table-remove"]);
+    expect(cellTools(editor)!.items.map((one) => one.name ?? one.label)).toEqual(["Novi redak", "Novi stupac", "Ukloni"]);
+    stop(); editor.destroy();
+    inCell(0, 1, table([["Gredica", "Prinos"]]));
+    expect(names()).toEqual(["row-add", "column-add", "remove", "remove>column-remove", "remove>table-remove"]);
+    stop(); editor.destroy();
+    inCell(0, 0, table([["Gredica"]]));
+    expect(names()).toEqual(["row-add", "column-add", "table-remove"]);
+    editor.setEditable(false);
+    expect(names()).toBeNull();
+  });
+
+  it.each([
+    ["row-add", [ROWS[0], ROWS[1], ["", ""], ROWS[2]], "Dodan je redak ispod 2. retka. Tablica ima 4 redaka i 2 stupaca."],
+    ["column-add", [["Gredica", "Prinos", ""], ["Uz potok", "340", ""], ["Uz brijeg", "210", ""]], "Dodan je stupac desno od 2. stupca. Tablica ima 3 redaka i 3 stupaca."],
+    ["row-remove", [ROWS[0], ROWS[2]], "Obrisan je 2. redak. Tablica ima 2 redaka i 2 stupaca."],
+    ["column-remove", [["Gredica"], ["Uz potok"], ["Uz brijeg"]], "Obrisan je 2. stupac. Tablica ima 3 redaka i 1 stupaca."],
+    ["table-remove", undefined, "Tablica je uklonjena."],
+  ])("%s is one step of undo, for this table only, and leaves the marked word alone", (name, after, said) => {
+    inCell(1, 1);
+    const before = editor.getJSON();
+    expect(choose(name)).toBe(said);
+    expect(rows()).toEqual(after);
+    expect(editor.getJSON().content!.filter((node) => node.type !== "table")).toEqual(before.content!.filter((node) => node.type !== "table"));
+    editor.commands.undo();
+    expect(editor.getJSON()).toEqual(before);
+  });
+
+  it("a row under a merged cell goes under all of it", () => {
+    inCell(1, 0, table(ROWS.map(([a, b], n) => [n === 2 ? "" : a!, b!]), { merges: [{ row: 1, column: 0, rowSpan: 2, columnSpan: 1 }] }));
+    expect(choose("row-add")).toMatch(/^Dodan je redak ispod 3\. retka\./u);
+    expect(rows()).toEqual([ROWS[0], ROWS[1], ["", "210"], ["", ""]]);
+  });
+
+  it("does nothing once the cursor is in another cell or out of the table", () => {
+    inCell(1, 1);
+    const opened = cellTools(editor)!;
+    const before = editor.getJSON();
+    cell(2, 1).focus();
+    expect(choose("row-remove", opened)).toBeNull();
+    cell(2, 1).blur();
+    editor.commands.setTextSelection(3);
+    expect(cellTools(editor)).toBeNull();
+    expect(applyCellTool(editor, opened, { id: "row-remove", label: "", sample: { text: "" } })).toBeNull();
+    expect(editor.getJSON()).toEqual(before);
+  });
+
+  it("draws every choice without a transaction, keeps the cursor in the real cell and takes the drawing back", () => {
+    inCell(1, 1);
+    const preview = ringPreview(editor);
+    const [before, html] = [editor.getJSON(), editor.view.dom.innerHTML.replaceAll(/ (style|class)=""/gu, "")];
+    let transactions = 0;
+    editor.on("transaction", () => { transactions += 1; });
+    const { range } = cellTools(editor)!;
+    const drawn = Object.fromEntries(all().map((one) => {
+      preview.show(range, one, true);
+      const ghost = editor.view.dom.querySelector<HTMLElement>(".ring-ghost");
+      const real = editor.view.dom.querySelector<HTMLElement>('[data-atom="table"]:not(.ring-ghost)')!;
+      expect([real.style.opacity, document.activeElement === cell(1, 1)], one.id).toEqual(["0", true]);
+      if (ghost) expect([ghost.getAttribute("aria-hidden"), ghost.hasAttribute("inert"), ghost.querySelectorAll("[contenteditable=true]").length]).toEqual(["true", true, 0]);
+      const look = ghost && [ghost.querySelectorAll("tr").length, ghost.querySelectorAll("tr:first-child > *").length, ghost.querySelector("[data-ring-cell]")?.textContent ?? null];
+      preview.show(range, null);
+      expect(editor.view.dom.innerHTML.replaceAll(/ (style|class)=""/gu, ""), one.id).toBe(html);
+      return [one.id, look];
+    }));
+    expect(drawn).toEqual({ "row-add": [4, 2, "340"], "column-add": [3, 3, "340"], "row-remove": [2, 2, null], "column-remove": [3, 1, null], "table-remove": null });
+    expect([transactions, editor.getJSON()]).toEqual([0, before]);
+    preview.remove();
+  });
+
+  it.each(["row-add", "column-add", "row-remove", "column-remove", "table-remove"])("%s is in the record and the replay", async (name) => {
+    const zero = revisionZeroDocumentV4();
+    open(canonicalToTiptapV4(zero) as JSONContent, 1);
+    stop = trackUsedCell(editor);
+    const recorder = new EvidenceRecorder(undefined, 4);
+    let at = 0;
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      const steps = [transaction, ...appendedTransactions];
+      if (steps.some((tr) => tr.docChanged)) recorder.record(changeOf(steps, "editor", at += 1000));
+    });
+    editor.commands.insertTable({ rows: ROWS, header: true });
+    cell(1, 1).focus();
+    expect(choose(name)).not.toBeNull();
+    const saved = tiptapToCanonicalV4(editor.getJSON() as TiptapDocumentJSONV4);
+    expect(saved.ok).toBe(true);
+    recorder.close();
+    const built = (await recorder.takeSegment({ documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni", evidenceProfileId: "profil-izmisljeni", sequenceFrom: 1, predecessorSegmentHash: null }))!;
+    expect(built.eventCount).toBe(2);
     const replayed = await replayEvidenceSegmentsV2(zero as never, [built.segment], createBrowserAcademicReplayer(4));
     expect(replayed).toMatchObject({ ok: true });
     expect(replayed.ok && JSON.parse(replayed.canonicalDocument as string).nodes).toEqual(saved.ok && saved.doc.nodes);
