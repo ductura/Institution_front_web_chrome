@@ -65,7 +65,7 @@ function End({ row, now }: { row: TaskRow; now: number }) {
   const text = days === null ? "" : late ? m.endLate : days === 0 ? m.endToday : days === 1 ? m.endTomorrow : m.endDays.replace("{n}", hrCount(days, t.dayForms));
   const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "obavijest" ? m.noticeFirst : null;
   return (
-    <span className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
+    <span data-task-status="" className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
       {text}{state === null ? <Pips id={row.id} /> : <em>{state}</em>}
     </span>
   );

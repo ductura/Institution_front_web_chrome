@@ -28,7 +28,7 @@ it("keeps the active palette with its theme and owner and clears it when leaving
   try {
     render("student.one");
     click(".appearanceButton");
-    expect(host.querySelectorAll(".tones button")).toHaveLength(8);
+    expect(host.querySelectorAll(".tones button")).toHaveLength(30);
     click(".tones button:nth-child(3)");
     expect(html.dataset.pagePalette).toBe("blue");
     await act(async () => click(".themes button:first-child"));

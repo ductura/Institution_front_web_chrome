@@ -10,6 +10,28 @@ const palettes = [
   ["rose", "Ruža", "#ffaec8", "#802147"],
   ["copper", "Bakar", "#ffb590", "#783110"],
   ["sky", "Led", "#88d9ee", "#004e61"],
+  ["pearl","Biser","#f4efe5","#49433b"],
+  ["stone","Kamen","#c4bcb0","#504940"],
+  ["sand","Pijesak","#ebd5b5","#634720"],
+  ["honey","Med","#ffcf6e","#644100"],
+  ["saffron","Šafran","#ffb65c","#793800"],
+  ["apricot","Marelica","#ffd0ad","#773c1e"],
+  ["clay","Terakota","#f59f89","#822f25"],
+  ["coral","Koralj","#ff9997","#88262c"],
+  ["cherry","Višnja","#ffa2b0","#891535"],
+  ["berry","Malina","#f395bc","#81134f"],
+  ["orchid","Orhideja","#eeabf2","#702278"],
+  ["plum","Šljiva","#d5a5dc","#62306e"],
+  ["iris","Iris","#afaaf8","#4a3792"],
+  ["indigo","Indigo","#a3b2ff","#323e95"],
+  ["denim","Traper","#88aff3","#224f87"],
+  ["ocean","Ocean","#72c5ed","#06537a"],
+  ["lagoon","Laguna","#61d1ce","#005454"],
+  ["mint","Menta","#9ce5c5","#075337"],
+  ["sage","Kadulja","#bad1ad","#37512b"],
+  ["leaf","List","#a7d790","#285321"],
+  ["olive","Maslina","#c5ce8c","#48501d"],
+  ["lime","Limeta","#d8e88d","#495408"],
 ] as const;
 export type Palette = { id: string; tint: number };
 export const defaultPalette: Palette = { id: "original", tint: 0 };
@@ -51,17 +73,17 @@ export function PagePalette({ value, light, change }: {
   const active = selected(value);
   return <fieldset className="pagePalette">
     <legend>Boje i akcenti</legend>
-    <div className="tones" role="group" aria-label="Paleta boja">
-      {palettes.map(row => <button key={row[0]} type="button" aria-pressed={row === active}
-        onClick={() => change({ ...value, id: row[0] })}>
-        <span aria-hidden="true" style={{ backgroundColor: row[index], color: light ? "#fff" : "#161719" }}>
-          {row === active ? "✓" : ""}
-        </span>{row[1]}
-      </button>)}
-    </div>
     <div className="toneSample" aria-label="Primjer izgleda">
       <div><small>Aktivna paleta</small><strong style={{ color: active[index] }}>{active[1]}</strong></div>
       <span style={{ backgroundColor: active[index], color: light ? "#fff" : "#161719" }}>Aa</span>
+    </div>
+    <div className="tones" role="group" aria-label="Paleta boja">
+      {palettes.map(row => <button key={row[0]} aria-label={row[1]} title={row[1]} type="button" aria-pressed={row === active}
+        onClick={() => change({ ...value, id: row[0] })}>
+        <span aria-hidden="true" style={{ backgroundColor: row[index], color: light ? "#fff" : "#161719" }}>
+          {row === active ? "✓" : ""}
+        </span>
+      </button>)}
     </div>
     <label>Nijansa površina<input type="range" min="0" max="100" value={value.tint}
       aria-valuetext={value.tint + " %"} onChange={e => change({ ...value, tint: e.target.valueAsNumber })} /></label>
