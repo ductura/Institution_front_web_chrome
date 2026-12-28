@@ -1,4 +1,5 @@
 "use client";
+import {PreviewRange} from "./PreviewRange";
 import { useEffect, useState } from "react";
 
 const originals = [
@@ -80,7 +81,8 @@ export function usePalette(value: Palette, light: boolean) {
   }, [id, tint, color]);
 }
 
-export function PagePalette({ value, light, change, preview=()=>{} }: {
+export function PagePalette({ value, light, change, previewTint, preview=()=>{} }: {
+  previewTint:(tint:number)=>void;
   preview?:(id?:string)=>void;
   value: Palette; light: boolean; change: (next: Palette) => void;
 }) {
@@ -119,8 +121,7 @@ export function PagePalette({ value, light, change, preview=()=>{} }: {
       <button type="button" disabled={!valid} onPointerEnter={e=>{if(e.pointerType==="mouse"&&valid)preview("#"+input);}} onPointerLeave={()=>preview()}
         onClick={()=>{change({...value,id:"#"+input});setDraft("");}}>Primijeni</button>
     </div>
-    <label>Nijansa površina<input type="range" min="0" max="100" value={value.tint}
-      aria-valuetext={value.tint + " %"} onChange={e => change({ ...value, tint: e.target.valueAsNumber })} /></label>
+    <label>Nijansa površina<PreviewRange min={0} max={100} value={value.tint} unit=" %" preview={previewTint} commit={tint=>change({...value,tint})}/></label>
     <small className="contrastNote">Pojačani kontrast ima prednost pred paletom.</small>
     <button className="restorePalette" type="button" onClick={() => { browse(0); change(defaultPalette); }}>Vrati izvorne boje</button>
   </fieldset>;

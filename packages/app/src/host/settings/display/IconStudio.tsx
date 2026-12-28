@@ -1,7 +1,7 @@
 "use client";
 import { useLayoutEffect,useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { slots, useDesk } from "./DeskSettings";
+import { slots, useDesk,useTrialIcons } from "./DeskSettings";
 import { IconSpotlight } from "./IconSpotlight";
 import { IconSelection } from "./IconSelection";
 import { pickIconEvent, control, excluded, identify, paintIcon, targets, type Target } from "./icon-targets";
@@ -28,12 +28,13 @@ function Editor({target,close}:{target:Target;close:()=>void}) {
 }
 
 export function IconStudio(){
-  const {owner,value,trial,preview}=useDesk();
+  const {owner,value,preview}=useDesk();
+  const trial=useTrialIcons();
   const [picking,setPicking]=useState(false);
   const [target,setTarget]=useState<Target>();
   const registry=useRef(new Map<Element,string>());
   const choices=useRef<typeof value.icons>({});
-  const active=!!owner && (picking || Object.keys(value.icons).length>0 || Object.keys(trial).length>0);
+  const active=!!owner && (picking || [...Object.keys(value.icons),...Object.keys(trial)].some(k=>!Object.hasOwn(slots,k)));
   useEffect(()=>{setPicking(false);setTarget(undefined);},[owner]);
   useEffect(()=>{
     const next={...value.icons,...trial};

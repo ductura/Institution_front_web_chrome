@@ -1,5 +1,6 @@
 "use client";
 
+import {PreviewRange} from "./PreviewRange";
 import { LiveSelect } from "./LiveSelect";
 import { useEffect } from "react";
 
@@ -15,6 +16,13 @@ const fonts = [
   ["Newsreader", '"Ductura UI", sans-serif', '"Ductura Display", serif'],
   ["Sustav", "system-ui, sans-serif"],
 ] as const;
+
+let warmed=false;
+export function warmFonts(){
+  if(warmed || !document.fonts?.load)return;
+  warmed=true;
+  for(const [,body] of fonts.slice(1,6))void document.fonts.load("400 14px "+body,"Aa Žž").catch(()=>{warmed=false;});
+}
 
 export type PageType = { spacing?:number; face: string; size: number; weight: number };
 export const originalType: PageType = { face: "", size: 100, weight: 400 };
@@ -60,7 +68,7 @@ export function usePageType({ face, size, weight, spacing }: PageType) {
   }, [face, size, weight, spacing]);
 }
 
-export function PageTypePicker({ value, change, preview=()=>{} }: { preview?:(id?:string)=>void; value: PageType; change: (next: PageType) => void }) {
+export function PageTypePicker({ value, change, previewType, preview=()=>{} }: { previewType:(type:PageType)=>void;preview?:(id?:string)=>void; value: PageType; change: (next: PageType) => void }) {
   return <fieldset className="pageType">
     <legend>Tipografija</legend>
     <div className="fontSamples" role="group" aria-label="Uzorci fontova">
@@ -72,12 +80,10 @@ export function PageTypePicker({ value, change, preview=()=>{} }: { preview?:(id
     <LiveSelect title="Font" value={value.face} preview={preview} choose={face=>change({...value,face})}
       options={[["","Prema profilu"],...fonts.map(([name])=>[name,name] as const)]} />
     <label>Veličina teksta
-      <input type="range" min="90" max="130" value={value.size} aria-valuetext={value.size + " %"}
-        onChange={event => change({ ...value, size: event.target.valueAsNumber })} />
+      <PreviewRange min={90} max={130} value={value.size} unit=" %" preview={size=>previewType({...value,size})} commit={size=>change({...value,size})}/>
     </label>
     <label>Debljina teksta
-      <input type="range" min="350" max="600" step="5" value={value.weight}
-        onChange={event => change({ ...value, weight: event.target.valueAsNumber })} />
+      <PreviewRange min={350} max={600} step={5} value={value.weight} preview={weight=>previewType({...value,weight})} commit={weight=>change({...value,weight})}/>
     </label>
     <small>Razmak slova</small>
     <div className="extraRow" role="group" aria-label="Razmak slova">{["Zadano","Šire","Najšire"].map((name,i)=>

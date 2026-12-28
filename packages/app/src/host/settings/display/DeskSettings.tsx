@@ -1,6 +1,6 @@
 "use client";
 import {preload} from "react-dom";
-import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useState, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
 const names = { header:"Naslov i pretraga", timeline:"Vremenska crta", tasks:"Popis zadataka" };
 type Part = keyof typeof names;
@@ -22,8 +22,40 @@ export function deskSettings(raw:string|null):Settings {
   } catch { return original; }
 }
 const Owner = createContext<(key:string)=>void>(()=>{});
-const Context = createContext({ returning:false, back:(_on:boolean)=>{}, owner:"", value:original, trial:original.icons, preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
+function iconPreview(){
+  const empty:Settings["icons"]={};
+  let current=empty;
+  let frame=0;
+  const listeners=new Set<()=>void>();
+  const clear=()=>{
+    if(frame)cancelAnimationFrame(frame);
+    frame=0;
+    if(current===empty)return;
+    current=empty;
+    listeners.forEach(fn=>fn());
+  };
+  return {
+    read:()=>current,
+    subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn);};},
+    clear,
+    queue(slot?:Slot,n?:number){
+      if(frame)cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        if(!slot||n===undefined){clear();return;}
+        if(current[slot]===n)return;
+        current={[slot]:n};
+        listeners.forEach(fn=>fn());
+      });
+    }
+  };
+}
+const Context = createContext({ returning:false, back:(_on:boolean)=>{}, owner:"", value:original, previews:iconPreview(), preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
 export const useDesk = () => useContext(Context);
+export function useTrialIcons(){
+  const {previews}=useDesk();
+  return useSyncExternalStore(previews.subscribe,previews.read,previews.read);
+}
 export function useDeskOwner(key:string,slot:HTMLElement|null) {
   const set = useContext(Owner);
   const {update} = useDesk();
@@ -36,15 +68,15 @@ export function useDeskOwner(key:string,slot:HTMLElement|null) {
 }
 export function DeskProvider({children}:{children:ReactNode}) {
   const [key,set] = useState("");
-  const [trial,stage]=useState<Settings["icons"]>({});
-  const preview=(slot?:Slot,n?:number)=>stage(slot && n!==undefined ? {[slot]:n} : {});
+  const previews=useMemo(iconPreview,[key]);
+  useEffect(()=>()=>previews.clear(),[previews]);
   const [returning,back]=useState(false);
   const [editing,edit] = useState(false);
   const [temporary,warn] = useState(false);
   const [data,save] = useState({key:"",value:original});
   const value = data.key===key ? data.value : original;
   useEffect(()=>{
-    edit(false);back(false);stage({});
+    edit(false);back(false);
     warn(false);
     function load() {
       try { save({key,value:key ? deskSettings(localStorage.getItem(key)) : original}); }
@@ -64,13 +96,13 @@ export function DeskProvider({children}:{children:ReactNode}) {
     }
   },[key,data.key,value.icons]);
   function update(patch:Partial<Settings>) {
-    stage({});
+    previews.clear();
     const next={...value,...patch};
     save({key,value:next});
     try { if(key)localStorage.setItem(key,JSON.stringify(next)); warn(false); }
     catch { warn(true); }
   }
-  return <Owner.Provider value={set}><Context.Provider value={{returning,back,owner:key,value,trial,preview,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
+  return <Owner.Provider value={set}><Context.Provider value={{returning,back,owner:key,value,previews,preview:previews.queue,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
 }
 export function movePart(order:Part[],from:number,to:number) {
   const next=order.slice();
