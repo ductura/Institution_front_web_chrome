@@ -9,7 +9,10 @@ import { usePageZoom } from "./PageZoom";
 import { MotionPicker, useMotion } from "./MotionPicker";
 import { parseMotion, type Motion } from "./motion-catalogue";
 import { SavedLooks } from "./SavedLooks";
-import { readGlass, useWindowGlass, WindowGlass, type Glass } from "./WindowGlass";
+import { NoticeSettings, readGlass, useWindowGlass, WindowGlass, type Glass } from "./WindowGlass";
+import { LiveSelect } from "./LiveSelect";
+import { LayoutSettings, useDeskOwner } from "./DeskSettings";
+import { IconSelection } from "./IconSelection";
 import { AppearanceSections } from "./AppearanceSections";
 import { QuickAppearance } from "./QuickAppearance";
 
@@ -129,16 +132,20 @@ export function StudentBackground({ owner, route = "" }: { owner: string; route?
 
 function PageAppearance({ storage, light, route }: { route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
+  useDeskOwner(storage,slot);
   const zoom = usePageZoom(storage, slot);
   const [dark, setDark] = useState(() => read(storage, false));
   const [pale, setPale] = useState(() => read(storage + ".light", true));
   const pair = light ? pale : dark;
   const current = pair.items[pair.selected]!;
-  const { background: choice, type } = current;
-  useWindowGlass(current, light);
+  const [trial,stage]=useState<Partial<Variant>>({});
+  const { background: choice, type } = {...current,...trial};
+  useEffect(()=>stage({}),[light,pair.selected,slot]);
+  const testBackground=(id?:string)=>stage(id ? {background:{...current.background,id}} : {});
+  useWindowGlass({...current,...trial}, light);
   useMotion(current.motion, route);
   usePageType(type);
-  usePalette(current.palette, light);
+  usePalette(trial.palette ?? current.palette, light);
   const [temporary, warn] = useState(false);
   const [id, , gradient, depth, texture] = presets.find(([name]) => name === choice.id) ?? presets[0];
   const tune = choice.settings[id] ?? { depth, texture };
@@ -151,6 +158,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     } catch { warn(true); }
   }
   function patch(changes: Partial<Variant>) {
+    stage({});
     save({ ...pair, items: pair.items.map((row, i) => i === pair.selected ? { ...row, ...changes } : row) });
   }
   const update = (background: Choice) => patch({ background });
@@ -216,11 +224,9 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     <small className="contrastNote">Pojačani kontrast ima prednost pred pozadinom.</small>
     <fieldset className="studentBackground">
     <legend>Pozadina</legend>
-    <label>Podloga
-      <select value={id} onChange={e => update({ ...choice, id: e.target.value })}>
-        {presets.map(([value, name], i) => <option key={value} value={value}>{light ? paleNames[i] : name}</option>)}
-      </select>
-    </label>
+    <LiveSelect title="Podloga" value={current.background.id} preview={testBackground}
+      options={presets.map(([value,name],i)=>[value,light ? paleNames[i]! : name] as const)}
+      choose={id=>update({...current.background,id})} />
     {id === "custom" && <>
       <label>Boja<input type="color" value={choice.color} onChange={e => update({ ...choice, color: e.target.value })} /></label>
       <small>Boja se prilagođava temi radi čitljivosti.</small>
@@ -233,14 +239,17 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     </div>
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
-  const typography = <PageTypePicker value={type} change={next => patch({ type: next })} />;
+  const typography = <PageTypePicker value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
   return slot ? createPortal(<>{saved}
     <AppearanceSections storage={storage} sections={[
+      ["Raspored", "Moji zadaci", "M3 4h18v16H3zM3 10h18M12 10v10", <LayoutSettings />],
+      ["Ikone", "173 × 27", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],
       ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],
       ["Tipografija", type.face || "Zadano", "M4 19 10 5l6 14M6 14h8m3-4h5m-2.5 0v9", typography],
-      ["Boje i akcenti", "", "M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 3-12-6-12ZM7 11h.2M10 7h.2M15 8h.2", <PagePalette key={String(light) + pair.selected} value={current.palette} light={light} change={palette => patch({ palette })} />],
+      ["Boje i akcenti", "", "M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 3-12-6-12ZM7 11h.2M10 7h.2M15 8h.2", <PagePalette key={String(light) + pair.selected} value={current.palette} preview={id=>stage(id ? {palette:{...current.palette,id}} : {})} light={light} change={palette => patch({ palette })} />],
       ["Stakleni prozori", current.solid ? "Isključeno" : (current.transparency ?? (light ? 12 : 18)) + "%", "M4 4h12v12H4zM9 19v1h11V9h-1M7 11l4-4", <WindowGlass key={String(light) + pair.selected} value={current} light={light} change={patch} />],
       ["Uvećanje prikaza", zoom.level + "%", "M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M7 10h6m-3-3v6", zoom.control],
+      ["Obavijesti", current.notice ?? "Usklađene", "M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3zM10 20h4", <NoticeSettings value={current} change={patch} preview={notice=>stage(notice ? {notice} : {})} />],
     ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
   </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />;

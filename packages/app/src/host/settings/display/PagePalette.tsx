@@ -56,7 +56,7 @@ export function parsePalette(raw: unknown): Palette {
   return { id, tint: typeof tint === "number" && Number.isInteger(tint) && tint >= 0 && tint <= 100 ? tint : 0 };
 }
 
-function selected(value: Palette): Swatch {
+export function selected(value: Palette): Swatch {
   if (hex(value.id)) return [value.id, value.id.toUpperCase(), value.id, value.id];
   return palettes.find(row => row[0] === value.id) ?? originals[0];
 }
@@ -80,7 +80,8 @@ export function usePalette(value: Palette, light: boolean) {
   }, [id, tint, color]);
 }
 
-export function PagePalette({ value, light, change }: {
+export function PagePalette({ value, light, change, preview=()=>{} }: {
+  preview?:(id?:string)=>void;
   value: Palette; light: boolean; change: (next: Palette) => void;
 }) {
   const index = light ? 3 : 2;
@@ -99,7 +100,7 @@ export function PagePalette({ value, light, change }: {
     </label>
     <div className="tones" role="group" aria-label="Paleta boja">
       {collections[family]!.map(row => <button key={row[0]} aria-label={row[1]} title={row[1]} type="button" aria-pressed={row === active}
-        onClick={() => change({ ...value, id: row[0] })}>
+        onPointerEnter={e=>{if(e.pointerType==="mouse")preview(row[0]);}} onPointerLeave={()=>preview()} onClick={() => change({ ...value, id: row[0] })}>
         <span aria-hidden="true" style={{ backgroundColor: row[index], color: light ? "#fff" : "#161719" }}>
           {row === active ? "✓" : ""}
         </span>

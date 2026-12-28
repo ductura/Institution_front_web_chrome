@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveSelect } from "./LiveSelect";
 import { useEffect } from "react";
 
 const fonts = [
@@ -56,21 +57,17 @@ export function usePageType({ face, size, weight }: PageType) {
   }, [face, size, weight]);
 }
 
-export function PageTypePicker({ value, change }: { value: PageType; change: (next: PageType) => void }) {
+export function PageTypePicker({ value, change, preview=()=>{} }: { preview?:(id?:string)=>void; value: PageType; change: (next: PageType) => void }) {
   return <fieldset className="pageType">
     <legend>Tipografija</legend>
     <div className="fontSamples" role="group" aria-label="Uzorci fontova">
       {fonts.slice(0, 6).map(([name, body, head]) =>
-        <button type="button" key={name} aria-pressed={value.face === name} onClick={() => change({ ...value, face: name })}>
+        <button type="button" key={name} onPointerEnter={e=>{if(e.pointerType==="mouse")preview(name);}} onPointerLeave={()=>preview()} aria-pressed={value.face === name} onClick={() => change({ ...value, face: name })}>
           <span style={{ fontFamily: head ?? body }} aria-hidden="true">Aa Žž</span>{name}
         </button>)}
     </div>
-    <label>Font
-      <select value={value.face} onChange={event => change({ ...value, face: event.target.value })}>
-        <option value="">Prema profilu</option>
-        {fonts.map(([name]) => <option key={name}>{name}</option>)}
-      </select>
-    </label>
+    <LiveSelect title="Font" value={value.face} preview={preview} choose={face=>change({...value,face})}
+      options={[["","Prema profilu"],...fonts.map(([name])=>[name,name] as const)]} />
     <label>Veličina teksta
       <input type="range" min="90" max="130" value={value.size} aria-valuetext={value.size + " %"}
         onChange={event => change({ ...value, size: event.target.valueAsNumber })} />

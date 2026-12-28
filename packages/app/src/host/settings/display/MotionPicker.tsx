@@ -133,8 +133,8 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     if (!active || reduced()) { warn(reduced()); return; }
     cycle(true);
     function step(n: number) {
-      if (n === 3 || reduced() || !active?.el.isConnected) { stop(); return; }
-      const i = (index + n) % group.effects.length;
+      if (n >= group.effects.length || reduced() || !active?.el.isConnected) { stop(); return; }
+      const i = n;
       preview(i, active, tuning, true);
       const option = document.querySelectorAll<HTMLElement>(".motionOptions button")[i];
       const row = option?.parentElement;
@@ -186,12 +186,14 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
       <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6Z"/></svg>
       Ponovi na stranici
     </button>
-    <button className="cycleMotion" type="button" disabled={!active} onClick={sequence}>{cycling ? "Zaustavi" : "Isprobaj 3"}</button>
+    <button className="cycleMotion" type="button" disabled={!active} onClick={sequence}>{cycling ? "Zaustavi " + (index + 1) + "/" + group.effects.length : "Isprobaj sve"}</button>
     </div>
     {blocked && <p role="status">Animacije su ograničene u postavkama uređaja, kretanja ili stila Fokus.</p>}
     <div className="motionOptions" role="group" aria-label="Isprobaj efekt">
       {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={i === index}
-        onClick={() => preview(i)}>{i === value[part] && "✓ "}{name}</button>)}
+        onPointerEnter={e=>{if(e.pointerType==="mouse" && !cycling && active && !reduced()){
+          cancel.current?.();cancel.current=previewOnPage(active.el,part,i,tuning);
+        }}} onClick={() => preview(i)}>{i === value[part] && "✓ "}{name}</button>)}
     </div>
     <div className="motionTune">{slider("strength","Intenzitet",200)}{slider("speed","Brzina",150)}</div>
     <small aria-live="polite">Pregled: {group.effects[index]?.[0]} / Spremljeno: {group.effects[value[part] ?? -1]?.[0] ?? "Zadano"}</small>

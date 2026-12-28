@@ -4,6 +4,7 @@ import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange
 import { useLocale } from "../../../i18n";
 import { Row } from "../pane/Pane";
 import pane from "../pane/settings.module.css";
+import { DeskProvider } from "./DeskSettings";
 import { BackgroundSlot } from "./StudentBackground";
 import { useLockedTheme, type LockedTheme } from "./theme-lock";
 export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
@@ -44,9 +45,10 @@ function Icon({ d }: { d: string }) {
   );
 }
 const key = "ductura.appearance.v1";
-const defaults = { look: "Original", face: "Ductura", theme: "dark", motion: "normal", surface: "normal", size: 1 };
+const defaults = { glide:"smooth", look: "Original", face: "Ductura", theme: "dark", motion: "normal", surface: "normal", size: 1 };
 type Preferences = typeof defaults;
 const choices = {
+  glide:["smooth","spring","fast","slow","off"],
   look: looks,
   face: faces,
   theme: ["system", "dark", "light"],
@@ -167,6 +169,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         return;
       }
     }
+    root.dataset.glide = prefs.glide;
     root.dataset.look = prefs.look;
     root.dataset.profileFace = prefs.face;
     root.dataset.face = root.dataset.pageFace || prefs.face;
@@ -229,10 +232,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     [],
   );
   return (
-    <Appearance.Provider value={prefs}>
+    <DeskProvider><Appearance.Provider value={prefs}>
       <SetAppearance.Provider value={set}><BackgroundSlot.Provider value={slot}>{children}</BackgroundSlot.Provider></SetAppearance.Provider>
       {open && <Panel slot={slot} setSlot={setSlot} prefs={prefs} set={set} close={close} locked={locked} />}
-    </Appearance.Provider>
+    </Appearance.Provider></DeskProvider>
   );
 }
 type PanelProps = { slot: HTMLElement | null; setSlot: (node: HTMLDivElement | null) => void; prefs: Preferences; set: (p: Preferences) => void; close: () => void; locked: LockedTheme | null };
@@ -274,7 +277,23 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
       target?.focus({ preventScroll: true });
     };
   }, []);
+  const restore = useRef<(()=>void)|undefined>(undefined);
+  useEffect(()=>()=>{restore.current?.();},[]);
+  const trial=(field:"look"|"theme"|"glide",value:string)=>{
+    restore.current?.();
+    const root=document.documentElement;
+    const before=root.dataset[field];
+    const next=field==="theme" && value==="system" ? (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light") : value;
+    root.dataset[field]=next;
+    restore.current=()=>{
+      if(root.dataset[field]===next){
+        if(before===undefined)delete root.dataset[field];else root.dataset[field]=before;
+      }
+      restore.current=undefined;
+    };
+  };
   function change(patch: Partial<Preferences>) {
+    restore.current=undefined;
     const current = readDisplay(browserStorage);
     if (patch.size !== undefined || patch.motion !== undefined)
       saveDisplay(
@@ -319,7 +338,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
       <div className="inner">
         <div className="modes" role="group" aria-label="Stil">
           {looks.map((name, i) => (
-            <button key={name} onClick={() => change({ look: name })} aria-pressed={prefs.look === name}>
+            <button key={name} onPointerEnter={e=>{if(e.pointerType==="mouse")trial("look",name);}} onPointerLeave={()=>restore.current?.()} onClick={() => change({ look: name })} aria-pressed={prefs.look === name}>
               <Icon d={symbols[i]!} />
               {name}
             </button>
@@ -333,7 +352,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
               ["system", "Sistemska"],
             ] as const
           ).map(([key, title]) => (
-            <button key={key} disabled={locked !== null} aria-pressed={(locked ?? prefs.theme) === key} onClick={() => change({ theme: key })}>
+            <button key={key} onPointerEnter={e=>{if(!locked && e.pointerType==="mouse")trial("theme",key);}} onPointerLeave={()=>restore.current?.()} disabled={locked !== null} aria-pressed={(locked ?? prefs.theme) === key} onClick={() => change({ theme: key })}>
               {title}
             </button>
           ))}
@@ -369,6 +388,14 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
         </>}
         <details className="extraAppearance" open={!custom || undefined}>
         <summary>Dodatne postavke</summary>
+        <div className="themeStyles"><strong>Klizač teme</strong>
+          {["Glatko","Opruga","Brzo","Polako","Odmah"].map((label,i)=>{
+            const mode=choices.glide[i]!;
+            return <button type="button" key={mode} aria-pressed={prefs.glide===mode}
+              onPointerEnter={e=>{if(e.pointerType==="mouse")trial("glide",mode);}} onPointerLeave={()=>restore.current?.()}
+              onClick={()=>change({glide:mode})}>{label}<i aria-hidden="true"/></button>;
+          })}
+        </div>
         {select("Animacije", "motion", [
           ["normal", "Standardne"],
           ["less", "Smanjene"],

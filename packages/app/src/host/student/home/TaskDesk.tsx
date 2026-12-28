@@ -20,6 +20,8 @@ import { homeText as t } from "./messages.hr";
 import type { NextStep, TaskRow } from "./model";
 import { usePlan } from "./PlanParts";
 import { DraftPanel, draftTitle, TaskPanel } from "./TaskPanel";
+import { DeskParts, useDesk } from "../../settings/display/DeskSettings";
+import { ChosenMark } from "../../settings/display/IconSelection";
 import { Timeline } from "./Timeline";
 import { zagrebDayOf } from "./week";
 import { Find, ICONS, LookPage } from "../look/Look";
@@ -113,6 +115,8 @@ export type DeskProps = {
 
 /** "Moji zadaci": the semester on a line, the list and the chosen task beside it. */
 export function Desk({ rows, now, base, skice, instead, step = null, checking = false, onRetryStates, canStart = true }: DeskProps) {
+  const {value:{side},edit}=useDesk();
+  useEffect(()=>()=>edit(false),[edit]);
   useReturnScroll(now !== null && instead === undefined);
   const [tab, setTab] = useReturnState<Tab>("tasks:tab", "open");
   const [query, setQuery] = useReturnState("tasks:query", "");
@@ -200,19 +204,19 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
   return (
-    <LookPage plain title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
+    <LookPage plain arrange={(header,tasks)=><DeskParts header={header} timeline={now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
       <>
         {hasList ? <Find value={query} onChange={setQuery} label={m.find} /> : null}
-        {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}{ICONS.arrow}</a> : null}
+        {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}<ChosenMark slot="create">{ICONS.arrow}</ChosenMark></a> : null}
       </>
     )}>
       <Suspense fallback={null}><Guide /></Suspense>
       {instead === undefined && rows.length > 0 ? <ReviewIndex base={base} rows={rows}/> : null}
       {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
-      {now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />}
+
       {hasList ? (
-        <div className={replaced ? undefined : styles.desk}>
+        <div data-task-layout={narrow ? "phone" : side} className={replaced ? undefined : styles.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
             <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>
@@ -230,14 +234,14 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                 )}
                 <span>
                   {own && !arrange ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
-                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => setArranging(!arranging)}>{arrange ? t.desk.arranged : t.desk.arrange}{ICONS.arrow}</button>}
+                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => setArranging(!arranging)}>{arrange ? t.desk.arranged : t.desk.arrange}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>}
                 </span>
               </div>
             )}
             {replaced ? null : arrange ? (
               <Arrange rows={open.flatMap((item) => ("row" in item ? [item.row] : []))} order={order} onOrder={keep} />
             ) : hidden !== null ? (
-              <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}{ICONS.arrow}</button></div>
+              <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button></div>
             ) : (
               <div className={styles.items} onKeyDown={keys}>
                 {groups.map((group) => (
@@ -256,7 +260,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                 {shown.length > 0 || now === null ? null : tab === "open" && onlyWeek && !searching && all.length > 0 ? (
                   <div className={styles.none}>
                     <p role="status">{t.desk.noneThisWeek}</p>
-                    <button type="button" className={styles.go} onClick={() => filterWeek(false)}>{t.desk.showEvery}{ICONS.arrow}</button>
+                    <button type="button" className={styles.go} onClick={() => filterWeek(false)}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
                   </div>
                 ) : (
                   <div className={styles.none}>
