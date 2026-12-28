@@ -42,7 +42,7 @@ import { citationAtCursor, citeInner, linkedCiteAt, removeCitation, setCitationP
 import { listedSources } from "../sources-mention/mention-model";
 import { fitsBesideText } from "./beside-text";
 import { rememberCited } from "@/components/editor/citations/citation-recent";
-import { applyLink, removeLink } from "../link/link-commands";
+import { applyLink, removeLinkAt } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
 import { LinkPop } from "../link/LinkPop";
 import { linkHr } from "../link/messages.hr";
@@ -321,6 +321,9 @@ function deviceStore(): Storage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 }
 
+// Link positions and the original label belong to the immutable document at the click.
+type LinkTarget = { doc: PmNode; rect: ClickRect; href: string; from: number; to: number };
+
 const NO_PLACES: Place[] = [];
 const placesOf = (editor: NonNullable<ReturnType<typeof useLocalEditor>>): Place[] =>
   allPlaces(editor.state.doc, commentRanges(editor), adviceRanges(editor.state));
@@ -332,8 +335,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   const [legend, setLegend] = useState(false);
   const [pick, setPick] = useState<{ rect: ClickRect; at: Place[]; cite?: CitePick; editPage?: boolean } | null>(null);
   // Prototype acad.js 46: a click on a link says where it goes, with "Otvori", "Uredi" and "Ukloni poveznicu".
-  const [linkPick, setLinkPick] = useState<{ rect: ClickRect; href: string; from: number; to: number } | null>(null);
-  const [linkEdit, setLinkEdit] = useState<{ from: number; to: number; href: string; rect: ClickRect } | null>(null);
+  const [linkPick, setLinkPick] = useState<LinkTarget | null>(null);
+  const [linkEdit, setLinkEdit] = useState<LinkTarget | null>(null);
   useEscLayer(pick !== null, () => setPick(null), { popover: true, returnTo: () => anchor.current });
   useEscLayer(linkPick !== null, () => setLinkPick(null), { popover: true, returnTo: () => anchor.current });
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
@@ -398,11 +401,14 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
       const hit = editor.view.posAtCoords({ left: event.clientX, "top": event.clientY });
       const anchorEl = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (hit && anchorEl && dom.contains(anchorEl) && editor.schema.marks.link) {
-        const range = getMarkRange(editor.state.doc.resolve(hit.pos), editor.schema.marks.link) ?? getMarkRange(editor.state.doc.resolve(Math.max(0, hit.pos - 1)), editor.schema.marks.link);
+        const { doc } = editor.state;
+        const href = anchorEl.getAttribute("href") ?? "";
+        const range = getMarkRange(doc.resolve(hit.pos), editor.schema.marks.link, { href })
+          ?? getMarkRange(doc.resolve(Math.max(0, hit.pos - 1)), editor.schema.marks.link, { href });
         if (range) {
           event.preventDefault();
           setPick(null);
-          setLinkPick({ rect: clickRect(event), href: anchorEl.getAttribute("href") ?? "", from: range.from, to: range.to });
+          setLinkPick({ doc, rect: clickRect(event), href, from: range.from, to: range.to });
           return;
         }
       }
@@ -510,10 +516,12 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   const pageMarks = !pagesOn || PAGED_KEY.getState(editor.state)?.pages || !host || !base || !gutterOn || !showGutter(width) ? []
     : pageStarts(editor.state.doc).map((p) => ({ ...p, y: topOf(p.pos) })).filter((p) => p.y !== null);
 
+  const canChangeLink = (target: LinkTarget) => !editor.isDestroyed && editor.isEditable && editor.state.doc === target.doc;
   const linkFields = linkEdit && {
-    initial: linkEdit.href, initialText: editor.state.doc.textBetween(linkEdit.from, linkEdit.to, " "), onClose: () => setLinkEdit(null),
-    onSave: (href: string, text: string) => {
-      if (applyLink(editor, href, linkEdit, text) === "invalid") return false;
+    initial: linkEdit.href, initialText: linkEdit.doc.textBetween(linkEdit.from, linkEdit.to, " "), onClose: () => setLinkEdit(null),
+    onSave: (href: string, text: string): boolean | "stale" => {
+      if (!canChangeLink(linkEdit)) return "stale";
+      if (applyLink(editor, href, linkEdit, text) !== "done") return false;
       setLinkEdit(null);
       return true;
     },
@@ -608,11 +616,13 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
             <p className={styles.quote}>{linkPick.href}</p>
             <div className={styles.actions}>
               {<a className={styles.lnk} href={linkPick.href} target="_blank" rel="noopener noreferrer" onClick={() => setLinkPick(null)}>{linkHr.open}</a>}
-              {editor.isEditable && <button type="button" className={styles.lnk} onClick={() => { const l = linkPick; setLinkPick(null); setLinkEdit(l); }}>{linkHr.edit}</button>}
               {editor.isEditable && <button type="button" className={styles.lnk} onClick={() => {
-                const l = linkPick; setLinkPick(null);
-                editor.chain().focus().setTextSelection({ from: l.from, to: l.to }).run();
-                removeLink(editor);
+                setLinkPick(null);
+                if (canChangeLink(linkPick)) setLinkEdit(linkPick);
+              }}>{linkHr.edit}</button>}
+              {editor.isEditable && <button type="button" className={styles.lnk} onClick={() => {
+                setLinkPick(null);
+                if (canChangeLink(linkPick)) removeLinkAt(editor, linkPick);
               }}>{linkHr.remove}</button>}
             </div>
           </div>

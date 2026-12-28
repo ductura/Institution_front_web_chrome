@@ -18,25 +18,54 @@ test("student controls in the initial 1440 px workspace", async ({ page }) => {
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
+  await expect(editor).toContainText("Teorijski okvir");
+  await expect(page.locator("article[data-pages=a4]")).toBeVisible();
   await expect(page.locator("header[data-one-bar]")).toBeVisible();
+  const step = page.locator("[data-rail-lead]");
+  await expect(step).toBeVisible();
+  await expect(page.locator('[data-status-count="holes"]')).toHaveAccessibleName(/^\d+ za provjeru, otvori Pregled/u);
   await settle(page);
   const counts = await page.evaluate(() => {
     const controls = 'button,a[href],input,select,textarea,summary,[role="button"],[role="tab"],[role="switch"],[role="checkbox"],[role="combobox"],[role="slider"]';
-    const visible = [...document.querySelectorAll<HTMLElement>(controls)].filter((el) => {
-      if (el.closest("[hidden],[inert]") || el.parentElement?.closest(controls)) return false;
-      const r = el.getBoundingClientRect();
-      if (r.width <= 1 || r.height <= 1 || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
-      const x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2;
-      const y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2;
-      return el.contains(document.elementFromPoint(x, y));
-    });
+    const painted = (el: Element, r: DOMRect) => {
+      const left = Math.max(0, r.left), right = Math.min(innerWidth, r.right);
+      const top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom);
+      if (right - left <= 1 || bottom - top <= 1 || el.closest("[hidden],[inert]")) return false;
+      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+      return el.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+    };
+    const visible = [...document.querySelectorAll<HTMLElement>(controls)].filter(el =>
+      !el.parentElement?.closest(controls) && painted(el, el.getBoundingClientRect()));
+    // Count the message where the words are drawn, including outside controls. Skip the student's own text.
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let reviewLabels = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      if (!el || el.closest(".ProseMirror,script,style,noscript")) continue;
+      for (const match of (node.nodeValue ?? "").matchAll(/za\s+provjeru/giu)) {
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        if ([...range.getClientRects()].some(r => painted(el, r))) reviewLabels++;
+      }
+    }
     return {
       total: visible.length,
       top: visible.filter(el => el.closest("header[data-one-bar]")).length,
-      reviewLabels: visible.filter(el => /Za provjeru/iu.test(el.innerText)).length,
+      reviewLabels,
+      right: visible.filter(el => el.closest('aside[aria-label="Bočni panel"]')).length,
+      tools: visible.filter(el => el.closest("[data-student-tools]")).length,
     };
   });
   console.log("ED-STUD-MANJE-KONTROLA", JSON.stringify(counts));
   expect(counts.top).toBeGreaterThan(0);
   expect(counts.total).toBeGreaterThan(counts.top);
+  expect(counts.reviewLabels).toBe(1);
+
+  await expect(step).toContainText(/Otvori poglavlje „[^”]*Uvod” s prvom oznakom/u);
+  await step.click();
+  await expect(editor).toBeFocused();
+  const intro = editor.locator("h1,h2,h3").filter({ hasText: "Uvod" });
+  await expect(intro).toBeInViewport();
+  expect(await intro.evaluate(el => el.contains(document.getSelection()?.anchorNode ?? null))).toBe(true);
 });

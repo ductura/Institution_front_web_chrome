@@ -55,16 +55,22 @@ function savedImage(body: string | undefined): unknown {
 }
 
 /** Opens the invented work with its picture; what the page commits goes to `commits`. */
-async function openPicture(page: Page, commits: string[] = [], wrapTest?: 4 | 5) {
-  const version = wrapTest ?? 4;
+async function openPicture(page: Page, commits: string[] = [], wrapTest?: 4 | 5 | "left" | "right") {
+  const version = typeof wrapTest === "string" ? 5 : wrapTest ?? 4;
   const draft = structuredClone(manuscript);
-  if (wrapTest) {
+  if (typeof wrapTest === "number") {
     // Put the existing paragraph after the image, without duplicating any block ids.
     const paragraph = draft.nodes.find((node) => node.type === "paragraph")!;
     draft.nodes.splice(draft.nodes.indexOf(paragraph), 1);
     draft.nodes.splice(draft.nodes.findIndex((node) => node.type === "image") + 1, 0, paragraph);
   }
-  const jcs = canonicalizeJcs({ ...draft, schemaVersion: version });
+  // The short final paragraph ends before the float, leaving the page filler beside the picture.
+  const nodes = typeof wrapTest === "string" ? [
+    { type: "paragraph", id: "cccccccc-1111-4444-8111-111111111111", children: [{ type: "text", text: "Prije slike.", marks: [] }] },
+    { ...image, align: wrapTest, widthPercent: 60, wrap: true },
+    { type: "paragraph", id: "cccccccc-2222-4444-8222-222222222222", children: [{ type: "text", text: "Poslije slike.", marks: [] }] },
+  ] : draft.nodes;
+  const jcs = canonicalizeJcs({ ...draft, nodes, schemaVersion: version });
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -213,6 +219,31 @@ for (const [kind, width] of [["mouse", 1440], ["touch", 390], ["touch", 768]] as
 }
 
 for (const [side, label] of [["left", "Lijevo"], ["right", "Desno"]] as const) {
+  test(`last wrapped picture on the ${side} stays clickable beside the empty paper`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await openPicture(page, [], side);
+    const figure = editor.locator("figure[data-image]");
+    const picture = figure.locator("canvas");
+    await expect(figure).toHaveCSS("float", side);
+    const end = page.locator(".editor-surface .ProseMirror + [data-end]");
+    await expect(end).toBeVisible();
+    await expect(picture).toBeVisible();
+    await picture.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect.poll(() => picture.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el;
+    })).toBe(true);
+    await picture.click();
+    await expect(figure.locator("[data-image-resize]")).toBeVisible();
+    const paper = await editor.boundingBox();
+    const box = await picture.boundingBox();
+    const y = box!.y + box!.height / 2;
+    expect((await end.boundingBox())!.y).toBeLessThan(y);
+    await page.mouse.click(side === "left" ? paper!.x + paper!.width - 20 : paper!.x + 20, y);
+    await page.keyboard.type(" Kraj");
+    await expect(editor.locator("p").last()).toHaveText("Poslije slike. Kraj");
+  });
+
   test(`v5 keeps text beside a picture on the ${side} and below it on a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const commits: string[] = [];

@@ -1,6 +1,5 @@
-// ED-25 (NF2-P4, part): at 640 px and below every target of the student editor's toolbar is 44 px high to touch. The
-// buttons look as in the sample (Daniel, 22. 12.: 36 x 38 px, side by side), so the width is the sample's 36 px and the
-// height reaches 44 px past the drawn button. Wider screens keep the dense 32 px bar.
+// ED-25, ED-STUD-KONTROLE-IMENA: the sample's phone icons keep their 36 x 38 px face
+// inside separate 44 x 44 px touch targets. Wider screens keep the dense bar.
 // Invented assignment, invented server.
 import type { Locator } from "@playwright/test";
 import { createHash } from "node:crypto";
@@ -62,30 +61,69 @@ async function expectNamedTools(surface: Locator) {
 
 const barButtons = (page: Page) => page.getByRole("toolbar").first().getByRole("button");
 
-test("at 390 px every toolbar target is 44 px high to touch and at least 36 px wide", async ({ page }) => {
-  await openEditor(page, 390);
-  // The block style is one select now (the prototype's #blockStyle): a target of the bar like the buttons,
-  // so the bar has undo, redo and the select where it had undo, redo and four style buttons.
-  // ED-CIJELI: the phone bar folds by weight into Više as the prototype's fit() at every width; what stays is one row.
+test.describe("phone touch targets", () => {
+  test.use({ hasTouch: true });
+  for (const width of [390, 400]) {
+    test(`at ${width} px every toolbar target is at least 44 px square`, async ({ page }) => {
+      await checkTouchTargets(page, width);
+    });
+  }
+});
+
+async function checkTouchTargets(page: Page, width: number) {
+  await openEditor(page, width);
   const row = page.locator("[data-student-tools]");
-  const bar = await sizes(row.locator("button, select"));
+  const bar = await expectTouchRow(row);
   // The style button, Više and Fokus remain available even when history moves into Više. ED-OGL-12: the style control
   // is the sample's button named by the current style ("Tekst" here), opening Stil odlomka.
   expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Tekst", "Svi alati i naredbe"]));
   await expect(row.locator('button[data-toolbar-action="block"]')).toBeVisible();
   await expect(row.locator('button[data-tool="focus"]')).toBeVisible();
+  const more = row.getByRole("button", { name: "Svi alati i naredbe", exact: true });
+  // The transparent edge must activate Više itself, not the adjacent action.
+  const point = await more.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return { x: box.left + 2, y: box.top + box.height / 2 };
+  });
+  await page.touchscreen.tap(point.x, point.y);
+  const palette = allTools(page);
+  await expect(palette.dialog).toBeVisible();
+  // A folded tool of the editing group is still there to use.
+  if (!bar.some((b) => b.name === "Poništi")) await expect(palette.list.getByRole("option", { name: /^Poništi/u }).first()).toBeVisible();
+  // Izvezi is folded on a phone; Svi alati opens the sample's window "Izvoz rada" (ED-PARITET-STUDENT).
+  await pressTool(page, palette.list.getByRole("option", { name: /^Izvoz rada\b/u }).first());
+  const exporting = page.getByRole("dialog", { name: "Izvoz rada", exact: true });
+  await expect(exporting).toBeVisible();
+  const items = await sizes(exporting.locator("button:has(b)"));
+  expect(items.length).toBeGreaterThan(0);
+  expect(items.filter((s) => s.height < 43.5)).toEqual([]);
+
+  await page.keyboard.press("Escape");
+  await expect(exporting).toBeHidden();
+  await more.tap();
+  await pressTool(page, palette.list.getByRole("option", { name: /^Čitanje\b/u }).first());
+  await expect(page.locator(".editor-surface .ProseMirror").first()).toHaveAttribute("contenteditable", "false");
+  await expect(more).toBeVisible();
+  await expect(row.getByRole("button", { name: "Pregled rada", exact: true })).toBeVisible();
+  await expect(row.locator('[data-tool="focus"]')).toBeVisible();
+  await expectTouchRow(row);
+}
+
+async function expectTouchRow(row: Locator) {
   await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);
     const boxes = buttons.map((b) => b.getBoundingClientRect());
     return {
       wraps: Math.max(...boxes.map((b) => b.top)) - Math.min(...boxes.map((b) => b.top)) > 2,
-      overflow: Math.max(...boxes.map((b) => b.right)) > window.innerWidth,
+      overflow: boxes.some(b => b.left < 0 || b.right > window.innerWidth),
+      overlap: boxes.some((b, i) => boxes.slice(i + 1).some(other => b.left < other.right && other.left < b.right)),
     };
-  })).toEqual({ wraps: false, overflow: false });
+  })).toEqual({ wraps: false, overflow: false, overlap: false });
   await expectNamedTools(row);
-  expect(bar.filter((s) => s.width < 35.5 || s.height < 43.5)).toEqual([]);
+  const targets = await sizes(row.locator("button, select"));
+  expect(targets.filter((s) => s.width < 44 || s.height < 44)).toEqual([]);
   // The whole 44 px answers a touch: 1 px inside each edge the point still belongs to that button, not to its neighbour.
-  const missed = await row.evaluate((el) => [...el.querySelectorAll("button")]
+  const missed = await row.evaluate((el) => [...el.querySelectorAll("button, select")]
     .filter((b) => b.getClientRects().length > 0)
     .flatMap((b) => {
       const r = b.getBoundingClientRect();
@@ -98,19 +136,8 @@ test("at 390 px every toolbar target is 44 px high to touch and at least 36 px w
         .map((p) => `${b.getAttribute("aria-label") ?? b.textContent}: ${p.edge}`);
     }));
   expect(missed).toEqual([]);
-  await row.getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
-  const palette = allTools(page);
-  await expect(palette.dialog).toBeVisible();
-  // A folded tool of the editing group is still there to use.
-  if (!bar.some((b) => b.name === "Poništi")) await expect(palette.list.getByRole("option", { name: /^Poništi/u }).first()).toBeVisible();
-  // Izvezi is folded on a phone; Svi alati opens the sample's window "Izvoz rada" (ED-PARITET-STUDENT).
-  await pressTool(page, palette.list.getByRole("option", { name: /^Izvoz rada\b/u }).first());
-  const exporting = page.getByRole("dialog", { name: "Izvoz rada", exact: true });
-  await expect(exporting).toBeVisible();
-  const items = await sizes(exporting.locator("button:has(b)"));
-  expect(items.length).toBeGreaterThan(0);
-  expect(items.filter((s) => s.height < 43.5)).toEqual([]);
-});
+  return targets;
+}
 
 test("phone Više opens by keyboard, restores focus on Escape, closes outside and runs Find", async ({ page }) => {
   await openEditor(page, 390);
