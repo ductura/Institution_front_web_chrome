@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
+import { commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { TABLE_COPIED_EVENT } from "../../../../../editor-core/src/editor/table-range";
@@ -60,6 +61,71 @@ describe("TableSelectionBar (C-60)", () => {
     expect(tools.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Redak", "Stupac", "Ćelije", "Boje", "Izgled", "Naslov i izvor", "Više za tablicu"]);
     expect(document.querySelector("[data-table-keys]")!.textContent).toBe(tableHr.keysHint);
     expect(await barItem("Tipkovni prečaci")).toBeDefined();
+  });
+
+  async function splitAfterFirst() {
+    await render(4, [["a", "b"], ["c", "d"], ["e", "f"]]);
+    await select();
+    expect((await barItem(tableHr.splitTable(1), tableHr.moreMenu))!.getAttribute("aria-disabled")).toBe("true");
+    const cell = editor!.view.dom.querySelector<HTMLElement>('[data-row="1"][data-col="0"]')!;
+    await act(async () => { cell.click(); });
+    await press(tableHr.splitTable(2), tableHr.moreMenu);
+    expect(rowsNow()).toEqual([["a", "b"]]);
+    expect(editor!.state.doc.child(1).attrs.rows).toEqual([["c", "d"], ["e", "f"]]);
+    await select();
+  }
+
+  it("splits at the chosen row and joins just the next table, preserving all cells", async () => {
+    await splitAfterFirst();
+    await press(tableHr.joinTables, tableHr.moreMenu);
+    expect(rowsNow()).toEqual([["a", "b"], ["c", "d"], ["e", "f"]]);
+    expect(editor!.state.doc.child(1).type.name).toBe("paragraph");
+    expect((await barItem(tableHr.joinTables, tableHr.moreMenu))!.getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent).toContain(tableHr.structureReason.neighbour);
+  });
+
+  it("refuses a join if a comment arrives after opening, but not a comment on the first table", async () => {
+    await splitAfterFirst();
+    editor!.registerPlugin(commentHighlightPlugin());
+    const mark = async (from: number) => act(async () => {
+      editor!.view.dispatch(editor!.state.tr.setMeta(commentHighlightKey, [{ from, to: from + 1 }]));
+    });
+    const join = await barItem(tableHr.joinTables, tableHr.moreMenu);
+    const before = editor!.state.doc;
+    await mark(1);
+    await act(async () => { join!.click(); });
+    expect(editor!.state.doc).toBe(before);
+    expect((await barItem(tableHr.joinTables, tableHr.moreMenu))!.getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent).toContain(tableHr.structureReason.comment);
+    await mark(0);
+    await press(tableHr.joinTables, tableHr.moreMenu);
+    expect(rowsNow()).toHaveLength(3);
+  });
+
+  it("explains the second header and protects references to the second table", async () => {
+    await splitAfterFirst();
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.setNodeAttribute(1, "header", true)); });
+    expect((await barItem(tableHr.joinTables, tableHr.moreMenu))!.getAttribute("aria-disabled")).not.toBe("true");
+    expect(document.body.textContent).toContain(tableHr.joinHeader);
+    const targetId = editor!.state.doc.child(1).attrs.nodeId;
+    const link = editor!.schema.nodes.crossReference!.create({ targetId });
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.insert(3, link)); });
+    const before = editor!.state.doc;
+    const join = await barItem(tableHr.joinTables, tableHr.moreMenu);
+    expect(join!.getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent).toContain(tableHr.structureReason.reference);
+    await act(async () => { join!.click(); });
+    expect(editor!.state.doc).toBe(before);
+  });
+
+  it("does not retarget an open menu to a changed neighbour", async () => {
+    await splitAfterFirst();
+    const join = await barItem(tableHr.joinTables, tableHr.moreMenu);
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.setNodeAttribute(1, "rows", [["x", "y"]])); });
+    const before = editor!.state.doc;
+    await act(async () => { join!.click(); });
+    expect(editor!.state.doc).toBe(before);
+    expect(document.body.textContent).toContain(tableHr.barRefused);
   });
 
   it("adds and removes rows and columns at the chosen cell", async () => {
