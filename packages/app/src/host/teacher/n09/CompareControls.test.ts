@@ -10,7 +10,7 @@ import { comparePages } from "../../shared/work-paper/comparison";
 
 const NOTE = "Promjene u tablicama, bilješkama i opisima slika ubrojene su, ali nisu označene na stranici.";
 
-function status(before: object[], after: object[], open = false, firstLater = false, gap = false, level?: string | null) {
+function status(before: object[], after: object[], open = false, firstLater = false, gap = false, level?: string | null, reported = false) {
   const nodes = (content: object[]) => replayBlocks(canonicalToTiptapV4({ schemaVersion: 4, nodes: content, sources: [] } as never))!;
   const [a, b] = [nodes(before), nodes(after)];
   const chapters = chapterDifferences(a, b, comparePages(a, b));
@@ -18,7 +18,7 @@ function status(before: object[], after: object[], open = false, firstLater = fa
   return renderToStaticMarkup(createElement(CompareControls, {
     spans: [], first: null, second: null, firstLabel: "", secondLabel: "", onFirst: ignore, onSecond: ignore,
     chapters, chapter: open ? chapters[0]! : null, onChapter: ignore, onlyChanged: false, onOnlyChanged: ignore,
-    coverChanged: false, firstLater, gap, level,
+    coverChanged: false, firstLater, gap, level, reported,
   }));
 }
 
@@ -76,4 +76,16 @@ it("keeps uncertainty when endpoints agree or a checkpoint has no intervening re
   const checkpoint = status([paragraph("A")], [paragraph("AB")], false, false, true);
   expect(checkpoint).toContain("Rezultat je izveden usporedbom dviju verzija.");
   expect(checkpoint).not.toContain("Vrsta dokaza");
+});
+
+it("labels a browser report independently of a verified gap", () => {
+  const reported = "Preglednik je prijavio da dio koraka između ovih verzija nije zaprimljen.";
+  const observed = "Vrsta dokaza: opaženo.";
+  for (const gap of [false, true]) {
+    const html = status([paragraph("A")], [paragraph("ABC")], false, false, gap, observed, true);
+    expect(html).toContain(`Izjavljeno pri slanju. ${reported} Uzrok nije poznat.`);
+    expect(html.includes("Između ove dvije verzije je praznina u zapisu.")).toBe(gap);
+    expect(html.match(/Rezultat je izveden usporedbom dviju verzija\./g)).toHaveLength(1);
+    expect(html).toContain(`Vrsta dokaza odnosi se samo na zabilježene promjene. ${observed}`);
+  }
 });
