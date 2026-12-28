@@ -1,3 +1,4 @@
+import { startWithEditorPanel } from "./open-editor-panel";
 import { skipGuide } from "./fixtures/guide";
 import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-14 (NF2-P7, P2-10a): "Brzi izvor" looks a DOI or an ISBN up over the server, `sources.lookup.post`.
@@ -174,6 +175,7 @@ for (const { width, theme } of [{ width: 1440, theme: "light" }, { width: 1440, 
   test(`ED-POB-109: a PDF dropped on the literature becomes a source with the file, ${width} ${theme}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     const bodies = await server(page, [{ status: 200, json: { source: article } }]);
+    await startWithEditorPanel(page);
     await page.goto(PATH);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
