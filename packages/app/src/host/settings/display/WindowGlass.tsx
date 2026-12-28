@@ -5,17 +5,21 @@ import { createPortal } from "react-dom";
 export type Glass = { solid?: boolean; transparency?: number; blur?: number };
 const valid = (n: unknown, max: number) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max ? n : undefined;
 export const readGlass = (row: Glass): Glass => ({
-  solid: row.solid === true, transparency: valid(row.transparency, 18), blur: valid(row.blur, 48),
+  solid: row.solid === true, transparency: valid(row.transparency, 100), blur: valid(row.blur, 48),
 });
 
 export function useWindowGlass(value: Glass, light: boolean) {
   const { solid, transparency = light ? 12 : 18, blur = 22 } = value;
   useEffect(() => {
     const root = document.documentElement;
+    root.dataset.transparentWindow = String(!solid && transparency === 100);
+    root.dataset.clearWindow = String(!solid && transparency > 42);
     root.dataset.windowGlass = solid ? "solid" : "glass";
     root.style.setProperty("--window-opacity", (100 - transparency) + "%");
     root.style.setProperty("--window-radius", blur + "px");
     return () => {
+      delete root.dataset.transparentWindow;
+      delete root.dataset.clearWindow;
       delete root.dataset.windowGlass;
       root.style.removeProperty("--window-opacity");
       root.style.removeProperty("--window-radius");
@@ -38,11 +42,11 @@ export function WindowGlass({ value, light, change }: { value: Glass; light: boo
       Stakleni prozori<span aria-hidden="true" />
     </button>
     {!value.solid && <>
-      <label>Prozirnost
-        <input type="range" min="0" max="18" value={transparency} aria-valuetext={transparency + " %"}
+      <label><span>Prozirnost <span aria-hidden="true">{transparency}%</span></span>
+        <input type="range" min="0" max="100" value={transparency} aria-valuetext={transparency + " %"}
           onChange={e => change({ transparency:e.target.valueAsNumber })} />
       </label>
-      <label>Zamućenje
+      <label><span>Zamućenje <span aria-hidden="true">{blur} px</span></span>
         <input type="range" min="0" max="48" value={blur} aria-valuetext={blur + " px"}
           onChange={e => change({ blur:e.target.valueAsNumber })} />
       </label>
