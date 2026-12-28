@@ -147,3 +147,11 @@ html .elementPicker .elementSheet[data-mini=true] header{margin-bottom:-10px}
   html .elementPicker .elementSheet header button{padding-inline:5px}
   html .elementPicker .elementSheet .studioModes button{font-size:var(--fs-sm)}
 }
+html .elementPicker .elementSheet header .studioGrip:is(:hover,:active,:focus:not(:focus-visible)) {
+  background:transparent;box-shadow:none;outline:none;
+}
+html .elementPicker .elementSheet header .studioGrip { -webkit-tap-highlight-color:transparent; border-radius:50%; }
+html .elementPicker .elementSheet header .studioGrip:focus-visible {outline-offset:-6px}
+html .elementPicker .elementSheet[data-mini=true] > :not(header,.studioNote){display:none}
+html .elementPicker .elementSheet[data-mini=true] header{margin-bottom:0}
+html .elementPicker .elementSheet .studioDraft textarea{scroll-margin-block:14px}

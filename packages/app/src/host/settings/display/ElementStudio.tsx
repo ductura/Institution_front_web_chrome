@@ -11,10 +11,10 @@ const kinds={
   button:"Gumb",link:"Poveznica",card:"Kartica",block:"Odjeljak",tool:"Alat editora",tab:"Kartica prikaza",summary:"Sažetak",table:"Tablica",facts:"Podaci",group:"Grupa",progress:"Napredak"
 };
 type Kind=keyof typeof kinds;
-const limits={size:[12,32,16],radius:[0,32,12],pad:[0,24,8],gap:[0,24,0],opacity:[0,100,90],blur:[0,24,0],shadow:[0,40,0]} as const;
+const limits={size:[12,32,16],radius:[0,32,12],pad:[0,24,8],gap:[0,24,0],border:[0,8,0],width:[20,100,100],height:[16,480,48],offsetX:[-96,96,0],offsetY:[-96,96,0],opacity:[0,100,90],blur:[0,24,0],shadow:[0,40,0]} as const;
 const fonts=["Izvorno","Manrope","Geist","Lora","Inter"] as const;
 const motion=["Izvorno","Podizanje","Povećanje","Sjaj"] as const;
-type Style=Partial<Record<keyof typeof limits,number>>&{ink?:string;paper?:string;face?:number;effect?:number};
+type Style=Partial<Record<keyof typeof limits,number>>&{ink?:string;paper?:string;edge?:string;face?:number;effect?:number};
 type Rules=Record<string,Style>;
 type Target={el:HTMLElement;kind:Kind;id:string;name:string};
 const roots='main,[role=main],[data-page=true],[data-editor-chrome],[data-student-tools]';
@@ -103,7 +103,7 @@ function read(storage:string):Rules{
         const value=(row as Style)[field];
         if(typeof value==="number"&&Number.isFinite(value))style[field]=value;
       }
-      for(const field of ["ink","paper"] as const){
+      for(const field of ["ink","paper","edge"] as const){
         const value=(row as Style)[field];
         if(typeof value==="string"&&/^#[a-f0-9]{6}$/i.test(value))style[field]=value;
       }
@@ -115,10 +115,11 @@ function read(storage:string):Rules{
 export function elementCss(style:Style){
   const css:string[]=[];
   const set=(name:string,value:string)=>css.push(name+":"+value+" !important");
-  for(const prop of ["ink","paper"] as const){
+  for(const prop of ["ink","paper","edge"] as const){
     const value=style[prop];
     if(typeof value!=="string"||!/^#[0-9a-f]{6}$/i.test(value))continue;
     if(prop==="ink")set("color",value);
+    else if(prop==="edge")set("border-color",value);
     else set("background-color",value+Math.round(2.55*Math.max(0,Math.min(100,Number(style.opacity??100)||0))).toString(16).padStart(2,"0"));
   }
   for(const id of Object.keys(limits) as (keyof typeof limits)[]){
@@ -129,9 +130,14 @@ export function elementCss(style:Style){
     if(id==="radius")set("border-radius",px);
     if(id==="pad")set("padding",px);
     if(id==="gap")set("margin-block",px);
+    if(id==="border"){set("border-width",px);set("border-style","solid");}
+    if(id==="width"){set("width",Math.min(max,Math.max(min,value))+"%");set("box-sizing","border-box");}
+    if(id==="height")set("min-height",px);
+    if(id==="offsetX"||id==="offsetY")set("--element-"+id,px);
     if(id==="blur")set("backdrop-filter","blur("+px+")");
     if(id==="shadow")set("box-shadow","0 4px "+px+" rgb(0 0 0 / .26)");
   }
+  if(css.some(line=>line.startsWith("--element-offset")))set("translate","var(--element-offsetX,0px) var(--element-offsetY,0px)");
   if(typeof style.face==="number"&&Number.isInteger(style.face)&&style.face>0&&style.face<fonts.length)
     set("font-family",['','Manrope, sans-serif','Geist, sans-serif','"Lora Variable", serif','"Inter Variable", sans-serif'][style.face]!);
   return css.join(";");
@@ -191,7 +197,7 @@ function LiveRules({rules,screen}:{rules:Rules;screen:string}){
 }
 
 type Spot=Target&{x:number;y:number;w:number;h:number};
-const sliders={size:"Tekst",radius:"Zaobljenost",pad:"Unutarnji razmak",gap:"Vanjski razmak",opacity:"Podloga",blur:"Zamućenje",shadow:"Sjena"};
+const sliders={size:"Tekst",radius:"Zaobljenost",pad:"Unutarnji razmak",gap:"Vanjski razmak",border:"Obrub",width:"Širina",height:"Najmanja visina",offsetX:"Vodoravni pomak",offsetY:"Okomiti pomak",opacity:"Podloga",blur:"Zamućenje",shadow:"Sjena"};
 function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:string;initial:Rules;save:(rules:Rules)=>void;exit:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const [spots,show]=useState<Spot[]>([]);
@@ -201,10 +207,10 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
   const [selected,select]=useState<string[]>([]);
   const [journal,browse]=useState(false);
   const view=target?.id??(journal?"notes":"pick");
-  const grip=usePanelPosition(sheet,view);
+  const noteInput=useRef<HTMLTextAreaElement>(null);
   const [writing,compose]=useState(false);
   const [draft,edit]=useState("");
-  const {notes,write,failed}=useElementNotes(notebook);
+  const {notes,write,failed,account}=useElementNotes(notebook,screen);
   const [scope,choose]=useState(0);
   const [rules,update]=useState(initial);
   const [dirty,mark]=useState(false);
@@ -224,8 +230,13 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
     return ()=>layer.close();
   },[]);
   useLayoutEffect(()=>{
+    if(writing)return;
     dialog.current?.querySelector<HTMLElement>(target?selected.length>1?".elementSheet .studioNote":".elementSheet select":".elementSheet .elementListToggle")?.focus({preventScroll:true});
   },[target]);
+  useLayoutEffect(()=>{
+    if(writing&&!mini)noteInput.current?.focus();
+    if(mini&&sheet.current)sheet.current.scrollTop=0;
+  },[writing,mini,target]);
   useLayoutEffect(()=>{
     let frame=0;
     const observed=new Set<HTMLElement>();
@@ -325,6 +336,8 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
     if(active)return [active];
     return list?choices:spots;
   },[active,spots,list,choices,scope,target,selected,many]);
+  const avoid=useMemo(()=>target?spots.filter(s=>selected.includes(s.id)):[],[target,spots,selected]);
+  const grip=usePanelPosition(sheet,view,avoid);
   const mask=useMemo(()=>{
     const nested=new Set<Element>();
     for(const spot of highlights)for(let el=spot.el.parentElement;el;el=el.parentElement)nested.add(el);
@@ -346,8 +359,8 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
         {target&&<button type="button" className="elementFold" aria-expanded={!mini} aria-label={mini?"Proširi uređivanje":"Sažmi uređivanje"} onClick={()=>fold(!mini)}>{mini?"＋":"−"}</button>}
         <button type="button" onClick={cancel}>{target||many?"Odustani":"Natrag"}</button>
         {target&&<button className="elementDone" type="button" onClick={()=>{if(draft.trim()&&draft.trim()!==note?.text&&!write(selected,draft))return;if(dirty)save(rules);reset();}}>Gotovo</button>}</header>
-      {journal?<div className="studioJournal">
-        <small>Na ovom zaslonu, samo na ovom uređaju</small>
+      {journal?<div data-unfold="" className="studioJournal">
+        <small>{account?"Privatne bilješke ovog zaslona":"Na ovom zaslonu, samo na ovom uređaju"}</small>
         {!notes.length&&<p>Odaberi jedan ili više elemenata pa klikni „Dodaj bilješku”.</p>}
         {notes.map(n=>{
           const matches=spots.filter(s=>n.ids.includes(s.id));
@@ -388,10 +401,10 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
         <div className="elementSource"><small>{group?picked.map(s=>s.name).join(", "):target.name}</small>
           <button type="button" aria-pressed={compare} disabled={!dirty} onClick={()=>original(!compare)}>{compare?"Prikaži izmjene":"Usporedi"}</button>
         </div>
-        <button type="button" className="studioNote" aria-expanded={writing} onClick={()=>compose(!writing)}>{note?"Uredi bilješku":draft?"Bilješka u pripremi":"Dodaj bilješku"}</button>
-        {writing&&<div className="studioDraft">
-          <textarea maxLength={600} rows={3} value={draft} aria-label="Bilješka uz odabir" placeholder="Što želiš promijeniti?" onChange={e=>edit(e.currentTarget.value)}/>
-          <small>Samo na ovom uređaju. Bilješka se ne dijeli s izgledom.</small>
+        <button type="button" className="studioNote" aria-expanded={writing&&!mini} onClick={()=>{fold(false);compose(mini||!writing);}}>{note?"Uredi bilješku":draft?"Bilješka u pripremi":"Dodaj bilješku"}</button>
+        {writing&&!mini&&<div data-unfold="" className="studioDraft">
+          <textarea ref={noteInput} maxLength={600} rows={3} value={draft} aria-label="Bilješka uz odabir" placeholder="Što želiš promijeniti?" onChange={e=>edit(e.currentTarget.value)}/>
+          <small>{account?"Uz uključenu sinkronizaciju sprema se i na račun. Ne dijeli se s izgledom.":"Samo na ovom uređaju. Bilješka se ne dijeli s izgledom."}</small>
           <button type="button" disabled={!draft.trim()&&!note} onClick={()=>{if(write(selected,draft))compose(false);}}>{!draft.trim()&&note?"Izbriši bilješku":"Spremi bilješku"}</button>
           {failed&&<small role="alert">Spremanje nije uspjelo.</small>}
         </div>}
@@ -408,10 +421,11 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
           <label>Tekst<input type="color" value={current.ink??"#e7e7e5"} onChange={e=>change({ink:e.target.value})}/></label>
           <label>Podloga<input type="color" value={current.paper??"#242424"} onChange={e=>change({paper:e.target.value})}/></label>
         </div>
+        <label>Boja obruba<input type="color" value={current.edge??"#888888"} onChange={e=>change({edge:e.target.value,border:current.border||1})}/></label>
         <label>Font<select value={current.face??0} onChange={e=>change({face:Number(e.target.value)})}>{fonts.map((f,i)=><option key={f} value={i}>{f}</option>)}</select></label>
         {(Object.keys(limits) as (keyof typeof limits)[]).map(k=>{
           const [min,max,fallback]=limits[k],v=current[k]??fallback;
-          return <label className="elementRange" key={k}>{sliders[k]}<output>{current[k]===undefined?"Izvorno":v+(k==="opacity"?" %":" px")}</output>
+          return <label className="elementRange" key={k}>{sliders[k]}<output>{current[k]===undefined?"Izvorno":v+(k==="opacity"||k==="width"?" %":" px")}</output>
             <input type="range" min={min} max={max} value={v} onChange={e=>change({[k]:Number(e.target.value),...(k==="opacity"?{paper:current.paper??"#242424"}:{})})}/></label>;
         })}
         <label>Prelazak mišem<select value={current.effect??0} onChange={e=>change({effect:Number(e.target.value)})}>{motion.map((f,i)=><option key={f} value={i}>{f}</option>)}</select></label>

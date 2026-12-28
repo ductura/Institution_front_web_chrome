@@ -68,6 +68,12 @@ it("previews a presentation without saving and creates the requested workspace o
       create:(_,id)=>calls.push("save-"+id)})));
     const grid=host.querySelectorAll<HTMLButtonElement>(".spaceGrid button");
     expect(grid.length).toBe(10);
+    for(const i of [4,5,4,5]){
+      const enter=new MouseEvent("pointerover",{bubbles:true});
+      Object.defineProperty(enter,"pointerType",{value:"mouse"});
+      act(()=>{grid[i]!.dispatchEvent(enter);});
+    }
+    expect(calls).toEqual([]);
     act(()=>grid[5]!.click());
     expect(host.querySelector(".spaceSample")?.textContent).toContain("Sora");
     const trial=host.querySelector<HTMLButtonElement>(".spaceSample button")!;

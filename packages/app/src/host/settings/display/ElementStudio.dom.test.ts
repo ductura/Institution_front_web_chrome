@@ -208,11 +208,19 @@ it("applies one edit to two selected controls and restores their note",()=>{
     click(".studioEdit");
     click(".elementPresets button");
     click(".studioNote");
+    click(".elementFold");
+    expect(document.querySelector("textarea")).toBeNull();
+    click(".studioNote");
+    expect(document.querySelector(".elementSheet")?.getAttribute("data-mini")).toBe("false");
     const area=document.querySelector("textarea")!;
+    expect(document.activeElement).toBe(area);
     act(()=>{
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(area,"Uskladi gumbe");
       area.dispatchEvent(new Event("input",{bubbles:true}));
     });
+    click(".elementFold");
+    click(".studioNote");
+    expect(document.querySelector("textarea")?.value).toBe("Uskladi gumbe");
     click(".elementDone");
     expect(Object.keys(JSON.parse(localStorage.getItem("studio-test.elements")!))).toHaveLength(2);
     expect(document.querySelectorAll("main [data-personal-element]")).toHaveLength(2);

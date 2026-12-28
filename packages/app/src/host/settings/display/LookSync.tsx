@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {bookKey,checkBook,readBook} from "./element-notes";
 import {pagePerson} from "@/client/page-person";
 import {personKey} from "../../shell/pins/pins";
 import {createApi} from "@/client/api";
@@ -25,23 +26,29 @@ function check(data:string){
     if(value===undefined&&(suffix===".cardFields"||suffix===".regions"||suffix===".editor-layout"))continue;
     if(value!==null&&(typeof value!=="string"||!JSON.parse(value)))throw Error();
   }
+  if(doc.notes!==undefined)checkBook(doc.notes);
   return doc;
 }
 
-function pack(props:Props){
+function pack(props:Props,scope?:string){
   const options=Object.fromEntries(extras.map(key=>[key,localStorage.getItem(props.storage+key)]));
-  const data=JSON.stringify({version:1,...props.capture(),options});
+  const data=JSON.stringify({version:1,...props.capture(),options,notes:scope?readBook(bookKey(scope)):undefined});
   check(data);
   return data;
 }
 
-function restore(props:Props,data:string){
+function restore(props:Props,data:string,scope?:string){
   const doc=check(data);
   for(const suffix of extras){
     const key=props.storage+suffix,newValue=doc.options[suffix];
     if(newValue===undefined)continue;
     if(newValue===null)localStorage.removeItem(key);
     else localStorage.setItem(key,newValue);
+    window.dispatchEvent(new StorageEvent("storage",{key,newValue}));
+  }
+  if(scope&&doc.notes!==undefined){
+    const key=bookKey(scope),newValue=JSON.stringify(checkBook(doc.notes));
+    localStorage.setItem(key,newValue);
     window.dispatchEvent(new StorageEvent("storage",{key,newValue}));
   }
   props.apply(doc);
@@ -93,7 +100,7 @@ export function useLookSync(props:Props){
     try{
       const api=createApi();
       const base=stored(key);
-      const local=pack(latest.current);
+      const local=pack(latest.current,scope);
       const args={params:undefined,query:undefined};
       const identity=await api("profile.me.get",{...args,body:undefined});
       if(token!==epoch.current)return;
@@ -108,7 +115,7 @@ export function useLookSync(props:Props){
       if(remote.revision)check(remote.data);
       const action=choice&&pending?.revision===remote.revision&&pending.local===local
         ?choice:choice?"ask":direction(base,local,remote);
-      if(local!==pack(latest.current)||!latest.current.ready)return tell("Izgled se promijenio. Provjeri ponovno.");
+      if(local!==pack(latest.current,scope)||!latest.current.ready)return tell("Izgled se promijenio. Provjeri ponovno.");
       if(action==="ask"){
         offer({...remote,local});
         tell(remote.revision?"Odaberi koju kopiju želiš zadržati na oba uređaja.":"Na računu još nema spremljenog izgleda.");
@@ -128,7 +135,7 @@ export function useLookSync(props:Props){
         }
         revision=result.body.revision;
       }
-      if(action==="receive")restore(latest.current,remote.data);
+      if(action==="receive")restore(latest.current,remote.data,scope);
       localStorage.setItem(key,JSON.stringify({revision,data:action==="receive"?remote.data:local}));
       toggle(true);
       offer(undefined);
@@ -143,11 +150,11 @@ export function useLookSync(props:Props){
     if(!active)return;
     let last=0;
     const poll=()=>{
-      if(document.hidden||running.current)return;
+      if(document.hidden||running.current||document.querySelector("dialog[data-element-editor][open]"))return;
       try{
         const base=stored(key);
         if(!base){toggle(false);return;}
-        if(Date.now()-last<45000&&pack(latest.current)===base.data)return;
+        if(Date.now()-last<45000&&pack(latest.current,scope)===base.data)return;
         last=Date.now();
         void run.current();
       }catch{tell(failed);}
@@ -174,17 +181,17 @@ export function useLookSync(props:Props){
         <strong>{scope&&status!==signIn?"Prijavljen račun":"Potrebna je prijava"}</strong>
         <small>{scope?"Sinkronizacija – "+hint:"Izgledi ostaju u ovom pregledniku. Prijavi se u Ducturu za prijenos između uređaja."}</small>
       </div>
-      {scope?<><p>Sinkroniziraju se obje teme, izgledi, rasporedi, prečaci i pravila po zaslonu. Povijest ostaje na uređaju.</p>{!pending?<button type="button" disabled={busy||!props.ready||!!file}
+      {scope?<><p>Sinkroniziraju se obje teme, izgledi, rasporedi, prečaci, pravila po zaslonu i privatne bilješke uz elemente. Povijest ostaje na uređaju.</p>{!pending?<button type="button" disabled={busy||!props.ready||!!file}
         onClick={()=>void sync()}>{enabled?"Uskladi sada":"Provjeri račun"}</button>:<>
         <button type="button" disabled={busy} onClick={()=>void sync("send")}>Zadrži izgled uređaja i uključi sinkronizaciju</button>
-        {!!pending.revision&&<button type="button" disabled={busy} onClick={()=>void sync("receive")}>Zamijeni lokalne izglede kopijom s računa</button>}
+        {!!pending.revision&&<button type="button" disabled={busy} onClick={()=>void sync("receive")}>Zamijeni lokalne izglede i bilješke kopijom s računa</button>}
       </>}
       {(enabled||pending)&&<button type="button" disabled={busy} onClick={()=>{
         localStorage.removeItem(key);toggle(false);offer(undefined);tell("Automatska sinkronizacija je isključena.");
       }}>{enabled?"Isključi sinkronizaciju":"Odustani"}</button>}</>:null}
       {(busy||status)&&<p role="status">{busy?"Provjeravam račun…":status}</p>}
       <strong className="backupTitle">Sigurnosna kopija</strong>
-      <small>Datoteka sadrži obje teme i nazive izgleda. Čuvaj je za sebe.</small>
+      <small>Datoteka sadrži obje teme i nazive izgleda, bez privatnih bilješki. Čuvaj je za sebe.</small>
       <button type="button" disabled={!props.ready||busy} onClick={()=>void download()}>Preuzmi sve izglede</button>
       {!file?<>
         <button type="button" disabled={busy||!!pending||enabled||!props.ready} onClick={()=>picker.current?.click()}>Vrati iz datoteke</button>

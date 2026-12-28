@@ -105,7 +105,7 @@ function SpacePicker({storage,names,active,choose,create,preview}:Props) {
       <small>{template.look} / {template.type.face}</small>
       <strong>{title}</strong>
       <p>{presets[selected][1]}</p>
-      {preview&&<button type="button" onPointerDown={e=>{if(e.isTrusted)e.currentTarget.setPointerCapture?.(e.pointerId);preview(selected);}}
+      {preview&&<button type="button" onPointerDown={e=>{if(e.button>0||e.isPrimary===false)return;if(e.isTrusted)e.currentTarget.setPointerCapture?.(e.pointerId);preview(selected);}}
         onPointerUp={()=>preview()} onPointerCancel={()=>preview()} onLostPointerCapture={()=>preview()}
         onBlur={()=>preview()} onKeyDown={e=>{if(!e.repeat&&(e.key===" "||e.key==="Enter"))preview(selected);}}
         onKeyUp={()=>preview()} onContextMenu={e=>e.preventDefault()}>
@@ -117,7 +117,7 @@ function SpacePicker({storage,names,active,choose,create,preview}:Props) {
         const [label,,path]=presets[id];
         const assigned=links[id];
         return <button type="button" key={id} aria-pressed={selected===id}
-          onPointerEnter={e=>{if(e.pointerType==="mouse")preview?.(id);}} onPointerLeave={()=>preview?.()} onClick={()=>{
+          onClick={()=>{
           preview?.();
           pick(id);
           if(assigned && names.indexOf(assigned)!==active)choose(names.indexOf(assigned));
