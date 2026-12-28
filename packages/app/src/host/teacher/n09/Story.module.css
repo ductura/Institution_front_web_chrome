@@ -1,3 +1,5 @@
+/* Skip the closing body immediately, while its visual transition finishes. */
+.story:not([open]) > div { interactivity: inert; }
 .jump { display: inline-flex; align-items: flex-start; min-inline-size: 44px; min-block-size: 44px; padding: 0; color: inherit; background: none; border: 0; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .days { display: grid; gap: 8px; }
 /* A day is a heading with its table under it: no box, only the line below the heading and between rows. */

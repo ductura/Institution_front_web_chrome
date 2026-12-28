@@ -188,5 +188,5 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
 /** Closed until asked for; the record is read into text only then. */
 export function Story({ children, ...props }: Props & { children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  return <Details summary={t.title} data-replay-story="" onToggle={(e) => setOpen(e.currentTarget.open)}>{open && <Days {...props} />}{children}</Details>;
+  return <Details className={css.story} summary={t.title} data-replay-story="" onToggle={(e) => setOpen(e.currentTarget.open)}>{open && <Days {...props} />}{children}</Details>;
 }
