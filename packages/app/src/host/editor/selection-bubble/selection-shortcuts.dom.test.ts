@@ -4,6 +4,8 @@ import { afterEach, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createTocStore } from "../../../../../editor-core/src/outline/index.ts";
+import { onlyChapterPlugin, showOnlyChapter } from "../left/only-chapter";
 import { selectionShortcuts } from "./selection-shortcuts";
 
 let editor: Editor;
@@ -60,6 +62,57 @@ it("grows to sentence, paragraph, chapter with descendants, never into its sibli
   expect(editor.state.doc).toBe(doc);
 });
 
+it.each(["ArrowUp", "ArrowDown"])("widens a subsection to its parent with %s and stops before the next chapter", (arrow) => {
+  const { key, text } = setup();
+  const doc = editor.state.doc;
+  const start = doc.resolve(0).posAtIndex(3) + 1;
+  editor.commands.setTextSelection({ from: start, to: start + doc.child(3).content.size });
+  const expand = () => key(arrow, { metaKey: true });
+  expect(expand()).toBe(true);
+  expect(text()).toBe("Uzorak Posljednji odlomak.");
+  expect(expand()).toBe(true);
+  expect(text()).toBe("Uvod Prva rečenica. Druga rečenica. Uzorak Posljednji odlomak.");
+  const { from, to, head } = editor.state.selection;
+  expect(head).toBe(arrow === "ArrowUp" ? from : to);
+  expect(expand()).toBe(false);
+  expect(editor.state.doc).toBe(doc);
+});
+
+it.each(["ArrowUp", "ArrowDown"])("stops %s at the isolated subsection until the whole work is shown", (arrow) => {
+  const { text } = setup();
+  editor.registerPlugin(onlyChapterPlugin());
+  const subsection = createTocStore(editor).getSnapshot().entries[1]!;
+  const start = editor.state.doc.resolve(0).posAtIndex(3) + 1;
+  editor.commands.setTextSelection({ from: start, to: start + editor.state.doc.child(3).content.size });
+  showOnlyChapter(editor, subsection.key);
+  const doc = editor.state.doc;
+  const expand = () => {
+    const event = new KeyboardEvent("keydown", {
+      key: arrow, keyCode: arrow === "ArrowUp" ? 38 : 40, ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true,
+    });
+    editor.view.dom.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+  expand();
+  expect(text()).toBe("Uzorak Posljednji odlomak.");
+  const visible = editor.state.selection;
+  expand();
+  expect(editor.state.selection.eq(visible)).toBe(true);
+  expect(editor.state.doc).toBe(doc);
+  expect(editor.can().undo()).toBe(false);
+  showOnlyChapter(editor, null);
+  expand();
+  expect(text()).toBe("Uvod Prva rečenica. Druga rečenica. Uzorak Posljednji odlomak.");
+});
+
+it("leaves a blank sheet without headings alone", () => {
+  const { key } = setup();
+  editor.commands.clearContent();
+  const before = editor.state.selection;
+  expect(key("ArrowUp", { ctrlKey: true })).toBe(false);
+  expect(editor.state.selection).toBe(before);
+});
+
 it("crosses the inline formula as a whole in either direction and leaves ordinary arrows alone", () => {
   const { key } = setup();
   const end = editor.state.doc.content.size - 1;
@@ -71,4 +124,44 @@ it("crosses the inline formula as a whole in either direction and leaves ordinar
   expect(key("ArrowLeft")).toBe(false);
   expect(key("ArrowRight")).toBe(true);
   expect(editor.state.selection.empty).toBe(true);
+});
+
+it("keeps a selected final formula out of the hidden heading until the whole work is shown", () => {
+  const { key } = setup();
+  editor.registerPlugin(onlyChapterPlugin());
+  const subsection = createTocStore(editor).getSnapshot().entries[1]!;
+  const at = editor.state.doc.resolve(0).posAtIndex(4) - 1;
+  const formula = editor.schema.nodes.inlineFormula!.create({ tex: "x" });
+  editor.view.dispatch(editor.state.tr.insert(at, formula).setMeta("addToHistory", false));
+  editor.commands.setNodeSelection(at);
+  showOnlyChapter(editor, subsection.key);
+  const { doc, selection } = editor.state;
+  expect(key("ArrowRight")).toBe(true);
+  expect(editor.state.selection.eq(selection)).toBe(true);
+  expect(editor.state.doc).toBe(doc);
+  expect(editor.can().undo()).toBe(false);
+
+  showOnlyChapter(editor, null);
+  expect(key("ArrowRight")).toBe(true);
+  expect(editor.state.selection).toMatchObject({ anchor: at, head: at + 3 });
+});
+
+it.each(["ArrowLeft", "ArrowRight"])("stops Shift+%s at a hidden sibling but leaves ordinary arrows alone", (arrow) => {
+  const { key } = setup();
+  editor.registerPlugin(onlyChapterPlugin());
+  const subsection = createTocStore(editor).getSnapshot().entries[1]!;
+  const start = editor.state.doc.resolve(0).posAtIndex(2) + 1;
+  const end = editor.state.doc.resolve(0).posAtIndex(4) - 1;
+  const left = arrow === "ArrowLeft";
+  editor.commands.setTextSelection(left ? start : end);
+  showOnlyChapter(editor, subsection.key);
+  const { doc, selection } = editor.state;
+  expect(key(arrow, { shiftKey: false })).toBe(false);
+  expect(key(arrow)).toBe(true);
+  expect(editor.state.selection.eq(selection)).toBe(true);
+  expect(key(left ? "ArrowRight" : "ArrowLeft")).toBe(false);
+  expect(editor.state.doc).toBe(doc);
+  expect(editor.can().undo()).toBe(false);
+  showOnlyChapter(editor, null);
+  expect(key(arrow)).toBe(false);
 });

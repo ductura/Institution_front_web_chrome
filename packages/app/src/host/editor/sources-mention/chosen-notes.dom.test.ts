@@ -34,3 +34,17 @@ it("draws nothing without notes or a work, and says when they cannot be read", a
   expect(read).toHaveBeenCalledTimes(1);
   expect(await show({ kind: "unavailable" })).toContain("trenutačno se ne mogu prikazati");
 });
+
+it("hides the previous work's notes immediately even if both works use the same source id", async () => {
+  await show({ kind: "ready", notes: [note("1", { note: "Samo za prvi rad" })] });
+  expect(document.body.textContent).toContain("Samo za prvi rad");
+  let finish!: (value: unknown) => void;
+  read.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  await act(async () => { root!.render(h(ChosenNotes, { documentId: "d2", sourceId: "s1" })); });
+  expect(document.body.textContent).toBe("");
+  await act(async () => { finish({ kind: "ready", notes: [note("2", { note: "Za drugi rad" })] }); });
+  expect(document.body.textContent).toContain("Za drugi rad");
+  await act(async () => { root!.render(h(ChosenNotes, { documentId: "", sourceId: "s1" })); });
+  expect(document.body.textContent).toBe("");
+  expect(read).toHaveBeenCalledTimes(2);
+});

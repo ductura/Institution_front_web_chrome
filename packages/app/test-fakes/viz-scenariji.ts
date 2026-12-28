@@ -219,9 +219,13 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
       // OPER-PREKIDAC: the public read of the switch the entry screen waits for; in every scenario the app runs, so
       // the entry screen leaves and the screen of the scenario (its loading and error states too) shows.
       if (route.operation === "platform.app-state.get") return json({ state: "running", message: null, changedAt: null });
+      if (route.operation === "platform.status.get") {
+        if (scenarij === "ucitavanje") return "hang";
+        if (scenarij === "greska") return json({ code: "unavailable" }, 503);
+        return json(STATUS);
+      }
       if (role === null) return json({ code: "unauthenticated" }, 401);
       if (route.operation === "profile.interface-locale.get") return json({ locale: null });
-      if (route.operation === "platform.status.get") return json(STATUS);
       if (scenarij === "ucitavanje") return "hang";
       if (scenarij === "greska") return json({ code: "unavailable" }, 503);
       const ids = Object.fromEntries(route.names.map((name, i) => [name, decodeURIComponent(route.capture.exec(pathname)?.[i + 1] ?? "")]));

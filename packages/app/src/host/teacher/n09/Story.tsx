@@ -34,7 +34,7 @@ const changeRows = (day: StoryDay) => day.rows.filter((row): row is ChangeRow =>
 const countOf = (rows: readonly ChangeRow[]) => rows.reduce((n, row) => n + row.last - row.first + 1, 0);
 const rowsOf = (day: StoryDay, keep: DayProps["keep"]) => (keep === undefined ? day.rows : day.rows.filter((row) => keep.has(row.id)));
 
-/** The rows of a chosen part: the chosen changes and every break between the first and the last of them, or in a day chosen whole. */
+/** Keep breaks within the selection or a whole day, and the report of any selected recovery step. */
 function partOf(days: readonly StoryDay[], picked: ReadonlySet<string>): ReadonlySet<string> {
   const rows = days.flatMap((day) => {
     const whole = changeRows(day).every((row) => picked.has(row.id)) && changeRows(day).length > 0;
@@ -43,11 +43,16 @@ function partOf(days: readonly StoryDay[], picked: ReadonlySet<string>): Readonl
   const chosen = rows.flatMap(({ row }, i) => (picked.has(row.id) ? [i] : []));
   if (chosen.length === 0) return new Set();
   const [from, to] = [chosen[0]!, chosen.at(-1)!];
-  return new Set(rows.filter(({ row, whole }, i) => picked.has(row.id) || (row.row === "gap" && (whole || (i > from && i < to)))).map(({ row }) => row.id));
+  return new Set(rows.filter(({ row, whole }, i) => {
+    if (row.row === "change") return picked.has(row.id);
+    return whole || (i > from && i < to) || row.declaredFor?.some(id => picked.has(id));
+  }).map(({ row }) => row.id));
 }
 
 /** The kind of evidence said once for the day: the only one its rows carry, when at least two carry it. A row without it says so. */
-function dayEvidence(day: StoryDay): { kind: Evidence; missing: boolean } | null {
+function dayEvidence(day: StoryDay): { kind: Evidence; missing: boolean } | "perRow" | null {
+  // A browser report speaks for itself. A day label would also appear to describe the report.
+  if (day.rows.some((row) => row.row === "gap" && row.declaredFor !== undefined)) return "perRow";
   const rows = day.rows.filter((row): row is ChangeRow => row.row === "change");
   const known = rows.flatMap((row) => (row.evidence ? [row.evidence] : []));
   if (known.length < 2 || known.some((kind) => kind !== known[0])) return null;
@@ -55,12 +60,14 @@ function dayEvidence(day: StoryDay): { kind: Evidence; missing: boolean } | null
 }
 
 /** What a row says of its evidence: nothing where the day already said it. */
-const rowLevel = (row: ChangeRow, common: ReturnType<typeof dayEvidence>): string | null =>
-  common === null ? (row.evidence ? eventMessages.level(row.evidence) : null) : row.evidence ? null : t.noLevel;
+const rowLevel = (row: ChangeRow, common: ReturnType<typeof dayEvidence>): string | null => {
+  if (!row.evidence) return common ? t.noLevel : null;
+  return common === null || common === "perRow" ? eventMessages.level(row.evidence) : null;
+};
 
 function DayLevel({ day }: { day: StoryDay }) {
   const common = dayEvidence(day);
-  return common && <p>{eventMessages.level(common.kind)}{common.missing && <> {t.unlessRow}</>}</p>;
+  return common && common !== "perRow" && <p>{eventMessages.level(common.kind)}{common.missing && <> {t.unlessRow}</>}</p>;
 }
 
 // Read exactly the same rows as the table, including its grouped changes, excerpts and gaps.
@@ -103,7 +110,16 @@ function DayTable({ day, onOpen, pick, keep }: Omit<DayProps, "prose">) {
 /** The only day of a work is open from the start: there is nothing to choose between. */
 function Day({ day, prose, onOpen, pick, alone }: DayProps & { alone: boolean }) {
   const [open, setOpen] = useState(alone);
-  const node = <Details className={css.day} open={open} summary={t.day(day.date, day.changes, day.kinds)} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>{open && <DayRows day={day} prose={prose} onOpen={onOpen} pick={pick} />}</Details>;
+  const last = open && !pick ? day.rows.findLast(row => row.row === "change")?.last : undefined;
+  const node = (
+    <Details className={css.day} open={open} summary={t.day(day.date, day.changes, day.kinds)}
+      onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>
+      {last !== undefined && day.date !== null && onOpen && (
+        <button type="button" className={css.jump} onClick={(event) => onOpen(event.currentTarget, last)}>{t.dayEnd(day.date)}</button>
+      )}
+      {open && <DayRows day={day} prose={prose} onOpen={onOpen} pick={pick} />}
+    </Details>
+  );
   if (!pick) return node;
   const ids = changeRows(day).map((row) => row.id);
   const chosen = ids.filter(pick.has).length;
@@ -178,8 +194,27 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
   </div>;
 }
 
+// The native toggle event can arrive after the next Tab. Follow the open
+// attribute before the next key, without interrupting the closing animation.
+function followStoryOpen(body: HTMLDivElement | null) {
+  const details = body?.closest("details");
+  if (!body || !details) return;
+  const sync = () => { body.inert = !details.open; };
+  sync();
+  const observer = new MutationObserver(sync);
+  observer.observe(details, { attributes: true, attributeFilter: ["open"] });
+  return () => observer.disconnect();
+}
+
 /** Closed until asked for; the record is read into text only then. */
 export function Story({ children, ...props }: Props & { children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  return <Details summary={t.title} data-replay-story="" onToggle={(e) => setOpen(e.currentTarget.open)}>{open && <Days {...props} />}{children}</Details>;
+  return (
+    <Details summary={t.title} data-replay-story="" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <div ref={followStoryOpen} className={css.storyBody}>
+        {open && <Days {...props} />}
+        {children}
+      </div>
+    </Details>
+  );
 }

@@ -30,3 +30,25 @@ export const codeBlockHr = {
   disabledSchema: "Formule i kod traže rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
 } as const;
+
+export const codeFileHr = {
+  open: "Iz datoteke",
+  choose: "Datoteka s kodom",
+  hint: "Odaberite tekstualnu datoteku u zapisu UTF-8 do 1 MiB. Pregled je samo na ovom uređaju. Kod se ne izvršava.",
+  first: "Od retka",
+  last: "Do retka",
+  count: (n: number) => `Broj redaka u datoteci: ${n}.`,
+  includeName: "Uvrsti naziv datoteke u naslov ispisa",
+  caption: (from: number, to: number) => from === to ? `Uvoz iz datoteke, redak ${from}` : `Uvoz iz datoteke, retci ${from}–${to}`,
+  preview: "Pregled odabranog koda",
+  notice: "Potvrdom se prikazani kod i naslov dodaju na kraj rada i spremaju kao uvezeni sadržaj. Provjerite sadrži li odabir lozinke ili osobne podatke.",
+  confirm: "Dodaj na kraj rada",
+  busy: "Pripremam uvoz…",
+  invalid: "Odaberite tekstualnu datoteku u zapisu UTF-8 bez nedopuštenih upravljačkih znakova.",
+  tooLarge: "Datoteka prelazi 1 MiB. Odaberite manju datoteku.",
+  range: "Odaberite postojeće retke od prvog do posljednjeg, uključujući oba.",
+  shorter: "Odaberite kraći isječak, do 400 redaka i 20 000 jedinica UTF-16.",
+  empty: "Odabrani retci nemaju sadržaja.",
+  name: "Naziv nije prikladan za naslov. Isključite dodavanje naziva datoteke.",
+  refused: "Kod nije dodan. Provjerite je li rad još otvoren za uređivanje.",
+} as const;

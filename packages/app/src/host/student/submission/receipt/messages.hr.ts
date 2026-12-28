@@ -21,7 +21,7 @@ export const receiptText = {
   toastLabel: "Obavijesti",
   toastClose: "Zatvori",
   copyFailed: "Otisak nije moguće staviti u međuspremnik.",
-  gaps: "Zapis ima praznine.",
+  gaps: "Zapis ima praznine. Stanje je izvedeno iz prijave preglednika da dio ranijih koraka nije stigao na poslužitelj.",
   openSummary: "Otvori sažetak procesa",
   closeSummary: "Zatvori sažetak procesa",
   summaryTitle: "Sažetak procesa",

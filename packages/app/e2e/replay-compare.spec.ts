@@ -211,3 +211,30 @@ test("comparison says when the record has a gap between the two versions", async
   await pop.getByLabel("Prva verzija").selectOption("1");
   await expect(pop.getByRole("group", { name: "Izbor usporedbe" }).getByRole("status")).toContainText("Između ove dvije verzije je praznina u zapisu.");
 });
+
+test("keyboard users can read both scrollable versions without moving the replay", async ({ page }) => {
+  const { path } = await serveReplay(page, "student", interruptedReplay("Dodatak za čitanje. ".repeat(20)));
+  await page.setViewportSize({ width: 390, height: 736 });
+  await page.goto(path + "?promjena=3");
+  const pop = page.locator("[data-rp-window]");
+  await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+  await pop.getByLabel("Prva verzija").selectOption("1");
+  await pop.getByRole("checkbox", { name: "Samo poglavlja s razlikom" }).press("Tab");
+  for (const session of [1, 2]) {
+    const region = pop.getByRole("region", { name: "Stanje na kraju sesije " + session, exact: true });
+    await expect(region).toBeFocused();
+    const top = () => region.evaluate(el => el.scrollTop);
+    await region.press("Home");
+    await expect.poll(top).toBe(0);
+    await region.press("PageDown");
+    await expect.poll(top).toBeGreaterThan(0);
+    await region.press("End");
+    await expect.poll(() => region.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    await region.press("Home");
+    await expect.poll(top).toBe(0);
+    await expect(pop.getByLabel("Položaj u zapisu")).toHaveValue("3");
+    await region.press("Tab");
+  }
+  await page.keyboard.press("Escape");
+  await expect(pop).not.toBeVisible();
+});

@@ -3,6 +3,7 @@
 // unknown outcome is a panel of its own, and an unknown one is read again. The server is the VIZ "puno"
 // scenario over the contract's vectors, with the declaration, the text, the deadline and the answer of
 // the submission set per test. Every person, course, text and identifier is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { createHash } from "node:crypto";
 
 import { skipGuide } from "./fixtures/guide";
@@ -401,6 +402,7 @@ for (const width of [400, 1280]) {
     const open = async (allowed: boolean) => {
       await student(page, { now, late: { allowed, exceptionsUntil: [] } });
       const read = page.waitForResponse((r) => r.url().endsWith("/late-submission-exceptions"), { timeout: 45_000 });
+      await startWithEditorPanel(page);
       await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
       await skipGuide(page);
       await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });

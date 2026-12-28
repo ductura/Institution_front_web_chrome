@@ -34,6 +34,19 @@ describe("ED-POB-09: the browser is asked to keep the text for good", () => {
     expect(storage.persist).toHaveBeenCalledTimes(3);
   });
 
+  it("handles denied access even before a storage method can be called", async () => {
+    const blocked = {
+      get storage(): never { throw new DOMException("Access denied", "SecurityError"); },
+    };
+    vi.stubGlobal("navigator", blocked);
+    try {
+      await expect(keepStorage()).resolves.toBe(false);
+      expect(localStorage.length).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("never throws: no such browser part, a refusal, or a storage that keeps no mark", async () => {
     expect(await keepStorage(null, NOW)).toBe(false);
     expect(await keepStorage({}, NOW)).toBe(false);

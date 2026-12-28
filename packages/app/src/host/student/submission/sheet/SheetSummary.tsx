@@ -32,7 +32,7 @@ export default function SheetSummary({ assignmentId, revision, read = readSheetW
 
   if (state !== "loading" && (state.kind === "other" || state.kind === "signIn")) return null;
   return (
-    <StepSection label={t.title}>
+    <StepSection label={state !== "loading" && (state.kind === "sheet" || state.kind === "empty") ? t.title : t.workKind}>
       {state === "loading" ? <span role="status">{t.loading}</span>
         : state.kind === "unavailable" ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />
         : state.kind !== "sheet" ? <span>{t.empty}</span>
