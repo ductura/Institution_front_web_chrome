@@ -612,7 +612,18 @@ test.describe("on a computer", () => {
 
   test("from a title the button of a heading opens no reference over a word marked in it", async ({ page }) => {
     const editor = await openWork(page, ...CITED, ...FIELDS);
-    const before = await editor.locator(":scope > *").allInnerTexts();
+    // Repagination can move a page footer across a note. Keep the order and
+    // text of both the document blocks and the generated page labels.
+    const snapshot = () => editor.locator(":scope > *").evaluateAll(nodes => {
+      const blocks: string[] = [];
+      const labels: string[] = [];
+      for (const node of nodes) {
+        const group = node.matches('.ductura-page-gap[aria-hidden="true"]') ? labels : blocks;
+        group.push((node as HTMLElement).innerText);
+      }
+      return { blocks, labels };
+    });
+    const before = await snapshot();
     const [, field] = ELSEWHERE[0];
     const at = await spot(page, "gredica");
     await page.mouse.dblclick(at.x, at.y);
@@ -621,7 +632,7 @@ test.describe("on a computer", () => {
     await chooseHere(page, "Naslov", "Uputi na ovaj naslov");
     await refused(page, "marked");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(await editor.locator(":scope > *").allInnerTexts()).toEqual(before);
+    expect(await snapshot()).toEqual(before);
     // With nothing marked the reference only adds, so its window opens.
     await page.waitForTimeout(600);
     await page.mouse.click(at.x, at.y);
