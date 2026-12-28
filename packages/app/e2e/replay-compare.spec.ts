@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
 import { test, expect } from "./fixtures/test";
-import { interruptedReplay, annotatedReplay, FIRST_PART, OWN_TEXT, SECOND_PART, serveReplay } from "./fixtures/replay-annotations";
+import { interruptedReplay, notReceivedReplay, annotatedReplay, FIRST_PART, OWN_TEXT, SECOND_PART, serveReplay } from "./fixtures/replay-annotations";
 
 /** The version under comparison is held and let go from the settings, as on every width. */
 async function keep(pop: Locator, word: "Zadrži" | "Otpusti") {
@@ -237,4 +237,21 @@ test("keyboard users can read both scrollable versions without moving the replay
   }
   await page.keyboard.press("Escape");
   await expect(pop).not.toBeVisible();
+});
+
+test("the comparison carries a browser report in either direction only across its boundary", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await notReceivedReplay());
+  await page.goto(path + "?promjena=4");
+  const pop = page.locator("[data-rp-window]");
+  await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+  const status = pop.getByRole("group", { name: "Izbor usporedbe" }).getByRole("status");
+  const report = "Preglednik je prijavio da dio koraka između ovih verzija nije zaprimljen.";
+  await pop.getByLabel("Prva verzija").selectOption("1");
+  await expect(status).toContainText(report);
+  await expect(status).not.toContainText("praznina u zapisu");
+  await pop.getByLabel("Prva verzija").selectOption("2");
+  await expect(status).not.toContainText(report);
+  await pop.getByLabel("Druga verzija").selectOption("1");
+  await expect(status).toContainText(report);
+  await expect(status).not.toContainText("praznina u zapisu");
 });

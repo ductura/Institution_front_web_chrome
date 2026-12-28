@@ -502,8 +502,11 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   // A checkpoint is after the gap but before change n. It is not the end of the preceding session.
   const atCheckpoint = peeking && gaps.some(g => g.gap === "resumed" && g.beforeIndex === n);
   const gapBoundary = atCheckpoint ? n : comparedAt;
-  const comparisonGap = compare && gaps.some(g =>
-    g.beforeIndex > Math.min(referenceAt, gapBoundary) && g.beforeIndex <= Math.max(referenceAt, gapBoundary));
+  const crosses = (before: number) => before > Math.min(referenceAt, gapBoundary) && before <= Math.max(referenceAt, gapBoundary);
+  const comparisonGap = compare && gaps.some(g => crosses(g.beforeIndex));
+  // A report marks a boundary before a change, even on an intact chain. Keep it separate from a gap.
+  const comparisonReports = useMemo(() => compare ? allChanges.filter(c => c.stepsNotReceived) : [], [compare, allChanges]);
+  const reported = comparisonReports.some(c => crosses(c.index));
   const differences = useMemo(() => {
     if (!compare || !referenceNodes || !comparedNodes) return null;
     const pages = comparePages(referenceNodes, comparedNodes);
@@ -1537,7 +1540,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           if (on && chosenChapter && !chosenChapter.changed) setChapterKey("");
         }}
         coverChanged={coverChanged} firstLater={referenceAt > comparedAt}
-        gap={comparisonGap} level={comparedLevel} />}
+        gap={comparisonGap} reported={reported} level={comparedLevel} />}
       {compare && <section className={display.version} aria-label="Referentna verzija">
         <Stage stageRef={beforeRef} style={sheetStyle} previewLabel={referenceLabel}>
           {referenceNodes ? <Text whole zoom={zoom} {...pageFormat} omitted={omitted} caption={referenceLabel} hidden="Na lijevoj stranici je uklonjeno precrtano, a na desnoj je novo označeno bojom vrste promjene." highlights={differences?.left} onChange={jumpFromPanel} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
