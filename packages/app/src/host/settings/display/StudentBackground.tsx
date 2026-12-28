@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore,us
 import { createPortal } from "react-dom";
 
 import { parseShape, ShapeSettings, usePageShape, type PageShape } from "./PageShape";
+import {useScreenLooks} from "./ScreenLooks";
+import {useLookSync} from "./LookSync";
 import {useSectionShortcuts} from "./SectionShortcuts";
 import {useSmartTheme} from "./SmartTheme";
 import {LookHistory,useLookHistory} from "./LookHistory";
@@ -139,13 +141,13 @@ function subscribeGlass(refresh: () => void) {
   return () => window.removeEventListener("storage", refresh);
 }
 
-export function StudentBackground({ owner, route = "", account=false }: { owner: string; route?: string; account?:boolean }) {
+export function StudentBackground({ owner, route = "", role, account=false }: { role?:string|null; owner: string; route?: string; account?:boolean }) {
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
   const storage = "ductura.student.background.v1." + owner;
-  return <PageAppearance key={storage} account={account} route={route} storage={storage} light={light} />;
+  return <PageAppearance key={storage} role={role} account={account} route={route} storage={storage} light={light} />;
 }
 
-function PageAppearance({ storage, light, route,account }: { account:boolean;route: string; storage: string; light: boolean }) {
+function PageAppearance({ storage, light, route,account,role }: { role?:string|null;account:boolean;route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
   useDeskOwner(storage,slot);
   const shortcuts=useSectionShortcuts(storage);
@@ -205,6 +207,22 @@ function PageAppearance({ storage, light, route,account }: { account:boolean;rou
   }
   const update = (background: Choice) => patch({ background });
   const snapshot={profile,desk:desk.snapshot,zoom:zoom.level};
+  const ready=desk.owner===storage+".desk";
+  const screens=useScreenLooks({storage:storage+(light?".light":""),route,role,
+    names:pair.items.map(v=>v.name),active:pair.selected,choose:activate,ready});
+  const sync=useLookSync({storage,account,ready:ready&&!temporary,
+    capture:()=>({dark,pale,snapshot}),
+    apply:doc=>{
+      surface.current?.clear();
+      const decode=(value:unknown,isLight:boolean)=>read(storage,isLight,JSON.stringify(value));
+      const d=decode(doc.dark,false),p=decode(doc.pale,true);
+      save(d,false);
+      save(p,true);
+      const data=doc.snapshot;
+      desk.update(deskSettings(JSON.stringify(data.desk)));
+      zoom.save(zoomLevel(data.zoom));
+      setProfile?.(parseAppearance(JSON.stringify(data.profile)));
+    }});
   const history=useLookHistory(storage+(light?".light":"")+".versions",
     JSON.stringify({...current,snapshot}),desk.owner===storage+".desk");
   const version=(raw:string):Variant=>{
@@ -431,6 +449,8 @@ function PageAppearance({ storage, light, route,account }: { account:boolean;rou
             patch({...row,name:current.name,reading:row.reading,shape:row.shape,noticeSize:row.noticeSize});
             restoreSnapshot(row);
           }}/>],
+      ["Izgled po zaslonu",screens.hint,"M3 4h18v13H3zM12 17v4M8 21h8M7 8h4v5H7z",screens.control],
+      ["Sinkronizacija",sync.hint,"M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6",sync.control],
     ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
   </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />}</>;
