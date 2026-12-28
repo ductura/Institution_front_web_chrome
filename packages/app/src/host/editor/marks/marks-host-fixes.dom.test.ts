@@ -133,6 +133,46 @@ describe("a link opened on the sheet", () => {
     expect(input.value).toBe("Nacrt");
   });
 
+  for (const remove of [true, false]) it("retries a rejected link " + (remove ? "removal" : "edit") + " on the original span", () => {
+    open();
+    const input = remove ? null : draft();
+    let reject = true;
+    act(() => {
+      editor.commands.setTextSelection(1);
+      editor.registerPlugin(new Plugin({ filterTransaction: tr => !reject || !tr.docChanged }));
+    });
+    const before = editor.state;
+    const action = remove ? linkHr.remove : linkHr.keep;
+    press(action);
+    expect(editor.state.doc).toBe(before.doc);
+    expect(editor.state.selection.eq(before.selection)).toBe(true);
+    expect(editor.can().undo()).toBe(false);
+    expect(document.body.textContent).toContain(linkHr.refused);
+    if (input) {
+      expect(input.isConnected).toBe(true);
+      expect(input.value).toBe("Nacrt");
+      act(() => { editor.view.dom.querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
+      expect(document.body.textContent).not.toContain(linkHr.remove);
+    }
+    reject = false;
+    press(action);
+    expect(editor.view.dom.querySelector("a")?.textContent).toBe(remove ? undefined : "Nacrt");
+    act(() => { editor.commands.undo(); });
+    expect(editor.getText()).toBe("Moj izvor ostaje.");
+    expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe(href);
+    expect(editor.can().undo()).toBe(false);
+  });
+
+  it("does not carry a pending link draft into a different work", () => {
+    open();
+    const input = draft();
+    const before = editor.state.doc;
+    act(() => root.render(h<{ workId?: string }>(MarksHost, { workId: "other-work" })));
+    expect(input.isConnected).toBe(false);
+    expect(editor.state.doc).toBe(before);
+    expect(editor.can().undo()).toBe(false);
+  });
+
   it("removes a current link without removing its text", () => {
     open();
     press(linkHr.remove);

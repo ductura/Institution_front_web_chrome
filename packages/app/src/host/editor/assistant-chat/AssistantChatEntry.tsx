@@ -183,7 +183,10 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   useEffect(() => { if (pii !== null) piiTitle.current?.focus(); }, [pii]);
 
   const [availability, setAvailability] = useState<AvailabilityRead | null>(null);
-  const [remaining, setRemaining] = useState<RemainingRead | null>(null);
+  const [round, setRound] = useState(0);
+  const countRequest = useMemo(() => ({ port, assignmentId, round }), [port, assignmentId, round]);
+  const [count, setCount] = useState<{ request: typeof countRequest; value: RemainingRead } | null>(null);
+  const remaining = count?.request === countRequest ? count.value : null;
   const [listRead, setListRead] = useState<ConversationsRead | null>(null);
 
   // Ids this instance has asked to read: the held list is shared with closed cards, so it cannot say that.
@@ -202,7 +205,19 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   }, [slot, scope, assignmentId, load, setKeptHeld]);
 
   // Read from the server: whether the Asistent is on for the course, today's count and the conversation list.
-  const refreshRemaining = useCallback(async () => setRemaining(await port.remaining(assignmentId)), [port, assignmentId]);
+  // EF-55: a recovery can finish before the opening count arrives. Only the current read
+  // may enable a new request. A stalled count takes the same path as an unavailable one.
+  useEffect(() => {
+    let live = true;
+    const show = (value: RemainingRead) => {
+      if (live) setCount({ request: countRequest, value });
+    };
+    const unavailable = () => show({ kind: "unavailable" });
+    const timer = setTimeout(unavailable, 12_000);
+    void countRequest.port.remaining(countRequest.assignmentId).then(show, unavailable).finally(() => clearTimeout(timer));
+    return () => { live = false; clearTimeout(timer); };
+  }, [countRequest]);
+
   const refreshList = useCallback(async (live: () => boolean = () => true) => {
     const list = await port.conversations(assignmentId);
     // A card closed meanwhile (drawer) must not change the held list or the state of a newer card.
@@ -216,10 +231,9 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   useEffect(() => {
     let live = true;
     void port.availability(assignmentId).then((a) => { if (live) setAvailability(a); });
-    void refreshRemaining();
     void refreshList(() => live);
     return () => { live = false; };
-  }, [port, assignmentId, refreshRemaining, refreshList]);
+  }, [port, assignmentId, refreshList]);
 
   // F4-EDI-R07: which conversations the declaration attaches, read from the server (null: unknown).
   const [attached, setAttached] = useState<Attached | null>(null);
@@ -293,11 +307,12 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   const serverLimit = remaining?.kind === "ok" && requestsLeft(remaining) === 0;
   const left = remaining?.kind === "ok" ? requestsLeft(remaining) : null;
   // A request sent but not settled (pendingKey) can still be recovered with its key at the limit; new ones cannot.
+  const waitingForCount = remaining === null && pendingKey === null;
   const blocked = banner === "disabled" || banner === "limit" || banner === "forbidden" || serverOff || (serverLimit && pendingKey === null);
   const canAsk = !readOnly && available !== null && !prohibited && purposes.length > 0 && !blocked;
 
   async function send(text: string = draft) {
-    if (busy || !online) return;
+    if (busy || !online || waitingForCount || !canAsk) return;
     if (text.trim() === "" || (summaryOnly && wordCount(text) < SUMMARY_MIN_WORDS)) {
       setFieldError(true);
       field.current?.focus();
@@ -337,7 +352,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
         setCurrent(id);
         await load(id);
       }
-      void refreshRemaining();
+      setRound((previous) => previous + 1);
       if (outcome.kind === "answered") {
         // Only the question that was sent is cleared: never a newer draft.
         if (slot.draft === sent) setDraft("");
@@ -447,7 +462,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
               onChange={(e) => { setDraft(e.target.value); setFieldError(false); setPendingKey(null); setPii(null); }} />
             {fieldError ? <p id={errorId} className={styles.error}>{summaryOnly ? t.summaryTooShort(SUMMARY_MIN_WORDS) : t.empty}</p> : null}
             <div className={`${styles.row} ${styles.asl}`}>
-              <button type="submit" className={`${styles.btn} ${styles.pri}`}>{summaryOnly ? t.summarySend : t.send}</button>
+              <button type="submit" disabled={waitingForCount} className={`${styles.btn} ${styles.pri}`}>{summaryOnly ? t.summarySend : t.send}</button>
               <button type="button" className={styles.btn} disabled={current === null} onClick={fresh}>{t.newConversation}</button>
             </div>
           </fieldset>
@@ -456,13 +471,13 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
               <p id={`${ids}-pii`} ref={piiTitle} tabIndex={-1} className={styles.piiTitle}><b>{t.pii.title}</b></p>
               <p className={styles.piiBody}>{t.pii.body(pii.map((f) => `${t.pii.kinds[f.kind]}: ${f.matches.slice(0, 3).join(", ")}`).join("; "))}</p>
               <div className={styles.row}>
-                <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={() => {
+                <button type="button" disabled={waitingForCount} className={`${styles.btn} ${styles.pri}`} onClick={() => {
                   const cleaned = removePersonalData(draft);
                   setDraft(cleaned);
                   approved.current = cleaned;
                   void send(cleaned);
                 }}>{t.pii.cut}</button>
-                <button type="button" className={styles.btn} onClick={() => { approved.current = draft; void send(draft); }}>{t.pii.go}</button>
+                <button type="button" disabled={waitingForCount} className={styles.btn} onClick={() => { approved.current = draft; void send(draft); }}>{t.pii.go}</button>
                 <button type="button" className={styles.btn} onClick={() => { setPii(null); field.current?.focus(); }}>{t.pii.cancel}</button>
               </div>
             </div>

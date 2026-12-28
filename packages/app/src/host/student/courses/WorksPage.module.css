@@ -6,6 +6,7 @@
 :is(.places a,.open) svg{width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 /* The views and, at the end of the same line, how the list is shown. */
 .side{--side:420px}
+.side details > summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}
 .line{display:flex;flex-wrap:wrap;gap:0 16px;border-bottom:1px solid var(--line)}
 .line .tabs{border-bottom:0}
 .tabs{--tab-pad:9px;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}

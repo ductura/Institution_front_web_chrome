@@ -1,0 +1,71 @@
+html .appearancePanel .sectionContents .shapeSettings {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0;
+}
+html .appearancePanel .shapeSettings .extraRow {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr)); gap:6px;
+}
+html .appearancePanel .shapeSettings .extraRow button { padding-inline:4px; white-space:normal; overflow-wrap:anywhere; }
+html .appearancePanel .sectionContents .shapeSettings label {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; height:auto;
+  padding:10px 12px 0; background:var(--appearance-wash); border:0; border-radius:var(--shape-radius,12px);
+}
+.appearancePanel .shapeSettings label > span {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; line-height:1.45;
+}
+.appearancePanel .shapeSettings span span { margin-left:auto; font-variant-numeric:tabular-nums; white-space:nowrap; }
+html .appearancePanel .shapeSettings input[type=range] { width:100%; min-width:0; height:44px; margin:0; }
+
+/* Use page and dialog boundaries. Never adjust the rail, paper or editor toolbar. */
+@media screen {
+  html[data-page-shape~="height"] :is([data-shell] > main[data-page],dialog[open],.appearancePanel) {
+    --row-h:var(--shape-height);
+    --dens-row:var(--shape-height);
+    --spacing-row:calc((var(--shape-height) - 36px) / 3);
+  }
+  html[data-page-shape~="height"] main[data-page] [data-task-layout] li[data-kind] > button,
+  html[data-page-shape~="height"] .appearancePanel .sectionLink[aria-expanded=false] {
+    min-height:var(--shape-height);
+    padding-block:var(--spacing-row);
+  }
+  html[data-page-shape~="height"] main[data-page] :is(td,th):not(.editor-surface *,[contenteditable] *) {
+    padding-block:var(--spacing-row);
+  }
+  html[data-page-shape~="gap"] [data-shell] > main[data-page] {
+    --main-gap:calc(12px + var(--shape-gap));
+    --dens-gap:var(--main-gap);
+  }
+  html[data-page-shape~="gap"] main[data-page] [data-task-layout] li[data-kind] + li[data-kind],
+  html[data-page-shape~="gap"] .appearancePanel .settingsPart + .settingsPart {
+    margin-block-start:var(--shape-gap);
+  }
+  html[data-page-shape~="gap"] dialog[open] { row-gap:calc(8px + var(--shape-gap)); }
+  html[data-page-shape~="radius"] :is([data-shell] > main[data-page],dialog[open],.appearancePanel,.lookPopover) {
+    --radius-glass:var(--shape-radius);
+    --radius-card:var(--shape-radius);
+    --radius-control:var(--shape-radius);
+  }
+  html[data-page-shape~="radius"] :is(main[data-page],dialog[open],.appearancePanel)
+    :is(button,input[type=search],select,[role=group]>button):not(.editor-surface *,[contenteditable] *,[aria-pressed][data-motion-toggle]) {
+    border-radius:var(--shape-radius);
+  }
+  html[data-page-shape~="radius"] :is(dialog[open],.appearancePanel,.lookPopover,
+    [data-shell] > main[data-page]:not(:has(.editor-surface)) :is([data-task-layout]>section,section[aria-labelledby]:not(section section),article:not(article article,.sheet),[data-appearance-card])) {
+    border-radius:var(--shape-radius);
+  }
+  html[data-page-shape~="rim"]:not([data-display-contrast=more]) :is(dialog[open],.appearancePanel,.lookPopover,
+    [data-shell] > main[data-page]:not(:has(.editor-surface)) :is([data-task-layout]>section,section[aria-labelledby]:not(section section),article:not(article article,.sheet),[data-appearance-card])) {
+    border:1px solid color-mix(in srgb,currentColor var(--shape-rim),transparent);
+    box-sizing:border-box;
+  }
+  html[data-page-shape~="shade"] :is(dialog[open],.appearancePanel,.lookPopover,
+    [data-shell] > main[data-page]:not(:has(.editor-surface)) :is([data-task-layout]>section,section[aria-labelledby]:not(section section),article:not(article article,.sheet),[data-appearance-card])) {
+    box-shadow:0 10px 28px rgb(0 0 0 / var(--shape-shade)), 0 2px 15px color-mix(in srgb,currentColor calc(var(--shape-shade) * .12),transparent);
+  }
+  html[data-page-shape~="rim"] main[data-page] [data-task-layout]>section {
+    padding-block:clamp(7px,1vw,16px);
+    min-width:0;
+  }
+  html[data-page-shape~="rim"] main[data-page] [data-task-layout]>section > :is(div,ul) {
+    margin-inline:clamp(7px,1vw,16px);
+  }
+}

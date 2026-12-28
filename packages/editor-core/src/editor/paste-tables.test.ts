@@ -2,7 +2,7 @@
 // ED-LIJEPLJENJE-TABLICA-GUBI-TEKST: a paste that holds text and tables keeps all of it, in order, as one undo step and
 // one recorded paste that replays to the same document. Every value is invented.
 import { Editor, type JSONContent } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS, type CanonicalDocumentV4 } from "../document/document/schema";
 import { FIXTURE_V4 } from "../document/document/fixture-v4";
@@ -178,6 +178,20 @@ describe("pasting text with tables", () => {
 });
 
 describe("HTML ranges pasted into existing cells", () => {
+  it("reads a range as plain data and never passes clipboard markup to a browser parser", () => {
+    const parse = vi.spyOn(DOMParser.prototype, "parseFromString");
+    const html = vi.spyOn(Element.prototype, "innerHTML", "set");
+    try {
+      expect(htmlCellRange("<table><tfoot><tr><td>End</td></tr></tfoot><tbody><tr><td>A &amp; B</td></tr></tbody></table>"))
+        .toEqual([["A & B"], ["End"]]);
+      expect(parse).not.toHaveBeenCalled();
+      expect(html).not.toHaveBeenCalled();
+    } finally {
+      parse.mockRestore();
+      html.mockRestore();
+    }
+  });
+
   it("keeps a Word column including an empty middle and final row", () => {
     const html = cells([["Top"], ["&nbsp;"], ["<b>Bottom</b><br>line"], [""]]);
     expect(htmlCellRange(`<html><body><!--StartFragment-->${html}<!--EndFragment--></body></html>`))

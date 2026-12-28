@@ -32,6 +32,33 @@ function measure(selector: string): Box | null {
   return { x: r.x - PAD, y: r.y - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 };
 }
 
+// The portal is a direct child of body. Keep its controls reachable, including
+// when another part of the application mounts a portal during the tour.
+function lockBackground(portal: HTMLElement) {
+  const locked = new Set<Element>();
+  const lock = (node: Element) => {
+    if (node === portal || node.hasAttribute("inert")) return;
+    node.setAttribute("inert", "");
+    locked.add(node);
+  };
+  for (const child of Array.from(document.body.children)) lock(child);
+  const observer = new MutationObserver((changes) => {
+    for (const change of changes) {
+      change.removedNodes.forEach((node) => {
+        if (node instanceof Element && locked.delete(node)) node.removeAttribute("inert");
+      });
+      change.addedNodes.forEach((node) => {
+        if (node instanceof Element && node.parentElement === document.body) lock(node);
+      });
+    }
+  });
+  observer.observe(document.body, { childList: true });
+  return () => {
+    observer.disconnect();
+    for (const node of locked) node.removeAttribute("inert");
+  };
+}
+
 /** `focusText` puts the keyboard into the text without moving the sheet; asked only when the tour had no opener. */
 export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { steps: readonly TourStep[]; startAt?: string | null; onClose: (how: TourClose, title: string) => void; focusText?: () => void }) {
   // A step whose part is not on the page (a closed panel, a narrow screen) is skipped for the whole tour.
@@ -71,17 +98,25 @@ export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { ste
   const shown = steps.length > 0;
   const intoText = useRef(focusText);
   useEffect(() => { intoText.current = focusText; });
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const portal = card.current?.parentElement;
+    if (!shown || !portal) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return lockBackground(portal);
+  }, [shown]);
+  // Restore focus after the portal is removed and the background unlocked.
   useEffect(() => {
     if (!shown) return;
-    const before = document.activeElement as HTMLElement | null;
+    const before = opener.current;
     return () => {
       if (before && before !== document.body && before.isConnected) before.focus({ preventScroll: true });
       else if (!window.matchMedia?.(PHONE).matches) intoText.current?.();
     };
   }, [shown]);
-  useEffect(() => { card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus(); }, [index]);
+  useEffect(() => { card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus({ preventScroll: true }); }, [index]);
 
-  useEscLayer(true, () => onClose("dismiss", step.title));
+  useEscLayer(shown, () => onClose("dismiss", step.title), { returnTo: false });
   const last = index === steps.length - 1;
   const next = () => (last ? onClose("finish", step.title) : setIndex((i) => i + 1));
   const back = () => setIndex((i) => Math.max(0, i - 1));

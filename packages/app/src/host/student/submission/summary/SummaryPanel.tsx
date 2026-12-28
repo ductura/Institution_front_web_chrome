@@ -158,23 +158,27 @@ function Figures({ items, note }: { items: readonly { label: string; value: stri
  */
 export default function SummaryPanel(props: SummaryPanelProps) {
   const { summary, kind } = props;
-  if (summary.kind !== "ready") {
-    return (
-      <FlowPart id="sb-sum-h" title={t.title} tag={kind} busy={summary.kind === "loading"}>
-        {summary.kind === "loading" && <StepLoading message={t.loading} />}
-        {summary.kind === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: props.onRetry }} />}
-        {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
-        {summary.kind !== "loading" && <Notes {...props} />}
-        {summary.kind !== "loading" && <div className={styles.limits}><RecordLimits /></div>}
-      </FlowPart>
-    );
-  }
-  return <ReadySummary {...props} summary={summary} />;
+  const retry = () => {
+    // The retry button disappears during loading. Only the receipt made its title a focus target.
+    if (props.submitted) document.getElementById("sb-sum-h")?.focus();
+    props.onRetry();
+  };
+  // ReceiptScreen may already have focused the title while the summary was loading.
+  return (
+    <FlowPart id="sb-sum-h" title={t.title} tag={kind} busy={summary.kind === "loading"}>
+      {summary.kind === "ready" && <ReadySummary {...props} summary={summary} />}
+      {summary.kind === "loading" && <StepLoading message={t.loading} />}
+      {summary.kind === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: retry }} />}
+      {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
+      {(summary.kind === "error" || summary.kind === "unavailable") && <Notes {...props} />}
+      {summary.kind !== "loading" && <div className={styles.limits}><RecordLimits /></div>}
+    </FlowPart>
+  );
 }
 
 // Mount the extra reads only once the summary is ready. A retry unmounts them and cancels stale updates.
 function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead, { kind: "ready" }> }) {
-  const { summary, submitted, confirmed, workHref, kind } = props;
+  const { summary, submitted, confirmed, workHref } = props;
   const notes = <Notes {...props} />;
   const raw = summary.summary;
   const s = panelSections(raw, { submitted });
@@ -275,11 +279,6 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       </div>
     </div>
   );
-  return (
-    <FlowPart id="sb-sum-h" title={t.title} tag={kind}>
-      {disputes === undefined ? body
-        : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>}
-      <div className={styles.limits}><RecordLimits /></div>
-    </FlowPart>
-  );
+  return disputes === undefined ? body
+    : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>;
 }

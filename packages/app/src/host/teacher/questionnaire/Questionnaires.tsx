@@ -1,5 +1,6 @@
 "use client";
 
+import { Results } from "./Results";
 import { Button, Checkbox, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
@@ -273,6 +274,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
         ? <TaskCardLink href={exportLink} tone="secondary" arrow={false} aria-label={text.actionFor(text.exportResponses, row.title)} aria-describedby={metaId}>{text.exportResponses}</TaskCardLink>
         : null;
     const more = [
+      row.state === "closed" && <Results key={row.id} id={row.id} count={row.responseCount} title={row.title} />,
       row.state === "draft" && <Button key="edit" type="button" tone="secondary" size="small" disabled={busy} aria-label={text.actionFor(text.edit, row.title)} onClick={() => void openForm(row)}>{text.edit}</Button>,
       takesManualEntry(row.state) && <Button key="manual" type="button" tone="secondary" size="small" disabled={busy} aria-label={text.actionFor(text.manual, row.title)} onClick={() => void openManual(row)}>{text.manual}</Button>,
       to !== null && exportLink !== undefined && <a key="export" className="btn secondary small" href={exportLink} aria-label={text.actionFor(text.exportResponses, row.title)}>{text.exportResponses}</a>,

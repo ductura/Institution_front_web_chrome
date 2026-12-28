@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { AppearanceProvider, AppearanceButton } from "./Appearance";
-import { darkColor, parseBackground, StudentBackground } from "./StudentBackground";
+import { darkColor, parseBackground, EditorGlass, StudentBackground } from "./StudentBackground";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeEach(() => {
+  const proto = HTMLDialogElement.prototype;
+  const { showModal, close } = proto;
+  proto.showModal = function () { this.open = true; };
+  proto.close = function () { this.open = false; };
+  return () => { Object.assign(proto, { showModal, close }); };
+});
 
 it("accepts only known presets, bounded integers and hex colours", () => {
   expect(parseBackground("broken").id).toBe("black");
@@ -50,6 +58,11 @@ it("keeps the student's choices apart, restores per-preset tuning and clears the
     render("one");
     expect(slider().value).toBe("76");
     act(() => host.querySelector<HTMLButtonElement>(".reset")!.click());
+    expect(select().value).toBe("onyx");
+    act(() => host.querySelector<HTMLButtonElement>(".cancelReset")!.click());
+    expect(slider().value).toBe("76");
+    act(() => host.querySelector<HTMLButtonElement>(".reset")!.click());
+    act(() => host.querySelector<HTMLButtonElement>(".confirmReset")!.click());
     expect(select().value).toBe("black");
     expect(background()).toContain("#000000ff");
     render();
@@ -80,6 +93,11 @@ it("shares quick controls with settings, isolates themes and restores legacy cho
     })));
     click(".lookToggle");
     expect(preset().value).toBe("onyx");
+    expect(host.querySelectorAll(".quickSwatches button")).toHaveLength(6);
+    click(".quickSwatches button:nth-child(2)");
+    expect(preset().value).toBe("graphite");
+    expect(host.querySelector(".quickSwatches [aria-pressed=true]")?.getAttribute("aria-label")).toBe("Grafit");
+    act(()=>{preset().value="onyx";preset().dispatchEvent(new Event("change",{bubbles:true}));});
     click(".lookTabs button:last-child");
     click(".fontSamples button:nth-child(3)");
     expect(face()).toContain("Manrope");
@@ -109,8 +127,11 @@ it("shares quick controls with settings, isolates themes and restores legacy cho
     click(".appearanceButton");
     expect(host.querySelector<HTMLSelectElement>(".pageType select")!.value).toBe("Manrope");
     click(".appearancePanel .reset");
+    expect(face()).toContain("Manrope");
+    click(".confirmReset");
     expect(face()).toBe("");
-    expect(localStorage.getItem("ductura.student.background.v1.user.light")).toBeNull();
+    const pale=JSON.parse(localStorage.getItem("ductura.student.background.v1.user.light")!);
+    expect(pale.items[pale.selected].background.id).toBe("onyx");
   } finally {
     act(() => root.unmount());
     if (theme) html.dataset.theme = theme;
@@ -118,4 +139,33 @@ it("shares quick controls with settings, isolates themes and restores legacy cho
     host.remove();
     localStorage.clear();
   }
+});
+
+it("carries only the selected window material into the editor and resets it per owner", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const html = document.documentElement;
+  const key = "ductura.student.background.v1.glass-editor";
+  const theme = html.dataset.theme;
+  html.dataset.theme = "dark";
+  localStorage.setItem(key, JSON.stringify({ selected:1, items:[
+    { background:{id:"black"}, solid:true },
+    { background:{id:"black"}, transparency:8, blur:35 },
+  ] }));
+  try {
+    act(() => root.render(h(EditorGlass, {owner:"glass-editor"})));
+    expect(html.dataset.windowGlass).toBe("glass");
+    expect(html.style.getPropertyValue("--window-opacity")).toBe("92%");
+    expect(html.style.getPropertyValue("--window-radius")).toBe("35px");
+    expect(html.dataset.pageAppearance).toBeUndefined();
+    expect(host.childElementCount).toBe(0);
+    act(() => root.render(h(EditorGlass, {owner:"another"})));
+    expect(html.style.getPropertyValue("--window-radius")).toBe("22px");
+  } finally {
+    act(() => root.unmount());
+    localStorage.removeItem(key);
+    if (theme === undefined) delete html.dataset.theme;
+    else html.dataset.theme = theme;
+  }
+  expect(html.dataset.windowGlass).toBeUndefined();
 });

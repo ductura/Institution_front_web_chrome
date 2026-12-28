@@ -86,7 +86,7 @@ test("a local code range can be cancelled, then imported once with its line numb
   const beforeImport = scripts.length;
   await dialog.getByRole("button", { name: "Dodaj na kraj rada" }).click();
   await expect(dialog).toHaveCount(0, { timeout: 20_000 });
-  expect(points).toEqual([{ name: "Prije uvoza" }]);
+  expect(points).toEqual([{ name: "Prije uvoza", expectedRevision: 1 }]);
   const block = editor.locator("[data-code-block]");
   await expect(block).toHaveCount(1);
   expect(await block.locator("code").textContent()).toBe(chosen);
@@ -157,6 +157,6 @@ test("importing code after a final table preserves its stored ID, cells and form
   expect(nodes.at(-1)).toMatchObject({
     type: "codeBlock", children: [{ type: "text", text: chosen, marks: ["imported"] }],
   });
-  expect(points).toEqual([{ name: "Prije uvoza" }]);
+  expect(points).toEqual([{ name: "Prije uvoza", expectedRevision: 1 }]);
   await expect(grid).toContainText("Drugi Grad");
 });

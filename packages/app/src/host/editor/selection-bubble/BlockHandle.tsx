@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { cssZoomOf } from "@ductura/ui";
+import { beginListDrag, dropListInEditor } from "../../../../../editor-core/src/lists";
 import { beginBlockDrag, dropBlocksInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { onlyChapterKey } from "../left/only-chapter";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
@@ -12,7 +13,8 @@ import { plateColumn } from "../plate/plate-place";
 import { selectionBubbleHr as t } from "./messages.hr";
 import styles from "./SelectionBubble.module.css";
 
-type Drag = NonNullable<ReturnType<typeof beginBlockDrag>>;
+type Drag = NonNullable<ReturnType<typeof beginBlockDrag | typeof beginListDrag>>;
+type Drop = { target: number; by: -1 | 0 | 1 };
 
 // The row "+" reaches 11 + 9 + 3 px into the margin. Its toolbar appears after a short hover,
 // so reserve the column even before it mounts (34 px tool plus padding and borders).
@@ -27,8 +29,7 @@ function cutsList(editor: Editor, at: number) {
   return item(edge.nodeBefore?.type.name) && item(edge.nodeAfter?.type.name);
 }
 
-function movable(editor: Editor, at: number) {
-  if (item(editor.state.doc.nodeAt(at)?.type.name)) return null;
+function blockDrag(editor: Editor, at: number) {
   const drag = beginBlockDrag(editor.state, at);
   return drag && !cutsList(editor, drag.from) && !cutsList(editor, drag.to) ? drag : null;
 }
@@ -76,7 +77,11 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       if (e.type === "pointermove" && source && e.target instanceof Element && source.node.contains(e.target)
         && Math.abs(e.clientY - handle.getBoundingClientRect().y - handle.offsetHeight / 2) < 16) return;
       const hit = block(e.target instanceof Element ? e.target : null);
-      if (!hit || !ready() || !movable(editor, hit.pos)) return clear();
+      if (!hit || !ready()) return clear();
+      const list = item(editor.state.doc.nodeAt(hit.pos)?.type.name);
+      // Scanning a whole list for descendants is only needed on pointer down.
+      if (!list && !blockDrag(editor, hit.pos)) return clear();
+      handle.title = list ? t.dragItem : t.dragBlock;
       const rect = hit.node.getBoundingClientRect();
       handle.hidden = false;
       const z = cssZoomOf(handle);
@@ -98,7 +103,16 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       source = hit;
     }
 
-    function preview(e: PointerEvent, scroll: boolean): number | null {
+    function mark(left: number, right: number, y: number) {
+      delete line.dataset.shift;
+      const z = cssZoomOf(line);
+      line.style.left = `${left / z}px`;
+      line.style.width = `${(right - left) / z}px`;
+      line.style.top = `${y / z - 1}px`;
+      line.hidden = false;
+    }
+
+    function preview(e: PointerEvent, scroll: boolean): Drop | null {
       cancelAnimationFrame(frame);
       line.hidden = true;
       if (!active || !ready()) return null;
@@ -107,6 +121,22 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       if (Math.hypot(x - press.clientX, y - press.clientY) < 5) return null;
       const box = sheet.getBoundingClientRect();
       if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) return null;
+      const area = dom.getBoundingClientRect();
+      // ED-POB-83: shift one level in place only while still beside the original row.
+      // Moving past it instead chooses a vertical destination, never both operations.
+      if ("level" in drag && source && Math.abs(y - press.clientY) < 14) {
+        const rect = source.node.getBoundingClientRect();
+        if (y >= rect.top && y <= rect.bottom) {
+          const dx = x - press.clientX;
+          const by = dx > 0 ? 1 : -1;
+          if (Math.abs(dx) < 24 || !drag.plan(editor.state, drag.from, by)) return null;
+          const width = 32 * cssZoomOf(line);
+          const left = Math.max(area.left, rect.left - (by < 0 ? width : 0));
+          mark(left, left + width, rect.bottom);
+          line.dataset.shift = by > 0 ? "right" : "left";
+          return { target: drag.from, by };
+        }
+      }
       const reach = 54;
       const speed = Math.min(0, y - box.top - reach) + Math.max(0, y - box.bottom + reach);
       if (scroll && speed) {
@@ -118,7 +148,6 @@ export function BlockHandle({ editor }: { editor: Editor }) {
           if (before !== sheet.scrollTop) preview(e, true);
         });
       }
-      const area = dom.getBoundingClientRect();
       const el = document.elementFromPoint(Math.max(area.left + 1, Math.min(x, area.right - 1)), y);
       if (!el || !dom.contains(el)) return null;
       let hit = block(el);
@@ -133,13 +162,9 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       const rect = hit.node.getBoundingClientRect();
       const after = y > rect.top + rect.height / 2;
       const target = hit.pos + (after ? editor.state.doc.nodeAt(hit.pos)!.nodeSize : 0);
-      if (!drag.plan(editor.state, target) || cutsList(editor, target)) return null;
-      line.hidden = false;
-      const z = cssZoomOf(line);
-      line.style.left = `${area.left / z}px`;
-      line.style.width = `${area.width / z}px`;
-      line.style.top = `${(after ? rect.bottom : rect.top) / z - 1}px`;
-      return target;
+      if (!drag.plan(editor.state, target) || (!("level" in drag) && cutsList(editor, target))) return null;
+      mark(area.left, area.right, after ? rect.bottom : rect.top);
+      return { target, by: 0 };
     }
 
     sheet.addEventListener("pointerleave", (e) => {
@@ -149,7 +174,8 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     dom.addEventListener("pointerup", show, { signal });
     handle.addEventListener("pointerdown", (e) => {
       if (!source || !e.isPrimary || e.button !== 0 || !ready() || editor.view.nodeDOM(source.pos) !== source.node) return;
-      const drag = movable(editor, source.pos);
+      const drag = item(editor.state.doc.nodeAt(source.pos)?.type.name)
+        ? beginListDrag(editor.state, source.pos) : blockDrag(editor, source.pos);
       if (!drag) return;
       e.preventDefault();
       handle.setPointerCapture(e.pointerId);
@@ -161,9 +187,12 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     handle.addEventListener("pointerup", (e) => {
       if (active?.press.pointerId !== e.pointerId) return;
       const { drag } = active;
-      const target = preview(e, false);
+      const drop = preview(e, false);
       clear();
-      if (target !== null && dropBlocksInEditor(editor, drag, target)) dom.focus({ preventScroll: true });
+      if (!drop) return;
+      const moved = "level" in drag ? dropListInEditor(editor, drag, drop.target, drop.by)
+        : dropBlocksInEditor(editor, drag, drop.target);
+      if (moved) dom.focus({ preventScroll: true });
     }, { signal });
     handle.addEventListener("lostpointercapture", clear, { signal });
     handle.addEventListener("pointercancel", clear, { signal });

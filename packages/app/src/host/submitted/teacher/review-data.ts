@@ -36,7 +36,8 @@ export function reviewData({ documentId, revision, submissionId }: Subject, api:
     draft: b.draft && { text: b.draft.text, rev: b.draft.rev },
     published: b.published && { version: b.published.version, text: b.published.text, publishedAt: b.published.publishedAt },
   });
-  const seen = submissionId === undefined ? {} : { expectedSubmissionId: submissionId };
+  // These endpoints bind BOTH draft revision and submission. A missing receipt is never an unscoped write.
+  const unbound = (): Promise<Answer<Letter>> => Promise.resolve({ok:false, fault:"conflict"});
   const chapters = (b: { chapters: { nodeId: string }[] }): ReadonlySet<string> => new Set(b.chapters.map((c) => c.nodeId));
   return {
     notes: () => answer(() => api("teacher.text-notes.get", { params: version, query: undefined, body: undefined }), (b) => b.notes.map(noteOf)),
@@ -55,10 +56,10 @@ export function reviewData({ documentId, revision, submissionId }: Subject, api:
     readChapters: () => answer(() => api("teacher.version-reading-progress.get", { params: version, query: undefined, body: undefined }), chapters),
     markChapters: (ids: Iterable<string>) => answer(() => api("teacher.version-reading-progress.put", { params: version, query: undefined, body: { chapters: [...new Set(ids)] } }), chapters),
     letter: () => answer(() => api("teacher.work-conclusion-draft.get", { params: { documentId }, query: undefined, body: undefined }), letterOf),
-    saveLetter: (text: string, rev: number | null) => answer(() => api("teacher.work-conclusion-draft.put", {
-      params: { documentId }, query: undefined, body: { text: text.trim() === "" ? null : text.normalize("NFC"), rev, ...seen },
+    saveLetter: (text: string, rev: number | null) => !submissionId ? unbound() : answer(() => api("teacher.work-conclusion-draft.put", {
+      params: { documentId }, query: undefined, body: { text: text.trim() === "" ? null : text.normalize("NFC"), rev, expectedSubmissionId:submissionId },
     }), letterOf),
-    publishLetter: (rev: number) => answer(() => api("teacher.work-conclusion-packages.post", { params: { documentId }, query: undefined, body: { rev, ...seen } }), letterOf),
+    publishLetter: (rev: number) => !submissionId ? unbound() : answer(() => api("teacher.work-conclusion-packages.post", { params: { documentId }, query: undefined, body: { rev, expectedSubmissionId:submissionId } }), letterOf),
   };
 }
 export type ReviewData = ReturnType<typeof reviewData>;

@@ -106,6 +106,8 @@ test("the block grip stays clear of the first letter and the table row handle", 
   ]);
   const grip = page.locator("[data-block-handle]");
   const text = editor.locator("p").filter({ hasText: "Mjerenja" });
+  // Scrolling hides the grip. Finish scrolling before hover moves the pointer.
+  await text.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await settle(page);
   await text.hover({ position: { x: 8, y: 10 } });
   await expect(grip).toBeVisible();

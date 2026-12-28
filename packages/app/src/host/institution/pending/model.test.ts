@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ageOf, pendingItems, PENDING_PATH, type PendingInput } from "./model";
+import { matchesAge, ageOf, pendingItems, PENDING_PATH, type PendingInput } from "./model";
 import { pendingFixture } from "./pending.fixture";
 
 const empty: PendingInput = { candidates: [], openings: [], other: [] };
@@ -39,4 +39,14 @@ describe("ageOf", () => {
     expect(ageOf("2026-12-19T07:00:00.000Z", now)).toEqual({ unit: "hours", n: 5 });
     expect(ageOf("2026-12-14T12:00:00.000Z", now)).toEqual({ unit: "days", n: 5 });
   });
+});
+
+it("keeps unknown dates separate and handles the exact day and week boundaries", () => {
+  const now = Date.parse("2026-12-28T12:00:00Z");
+  expect(matchesAge(null, now, "unknown")).toBe(true);
+  expect(matchesAge(null, now, "day")).toBe(false);
+  expect(matchesAge("2026-12-27T12:00:01Z", now, "day")).toBe(true);
+  expect(matchesAge("2026-12-27T12:00:00Z", now, "week")).toBe(true);
+  expect(matchesAge("2026-12-21T12:00:00Z", now, "week")).toBe(false);
+  expect(matchesAge("2026-12-21T12:00:00Z", now, "older")).toBe(true);
 });

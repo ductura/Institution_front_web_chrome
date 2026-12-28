@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
-import { FAKE_COMPLETE, FAKE_EMPTY, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
+import { FAKE_COMPLETE, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
 import type { N10Port } from "./model";
-import SummaryPage from "./SummaryPage";
+import SummaryPage, { RecordRows } from "./SummaryPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,6 +37,36 @@ describe("N-10 SummaryPage", () => {
       return title && title.nextElementSibling ? [[title.textContent, title.nextElementSibling.textContent]] : [];
     }));
     expect(basis).toMatchObject({ Sesije: "opaženo", "Aktivno vrijeme uređivanja": "izvedeno" });
+  });
+
+  it.each([undefined, 0, 1, 2])("labels the count of %s notes as derived, leaving their words declared", async (count) => {
+    const notes = Array.from({ length: count ?? 0 }, (_, i) => ({ ...FAKE_NOTES[0]!, id: String(i) }));
+    const host = await show(fakeN10Port(FAKE_COMPLETE, undefined, undefined, undefined,
+      count === undefined ? { kind: "unavailable" } : { kind: "ok", notes }));
+    const rows = host.querySelectorAll('section[aria-labelledby="o-zapisu"] > div > span');
+    expect(rows[2]!.textContent).toBe(count === undefined ? "nisu dostupne" : (count || "nema ih") + " izvedeno");
+    if (count) {
+      const title = [...host.querySelectorAll("h2")].find((h) => h.textContent === "Napomene studenta")!;
+      expect(title.nextElementSibling?.textContent).toBe("izjavljeno");
+    }
+    expect(rows[0]!.textContent).toBe("bez praznina izvedeno");
+    expect(rows[1]!.textContent).toMatch(/ opaženo$/);
+  });
+
+  it.each([false, true])("distinguishes no record from a browser report with no session (report %s)", (report) => {
+    const host = document.createElement("div");
+    root = createRoot(host);
+    const summary = report ? {
+      ...FAKE_EMPTY, recordState: "has_gaps" as const,
+      stepsNotReceived: { evidenceKind: "declared" as const, items: [{ nextStartedAt: "2026-10-25T01:06:00.000Z" }] },
+    } : FAKE_EMPTY;
+    act(() => root!.render(h(RecordRows, { summary, replayHref: "/r", gapsId: null })));
+    const values = host.querySelectorAll(":scope > div > span");
+    expect(values[0]!.textContent).toBe(report ? "1 praznina izvedeno" : "Nedovoljno zapisa za sažetak procesa.");
+    expect(host.textContent).not.toContain("Zapis je cjelovit.");
+    expect(values[0]!.querySelector("a")).toBeNull();
+    expect(values[1]!.textContent).toBe("Trenutačno nije dostupno.");
+    expect(values[2]!.textContent).toBe("nisu dostupne");
   });
 
   it("R-1: the other reading changes only the caption", async () => {
@@ -346,6 +376,9 @@ describe("N-10 SummaryPage, steps not received (OS-2)", () => {
     expect(text).toContain("Vrsta dokaza: izjavljeno.");
     expect(text).toContain("Zapis ima praznine (vidi popis).");
     expect(text).not.toContain("Zapis nema praznina.");
+    const integrity = host.querySelector('section[aria-labelledby="o-zapisu"] > div > span')!;
+    expect(integrity.textContent).toBe("1 praznina izvedeno");
+    expect(integrity.querySelector('a[href="#sm-praznine"]')?.textContent).toBe("1 praznina");
     // Only declared rows: the section is tagged so, never as observed.
     expect(host.querySelector("#sm-praznine h2")!.parentElement!.textContent).toBe("Praznine u zapisuizjavljeno");
   });
@@ -367,4 +400,19 @@ describe("N-10 SummaryPage, steps not received (OS-2)", () => {
       expect(row).not.toContain("14:05");
     }
   });
+});
+
+it("distinguishes the repeated hour in both periods, session and observed break", async () => {
+  const from = "2026-10-25T00:55:00.000Z", to = "2026-10-25T01:06:00.000Z";
+  const host = await show(fakeN10Port({
+    ...FAKE_SUMMARY, sessions: { ...FAKE_SUMMARY.sessions, count: 1, items: [{ from, to }] },
+    gaps: { evidenceKind: "observed", items: [{ previousEndedAt: from, nextStartedAt: to }] },
+  }));
+  const first = "25. 10. 2026. u 02:55 (UTC+2)", last = "25. 10. 2026. u 02:06 (UTC+1)";
+  expect(host.textContent).toContain(`${first}, ${last}`);
+  const period = [...host.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === "Razdoblje rada");
+  expect(period?.textContent).toContain(first);
+  expect(period?.textContent).toContain(last);
+  expect(host.textContent).toContain("25. 10. 2026., 2:55 (UTC+2) do 2:06 (UTC+1)");
+  expect(host.textContent).toContain(`Od verzije ${first} do verzije ${last}.`);
 });

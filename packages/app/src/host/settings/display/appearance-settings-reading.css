@@ -1,0 +1,38 @@
+html:not([data-display-contrast=more]) .readingContrastNote { display:none; }
+html .appearancePanel .sectionContents .readingSettings { display:grid; min-width:0; gap:12px; }
+html .appearancePanel .readingSettings [role=switch] {
+  display:flex; text-align:left; justify-content:space-between; align-items:center;
+  gap:14px; min-height:52px; padding:12px; border-radius:var(--shape-radius,14px);
+  background:var(--appearance-wash); line-height:1.45; overflow-wrap:anywhere;
+}
+.appearancePanel .readingSettings [role=switch] small { display:block; margin-top:4px; color:var(--ink-2); }
+.appearancePanel .readingSettings i {
+  display:flex; flex:none; box-sizing:border-box; width:34px; padding:3px;
+  color:var(--ink-2); border:1px solid currentColor; border-radius:20px;
+}
+.appearancePanel .readingSettings i::before { content:""; width:12px; height:12px; border-radius:50%; background:currentColor; }
+.appearancePanel .readingSettings [aria-checked=true] i { justify-content:flex-end; background:var(--ink); color:var(--card); }
+.appearancePanel .readingSettings [role=switch]:hover { box-shadow:inset 0 0 0 1px currentColor; }
+@media screen {
+  html[data-reading~="contrast"]:not([data-display-contrast=more]) :is([data-shell]>main[data-page],dialog[open],.appearancePanel,.lookPopover) {
+    --ink-2:var(--ink);
+    --ink-3:var(--ink);
+    --ink-muted:var(--ink);
+    --field-placeholder:var(--ink);
+  }
+  html[data-reading~="links"] :is([data-shell]>main[data-page],dialog[open],.appearancePanel,.lookPopover)
+    :is(a[href],[role=link]):not(.editor-surface *,[contenteditable] *) {
+    text-decoration-line:underline;
+    text-decoration-thickness:.12em;
+    text-decoration-color:currentColor;
+    text-underline-offset:.2em;
+  }
+  html[data-reading~="focus"] :is([data-shell]>main[data-page],dialog[open],.appearancePanel,.lookPopover)
+    :focus-visible:not([tabindex="-1"],.editor-surface *,[contenteditable] *),
+  html[data-reading~="focus"]:has(.readingSettings [data-reading-option=focus]:hover)
+    main[data-page] [data-task-layout] li[data-kind] > button[aria-expanded=true] {
+    outline:3px solid var(--ink);
+    outline-offset:3px;
+    scroll-margin:10px;
+  }
+}

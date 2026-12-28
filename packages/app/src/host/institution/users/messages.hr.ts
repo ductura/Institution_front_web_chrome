@@ -24,7 +24,7 @@ export const personActionMessages = {
   expiry: {
     title: "Rok nastavničke uloge",
     day: "Uloga vrijedi do",
-    dayHint: "Do kraja odabranog dana. Već postavljeni rok ovdje se ne prikazuje; novi ga zamjenjuje.",
+    dayHint: "Do kraja odabranog dana. Novi rok zamjenjuje prethodni.",
     dayInvalid: "Odaberite dan od danas nadalje.",
     set: "Postavi rok",
     remove: "Ukloni rok",

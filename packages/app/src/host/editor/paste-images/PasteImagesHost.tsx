@@ -31,11 +31,12 @@ type Upload = (image: Blob, ready?: Ready) => ReturnType<typeof uploadWorkImage>
 export function PasteImagesHost({ assignmentId, schemaVersion }: { assignmentId: string; schemaVersion: number | undefined }) {
   const editor = useLocalEditor();
   return editor && supportsImages(editor.schema, schemaVersion)
-    ? <PasteImages editor={editor} upload={(image, ready) => ready ? sendWorkImage(createApi(), assignmentId, ready) : uploadWorkImage(createApi(), assignmentId, image)}
+    ? <PasteImages key={`${assignmentId}:${editor.instanceId}`} editor={editor} allowAlt={schemaVersion === 5 && !!editor.schema.nodes.image?.spec.attrs?.alt}
+      upload={(image, ready) => ready ? sendWorkImage(createApi(), assignmentId, ready) : uploadWorkImage(createApi(), assignmentId, image)}
       space={{ read: () => readAttachmentUsage(createApi(), assignmentId), held: () => heldPictures(editor) }} /> : null;
 }
 
-export function PasteImages({ editor, upload, space }: { editor: Editor; upload: Upload; space?: SpaceSource }) {
+export function PasteImages({ editor, upload, space, allowAlt = false }: { editor: Editor; upload: Upload; space?: SpaceSource; allowAlt?: boolean }) {
   // The marks are followed through every change, also while a picture is on its way; the state only shows them.
   const missing = useRef<readonly Missing[]>([]);
   const running = useRef(false);
@@ -54,20 +55,28 @@ export function PasteImages({ editor, upload, space }: { editor: Editor; upload:
   useEscLayer((tableHint || shown.length > 0) && !busy && picked === null, close, { background: true });
 
   /** Uploads `file` and puts it in the place of its mark, with the student's title or, without one, the caption that stands under it then. The answer is what to say, or null when the student took the mark away meanwhile. */
-  const add = useCallback(async (id: number, file: File, title?: string, ready?: Ready): Promise<Note> => {
-    const result = await uploadRef.current(file, ready);
+  const add = useCallback(async (id: number, file: File, details: Missing["retry"] = {}): Promise<Note> => {
+    const { title, ready, alt, uploaded } = details;
+    const result = uploaded ? { ok: true as const, value: uploaded } : await uploadRef.current(file, ready);
     const now = editor.isDestroyed ? undefined : missing.current.find((m) => m.id === id);
     if (!now) return null;
     if (!result.ok) {
       // Only a failed connection is worth another try with the same file.
-      show(missing.current.map((m) => (m.id === id ? { ...m, file: result.reason === "send" ? file : null } : m)));
+      show(missing.current.map((m) => (m.id === id ? { ...m, ...(result.reason === "send" ? { file, retry: details } : { file: null, retry: undefined }) } : m)));
       return { text: tableImageMessages.failed[result.reason], alert: true };
     }
-    const tr = editor.isEditable ? placePicture(editor.state, now, { ...result.value, ...(title === undefined ? {} : { title }) }) : null;
+    const tr = editor.isEditable ? placePicture(editor.state, now, { ...result.value, title, alt }) : null;
+    if (tr) {
+      own.current = true;
+      try { editor.view.dispatch(tr); } finally { own.current = false; }
+    }
+    if (editor.isDestroyed) return null;
+    if (!tr || editor.state.doc === tr.before) {
+      // Keep the prepared fields and reuse the upload if a transaction filter refused the change.
+      show(missing.current.map((m) => m.id === id ? { ...m, file, retry: { title, alt, uploaded: result.value } } : m));
+      return { text: t.refused, alert: true };
+    }
     show(missing.current.filter((m) => m.id !== id));
-    if (!tr) return { text: t.refused, alert: true };
-    own.current = true;
-    try { editor.view.dispatch(tr); } finally { own.current = false; }
     return { text: t.placed, alert: false };
   }, [editor, show]);
 
@@ -79,7 +88,7 @@ export function PasteImages({ editor, upload, space }: { editor: Editor; upload:
     setNote(null);
     let said: Note = null;
     for (let next = missing.current.find((m) => m.file); next?.file; next = missing.current.find((m) => m.file)) {
-      const answer = await add(next.id, next.file);
+      const answer = await add(next.id, next.file, next.retry);
       if (answer) said = answer;
       if (missing.current.find((m) => m.id === next!.id)?.file) break;
     }
@@ -139,19 +148,20 @@ export function PasteImages({ editor, upload, space }: { editor: Editor; upload:
     editor.on("transaction", onTransaction);
     return () => {
       live = false;
+      missing.current = [];
       dom.removeEventListener("paste", onPaste, true);
       editor.off("wordPictures", onPictures);
       editor.off("transaction", onTransaction);
     };
   }, [editor, addHanded, show]);
 
-  const insertPicked = async (title: string, ready?: Ready) => {
+  const insertPicked = async (title: string, ready?: Ready, alt?: string) => {
     if (!picked || running.current) return;
     setPicked(null);
     running.current = true;
     setBusy(true);
     setNote(null);
-    const said = await add(picked.id, picked.file, title, ready);
+    const said = await add(picked.id, picked.file, { title, ready, alt });
     running.current = false;
     if (editor.isDestroyed) return;
     setBusy(false);
@@ -179,7 +189,7 @@ export function PasteImages({ editor, upload, space }: { editor: Editor; upload:
         <input ref={picker} type="file" hidden tabIndex={-1} accept={ACCEPTED_TYPES.join(",")} aria-label={t.pickerLabel} data-paste-image-picker=""
           onChange={(e) => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; if (file) setPicked({ id: first.id, file, title: captionTitle(first.caption) }); }} />
       </div>
-      {picked ? <ImageDialog file={picked.file} initialTitle={picked.title} onClose={() => setPicked(null)} space={space} onInsert={(title, ready) => void insertPicked(title, ready)} /> : null}
+      {picked ? <ImageDialog file={picked.file} allowAlt={allowAlt} initialTitle={picked.title} onClose={() => setPicked(null)} space={space} onInsert={(title, ready, alt) => void insertPicked(title, ready, alt)} /> : null}
     </>
   );
 }

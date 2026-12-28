@@ -11,7 +11,7 @@ import { summaryAgrees, type ProcessSummaryV1 } from "../../client/process-summa
 import { zagrebOffset } from "../../lib/i18n/zagreb";
 import { messagesHr } from "../../lib/i18n/messages.hr";
 import { ProcessSummaryView } from "./ProcessSummaryView";
-import { gapCount, readStepsNotReceived, stepsNotReceivedLine } from "./steps-not-received";
+import { gapCount, readStepsNotReceived, stepsNotReceivedLine, zagrebPair } from "./steps-not-received";
 
 const t = messagesHr.summary;
 
@@ -122,4 +122,15 @@ describe("stepsNotReceived of the summary", () => {
     expect(glanceOf(input).gaps).toBe(2);
     expect(digestOf(input).find((r) => r.id === "record")!.value).toContain("2 praznine");
   });
+});
+
+it("disambiguates the same Zagreb day across UTC dates, keeping other pairs unchanged", () => {
+  const clock = (iso: string) => iso;
+  const from = "2026-10-24T22:05:00Z", to = "2026-10-25T01:06:00Z";
+  expect(zagrebPair(from, to, clock)).toEqual({ from: from + " (UTC+2)", to: to + " (UTC+1)" });
+  for (const pair of [
+    { from: "2026-10-24T21:59:00Z", to }, { from: to, to: from }, { from, to: from }, { from: "?", to },
+  ]) expect(zagrebPair(pair.from, pair.to, clock)).toEqual(pair);
+  expect(stepsNotReceivedLine({ previousEndedAt: "2026-10-24T21:59:00Z", nextStartedAt: to }, clock, zagrebOffset))
+    .toContain("2026-10-24T21:59:00Z (UTC+2) i 2026-10-25T01:06:00Z (UTC+1)");
 });
