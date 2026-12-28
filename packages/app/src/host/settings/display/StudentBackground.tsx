@@ -9,6 +9,7 @@ import { usePageZoom } from "./PageZoom";
 import { MotionPicker, useMotion } from "./MotionPicker";
 import { parseMotion, type Motion } from "./motion-catalogue";
 import { SavedLooks } from "./SavedLooks";
+import { readGlass, useWindowGlass, WindowGlass, type Glass } from "./WindowGlass";
 import { QuickAppearance } from "./QuickAppearance";
 
 // The panel lives outside the signed-in subtree. Only a regular signed-in page fills this slot.
@@ -76,15 +77,15 @@ function observeTheme(changed: () => void) {
   return () => observer.disconnect();
 }
 
-type Variant = { solid?: boolean; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
+type Variant = Glass & { motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
 function fresh(light: boolean): Collection {
   return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
 }
-function read(key: string, light: boolean): Collection {
+function read(key: string, light: boolean, snapshot?: string | null): Collection {
   const fallback = fresh(light);
   try {
-    const raw = localStorage.getItem(key);
+    const raw = snapshot === undefined ? localStorage.getItem(key) : snapshot;
     if (!raw) return fallback;
     const saved = JSON.parse(raw);
     // Migrate both the original background and the A/B comparison without writing on load.
@@ -95,12 +96,28 @@ function read(key: string, light: boolean): Collection {
       const row = entry as Partial<Variant> | null;
       if (!row?.background) continue;
       const name = typeof row.name === "string" ? row.name.trim().slice(0, 28) : "";
-      items.push({ solid: row.solid === true, motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
+      items.push({ ...readGlass(row), motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
         background: parseBackground(JSON.stringify(row.background)), type: parseType(row.type) });
     }
     const selected = saved.selected === "b" ? 1 : saved.selected;
     return items.length ? { items, selected: Number.isInteger(selected) && items[selected] ? selected : 0 } : fallback;
   } catch { return fallback; }
+}
+
+// The editor owns its layout. Only carry the active window material into it.
+export function EditorGlass({ owner }: { owner: string }) {
+  const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
+  const key = "ductura.student.background.v1." + owner + (light ? ".light" : "");
+  const raw = useSyncExternalStore(subscribeGlass, () => {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }, () => null);
+  const pair = read(key, light, raw);
+  useWindowGlass(pair.items[pair.selected]!, light);
+  return null;
+}
+function subscribeGlass(refresh: () => void) {
+  window.addEventListener("storage", refresh);
+  return () => window.removeEventListener("storage", refresh);
 }
 
 export function StudentBackground({ owner, route = "" }: { owner: string; route?: string }) {
@@ -117,11 +134,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   const pair = light ? pale : dark;
   const current = pair.items[pair.selected]!;
   const { background: choice, type } = current;
-  useEffect(() => {
-    const root = document.documentElement;
-    if (current.solid) root.dataset.solidDialogs = "true";
-    return () => { delete root.dataset.solidDialogs; };
-  }, [current.solid]);
+  useWindowGlass(current, light);
   useMotion(current.motion, route);
   usePageType(type);
   usePalette(current.palette, light);
@@ -221,10 +234,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   </fieldset></>;
   const typography = <PageTypePicker value={type} change={next => patch({ type: next })} />;
   return slot ? createPortal(<>{saved}{zoom}
-    <button className="windowGlass" type="button" role="switch" aria-checked={!current.solid}
-      onClick={() => patch({ solid: !current.solid })}>
-      Stakleni prozori<span aria-hidden="true" />
-    </button>
+    <WindowGlass key={"glass-" + String(light) + pair.selected} value={current} light={light} change={patch} />
     <MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />
     <PagePalette value={current.palette} light={light} change={palette => patch({ palette })} />
     {background}{typography}</>, slot) :

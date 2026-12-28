@@ -1107,8 +1107,8 @@ html .savedLooks dialog {
   background: var(--dialog-fill), var(--dialog-base);
   border-color: var(--dialog-rim);
   box-shadow: var(--dialog-sheen), var(--glass-float);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
   scrollbar-width: thin;
   scrollbar-color: var(--dialog-rim) transparent;
 }
@@ -1122,9 +1122,9 @@ html .appearancePanel {
   inset: 8px 8px 8px auto;
 }
 html .appearancePanel > header {
-  background: var(--dialog-fill);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  background: var(--dialog-fill), var(--dialog-base);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
   border: none;
   padding-bottom: 10px;
 }
@@ -1158,11 +1158,6 @@ html .appearancePanel > header {
     scale: .97;
   }
 }
-html:root[data-solid-dialogs][data-page-appearance] {
-  --dialog-base: var(--dialog-ground);
-  --dialog-fill: linear-gradient(transparent, transparent);
-  --dialog-sheen: inset 0 0 transparent;
-}
 .appearancePanel button.windowGlass {
   display:flex;
   align-items:center;
@@ -1190,6 +1185,50 @@ html:root[data-solid-dialogs][data-page-appearance] {
 .windowGlass[aria-checked=true] span { background:var(--page-accent,currentColor); }
 .windowGlass[aria-checked=true] span::before { transform:translateX(14px); background:var(--dialog-ground); }
 @media (prefers-reduced-transparency:reduce) {
-  .appearancePanel button.windowGlass { display:none; }
+  .appearancePanel .glassSettings, .glassExample { display:none; }
 }
-html[data-display-contrast=more] .appearancePanel button.windowGlass { display:none; }
+:is(html[data-display-contrast=more],html[data-surface=off]) :is(.glassSettings,.glassExample) { display:none; }
+/* Match the signed-in theme layer in prototype.css. Keep rail and page filters independent. */
+@media not (prefers-reduced-transparency:reduce) {
+  html:root[data-window-glass="glass"]:not(:has(#prijava-kartica, #pocetna-naslov)):not([data-display-contrast="more"],[data-editor-simple],[data-surface="off"]) {
+    --dialog-base: color-mix(in srgb, var(--dialog-ground) var(--window-opacity), transparent);
+    --window-filter: blur(var(--window-radius)) saturate(165%);
+  }
+}
+html:root:is([data-window-glass="solid"],[data-editor-simple],[data-display-contrast="more"],[data-surface="off"]):not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --window-filter: none;
+  --dialog-base: var(--dialog-ground);
+  --dialog-fill: linear-gradient(transparent, transparent);
+  --dialog-sheen: inset 0 0 transparent;
+}
+.appearancePanel .glassSettings label { min-height:44px; border:none; font-size:13px; }
+.glassSettings input { width:48%; min-width:0; height:44px; margin:0; accent-color:currentColor; }
+.glassSettings > div { display:flex; justify-content:space-between; }
+.appearancePanel .glassSettings > div button { min-height:44px; font-size:13px; padding:0 6px; }
+.appearancePanel .glassSettings > div button[aria-pressed=true] { background:var(--appearance-active); }
+.glassExample {
+  position:fixed;
+  z-index:89;
+  left:calc((100vw - 380px + var(--rail-w, 64px)) / 2);
+  top:44%;
+  transform:translate(-50%,-50%);
+  display:grid;
+  gap:10px;
+  pointer-events:none;
+  width:min(340px,calc(100vw - 32px));
+  padding:22px;
+  box-sizing:border-box;
+  background:var(--dialog-fill),var(--dialog-base);
+  border:1px solid var(--dialog-rim);
+  border-radius:var(--radius-glass);
+  box-shadow:var(--dialog-sheen),var(--glass-float);
+  -webkit-backdrop-filter:var(--window-filter,var(--glass-blur));
+  backdrop-filter:var(--window-filter,var(--glass-blur));
+  color:var(--ink);
+  font:500 14px/1.45 "Ductura UI",sans-serif;
+}
+.glassExample strong { font-size:18px; }
+body:has(.motionCatalogue[open],dialog[open]) .glassExample { display:none; }
+@media (max-width:1100px) {
+  .glassExample { left:50%; top:35%; padding:16px; }
+}

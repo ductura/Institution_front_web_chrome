@@ -60,8 +60,8 @@
   background: var(--dialog-fill), var(--dialog-base);
   color: var(--ink);
   box-shadow: var(--dialog-sheen), var(--glass-float);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
   max-width: calc(100vw - 32px);
 }
 
@@ -139,12 +139,4 @@
     top: 0;
     bottom: 0;
   }
-}
-
-/* CRNI-DIJALOZI: over the dark editor every window is opaque and near black, never grey glass. */
-:global(:root[data-editor-look]:not([data-theme="light"])) .toast {
-  background: var(--menu-ground);
-  box-shadow: var(--menu-shadow);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
