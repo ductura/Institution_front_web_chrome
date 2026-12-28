@@ -84,10 +84,14 @@ export function Hunt({ history, reports = [], ordinal, at, total, timeOf, onShow
           event.stopPropagation();
         }
       }}>
-      <div role="status" aria-atomic="true">
+      {/* Keep one live text node for the number and its qualification. The comparison remains available for reading. */}
+      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {found && report !== undefined ? `${narrowingMessages.recorded(found.index)} ${narrowingMessages.reported(report)}` : ""}
+      </span>
+      <div role="status" aria-live={report !== undefined ? "off" : undefined} aria-atomic="true">
         {found ? <>
-          <p><b>{report === undefined ? t.found(found.index, timeOf(found.index)) : narrowingMessages.recorded(found.index)}</b></p>
-          {report !== undefined && <p>{narrowingMessages.reported(report)}</p>}
+          <p aria-hidden={report !== undefined}><b>{report === undefined ? t.found(found.index, timeOf(found.index)) : narrowingMessages.recorded(found.index)}</b></p>
+          {report !== undefined && <p aria-hidden="true">{narrowingMessages.reported(report)}</p>}
           <p><b>{t.before}</b> {found.before || t.empty}</p>
           <p><b>{t.after}</b> {found.after || t.empty}</p>
         </> : <p>{question}</p>}

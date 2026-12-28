@@ -26,8 +26,12 @@ export function FindMoment({ history, reports = [], at, onJump }: {
   return (
     <div className={styles.trail} data-find-moment="">
       <button type="button" ref={first} aria-expanded={answers !== null} onClick={() => setAnswers(answers === null ? [] : null)}>{t.open}</button>
+      {/* Keep one live text node for the number and its qualification. The comparison remains available for reading. */}
+      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {found && report !== undefined ? `${t.recorded(found.index)} ${t.reported(report)}` : ""}
+      </span>
       {now && (
-        <div role="status">
+        <div role="status" aria-live={report !== undefined ? "off" : undefined}>
           {asked && (
             <>
               {answers?.length === 0 && <p>{t.intro}</p>}
@@ -37,8 +41,8 @@ export function FindMoment({ history, reports = [], at, onJump }: {
           )}
           {found && (
             <>
-              <p><b>{report === undefined ? t.found(found.index) : t.recorded(found.index)}</b></p>
-              {report !== undefined && <p>{t.reported(report)}</p>}
+              <p aria-hidden={report !== undefined}><b>{report === undefined ? t.found(found.index) : t.recorded(found.index)}</b></p>
+              {report !== undefined && <p aria-hidden="true">{t.reported(report)}</p>}
               {found.before !== "" && <p><b>{d.sentenceBefore}</b> {found.before}</p>}
               <p><b>{d.sentenceAfter}</b> {found.after === "" ? t.none : found.after}</p>
               {found.gap && <p>{t.gap}</p>}

@@ -80,7 +80,14 @@ it.each([3, 4])("keeps the recorded change at 4 but qualifies the result after a
   press(t.yes);
   press(t.no);
   press(t.no);
-  const result = host.querySelector('[role="status"]')!.textContent!;
+  const status = host.querySelector('[role="status"]')!;
+  const result = status.textContent!;
+  const spoken = host.querySelector('[aria-live="polite"]')!;
+  expect(spoken?.textContent).toBe(`${t.recorded(4)} ${t.reported(index)}`);
+  expect(spoken.childNodes).toHaveLength(1);
+  expect(spoken.getAttribute("aria-atomic")).toBe("true");
+  expect(status.getAttribute("aria-live")).toBe("off");
+  expect(status.querySelectorAll('p[aria-hidden="true"]')).toHaveLength(2);
   expect(result).toContain(`Dio koraka pisanja prije promjene ${index} nije zaprimljen.`);
   expect(result).toContain("Točan trenutak promjene nije poznat.");
   expect(result).not.toContain(t.found(4));
