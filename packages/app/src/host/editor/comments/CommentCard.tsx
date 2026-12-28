@@ -23,6 +23,7 @@ import { commentsHr as t } from "./messages.hr";
 import { abilities, type Comment } from "./model";
 import { feedKey, type StudentFeed } from "./student-feed";
 import { commentsPort } from "./port";
+import { bindCommentScope } from "./guard-node";
 
 /** The open comments placed in the text, in the order of the text. */
 export function openInText(comments: readonly Comment[]): Comment[] {
@@ -98,6 +99,9 @@ function SessionCard({ feed, documentId, session }: CardProps) {
     return () => { watch.close(); if (watchRef.current === watch) watchRef.current = null; };
   }, [tag, at, clear]);
   const current = useCallback(() => watchRef.current !== null && !watchRef.current.ended(), []);
+  useLayoutEffect(() => {
+    if (editor) return bindCommentScope(editor, { documentId, current });
+  }, [editor, documentId, current]);
   const port = useMemo(() => commentsPort({ current }), [current]);
   // The port remembers anchors by their original place object. Project new places without replacing those keys.
   const comments = useMemo(() => {
