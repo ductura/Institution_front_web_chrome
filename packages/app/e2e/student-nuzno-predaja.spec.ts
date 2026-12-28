@@ -3,6 +3,7 @@
 // state for the rehearsal, the top bar and step 3. The server is the VIZ "puno" scenario over the
 // contract's vectors, with the declaration, the withdrawal and the mentor's proof requests answered
 // per test. Every person, course, text and identifier is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, setTheme, settle } from "./a11y/check";
 import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
@@ -87,6 +88,7 @@ for (const width of [390, 1280]) {
     test(`PR-1, P-17: Predaja rada is whole and in view with its count (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page, { declaration: DRAFT });
+      await startWithEditorPanel(page);
       await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
       await setTheme(page, theme);
       await openWorkTab(page, width);
@@ -108,6 +110,7 @@ for (const width of [390, 1280]) {
   test(`P-17: with a confirmed declaration the count names no declaration, and the link keeps its name (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { declaration: CONFIRMED });
+    await startWithEditorPanel(page);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await openWorkTab(page, width);
     const link = submitLink(page);
@@ -163,6 +166,7 @@ for (const [name, declaration, words, missing] of [
     await openAllFolds(page);
     await axe(page, info, `pregled-${name}`);
 
+    await startWithEditorPanel(page);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await skipGuide(page);
     await page.getByRole("tab", { name: /^Rad/ }).click();

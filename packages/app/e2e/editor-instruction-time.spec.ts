@@ -1,3 +1,4 @@
+import { startWithEditorPanel } from "./open-editor-panel";
 import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 import { openClipboardWork } from "./fixtures/clipboard-work";
 import { expect, test } from "./fixtures/test";
@@ -20,6 +21,7 @@ for (const [width, instructions, expected] of [
         wordMin: 1500, wordMax: 3000, readAt: null, acknowledgedAt: "2025-11-03T09:20:00.000Z",
       } });
     });
+    await startWithEditorPanel(page);
     await openClipboardWork(page, context);
     const drawer = page.getByRole("dialog", { name: "Bočni panel" });
     if (width === 400) {

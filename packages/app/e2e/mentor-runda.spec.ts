@@ -2,6 +2,7 @@
 // and "Priprema za konzultacije" in the student's Mentor tab, and "Pregled runde" on the mentor's N-16.
 // The server is the VIZ "puno" scenario over the contract's vectors, with the reads of these items answered
 // per test. Every person, course, text and identifier is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -22,6 +23,7 @@ const TASKS = { tasks: [
 
 /** `ownReturn`: the return is this work's (its document id is taken from the editor's first work read). */
 async function student(page: Page, posted: unknown[], failReturns = false, ownReturn = false) {
+  await startWithEditorPanel(page);
   const server = generatedServer("puno");
   let workId = "";
   let reading: unknown = PLACE;

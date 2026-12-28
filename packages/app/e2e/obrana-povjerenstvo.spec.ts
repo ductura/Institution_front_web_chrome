@@ -1,5 +1,6 @@
 // V19: "Priprema za obranu" asks as one of three members of an imagined committee, and as the assignment's own criteria.
 // By keyboard, at 1440 and 360 px and in both themes. Every person and text is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { axe, setTheme } from "./a11y/check";
 import { expect, test } from "./fixtures/test";
@@ -23,6 +24,7 @@ for (const width of [1440, 360]) {
       const result = server.answer("student", req.method(), path);
       return result === "hang" ? undefined : route.fulfill(result);
     });
+    await startWithEditorPanel(page);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     const skip = page.getByRole("button", { name: "Preskoči vodič" });
     await skip.waitFor({ state: "visible", timeout: 3000 }).then(() => skip.click(), () => undefined);
