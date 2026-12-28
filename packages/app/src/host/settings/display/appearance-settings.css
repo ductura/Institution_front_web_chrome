@@ -1555,3 +1555,12 @@ html .resetWindow .savedInner input[type=checkbox],html .appearancePanel .askRes
 .resetWindow summary { padding:12px 0; cursor:pointer; }
 html .resetWindow .savedInner :is(button,input[type=text]) { min-height:44px; margin:0; }
 html .resetWindow .savedInner input[type=text] { padding:8px 12px; border:1px solid var(--appearance-line); color:inherit; border-radius:12px; width:100%; box-sizing:border-box; background:var(--appearance-wash); }
+
+/* Preserve a 44px target even when a narrow panel reserves space for the scrollbar. */
+html .appearancePanel .iconTabs button { min-width:44px; }
+@media (max-width:370px) {
+  html .appearancePanel .iconGrid,
+  html .appearancePanel .sectionContents .pagePalette .tones {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
