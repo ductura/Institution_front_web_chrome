@@ -630,9 +630,9 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const { tint, setTint, zoom, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [paragraphId, setParagraphId] = useState<string | null>(null);
   const [hunt, setHunt] = useState<string | null>(null);
-  const finding = paragraphId !== null || hunt !== null;
-  const reports = useMemo(() => finding ? reportsOf(allChanges) : [], [allChanges, finding]);
   const [without, setWithout] = useState<{ change: number; at: number } | null>(null);
+  const needsReports = paragraphId !== null || hunt !== null || without !== null;
+  const reports = useMemo(() => needsReports ? reportsOf(allChanges) : [], [allChanges, needsReports]);
   const lineage = useMemo(() => (paragraphId !== null || without !== null ? lineageOf(histories, n) : null), [paragraphId, without, histories, n]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerButton = useRef<HTMLButtonElement>(null);
@@ -1038,7 +1038,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
   // R-43: the sheet without one insertion. Any move in the record turns it off.
-  const left = useMemo(() => (without !== null && lineage !== null && nodes !== null ? withoutChange(nodes, lineage, without.change) : null), [without, lineage, nodes]);
+  const left = useMemo(() => (without !== null && lineage !== null && nodes !== null ? withoutChange(nodes, lineage, without.change, reports) : null), [without, lineage, nodes, reports]);
   const places = useMemo(() => (left !== null && lineage !== null && without !== null && nodes !== null ? placesOf(left, lineage, without.change, nodes) : null), [left, lineage, without, nodes]);
   if (hunt !== null && (scoped !== hunt || compare || peekAt !== null || !popOpen)) setHunt(null);
   if (without !== null && (without.at !== n || playing || compare || peekAt !== null || !popOpen || left === null)) setWithout(null);
@@ -1401,7 +1401,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
             revision: player.end === "complete" && gaps.length === 0
               ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
           trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "", levelOf }}
-          without={lineage !== null && nodes !== null && !compare && !peeking && !gaps.length && player.end === "complete" && <WithoutChoice nodes={nodes} lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setHunt(null); setPlaying(false); setWithout({ change: index, at: n }); }} />}
+          without={lineage !== null && nodes !== null && !compare && !peeking && !gaps.length && player.end === "complete" && <WithoutChoice reports={reports} nodes={nodes} lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setHunt(null); setPlaying(false); setWithout({ change: index, at: n }); }} />}
           huntTotal={player.total} onHunt={() => { setPlaying(false); setCompare(false); setHunt(paragraphId); choose(paragraphId); closeDialog(); }}
           isScoped={scoped === paragraphId} narrowed={scoped !== null}
           onOnly={() => { choose(paragraphId); closeDialog(); }} onWhole={() => { choose(null); closeDialog(); }}
