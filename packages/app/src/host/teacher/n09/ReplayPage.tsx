@@ -70,6 +70,7 @@ import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
 import { CAPTION_SECONDS, captionOf, captionReview, sentences } from "./captioned";
+import { chartEvent } from "./chart-event";
 import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
@@ -1023,7 +1024,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
     : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
     : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
-  const spoken = change === null ? t.startLive : held ? "" : describeChange(n, change.kind, parts, change);
+  const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
+  const spoken = change === null ? t.startLive : held ? "" : chart?.spoken ?? describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
@@ -1566,7 +1568,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       </div>
       </div>
       <div id="tijek" className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
-        <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+        <Panel chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}

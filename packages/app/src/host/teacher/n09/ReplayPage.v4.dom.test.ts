@@ -10,10 +10,12 @@ import vectors from "@/client/migration-contract-vectors.generated.json" with { 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import { V3_SOURCE } from "@/client/replay-record/replay-record-v3.fixture";
-import { tiptapToCanonicalV4 } from "@/editor/interop-v4";
+import { chartEvent } from "./chart-event";
+import { replayBlocks } from "@/components/replay/replay-view";
+import { canonicalToTiptapV5, tiptapToCanonicalV4 } from "@/editor/interop-v4";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
-import type { ReplayRecord } from "@/client/replay-record/replay-player";
+import type { ReplayPlayerChange, ReplayRecord } from "@/client/replay-record/replay-player";
 import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/revision-zero";
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -274,6 +276,39 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(changes[1]!.textContent).toContain(em.level("observed"));
     expect(changes[2]!.textContent).toContain(restored);
     expect(changes[2]!.textContent).not.toContain(messagesHr.summary.evidenceKind);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: names an image linked to a table at its own step, including the step that assigns its id", async (role) => {
+    const tableId = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1";
+    const image = {
+      nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc2", widthPercent: 60, align: "center", landscape: false,
+      attachmentId: "ffffffff-ffff-4fff-8fff-ffffffffffff", attachmentSha256: "0".repeat(64),
+      chartSource: { kind: "bar", tableId, tableSha256: "a".repeat(64) },
+    };
+    const record = await buildRecordV4([[
+      s => s.tr.insert(s.doc.content.size, s.schema.nodes.table!.create({
+        nodeId: tableId, rows: [["A", "B"], ["12", "24"]], header: true, stripes: true, landscape: false,
+      })),
+      s => s.tr.insert(s.doc.content.size, s.schema.nodes.image!.create({ ...image, nodeId: null }))
+        .setNodeAttribute(s.doc.content.size, "nodeId", image.nodeId),
+    ], [
+      s => s.tr.setNodeMarkup(s.doc.content.size - 1, undefined, { ...image, attachmentSha256: "1".repeat(64) }),
+    ]], { version: 5 });
+    serveV4([], record, {}, REVISION_ZERO_V5_JCS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    const press = (label: string) => act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const row = () => win.querySelector("#rp-tabpanel button[aria-current=step]")?.textContent;
+    const spoken = () => win.querySelector("[role=status] b")!.parentElement!.textContent;
+    press(m.last);
+    expect(row()).toContain("Promijenjena slika");
+    expect(spoken()).toContain("Promijenjena slika s vezom na tablicu.");
+    press(m.stepBack);
+    expect(row()).toContain("Dodana slika");
+    expect(spoken()).toContain("Dodana slika s vezom na tablicu.");
+    press(m.stepBack);
+    expect(row()).not.toContain("slika");
+    expect(spoken()).not.toContain("vezom na tablicu");
   });
 
   it.each(["teacher", "student"] as const)("%s: a work of document v5 plays with its struck text, alignment and list levels", async (role) => {
@@ -691,5 +726,56 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const missing = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
     expect(missing.textContent).not.toContain(m.withheld);
     expect(missing.textContent).toContain(messagesHr.replay.notFound);
+  });
+});
+
+// The v5 reader checks plain objects, including the nested chart link. Use the same realm as the replay tests.
+describe("the recorded table link of an image", () => {
+  const tableId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const table = { type: "table", id: tableId, rows: [["A", "B"], ["12", "24"]], header: true, stripes: true, landscape: false };
+  const image = {
+    type: "image", id, widthPercent: 60, align: "center", landscape: false,
+    attachmentId: "ffffffff-ffff-4fff-8fff-ffffffffffff", attachmentSha256: "0".repeat(64),
+    source: "Izvor: izrada autora prema Tablici 1",
+  };
+  const chartSource = { kind: "line", tableId, tableSha256: "a".repeat(64) };
+  const linked = { ...image, chartSource };
+  function nodes(...blocks: object[]) {
+    const json = canonicalToTiptapV5({ schemaVersion: 5, sources: [], nodes: blocks } as never);
+    const state = replayBlocks(json);
+    if (!state) throw new Error("Unreadable test document");
+    return state;
+  }
+  const insert: ReplayPlayerChange = { index: 1, source: "editor", kind: "insert", blockIds: [id], segment: 0 };
+  const replace: ReplayPlayerChange = { ...insert, kind: "replace" };
+
+  it("distinguishes a reference from a match, and a missing table from a table with changed data", () => {
+    const ordinary = { type: "paragraph", id: tableId, children: [] };
+    const missing = chartEvent(insert, nodes(ordinary), nodes(ordinary, linked));
+    expect(missing?.detail).toContain("nije dostupna");
+    expect(missing?.spoken).toContain(missing!.detail);
+    expect(chartEvent(insert, nodes(table), nodes(table, linked))?.detail).toBe("Zapis slike upućuje na tablicu.");
+    expect(chartEvent(insert, nodes(table), nodes(table, image))).toBeNull();
+  });
+
+  it("does not rename formatting, table edits, a link alone, or a separately labelled change", () => {
+    const before = nodes(table, linked);
+    expect(chartEvent(replace, before, nodes(table, { ...linked, title: "Novo" }))).toBeNull();
+    expect(chartEvent(replace, before, nodes(table, { ...linked, chartSource: { ...chartSource, kind: "bar" } }))).toBeNull();
+    expect(chartEvent({ ...replace, blockIds: [tableId] }, before, nodes({ ...table, header: false }, linked))).toBeNull();
+    expect(chartEvent({ ...insert, source: "unattributed" }, nodes(table), before)).toBeNull();
+    expect(chartEvent({ ...insert, studio: "continuation" }, nodes(table), before)).toBeNull();
+  });
+
+  it("keeps the original wording when the image or step is ambiguous or a state cannot be read", () => {
+    const before = nodes(table);
+    const after = nodes(table, linked);
+    expect(chartEvent(insert, null, after)).toBeNull();
+    expect(chartEvent(insert, before, null)).toBeNull();
+    expect(chartEvent(insert, before, [after[0]!, { ...after[1]! }])).toBeNull();
+    expect(chartEvent(insert, after, [...after, after[1]!])).toBeNull();
+    expect(chartEvent({ ...insert, blockIds: [tableId, id] }, before, after)).toBeNull();
+    expect(chartEvent(replace, nodes({ type: "paragraph", id, children: [] }), nodes(linked))).toBeNull();
   });
 });
