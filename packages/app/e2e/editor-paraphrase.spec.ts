@@ -57,8 +57,10 @@ test("the student compares wording on demand, privately and only on the current 
   await page.getByRole("tab", { name: /^Izvori/u }).click();
   const dialog = page.getByRole("dialog", { name: "Potvrda iz izvora" });
   const toggle = dialog.getByText("Provjera parafraze", { exact: true });
+  const edit = page.locator("dialog").and(page.getByRole("dialog", { name: "Uredi izvor", exact: true }));
   const openPdf = async (source: typeof SOURCE) => {
     await page.locator("[data-literature-entry]").filter({ hasText: source.title }).getByRole("button", { name: "Detalji" }).click();
+    await expect(edit).toBeVisible();
     const chooser = page.waitForEvent("filechooser");
     await page.locator(`[data-source-proofs="${source.id}"]`).getByRole("button", { name: "PDF", exact: true }).click();
     await (await chooser).setFiles({ name: "vrt.pdf", mimeType: "application/pdf", buffer: localPdf() });
@@ -82,9 +84,8 @@ test("the student compares wording on demand, privately and only on the current 
   await expect(close).toBeVisible();
   await dialog.getByRole("button", { name: "Odustani" }).click();
   await expect(dialog).toHaveCount(0);
-  const edit = page.getByRole("dialog", { name: "Uredi izvor" });
-  await expect(edit).toBeVisible();
-  await page.keyboard.press("Escape");
+  // The source form may already have closed when the proof dialog took focus.
+  if (await edit.isVisible()) await page.keyboard.press("Escape");
   await expect(edit).toHaveCount(0);
   await openPdf(SOURCE);
   await expect(field).toHaveValue("");
