@@ -238,7 +238,8 @@ for (const [side, label] of [["left", "Lijevo"], ["right", "Desno"]] as const) {
     const paper = await editor.boundingBox();
     const box = await picture.boundingBox();
     const y = box!.y + box!.height / 2;
-    expect((await end.boundingBox())!.y).toBeLessThan(y);
+    // Selection can remount the end band during pagination. Require its measured position.
+    await expect.poll(async () => (await end.boundingBox())?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(y);
     await page.mouse.click(side === "left" ? paper!.x + paper!.width - 20 : paper!.x + 20, y);
     await page.keyboard.type(" Kraj");
     await expect(editor.locator("p").last()).toHaveText("Poslije slike. Kraj");
