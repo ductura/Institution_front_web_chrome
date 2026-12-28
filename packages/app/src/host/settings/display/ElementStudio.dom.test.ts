@@ -143,3 +143,91 @@ it("recognises student results, expandable instructions, course data and questio
     expect(localStorage.getItem("studio-test.elements")).toBe(JSON.stringify(prefs));
   }finally{act(()=>root.unmount());localStorage.removeItem("studio-test.elements");document.body.innerHTML="";}
 });
+it("filters by kind, highlights every matching element and compares edits without persisting",async()=>{
+  document.body.innerHTML='<main><h1>Zadaci</h1><button>A</button><button>B</button></main><footer></footer>';
+  const root=createRoot(document.querySelector("footer")!);
+  function Probe(){
+    const studio=useElementStudio({storage:"studio-test",route:"/student/moji-zadaci",role:"student",light:false});
+    return h("div",{},studio.layers,studio.control);
+  }
+  const click=(selector:string)=>act(()=>document.querySelector<HTMLButtonElement>(selector)!.click());
+  const select=(value:string)=>act(()=>{
+    const input=document.querySelector<HTMLSelectElement>(".elementSheet select")!;
+    input.value=value;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  const frame=()=>act(async()=>{await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));});
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(()=>new DOMRect(30,40,120,40));
+  const {showModal,close}=HTMLDialogElement.prototype;
+  Object.assign(HTMLDialogElement.prototype,{showModal(this:HTMLDialogElement){this.open=true;},close(this:HTMLDialogElement){this.open=false;}});
+  try{
+    act(()=>root.render(h(Probe)));
+    click(".elementEntry button");
+    click(".elementListToggle");
+    select("button");
+    expect(document.querySelectorAll(".elementChoice")).toHaveLength(2);
+    click(".elementChoice");
+    expect(document.querySelectorAll(".elementPointer")).toHaveLength(1);
+    select("1");
+    expect(document.querySelectorAll(".elementPointer")).toHaveLength(2);
+    click(".elementPresets button");
+    expect(document.querySelectorAll("[data-personal-element]")).toHaveLength(2);
+    const sheet=document.head.querySelector("style:last-child");
+    click(".elementPresets button:last-child");
+    await frame();
+    expect(document.head.querySelector("style:last-child")).toBe(sheet);
+    expect(sheet?.textContent).toContain("blur(12px)");
+    click(".elementSource button");
+    expect(document.querySelectorAll("[data-personal-element]")).toHaveLength(0);
+    click(".elementSource button");
+    expect(document.querySelectorAll("[data-personal-element]")).toHaveLength(2);
+    click(".elementFold");
+    expect(document.querySelector(".elementSheet")?.getAttribute("data-mini")).toBe("true");
+    expect(localStorage.getItem("studio-test.elements")).toBeNull();
+  }finally{act(()=>root.unmount());vi.restoreAllMocks();Object.assign(HTMLDialogElement.prototype,{showModal,close});localStorage.removeItem("studio-test.elements");document.body.innerHTML="";}
+});
+
+it("applies one edit to two selected controls and restores their note",()=>{
+  document.body.innerHTML='<main><button>Privatni opis</button><button>Privatni opis</button></main><footer></footer>';
+  const root=createRoot(document.querySelector("footer")!);
+  function Probe(){
+    const studio=useElementStudio({storage:"studio-test",route:"/student/moji-zadaci",role:"student",light:false});
+    return h("div",{},studio.layers,studio.control);
+  }
+  const click=(selector:string)=>act(()=>document.querySelector<HTMLButtonElement>(selector)!.click());
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(()=>new DOMRect(30,40,120,40));
+  const {showModal,close}=HTMLDialogElement.prototype;
+  Object.assign(HTMLDialogElement.prototype,{showModal(this:HTMLDialogElement){this.open=true;},close(this:HTMLDialogElement){this.open=false;}});
+  try{
+    act(()=>root.render(h(Probe)));
+    click(".elementEntry button");
+    click(".studioMulti");
+    click(".elementListToggle");
+    click(".elementChoice");
+    click(".elementChoice:last-child");
+    click(".studioEdit");
+    click(".elementPresets button");
+    click(".studioNote");
+    click(".elementFold");
+    expect(document.querySelector("textarea")).toBeNull();
+    click(".studioNote");
+    expect(document.querySelector(".elementSheet")?.getAttribute("data-mini")).toBe("false");
+    const area=document.querySelector("textarea")!;
+    expect(document.activeElement).toBe(area);
+    act(()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(area,"Uskladi gumbe");
+      area.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    click(".elementFold");
+    click(".studioNote");
+    expect(document.querySelector("textarea")?.value).toBe("Uskladi gumbe");
+    click(".elementDone");
+    expect(Object.keys(JSON.parse(localStorage.getItem("studio-test.elements")!))).toHaveLength(2);
+    expect(document.querySelectorAll("main [data-personal-element]")).toHaveLength(2);
+    click(".studioNotes");
+    expect(document.querySelector(".studioJournal p")?.textContent).toBe("Uskladi gumbe");
+    click(".studioJournal article button");
+    expect(document.querySelectorAll(".elementPointer")).toHaveLength(2);
+    expect(document.querySelector("textarea")?.value).toBe("Uskladi gumbe");
+  }finally{act(()=>root.unmount());vi.restoreAllMocks();Object.assign(HTMLDialogElement.prototype,{showModal,close});localStorage.clear();document.body.innerHTML="";}
+});

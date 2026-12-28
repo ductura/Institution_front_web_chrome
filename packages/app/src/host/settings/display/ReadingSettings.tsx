@@ -1,4 +1,5 @@
 "use client";
+import {usePreviewArea} from "./PreviewArea";
 import {useEffect} from "react";
 import "./appearance-settings-reading.css";
 
@@ -30,14 +31,17 @@ export function useReading(value?: Reading) {
 export function ReadingSettings({value,change,preview}:{
   value?:Reading; change:(value?:Reading)=>void; preview:(value?:Reading)=>void;
 }) {
+  const area=usePreviewArea();
   return <fieldset className="readingSettings">
+    {area.overlay}
+    <div className="readingExample" aria-hidden="true"><span>Primjer prikaza</span><strong>Otvori zadatak</strong><small>Rok predaje</small></div>
     <legend>Čitljivost</legend>
     {options.map(([key,title,description])=>{
       const next = parseReading({...value,[key]:!value?.[key]});
       return <button type="button" role="switch" aria-label={title} aria-checked={!!value?.[key]}
         data-reading-option={key} key={key}
-        onPointerEnter={e=>{if(e.pointerType==="mouse")preview(next??{});}}
-        onPointerLeave={()=>preview()} onClick={()=>change(next)}>
+        onPointerEnter={e=>{if(e.pointerType==="mouse"){area.show(key);preview(next??{});}}}
+        onPointerLeave={()=>{area.show();preview();}} onClick={()=>{area.show(key,true);change(next);}}>
         <span>{title}<small>{description}</small></span><i aria-hidden="true"/>
       </button>;
     })}

@@ -53,3 +53,52 @@ it("checks the session and requests an explicit choice before writing a backup",
     expect(host.textContent).toContain("Provjeri račun");
   }finally{act(()=>root.unmount());localStorage.clear();}
 });
+
+it("shows why sync is unavailable while keeping local backups available when signed out",()=>{
+  const host=document.createElement("div"),root=createRoot(host);
+  const capture=vi.fn();
+  function Probe(){
+    return useLookSync({storage:"offline",account:false,ready:true,capture,apply:vi.fn()}).control;
+  }
+  try{
+    call.mockClear();
+    act(()=>root.render(h(Probe)));
+    expect(host.textContent).toContain("Potrebna je prijava");
+    expect(host.textContent).toContain("Preuzmi sve izglede");
+    expect(host.textContent).not.toContain("Provjeri račun");
+    expect(call).not.toHaveBeenCalled();
+  }finally{act(()=>root.unmount());}
+});
+
+it("round-trips private notes for different screens and roles without sending another account's data",async()=>{
+  const {bookKey}=await import("./element-notes");
+  const host=document.createElement("div"),root=createRoot(host);
+  const rows={items:[{background:{id:"black"}}],selected:0};
+  const capture=()=>({dark:rows,pale:rows,snapshot:{desk:{},profile:{},zoom:100}});
+  function Probe(){return useLookSync({storage:"device",account:true,ready:true,capture,apply:vi.fn()}).control;}
+  const click=async (label:string)=>act(async()=>{
+    Array.from(host.querySelectorAll("button")).find(b=>b.textContent?.includes(label))!.click();
+  });
+  const mine=bookKey("confirmed"),other=bookKey("other");
+  const notes={a:[{ids:["h1"],text:"Prvo"}],b:[{ids:["a","b"],text:"Drugo"}]};
+  let remote={revision:0,data:""};
+  call.mockImplementation(async (op:string,{body})=>{
+    if(op==="profile.me.get")return {ok:true,body:{journalScope:"confirmed"}};
+    if(op==="profile.appearance.put")remote={revision:body.revision+1,data:body.data};
+    return {ok:true,body:remote};
+  });
+  try{
+    localStorage.setItem(mine,JSON.stringify(notes));
+    localStorage.setItem(other,JSON.stringify({c:[{ids:["x"],text:"NE PRENOSI"}]}));
+    await act(async()=>root.render(h(Probe)));
+    await click("Provjeri račun");await click("Zadrži izgled");
+    expect(JSON.parse(remote.data).notes).toEqual(notes);
+    expect(remote.data).not.toContain("NE PRENOSI");
+    await click("Isključi");localStorage.removeItem(mine);
+    await click("Provjeri račun");await click("Zamijeni lokalne");
+    expect(JSON.parse(localStorage.getItem(mine)!)).toEqual(notes);
+    expect(localStorage.getItem(other)).toContain("NE PRENOSI");
+    localStorage.setItem(mine,"{}");await click("Uskladi sada");
+    expect(JSON.parse(remote.data).notes).toEqual({});
+  }finally{act(()=>root.unmount());localStorage.clear();}
+});

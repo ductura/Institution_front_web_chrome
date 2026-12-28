@@ -228,7 +228,7 @@ function CourseRow({ course, now }: { course: TeacherCourse; now: number }) {
   const view = useCourseProgress(course, node);
   const submitted = view?.kind === "ready" ? view.measures[0] : null;
   return <a className={ui.course} href={appHref(base, coursePagePath(course.id))}>
-    <span>{course.name}{!hiddenFields.includes(view?.kind === "ready" ? "enrollment" : "year") && <small>{view?.kind === "ready" ? hrCount(view.students, [t.students.one, t.students.few, t.students.many]) : course.academicYear}</small>}</span>
+    <span>{course.name}{!hiddenFields.includes(view?.kind === "ready" ? "enrollment" : "year") && <small data-card-detail={view?.kind === "ready" ? "enrollment" : "year"}>{view?.kind === "ready" ? hrCount(view.students, [t.students.one, t.students.few, t.students.many]) : course.academicYear}</small>}</span>
     <small className={ui.meter} ref={node}>
       {view?.kind === "ready" && submitted?.shown ?
         <><ProgressBar view={view} />

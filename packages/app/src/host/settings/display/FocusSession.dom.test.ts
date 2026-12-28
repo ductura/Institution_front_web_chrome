@@ -10,7 +10,7 @@ const host=document.createElement("div");
 let root:ReturnType<typeof createRoot>;
 function Fixture({owner,role,route}:{owner:string;role:string;route:string}){
   const session=useFocusSession({storage:owner,role,route});
-  return h("div",{},session.control,h("output",{},session.hint));
+  return h("div",{},session.indicator,session.control,h("output",{},session.hint));
 }
 const render=(owner="a",role="student",route="/student/moji-zadaci")=>act(()=>root.render(h(Fixture,{owner,role,route})));
 const click=(selector:string)=>act(()=>host.querySelector<HTMLButtonElement>(selector)!.click());
@@ -83,4 +83,15 @@ it("ignores an invalid saved mode, restores on remount and stops on demand",()=>
   click(".focusActions button:last-child");
   expect(html.dataset.focusSession).toBeUndefined();
   expect(sessionStorage.getItem("a.focus")).toBeNull();
+});
+it("keeps the session clock and stop controls available after leaving the editor",()=>{
+  render("a","student","/student/radni-prostor/work");
+  click(".focusBegin");
+  expect(html.dataset.focusSession).toBe("writing");
+  render();
+  expect(host.querySelector(".focusIndicator [role=timer]")?.textContent).toBe("45:00");
+  click(".focusIndicator button");
+  expect(host.querySelector(".focusIndicator strong")?.textContent).toBe("Pauza");
+  click(".focusIndicator button:last-child");
+  expect(host.querySelector(".focusIndicator")).toBeNull();
 });

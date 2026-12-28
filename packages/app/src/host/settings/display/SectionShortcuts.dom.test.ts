@@ -21,7 +21,7 @@ it("pins and opens sections across panel visits without intercepting text entry,
   try {
     render("one");
     click(".appearanceButton");
-    click(".sectionShortcuts div:nth-of-type(3) button");
+    click('.sectionShortcuts div:has([aria-label="Prečac za Pozadina"]) button');
     expect(host.querySelector(".pinnedSections button")!.textContent).toBe("Pozadina");
     const select=host.querySelector<HTMLSelectElement>('[aria-label="Prečac za Pozadina"]')!;
     act(()=>{select.value="3";select.dispatchEvent(new Event("change",{bubbles:true}));});
@@ -63,4 +63,23 @@ it("pins and opens sections across panel visits without intercepting text entry,
       expect(host.querySelector(".settingsPart[data-current] .sectionLink")!.textContent).toContain(name);
     });
   } finally { act(()=>root.unmount());host.remove();localStorage.clear(); }
+});
+
+it("keeps category order in the expanded view and reserves session controls for editors",()=>{
+  const host=document.createElement("div");
+  const root=createRoot(host);
+  const click=(q:string)=>act(()=>host.querySelector<HTMLButtonElement>(q)!.click());
+  try {
+    act(()=>root.render(h(AppearanceProvider,{children:h("div",{},h(AppearanceButton,{}),h(StudentBackground,{owner:"groups"}))})));
+    click(".appearanceButton");
+    const names=()=>Array.from(host.querySelectorAll<HTMLElement>(".sectionLink,.motionCatalogue,.appearanceCategory"),el=>
+      el.dataset.section??(el.matches(".motionCatalogue")?"Animacije":el.textContent));
+    const first=names();
+    expect(first).not.toContain("Fokus");
+    expect(first.slice(0,7)).toEqual(["Vizualni stil","Pozadina","Boje i akcenti","Tipografija","Ikone","Stakleni prozori","Animacije"]);
+    expect(first.slice(-3)).toEqual(["Račun i podaci","Moj račun","Sinkronizacija"]);
+    click(".settingsLayout button:last-child");
+    expect(names()).toEqual(first);
+    expect(host.querySelector("details.motionCatalogue")?.hasAttribute("open")).toBe(true);
+  } finally {act(()=>root.unmount());localStorage.clear();}
 });

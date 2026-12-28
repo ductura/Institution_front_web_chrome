@@ -53,3 +53,21 @@ html .appearancePanel .focusSession [role=timer] { font-size:var(--fs-title-sm);
     display:none;
   }
 }
+.focusIndicator {
+  position:fixed; z-index:90; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
+  display:flex; align-items:center; padding:0 6px 0 14px; gap:5px; background:var(--card); color:var(--ink);
+  border-radius:30px; border:1px solid color-mix(in srgb,currentColor 18%,transparent);
+  box-shadow:0 5px 24px #0002; font-size:var(--fs-sm); font-variant-numeric:tabular-nums;
+}
+.focusIndicator strong {display:flex;align-items:center;gap:7px;}
+.focusIndicator strong::before {content:"";width:6px;height:6px;border-radius:100%;background:var(--page-accent,currentColor);}
+.focusIndicator[data-paused] strong::before {opacity:.4}
+.focusIndicator button {display:grid;place-items:center;min-height:44px;min-width:44px;padding:0 7px;border:0;border-radius:24px;color:inherit;background:transparent;font:inherit;}
+.focusIndicator button:hover {background:color-mix(in srgb,currentColor 9%,transparent);}
+@media print {.focusIndicator {display:none}}
+@media screen {
+  html[data-focus-session=writing] :is(.ProseMirror,[contenteditable=true]):focus {caret-color:var(--ink);outline:2px solid color-mix(in srgb,currentColor 30%,transparent);outline-offset:3px}
+  html[data-focus-session=review] [data-thread-number][data-active=true] {outline:2px solid currentColor;outline-offset:2px}
+  html[data-focus-session=reading] [data-editor-chrome] {filter:saturate(.25)}
+  html[data-focus-session=reading] [data-editor-chrome]:is(:focus-within,:hover) {filter:none}
+}

@@ -57,3 +57,30 @@ it("binds by name, follows renames and keeps themes and deleted looks apart",()=
     localStorage.removeItem(storage+".light.spaces");
   }
 });
+
+it("previews a presentation without saving and creates the requested workspace on demand",()=>{
+  const host=document.createElement("div");
+  const root=createRoot(host);
+  const calls:string[]=[];
+  const storage="ductura.student.background.v1.template-test";
+  try{
+    act(()=>root.render(h(Workspaces,{storage,names:["A"],active:0,choose:()=>{},preview:id=>calls.push(id??"end"),
+      create:(_,id)=>calls.push("save-"+id)})));
+    const grid=host.querySelectorAll<HTMLButtonElement>(".spaceGrid button");
+    expect(grid.length).toBe(10);
+    for(const i of [4,5,4,5]){
+      const enter=new MouseEvent("pointerover",{bubbles:true});
+      Object.defineProperty(enter,"pointerType",{value:"mouse"});
+      act(()=>{grid[i]!.dispatchEvent(enter);});
+    }
+    expect(calls).toEqual([]);
+    act(()=>grid[5]!.click());
+    expect(host.querySelector(".spaceSample")?.textContent).toContain("Sora");
+    const trial=host.querySelector<HTMLButtonElement>(".spaceSample button")!;
+    act(()=>{trial.dispatchEvent(new Event("pointerdown",{bubbles:true}));trial.dispatchEvent(new Event("pointerup",{bubbles:true}));});
+    expect(calls.slice(-2)).toEqual(["present","end"]);
+    expect(localStorage.getItem(storage+".spaces")).toBeNull();
+    act(()=>host.querySelector<HTMLButtonElement>(".spaceTemplate button")!.click());
+    expect(calls.at(-1)).toBe("save-present");
+  }finally{act(()=>root.unmount());localStorage.removeItem(storage+".spaces");}
+});

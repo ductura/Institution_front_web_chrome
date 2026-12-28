@@ -1,5 +1,6 @@
 "use client";
-import {useEffect, useState, useSyncExternalStore} from "react";
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
+import {createPortal} from "react-dom";
 import {watchScreen} from "./screen-changes";
 import "./card-fields.css";
 
@@ -120,6 +121,63 @@ export function useHiddenCardFields(){
   return useSyncExternalStore(subscribe,()=>visiblePage,()=>empty);
 }
 
+type Box={x:number;y:number;w:number;h:number};
+const tileIndex:Record<string,number>={institutions:2,latest:3,memory:4};
+function fieldElements(id:Field) {
+  const tile=tileIndex[id];
+  const selector=tile?'[data-card-tiles~="'+id+'"] > figure:nth-child('+tile+') > [role=group] > p:nth-child(2)':
+    '[data-card-detail="'+id+'"]';
+  return extra(id)?discover().filter(row=>row.id===id).map(row=>row.el):Array.from(document.querySelectorAll<HTMLElement>(selector));
+}
+// A temporary, read-only view over the real page. Nothing from the page enters storage.
+function FieldPreview({id,label,shown,close,apply}:{id:Field;label:string;shown:boolean;close:()=>void;apply:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [boxes,setBoxes]=useState<Box[]>([]);
+  useLayoutEffect(()=>{
+    const layer=dialog.current!;
+    const previous=document.activeElement;
+    layer.showModal();
+    let frame=0;
+    function measure(){
+      frame=0;
+      const next:Box[]=[];
+      for(const el of fieldElements(id)){
+        if(el.closest(excluded+",[hidden],[role=alert],[aria-live=assertive]")||el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)continue;
+        const rect=el.getBoundingClientRect();
+        const x=Math.max(rect.left-3,3),y=Math.max(rect.top-2,3);
+        const w=Math.min(rect.right+3,innerWidth-3)-x,h=Math.min(rect.bottom+2,innerHeight-3)-y;
+        if(w>=8&&h>=8)next.push({x,y,w,h});
+        if(next.length===48)break;
+      }
+      setBoxes(next);
+    }
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
+    const watch=watchScreen(schedule,["data-card-detail","data-card-tiles","data-appearance-field","data-appearance-label","data-appearance-field-hidden"]);
+    schedule();
+    window.addEventListener("resize",schedule);
+    window.addEventListener("scroll",schedule,true);
+    return ()=>{
+      watch.disconnect();cancelAnimationFrame(frame);
+      window.removeEventListener("resize",schedule);window.removeEventListener("scroll",schedule,true);
+      layer.close();
+      if(previous instanceof HTMLElement&&previous.isConnected)previous.focus({preventScroll:true});
+    };
+  },[id]);
+  const above=boxes.length>0&&boxes[0]!.y>innerHeight/2;
+  const mask="path(evenodd, 'M0 0 H"+innerWidth+" V"+innerHeight+" H0 Z "+
+    boxes.map(box=>"M"+box.x+" "+box.y+"h"+box.w+"v"+box.h+"h-"+box.w+"z").join(" ")+"')";
+  return createPortal(<dialog data-element-editor="" className="cardPreview" aria-label="Pregled podatka na karticama" ref={dialog} onCancel={event=>{event.preventDefault();close();}}>
+    {boxes.length>0&&<div className="cardPreviewHaze" style={{clipPath:mask}}/>}
+    {boxes.map((box,i)=><div className="cardPreviewOutline" key={i} style={{left:box.x,insetBlockStart:box.y,width:box.w,height:box.h}}/>)}
+    <div className="cardPreviewBar" data-above={above}>
+      <strong>{label}</strong>
+      <small role="status">{boxes.length?(shown?"Trenutno prikazano":"Privremeno prikazano"):"Podatak nije u vidljivom dijelu stranice."}</small>
+      <button type="button" onClick={close}>Natrag</button>
+      <button type="button" onClick={apply}>{shown?"Sakrij":"Prikaži"}</button>
+    </div>
+  </dialog>,document.body);
+}
+
 function PreviewCleanup({clear}:{clear:(value:undefined)=>void}){
   useEffect(()=>()=>clear(undefined),[clear]);
   return null;
@@ -130,13 +188,18 @@ export function useCardFields(props:Props){
   const key=props.storage+".cardFields";
   const [saved,set]=useState(()=>({key,data:read(key)}));
   const [trial,preview]=useState<Field[]>();
+  const [selected,spot]=useState<Field>();
   const [temporary,warn]=useState(false);
   const group=groups[space];
 
   const hidden=saved.key===key ? saved.data[space]??empty : empty;
-  const extras=useDetails(trial??hidden,props.route,space);
+  const visible=useMemo(()=>selected?hidden.filter(field=>field!==selected):trial??hidden,[selected,trial,hidden]);
+  const extras=useDetails(visible,props.route,space);
   const fields=[...Object.entries(group.fields),...extras] as [Field,string][];
   const count=fields.filter(([id])=>hidden.includes(id)).length;
+  useEffect(()=>{
+    if(selected&&extra(selected)&&!extras.some(([id])=>id===selected))spot(undefined);
+  },[selected,extras]);
   useEffect(()=>{
     const refresh=()=>{set({key,data:read(key)});preview(undefined);warn(false);};
     const sync=(event:StorageEvent)=>{if(event.key===key || event.key===null)refresh();};
@@ -144,11 +207,13 @@ export function useCardFields(props:Props){
     window.addEventListener("storage",sync);
     return ()=>window.removeEventListener("storage",sync);
   },[key]);
-  useEffect(()=>{preview(undefined);},[space,props.route]);
-  useEffect(()=>{publish(trial??hidden);},[trial,hidden]);
+  useEffect(()=>{preview(undefined);spot(undefined);},[key,space,props.route]);
+  const clear=useCallback(()=>{preview(undefined);spot(undefined);},[]);
+  useLayoutEffect(()=>{publish(visible);},[visible]);
   useEffect(()=>()=>publish(empty),[]);
   function save(next:Field[]){
-    const data={...saved.data};
+    spot(undefined);
+    const data={...(saved.key===key?saved.data:read(key))};
     if(next.length)data[space]=next;
     else delete data[space];
     preview(undefined);
@@ -162,22 +227,33 @@ export function useCardFields(props:Props){
   const hint=(fields.length-count)+" / "+fields.length;
   const control=<fieldset className="cardFields">
     <legend>Sadržaj kartica</legend>
-    <PreviewCleanup clear={preview}/>
-    <strong>{group.title}</strong>
-    <small>Odaberi dodatne podatke. Naslovi, upozorenja i radnje ostaju vidljivi.</small>
-    {fields.map(([id,label])=>{
+    <PreviewCleanup clear={clear}/>
+    <div className="cardCount"><strong>{group.title}</strong><span aria-live="polite">{hint}</span></div>
+    <small>Ikona oka pokazuje gdje se podatak nalazi. Naslovi, upozorenja i radnje ostaju vidljivi.</small>
+    {fields.map(([id,label],index)=>{
       const checked=!hidden.includes(id);
       const next=checked?[...hidden,id]:hidden.filter(item=>item!==id);
-      return <button key={id} type="button" role="switch" aria-checked={checked} data-card-option={id}
+      return <div key={id} className="cardFieldRow">
+        {extras.length>0&&index===fields.length-extras.length&&<strong>Na ovoj stranici</strong>}
+        <button type="button" role="switch" aria-checked={checked} data-card-option={id}
         onPointerEnter={e=>{if(e.pointerType==="mouse")preview(next);}}
         onPointerLeave={()=>preview(undefined)} onClick={()=>save(next)}>
         {label}<i aria-hidden="true"/>
-      </button>;
+        </button>
+        <button type="button" className="cardFind" aria-haspopup="dialog" aria-label={"Pronađi na stranici, "+label} title="Pronađi na stranici"
+          onClick={()=>{preview(undefined);spot(id);}}>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+        {selected===id&&<FieldPreview id={id} label={label} shown={checked} close={clear} apply={()=>save(next)}/>}
+      </div>;
     })}
-    <div>
+    <div className="cardActions">
       <button type="button" disabled={count===fields.length} onClick={()=>save([...new Set([...hidden,...fields.map(([id])=>id)])])}>Samo osnovno</button>
       <button type="button" disabled={!count} onClick={()=>save(hidden.filter(id=>!fields.some(([field])=>field===id)))}>Prikaži sve</button>
     </div>
+    <button type="button" onClick={()=>save([...hidden.filter(id=>!fields.some(([field])=>field===id)),...fields.filter(([id])=>!hidden.includes(id)).map(([id])=>id)])}>Obrni odabir</button>
     {temporary && <small role="status">Promjena vrijedi samo na otvorenoj stranici.</small>}
   </fieldset>;
   return {control,hint};

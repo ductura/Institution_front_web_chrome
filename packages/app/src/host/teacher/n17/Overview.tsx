@@ -193,8 +193,8 @@ function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; a
         {row.submitted && row.afterDeadline ? <span data-tone="late">{text.columns.afterDeadline}</span> : null}
         {/* The assignment says its deadline above; a student says one only when it was extended for them. */}
         {row.deadlineExtended === true ? <span>{deadlineText(row)}</span> : null}
-        {row.submitted && !hiddenFields.includes("record") ? <span>{`${text.columns.record}: ${recordText(row)}`}</span> : null}
-        {row.revision === null || hiddenFields.includes("revision") ? null : <span>{`${text.columns.revision}: ${revisionText(row)}`}</span>}
+        {row.submitted && !hiddenFields.includes("record") ? <span data-card-detail="record">{`${text.columns.record}: ${recordText(row)}`}</span> : null}
+        {row.revision === null || hiddenFields.includes("revision") ? null : <span data-card-detail="revision">{`${text.columns.revision}: ${revisionText(row)}`}</span>}
       </>}
       action={href === null ? undefined : (
         <TaskCardLink href={appHref(base, href)} tone="secondary" aria-label={text.openFor(who)} aria-describedby={id}>{text.open}</TaskCardLink>

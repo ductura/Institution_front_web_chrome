@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {act,createElement as h} from "react";
 import {createRoot} from "react-dom/client";
-import {it,expect} from "vitest";
+import {it,expect,vi} from "vitest";
 import {useCardFields,useHiddenCardFields} from "./CardFields";
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
@@ -84,4 +84,42 @@ it("discovers opted-in metadata, never titles, actions or alerts, and restores r
     expect(screen.querySelector(selector)).toBeNull();
     expect(button()).toBeNull();
   }finally{act(()=>root.unmount());host.remove();screen.remove();localStorage.clear();}
+});
+
+it("previews a hidden field on real cards, restores on cancel and commits only on explicit action",async()=>{
+  document.body.innerHTML='<main><h1>Zadaci</h1></main><footer></footer>';
+  const host=document.querySelector("footer")!;
+  const root=createRoot(host);
+  const storage="ductura.student.background.v1.preview";
+  const key=storage+".cardFields";
+  const {showModal,close}=HTMLDialogElement.prototype;
+  Object.assign(HTMLDialogElement.prototype,{showModal(this:HTMLDialogElement){this.open=true;},close(this:HTMLDialogElement){this.open=false;}});
+  const rect=vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(()=>new DOMRect(30,40,120,40));
+  function Probe(){
+    const settings=useCardFields({storage,route:"/student/moji-zadaci",role:"student"});
+    const hidden=useHiddenCardFields();
+    return h("div",{},settings.control,hidden.includes("course")?null:h("span",{"data-card-detail":"course"},"Kolegij"));
+  }
+  const click=(selector:string)=>act(()=>document.querySelector<HTMLButtonElement>(selector)!.click());
+  const frame=()=>act(async()=>{await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));});
+  try {
+    localStorage.setItem(key,JSON.stringify({student:["course"]}));
+    act(()=>root.render(h(Probe)));
+    click('[data-card-option="course"] + button');
+    await frame();
+    expect(document.querySelectorAll(".cardPreviewOutline")).toHaveLength(1);
+    expect(document.querySelector(".cardPreviewHaze")).not.toBeNull();
+    expect(localStorage.getItem(key)).toBe(JSON.stringify({student:["course"]}));
+    click(".cardPreviewBar button");
+    expect(document.querySelector("[data-card-detail]")).toBeNull();
+    click('[data-card-option="course"] + button');
+    click(".cardPreviewBar button:last-child");
+    expect(document.querySelector("[data-card-detail]")).not.toBeNull();
+    expect(localStorage.getItem(key)).toBeNull();
+    click(".cardFields > button:last-child");
+    expect(JSON.parse(localStorage.getItem(key)!).student).toHaveLength(4);
+  }finally{
+    act(()=>root.unmount());rect.mockRestore();Object.assign(HTMLDialogElement.prototype,{showModal,close});
+    document.body.innerHTML="";localStorage.clear();
+  }
 });

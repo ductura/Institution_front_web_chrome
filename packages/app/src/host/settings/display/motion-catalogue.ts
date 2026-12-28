@@ -168,9 +168,9 @@ function poses(recipe:Recipe|Sequence,enter:boolean,strength:number):Keyframe[]{
   return enter?[pose,{}]:[{},pose,{}];
 }
 const running = new WeakMap<Element, Animation>();
-export function play(target: Element, part: Part, index: number, tuning = standard) {
+export function play(target: Element, part: Part, index: number, tuning = standard, requestedPreview=false) {
   const group=groups[part],recipe=group.effects[index];
-  if (!recipe || !target.animate || reduced()) return;
+  if (!recipe || !target.animate || (!requestedPreview && reduced())) return;
   running.get(target)?.cancel();
   const keyPoses=poses(recipe,group.enter,tuning.strength);
   const {direction,curve,elasticity=0,delay=0}=tuning;

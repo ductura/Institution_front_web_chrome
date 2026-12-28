@@ -15,3 +15,9 @@
   border:1px solid var(--dialog-rim); background:var(--edge); border-radius:10px; font:inherit;
   color:inherit; padding:8px; overflow-wrap:anywhere;
 }
+.savedLooks .shareLook .codeActions[hidden] { display:none; }
+.savedLooks .shareLook .codeActions :is(small,textarea,label) { width:100%; min-width:0; margin:0; flex-basis:100%; }
+.savedLooks .shareLook .codeTabs { padding:3px; margin:0 0 12px; background:var(--libraryWash); border-radius:14px; }
+html .savedLooks .shareLook .codeTabs button { background:transparent; }
+html .savedLooks .shareLook .codeTabs button[aria-pressed=true] { background:var(--sheet-ink); color:var(--sheet); }
+.savedLooks .shareLook .codeActions { margin:0; }
