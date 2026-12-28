@@ -4,6 +4,7 @@ import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange
 import { useLocale } from "../../../i18n";
 import { Row } from "../pane/Pane";
 import pane from "../pane/settings.module.css";
+import { BackgroundSlot } from "./StudentBackground";
 import { useLockedTheme, type LockedTheme } from "./theme-lock";
 export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
 export const faces = [
@@ -117,6 +118,7 @@ export function AppearanceButton({ className, art }: { className?: string; art?:
   );
 }
 export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [prefs, set] = useState(defaults),
     [ready, start] = useState(false),
     [open, toggle] = useState(false);
@@ -166,7 +168,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       }
     }
     root.dataset.look = prefs.look;
-    root.dataset.face = prefs.face;
+    root.dataset.profileFace = prefs.face;
+    root.dataset.face = root.dataset.pageFace || prefs.face;
     root.dataset.surface = prefs.surface;
     root.dataset.animation = prefs.motion;
     root.dataset.textSize = String(Math.round(prefs.size * 100));
@@ -227,14 +230,23 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   );
   return (
     <Appearance.Provider value={prefs}>
-      <SetAppearance.Provider value={set}>{children}</SetAppearance.Provider>
-      {open && <Panel prefs={prefs} set={set} close={close} locked={locked} />}
+      <SetAppearance.Provider value={set}><BackgroundSlot.Provider value={slot}>{children}</BackgroundSlot.Provider></SetAppearance.Provider>
+      {open && <Panel slot={slot} setSlot={setSlot} prefs={prefs} set={set} close={close} locked={locked} />}
     </Appearance.Provider>
   );
 }
-type PanelProps = { prefs: Preferences; set: (p: Preferences) => void; close: () => void; locked: LockedTheme | null };
-function Panel({ prefs, set, close, locked }: PanelProps) {
+type PanelProps = { slot: HTMLElement | null; setSlot: (node: HTMLDivElement | null) => void; prefs: Preferences; set: (p: Preferences) => void; close: () => void; locked: LockedTheme | null };
+function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   const panel = useRef<HTMLElement>(null);
+  const [custom, setCustom] = useState(false);
+  useEffect(() => {
+    if (!slot) return;
+    const sync = () => setCustom(slot.childElementCount > 0);
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(slot, { childList: true });
+    return () => observer.disconnect();
+  }, [slot]);
   const lockNote = useId();
   const lockText = useLocale().app.profile.display.theme.locked;
   useEffect(() => {
@@ -277,7 +289,10 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
       );
     set({ ...prefs, ...patch });
   }
-  const reset = () => change(locked === null ? defaults : { ...defaults, theme: prefs.theme });
+  const reset = () => {
+    slot?.dispatchEvent(new Event("reset"));
+    change(locked === null ? defaults : { ...defaults, theme: prefs.theme });
+  };
   const select = (title: string, name: "face" | "motion" | "surface", pairs: string[][]) => (
     <label>
       {title}
@@ -324,6 +339,8 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
           ))}
         </div>
         {locked === null ? null : <p id={lockNote}>{lockText}</p>}
+        <div ref={setSlot} className="studentBackgroundSlot" />
+        {!custom && <>
         {select(
           "Font",
           "face",
@@ -349,6 +366,7 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
             </button>
           </div>
         </div>
+        </>}
         {select("Animacije", "motion", [
           ["normal", "Standardne"],
           ["less", "Smanjene"],
@@ -359,7 +377,7 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
           ["less", "Smanjena"],
           ["off", "Isključena"],
         ])}
-        <p>Promjene vrijede za sve uloge i pamte se u ovom pregledniku.</p>
+        <p>Postavke vrijede za sve uloge. Osobni izgledi čuvaju se u ovom pregledniku do odjave.</p>
         <button className="reset" onClick={() => reset()}>
           Vrati zadani izgled
         </button>

@@ -9,11 +9,12 @@
  */
 
 import { Extension, type Editor } from "@tiptap/core";
-import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
+import { closeHistory } from "@tiptap/pm/history";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { blockPosition, numberedHeadings } from "../editor/chapter-numbers";
-import { asMovedText } from "../editor/moved-text";
+import { rotateBlocks } from "../editor/identity";
 import { currentHeading } from "../editor/outline";
 import { changesPlainTextOnly } from "../editor/text-only-edit";
 
@@ -122,40 +123,22 @@ export function canMoveChapter(state: EditorState, direction: MoveDirection, key
   return movePlanOf(state, direction, key) !== null;
 }
 
-/**
- * Moves the chapter as a cut and an insert of the same nodes, in two
- * transactions that undo as one. The cut lets the identity plugin remember the
- * chapter's blocks; the insert brings them back unchanged, so every block keeps
- * its id by the plugin's restore rule, which goes by id. A single replace of
- * the whole range would leave it to the move rule, which goes by content and
- * gives up on repeated blocks such as two empty paragraphs (identity.ts rule 2).
- * Every block outside the chapter is not touched at all.
- */
+/** Swap adjacent chapter subtrees as one undoable change. No filter can accept only half of the move. */
 function dispatchChapterMove(editor: Editor, direction: MoveDirection, key?: string): boolean {
   const state = editor.state;
   const plan = movePlanOf(state, direction, key);
   if (!plan) return false;
   const { doc } = state;
-  const blockPos = (i: number) => (i < doc.childCount ? offsetOf(doc, i) : doc.content.size);
-  const nodes: PmNode[] = [];
-  for (let i = plan.chapterFrom; i < plan.chapterTo; i += 1) nodes.push(doc.child(i));
-  const [from, to] = [blockPos(plan.chapterFrom), blockPos(plan.chapterTo)];
-  const cut = state.tr.delete(from, to);
-  const target = cut.mapping.map(blockPos(plan.insertAt));
-  editor.view.dispatch(cut);
-  // A transaction filter can refuse the cut without throwing. Its mapped target
-  // is invalid in the original document and inserting there would copy the chapter.
+  const start = offsetOf(doc, plan.start);
+  const pivot = offsetOf(doc, direction === "up" ? plan.chapterFrom : plan.chapterTo);
+  const end = offsetOf(doc, plan.end);
+  const at = direction === "up" ? start : start + (end - pivot);
+  const tr = closeHistory(rotateBlocks(state, start, pivot, end));
+  tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1)));
+  editor.view.dispatch(tr.scrollIntoView());
   if (editor.state.doc === doc) return false;
-  // The identity plugin may append a fix after the cut; its steps only set ids
-  // and move no position (identity.ts applyFixes), so `target` still holds.
-  const at = target;
-  const insert = editor.state.tr.insert(at, Fragment.fromArray(nodes));
-  insert.setSelection(TextSelection.near(insert.doc.resolve(at + 1)));
-  // One undo step for the cut and the insert (prosemirror-history merges an appended transaction).
-  insert.setMeta("appendedTransaction", cut);
-  editor.view.dispatch(asMovedText(insert, [{ from, to, at }], cut).scrollIntoView());
-  // A refused insert leaves the cut on the undo stack. Never claim a completed move.
-  return editor.state.doc !== insert.before;
+  if (!gone(editor)) editor.view.dispatch(closeHistory(editor.state.tr));
+  return true;
 }
 
 /**

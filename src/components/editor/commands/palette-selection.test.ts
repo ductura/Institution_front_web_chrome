@@ -60,6 +60,26 @@ describe("palette selection actions and Čisti tekst (ED-CIJELI)", () => {
     withdraw(); asked.stop(); editor.destroy();
   });
 
+  it("does not sort another multi-block selection while the palette is closing", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    editor.commands.setContent({
+      type: "doc", content: ["Ž", "B", "A"].map((text, i) => ({
+        type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb" + i }, content: [{ type: "text", text }],
+      })),
+    });
+    const doc = editor.state.doc;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, 1, 5)));
+    const action = find(editor, "sortBlocksUp")!;
+    expect(action.disabled).toBe(false);
+    action.run!();
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, 4, 8)));
+    expect(find(editor, "sortBlocksUp")!.disabled).toBe(false);
+    vi.runAllTimers();
+    expect(editor.state.doc.eq(doc)).toBe(true);
+    editor.destroy();
+  });
+
   it("offers paragraph moves and the three case changes through the text's actions (ED-OGL-3)", () => {
     vi.useFakeTimers();
     const editor = editorWith(true);

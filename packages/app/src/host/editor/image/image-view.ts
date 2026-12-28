@@ -121,8 +121,21 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     handle.style.cursor = align() === "right" ? "nesw-resize" : "nwse-resize";
     grip();
   };
+  // A legacy, wider wrapped picture may shrink without an initial jump.
+  const maximum = () => node.attrs.wrap === true ? Math.max(70, Number(node.attrs.widthPercent)) : MAX_WIDTH_PERCENT;
   const display = (width: number) => {
-    box.style.width = `${width}%`;
+    handle.setAttribute("aria-valuemax", String(maximum()));
+    const side = align();
+    if (node.attrs.wrap === true && side !== "center" && node.attrs.landscape !== true) {
+      dom.dataset.wrap = side;
+      dom.toggleAttribute("data-wrap-wide", width > 70);
+      dom.style.setProperty("--picture-width", `${width}%`);
+    } else {
+      delete dom.dataset.wrap;
+      dom.removeAttribute("data-wrap-wide");
+      dom.style.removeProperty("--picture-width");
+    }
+    box.style.width = dom.hasAttribute("data-wrap") ? "100%" : `${width}%`;
     handle.setAttribute("aria-valuenow", String(width));
     handle.setAttribute("aria-valuetext", `${width} %`);
   };
@@ -163,33 +176,40 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     if (typeof next !== "number") return;
     event.preventDefault();
     event.stopPropagation();
-    save(clampWidth(next));
+    save(Math.min(maximum(), clampWidth(next)));
   });
   // A press on the handle would put the caret beside the picture (a mouse at once, a finger with its long press).
   for (const press of ["mousedown", "touchstart"]) handle.addEventListener(press, (event) => { if (event.cancelable) event.preventDefault(); });
   handle.addEventListener("pointerdown", (event) => {
-    const full = dom.clientWidth;
+    // The percentage always refers to the sheet, even when the figure itself floats.
+    const available = () => {
+      const container = dom.parentElement;
+      if (!dom.hasAttribute("data-wrap") || !container) return dom.clientWidth;
+      const style = getComputedStyle(container);
+      return container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    };
+    const full = available();
     if (cancel || !view.editable || getPos() === undefined || event.button > 0 || !full) return;
     event.preventDefault();
     const id = event.pointerId;
     handle.setPointerCapture?.(id);
     const z = cssZoomOf(dom);
-    const w0 = box.getBoundingClientRect().width / z;
-    const win = dom.ownerDocument.defaultView;
-    const viewportWidth = win?.innerWidth;
+    // On a phone the full-width rendering is independent of the stored desktop percentage.
+    const w0 = dom.hasAttribute("data-wrap") ? full * Number(node.attrs.widthPercent) / 100 : box.getBoundingClientRect().width / z;
+    const viewportWidth = dom.ownerDocument.defaultView?.innerWidth;
     // A rotated sheet changes the relation between the pointer and the stored
     // percentage. Never commit a preview measured against the old sheet.
-    const reflowed = () => win?.innerWidth !== viewportWidth || dom.clientWidth !== full || cssZoomOf(dom) !== z;
+    const reflowed = () => dom.ownerDocument.defaultView?.innerWidth !== viewportWidth || available() !== full || cssZoomOf(dom) !== z;
     const onResize = () => { if (reflowed()) reset(); };
     let width = Number(node.attrs.widthPercent);
     const move = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
-      width = widthFromDrag(w0, (e.clientX - event.clientX) / z, align(), full);
+      width = Math.min(maximum(), widthFromDrag(w0, (e.clientX - event.clientX) / z, align(), full));
       display(width);
     };
     const reset = () => {
       cancel = undefined;
-      win?.removeEventListener("resize", onResize);
+      dom.ownerDocument.defaultView?.removeEventListener("resize", onResize);
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
@@ -204,7 +224,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
       if (e.type === "pointerup" && !reflowed()) save(width, true);
     };
     cancel = reset;
-    win?.addEventListener("resize", onResize);
+    dom.ownerDocument.defaultView?.addEventListener("resize", onResize);
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);

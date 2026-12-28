@@ -3,9 +3,16 @@ import { Editor } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
+import { revisionZeroDocumentV4 } from "../document/document/revision-zero";
+import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
+import type { JcsJsonValue } from "../document/forensics/jcs";
+import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { EvidenceRecorder, changeOf } from "../editor/capture";
+import { V4_CORE_EXTENSIONS } from "../editor/extensions-v4";
+import { canonicalToTiptapV4 } from "../editor/interop-v4";
 import { tiptapToCanonical } from "../editor/interop";
 import { movedTextOf } from "../editor/moved-text";
-import { createEditorExtensions, NODE_ID_ATTRIBUTE } from "../editor/schema";
+import { createEditorExtensions, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../editor/schema";
 
 import {
   canMoveChapter,
@@ -164,36 +171,71 @@ describe("createTocStore: the table of contents refreshes live", () => {
 });
 
 describe("a chapter move keeps every id and the export numbers follow", () => {
-  it("never inserts a copy if a filter refuses the cut", () => {
+  it.each(["up", "down"] as const)("never cuts or duplicates a chapter if its insertion is refused moving %s", (direction) => {
     const editor = editorOf(WORK);
-    const before = editor.state.doc;
+    const before = editor.state;
     const attempts: number[] = [];
     editor.registerPlugin(new Plugin({
       filterTransaction(tr) {
         if (!tr.docChanged) return true;
         const delta = tr.doc.content.size - tr.before.content.size;
         attempts.push(delta);
-        return delta >= 0;
+        return delta < 0;
       },
     }));
-    expect(moveChapterInEditor(editor, "down", ID(1))).toBe(false);
-    expect(attempts).toHaveLength(1);
-    expect(attempts[0]).toBeLessThan(0);
-    expect(editor.state.doc).toBe(before);
+    expect(moveChapterInEditor(editor, direction, ID(5))).toBe(false);
+    expect(editor.state.doc).toBe(before.doc);
+    expect(editor.state.selection.eq(before.selection)).toBe(true);
+    expect(attempts).toEqual([0]);
     expect(editor.commands.undo()).toBe(false);
     editor.destroy();
   });
 
-  it("reports an independently refused insert and keeps the accepted cut recoverable by undo", () => {
-    const editor = editorOf(WORK);
+  it("records one replacement across both chapters and replays its undo and redo with nested and repeated blocks", async () => {
+    const zero = revisionZeroDocumentV4();
+    const editor = new Editor({
+      element: null, extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS, content: canonicalToTiptapV4(zero),
+    });
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    const recorder = new EvidenceRecorder(undefined, 4);
+    let at = 0;
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      const all = [transaction, ...appendedTransactions];
+      if (all.some((tr) => tr.docChanged)) recorder.record(changeOf(all, "unattributed", at += 1000));
+    });
+    const { heading, paragraph, image, table, box } = editor.schema.nodes;
+    const line = () => paragraph.create(null, editor.schema.text("Isto."));
+    const title = () => heading.create({ level: 1 }, editor.schema.text("Naslov"));
+    editor.view.dispatch(editor.state.tr.replaceWith(0, editor.state.doc.content.size, [
+      title(), line(), box.create({ kind: "theorem" }, line()),
+      image.create({ widthPercent: 50, align: "center", landscape: false }),
+      title(), line(), table.create({ rows: [["A"]], header: false, stripes: false, landscape: false }),
+    ]));
     const before = editor.state.doc;
+    const attempts: number[] = [];
     editor.registerPlugin(new Plugin({
-      filterTransaction: (tr) => !movedTextOf(tr)?.cut,
+      filterTransaction(tr) {
+        if (!tr.docChanged) return true;
+        attempts.push(tr.steps.length);
+        if (attempts.length === 1) expect(movedTextOf(tr)).toMatchObject({ cut: null });
+        return tr.doc.childCount === tr.before.childCount;
+      },
     }));
-    expect(moveChapterInEditor(editor, "down", ID(1))).toBe(false);
-    expect(blockIds(editor)).toEqual([ID(5), ID(6), ID(7)]);
+    expect(moveChapterInEditor(editor, "down", blockIds(editor)[0])).toBe(true);
+    expect(attempts).toEqual([1]);
+    const after = editor.state.doc;
+    for (const [i, old] of [4, 5, 6, 0, 1, 2, 3].entries()) expect(after.child(i)).toBe(before.child(old));
     expect(editor.commands.undo()).toBe(true);
-    expect(editor.state.doc.eq(before)).toBe(true);
+    expect(editor.state.doc.toJSON()).toEqual(before.toJSON());
+    expect(editor.commands.redo()).toBe(true);
+    expect(editor.state.doc.eq(after)).toBe(true);
+    recorder.close();
+    const built = (await recorder.takeSegment({
+      documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni",
+      evidenceProfileId: "profil-izmisljeni", sequenceFrom: 1, predecessorSegmentHash: null,
+    }))!;
+    const replay = await replayEvidenceSegmentsV2(zero as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(4));
+    expect(replay).toMatchObject({ ok: true, documentSha256: built.segment.finalDocumentHash });
     editor.destroy();
   });
 
@@ -211,7 +253,7 @@ describe("a chapter move keeps every id and the export numbers follow", () => {
     expect(s.currentKey).toBe(ID(5));
     expect(exported(editor)).toEqual(s.entries.map((e) => [e.id, e.number]));
 
-    // The cut and the insert are one undo step.
+    // One undo restores both neighbouring chapters.
     editor.commands.undo();
     expect(blockIds(editor)).toEqual(start);
     editor.commands.redo();

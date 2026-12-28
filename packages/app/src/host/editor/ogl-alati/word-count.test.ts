@@ -28,6 +28,15 @@ describe("countWorkWords", () => {
     expect(r.words).toBe(3);
     expect(r.chars).toBe("jedan dva tri".length);
   });
+  it("measures only the main text with and without whitespace, not paragraph breaks", () => {
+    const result = countWorkWords([p("A\u00a0B\t"), p("Č 😀"), { ...p("excluded"), attrs: { chapter: "refs" } }], [p("nota")]);
+    expect(result).toMatchObject({ chars: 7, compactChars: 4, footnoteWords: 1 });
+  });
+  it("uses spaces in both publishing units without rounding partial units", () => {
+    expect(countWorkWords([p("a ".repeat(900))])).toMatchObject({ cards: 1, authorSheets: 0.06 });
+    expect(countWorkWords([p("ž".repeat(30000))]).authorSheets).toBe(1);
+    expect(countWorkWords([])).toMatchObject({ chars: 0, compactChars: 0, cards: 0, authorSheets: 0 });
+  });
   it("adds the words of the footnotes", () => {
     const r = countWorkWords([p("jedan dva")], [p("bilješka jedna"), p("druga")]);
     expect(r.words).toBe(5);

@@ -30,7 +30,7 @@ import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./obje
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 
-type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null; readonly cell: MenuCell | null };
+type Open = Pick<Editor["state"], "doc" | "selection"> & { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null; readonly cell: MenuCell | null };
 type Props = { editor: Editor; workId: string; version: number | undefined; openRing?: RefObject<OpenRingAt | null> };
 
 /** The place of the table the menu was opened on; null when it is gone. */
@@ -120,7 +120,8 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
           at = { x: r.left, y: r.top };
         }
       }
-      setOpen({ at, entries, tableId, object, cell });
+      const { doc, selection } = editor.state;
+      setOpen({ at, entries, tableId, object, cell, doc, selection });
     };
     dom.addEventListener("contextmenu", onMenu);
     return () => dom.removeEventListener("contextmenu", onMenu);
@@ -151,7 +152,11 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
   return (
     <ContextMenu place={open ? placeAboveDock(editor.view.dom, open.at) : undefined} anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
       onSelect={(id) => {
-        if (open?.tableId && (id === "chartBar" || id === "chartLine")) {
+        // Some commands use a saved position, others the current selection. Neither
+        // may target a replacement object while the menu is open.
+        if (!open || editor.isDestroyed || !editor.isEditable ||
+            editor.state.doc !== open.doc || !editor.state.selection.eq(open.selection)) return;
+        if (open.tableId && (id === "chartBar" || id === "chartLine")) {
           void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
         } else if (id === "tableToText") {
           const pos = open?.object?.pos ?? tablePos(editor, open?.tableId);

@@ -234,6 +234,7 @@ function RehearsalDialog({
   const thesisFormsText = thesisFormsDetail(thesisForms);
   const form = messagesHr.beforeSubmit;
   const firstPlace = model.places[0];
+  const placesNote = places.length ? t.missingPlaces.replace("{count}", String(places.length)) : null;
   // IDE-F3-WEB-PREDAJA-BLOK: too few or too many words, said first and with the way to the text; never a stop.
   const range = requirements?.kind === "ready" ? requirements.wordRange : null;
   const length = lengthNotice(model.words, range);
@@ -254,15 +255,18 @@ function RehearsalDialog({
     {showPackage ? <>
       <p ref={packageIntro} tabIndex={-1} className={oglStyles.note}><OglIcon name="Info" size={15} />{packageText.lead}</p>
       <ul className={styles.rows}>{rows.map((row) =>
-        <Row key={row.id} title={packageText.rows[row.id]} mark={row.id === "approval" ? "info" : row.detail ? "missing" : "ok"}>
-          {row.id === "approval" ? approvalDetail : row.detail || packageText.ok}
+        <Row key={row.id} title={packageText.rows[row.id]}
+          mark={row.id === "approval" || (row.id === "work" && placesNote) ? "info" : row.detail ? "missing" : "ok"}>
+          {row.id === "approval" ? approvalDetail
+            : row.id === "work" && placesNote ? placesNote
+            : row.detail || packageText.ok}
         </Row>)}</ul>
       <p className={oglStyles.note}><OglIcon name="Info" size={15} />{packageText.codeNever}</p>
     </> : <>
     <div ref={intro} tabIndex={-1} className={styles.top}><OglInfoBox title={t.missingTitle}>{missingLine}</OglInfoBox></div>
     {length !== null && <OglNote role="note" data-word-range={length.kind}><span><b>{length.title}.</b> {length.text}</span></OglNote>}
-    <h3 className={oglStyles.group}>{t.blockers} ({places.length})</h3>
-    <Findings label={t.blockers} items={places} empty={t.noBlockers} mark="missing" onGo={(id) => {
+    <h3 className={oglStyles.group}>{t.placeWarnings} ({places.length})</h3>
+    <Findings label={t.placeWarnings} items={places} empty={t.noPlaceWarnings} mark="info" onGo={(id) => {
       const place = model.places.find(({ from }) => String(from) === id);
       if (place) select(place.from, place.to);
     }} />

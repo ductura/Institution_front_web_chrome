@@ -1,6 +1,8 @@
 import type { Editor } from "@tiptap/react";
 import type { Command } from "@ductura/ui";
 import { numberedHeadings } from "@/editor";
+import { canSortBlocks, sortBlocks } from "../../../../packages/editor-core/src/outline/sort-blocks";
+import { selectionInUse } from "../../../../packages/app/src/host/editor/text-focus";
 import { ORDERED_ITEM } from "../../../../packages/editor-core/src/lists/ordered-item";
 import { displayKeys, SHORTCUTS, shortcutHint } from "./shortcut-definitions";
 import { onMac } from "./shortcuts";
@@ -95,6 +97,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const unless = (offers: boolean, hint?: string, node?: string) => offers ? hint : node && !editor.schema.nodes[node] ? text.sample.newSchema : text.sample.notHere;
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
+  const { doc: sortDoc, selection: sortSelection } = editor.state;
+  const sortable = state.editable && selected && canSortBlocks(editor.state);
   const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
   // NAR-1: underline runs from here wherever Mod+U does (underline-tool.ts marks the sheet): the service takes it for this work.
   const underlined = !editor.isDestroyed && editor.view.dom.dataset.underlineShortcut === "true" && editor.schema.marks.underline;
@@ -129,6 +133,11 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-POB-99: the whole paragraph or paragraphs as a heading, a list, a quote, a box or a table.
     action("convert", text.convert, later(edit(() => { requestSelectionAction("convert"); })), text.blockHint, !state.editable),
     action("toTable", text.toTable, later(edit(() => { requestSelectionAction("toTable"); })), text.toTableHint, !state.editable),
+    ...(["sortBlocksUp", "sortBlocksDown"] as const).map((id) => action(id, text[id], later(edit(() => {
+      if (!selectionInUse(editor) || editor.state.doc !== sortDoc || !sortSelection.eq(editor.state.selection)) return;
+      sortBlocks(editor, id === "sortBlocksDown");
+      editor.commands.focus();
+    })), sortable ? text.sortOrder : text.sortSelection, !sortable)),
     ...BLOCK_ACTIONS.map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.blockHint, !state.editable)),
     ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),

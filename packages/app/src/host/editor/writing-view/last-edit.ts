@@ -157,7 +157,8 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       } catch { /* memory only */ }
       clearTimeout(waiting);
       waiting = undefined;
-      if (moved) toDevice();
+      // The final keyboard update can follow visibilitychange, when timers may already be suspended.
+      if (moved || (next && document.visibilityState === "hidden")) toDevice();
       else if (next) waiting = setTimeout(toDevice, DEVICE_MS);
     };
     try {
