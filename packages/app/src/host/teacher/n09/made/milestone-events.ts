@@ -19,6 +19,8 @@ export function milestones(
   for (const entry of entries) {
     if (entry.entry === "gap") { firstPossible = false; continue; }
     const { index, source, studio, suggestion, evidenceKind: evidence } = entry.change;
+    // Earlier text may be missing, but the reported change itself is still known.
+    if (entry.change.stepsNotReceived) firstPossible = false;
     if (firstPossible && texts.get(index)?.inserted.trim()) {
       events.push({ kind: "text", index, evidence });
       firstPossible = false;
