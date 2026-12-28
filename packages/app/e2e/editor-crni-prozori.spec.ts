@@ -11,9 +11,12 @@ import { otvori } from "./viz/otvori";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const PARTS = 6;
+// The provenance report lives under the same assignment URL, but it is a separate page.
+const inEditor = (page: Page) => new URL(page.url()).pathname === `/aplikacija${work.path}`;
 
 async function openWork(page: Page, scenario: "puno" | "prototip" = "puno") {
   await otvori(page, work, scenario);
+  expect(inEditor(page)).toBe(true);
   await skipGuide(page);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
 }
@@ -48,6 +51,17 @@ const windows = (page: Page) => page.evaluate(() => {
     });
 });
 
+test("the palette opens the provenance report outside the editor", async ({ page }) => {
+  await openWork(page);
+  await openTools(page);
+  const option = page.getByRole("dialog", { name: "Svi alati" }).getByRole("option")
+    .filter({ has: page.locator("b").filter({ hasText: /^Izmjene i podrijetlo$/u }) });
+  await expect(option).not.toHaveAttribute("aria-disabled", "true");
+  await option.click();
+  await expect(page).toHaveURL(url => url.pathname === `/aplikacija${work.path}/podrijetlo-teksta`);
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toHaveCount(0);
+});
+
 for (let part = 0; part < PARTS; part += 1) test(`editor windows use the expected dark material (${part + 1}/${PARTS})`, async ({ page }) => {
   test.setTimeout(240_000);
   await openWork(page);
@@ -59,7 +73,7 @@ for (let part = 0; part < PARTS; part += 1) test(`editor windows use the expecte
   const grey: string[] = [];
   const measure = async (command: string) => {
     // A command may lead to another page; only the editor and its windows are measured here.
-    if (page.url().includes(work.path)) grey.push(...(await greySurfaces(page)).map((part) => `${command}: ${part}`));
+    if (inEditor(page)) grey.push(...(await greySurfaces(page)).map((part) => `${command}: ${part}`));
     for (const found of await windows(page)) {
       if (process.env.POPIS) seen.set(found.name, `${found.colour} ${found.image.slice(0, 60)} <- ${command}`);
       if (!found.matchesMaterial) grey.push(`${command}: ${found.name} ${found.colour} ${found.image}`);
@@ -81,7 +95,7 @@ for (let part = 0; part < PARTS; part += 1) test(`editor windows use the expecte
     const editing = page.locator('.ProseMirror[contenteditable="true"]').first();
     for (let i = 0; i < 3 && (await windows(page)).length > 0; i += 1) await page.keyboard.press("Escape");
     // A command that leaves the text (a reading view, another page) or a window that stays: start again from the work.
-    if ((await windows(page)).length > 0 || !page.url().includes(work.path) || !(await editing.isVisible())) await openWork(page);
+    if ((await windows(page)).length > 0 || !inEditor(page) || !(await editing.isVisible())) await openWork(page);
   }
   for (const [name, colour] of seen) console.log(`PROZOR|${name}|${colour}`);
   expect([...new Set(grey)]).toEqual([]);

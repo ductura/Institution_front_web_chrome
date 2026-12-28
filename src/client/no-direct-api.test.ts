@@ -452,6 +452,8 @@ const BARE_PACKAGES = new Set(["next", "dexie", "react-dom", "katex",
   "uqr"]);
 // The browser-local classifier is consumed only through the shared shortcut adapter.
 const DEVICE_PLATFORM_ADAPTER = "packages/app/src/host/shared/platform/shortcut-platform.ts";
+// Only this reader converts clipboard tables to plain text without loading HTML into the DOM.
+const CLIPBOARD_TABLE_READER = "packages/editor-core/src/editor/paste-tables.ts";
 const CONFIG_IMPORTS = new Set(["vite", "vitest/config", "@playwright/test", "@vitejs/plugin-react"]);
 
 const RULES: readonly (readonly [string, RegExp])[] = [
@@ -515,6 +517,7 @@ export function directCalls(text: string, file = ""): string[] {
     .map(([name]) => name);
   const allowed = config ? new Set([...BARE_IMPORTS, ...CONFIG_IMPORTS]) : BARE_IMPORTS;
   for (const spec of bareImports(plain)) {
+    if (spec === "parse5" && file === CLIPBOARD_TABLE_READER) continue;
     if (spec === "@ductura/device-platform" && file === DEVICE_PLATFORM_ADAPTER) continue;
     if (!allowed.has(spec) && !BARE_PACKAGES.has(spec) && !BARE_PREFIXES.some((prefix) => spec.startsWith(prefix))) broken.push(`import ${spec}`);
   }
@@ -1113,6 +1116,27 @@ describe("the scan catches the ways around it", () => {
     const source = readFileSync(entry, "utf8");
     expect(source.length).toBeGreaterThan(1000);
     expect(source).not.toMatch(/\b(?:fetch|XMLHttpRequest|WebSocket|WebTransport|sendBeacon|EventSource|importScripts|RTCPeerConnection)\b/);
+  });
+
+  it("limits the HTML parser to the clipboard table reader and checks both installed packages", () => {
+    const file = "packages/editor-core/src/editor/paste-tables.ts";
+    const statement = 'import { parseFragment } from "parse5";';
+    expect(directCalls(statement, file)).toEqual([]);
+    expect(directCalls(statement, "packages/editor-core/src/editor/cell-paste.ts")).toEqual(["import parse5"]);
+    expect(directCalls(statement + " fetch(url);", file)).toContain("fetch");
+    for (const spec of ["parse5/parser", "parse5-extra", "entities"]) {
+      expect(directCalls(`import x from "${spec}";`, file)).toContain(`import ${spec}`);
+    }
+    const parser = createRequire(join(ROOT, "packages/editor-core/package.json")).resolve("parse5");
+    for (const entry of [parser, createRequire(parser).resolve("entities")]) {
+      const dist = resolve(entry, "..");
+      const scripts = readdirSync(dist, { recursive: true, encoding: "utf8" }).filter(path => path.endsWith(".js"));
+      expect(scripts.length).toBeGreaterThan(1);
+      for (const script of scripts) {
+        expect(readFileSync(join(dist, script), "utf8"), script)
+          .not.toMatch(/\b(?:fetch|XMLHttpRequest|WebSocket|WebTransport|sendBeacon|EventSource|importScripts|RTCPeerConnection)\b/);
+      }
+    }
   });
 
   it("allows only the exact, network-free installed device platform package", () => {

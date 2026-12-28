@@ -2,6 +2,7 @@
 // Never pad a short record: that could erase a neighbour the author did not copy.
 import { isAllowedText } from "../document/document/forbidden";
 import { COLUMN_WIDTH_UNIT, MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS } from "../document/document/schema";
+import { htmlCellRange } from "./paste-tables";
 import { readable } from "../document/document/validate-table-look";
 
 type Cell = { row: number; column: number };
@@ -46,9 +47,20 @@ function readRange(text: string): string[][] | null {
   return grid.length ? grid : null;
 }
 
+/** Prefer the lossless TSV representation (including quoted spaces). Otherwise a
+ * Word table can carry a single column or no plain text at all. Never interpret
+ * literal HTML in text/plain. A malformed table must fail as a whole. */
+export type CellRangeInput = string | { readonly html: string };
+
+export function cellRangeInput(data: DataTransfer, plain: string): CellRangeInput | null {
+  if (plain.includes("\t")) return plain;
+  const html = data.getData("text/html");
+  return html && /<table[\s>]/iu.test(html) ? { html } : null;
+}
+
 /** Start at the event's cell, extend only at the bottom and right, keep all existing layout. */
-export function planCellPaste(attrs: Readonly<Record<string, unknown>>, at: Cell, text: string): Plan | null {
-  const grid = readRange(text);
+export function planCellPaste(attrs: Readonly<Record<string, unknown>>, at: Cell, input: CellRangeInput): Plan | null {
+  const grid = typeof input === "string" ? readRange(input) : htmlCellRange(input.html);
   if (!grid) return null;
   const old = attrs.rows as readonly (readonly string[])[];
   const { row, column } = at;

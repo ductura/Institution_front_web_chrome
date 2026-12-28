@@ -23,7 +23,7 @@ import type { DOMOutputSpec, Node as PmNode } from "@tiptap/pm/model";
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
-import { planCellPaste } from "./cell-paste";
+import { cellRangeInput, planCellPaste, type CellRangeInput } from "./cell-paste";
 import { asCellPaste, asRangeEmptied, registerTable } from "./cell-source";
 import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, createTableEdges, type TableMoveDetail, type TableWidthsDetail } from "./table-edges";
 import { linesTogether, openBorders, type LineAxis } from "./table-lines";
@@ -417,9 +417,9 @@ export function createTableView(deps: TableViewDeps) {
       if (cell) cellsOf(dom).forEach((c) => c.setAttribute("tabindex", c === cell ? "0" : "-1"));
     }
 
-    // A TSV range starts at the active cell. Confirm synchronously so the same clipboard
+    // A TSV or HTML range starts at the active cell. Confirm synchronously so the same clipboard
     // event can still account for the entire change; never fall back to a partial paste.
-    function pasteRange(cell: HTMLElement, data: DataTransfer, raw: string): void {
+    function pasteRange(cell: HTMLElement, data: DataTransfer, raw: string, input: CellRangeInput): void {
       const at = gridOf(cell);
       const refuse = () => { dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: at })); };
       const before = node;
@@ -428,7 +428,7 @@ export function createTableView(deps: TableViewDeps) {
         return !cell.hasAttribute("aria-invalid") && cellText(cell, stored) === stored;
       };
       if (!clean()) return refuse();
-      const plan = planCellPaste(before.attrs, at, raw);
+      const plan = planCellPaste(before.attrs, at, input);
       if (!plan) return refuse();
       const attrs = deps.withRows(plan.attrs, plan.rows);
       const next = before.type.create(plan.attrs, null, before.marks);
@@ -444,6 +444,7 @@ export function createTableView(deps: TableViewDeps) {
       if (pos === undefined || view.state.doc.nodeAt(pos) !== before) return refuse();
       try {
         if (data.getData("text/plain") !== raw) return refuse();
+        if (typeof input !== "string" && data.getData("text/html") !== input.html) return refuse();
       } catch { return refuse(); }
       const tr = closeHistory(view.state.tr.setNodeMarkup(pos, undefined, attrs));
       view.dispatch(asCellPaste(tr, data));
@@ -462,7 +463,10 @@ export function createTableView(deps: TableViewDeps) {
       event.preventDefault();
       const data = event.clipboardData;
       const raw = data?.getData("text/plain") ?? "";
-      if (data && raw.includes("\t")) return pasteRange(cell, data, raw);
+      if (data) {
+        const input = cellRangeInput(data, raw);
+        if (input !== null) return pasteRange(cell, data, raw, input);
+      }
       const text = deps.tidy(raw);
       const selection = cell.ownerDocument.getSelection();
       if (!selection || selection.rangeCount === 0 || text === "") return;
