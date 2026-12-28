@@ -1622,3 +1622,12 @@ html :is(.appearancePanel,.quickAppearance) :is(.pageType,.studentBackground,.pa
   html .appearancePanel .motionOptions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-height:152px; gap:6px; }
   html .appearancePanel .motionOptions button { white-space:normal; overflow-wrap:anywhere; min-width:0; min-height:44px; }
 }
+
+/* Preserve a 44px target even when a narrow panel reserves space for the scrollbar. */
+html .appearancePanel .iconTabs button { min-width:44px; }
+@media (max-width:370px) {
+  html .appearancePanel .iconGrid,
+  html .appearancePanel .sectionContents .pagePalette .tones {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
