@@ -73,7 +73,12 @@ export function removeManualBreak(editor: Editor, target: ManualBreak): boolean 
   if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== target.doc) return false;
   const node = target.doc.nodeAt(target.at);
   if (node?.type.name !== "pageBreak" || target.doc.childCount === 1) return false;
-  return editor.commands.deleteRange({ from: target.at, to: target.at + node.nodeSize });
+  // A transaction filter may refuse the edit even when the command reports success.
+  const ran = editor.chain().command(({ tr }) => {
+    closeHistory(tr);
+    return true;
+  }).deleteRange({ from: target.at, to: target.at + node.nodeSize }).run();
+  return ran && !editor.state.doc.eq(target.doc);
 }
 
 /** A second version of the paragraph under the caret, sharing its group (features.js insVar); false when it cannot. */

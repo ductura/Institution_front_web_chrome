@@ -39,6 +39,90 @@ async function choose(page: Page, label: string) {
   await expect(settings).toBeHidden();
 }
 
+// ED-STUD-LIST-VELICINA: measure the default view before choosing any zoom. Report the
+// 16 px reading target alongside the geometry, including the actual columns beside the sheet.
+for (const width of [1440, 1250, 1050, 1920]) {
+  test(`initial sheet and displayed paragraph size at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { editor } = await openDraft(page);
+    await expect(paper(page)).toHaveAttribute("data-pages", "a4");
+    await expect.poll(() => stage(page).evaluate((el) => getComputedStyle(el).getPropertyValue("--sheet-fit"))).not.toBe("");
+    const toggle = page.locator('[data-side-toggle="right"]');
+    await expect(toggle).toHaveAttribute("aria-expanded", width === 1920 ? "true" : "false");
+    const paragraph = editor.locator(":scope > p").first();
+    await expect(paragraph).toBeVisible();
+    const metrics = await paragraph.evaluate(async (p) => {
+      await document.fonts.ready;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const sheet = p.closest("article[data-sheet-theme]")!.getBoundingClientRect();
+      const host = p.closest("[data-work-scroll]")!;
+      const room = host.getBoundingClientRect();
+      // The split-view wrapper stands between the stage and the right column, even when empty.
+      const side = (name: string) => host.parentElement!.querySelector(`:scope > aside[aria-label="${name}"]`)?.getBoundingClientRect().width ?? 0;
+      const fontPx = parseFloat(getComputedStyle(p).fontSize);
+      // Computed font-size excludes CSS zoom. Transform a vertical em vector to include
+      // any additional transforms on the paragraph or its ancestors, ignoring translations.
+      const zoom = (p as HTMLElement & { currentCSSZoom: number }).currentCSSZoom;
+      let em = new DOMPoint(0, fontPx * zoom, 0, 0);
+      for (let node: Element | null = p; node; node = node.parentElement) {
+        const transform = getComputedStyle(node).transform;
+        if (transform !== "none") em = new DOMMatrixReadOnly(transform).transformPoint(em);
+      }
+      return {
+        fontPx, zoom, displayedPx: Math.hypot(em.x, em.y), sheetPx: sheet.width, stagePx: room.width,
+        leftPx: side("Struktura rada"), rightPx: side("Bočni panel"),
+        fits: sheet.left >= room.left && sheet.right <= room.right,
+      };
+    });
+    console.log("ED-STUD-LIST-VELICINA", JSON.stringify({ width, ...metrics, meets16px: metrics.displayedPx >= 16 }));
+    expect(Number.isFinite(metrics.displayedPx)).toBe(true);
+    expect(metrics.displayedPx).toBeGreaterThanOrEqual(16);
+    expect(metrics.fits).toBe(true);
+    if (width === 1920) expect(metrics.rightPx).toBeGreaterThan(0);
+    else expect(metrics.rightPx).toBe(0);
+    expect(metrics.sheetPx).toBeGreaterThan(Math.max(metrics.leftPx, metrics.rightPx));
+    if (width === 1050) {
+      await toggle.click();
+      const panel = page.getByRole("complementary", { name: "Bočni panel" });
+      await expect(panel).toBeVisible();
+      expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(width / 3);
+    }
+  });
+}
+
+test("manual panel choice survives reload and stays put while resizing", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1250, height: 900 });
+  const { editor } = await openDraft(page);
+  const toggle = page.locator('[data-side-toggle="right"]');
+  const panel = page.locator('aside[aria-label="Bočni panel"]');
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeVisible();
+  await page.reload();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await expect(paper(page)).toHaveAttribute("data-pages", "a4");
+  await expect(panel).toBeVisible();
+  await page.setViewportSize({ width: 1050, height: 900 });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.reload();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await expect(paper(page)).toHaveAttribute("data-pages", "a4");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toBeHidden();
+});
+
+test("400px keeps the mobile dock and reflows the paper", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 844 });
+  await openDraft(page);
+  await expect(paper(page)).toHaveAttribute("data-pages", "paper");
+  await expect(page.locator("[data-student-dock]")).toBeVisible();
+  await expect(page.locator('aside[aria-label="Bočni panel"]')).toBeHidden();
+});
+
 test.describe("1440px", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

@@ -61,7 +61,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
         </label>
       </>}
       <p role="status">{status}</p>
-      {level !== undefined && <p>{level ?? m.levels}</p>}
+      {level !== undefined && <p>{gap && level ? m.recorded(level) : level ?? m.levels}</p>}
       {first !== null && second !== null && <p>{m.explanation}</p>}
       {formulas.length > 0 && <details className={styles.formulas}>
         <summary>{m.formulaChanges}</summary>

@@ -1317,3 +1317,13 @@ export async function searchLibrary(input: string, base: string): Promise<Librar
   });
   return response.ok ? response.json() : null;
 }
+
+/** One-use, same-origin archive. Never put the download token in history or storage. */
+export async function downloadOwnData(): Promise<Blob> {
+  const request = await createApi()("profile.my-data-exports.post", { params: undefined, query: undefined, body: {} });
+  if (!request.ok) throw new Error(request.code);
+  const path = migrationContracts["profile.my-data-export.get"].path.replace("{token}", encodeURIComponent(request.body.token));
+  const result = await browserTransport(path, { redirect: "error", cache: "no-store", credentials: "same-origin" });
+  if (!result.ok || !result.headers.get("content-type")?.startsWith("application/zip")) throw new Error("archive");
+  return result.blob();
+}

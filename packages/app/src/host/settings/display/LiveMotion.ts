@@ -1,0 +1,78 @@
+import { play, standard, type Part } from "./motion-catalogue";
+
+export const toggles = '[role=checkbox],[role=switch],[data-motion-toggle]';
+const choices: Record<Part, string[]> = {
+  focus: ['input:not([type=hidden],[type=checkbox],[type=radio]),textarea,select'],
+  expand: ['button[aria-expanded],summary'],
+  check: [toggles, 'input[type=checkbox],input[type=radio]'],
+  page: ["h1"],
+  tabs: ['[role=group] button[aria-pressed], [role=tab]', 'button[aria-pressed],button[aria-selected]'],
+  hover: ["a[href],button:not(:disabled)"],
+  press: ["button[aria-expanded],button:not([aria-pressed]),a[href]", "button:not(:disabled)"],
+  content: ["section,article,[role=tabpanel],[data-appearance-card]", "li[data-kind]"],
+  dialog: ['dialog[open],[role=dialog]', '[aria-haspopup=dialog]'],
+  menu: ['[role=menu],[role=listbox],details[open]','[aria-haspopup=menu],summary,button[aria-expanded]'],
+  status: ['[role=status],[role=alert]', '[data-task-status],time'],
+  loading: ['progress,[role=progressbar],[aria-busy=true]', '[data-slot] [aria-hidden=true] > i'],
+  drop: ["[data-arrange],[draggable=true],[data-drop-target]", "li[data-kind] > button, [role=listitem]"],
+};
+
+export function targets(part: Part) {
+  const page = document.querySelector<HTMLElement>('[data-shell] > [data-page="true"]');
+  if (!page) return [];
+  const heading = page.querySelector("h1")?.textContent?.trim() || "Stranica";
+  if (part === "page") return [{ el: page, name: heading }];
+  const results: { el: HTMLElement; name: string }[] = [];
+  for (const selector of choices[part]) {
+    const scope = selector.startsWith("dialog") ? document : page;
+    for (const el of scope.querySelectorAll<HTMLElement>(selector)) {
+      if (results.length >= 50) break;
+      if (el.closest('.appearancePanel,.quickAppearance,[inert],[hidden],.editor-surface,[contenteditable=true],aside') ||
+          results.some(item => item.el === el) || el.offsetWidth < 4 || el.offsetHeight < 2) continue;
+      const labelled = document.getElementById(el.getAttribute("aria-labelledby") || "");
+      const name = (el.getAttribute("aria-label") || labelled?.textContent || el.getAttribute("title") || el.getAttribute("placeholder") ||
+        (el instanceof HTMLInputElement && el.labels?.[0]?.textContent?.trim()) ||
+        el.querySelector("h2,h3")?.textContent || el.firstChild?.nodeValue?.trim() || el.innerText ||
+        (part === "loading" ? "Traka napretka" : "")).trim().replace(/\s+/g," ").slice(0,58);
+      if (name) results.push({ el, name });
+    }
+  }
+  return results;
+}
+
+export function previewOnPage(el: HTMLElement, part: Part, index: number, tuning = standard) {
+  const panel = document.querySelector(".appearancePanel")?.getBoundingClientRect();
+  const limit = panel && panel.top > 1 ? panel.top : window.innerHeight;
+  const rect = el.getBoundingClientRect();
+  const top = window.innerWidth <= 640 ? 64 : 14;
+  const height = limit - top - 8;
+  if (rect.top < top || rect.bottom > limit - 8) {
+    const delta = rect.top - top - Math.max(0, (height - rect.height) / 2);
+    const main = el.closest<HTMLElement>("[data-page]");
+    if (main && main.scrollHeight > main.clientHeight && /auto|scroll/.test(getComputedStyle(main).overflowY)) {
+      main.scrollBy({top:delta,behavior:"instant"});
+    } else window.scrollBy({top:delta,behavior:"instant"});
+  }
+  const motion = play(el, part, index, tuning);
+
+  const highlight = part !== "page" && el.animate ? el.animate([
+    { boxShadow:"0 0 0 2px var(--accent)", backgroundColor:"color-mix(in srgb, var(--accent) 12%, transparent)" },
+    { boxShadow:"0 0 0 5px transparent" }
+  ], { duration:1000, easing:"ease-out" }) : null;
+  // If the user opens a dialog or a menu while trying an effect, show it on the newly mounted surface, too.
+  let observer: MutationObserver | undefined;
+  let actual: Animation | undefined;
+  if (part === "dialog" || part === "menu") {
+    const selector = choices[part][0]!;
+    const seen = new Set(document.querySelectorAll(selector));
+    observer = new MutationObserver(() => {
+      for (const opened of document.querySelectorAll(selector)) {
+        if (seen.has(opened) || opened.closest("aside,.appearancePanel,.quickAppearance,[hidden]")) continue;
+        seen.add(opened);
+        actual = play(opened, part, index, tuning);
+      }
+    });
+    observer.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:["open","hidden"] });
+  }
+  return () => { observer?.disconnect(); actual?.cancel(); motion?.cancel(); highlight?.cancel(); };
+}

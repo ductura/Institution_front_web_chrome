@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { readSourceNotes } from "@/client/source-notebook";
@@ -27,18 +27,36 @@ export function MergeDouble({ documentId, assignmentId, editor, first, second, e
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const pending = useRef<symbol | null>(null);
+  const notify = useRef(onMerged);
+  useLayoutEffect(() => { notify.current = onMerged; }, [onMerged]);
+  useLayoutEffect(() => {
+    setBusy(false);
+    setMessage("");
+    return () => { pending.current = null; };
+  }, [documentId, assignmentId, editor, editable, first.id, second.id]);
   const { differs } = compareSources(first.raw, second.raw);
   const keep = async (kept: BibSource, dropped: BibSource) => {
+    if (pending.current) return;
+    const request = Symbol();
+    pending.current = request;
     setBusy(true);
     setMessage("");
-    const own = await hasOwn(documentId, assignmentId, dropped.id);
+    const own = await hasOwn(documentId, assignmentId, dropped.id).catch(() => null);
+    if (pending.current !== request) return;
+    pending.current = null;
     setBusy(false);
     if (own !== false) return setMessage(own ? t.mergeOwn(which(dropped)) : t.mergeUnknown);
-    const tr = editor.isDestroyed || !editor.isEditable ? null : mergeSourcesTransaction(editor.state, kept.id, dropped.id);
+    if (editor.isDestroyed || !editor.isEditable) return setMessage(t.heldFailed);
+    // The panel refreshes after typing pauses. Check both displayed records against the live document.
+    const sources = editor.state.doc.attrs.sources;
+    if (!Array.isArray(sources) || [kept, dropped].some(({ id, raw }) =>
+      JSON.stringify(sources.find((s) => s?.id === id)) !== JSON.stringify(raw))) return setMessage(t.heldFailed);
+    const tr = mergeSourcesTransaction(editor.state, kept.id, dropped.id);
     if (!tr) return setMessage(t.heldFailed);
     editor.view.dispatch(tr);
     if ((editor.state.doc.attrs.sources as { id?: unknown }[]).some((s) => s?.id === dropped.id)) return setMessage(t.heldFailed);
-    onMerged(kept.id, dropped.id);
+    notify.current(kept.id, dropped.id);
   };
   const which = (s: BibSource) => (s === first ? t.mergeFirst : t.mergeSecond);
   return <>

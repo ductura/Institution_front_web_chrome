@@ -1,5 +1,6 @@
 // NF-S-REPOZITORIJ-WEB: "Pripremi za repozitorij" in the student's "Završni rad" panel after the defense. The
 // server is the VIZ "puno" scenario with the thesis reads of the one work answered per test. Invented data only.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -48,6 +49,7 @@ async function serve(page: Page, stage: string, pkgStatus: number, asked: string
 
 async function panel(page: Page, width = 1250) {
   await page.setViewportSize({ width, height: 900 });
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);

@@ -125,3 +125,43 @@ it("crosses the inline formula as a whole in either direction and leaves ordinar
   expect(key("ArrowRight")).toBe(true);
   expect(editor.state.selection.empty).toBe(true);
 });
+
+it("keeps a selected final formula out of the hidden heading until the whole work is shown", () => {
+  const { key } = setup();
+  editor.registerPlugin(onlyChapterPlugin());
+  const subsection = createTocStore(editor).getSnapshot().entries[1]!;
+  const at = editor.state.doc.resolve(0).posAtIndex(4) - 1;
+  const formula = editor.schema.nodes.inlineFormula!.create({ tex: "x" });
+  editor.view.dispatch(editor.state.tr.insert(at, formula).setMeta("addToHistory", false));
+  editor.commands.setNodeSelection(at);
+  showOnlyChapter(editor, subsection.key);
+  const { doc, selection } = editor.state;
+  expect(key("ArrowRight")).toBe(true);
+  expect(editor.state.selection.eq(selection)).toBe(true);
+  expect(editor.state.doc).toBe(doc);
+  expect(editor.can().undo()).toBe(false);
+
+  showOnlyChapter(editor, null);
+  expect(key("ArrowRight")).toBe(true);
+  expect(editor.state.selection).toMatchObject({ anchor: at, head: at + 3 });
+});
+
+it.each(["ArrowLeft", "ArrowRight"])("stops Shift+%s at a hidden sibling but leaves ordinary arrows alone", (arrow) => {
+  const { key } = setup();
+  editor.registerPlugin(onlyChapterPlugin());
+  const subsection = createTocStore(editor).getSnapshot().entries[1]!;
+  const start = editor.state.doc.resolve(0).posAtIndex(2) + 1;
+  const end = editor.state.doc.resolve(0).posAtIndex(4) - 1;
+  const left = arrow === "ArrowLeft";
+  editor.commands.setTextSelection(left ? start : end);
+  showOnlyChapter(editor, subsection.key);
+  const { doc, selection } = editor.state;
+  expect(key(arrow, { shiftKey: false })).toBe(false);
+  expect(key(arrow)).toBe(true);
+  expect(editor.state.selection.eq(selection)).toBe(true);
+  expect(key(left ? "ArrowRight" : "ArrowLeft")).toBe(false);
+  expect(editor.state.doc).toBe(doc);
+  expect(editor.can().undo()).toBe(false);
+  showOnlyChapter(editor, null);
+  expect(key(arrow)).toBe(false);
+});

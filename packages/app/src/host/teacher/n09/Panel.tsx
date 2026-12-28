@@ -12,6 +12,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import type { Bookmarks } from "./bookmarks";
 import type { Submissions } from "./submissions";
 import { kindCounts, kindFilter, type LookKind } from "./kinds";
+import type { ChartEvent } from "./chart-event";
 import { KindIcon } from "./KindIcon";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { SessionSpan } from "./model";
@@ -40,6 +41,7 @@ export type PanelProps = {
   children?: ReactNode;
   /** The change the replay stands on, or null before the first one (and while a session waits at its start). */
   current: number | null;
+  chart?: ChartEvent | null | undefined;
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
   gaps: readonly { gap: ReplayGap; beforeIndex: number }[];
@@ -176,7 +178,7 @@ export function Panel(p: PanelProps) {
           </div>
         )}
         {tab === "changes" && (
-          <PanelChanges groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
+          <PanelChanges chart={p.chart} groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
             kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} sent={p.sent} />
         )}
         {tab === "words" && <PanelWords sessions={hereWords} n={current} onJump={p.onJump} />}

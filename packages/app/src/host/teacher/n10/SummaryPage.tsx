@@ -13,13 +13,14 @@ import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from ".
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
-import { gapCount, inOrder, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
+import { declaredGapMinute, gapCount, inOrder, observedGapMeta, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
 import { goToSignIn } from "../../../../../../src/client/api";
+import { zagrebOffset } from "../../../../../../src/lib/i18n/zagreb";
 import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantTransfers, at, atEdge, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive,
+  assistantTransfers, at, atEdge, characters, charactersGenitive, declaredAt, duration, loadSummary, measuredLine, minutesGenitive,
   period, rulesLine, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type FacultyComparison,
   type ThresholdState,
 } from "./model";
@@ -218,14 +219,14 @@ function Sections({ read, replayHref, record, overview }: {
       <Section title={text.gapsTitle} id={GAPS} basis={steps.length === 0 ? "observed" : gaps.items.length === 0 ? "declared" : null}>
         {hasGaps ? (
           <ListRows label={text.gapsTitle}>{[...gaps.items.map((g, i) => (
-            <ListRow key={i} name={gapLine(g)} meta={text.gapWhy}
+            <ListRow key={i} name={gapLine(g)} meta={observedGapMeta(text.gapWhy, steps.length > 0)}
               action={inSession(g.previousEndedAt)
               ? <Moment replayHref={replayHref} name={gapLine(g)} target={{ kind: "place", at: g.previousEndedAt }} /> : null} />
           )), ...steps.map((step, i) => {
-            const line = stepsNotReceivedLine(step, at);
-            const from = step.previousEndedAt;
+            const line = stepsNotReceivedLine(step, declaredAt, zagrebOffset);
+            const minute = declaredGapMinute(step);
             return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
-              action={from !== undefined && inSession(from) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: from }} /> : null} />;
+              action={inSession(minute) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: minute }} /> : null} />;
           })]}</ListRows>
         )
           : <p>{text.gapsNone}</p>}
@@ -237,13 +238,15 @@ function Sections({ read, replayHref, record, overview }: {
 
 /**
  * DIZ-MIRNO-SAZETAK: the one highlighted surface of this detail page is the state of the record (complete or with
- * gaps), the single fact a reader needs first. The wording is the data's own: the same two lines as before.
+ * gaps). R-27: the state is derived from both lists. Each gap keeps its own kind of evidence.
  */
 function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
   const { summary } = read;
   return (
     <div className={local.state} data-record-state={summary.recordState}>
-      <Highlight label={text.stateTitle} title={gapCount(summary) > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
+      <Highlight label={text.stateTitle}
+        title={<>{gapCount(summary) > 0 ? text.stateGaps : text.stateComplete} <Tag>{text.derived}</Tag></>}
+        meta={text.stateUnchanged} />
     </div>
   );
 }

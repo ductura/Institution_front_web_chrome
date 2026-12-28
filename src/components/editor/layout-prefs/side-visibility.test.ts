@@ -1,7 +1,7 @@
 // ED-PANEL-PREKIDAC: the kept choice of the wide-window sides and the side panel's key.
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, VISIBILITY_KEY, writeVisibility } from "./side-visibility";
+import { DEFAULT_VISIBILITY, readVisibility, sideChoices, togglesPanel, VISIBILITY_KEY, writeVisibility } from "./side-visibility";
 
 const memory = () => {
   const items = new Map<string, string>();
@@ -9,6 +9,20 @@ const memory = () => {
 };
 
 describe("readVisibility / writeVisibility", () => {
+  it("distinguishes a rail-only preference from an explicit panel choice", () => {
+    const storage = memory();
+    expect(sideChoices(storage)).toEqual({});
+    writeVisibility({ rail: false }, storage);
+    expect(sideChoices(storage)).toEqual({ rail: false });
+    expect(readVisibility(storage)).toEqual({ rail: false, panel: true });
+    for (const panel of [true, false]) {
+      writeVisibility({ rail: false, panel }, storage);
+      expect(sideChoices(storage).panel).toBe(panel);
+    }
+    storage.setItem(VISIBILITY_KEY, JSON.stringify({ panel: "false" }));
+    expect(sideChoices(storage).panel).toBeUndefined();
+  });
+
   it("shows both sides when nothing is kept, and keeps what was chosen", () => {
     const storage = memory();
     expect(readVisibility(storage)).toEqual(DEFAULT_VISIBILITY);

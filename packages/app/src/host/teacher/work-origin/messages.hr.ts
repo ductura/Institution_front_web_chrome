@@ -29,7 +29,7 @@ export const originMessages = {
   filter: { all: "Sve", paste: "Lijepljenja", assistant: "Pomoćnik", versions: "Verzije" },
   openChange: "Prikaži promjenu",
   findSession: "Potraži sesiju",
-  talkEmpty: "Nema zabilježenih umetaka, uvoza, praznina ni napomena.",
+  talkEmpty: "Na ovom popisu nema izdvojenih događaja ni napomena.",
   session: (n: number): string => `Sesija ${n}`,
   detailsUnread: "Uvoz i tekst iz AI pomoćnika trenutačno nisu dostupni.",
   notesUnread: "Napomene studenta trenutačno nisu dostupne.",

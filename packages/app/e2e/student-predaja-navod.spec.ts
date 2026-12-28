@@ -82,7 +82,15 @@ test("the editor's submission dialog reads and submits a work with a citation no
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20000 });
   cited.on = true;
   await page.getByRole("banner", { name: "Zadatak i prikaz" }).getByRole("link", { name: /^Predaj rad/ }).click();
-  await page.getByRole("dialog", { name: "Predaj rad", exact: true }).getByRole("button", { name: "Potvrdi predaju" }).click();
+  const review = page.getByRole("dialog", { name: "Predaj rad", exact: true });
+  const checks = review.getByRole("region", { name: "Provjera rada" });
+  const warnings = checks.getByRole("group", { name: "Upozorenja", exact: true });
+  await expect(warnings.locator('[data-severity="warn"]').filter({ hasText: WORDS })).toBeVisible();
+  await expect(checks.getByRole("group", { name: "Blokira predaju" })).toHaveCount(0);
+  await expect(warnings.locator('[data-severity]:not([data-severity="warn"])')).toHaveCount(0);
+  const proceed = review.getByRole("button", { name: "Potvrdi predaju" });
+  await expect(proceed).toBeEnabled();
+  await proceed.click();
   const confirm = page.getByRole("dialog", { name: "Predati rad?" });
   await expect(confirm.locator("[data-word-range=low]")).toContainText(WORDS);
   await confirm.getByRole("button", { name: "Predaj rad", exact: true }).click();

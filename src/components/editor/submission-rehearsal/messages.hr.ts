@@ -1,8 +1,8 @@
 export const rehearsalMessagesHr = {
   title: "Proba predaje",
   intro: "Ništa se ne predaje. Ovo je popis onoga što bi mentor i referada dobili da rad predate sada.",
-  blockers: "Blokira predaju",
-  noBlockers: "U radu nema oznaka ostavljenih za kasnije.",
+  placeWarnings: "Oznake za dopunu",
+  noPlaceWarnings: "U radu nema oznaka ostavljenih za kasnije.",
   parts: "Dijelovi rada",
   advisory: "Za pogledati",
   noAdvice: "Nema napomena.",
