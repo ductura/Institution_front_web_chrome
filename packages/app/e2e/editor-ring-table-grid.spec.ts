@@ -35,6 +35,10 @@ async function openGrid(page: Page, editor: Locator, keys = false) {
     await dot(page).click();
     await part(page, "Svi alati").locator("text").click();
     await expect(page.getByRole("menu", { name: "Svi alati" })).toBeVisible();
+    // The SVG label blooms out from the hub. Pointer hit testing uses the final radius.
+    const menu = page.getByRole("menu", { name: "Svi alati" });
+    await expect.poll(() => menu.evaluate(el => el.getAnimations({ subtree: true })
+      .some(animation => animation.playState === "running"))).toBe(false);
     await part(page, "Mreža za tablicu").locator("text").click();
   }
   await expect(grid(page).locator("[data-table-size] button")).toHaveCount(32);
