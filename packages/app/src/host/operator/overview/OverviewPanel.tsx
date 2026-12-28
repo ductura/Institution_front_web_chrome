@@ -30,7 +30,7 @@ export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
   const { base, role, accounts = [] } = useHost();
   const hiddenFields = useHiddenCardFields();
   // Only ready tiles can hide a secondary detail. Denials and unavailable states always keep their explanation.
-  const optional = (tile: Tile, field: "institutions" | "latest" | "memory") =>
+  const optional = (tile: Tile, field: "healthInfo" | "institutions" | "latest" | "memory") =>
     hiddenFields.includes(field) ? { ...tile, detail: undefined } : tile;
   const scope = scopeOf(role, accounts);
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -40,6 +40,7 @@ export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
     void readOverview({ scope }).then((overview) => { if (active) setState({ kind: "ready", overview }); });
     return () => { active = false; };
   }, [attempt, scope]);
+  const healthy=state.kind==="ready"&&state.overview.health.kind==="ready"&&healthTile(state.overview.health.data).tone==="ok";
   const to = (path: string, label: string) => ({ href: appHref(base, path), label });
   const link = (path: string, label: string) => <li><a href={appHref(base, path)}>{label}</a></li>;
 
@@ -47,8 +48,8 @@ export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
     <>
       {state.kind === "loading" ? <Card title={t.title} level={2} busy /> : (
         <section className={pageStyles.tiles} aria-label={t.title}
-          data-card-tiles={[state.overview.sessions.kind==="ready"?"institutions":"",state.overview.events.kind==="ready"?"latest":"",state.overview.load.kind==="ready"?"memory":""].join(" ")}>
-          <StatTile title={t.health.title} level={2} {...tileOf(state.overview.health, healthTile)} link={to(SYSTEM_HEALTH, t.health.open)} />
+          data-card-tiles={[healthy?"healthInfo":"",state.overview.sessions.kind==="ready"?"institutions":"",state.overview.events.kind==="ready"?"latest":"",state.overview.load.kind==="ready"?"memory":""].join(" ")}>
+          <StatTile title={t.health.title} level={2} {...tileOf(state.overview.health, data=>healthy?optional(healthTile(data),"healthInfo"):healthTile(data))} link={to(SYSTEM_HEALTH, t.health.open)} />
           <StatTile title={t.sessions.title} level={2} {...tileOf(state.overview.sessions, (data) => optional(sessionsTile(data, scope), "institutions"))} link={to(LIVE_SESSIONS, t.sessions.open)} />
           <StatTile title={t.events.title} level={2} {...tileOf(state.overview.events, data => optional(eventsTile(data), "latest"))} link={to(SYSTEM_EVENTS, t.events.open)} />
           <StatTile title={t.load.title} level={2} {...tileOf(state.overview.load, data => optional(loadTile(data), "memory"))} link={to(INFRASTRUCTURE, t.load.open)} />

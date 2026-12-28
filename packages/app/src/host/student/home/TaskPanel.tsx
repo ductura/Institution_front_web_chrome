@@ -185,7 +185,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
       {compact ? history.map((line) => <p key={line} className={styles.told}>{line}</p>) : null}
       {rest.toggle}
       {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
-      {rest.shown ? <div className={styles.more}>
+      {rest.shown ? <div data-unfold={compact?"":undefined} className={styles.more}>
         {planned ? <Steps row={row} /> : null}
         <Instructions row={row} alone={!planned} details={details} history={compact ? [] : history} now={now} onRetry={() => setAttempt((n) => n + 1)} />
         {/* NF-S-PRODULJ-WEB, ARH-E1: longer deadline before it passes, a late submission after it; by the deadline alone. */}
@@ -221,7 +221,7 @@ export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: 
       </div>
       {rest.toggle}
       {compact && rest.shown ? <DraftSheet draft={draft} href={href} /> : null}
-      {rest.shown ? <div className={styles.under}>
+      {rest.shown ? <div data-unfold={compact?"":undefined} className={styles.under}>
         <span className={styles.told}>{skicaText.edited(stamp.dateTime(draft.updatedAt))}</span>
         <button type="button" className={styles.link} aria-label={skicaText.removeName(title)} onClick={() => setAsked(true)}>{skicaText.remove}</button>
       </div> : null}

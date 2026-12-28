@@ -71,3 +71,10 @@ html .appearancePanel .focusSession [role=timer] { font-size:var(--fs-title-sm);
   html[data-focus-session=reading] [data-editor-chrome] {filter:saturate(.25)}
   html[data-focus-session=reading] [data-editor-chrome]:is(:focus-within,:hover) {filter:none}
 }
+
+@media screen {
+  html[data-focus-session][data-focus-minimal] :is([data-row-chip][aria-hidden=true],
+  main [data-card-detail]:is([data-card-detail=course],[data-card-detail=weekday],[data-card-detail=progress],[data-card-detail=words],[data-card-detail=edited],[data-card-detail=year],[data-card-detail=assignmentTotal],[data-card-detail=intro],[data-card-detail=instructor])) {
+    display:none;
+  }
+}

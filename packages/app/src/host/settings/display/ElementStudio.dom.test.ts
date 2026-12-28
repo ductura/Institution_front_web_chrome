@@ -231,3 +231,33 @@ it("applies one edit to two selected controls and restores their note",()=>{
     expect(document.querySelector("textarea")?.value).toBe("Uskladi gumbe");
   }finally{act(()=>root.unmount());vi.restoreAllMocks();Object.assign(HTMLDialogElement.prototype,{showModal,close});localStorage.clear();document.body.innerHTML="";}
 });
+
+it("copies style without private content, previews a paste and keeps it only after confirmation",()=>{
+  document.body.innerHTML='<main><button style="color:rgb(17, 34, 51)">Privatno</button><button>Drugi</button></main><footer></footer>';
+  const root=createRoot(document.querySelector("footer")!);
+  function Probe(){
+    const studio=useElementStudio({storage:"copy-test",route:"/student/moji-zadaci",role:"student",light:false});
+    return h("div",{},studio.layers,studio.control);
+  }
+  const click=(selector:string)=>act(()=>document.querySelector<HTMLButtonElement>(selector)!.click());
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(()=>new DOMRect(30,40,120,40));
+  const {showModal,close}=HTMLDialogElement.prototype;
+  Object.assign(HTMLDialogElement.prototype,{showModal(this:HTMLDialogElement){this.open=true;},close(this:HTMLDialogElement){this.open=false;}});
+  try{
+    act(()=>root.render(h(Probe)));
+    click(".elementEntry button");
+    click(".elementSpot");
+    click(".elementPresets button");
+    click(".studioCopy");
+    click(".elementDone");
+    const original=localStorage.getItem("copy-test.elements");
+    click(".elementSpot + .elementSpot");
+    click(".studioPaste");
+    expect(localStorage.getItem("copy-test.elements")).toBe(original);
+    click(".elementDone");
+    const stored=localStorage.getItem("copy-test.elements")!;
+    expect(stored).not.toContain("Privatno");
+    expect(Object.values(JSON.parse(stored))).toEqual(expect.arrayContaining([expect.objectContaining({radius:8,ink:"#112233"})]));
+    expect(Object.keys(JSON.parse(stored))).toHaveLength(2);
+  }finally{act(()=>root.unmount());vi.restoreAllMocks();Object.assign(HTMLDialogElement.prototype,{showModal,close});localStorage.removeItem("copy-test.elements");document.body.innerHTML="";}
+});

@@ -1,4 +1,5 @@
 "use client";
+import {useGuideHints} from "./GuideHints";
 import { useEffect, useState, useContext, useId, useRef, type ReactNode } from "react";
 import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
 import { useLocale } from "../../../i18n";
@@ -280,6 +281,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
     set({ ...prefs, ...patch });
   }
   const {owner}=useDesk();
+  const hints=useGuideHints(owner);
   const askKey=owner+".skipReset";
   const [skip,omit]=useState(false);
   const [unchanged,inform]=useState(false);
@@ -317,7 +319,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
           <h2>Izgled</h2>
         </div>
         <button className="close" aria-label="Zatvori postavke" onClick={close}>
-          Gotovo
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>Zatvori
         </button>
       </header>
       <div className="inner">
@@ -391,6 +393,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
           ["less", "Smanjena"],
           ["off", "Isključena"],
         ])}
+        {slot&&<label className="hintSwitch">Prikaži „Kako se koristi?”<input role="switch" type="checkbox" checked={hints.shown} onChange={e=>hints.change(e.target.checked)}/></label>}
         {custom && <label className="askReset"><input type="checkbox" checked={!skip} onChange={e=>skipQuestion(!e.target.checked)}/>Pitaj prije vraćanja izgleda</label>}
         </details>
         <p>Postavke vrijede za sve uloge. Osobni izgledi čuvaju se u ovom pregledniku do odjave.</p>

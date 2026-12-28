@@ -18,7 +18,7 @@ const maxBytes=512*1024;
 const maxCode=prefix.length+4*Math.ceil(maxBytes/3);
 
 // Rebuild just the visual preferences on both sides. A saved name may contain personal data.
-function portable(raw:string) {
+function portable(raw:string,community=false) {
   if (raw.length>maxBytes) throw new Error();
   const data=JSON.parse(raw);
   const look=data?.look;
@@ -30,12 +30,27 @@ function portable(raw:string) {
   const safe=JSON.stringify({
     format:"Ductura Look",version:1,theme:data.theme,look:{
       name:"Podijeljeni izgled", background, type:parseType(look.type), palette:parsePalette(look.palette),
-      shape:parseShape(look.shape), reading:parseReading(look.reading), motion:parseMotion(look.motion), ...readGlass(look),
-      snapshot:{profile:parseAppearance(JSON.stringify(snapshot.profile)),desk:deskSettings(JSON.stringify(snapshot.desk)),zoom:zoomLevel(snapshot.zoom)},
+      shape:parseShape(look.shape), reading:community?undefined:parseReading(look.reading), motion:parseMotion(look.motion), ...readGlass(look),
+      snapshot:community?{profile:{},desk:{},zoom:100}:{profile:parseAppearance(JSON.stringify(snapshot.profile)),desk:deskSettings(JSON.stringify(snapshot.desk)),zoom:zoomLevel(snapshot.zoom)},
     },
   }).replace(/[^\x00-\x7f]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
   if(safe.length>maxBytes)throw new Error();
   return safe;
+}
+
+export function communityCode(raw:string){
+  return prefix+btoa(portable(raw,true));
+}
+
+export function decodeSharedLook(text:string,community=false){
+  const code=text.trim();
+  if(code.startsWith(prefix)&&code.length<=maxCode){
+    try{
+      const payload=code.slice(prefix.length),decoded=atob(payload);
+      if(btoa(decoded)===payload)return portable(decoded,community);
+    }catch{ /* Keep the input editable. */ }
+  }
+  return undefined;
 }
 
 type Props={exportLook:()=>string;importLook:(raw:string)=>string;full:boolean};
@@ -74,18 +89,12 @@ export function ShareLook({exportLook,importLook,full}:Props) {
     }
   }
   function receive(){
-    const text=code.trim();
-    if(text.startsWith(prefix) && text.length<=maxCode) {
-      try {
-        const payload=text.slice(prefix.length);
-        const decoded=atob(payload);
-        if(btoa(decoded)===payload) {
-          const result=importLook(portable(decoded));
-          report(result);
-          if(result.startsWith("Dodan je izgled"))edit("");
-          return;
-        }
-      } catch { /* Invalid code, keep it editable. */ }
+    const raw=decodeSharedLook(code);
+    if(raw){
+      const result=importLook(raw);
+      report(result);
+      if(result.startsWith("Dodan je izgled"))edit("");
+      return;
     }
     report("Kod nije valjan. Zalijepi cijeli kod koji počinje s DUCTURA1.");
   }

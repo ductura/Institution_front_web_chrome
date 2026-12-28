@@ -45,3 +45,19 @@ it("previews and commits independent reading aids without overriding profile con
     else html.dataset.displayContrast=previous;
   }
 });
+
+it("detects actionable accessibility suggestions only for visible, eligible controls",async()=>{
+  const {inspect}=await import("./ReadingAudit");
+  const main=document.body.appendChild(document.createElement("main"));
+  main.style.backgroundColor="white";
+  main.innerHTML='<a href="#page" style="color:rgb(120,120,120);text-decoration-line:none">Otvori</a><button aria-labelledby="unknown"></button><label for="field">Ime</label><input id="field"><nav><button></button></nav><div contenteditable="true"><button></button></div>';
+  const rect=vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(()=>new DOMRect(8,12,16,16));
+  try{
+    const report=inspect();
+    expect(report.checked).toBe(4);
+    expect(report.issues.low).toHaveLength(1);
+    expect(report.issues.small).toHaveLength(3);
+    expect(report.issues.links).toHaveLength(1);
+    expect(report.issues.unnamed).toHaveLength(1);
+  }finally{main.remove();rect.mockRestore();}
+});

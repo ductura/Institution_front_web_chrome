@@ -78,7 +78,9 @@ export const curves = {
   auto:"Zadana", linear:"Ravnomjerno", "ease-in":"Ubrzanje", "ease-out":"Usporavanje", "ease-in-out":"Meki prijelaz",
 };
 export const directions = { auto:"Izvorni", up:"Gore", down:"Dolje", left:"Lijevo", right:"Desno" };
+export type Point={x:number;y:number;scale:number;turn:number;opacity:number};
 export type Tuning = {
+  path?:Point[];
   strength:number; speed:number; duration?:number; delay?:number; elasticity?:number;
   curve?:keyof typeof curves; direction?:keyof typeof directions;
 };
@@ -141,6 +143,11 @@ export function parseMotion(raw: unknown): Motion {
         if(bounded(t.elasticity,0,100))result.elasticity=t.elasticity;
         if(typeof t.curve==="string" && Object.hasOwn(curves,t.curve))result.curve=t.curve;
         if(typeof t.direction==="string" && Object.hasOwn(directions,t.direction))result.direction=t.direction;
+        if(Array.isArray(t.path)&&t.path.length>=1&&t.path.length<=4&&t.path.every(point=>
+          point&&bounded(point.x,-48,48)&&bounded(point.y,-48,48)&&bounded(point.scale,80,120)&&
+          bounded(point.turn,-18,18)&&bounded(point.opacity,10,100))){
+          result.path=t.path.map(({x,y,scale,turn,opacity})=>({x,y,scale,turn,opacity}));
+        }
         (clean.tuning ??= {})[part] = result;
       }
     }
@@ -172,9 +179,12 @@ export function play(target: Element, part: Part, index: number, tuning = standa
   const group=groups[part],recipe=group.effects[index];
   if (!recipe || !target.animate || (!requestedPreview && reduced())) return;
   running.get(target)?.cancel();
-  const keyPoses=poses(recipe,group.enter,tuning.strength);
+  const keyPoses:Keyframe[]=tuning.path?.length
+    ?[...(group.enter?[]:[{}]),...tuning.path.map(({x,y,scale,turn,opacity})=>
+        poses(["",x,y,scale/100,turn,opacity/100],true,tuning.strength)[0]!),{}]
+    :poses(recipe,group.enter,tuning.strength);
   const {direction,curve,elasticity=0,delay=0}=tuning;
-  if(direction && direction!=="auto"){
+  if(!tuning.path && direction && direction!=="auto"){
     const distance=(group.enter?18:4)*tuning.strength/100;
     const d=group.enter?-distance:distance;
     const offset={up:[0,-d],down:[0,d],left:[-d,0],right:[d,0]}[direction];

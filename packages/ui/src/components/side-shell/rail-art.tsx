@@ -18,6 +18,7 @@ const TONES: Record<Tone, readonly [string, string]> = {
 type Art = { tone: Tone; draw: (back: string, front: string) => ReactNode };
 
 const ART: Partial<Record<RailIconName, Art>> = {
+  settings: {tone:"teal",draw:(b,f)=><><rect x="3" y="3" width="18" height="18" rx="4" fill={b}/><path d="M7 9h10M7 15h10" stroke="white" strokeWidth="1.7" strokeLinecap="round"/><circle cx="10" cy="9" r="2.4" fill={f}/><circle cx="14" cy="15" r="2.4" fill={f}/></>},
   tasks: { tone: "indigo", draw: (b, f) => <>
     <rect x="3" y="3" width="18" height="18" rx="4" fill={b} />
     <path d="m6.5 8.5 1.6 1.6 3-3M6.5 15.5l1.6 1.6 3-3" fill="none" stroke={f} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -251,7 +252,7 @@ export function RailArt({ name, className, colors }: {
   /** Other back and front colours, e.g. light ones on the tone of the flyout. */
   colors?: readonly [string, string] | undefined;
 }) {
-  const art = ART[name];
+  const art = ART[name === "messages" ? "comment" : name];
   if (art === undefined) return <RailIcon name={name} className={className} />;
   const [back, front] = colors ?? TONES[art.tone];
   return (

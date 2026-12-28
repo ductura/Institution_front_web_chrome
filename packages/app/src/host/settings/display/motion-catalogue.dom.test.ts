@@ -111,3 +111,18 @@ it("validates and applies timing, direction and spring without moving the final 
   expect(keyPoses).toHaveLength(4);
   expect(keyPoses.at(-1)).toEqual({});
 });
+
+it("validates custom points, strips extra fields and returns to a neutral pose",()=>{
+  const pose={x:14,y:-9,scale:95,turn:-4,opacity:65};
+  const custom=(path:unknown)=>parseMotion({press:0,tuning:{press:{strength:100,speed:100,path}}}).tuning?.press;
+  for(const path of [[],[{...pose,x:90}],Array(5).fill(pose),[null],["rotate(10deg)"]]){
+    expect(custom(path)?.path).toBeUndefined();
+  }
+  const tuning=custom([{...pose,other:"ignored"}]);
+  expect(tuning?.path).toEqual([pose]);
+  const button=document.createElement("button");
+  const animate=vi.fn(()=>({cancel:vi.fn()}));
+  Object.assign(button,{animate});
+  play(button,"press",0,tuning,true);
+  expect(animate).toHaveBeenCalledWith([{}, {translate:"14px -9px",scale:"0.95",rotate:"-4deg",opacity:.65},{}],expect.anything());
+});

@@ -6,7 +6,7 @@ import "./screen-looks.css";
 const roles={student:"Student",teacher:"Nastavnik",admin:"Administrator",operator:"Operater"};
 type Role=keyof typeof roles;
 type Rules={base:number;links:Record<string,number>};
-type Props={storage:string;route:string;role?:string|null;names:string[];active:number;choose:(index:number)=>void;ready?:boolean};
+type Props={accounts?:readonly string[];storage:string;route:string;role?:string|null;names:string[];active:number;choose:(index:number)=>void;ready?:boolean};
 
 // Persist only a role, a registered path pattern and look positions. No input URL, slug, ID or user-entered name.
 const pages=PAGES.filter(page=>!page.public);
@@ -14,7 +14,7 @@ export function identify(route:string,role:Props["role"]){
   const path=(route.split(/[?#]/,1)[0]||"/student/moji-zadaci").replace(/^\/aplikacija(?=\/)/,"").replace(/^\/fakultet\/[^/]+(?=\/)/,"").replace(/\/$/,"");
   const page=pages.find(p=>p.path===path)??pages.find(p=>pathMatches(p.path,path));
   const space=role && Object.hasOwn(roles,role)?role as Role:page?.roles[0]??"operator";
-  return {key:page?space+":"+page.path:"",label:page?.label,role:roles[space]};
+  return {space,key:page?space+":"+page.path:"",label:page?.label,role:roles[space]};
 }
 
 function load(key:string):Rules|null{
@@ -45,7 +45,7 @@ function reconcile(record:Rules|null,previous:string[],names:string[],fallback:n
   return Object.keys(links).length?{base:names[base]===undefined?fallback:base,links}:null;
 }
 
-export function useScreenLooks({storage,route,role,names,active,choose,ready=true}:Props){
+export function useScreenLooks({accounts,storage,route,role,names,active,choose,ready=true}:Props){
   const key=storage+".screens";
   const screen=useMemo(()=>identify(route,role),[route,role]);
   const [saved,setSaved]=useState(()=>({key,value:load(key)}));
@@ -88,25 +88,38 @@ export function useScreenLooks({storage,route,role,names,active,choose,ready=tru
     if(!entering && match===undefined)rules.base=active;
     if(JSON.stringify(record)!==JSON.stringify(rules))save(rules);
   },[active,choose,key,names,ready,saved,screen.key]);
+  const [picked,pick]=useState({origin:"",key:""});
+  const catalog=pages.filter(p=>p.accounts?p.accounts.some(kind=>accounts?.includes(kind)):!p.roles.length||p.roles.some(r=>r===screen.space));
+  const target=picked.origin===screen.key&&catalog.some(p=>screen.space+":"+p.path===picked.key)?picked.key:screen.key;
+  const assigned=stored?.links[target];
   function bind(index:number|undefined){
     const links={...stored?.links};
-    if(index===undefined)delete links[screen.key];
-    else links[screen.key]=index;
+    if(index===undefined)delete links[target];
+    else links[target]=index;
     save(Object.keys(links).length?{base,links}:null);
-    if((index??base)!==active)choose(index??base);
+    if(target===screen.key&&(index??base)!==active)choose(index??base);
   }
   return {hint:linked===undefined?"Opći izgled":names[linked]??"Opći izgled",
     control:<div className="screenLooks">
       {screen.key ? <>
-        <strong>{screen.label} ({screen.role})</strong>
+        <strong>{screen.role} · {storage.endsWith(".light")?"Svijetla tema":"Tamna tema"}</strong>
         <label>Pri otvaranju
-          <select disabled={!ready} value={linked??""} onChange={event=>bind(event.target.value===""?undefined:Number(event.target.value))}>
+          <select disabled={!ready} value={assigned??""} onChange={event=>bind(event.target.value===""?undefined:Number(event.target.value))}>
             <option value="">Opći izgled ({names[base]})</option>
             {names.map((name,i)=><option value={i} key={i}>{name}</option>)}
           </select>
         </label>
-        <p>Odabir vrijedi za sve zaslone ove vrste u trenutačnoj ulozi i temi.</p>
-        {linked!==undefined && <button type="button" onClick={()=>bind(undefined)}>Vrati opći izgled</button>}
+        <label style={{order:-1}}>Zaslon
+          <select aria-label="Zaslon" value={target} onChange={e=>pick({origin:screen.key,key:e.target.value})}>
+            <option value={screen.key}>{screen.label} · ovdje</option>
+            {catalog.filter(p=>screen.space+":"+p.path!==screen.key).sort((a,b)=>a.label.localeCompare(b.label,"hr")).map(p=>{
+              const id=screen.space+":"+p.path;
+              return <option key={id} value={id}>{p.label}{stored?.links[id]!==undefined?" · "+names[stored.links[id]!]: ""}</option>;
+            })}
+          </select>
+        </label>
+        <p>{target===screen.key?"Promjena je odmah vidljiva.":"Izgled će se primijeniti kad otvoriš odabrani zaslon."} Vrijedi za trenutačnu ulogu i temu.</p>
+        {assigned!==undefined && <button type="button" onClick={()=>bind(undefined)}>Vrati opći izgled</button>}
         {temporary && <p role="status">Promjena vrijedi samo dok je stranica otvorena.</p>}
       </> : <p>Za ovaj zaslon vrijedi opći izgled.</p>}
     </div>};

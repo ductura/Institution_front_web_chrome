@@ -1,5 +1,6 @@
 "use client";
 import "./desk-layout.css";
+import {InteractiveGrid,readGrid,type Grid,type Sections} from "./InteractiveGrid";
 import {preload} from "react-dom";
 import { useRef, useLayoutEffect, cloneElement, isValidElement, createContext, Fragment, useContext, useEffect, useState, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
@@ -14,7 +15,7 @@ type Part="header"|"timeline"|"tasks";
 const optional=(board:Board)=>(board==="student"||board==="teacher");
 const slots = { find:"Pretraga", create:"Novi rad", sort:"Poredaj", clear:"Očisti pretragu", done:"Prikaži sve" };
 type Slot = string;
-type Layout = { pinned?:Part[]; hideTimeline?:boolean; sizes?:Partial<Record<Part,number>>; order:Part[]; side:"left"|"right"|"below"; width?:"wide"|"slim"; height?:"tall"|"short"; grid?:boolean };
+type Layout = { canvas?:Grid; pinned?:Part[]; hideTimeline?:boolean; sizes?:Partial<Record<Part,number>>; order:Part[]; side:"left"|"right"|"below"; width?:"wide"|"slim"; height?:"tall"|"short"; grid?:boolean };
 type Device = "desktop" | "tablet" | "mobile";
 const deviceNames = {desktop:"Računalo",tablet:"Tablet",mobile:"Mobitel"} as const;
 type Arrangement = Layout & {locked?:boolean};
@@ -39,7 +40,7 @@ function arrangement(data:Arrangement):Arrangement {
     const size=data.sizes?.[part];
     if(typeof size==="number"&&Number.isInteger(size)&&size>=60&&size<100)sizes[part]=size;
   }
-  return {order,...(pinned.length?{pinned}:{}),...(data.hideTimeline===true?{hideTimeline:true}:{}),
+  return {order,...(Array.isArray(data.canvas)?{canvas:readGrid(data.canvas)}:{}),...(pinned.length?{pinned}:{}),...(data.hideTimeline===true?{hideTimeline:true}:{}),
     ...(Object.keys(sizes).length?{sizes}:{}),side:data.side==="left" || data.side==="below" ? data.side : "right",
     ...(data.width==="wide" || data.width==="slim" ? {width:data.width} : {}),
     ...(data.height==="tall" || data.height==="short" ? {height:data.height} : {}),
@@ -109,7 +110,7 @@ function iconPreview(){
   };
 }
 const idle = {value:original, reflow:(_patch:Partial<Layout>)=>{}, undo:()=>{}, redo:()=>{}, canUndo:false, canRedo:false, lock:()=>{}};
-const Context = createContext({ ...idle, board:"student" as Board, boardTitle:"", available:false, register:(_board?:Board)=>{}, inspect:(_value?:Settings)=>{}, device:desktop(), snapshot:original, forDevice:(_target:Device)=>idle, returning:false, back:(_on:boolean)=>{}, owner:"", previews:iconPreview(), preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
+const Context = createContext({ ...idle, board:"student" as Board, boardTitle:"", available:false, register:(_board?:Board)=>{}, inspect:(_value?:Settings)=>{}, device:desktop(), snapshot:original, forDevice:(_target:Device)=>idle, returning:false, back:(_on:boolean)=>{}, owner:"", loaded:false, previews:iconPreview(), preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
 export const useDesk = () => useContext(Context);
 export function useTrialIcons(){
   const {previews}=useDesk();
@@ -153,7 +154,7 @@ export function DeskProvider({children}:{children:ReactNode}) {
     function load() {
       setPast({});setFuture({});
       try { save({key,value:key ? deskSettings(localStorage.getItem(key)) : original}); }
-      catch { warn(true); }
+      catch { save({key,value:original});warn(true); }
     }
     load();
     const sync=(e:StorageEvent)=>{if(e.key===key || !e.key)load();};
@@ -225,7 +226,7 @@ export function DeskProvider({children}:{children:ReactNode}) {
     try { if(key)localStorage.setItem(key,JSON.stringify(next)); warn(false); }
     catch { warn(true); }
   }
-  return <Owner.Provider value={set}><Context.Provider value={{board,boardTitle:mounted?boards[board].title:"Po zaslonu",register,available:!!mounted,...forDevice(device),...(sample&&shown?{value:{...shown,icons:sample.icons}}:{}),inspect,device,snapshot,forDevice,returning,back,owner:key,previews,preview:previews.queue,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
+  return <Owner.Provider value={set}><Context.Provider value={{board,boardTitle:mounted?boards[board].title:"Po zaslonu",register,available:!!mounted,...forDevice(device),...(sample&&shown?{value:{...shown,icons:sample.icons}}:{}),inspect,device,snapshot,forDevice,returning,back,owner:key,loaded:data.key===key,previews,preview:previews.queue,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
 }
 export function movePart(order:Part[],from:number,to:number) {
   const next=order.slice();
@@ -293,7 +294,7 @@ function Handle({index,target}:{index:number;target?:Device}) {
         onChange={e=>{const width=Number(e.currentTarget.value);if(drag===undefined)commit(width);else previewWidth(width);}}
         onPointerUp={e=>commit(Number(e.currentTarget.value))} onPointerCancel={()=>previewWidth(undefined)}/>
     </label>}
-    {expanded && <div className="blockOptions">
+    {expanded && <div data-unfold="" className="blockOptions">
       <button type="button" aria-pressed={fixed} disabled={value.locked} onClick={()=>reflow({pinned:fixed?pinned.filter(k=>k!==part):[...pinned,part]})}>{fixed?"Otključaj":"Zaključaj"}</button>
       {part==="timeline" && optional(desk.board) && <button type="button" disabled={fixed||value.locked} onClick={()=>reflow({hideTimeline:!value.hideTimeline})}>{value.hideTimeline?"Prikaži":"Sakrij"}</button>}
       <div role="group" aria-label={"Širina, "+title}>
@@ -303,7 +304,15 @@ function Handle({index,target}:{index:number;target?:Device}) {
     </div>}
   </div>;
 }
-export function DeskParts({board="student",header,timeline,tasks}:{board?:Board;header:ReactNode;timeline:ReactNode;tasks:ReactNode}) {
+function newCanvas(layout:Layout,board:Board):Grid{
+  const columns=readGrid([])!;
+  const groups={header:["header","search"],timeline:["timeline","stats","deadlines"],tasks:["filters","tasks"]};
+  return layout.order.flatMap(key=>columns.filter(c=>groups[key].includes(c.key))).map(cell=>{
+    if(cell.key==="timeline"&&layout.hideTimeline&&optional(board))return {...cell,hidden:true};
+    return board==="student"?cell:{...cell,span:12};
+  });
+}
+export function DeskParts({board="student",header,timeline,tasks,sections}:{sections?:Sections;board?:Board;header:ReactNode;timeline:ReactNode;tasks:ReactNode}) {
   const {value:active,editing,edit,reflow,back,register,board:current}=useDesk();
   useEffect(()=>{register(board);return ()=>register(undefined);},[board,register]);
   const value=board===current?active:original;
@@ -324,9 +333,12 @@ export function DeskParts({board="student",header,timeline,tasks}:{board?:Board;
       edit(false);back(true);window.dispatchEvent(new Event("ductura:appearance"));
     }}>← Raspored</button>
     <LayoutActions/>
-    <button type="button" disabled={value.locked || before.join()===value.order.join() || value.pinned?.some(k=>value.order.indexOf(k)!==before.indexOf(k))} onClick={()=>reflow({order:before})}>Poništi pomake</button>
+    {!value.canvas&&<button type="button" disabled={value.locked||!!value.pinned?.length} onClick={()=>reflow({canvas:newCanvas(value,board)})}>Interaktivna mreža</button>}
+    {!value.canvas&&<button type="button" disabled={value.locked || before.join()===value.order.join() || value.pinned?.some(k=>value.order.indexOf(k)!==before.indexOf(k))} onClick={()=>reflow({order:before})}>Poništi pomake</button>}
     <button type="button" onClick={()=>edit(false)}>Gotovo</button></div>}
-    {value.order.map((key,i)=><Fragment key={key}>{editing && <Handle index={i}/>}{render(key)}</Fragment>)}
+    {value.canvas?<InteractiveGrid sections={{...blocks,...sections}} grid={value.canvas} titles={board==="student"?{...boards.student,header:"Naslov",timeline:"Kalendar"}:boards[board]}
+      editing={editing} locked={value.locked} optional={optional(board)} commit={canvas=>reflow({canvas})}/>:
+      value.order.map((key,i)=><Fragment key={key}>{editing && <Handle index={i}/>}{render(key)}</Fragment>)}
   </>;
 }
 function LayoutActions({target}:{target?:Device}){
@@ -354,6 +366,12 @@ export function LayoutSettings() {
     <p>{target===device?"Uređuješ trenutačni prikaz.":"Ovaj raspored primijenit će se na drugoj širini zaslona."} {target==="desktop"?"Od 900 px.":target==="tablet"?"Od 641 do 899 px.":"Do 640 px."}</p>
     <div className="layoutActions"><LayoutActions target={target}/></div>
     <fieldset className="layoutChoices" disabled={value.locked}>
+    <button type="button" className="canvasSwitch" aria-pressed={!!value.canvas}
+      disabled={!!value.pinned?.length||value.canvas?.some(c=>c.fixed)}
+      onClick={()=>reflow({canvas:value.canvas?undefined:newCanvas(value,board)})}>
+      {value.canvas?"Vrati klasični prikaz":"Interaktivna mreža"}</button>
+    {value.canvas?<p>Za pomicanje povuci točkice, a za veličinu desni ili donji rub. Možeš koristiti i strelice na tipkovnici. Klik na dimenzije vraća izvornu veličinu.</p>:<>
+
     {board==="student" && <div className="extraRow" role="group" aria-label="Predlošci rasporeda">
       {([["Rokovi","header","timeline","tasks"],["Zadaci","tasks","header","timeline"],["Plan","timeline","tasks","header"]] as const).map(([title,...order])=>
         <button type="button" key={title} disabled={value.pinned?.some(k=>value.order.indexOf(k)!==order.indexOf(k))} aria-pressed={order.join()===value.order.join()} onClick={()=>reflow({order})}>{title}</button>)}
@@ -383,13 +401,14 @@ export function LayoutSettings() {
     </label>
     {value.grid && <p>Mreža se prilagođava prostoru. Za više stupaca postavi detalje ispod popisa.</p>}</>}
     </fieldset>}
+    </>}
     {target===device && <button type="button" className="editOnDesk" onClick={e=>{
       edit(true);
       e.currentTarget.closest(".appearancePanel")?.querySelector<HTMLButtonElement>(".close")?.click();
       window.scrollTo({top:0,behavior:"instant"});
     }}>Uredi na stranici</button>}
-    <button type="button" disabled={!!value.pinned?.length} onClick={()=>reflow({order:original.order,side:"right",width:undefined,height:undefined,grid:undefined,hideTimeline:false,sizes:{}})}>Vrati raspored</button>
-    {value.pinned?.length ? <small>Za vraćanje cijelog rasporeda otključaj dijelove.</small>:null}
+    <button type="button" disabled={!!value.pinned?.length||value.canvas?.some(c=>c.fixed)} onClick={()=>reflow({canvas:undefined,order:original.order,side:"right",width:undefined,height:undefined,grid:undefined,hideTimeline:false,sizes:{}})}>Vrati raspored</button>
+    {value.pinned?.length||value.canvas?.some(c=>c.fixed) ? <small>Za vraćanje cijelog rasporeda otključaj dijelove.</small>:null}
     </fieldset>
     {temporary && <p role="status">Promjene vrijede samo na ovoj stranici.</p>}
   </div>;

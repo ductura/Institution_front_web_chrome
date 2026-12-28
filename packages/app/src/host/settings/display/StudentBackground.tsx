@@ -1,4 +1,8 @@
 "use client";
+import {AppearanceLock} from "./AppearanceLock";
+import {FloatingDesk} from "./FloatingDesk";
+import {SmartActions} from "./SmartActions";
+import {PersonalMedia} from "./PersonalMedia";
 
 import { createContext, useContext, useEffect, useState, useSyncExternalStore,useRef,useImperativeHandle,type Ref } from "react";
 import { createPortal } from "react-dom";
@@ -13,6 +17,7 @@ import {useScreenLooks} from "./ScreenLooks";
 import {useLookSync} from "./LookSync";
 import {useSectionShortcuts} from "./SectionShortcuts";
 import {useSmartTheme} from "./SmartTheme";
+import {useChangeTools,useVisualChanges} from "./ChangeTools";
 import {LookHistory,useLookHistory} from "./LookHistory";
 import {Workspaces,spaceTemplates} from "./Workspaces";
 import {AccountDisplay} from "./AccountDisplay";
@@ -102,6 +107,31 @@ function observeTheme(changed: () => void) {
 type Snapshot = {profile:Preferences;desk:ReturnType<typeof deskSettings>;zoom:number};
 type Variant = Glass & {reading?:Reading;shape?:PageShape; snapshot?:Snapshot; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
+export function comparisonLabel(before:string,now:string,light:boolean){
+  function view(raw:string){
+    const {pair,snapshot}=JSON.parse(raw) as {pair:Collection;snapshot:Snapshot};
+    return {...pair.items[pair.selected]!,...snapshot};
+  }
+  const a=view(before),b=view(now);
+  if(a.profile.look!==b.profile.look)return a.profile.look+" → "+b.profile.look;
+  if(a.zoom!==b.zoom)return a.zoom+" % → "+b.zoom+" %";
+  function background(row:typeof a){
+    const i=presets.findIndex(([id])=>id===row.background.id);
+    return light?paleNames[i]:presets[i]?.[1];
+  }
+  if(a.background.id!==b.background.id)return background(a)+" → "+background(b);
+  const id=a.background.id;
+  const diff=(x:unknown,y:unknown)=>JSON.stringify(x)!==JSON.stringify(y);
+  if((id==="custom"&&a.background.color!==b.background.color)||diff(a.background.settings[id],b.background.settings[id])||!!a.background.mirror!==!!b.background.mirror)return "Pozadina";
+  if(a.type.face!==b.type.face)return (a.type.face||"Zadano")+" → "+(b.type.face||"Zadano");
+  if(a.type.size!==b.type.size)return a.type.size+" % → "+b.type.size+" %";
+  if(diff(a.type,b.type))return "Tipografija";
+  if(diff(a.palette,b.palette))return "Boje i akcenti";
+  if(diff(a.shape,b.shape))return "Razmaci i oblik";
+  if(diff(a.reading,b.reading))return "Pristupačnost";
+  if(diff(a.desk,b.desk))return "Raspored i ikone";
+  return "";
+}
 function fresh(light: boolean): Collection {
   return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
 }
@@ -149,10 +179,18 @@ export function EditorGlass({ owner,route="",role }: { owner:string;route?:strin
   const layout=editor.hint?editor:universal;
   const shortcuts=useSectionShortcuts(storage,true);
   if(!route)return null;
-  return <>{focus.indicator}{elements.layers}
+  return <>{focus.indicator}{elements.layers}{universal.layer}
+    <FloatingDesk storage={storage} windows/>
+    <PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")} runtime/>
+    <SmartActions key={storage} storage={storage} route={route} runtime editor/>
+    <AppearanceLock storage={storage} runtime/>
     {slot?createPortal(<><span hidden data-standalone-tools=""/>
       <AppearanceSections storage={storage} shortcuts={shortcuts} motion={null} sections={[
-        ["Raspored",layout.hint,"M3 4h18v16H3zM3 10h18M12 10v10",layout.control],
+        ["Vlastiti stil","Lokalno","M3 5h18v14H3zM3 16l5-6 4 4 3-3 6 6",<PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")}/>],
+      ["Widgeti i prozori","Na zaslonu","M3 3h12v12H3zM10 15v6h11V9h-6",<FloatingDesk storage={storage}/>],
+      ["Pametne radnje","Pravila","M13 2 4 14h7l-1 8 10-13h-8z",<SmartActions storage={storage} route={route} editor/>],
+      ["Zaključavanje izgleda","Zaštita","M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",<AppearanceLock storage={storage}/>],
+      ["Raspored",layout.hint,"M3 4h18v16H3zM3 10h18M12 10v10",layout.control],
         ["Uredi element",elements.hint,"M4 3l15 9-7 1-3 7zM13 14a1 1 0 0 0 1 1l5 6",elements.control],
         ["Fokus",focus.hint,"M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",focus.control],
       ]}/>
@@ -170,13 +208,13 @@ function subscribeGlass(refresh: () => void) {
   return () => window.removeEventListener("storage", refresh);
 }
 
-export function StudentBackground({ owner, route = "", role, account=false }: { role?:string|null; owner: string; route?: string; account?:boolean }) {
+export function StudentBackground({ owner, route = "", role, accounts, account=false }: { accounts?:readonly string[];role?:string|null; owner: string; route?: string; account?:boolean }) {
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
   const storage = "ductura.student.background.v1." + owner;
-  return <PageAppearance key={storage} role={role} account={account} route={route} storage={storage} light={light} />;
+  return <PageAppearance accounts={accounts} key={storage} role={role} account={account} route={route} storage={storage} light={light} />;
 }
 
-function PageAppearance({ storage, light, route,account,role }: { role?:string|null;account:boolean;route: string; storage: string; light: boolean }) {
+function PageAppearance({ storage, light, route,account,role,accounts }: { accounts?:readonly string[];role?:string|null;account:boolean;route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
   useDeskOwner(storage,slot);
   const shortcuts=useSectionShortcuts(storage);
@@ -248,7 +286,7 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
   const elements=useElementStudio({storage,route,role,light});
   const fields=useCardFields({storage,route,role});
   const focus=useFocusSession({storage,route,role});
-  const screens=useScreenLooks({storage:storage+(light?".light":""),route,role,
+  const screens=useScreenLooks({accounts,storage:storage+(light?".light":""),route,role,
     names:pair.items.map(v=>v.name),active:pair.selected,choose:activate,ready});
   const sync=useLookSync({storage,account,ready:ready&&!temporary,
     capture:()=>({dark,pale,snapshot}),
@@ -269,6 +307,17 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     try{return read(storage,light,JSON.stringify({items:[JSON.parse(raw)]})).items[0]!;}
     catch{return fresh(light).items[0]!;}
   };
+  const visual=useVisualChanges(storage,light);
+  const tools=useChangeTools(storage+String(light),ready&&desk.loaded,JSON.stringify({pair,snapshot,extras:visual.values}),raw=>{
+    const value=JSON.parse(raw);
+    visual.restore(value.extras);
+    save(value.pair);
+    restoreSnapshot({...value.pair.items[value.pair.selected],snapshot:value.snapshot});
+  },raw=>{
+    if(!raw){compare(undefined);return;}
+    const {pair,snapshot}=JSON.parse(raw);
+    compare({...pair.items[pair.selected],snapshot});
+  },(before,now)=>comparisonLabel(before,now,light));
   function activate(selected:number){
     const row=pair.items[selected];
     if(!row||selected===pair.selected)return;
@@ -337,7 +386,8 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     return ()=>slot?.removeEventListener("request-reset",listener);
   });
   useEffect(()=>ask(undefined),[slot,light]);
-  const saved = <SavedLooks key={String(light)} light={light} syncLabel={sync.label}
+  const saved = <SavedLooks key={String(light)} light={light} syncLabel={sync.label} storage={storage}
+    preview={raw=>compare(raw?version(JSON.stringify({...JSON.parse(raw).look,snapshot:undefined})):undefined)}
     previews={pair.items.map(row=>{
       const i=Math.max(0,presets.findIndex(p=>p[0]===row.background.id));
       return {tone:paletteSample(row.palette)[light?3:2],detail:[light?paleNames[i]:presets[i]?.[1],row.type.face||"Zadani font",row.type.size+" %"].join(" – ")};
@@ -443,10 +493,18 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker compact={!slot} previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
-  return <>{focus.indicator}{elements.layers}<LiveSurface current={comparison??current} light={light} handle={surface}/>
+  return <>{focus.indicator}{elements.layers}{universal.layer}<LiveSurface current={comparison??current} light={light} handle={surface}/>
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
-    {slot ? createPortal(<>{saved}
+    <FloatingDesk storage={storage} windows/>
+    <PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")} runtime/>
+    <SmartActions key={storage} storage={storage} route={route} runtime/>
+    <AppearanceLock storage={storage} runtime/>
+    {slot ? createPortal(<>{saved}{tools}
     <AppearanceSections shortcuts={shortcuts} storage={storage} sections={[
+      ["Vlastiti stil","Lokalno","M3 5h18v14H3zM3 16l5-6 4 4 3-3 6 6",<PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")}/>],
+      ["Widgeti i prozori","Na zaslonu","M3 3h12v12H3zM10 15v6h11V9h-6",<FloatingDesk storage={storage}/>],
+      ["Pametne radnje","Pravila","M13 2 4 14h7l-1 8 10-13h-8z",<SmartActions storage={storage} route={route}/>],
+      ["Zaključavanje izgleda","Zaštita","M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",<AppearanceLock storage={storage}/>],
       ["Raspored", desk.available?desk.boardTitle:universal.hint, "M3 4h18v16H3zM3 10h18M12 10v10", desk.available?<LayoutSettings />:universal.control],
       ["Ikone", glyphs.length+" oblika", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],
       ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],
@@ -459,14 +517,14 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
         preview={shape=>stage(shape ? {shape} : {})} change={shape=>patch({shape})} />],
       ["Pristupačnost",current.reading?"Prilagođeno":"Čitljivost","M12 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4M4 8l8 2 8-2M12 10v4m-5 7 5-7 5 7",
         <ReadingSettings value={current.reading} change={reading=>patch({reading})} preview={reading=>stage(reading?{reading}:{})} />],
-      ["Moj račun","Prijenos","M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
+      ["Moj račun",account?"Prijenos":"Na uređaju","M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
         account ? <AccountDisplay focus={!!current.reading?.focus} links={!!current.reading?.links}
           applyReading={(changes,theme)=>{
             const targetLight=theme==="system"?!window.matchMedia?.("(prefers-color-scheme: dark)").matches:theme==="light";
             const target=targetLight?pale:dark;
             save({...target,items:target.items.map((row,i)=>i===target.selected?
               {...row,reading:parseReading({...row.reading,...changes})}:row)},targetLight);
-          }}/> : <p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Ovdje možeš prenijeti izgled putem datoteke u Mojim izgledima.</p>],
+          }}/> : <div className="accountLocal"><strong>Na ovom uređaju</strong><p>Aktivan izgled · {current.name}</p><p>Spremljeni izgledi · {pair.items.length} / 10</p><p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Za prijenos datotekom otvori Moje izglede.</p></div>],
       ["Radni prostori",current.name,"M3 5h18v14H3zM3 10h18M10 10v9",
         <Workspaces names={pair.items.map(row=>row.name)} active={pair.selected} choose={activate} storage={storage+(light?".light":"")}
           preview={kind=>compare(kind?workspace(kind,current.name):undefined)}

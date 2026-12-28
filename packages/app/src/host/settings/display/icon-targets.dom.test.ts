@@ -39,3 +39,35 @@ it("ranks related icon actions ahead of general shortcuts", async()=>{
     expect(new Set(choices).size).toBe(choices.length);
   }
 });
+
+it("allows only bounded icon styles and rejects unsafe selector and colour values",async()=>{
+  const {readArt}=await import("./IconArt");
+  const clean=readArt(JSON.stringify({
+    find:{scale:135,edge:"round",weight:2,fill:"line",color:"#c1d0e7",motion:"pulse",name:"private"},
+    clear:{scale:9000,weight:-4,color:"red;display:none",fill:"none",motion:"fast"},
+    "svg-a-b":{motion:"lift"},
+    "done]{}":{scale:100}
+  }));
+  expect(clean).toEqual({find:{scale:135,edge:"round",weight:2,fill:"line",color:"#c1d0e7",motion:"pulse"},"svg-a-b":{motion:"lift"}});
+});
+
+it("provides contours for catalogue images, symbols and editor tools while keeping source SVG styling separate",async()=>{
+  const {createElement:h,act}=await import("react");
+  const {createRoot}=await import("react-dom/client");
+  const {readArt,IconArtLayer}=await import("./IconArt");
+  const host=document.createElement("div");
+  const root=createRoot(host);
+  const styles=readArt(JSON.stringify({
+    find:{fill:"line",edge:"square",weight:2.5},
+    "symbol-abc":{fill:"solid",color:"#5a55ab",edge:"round"},
+    "tool-def":{weight:2.5,motion:"lift"},
+  }));
+  try{
+    act(()=>root.render(h(IconArtLayer,{styles})));
+    expect(host.querySelectorAll("filter")).toHaveLength(5);
+    expect(host.querySelector("filter#ductura-art-find feComposite[operator=out]")).not.toBeNull();
+    expect(host.querySelector("filter#ductura-art-symbol-abc-mono feFlood")?.getAttribute("flood-color")).toBe("#5a55ab");
+    expect(host.querySelector("style")?.textContent).toContain("stroke-linecap:square");
+    expect(host.querySelector("style")?.textContent).toContain("prefers-reduced-motion:no-preference");
+  }finally{act(()=>root.unmount());}
+});

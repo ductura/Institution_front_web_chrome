@@ -1,0 +1,45 @@
+.center[open]{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;box-sizing:border-box;width:min(820px,94vw);height:min(620px,92dvh);max-width:96vw;max-height:94dvh;border-radius:24px;overflow:hidden;background:var(--dialog-fill,linear-gradient(#8881,#8881)),var(--dialog-base,var(--card));border:1px solid color-mix(in srgb,currentColor 14%,transparent);color:var(--ink);box-shadow:0 28px 98px #0005;backdrop-filter:blur(30px);font:500 14px/1.5 var(--ff-ui,system-ui)}
+.center::backdrop{background:#0005;backdrop-filter:blur(5px)}
+.center header,.center button,.center a{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.center header{padding:14px 20px;font-size:18px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.center button,.center a,.center input{font:inherit;color:inherit;background:transparent;cursor:pointer;text-decoration:none;border:0;text-align:left;border-radius:12px;padding:11px 12px;box-sizing:border-box}
+.center header button{font-size:23px;background:color-mix(in srgb,currentColor 8%,transparent);border-radius:50%;width:36px;height:36px;justify-content:center}
+.body{display:grid;grid-template-columns:252px minmax(0,1fr);flex:1;min-height:0}
+.center nav,.center section{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 18%,transparent) transparent}
+.center nav{padding:14px;background:color-mix(in srgb,currentColor 3%,transparent)}
+.center nav button{width:100%;justify-content:start;line-height:1.35}
+.center nav svg{width:18px;height:18px;flex:none}
+.center nav input{background:color-mix(in srgb,currentColor 7%,transparent);width:100%;margin-bottom:10px;cursor:text}
+.center section{padding:30px;overflow-wrap:anywhere}
+.center section h2{font-size:22px;letter-spacing:-.03em;margin:0 0 24px}
+.center section strong{font-size:17px}
+.center p{opacity:.78;line-height:1.65;margin:6px 0 18px}
+.center section button,.center section a{width:100%;padding:16px;margin:9px 0;background:color-mix(in srgb,currentColor 6%,transparent)}
+.center :is(button,a):hover,.center button[aria-current]{background:color-mix(in srgb,currentColor 13%,transparent)}
+.center nav select{display:none}
+.center .body{grid-template-columns: minmax(246px,32%) minmax(0,1fr)}
+.center nav{padding:10px;display:flex;flex-direction:column;gap:2px}
+.center nav button{min-height:42px}
+.center section button,.center section a{padding:14px 16px}
+.center section button span,.center section a span{font-size:17px;opacity:.7}
+.center .identity,.center .preview{display:flex;align-items:center;gap:14px;padding:18px;margin-bottom:18px;border-radius:18px;background:linear-gradient(125deg,color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 3%,transparent))}
+.identity b{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:50%;font-size:17px;letter-spacing:-.03em;color:var(--card);background:var(--ink)}
+.center section small{display:block;color:var(--ink-2);font-size:13px}
+.center .preview{flex-wrap:wrap;justify-content:space-between}
+.center .preview strong{font-size:28px;font-variant-numeric:tabular-nums}
+.center .preview button{display:inline-flex;width:auto;margin:0;padding:9px 12px}
+.center .preview button[aria-pressed=true]{color:var(--card);background:var(--ink)}
+.center summary{cursor:pointer;padding:12px 0}
+.center section p[role=status]{padding:12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent)}
+@media(prefers-reduced-motion:no-preference){
+:global(html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce])) .center section{animation:appear .21s ease both}
+@keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+@media(max-width:680px){
+.center .body{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+.center nav{display:block;padding:10px 16px}
+.center nav input,.center nav button,.center nav p{display:none}
+.center nav select{display:block;width:100%;min-height:42px;border:0;border-radius:12px;font:inherit;background:var(--card);color:var(--ink);padding:8px 12px}
+.center section{padding:18px}
+.center section h2{margin-bottom:16px;font-size:20px}
+}

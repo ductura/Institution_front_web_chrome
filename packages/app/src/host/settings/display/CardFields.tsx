@@ -13,24 +13,30 @@ const groups = {
   teacher: {
     title: "Kolegiji i zbirni pregled", fields: {
       year:"Akademska godina", enrollment:"Broj upisanih studenata", next:"Naslov sljedećeg zadatka",
-      record:"Zapis o predaji", revision:"Broj revizije",
+      assignmentTotal:"Broj zadataka", record:"Zapis o predaji", revision:"Broj revizije",
     },
   },
   admin: {
     title: "Pregled ustanove i kolegiji", fields: {
-      intro:"Uvod u pregled", notes:"Objašnjenja uz brojke", students:"Broj upisanih na kolegij", holder:"Nositelj kolegija",
+      intro:"Uvod u pregled", notes:"Objašnjenja uz brojke", students:"Broj upisanih na kolegij", holder:"Nositelj kolegija", team:"Nastavni tim",
     },
   },
   operator: {
     title: "Nadzor sustava", fields: {
-      institutions:"Ustanove s aktivnim sesijama", latest:"Vrijeme posljednjeg događaja", memory:"Potrošnja memorije",
+      healthInfo:"Opis urednog stanja sustava", institutions:"Ustanove s aktivnim sesijama", latest:"Vrijeme posljednjeg događaja", memory:"Potrošnja memorije",
     },
   },
 } as const;
+const additions={
+  instructor:"Nastavnik",deadline:"Točan rok",workState:"Status rada",edited:"Posljednja izmjena",
+  feedback:"Stanje komentara",words:"Broj riječi",urgency:"Prioritet prema roku",
+} as const;
+type Added=keyof typeof additions;
+const added=Object.keys(additions) as Added[];
 type Space=keyof typeof groups;
 type Extra=`field:${string}`;
-type Field=Extra|{ [R in Space]:keyof typeof groups[R]["fields"] }[Space];
-type Preferences=Partial<Record<Space,Field[]>>;
+type Field="remaining"|Added|Extra|{ [R in Space]:keyof typeof groups[R]["fields"] }[Space];
+type Preferences=Partial<Record<Space,Field[]>>&{added?:Added[]};
 type Props={storage:string;route:string;role?:string|null};
 function spaceFor({role,route}:Props):Space {
   if(role && Object.hasOwn(groups,role))return role as Space;
@@ -93,10 +99,12 @@ function read(key:string):Preferences {
   const clean:Preferences={};
   try {
     const raw=JSON.parse(localStorage.getItem(key)??"null");
+    if(Array.isArray(raw?.added))clean.added=added.filter(id=>raw.added.includes(id));
     for(const space of Object.keys(groups) as Space[]) {
       const row=raw?.[space];
       if(!Array.isArray(row))continue;
       const hidden=(Object.keys(groups[space].fields) as Field[]).filter(field=>row.includes(field));
+      if(space==="student"&&row.includes("remaining"))hidden.push("remaining");
       hidden.push(...new Set(row.filter(extra).slice(0,128)));
       if(hidden.length)clean[space]=hidden;
     }
@@ -107,13 +115,15 @@ function read(key:string):Preferences {
 // The panel and the cards are siblings. Publish only optional field names, never card data.
 const empty:readonly Field[]=[];
 let visiblePage=empty;
+let addedPage=empty;
 const listeners=new Set<()=>void>();
 function subscribe(listener:()=>void) {
   listeners.add(listener);
   return ()=>{listeners.delete(listener);};
 }
-function publish(hidden:readonly Field[]) {
-  if(visiblePage===hidden)return;
+function publish(hidden:readonly Field[],enabled:readonly Field[]=empty) {
+  if(visiblePage===hidden&&addedPage===enabled)return;
+  addedPage=enabled;
   visiblePage=hidden;
   for(const notify of listeners)notify();
 }
@@ -121,8 +131,11 @@ export function useHiddenCardFields(){
   return useSyncExternalStore(subscribe,()=>visiblePage,()=>empty);
 }
 
+export function useAdditionalTaskFields(){
+  return useSyncExternalStore(subscribe,()=>addedPage,()=>empty);
+}
 type Box={x:number;y:number;w:number;h:number};
-const tileIndex:Record<string,number>={institutions:2,latest:3,memory:4};
+const tileIndex:Record<string,number>={healthInfo:1,institutions:2,latest:3,memory:4};
 function fieldElements(id:Field) {
   const tile=tileIndex[id];
   const selector=tile?'[data-card-tiles~="'+id+'"] > figure:nth-child('+tile+') > [role=group] > p:nth-child(2)':
@@ -192,10 +205,22 @@ export function useCardFields(props:Props){
   const [temporary,warn]=useState(false);
   const group=groups[space];
 
-  const hidden=saved.key===key ? saved.data[space]??empty : empty;
+  const [tasks,onTasks]=useState(false);
+  useEffect(()=>{
+    if(space!=="student"){onTasks(false);return;}
+    let frame=0;
+    const refresh=()=>{frame=0;onTasks(!!document.querySelector("[data-task-layout]"));};
+    refresh();
+    const observer=watchScreen(()=>{if(!frame)frame=requestAnimationFrame(refresh);},["data-task-layout"]);
+    return ()=>{observer.disconnect();cancelAnimationFrame(frame);};
+  },[space,props.route]);
+  const hidden=useMemo(()=>{
+    const base=saved.key===key?saved.data[space]??empty:empty;
+    return tasks&&space==="student"?[...base,...added.filter(id=>!saved.data.added?.includes(id))]:base;
+  },[saved,key,tasks,space]);
   const visible=useMemo(()=>selected?hidden.filter(field=>field!==selected):trial??hidden,[selected,trial,hidden]);
   const extras=useDetails(visible,props.route,space);
-  const fields=[...Object.entries(group.fields),...extras] as [Field,string][];
+  const fields=[...Object.entries(group.fields),...(tasks&&space==="student"?[["remaining","Preostalo vrijeme"],...Object.entries(additions)]:[]),...extras] as [Field,string][];
   const count=fields.filter(([id])=>hidden.includes(id)).length;
   useEffect(()=>{
     if(selected&&extra(selected)&&!extras.some(([id])=>id===selected))spot(undefined);
@@ -209,11 +234,20 @@ export function useCardFields(props:Props){
   },[key]);
   useEffect(()=>{preview(undefined);spot(undefined);},[key,space,props.route]);
   const clear=useCallback(()=>{preview(undefined);spot(undefined);},[]);
-  useLayoutEffect(()=>{publish(visible);},[visible]);
+  useLayoutEffect(()=>{
+    if(tasks&&space==="student")publish(visible.filter(id=>!Object.hasOwn(additions,id)),added.filter(id=>!visible.includes(id)));
+    else publish(visible);
+  },[visible,space,tasks]);
   useEffect(()=>()=>publish(empty),[]);
   function save(next:Field[]){
     spot(undefined);
     const data={...(saved.key===key?saved.data:read(key))};
+    if(tasks&&space==="student"){
+      const enabled=added.filter(id=>!next.includes(id));
+      if(enabled.length)data.added=enabled;
+      else delete data.added;
+      next=next.filter(id=>!Object.hasOwn(additions,id));
+    }
     if(next.length)data[space]=next;
     else delete data[space];
     preview(undefined);
@@ -221,6 +255,7 @@ export function useCardFields(props:Props){
     try{
       if(Object.keys(data).length)localStorage.setItem(key,JSON.stringify(data));
       else localStorage.removeItem(key);
+      window.dispatchEvent(new CustomEvent("ductura:visual-change",{detail:key}));
       warn(false);
     }catch{warn(true);}
   }
@@ -234,6 +269,7 @@ export function useCardFields(props:Props){
       const checked=!hidden.includes(id);
       const next=checked?[...hidden,id]:hidden.filter(item=>item!==id);
       return <div key={id} className="cardFieldRow">
+        {id==="instructor"&&<><strong>Dodatno na zadatku</strong><small>Prikazuju se samo dostupni podaci. Prioritet se određuje prema roku.</small></>}
         {extras.length>0&&index===fields.length-extras.length&&<strong>Na ovoj stranici</strong>}
         <button type="button" role="switch" aria-checked={checked} data-card-option={id}
         onPointerEnter={e=>{if(e.pointerType==="mouse")preview(next);}}

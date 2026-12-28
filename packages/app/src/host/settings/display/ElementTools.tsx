@@ -9,6 +9,8 @@ type Point={x:number;y:number};
 export function usePanelPosition(sheet:RefObject<HTMLElement|null>,view:string,targets:{x:number;y:number;w:number;h:number}[]){
   const panelPosition=useRef<Point|null>(null);
   const drag=useRef<(Point&{pointer:number})|null>(null);
+  const queued=useRef<Point|null>(null);
+  const frame=useRef(0);
   const move=(point:Point,manual=true)=>{
     const el=sheet.current;
     if(!el)return;
@@ -18,6 +20,12 @@ export function usePanelPosition(sheet:RefObject<HTMLElement|null>,view:string,t
     el.style.inset=y+"px auto auto "+x+"px";
     el.style.translate="none";
   };
+  const flush=()=>{
+    frame.current=0;
+    if(queued.current)move(queued.current);
+    queued.current=null;
+  };
+  useLayoutEffect(()=>()=>{cancelAnimationFrame(frame.current);frame.current=0;queued.current=null;drag.current=null;},[view]);
   useLayoutEffect(()=>{
     const el=sheet.current;
     if(!el)return;
@@ -44,9 +52,18 @@ export function usePanelPosition(sheet:RefObject<HTMLElement|null>,view:string,t
     }}
     onPointerMove={event=>{
       const anchor=drag.current;
-      if(anchor?.pointer===event.pointerId)move({x:event.clientX-anchor.x,y:event.clientY-anchor.y});
+      if(anchor?.pointer!==event.pointerId)return;
+      queued.current={x:event.clientX-anchor.x,y:event.clientY-anchor.y};
+      if(!frame.current)frame.current=requestAnimationFrame(flush);
     }}
-    onLostPointerCapture={()=>{drag.current=null;}}
+    onLostPointerCapture={event=>{
+      if(drag.current?.pointer!==event.pointerId)return;
+      cancelAnimationFrame(frame.current);flush();drag.current=null;
+      const rect=sheet.current?.getBoundingClientRect();
+      if(targets.length&&rect&&panelPosition.current){
+        move(placePanel(panelPosition.current,rect.width,rect.height,targets,innerWidth,innerHeight),false);
+      }
+    }}
     onKeyDown={event=>{
       const rect=sheet.current?.getBoundingClientRect();
       if(!rect||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key))return;

@@ -155,3 +155,10 @@ html .elementPicker .elementSheet header .studioGrip:focus-visible {outline-offs
 html .elementPicker .elementSheet[data-mini=true] > :not(header,.studioNote){display:none}
 html .elementPicker .elementSheet[data-mini=true] header{margin-bottom:0}
 html .elementPicker .elementSheet .studioDraft textarea{scroll-margin-block:14px}
+html .elementPicker .elementSheet:not([data-mini=true]) .studioTransfer {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+}
+html .elementSheet .studioTransfer :is(label,small){grid-column:1/-1;line-height:1.55}
+html .elementSheet .studioTransfer label{display:flex;justify-content:flex-start;gap:8px}
+html .elementSheet .studioTransfer input[type=checkbox]{appearance:auto;width:20px;height:20px;accent-color:var(--studio-accent)}
+html .elementSheet .studioTransfer button {min-width:0;white-space:normal;overflow-wrap:anywhere}

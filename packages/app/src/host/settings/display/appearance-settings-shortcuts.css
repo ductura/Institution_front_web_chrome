@@ -41,3 +41,6 @@ html .appearancePanel .sectionShortcuts button {
   min-width:0;
 }
 html .appearancePanel .sectionShortcuts button:is(:hover,:focus-visible) {background:var(--appearance-wash);}
+.appearancePanel .sectionShortcuts>strong {display:block;margin:16px 0 8px}
+html .appearancePanel .sectionShortcuts>div {grid-template-columns:minmax(0,1fr) min(51%,10em)}
+.appearancePanel .sectionShortcuts>div>span {overflow-wrap:anywhere}

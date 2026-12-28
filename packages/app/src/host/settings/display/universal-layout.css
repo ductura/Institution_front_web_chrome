@@ -79,3 +79,65 @@ html [data-appearance-flow=stack][data-arranged-group=stack] {
   display:flex;
   flex-direction:column;
 }
+html .appearancePanel .regionRow[draggable=true] strong{cursor:grab}
+html .appearancePanel .regionRow[draggable=true] strong:active{cursor:grabbing}
+html body [data-region-grid]{
+  display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  grid-auto-flow:row dense;gap:16px;align-items:start;reading-flow:grid-rows;
+}
+html body [data-region-grid]>:not([data-region-tile]){grid-column:1/-1}
+html body [data-region-grid]>[data-region-tile]{
+  grid-column:span var(--region-span)!important;grid-row:auto!important;
+  min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;box-sizing:border-box;
+}
+html body [data-region-height]{height:var(--region-height)!important;overflow:auto;overscroll-behavior:contain}
+html body [data-region-omitted]:not(:has(button,a,input,select,textarea,form,[role=alert],[role=status],[aria-live],[tabindex],[required],summary,[role=button])){display:none!important}
+.regionPresets{display:flex;gap:6px;flex-wrap:wrap}
+html .appearancePanel .regionPresets button{border:0;border-radius:12px;background:var(--appearance-wash);color:inherit;min-height:44px;padding:8px;flex:1}
+html .appearancePanel .regionPresets .regionLaunch{flex-basis:100%;background:var(--appearance-active)}
+.regionOverlay{
+  position:fixed;inset:0;z-index:190;pointer-events:none;overflow:hidden;
+  --grid-accent:var(--page-accent,var(--accent,#dec18a));color:var(--ink,#eee);font:500 var(--fs-ui)/1.4 var(--ff-ui,sans-serif);
+}
+.regionOverlay .regionBox,.regionOverlay .regionGuide{
+  box-sizing:border-box;position:absolute;outline:1px dashed color-mix(in srgb,var(--grid-accent) 70%,transparent);
+  outline-offset:2px;border-radius:12px;
+}
+.regionOverlay .regionBox[data-current],.regionOverlay .regionGuide{outline:2px solid var(--grid-accent)}
+.regionOverlay .regionGuide{background:color-mix(in srgb,var(--grid-accent) 16%,transparent)}
+.regionOverlay .regionGuide::after,.deskGrid [data-grid-key][data-guide]::after{
+  content:"";position:absolute;pointer-events:none;right:0;bottom:0;
+  box-shadow:0 0 0 1px var(--page-accent,currentColor);height:1px;width:1px;
+}
+.regionOverlay .regionGuide::before{
+  content:"";position:absolute;right:0;bottom:0;width:200vw;height:200vh;
+  border-bottom:1px dashed var(--grid-accent);border-right:1px dashed var(--grid-accent);
+}
+html .regionOverlay .regionGrip,.regionOverlay .regionGuide span,.regionOverlay .regionBar{
+  pointer-events:auto;position:absolute;color:inherit;min-height:38px;max-width:100%;
+  border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:14px;
+  background:var(--card,#181818);box-shadow:0 6px 24px #0002;padding:6px 12px;font:inherit;
+}
+.regionOverlay .regionGuide span{pointer-events:none;bottom:4px;right:4px}
+html .regionOverlay .regionGrip{touch-action:none;user-select:none;cursor:grab}
+html .regionOverlay .regionGrip.move{left:4px;top:3px;max-width:calc(100% - 34px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html .regionOverlay .regionGrip.move::before{content:"⠿";margin-inline-end:7px;color:var(--grid-accent)}
+html .regionOverlay .regionGrip.width{width:26px;height:48px;right:-8px;top:calc(50% - 24px);cursor:ew-resize}
+html .regionOverlay .regionGrip.height{min-height:26px;width:48px;bottom:-8px;left:calc(50% - 24px);cursor:ns-resize}
+html .regionOverlay .regionGrip:is(.width,.height)::after{
+  content:"";position:absolute;inset:6px 10px;background:var(--grid-accent);border-radius:8px;
+}
+html .regionOverlay .regionGrip.height::after{inset:10px 6px}
+.regionOverlay .regionBar{
+  display:flex;gap:4px;flex-wrap:wrap;justify-content:center;bottom:max(12px,env(safe-area-inset-bottom));left:50%;
+  width:max-content;max-width:calc(100% - 24px);transform:translateX(-50%);padding:6px;
+}
+.regionOverlay .regionBar[data-top]{top:max(12px,env(safe-area-inset-top));bottom:auto}
+html .regionOverlay .regionBar button{min-height:44px;padding:6px 10px;font:inherit;color:inherit;border:0;border-radius:10px;background:color-mix(in srgb,currentColor 7%,transparent);cursor:pointer}
+html .regionOverlay .regionBar button:disabled{opacity:.52}
+html .regionOverlay button:focus-visible{outline:2px solid var(--grid-accent);outline-offset:2px}
+@media (max-width:740px){
+  html body [data-region-grid]>[data-region-tile] {grid-column:span 12!important;width:max(min(100%,290px),calc(var(--region-span) * 100% / 12))}
+}
+.regionOverlay .regionBar{box-sizing:border-box;max-height:min(34dvh,230px);overflow:auto;overscroll-behavior:contain}
+.regionOverlay .regionBar button{max-width:100%;overflow-wrap:anywhere;white-space:normal}

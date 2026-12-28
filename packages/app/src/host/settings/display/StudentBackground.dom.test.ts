@@ -220,3 +220,41 @@ it("confirms batch deletion, keeps a surviving active look and restores one defa
     if(theme===undefined)delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;
   }
 });
+
+it("previews eight styles and shared codes without overwriting the active look",()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const key="ductura.student.background.v1.gallery-test";
+  const click=(selector:string)=>act(()=>host.querySelector<HTMLElement>(selector)!.click());
+  const html=document.documentElement;
+  const theme=html.dataset.theme;
+  try{
+    html.dataset.theme="dark";
+    act(()=>root.render(h(AppearanceProvider,{children:h(StudentBackground,{owner:"gallery-test"})})));
+    click(".lookToggle");click(".lookName");click(".openGallery");
+    expect(host.querySelectorAll(".galleryDesign")).toHaveLength(8);
+    const original=localStorage.getItem(key);
+    click(".galleryHeart");click(".galleryDesign");
+    expect(localStorage.getItem(key+".gallery")).toEqual('["Midnight"]');
+    expect(html.dataset.pageFace).toBe("Geist");
+    expect(localStorage.getItem(key)).toBe(original);
+    click(".libraryActions .saveLook");
+    const updated=localStorage.getItem(key)!;
+    expect(JSON.parse(updated)).toMatchObject({selected:0,items:[{name:"A"},{name:"Midnight",background:{id:"night"}}]});
+    click(".galleryReceived");
+    const code=host.querySelector(".galleryCode textarea")!;
+    act(()=>{
+      const sample={format:"Ductura Look",version:1,theme:"dark",look:{background:{id:"silk"},type:{face:"Manrope"},snapshot:{profile:{},desk:{},zoom:300}}};
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(code,"DUCTURA1."+btoa(JSON.stringify(sample)));
+      code.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    click(".libraryActions button");
+    expect(html.dataset.pageFace).toBe("Manrope");
+    expect(localStorage.getItem(key)).toBe(updated);
+    click(".libraryActions .saveLook");
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({selected:0,items:[{name:"A"},{name:"Midnight"},{name:"Podijeljeni izgled"}]});
+  }finally{
+    act(()=>root.unmount());host.remove();localStorage.clear();
+    if(theme===undefined)delete html.dataset.theme;else html.dataset.theme=theme;
+  }
+});

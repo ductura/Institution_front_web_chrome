@@ -245,7 +245,7 @@ export function CourseListCard({ course, expanded = true }: { course: TeacherCou
       meta={<>
         {!hiddenFields.includes("year") && <span data-card-detail="year">{course.academicYear}</span>}
         {expanded ? <CourseEnrollment courseId={course.id} hidden={hiddenFields.includes("enrollment")} /> : null}
-        <span>{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>
+        {!hiddenFields.includes("assignmentTotal")&&<span data-card-detail="assignmentTotal">{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>}
         {next && !hiddenFields.includes("next") ? <span data-card-detail="next">{t.nextLine} {next.title}</span> : null}
       </>}
       trail={clock === null ? undefined : <><b>{clock.time}</b><span>{clock.day}</span></>}
