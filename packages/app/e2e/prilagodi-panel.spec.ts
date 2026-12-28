@@ -20,11 +20,10 @@ async function skipGuide(page: Page) {
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
 
-// STUD-2: "Prilagodi panel" sits in the menu that the rail's last row "Prikaz" opens.
+// ED-POB-69: the rail's last row "Prikaz" opens "Prikaz i čitanje", which leads to "Prilagodi panel".
 async function openCustomise(page: Page) {
-  const view = page.locator("details[data-rail-view]");
-  if (!(await view.evaluate((d) => (d as HTMLDetailsElement).open))) await view.locator("> summary").click();
-  await page.getByRole("menuitem", { name: "Prilagodi panel", exact: true }).click();
+  await page.locator("details[data-rail-view] > summary").click();
+  await page.getByRole("dialog", { name: "Prikaz i čitanje" }).getByRole("button", { name: "Sadržaj i komentari" }).click();
 }
 
 test("ED-39: Prilagodi panel chooses the width and the density, and keeps them", async ({ page }) => {
@@ -53,10 +52,7 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   await density.selectOption("dense");
   await expect(density).toHaveValue("dense");
   await dialog.getByRole("button", { name: "Gotovo" }).click();
-  // PanelSettings closes the disclosure on the next animation frame. A second
-  // open must not race that callback or mistake a closing menu for an open one.
   await expect(dialog).toBeHidden();
-  await expect(page.locator("details[data-rail-view]")).toHaveJSProperty("open", false);
 
   // Opened again, the dialog shows the same choice without a reload.
   await openCustomise(page);

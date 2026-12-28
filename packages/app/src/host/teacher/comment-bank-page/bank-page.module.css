@@ -12,7 +12,7 @@
 :global(html[data-look] [data-page="true"]) .page .add { border-radius: 12px; box-shadow: none; }
 .add::before { content: "＋" / ""; }
 
-.intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; color: var(--ink-3); font-size: 14px; line-height: 1.5; }
+.intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; color: var(--ink-3); font-size: var(--fs-ui); line-height: 1.5; }
 .intro > p { margin: 0; }
 .count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .back { display: inline-flex; align-items: center; min-block-size: 44px; margin-inline-start: auto; color: var(--quiet-gold); font-weight: 500; text-decoration: none; }

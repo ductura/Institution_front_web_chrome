@@ -18,15 +18,19 @@ const ICON: Record<MixKind, KindIconName> = { type: "type", replace: "replace", 
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function SessionColumns({ columns, by, chosen, onChoose, length, unit = "session", total = columns.length, under, children }: {
+export default function SessionColumns({ columns, by, chosen, current = null, onChoose, length, unit = "session", total = columns.length, under, band = false, children }: {
   columns: readonly Column[]; by: "words" | "minutes"; chosen: number | null; onChoose: (index: number | null) => void;
   length: (minutes: number) => string;
+  /** The period of what is shown beside the chart, marked where the columns are periods. */
+  current?: number | null;
   /** What one column is; a period opens its sessions instead of being chosen. */
   unit?: GroupUnit;
   /** The sessions of the whole work, when only some of them are drawn. */
   total?: number;
   /** Rows under the columns, on the same places (the chapters of the replay); they share the chart's scroll. */
   under?: ReactNode;
+  /** "Kako je rad nastao" as in the replay: the number of a session stands on a band, with the mix of its kinds under it. */
+  band?: boolean;
   /** The figures of the chosen session. */
   children?: ReactNode;
 }) {
@@ -59,11 +63,12 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
     if (box && column && (column.offsetLeft < box.scrollLeft || column.offsetLeft + column.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollLeft = column.offsetLeft - box.clientWidth / 2;
   }, [place]);
   return (
-    <div className={`${styles.columns} ${kinds.kinds}`} data-chosen={open !== null || undefined} data-under={under === undefined ? undefined : ""}>
+    <div className={`${styles.columns} ${kinds.kinds}`} data-chosen={open !== null || undefined} data-under={under === undefined ? undefined : ""} data-band={band || undefined}>
       <div ref={strip} className={styles.scroll} role="group" aria-label={unit === "session" ? m.chart : m.chartGroup[unit]} tabIndex={n > 40 ? 0 : undefined}>
         <div className={styles.chart} style={{ "--n": n } as CSSProperties} data-density={n > 24 ? "high" : n > 11 ? "mid" : undefined} data-unit={unit}>
           {columns.map((c, i) => (
             <button key={c.index} type="button" className={styles.column} disabled={c.sessions === 0} aria-pressed={unit === "session" ? c === open : undefined} aria-haspopup={unit === "session" ? undefined : "dialog"}
+              data-current={c.index === current || undefined} aria-current={c.index === current ? "true" : undefined}
               onClick={() => onChoose(c === open ? null : c.index)}>
               <span className="visually-hidden">{label(c)}</span>
               <span className={styles.up} aria-hidden="true">
@@ -80,6 +85,7 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
                   {c.parts === null ? <i data-kind="plain" /> : c.parts.map((p) => <i key={p.kind} data-kind={p.kind} style={{ flexGrow: p.words }} />)}
                 </span>
               </span>
+              {band && <span className={styles.mix} aria-hidden="true">{c.parts?.map((p) => <i key={p.kind} data-kind={p.kind} style={{ flexGrow: p.words }} />)}</span>}
               <span className={styles.down}>{c.removed > 0 && <i data-kind="removed" style={{ "--h": `${Math.max(12, c.depth)}%` } as CSSProperties} />}</span>
               {/* The number is drawn by the style sheet: the name of the column already says "Sesija 4 od 11". */}
               <span className={styles.number} aria-hidden="true" data-number={c.number} data-wide={(unit === "session" ? n < 100 : i % every(14) === 0) || undefined} data-narrow={(unit === "session" ? n < 100 : i % every(5) === 0) || undefined} />

@@ -1,7 +1,7 @@
 "use client";
 
 // TABLICA-XLSX-CSV-UVOZ-WEB: "Uvezi CSV ili .xlsx" under the sheet. The file is read in the browser (nothing is sent), the
-// student sees what was found and what was changed on the way (merged cells split, formulas read as their values, header,
+// student sees what was found and what was changed on the way (merged cells split, formulas kept or read as their values, header,
 // numbers), chooses the sheet of the file and the sheet of the work to fill, and only "Uvezi" writes. The write goes
 // through the page's own onChange, one recordable change after another (see planReplace), so every change is journalled
 // as any edit is; if one is refused the report says the import stopped half-way, never that it finished.
@@ -155,7 +155,9 @@ function Preview({ shown, sheetOptions, target, setTarget, busy, has, name, onCo
         {n.header ? <li>{t.header}</li> : null}
         <li>{t.numbers}</li>
         {n.merged > 0 ? <li>{t.merged(n.merged)}</li> : null}
-        {n.formulas > 0 ? <li>{t.formulas(n.formulas)}</li> : null}
+        {n.formulasKept > 0 ? <li>{t.formulasKept(n.formulasKept)}</li> : null}
+        {n.formulasAsValues > 0 ? <li>{t.formulasAsValues(n.formulasAsValues)}</li> : null}
+        {n.formulasLost > 0 ? <li>{t.formulasLost(n.formulasLost)}</li> : null}
         {n.dates > 0 ? <li>{t.dates(n.dates)}</li> : null}
         {n.errors > 0 ? <li>{t.errors(n.errors)}</li> : null}
         {n.formulaLikeText > 0 ? <li>{t.formulaLike(n.formulaLikeText)}</li> : null}

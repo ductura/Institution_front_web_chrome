@@ -148,7 +148,7 @@ describe("formula dialog", () => {
     await render({ onConfirm });
     await type("\\frac{1}{");
     expect(button(t.confirm).disabled).toBe(true);
-    expect(document.querySelector("[role=alert]")?.textContent).toBe(t.broken);
+    expect(document.querySelector("[role=alert]")?.textContent).toBe("Nedostaje zatvorena vitičasta zagrada }. Mjesto: kraj zapisa.");
     expect(field().value).toBe("\\frac{1}{");
     await type("\\href{https://example.org}{x}");
     expect(button(t.confirm).disabled).toBe(true);

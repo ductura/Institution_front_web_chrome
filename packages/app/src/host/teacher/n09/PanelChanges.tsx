@@ -5,6 +5,7 @@
 // actions. A long list is windowed: only the rows in view are drawn.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import type { ChartEvent } from "./chart-event";
 import { KindIcon } from "./KindIcon";
 import { lookOfPin, type LookKind } from "./kinds";
 import { kindMessages as km } from "./messages.hr";
@@ -46,6 +47,7 @@ export type ChangesProps = {
   /** Whether a change without text added a new empty paragraph; it is then called that. */
   /** The change the replay stands on, or null before the first one. */
   current: number | null;
+  chart?: ChartEvent | null | undefined;
   ordinalAt: (index: number, blockId: string) => number | null;
   peek: boolean;
   onPeek: (on: boolean) => void;
@@ -165,12 +167,16 @@ export function PanelChanges(props: ChangesProps) {
   });
 
   // The list follows the writing by itself, until the reader moves it by hand (a new tab starts it again).
+  const placedIn = useRef(0);
   useEffect(() => {
     const box = boxRef.current;
     if (box === null || manual.current || itemAt < 0 || box.clientHeight === 0) return;
     const rowAt = windowed ? tops[itemAt]! : (cardRef.current?.offsetTop ?? tops[itemAt]!);
     const end = rowAt + (cardRef.current?.offsetHeight ?? closed + extra);
-    if (rowAt < box.scrollTop + COVERED || end > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, rowAt - box.clientHeight * FOLLOW_AT);
+    // A place found in a box of another height (the window's first layout is taller) is not this box's place: find it again.
+    const resized = placedIn.current !== box.clientHeight;
+    placedIn.current = box.clientHeight;
+    if (resized || rowAt < box.scrollTop + COVERED || end > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, rowAt - box.clientHeight * FOLLOW_AT);
   }, [itemAt, windowed, tops, closed, extra, height]);
 
   if (props.groups.length === 0) return <p className={panel.lead}>{pm.noChanges}</p>;
@@ -202,7 +208,7 @@ export function PanelChanges(props: ChangesProps) {
     const chapter = g.blockId === null ? null : chapterOf?.(g.blockId) ?? null;
     const place = pm.place(chapter, ordinalOf(g));
     const where = [place, ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
-    const title = g.annotation ?? km.title[look];
+    const title = g.annotation ?? (here ? props.chart?.title : undefined) ?? km.title[look];
     const number = here && current !== null ? String(current) : pm.range(g.first, g.last);
     const removedOnly = g.inserted.trim() === "";
     const phrase = bare(g) ? "" : brief(removedOnly ? wordsOf(g).removed : wordsOf(g).inserted, PHRASE);
@@ -238,13 +244,14 @@ export function PanelChanges(props: ChangesProps) {
   );
 }
 
-function Detail({ g, n, paragraphs, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
+function Detail({ g, n, paragraphs, chart, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
   // A typed or taken out word grows as the replay goes through its keys.
   const words = useMemo(() => wordsUpTo(g, n, paragraphs), [g, n, paragraphs]);
   const removed = words.removed.trim();
   const left = words.left.trim();
   return (
     <div className={panel.detail}>
+      {chart && <span>{chart.detail}</span>}
       {removed !== "" && <div className={`${panel.diff} ${panel.minus}`}><span aria-hidden="true">{pm.removedMark}</span><del>{brief(removed, LONG)}</del></div>}
       {g.kind === "type" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{lastWords(words.inserted, LONG)}</span></div>}
       {(g.kind === "studio" || g.kind === "paste" || g.kind === "replace") && words.inserted.trim() !== "" && (

@@ -22,6 +22,15 @@ describe("ProcessTimeline on the live work (Daniel 9. 12.)", () => {
     expect(html.match(/<svg/g)).toHaveLength(1);
   });
 
+  it("says which assignment and kind of work the figures are about", () => {
+    const html = renderToStaticMarkup(h(ProcessTimeline, { documentId: "d1", summary, replayHref: null, summaryHref: "/w/sazetak",
+      context: { course: "Ogledni kolegij", title: "Ogledni zadatak", workType: "seminar_paper", dueAt: "2026-12-21T22:59:00.000Z" } }));
+    expect(html).toContain(text.measuredOn("Ogledni zadatak", "Seminarski rad"));
+    // The AI rule is read from the server; before that nothing is claimed about it.
+    for (const rule of Object.values(text.aiRule)) expect(html).not.toContain(rule);
+    expect(draw()).not.toContain("Brojke su iz zapisa rada");
+  });
+
   // R-203: a summary that is still read or cannot be read is not a work without sessions.
   it.each([[null, text.timelineLoading], [{ kind: "unavailable" }, text.timelineUnavailable]] as const)("says of %j that it is not known, never that there are no sessions", (outcome, words) => {
     const html = renderToStaticMarkup(h(ProcessTimeline, { documentId: "d1", summary: outcome, replayHref: null, summaryHref: "/w/sazetak" }));

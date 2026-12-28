@@ -153,6 +153,7 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
             <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
               {courseRulesMessages.cardLink}
             </a></div>
+            <div className="acts"><a className="btn secondary small" href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(c.id)}/radne-ocjene`)}>Knjiga radnih ocjena</a></div>
             <div className="acts"><a className="btn secondary small" href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(c.id)}/izvoz-ocjena-u-isvu`)} aria-label={isvuGradesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
               {isvuGradesMessages.cardLink}
             </a></div>

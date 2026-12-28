@@ -25,13 +25,19 @@ export type Role = 'student' | 'teacher' | 'institution_admin';
  */
 export async function guardWrites(context: BrowserContext) {
   const blocked: string[] = [];
+  let studentReplayDocumentId: string | null = null;
   await context.route('**/*', async (route) => {
     const request = route.request();
-    if (requestAllowed(request.method(), request.url(), webOrigin)) return route.fallback();
-    blocked.push(`${request.method()} ${safeLocation(request.url(), webOrigin)}`);
+    const body = studentReplayDocumentId === null ? null : request.postData();
+    if (requestAllowed(request.method(), request.url(), webOrigin, studentReplayDocumentId, body)) return route.fallback();
+    blocked.push(studentReplayDocumentId === null ? `${request.method()} ${safeLocation(request.url(), webOrigin)}` : request.method());
     return route.abort('blockedbyclient');
   });
   return {
+    /** Enable the two reads on this work only after checking the demo student's session. */
+    allowStudentReplay(documentId: string) {
+      studentReplayDocumentId = documentId;
+    },
     expectNoWrites() {
       expect(blocked, 'Smoke je pokušao pisati na staging; zahtjev je zaustavljen u pregledniku.').toEqual([]);
     },
@@ -99,13 +105,13 @@ export async function signIn(page: Page, account: DemoAccount) {
 }
 
 /** The session the server sees: the demo institution and the expected role (GET only). */
-export async function expectSession(page: Page, role: Role) {
-  const me = await page.request.get('/api/v1/me');
-  expect(me.status(), 'GET /api/v1/me').toBe(200);
-  expect(await me.json()).toMatchObject({
-    institution: { slug: demoInstitutionSlug },
-    roles: expect.arrayContaining([role]),
-  });
+export async function expectSession(page: Page, role: Role, exclusive = false) {
+  const me = await page.request.get('/api/v1/me').catch(() => null);
+  expect(me?.status(), 'GET /api/v1/me').toBe(200);
+  const profile = await me?.json().catch(() => null);
+  const roles = profile?.roles;
+  expect(profile?.institution?.slug === demoInstitutionSlug && Array.isArray(roles) &&
+    roles.includes(role) && (!exclusive || roles.every((value) => value === role)), 'Uloga demo sesije').toBe(true);
 }
 
 /** Opens one page of the app and checks it stays there and shows its main content. */

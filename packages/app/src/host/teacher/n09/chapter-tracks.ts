@@ -92,9 +92,11 @@ export type ChapterInput = {
 };
 
 /** The row every paragraph of the record belongs to, by the paragraph's id; one that is not in the map belongs to `GONE`. */
-export function chapterHomes({ nodes, changes, blocksBefore }: Pick<ChapterInput, "nodes" | "changes" | "blocksBefore">): { readonly chapters: readonly Chapter[]; readonly rowOf: ReadonlyMap<string, string> } {
-  const chapters = mainChapters(chaptersOf(nodes));
+export function chapterHomes({ nodes, changes, blocksBefore }: Pick<ChapterInput, "nodes" | "changes" | "blocksBefore">,
+  chapters = mainChapters(chaptersOf(nodes)), onLost?: (ids: readonly string[], previous: readonly Chapter[]) => void,
+): { readonly chapters: readonly Chapter[]; readonly rowOf: ReadonlyMap<string, string> } {
   const rowOf = new Map<string, string>(nodes.map((node) => [node.id, BEFORE]));
+  const current = new Set(chapters.map(c => c.value));
   for (const chapter of chapters) for (const id of chapter.ids) rowOf.set(id, chapter.value);
 
   // A deleted paragraph belongs to the chapter it stood in when it was last there.
@@ -104,10 +106,15 @@ export function chapterHomes({ nodes, changes, blocksBefore }: Pick<ChapterInput
   for (const [id, index] of last) lost.set(index, [...(lost.get(index) ?? []), id]);
   for (const [index, ids] of lost) {
     const blocks = blocksBefore(index) ?? [];
-    const old = mainChapters(chaptersOf(blocks));
+    const previous = chaptersOf(blocks);
+    onLost?.(ids, previous);
+    // Adding or removing a second chapter can turn the title into a grid row or back.
+    // Prefer the nearest heading that was a chapter then or is one now, even when it is gone.
+    const old = new Set(mainChapters(previous));
+    const candidates = previous.filter(c => current.has(c.value) || old.has(c)).reverse();
     const known = new Set<string>(blocks.map((node) => node.id));
     for (const id of ids) {
-      const home = old.find((c) => c.ids.has(id));
+      const home = candidates.find(c => c.ids.has(id));
       // The heading that is still in the work says the chapter; one that is not, says the chapter is gone.
       const row = home === undefined ? (known.has(id) ? BEFORE : GONE) : rowOf.get(home.value.slice(2));
       rowOf.set(id, row ?? GONE);
@@ -117,30 +124,71 @@ export function chapterHomes({ nodes, changes, blocksBefore }: Pick<ChapterInput
   return { chapters, rowOf };
 }
 
-export function chapterRows(input: ChapterInput, homes = chapterHomes(input)): readonly ChapterRow[] {
-  const { changes, kinds, spans, lineage } = input, { chapters, rowOf } = homes;
-  if (chapters.length === 0) return [];
+function stepsByChapter(input: ChapterInput, rowOf: ReadonlyMap<string, string>, extra?: ReadonlyMap<string, readonly string[]>) {
   const about = aboutOf(input);
   const steps = new Map<string, number[]>();
-  for (const change of changes) for (const row of new Set(about.get(change.index)!.map((id) => rowOf.get(id) ?? GONE))) {
-    const own = steps.get(row);
-    if (own === undefined) steps.set(row, [change.index]); else own.push(change.index);
+  for (const change of input.changes) {
+    const rows = new Set<string>();
+    for (const id of about.get(change.index)!) {
+      rows.add(rowOf.get(id) ?? GONE);
+      for (const value of extra?.get(id) ?? []) rows.add(value);
+    }
+    for (const row of rows) {
+      const own = steps.get(row);
+      if (own === undefined) steps.set(row, [change.index]); else own.push(change.index);
+    }
   }
+  return steps;
+}
+
+/** A paragraph belongs to one grid row but may also be under a title and several subheadings.
+ * Match a deleted paragraph to those headings by id in its last verified state, never by label. */
+function menuSteps(input: ChapterInput, chapters: readonly Chapter[]) {
+  const main = mainChapters(chapters);
+  const grid = new Set(main.map(c => c.value));
+  const extra = new Map<string, string[]>();
+  const add = (id: string, value: string) => {
+    const scopes = extra.get(id);
+    if (scopes) scopes.push(value); else extra.set(id, [value]);
+  };
+  const outside = new Set<string>();
+  for (const chapter of chapters) if (!grid.has(chapter.value)) {
+    outside.add(chapter.value);
+    for (const id of chapter.ids) add(id, chapter.value);
+  }
+  const homes = chapterHomes(input, main, (ids, previous) => {
+    if (outside.size === 0) return;
+    const lost = new Set(ids);
+    for (const chapter of previous) if (outside.has(chapter.value)) {
+      for (const id of chapter.ids) if (lost.has(id)) add(id, chapter.value);
+    }
+  });
+  return stepsByChapter(input, homes.rowOf, extra);
+}
+
+/** Resolve the menu on demand, reading the history of deleted paragraphs once across all selections. */
+export function chapterPlayback(input: ChapterInput, chapters: readonly Chapter[]) {
+  let steps: ReadonlyMap<string, number[]> | undefined;
+  return (chapter: Chapter) => {
+    steps ??= menuSteps(input, chapters);
+    return steps.get(chapter.value) ?? [];
+  };
+}
+
+export function chapterRows(input: ChapterInput, homes = chapterHomes(input)): readonly ChapterRow[] {
+  const { kinds, spans, lineage } = input, { chapters, rowOf } = homes;
+  if (chapters.length === 0) return [];
+  const steps = stepsByChapter(input, rowOf);
 
   // Text is counted where it stands now, so moving it to another chapter loses none; what is gone is counted where it was written.
-  const standing = new Map<string, number>(), written = new Map<number, number>();
+  const standing = new Map<string, number>();
   const add = <K,>(map: Map<K, number>, key: K, n: number) => map.set(key, (map.get(key) ?? 0) + n);
   for (const [id, writers] of lineage?.writers ?? []) for (const writer of writers) {
     if (writer === 0) continue;
     add(standing, rowOf.get(id) ?? GONE, 1);
-    add(written, writer, 1);
   }
   const gone = new Map<string, number>();
-  for (const [index, perBlock] of lineage?.brought ?? []) {
-    const all = [...perBlock.values()].reduce((sum, n) => sum + n, 0);
-    const missing = Math.max(0, all - (written.get(index) ?? 0));
-    if (missing > 0) for (const [id, n] of perBlock) add(gone, rowOf.get(id) ?? GONE, (missing * n) / all);
-  }
+  for (const [id, n] of lineage?.missing ?? []) add(gone, rowOf.get(id) ?? GONE, n);
 
   const order: { kind: ChapterRowKind; value: string; label: string | null }[] = [
     { kind: "before", value: BEFORE, label: null },
@@ -158,7 +206,7 @@ export function chapterRows(input: ChapterInput, homes = chapterHomes(input)): r
     return [{
       kind, value, label, heading: kind === "chapter" ? value.slice(2) : null, steps: own,
       sessions: [...new Set(own.flatMap((step) => sessionAt(spans, step)?.number ?? []))],
-      stretches: stretchesOf(own, kinds, spans), kept: total === 0 ? null : stands / total, begunBefore: later?.label ?? null,
+      stretches: stretchesOf(own, kinds, spans), kept: lineage?.missing == null || total === 0 ? null : stands / total, begunBefore: later?.label ?? null,
     }];
   });
 }

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { readSheetToc, resetSheetTocForTest, setSheetToc, sheetTocKey, sheetTocKeyOf, subscribeSheetToc } from "./sheet-toc";
+import { readSheetToc, readTocDepth, resetSheetTocForTest, setTocDepth, setSheetToc, sheetTocKey, sheetTocKeyOf, subscribeSheetToc } from "./sheet-toc";
 import { SheetTocBox } from "./SheetToc";
 
 const SCOPE_A = "a".repeat(64);
@@ -83,5 +83,26 @@ describe("SheetTocBox", () => {
     // Only the line to Literatura (prototype `jumpBib`) is a button then.
     expect(html.match(/<button type="button"/g)).toHaveLength(1);
     expect(html).toContain(">Literatura<");
+  });
+});
+
+describe("depth of the list on the sheet", () => {
+  it("is three levels until the person picks fewer, kept per person and work", () => {
+    const store = memory();
+    const key = sheetTocKey(SCOPE_A, "doc-1");
+    expect(readTocDepth(key, () => store)).toBe(3);
+    setTocDepth(key, 1, () => store);
+    resetSheetTocForTest();
+    expect(readTocDepth(key, () => store)).toBe(1);
+    expect(readTocDepth(sheetTocKey(SCOPE_B, "doc-1"), () => store)).toBe(3);
+    expect(readSheetToc(key, () => store)).toBe(true);
+  });
+
+  it("leaves deeper headings out of the box, and its title opens the settings", () => {
+    const lines = [{ key: "a", number: "1", title: "Uvod", level: 1 }, { key: "b", number: "1.1", title: "Cilj", level: 2 }];
+    const html = renderToStaticMarkup(createElement(SheetTocBox, { lines, depth: 1, onSelect: () => {}, onSettings: () => {} }));
+    expect(html).toContain("Uvod");
+    expect(html).not.toContain("Cilj");
+    expect(html).toContain('aria-haspopup="menu"');
   });
 });

@@ -1,0 +1,4 @@
+/* On a phone the shared toast's own rule wins over the workspace's 68 px and lays it on the bottom row; this keeps the row free. */
+@media screen and (max-width: 760px) {
+  .place.place > section { bottom: calc(60px + env(safe-area-inset-bottom)); }
+}

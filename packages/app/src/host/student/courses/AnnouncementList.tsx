@@ -2,10 +2,11 @@
 
 // NF-N-OBJAVA-WEB: the list of the course's announcements, newest first as the server gives them (the page is a
 // news list in time order, not a roster, so it is not alphabetical). Used on the student's course page and on the
-// teacher's course and group pages. A failed read says "unavailable" with a button, never "no announcements".
+// teacher's course and group pages. A failed read says "unavailable" with its action, never "no announcements".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Card } from "@ductura/ui";
 
+import { LoadAlert } from "../../states/States";
 import { useRegion } from "../../settings/region/use-region";
 import look from "../look/look.module.css";
 import sections from "./CourseSections.module.css";
@@ -63,6 +64,7 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
   const [busy, setBusy] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [again, setAgain] = useState(false);
   const [anchor, setAnchor] = useState("");
   const [limit, setLimit] = useState(NEWEST);
   const visited = useRef(new Set<string>());
@@ -89,6 +91,7 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
     void read(role, courseId).then((answer) => {
       if (!current) return;
       setFirst(answer);
+      setAgain(false);
       setOlder([]);
       setMoreFailed(false);
       setNext(answer.kind === "ready" ? answer.page.nextBefore : null);
@@ -106,11 +109,11 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
   const more = useCallback(async () => {
     if (next === null || busy) return;
     setBusy(true);
-    setMoreFailed(false);
     const answer = await read(role, courseId, next);
     if (!live.current) return;
     setBusy(false);
-    if (answer.kind !== "ready") { setMoreFailed(true); return; }
+    setMoreFailed(answer.kind !== "ready");
+    if (answer.kind !== "ready") return;
     setOlder((shown) => appendPage(shown, answer.page.announcements));
     setLimit(Number.POSITIVE_INFINITY);
     visited.current.add(next);
@@ -147,10 +150,7 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
         {first?.kind === "signedOut" && <p className="note" role="alert">{t.signedOut}</p>}
         {first?.kind === "denied" && <p className="note" role="alert">{t.denied}</p>}
         {first?.kind === "unavailable" && (
-          <>
-            <p className="note" role="alert">{t.unavailable}</p>
-            <Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>
-          </>
+          <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setAgain(true); setAttempt((n) => n + 1); }, busy: again ? t.loading : undefined }} />
         )}
         {missing && <p data-missing="" tabIndex={-1} role="status">{t.missing}</p>}
         {first?.kind === "ready" && !missing && shown.length === 0 && <p className="note" role="status">{t.empty}</p>}
@@ -163,11 +163,11 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
             {student ? <Text open={`objava-${a.announcementId}` === anchor}>{a.body}</Text> : <p className={styles.body}>{a.body}</p>}
           </article>
         ))}
-        {first?.kind === "ready" && (rest || next !== null) && (
+        {first?.kind === "ready" && (rest || (next !== null && !moreFailed)) && (
 student ? <button type="button" className={look.link} aria-busy={busy || undefined} onClick={() => (rest ? setLimit(shown.length) : void more())}>{busy ? t.moreBusy : t.more}</button>
             : <Button tone="secondary" busy={busy} onClick={() => void more()}>{busy ? t.moreBusy : t.more}</Button>
         )}
-        {moreFailed && <p className="note" role="alert">{t.unavailable}</p>}
+        {moreFailed && <LoadAlert body={t.unavailable} retry={{ label: t.more, onRetry: () => void more(), busy: busy ? t.moreBusy : undefined }} />}
     </>
   );
   return (

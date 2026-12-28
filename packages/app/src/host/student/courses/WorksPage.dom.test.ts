@@ -217,11 +217,20 @@ const listed = (host: HTMLElement) => [...host.querySelectorAll("li[data-return-
 it("narrows by course, and by the student's own tag which the search also finds", async () => {
   localStorage.clear();
   const host = await page(two);
+  document.body.append(host);
   await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Svi"))!.click());
   await choose(host, "kolegij", "Drugi kolegij");
   expect(listed(host)).toEqual(["Prikaz knjige"]);
   expect(host.querySelector("select[name=oznaka]")).toBeNull();
-  const field = host.querySelector<HTMLInputElement>('input[aria-label="Nova oznaka"]')!;
+  // The field is not there until it is asked for, and then it has the keyboard.
+  expect(host.querySelector('input[aria-label="Nova oznaka"]')).toBeNull();
+  await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Dodaj oznaku")!.click());
+  let field = host.querySelector<HTMLInputElement>('input[aria-label="Nova oznaka"]')!;
+  expect(document.activeElement).toBe(field);
+  await act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(document.activeElement?.textContent).toBe("Dodaj oznaku");
+  await act(async () => (document.activeElement as HTMLElement).click());
+  field = host.querySelector<HTMLInputElement>('input[aria-label="Nova oznaka"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "za obranu");
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -232,5 +241,6 @@ it("narrows by course, and by the student's own tag which the search also finds"
   expect(listed(host)).toEqual(["Prikaz knjige"]);
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Ukloni oznaku za obranu"]')!.click());
   expect(listed(host)).toHaveLength(2);
+  host.remove();
   localStorage.clear();
 });

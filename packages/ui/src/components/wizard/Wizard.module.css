@@ -7,7 +7,7 @@
 .stepButton:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .step[aria-current="step"] .stepButton { color: var(--ink); border-color: var(--accent); font-weight: 600; }
 .number { display: grid; place-items: center; min-inline-size: 1.5em; background: var(--well); color: var(--ink); border-radius: 50%; font-variant-numeric: tabular-nums; }
-.title { margin: 0; font-size: 18px; }
+.title { margin: 0; font-size: var(--fs-md); }
 .title:focus { outline: none; }
 .title:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 .fields { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; min-inline-size: 0; }

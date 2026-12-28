@@ -2,6 +2,7 @@
 
 // WEB-2126: what the left panel reads from the editor and from this device.
 import type { Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { useCallback, useEffect, useState } from "react";
 
 import { numberedHeadings, type NumberedHeading } from "../../../../../editor-core/src/outline/index.ts";
@@ -12,7 +13,7 @@ import { readStashRange, readStashSelection } from "./stash-selection";
 import { chapterHoles, chapterWords } from "./word-counts";
 import { keepVariant, parseStash, readJson, storageKey, writeJson, type StashItem } from "./left-model";
 
-export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string };
+export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string; readonly image?: PmNode };
 
 export type WorkSnapshot = {
   readonly headings: readonly NumberedHeading[];
@@ -36,9 +37,9 @@ export function useWorkSnapshot(): WorkSnapshot {
 
 // IDE-B11: the panel displays numbered entries. Typing before them changes
 // their positions but neither their order nor the displayed text.
-type FigureRow = Pick<Figure, "kind" | "text">;
+type FigureRow = Pick<Figure, "kind" | "text" | "image">;
 function sameRows(a: readonly FigureRow[], b: readonly FigureRow[]): boolean {
-  return a.length === b.length && a.every((row, i) => row.kind === b[i]!.kind && row.text === b[i]!.text);
+  return a.length === b.length && a.every((row, i) => row.kind === b[i]!.kind && row.text === b[i]!.text && row.image === b[i]!.image);
 }
 
 const figuresOf = (editor: Editor) => snapshotOf(editor).figures;
@@ -77,9 +78,11 @@ function readSnapshot(instance: Editor): WorkSnapshot {
     const { doc, selection } = instance.state;
     const headings = numberedHeadings(doc);
     const figures: Figure[] = [];
-    doc.descendants((node: { type: { name: string }; textContent: string }, pos: number) => {
+    doc.descendants((node, pos) => {
       const kind = KINDS[node.type.name];
-      if (kind) figures.push({ kind, pos, text: node.textContent.slice(0, 80) });
+      if (kind) figures.push({ kind, pos, text: node.textContent.slice(0, 80),
+        ...(kind === "figure" && node.attrs.attachmentId && node.attrs.attachmentSha256 ? { image: node } : {}),
+      });
     });
     const words = chapterWords(doc);
     return {
@@ -89,7 +92,7 @@ function readSnapshot(instance: Editor): WorkSnapshot {
   }
 }
 
-function storage(): Storage | null {
+export function storage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
 

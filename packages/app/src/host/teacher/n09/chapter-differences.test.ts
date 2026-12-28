@@ -79,3 +79,51 @@ it("says that a formula differs instead of counting its notation", () => {
   expect(compare(inline("x"), inline("y"))[0]).toMatchObject({ changed: true, formula: true });
   expect(compare(formula("a+b"), formula("a+b"))[0]).toMatchObject({ changed: false, formula: false });
 });
+
+it("pairs changed standalone formulas by unique id across the whole work, never position", () => {
+  const formula = (id: string, tex: string) => rich({ type: "formula", id, tex })[0]!;
+  const a = formula(ID.formula, "a"), b = formula(ID.text, "b");
+  const x = formula(ID.formula, "x"), y = formula(ID.text, "y");
+  expect(compare([a, b], [y, x])[0]?.formulas).toEqual([
+    { id: ID.text, first: "b", second: "y", sameChapter: true },
+    { id: ID.formula, first: "a", second: "x", sameChapter: true },
+  ]);
+  const heading = block("h", "Kraj", "heading");
+  for (const [first, second] of [
+    [[a], [a]], [[a], [b]], [[a], []], [[], [b]],
+    [[a, heading, a], [x]], [[a], [x, heading, block(ID.formula, "Isto")]],
+  ] as const) {
+    expect(compare([...first], [...second]).flatMap(c => c.formulas)).toEqual([]);
+  }
+  expect(compare([a, heading], [heading, x])[1]?.formulas[0]?.sameChapter).toBe(false);
+});
+
+it("shows both LaTeX values for the sole changed formula in an otherwise identical paragraph", () => {
+  const expression = (tex: string) => rich({ type: "paragraph", id: ID.text, children: [text("Izraz u retku glasi: "), { type: "inlineFormula", tex }] });
+  const a = expression("x^{2}"), b = expression("x^{3}");
+  expect(compare(a, b)[0]).toMatchObject({
+    added: 0, removed: 0, formula: true,
+    formulas: [{ id: ID.text, first: "x^{2}", second: "x^{3}", sameChapter: true }],
+  });
+  expect(compare(b, a)[0]?.formulas).toEqual([{ id: ID.text, first: "x^{3}", second: "x^{2}", sameChapter: true }]);
+});
+
+it("does not infer an inline pair when the paragraph, position, surrounding content or kind differs", () => {
+  const inline = (tex: string) => ({ type: "inlineFormula", tex });
+  const paragraph = (...children: object[]) => rich({ type: "paragraph", id: ID.text, children });
+  const a = paragraph(text("Za "), inline("x"), text(" vrijedi."));
+  const b = paragraph(text("Za "), inline("y"), text(" vrijedi."));
+  const other = rich({ type: "paragraph", id: ID.table, children: [text("Za "), inline("y"), text(" vrijedi.")] });
+  const standalone = rich({ type: "formula", id: ID.text, tex: "y" });
+  const two = (tex: string) => paragraph(inline("a"), text(" i "), inline(tex));
+  for (const [first, second] of [
+    [a, [block("h", "Kraj", "heading"), ...b]],
+    [a, a], [a, other], [a, standalone], [standalone, a], [two("x"), two("y")], [a, two("y")],
+    [a, paragraph(inline("y"), text("Za "), text(" vrijedi."))],
+    [a, paragraph(text("Za "), inline("y"), text(" ne vrijedi."))],
+    [a, paragraph({ ...text("Za "), marks: ["bold"] }, inline("y"), text(" vrijedi."))],
+    [[...a, block(ID.text, "Još")], b], [a, [...b, block(ID.text, "Još")]],
+  ] as const) {
+    expect(compare([...first], [...second]).flatMap(c => c.formulas)).toEqual([]);
+  }
+});

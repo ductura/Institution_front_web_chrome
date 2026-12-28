@@ -27,3 +27,21 @@ describe("WEB-9C verification code", () => {
     expect(parseVerificationCode(input)).toBeNull();
   });
 });
+
+describe("the printed confirmation code (TEH-135)", () => {
+  const printed = "DK7M-4Q9P-X2HT-R8VN";
+  it("reads a bound receipt without inventing a fingerprint", () => {
+    for (const value of [`#k=${printed}`, `k=${printed}`]) {
+      expect(parseVerificationCode(value)).toEqual({ receiptId: printed, fingerprint: "" });
+    }
+  });
+
+  it.each([
+    "#k=", `#k=${printed}&k=${printed}`, `#k=${printed}&${code}`, `#${code}&k=${printed}`,
+    `#k=${printed}&`, `#k=${printed}&other`, `#k=${printed.toLowerCase()}`, `#${printed}`,
+    "#k=ILOU-4Q9P-X2HT-R8VN", "#k=DK7M4Q9PX2HTR8VN", "#k=%44K7M-4Q9P-X2HT-R8VN",
+    `#${code}&&`, `#${code}&o=${fingerprint}`,
+  ])("rejects malformed or mixed QR fields (%s)", value => {
+    expect(parseVerificationCode(value)).toBeNull();
+  });
+});

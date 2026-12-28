@@ -13,9 +13,14 @@ const within = (at: { x: number; y: number }, box: Box) => at.x >= box.left && a
 /** Near the object, near its open plate, or on the way between them. */
 export function isNear(at: { x: number; y: number }, object: Box, plate: Box | null): boolean {
   if (within(at, { top: object.top - OVER, left: object.left - BESIDE, right: object.right + BESIDE, bottom: object.bottom + OVER })) return true;
-  return plate !== null && within(at, {
+  if (plate === null) return false;
+  if (within(at, {
     top: Math.min(plate.top, object.top) - EDGE, left: plate.left - EDGE, right: Math.max(plate.right, object.left), bottom: Math.max(plate.bottom, object.bottom) + EDGE,
-  });
+  })) return true;
+  // An object lower than its plate: a straight way from any part of it to the lower tools runs under the object, at most
+  // along the line from its far corner to the foot of the plate.
+  if (plate.bottom <= object.bottom || at.y < object.bottom || at.x < plate.right || at.x > object.right) return false;
+  return at.y <= object.bottom + (plate.bottom - object.bottom) * (object.right - at.x) / (object.right - plate.right);
 }
 
 /**
@@ -48,10 +53,37 @@ export function plateMoveTarget(at: number, count: number, key: string, upright:
   return null;
 }
 
-/** Where a menu of the plate opens: away from the object, beside an upright plate and over a lying one. */
-export function plateMenuPlace(tool: Box, plate: Box, upright: boolean, size: Size, viewport: Size): { x: number; y: number } {
+/** What a menu must leave in sight: the object if it can, or else the chosen part of it, between the edges of the stage. */
+export type Clear = { object: Box; chosen: Box; ceiling: number; floor: number };
+
+/** How far the stage must go for the chosen part to be in sight at all; nothing when it is, or when it fills the stage. */
+function reveal({ chosen, ceiling, floor }: Clear): number {
+  const above = chosen.top < ceiling, below = chosen.bottom > floor;
+  if (above === below) return 0;
+  return above ? chosen.top - EDGE - ceiling : Math.min(chosen.bottom + EDGE - floor, chosen.top - EDGE - ceiling);
+}
+const raised = (box: Box, by: number): Box => ({ top: box.top - by, bottom: box.bottom - by, left: box.left, right: box.right });
+
+/**
+ * Where a menu of the plate opens: away from the object, beside an upright plate and over a lying one. Where it would
+ * lie on the object it goes under or over it, or over the rest of it; `scroll` is how far the sheet must go up first.
+ */
+export function plateMenuPlace(tool: Box, plate: Box, upright: boolean, size: Size, viewport: Size, clear?: Clear): { x: number; y: number; scroll: number } {
   const keep = (at: number, length: number, room: number) => Math.max(EDGE, Math.min(at, room - length - EDGE));
-  if (!upright) return { x: keep(tool.left, size.width, viewport.width), y: Math.max(EDGE, plate.top - EDGE - size.height) };
-  const left = plate.left - EDGE - size.width;
-  return { x: left >= EDGE ? left : keep(plate.right + EDGE, size.width, viewport.width), y: keep(tool.top, size.height, viewport.height) };
+  const level = keep(tool.top, size.height, viewport.height), left = plate.left - EDGE - size.width;
+  const x = !upright ? keep(tool.left, size.width, viewport.width) : left >= EDGE ? left : keep(plate.right + EDGE, size.width, viewport.width);
+  const first = clear ? reveal(clear) : 0;
+  if (upright && (left >= EDGE || !clear)) return { x, y: level, scroll: first };
+  const above = Math.max(EDGE, plate.top - EDGE - size.height);
+  if (!clear) return { x, y: above, scroll: 0 };
+  const { ceiling } = clear, object = raised(clear.object, first), chosen = raised(clear.chosen, first);
+  const lowest = Math.max(EDGE, viewport.height - EDGE - size.height);
+  if (upright) for (const box of [object, chosen]) {
+    const under = Math.max(box.bottom, ceiling) + EDGE, over = box.top - EDGE - size.height;
+    if (under <= lowest) return { x, y: under, scroll: first };
+    if (over >= ceiling && over <= lowest) return { x, y: over, scroll: first };
+  }
+  // The object comes above the menu, but the chosen part of it stays under the ceiling.
+  const y = upright ? lowest : above;
+  return { x, y, scroll: first + Math.max(0, Math.min(object.bottom + EDGE - y, chosen.top - EDGE - ceiling)) };
 }

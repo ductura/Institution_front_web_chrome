@@ -1,4 +1,4 @@
-// Refresh one route already in the extract from the canonical server's generated contract. Without a route id it
+// Refresh one route of the extract, or add a new one, from the canonical server's generated contract. Without a route id it
 // is the exact-revision restore route.
 // node scripts/replay-contracts.mjs ../Institution_server [collaboration.comments.post]
 import { readFileSync, writeFileSync } from "node:fs";
@@ -12,23 +12,24 @@ const write = (path, value) => writeFileSync(local(path), value);
 const { paths, info } = JSON.parse(server("openapi/v1.json"));
 const RESTORE = "work.restore.post";
 const id = process.argv[3] ?? RESTORE;
-const [path, methods] = Object.entries(paths).find(([, methods]) => methods.post?.operationId === id) ?? [];
-if (!methods) throw Error("No POST route " + id + " on the server");
-const { parameters = [], requestBody, responses } = methods.post;
+const method = id.split(".").at(-1);
+if (method !== "post" && method !== "get") throw Error("Only a GET or a POST route: " + id);
+const [path, methods] = Object.entries(paths).find(([, methods]) => methods[method]?.operationId === id) ?? [];
+if (!methods) throw Error("No route " + id + " on the server");
+const { parameters = [], requestBody, responses } = methods[method];
 if (parameters.some((p) => p.in !== "path" || !p.required)) throw Error("Unexpected parameters of " + id);
 const errors = {};
 for (const [status, response] of Object.entries(responses)) {
   if (status.startsWith("2")) continue;
   const schema = response.content["application/json"].schema;
-  errors[status] = (schema.oneOf ?? [schema]).map((item) => item.properties.error.const);
+  errors[status] = (schema.oneOf ?? [schema]).map((item) => (item.properties.error ?? item.properties.status).const);
 }
 const routes = JSON.parse(read("migration-contracts.generated.json"));
-if (!routes[id]) throw Error("The extract has no route " + id);
 routes[id] = {
-  path, method: "POST",
-  params: { type: "object", required: parameters.map((p) => p.name),
-    properties: Object.fromEntries(parameters.map((p) => [p.name, p.schema])), additionalProperties: false },
-  body: requestBody.content["application/json"].schema,
+  path, method: method.toUpperCase(),
+  ...(parameters.length > 0 && { params: { type: "object", required: parameters.map((p) => p.name),
+    properties: Object.fromEntries(parameters.map((p) => [p.name, p.schema])), additionalProperties: false } }),
+  body: requestBody?.content["application/json"].schema,
   responses: Object.fromEntries(Object.entries(responses).filter(([status]) => status.startsWith("2"))), errors,
 };
 write("migration-contracts.generated.json", JSON.stringify(routes, null, 2) + "\n");
@@ -42,7 +43,8 @@ const updated = vectors.map((vector) => {
   remaining.delete(vector.name);
   return replacement;
 });
-updated.splice(updated.findLastIndex((v) => v.route === id) + 1, 0, ...remaining.values());
+const last = updated.findLastIndex((v) => v.route === id);
+updated.splice(last < 0 ? updated.length : last + 1, 0, ...remaining.values());
 write("migration-contract-vectors.generated.json", JSON.stringify(updated, null, 2) + "\n");
 const source = server("server/contracts/generated/types.ts");
 const start = source.indexOf('  "' + id + '": {');
@@ -50,8 +52,9 @@ const end = source.indexOf("\n  };", start);
 if (start < 0 || end < 0) throw Error("Missing generated type of " + id);
 let declarations = read("migration-contract-types.generated.ts");
 const offset = declarations.indexOf('  "' + id + '": {');
-if (offset < 0) throw Error("Missing migration type of " + id);
-declarations = declarations.slice(0, offset) + source.slice(start, end + 5) + declarations.slice(declarations.indexOf("\n  };", offset) + 5);
+const block = source.slice(start, end + 5);
+declarations = offset < 0 ? declarations.trimEnd().slice(0, -2) + block + "\n};\n"
+  : declarations.slice(0, offset) + block + declarations.slice(declarations.indexOf("\n  };", offset) + 5);
 if (id === RESTORE) declarations = declarations.replace(/^\/\/ Replay restore: .*\n/m, "")
   .replace("export type MigrationOperations", "// Replay restore: work.restore.post from Institution_server API " + info.version + ".\nexport type MigrationOperations");
 write("migration-contract-types.generated.ts", declarations);

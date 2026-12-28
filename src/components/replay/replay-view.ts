@@ -7,10 +7,12 @@
 
 import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4 } from "@/domain/document";
 import type { ReplayDamage, ReplayUnavailable } from "@/client/replay";
-import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
+import type { ParagraphHistoryEntry, ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import { tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV5 } from "@/editor";
+import { footnoteWords } from "@/domain/citation/footnote-words";
+import { citationLabel } from "@/lib/document/citation-label";
 import { pluralHr } from "@/lib/i18n/hr";
 import { groupHr } from "@/lib/i18n/length-line";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -135,17 +137,9 @@ const str = (value: unknown): string => (typeof value === "string" ? value : "")
  */
 export function atomLabel(child: InlineNodeV3, sources: readonly unknown[]): string | null {
   if (child.type === "text") return null;
-  if (child.type === "footnote") return fill(t.atomFootnote, { text: child.text });
+  if (child.type === "footnote") return fill(t.atomFootnote, { text: footnoteWords(child, (cited) => citationLabel(cited, sources)) });
   if (child.type === "crossReference") return t.atomCrossReference;
-  const source = sources.find((s) => isObject(s) && s.id === child.sourceId);
-  const authors = isObject(source) && Array.isArray(source.authors)
-    ? source.authors.map((a) => (isObject(a) ? str(a.family) || str(a.name) : "")).filter(Boolean).join(", ")
-    : "";
-  const year = isObject(source) && typeof source.year === "number" ? String(source.year) : "";
-  const name = [authors, year].filter(Boolean).join(" ") || t.atomCitationUnknown;
-  return child.locator === undefined || child.locator === ""
-    ? fill(t.atomCitation, { source: name })
-    : fill(t.atomCitationAt, { source: name, locator: child.locator });
+  return citationLabel(child, sources);
 }
 
 /** Characters as a reader counts them: code points, so one emoji is one. */
@@ -243,7 +237,9 @@ export function nearestStep(steps: readonly number[], at: number): number {
 }
 
 export type HistoryRow =
-  | { row: "version"; label: string; text: string; replacedBy: string; source: string }
+  | { row: "version"; label: string; text: string; replacedBy: string; source: string;
+      /** Absent on a snapshot resumed across a gap: there is no recorded change to cite. */
+      event?: Pick<ReplayPlayerChange, "index" | "source"> }
   | { row: "gap"; text: string };
 
 /**
@@ -309,6 +305,7 @@ export function historyRows(history: readonly ParagraphHistoryEntry[], at: numbe
       text: versionText(entry.after),
       replacedBy: replacedInGap ? t.historyInGap : next === undefined ? t.historyNotYet : fill(t.historyBy, { n: next.index }),
       source: changeSourceLabel(entry),
+      event: { index: entry.index, source: entry.source },
     });
     const before = resumedText(entry);
     if (before !== undefined) {

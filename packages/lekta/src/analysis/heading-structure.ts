@@ -161,11 +161,13 @@ const BIB_SIGNAL = /(?:doi\s*:|https?:\/\/|\bpp?\.\s*\d|\b\d{4}\s*[;:]\s*\d|\(\d
  * Izmjereno 2026-08-23 na stvarnom radu (`corpus-0221`): jedini predodabrani kandidat bio je
  * p12 "ZAVRSNI RAD". Isto vrijedi za oznake uloga ("Student:", "Mentor:") i za "Akademska godina".
  *
+ * "ZADATAK ZAVRSNOG RADA" je obrazac iza naslovnice (stvarni radovi, 2026-12-25).
+ *
  * Uvjet je poklapanje CIJELOG odlomka, pa naslov poglavlja koji tu rijec samo sadrzi
  * ("Diplomski rad kao zanr") ostaje kandidat.
  */
 const TITLE_PAGE_LABEL =
-  /^(?:(?:zavrsn\w*|diplomsk\w*|seminarsk\w*|doktorsk\w*|specijalistick\w*|magistarsk\w*|strucn\w*)\s+rad\w*|disertacij\w*|student\w*|mentor\w*|komentor\w*|kandidat\w*|akademska\s+godina|jmbag|oib)\s*:?\s*$/;
+  /^(?:(?:zavrsn\w*|diplomsk\w*|seminarsk\w*|doktorsk\w*|specijalistick\w*|magistarsk\w*|strucn\w*)\s+rad\w*|zadatak\s+(?:zavrsn\w*|diplomsk\w*)\s+rada|disertacij\w*|student\w*|mentor\w*|komentor\w*|kandidat\w*|akademska\s+godina|jmbag|oib)\s*:?\s*$/;
 
 /** Presavij dijakritiku; `d` se ne rastavlja NFD-om pa ide izricito. */
 function foldDiacritics(text: string): string {
@@ -260,6 +262,8 @@ function candidateFor(
    * predodabire.
    */
   if (/[,;]$/.test(text)) score -= 6;
+  // "2. pouzdanost" je stavka popisa: naslov poglavlja u hrvatskom pocinje velikim slovom.
+  if (number && /^\p{Ll}/u.test(text.slice(text.indexOf(number.prefix) + number.prefix.length).replace(/^[.)\s]+/, ''))) score -= 6;
   if (text.split(/\s+/).length > 24) score -= 2;
 
   if (score < 4) return null;
@@ -278,6 +282,27 @@ function candidateFor(
     existingHeading: false,
     selectedByDefault: confidence === 'high',
   };
+}
+
+/**
+ * Rucno utipkan popis ("1. A pada ..." pa odmah "2. B pada ...") nije niz naslova poglavlja: izmedju
+ * dva poglavlja stoji tekst. Vrijedi samo bez ikakva oblikovanja, pa podebljan ili veci redak ostaje.
+ */
+function demoteTypedLists(candidates: HeadingCandidate[], paragraphs: HeadingStructureParagraph[]): void {
+  const filled = paragraphs.filter((paragraph) => normalizedText(paragraph.text));
+  const position = new Map(filled.map((paragraph, i) => [paragraph.index, i]));
+  const item = (i: number): boolean => {
+    const paragraph = filled[i];
+    return paragraph != null && paragraph.headingLevel == null && /^\d{1,2}[.)]\s/.test(normalizedText(paragraph.text)) && !hasTocEntryTail(String(paragraph.text));
+  };
+  for (const candidate of candidates) {
+    const at = position.get(candidate.paragraphIndex);
+    if (at == null || !/^\d{1,2}\.?$/.test(candidate.numberPrefix ?? '') || candidate.score > 7) continue;
+    if (!item(at - 1) && !item(at + 1)) continue;
+    candidate.confidence = 'medium';
+    candidate.selectedByDefault = false;
+    candidate.evidence.push('dio utipkanog popisa');
+  }
 }
 
 function inferUnnumberedLevels(candidates: HeadingCandidate[], paragraphs: HeadingStructureParagraph[], maxLevel: number): void {
@@ -417,6 +442,8 @@ function warningsFor(candidates: HeadingCandidate[], existing: HeadingCandidate[
 export function detectHeadingStructure(
   paragraphs: HeadingStructureParagraph[],
   rules: HeadingStructureRules = {},
+  /** Odlomci naslovnice: naslov rada nije poglavlje, pa nije ni kandidat. */
+  titlePage: ReadonlySet<number> = new Set(),
 ): HeadingStructureResult {
   /**
    * Osnovna velicina teksta, tezinski po DULJINI TEKSTA (isti kriterij kojim analiza racuna
@@ -469,9 +496,10 @@ export function detectHeadingStructure(
    */
   const styleRejects = headingStyleRejects(paragraphs);
   const candidates = paragraphs
-    .filter((paragraph) => !styleRejects.has(paragraph.index))
+    .filter((paragraph) => !styleRejects.has(paragraph.index) && !titlePage.has(paragraph.index))
     .map((paragraph) => candidateFor(paragraph, { ...rules, maxLevel }, bodySize))
     .filter((candidate): candidate is HeadingCandidate => candidate != null);
+  demoteTypedLists(candidates, paragraphs);
   inferUnnumberedLevels(candidates, paragraphs, maxLevel);
   const existingCandidates = existing.map((heading) => ({
     paragraphIndex: heading.paragraphIndex,
@@ -518,7 +546,7 @@ export function attachHeadingStructure(result: any, rules: HeadingStructureRules
     },
     cell: paragraph.cell ?? null,
   }));
-  const structure = detectHeadingStructure(paragraphs, rules);
+  const structure = detectHeadingStructure(paragraphs, rules, new Set<number>(result?.details?.titlePageIndices ?? []));
   const headingNumberingPlan = buildHeadingNumberingPlan(
     structure,
     rules.numbering,

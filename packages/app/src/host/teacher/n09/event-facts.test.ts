@@ -13,7 +13,7 @@ import { replayBlocks, replaySources } from "@/components/replay/replay-view";
 import { createBrowserReplayStepsV1, createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 
 import { EventFacts } from "./EventFacts";
-import { changedCharacters, placesOf, sourceUses } from "./event-facts";
+import { changedCharacters, lateSegments, placesOf, sourceUses } from "./event-facts";
 import type { Histories } from "./video";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -57,6 +57,12 @@ describe("event facts", () => {
     expect(uses[1]!.paragraphs).toEqual([{ id: "p2", ordinal: 5, last: 2 }, { id: "p3", ordinal: 7, last: null }]);
   });
 
+  it("finds a source cited only inside a formatted footnote, in its place (ED-POB-38)", () => {
+    const note = { type: "footnote", text: "Vidi", content: [text("Vidi "), cite("s1", "3")] };
+    const uses = sourceUses({ ...work, nodes: [node("p1", [note, cite("s2")])] }, histories);
+    expect(uses.map((use) => [use.sourceId, use.paragraphs.map((p) => p.id)])).toEqual([["s1", ["p1"]], ["s2", ["p1"]]]);
+  });
+
   it("counts whole characters over every paragraph", () => {
     expect(changedCharacters([{ removed: "č", inserted: "😀a" }, { removed: "", inserted: "b" }])).toEqual({ added: 3, removed: 1 });
   });
@@ -90,7 +96,7 @@ describe("event facts", () => {
     host.remove();
   });
 
-  it("gives a late change both its times and says nothing of time on any other (R-132)", () => {
+  it("shows the first event and segment minutes without inferring lateness (R-132, R-169)", () => {
     const host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
     const when = (fields: object) => {
@@ -98,9 +104,20 @@ describe("event facts", () => {
       act(() => root.render(createElement(EventFacts, { change, edits: [], histories, onPick: () => undefined, session: "Sesija 2", what: "Promjena", work })));
       return [...host.querySelectorAll("dl > div")].find((row) => row.querySelector("dt")!.textContent === "Kada")!.querySelector("dd")!.textContent;
     };
-    expect(when({ late: { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z" } })).toBe(
-      "Promjena 3, sesija 2.Na poslužitelj je stigla naknadno. Vrijeme uređaja: 12. listopada 2026. u 10:02. Vrijeme poslužitelja: 12. listopada 2026. u 16:30.",
-    );
+    const arrival = { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z", late: false };
+    const first = "Promjena 3, sesija 2.Prvi korak pripada događaju broj 7 u odsječku 1.";
+    const both = first + "Zabilježeni kraj odsječka: 12. listopada 2026. u 10:02. Primitak na poslužitelju: 12. listopada 2026. u 16:30.";
+    expect(when({ sequence: 7, arrival })).toBe(both);
+    expect(when({ sequence: 7, arrival: { ...arrival, late: true } })).toBe(both + " Odsječak je stigao naknadno.");
+    const autumn = { recorded: "2026-10-25T00:25:00.000Z", received: "2026-10-25T01:25:00.000Z", late: true };
+    expect(when({ arrival: autumn })).toContain("02:25 (UTC+2). Primitak na poslužitelju: 25. listopada 2026. u 02:25 (UTC+1).");
+    const reverse = when({ arrival: { recorded: autumn.received, received: autumn.recorded, late: false } });
+    expect(reverse).toContain("02:25 (UTC+1). Primitak na poslužitelju: 25. listopada 2026. u 02:25 (UTC+2).");
+    expect(reverse).not.toContain("naknadno");
+    const spring = { recorded: "2026-03-29T00:50:00.000Z", received: "2026-03-29T01:10:00.000Z", late: true };
+    expect(when({ arrival: spring })).toContain("01:50 (UTC+1). Primitak na poslužitelju: 29. ožujka 2026. u 03:10 (UTC+2).");
+    expect(when({ arrival: { ...autumn, received: "?" } })).not.toContain("UTC");
+    expect(when({ sequence: 7 })).toBe(first);
     expect(when({})).toBe("Promjena 3, sesija 2.");
     act(() => root.unmount());
     host.remove();
@@ -153,7 +170,7 @@ describe("event facts", () => {
     expect(facts["Što"]).toBe("Zalijepljeno. Dodano znakova: 2.");
     expect(facts["Kada"]).toBe("Promjena 2, sesija 1.");
     expect(facts["Gdje"]).toBe("Odlomak 5 u posljednjem provjerenom stanju rada, poglavlje „Okvir”.Odlomaka kojih nema u posljednjem provjerenom stanju rada: 1.");
-    expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
+    expect(facts["Zašto"]).toBe("Iz same promjene ne vidi se razlog.");
     // R-61: the kind of evidence stands, beside the way the text was entered.
     expect(facts["Kako"]).toMatch(/\S\.Vrsta dokaza: opaženo\.$/);
     expect(facts["Navedeni izvori"]).toContain("Uzorak 2020");
@@ -162,4 +179,17 @@ describe("event facts", () => {
     act(() => root.unmount());
     host.remove();
   });
+});
+
+it("reports only marked, shown segments in record order, even after skipped steps or a reversed device clock", () => {
+  const first = { recorded: "2026-10-12T08:03:00.000Z", received: "2026-10-12T08:08:00.000Z", late: true };
+  const last = { ...first, recorded: "2026-10-12T07:03:00.000Z" };
+  const base = { blockIds: ["p"], kind: "insert" as const, source: "editor" as const };
+  expect(lateSegments([
+    { ...base, index: 2, segment: 0, arrival: first },
+    { ...base, index: 3, segment: 0, arrival: first },
+    { ...base, index: 4, segment: 1 },
+    { ...base, index: 6, segment: 3, arrival: { ...first, late: false } },
+    { ...base, index: 7, segment: 4, arrival: last },
+  ])).toEqual([{ index: 2, segment: 0, arrival: first }, { index: 7, segment: 4, arrival: last }]);
 });

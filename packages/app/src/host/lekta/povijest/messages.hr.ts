@@ -58,7 +58,7 @@ export const povijestMessages = {
     },
     confirm: "Potvrđujem da su ovo dvije verzije istog rada",
     unlinked: "Dok verzije nisu povezane kao isti rad, ne prikazuje se što se riješilo ili pojavilo.",
-    notComparable: "Verzije se ne mogu usporediti: {reason}. Razlika u ocjeni tada nije učinak vašeg uređivanja.",
+    notComparable: "Verzije se ne mogu usporediti: {reason}. Razlika u ocjeni tada nije učinak Vašeg uređivanja.",
     reasons: {
       profile: "profil je promijenjen između verzija",
       rules: "pravila su promijenjena između verzija",
@@ -83,7 +83,7 @@ export const povijestMessages = {
   note: "Prikaz je informativan i nije službena ocjena rada. Nalaz je „riješen” samo kad ga ista provjera u novijoj verziji izričito potvrdi; nalaz koji nestane ili se ne može izmjeriti ostaje neizvjestan. Prikaz ne ulazi u ocjenu i nastavnik ga ne vidi.",
   comments: {
     heading: "Mentorovi komentari",
-    lead: "Učitajte rad u kojem je mentor ostavio komentare u Wordu. Lekta ih čita kao popis vaših zadataka, bez ikakvog odgovaranja umjesto vas.",
+    lead: "Učitajte rad u kojem je mentor ostavio komentare u Wordu. Lekta ih čita kao popis Vaših zadataka, bez ikakvog odgovaranja umjesto Vas.",
     file: "Rad s komentarima (.docx)",
     hint: "Jedna datoteka, najviše {mb} MB.",
     read: "Pročitaj komentare",
@@ -102,9 +102,9 @@ export const povijestMessages = {
     addressed: "Označeno kao obrađeno",
     markAddressed: "Označi kao obrađeno",
     reopen: "Vrati u otvoreno",
-    verification: "Lekta ovo nije provjerila: sadržajna primjedba ostaje na vama i mentoru.",
+    verification: "Lekta ovo nije provjerila: sadržajna primjedba ostaje na Vama i mentoru.",
     unsupported: "Odgovor u nizu komentara ili komentar označen riješenim u Wordu: Lekta ga ne tumači kao zadatak.",
     more: "Prikazano prvih {shown} od {total}.",
-    note: "Oznaka „obrađeno” je samo vaša bilješka. Lekta ne tvrdi da je primjedba mentora ispunjena.",
+    note: "Oznaka „obrađeno” je samo Vaša bilješka. Lekta ne tvrdi da je primjedba mentora ispunjena.",
   },
 } as const;

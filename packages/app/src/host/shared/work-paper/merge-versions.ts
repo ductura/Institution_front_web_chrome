@@ -6,6 +6,7 @@ import { atomPlaces, atomsOf, blockChanges, type Atom, type BlockChange } from "
 import { comparePages, type Highlight } from "./comparison";
 import { WORD } from "./pieces";
 import { joinRewrites } from "./rewrites";
+import { tableChange, type TableChange } from "./table-changes";
 
 export type MergedVersions = {
   readonly nodes: readonly DocumentNodeV3[];
@@ -15,6 +16,8 @@ export type MergedVersions = {
   readonly atoms: ReadonlyMap<string, ReadonlyMap<number, Highlight["kind"]>>;
   /** Whole blocks whose change is not in their words: a table, an image, a formula, a page break, or another kind of block. */
   readonly blocks: ReadonlyMap<string, BlockChange>;
+  /** The changed tables with both versions of their cells, by the block's id; one that cannot be read so is only in `blocks`. */
+  readonly tables: ReadonlyMap<string, TableChange>;
   /** The blocks only the earlier version has. */
   readonly gone: ReadonlySet<string>;
 };
@@ -245,7 +248,7 @@ function marksOf(removed: readonly Removed[], added: readonly Highlight[]): High
   return out;
 }
 
-/** What changed between two versions, on one sheet. A table, a formula or an image that changed is shown as the later version has it. */
+/** What changed between two versions, on one sheet. A formula or an image that changed is shown as the later version has it, and so is a table with merged cells. */
 export function mergeVersions(before: readonly DocumentNodeV3[], after: readonly DocumentNodeV3[]): MergedVersions {
   const words = comparePages(before, after);
   const { left, right } = words;
@@ -275,9 +278,13 @@ export function mergeVersions(before: readonly DocumentNodeV3[], after: readonly
     gone.add(node.id);
     following.set(anchor, [...(following.get(anchor) ?? []), back]);
   }
+  const tables = new Map<string, TableChange>();
   const nodes = [...(following.get("") ?? [])];
   for (const node of after) {
     const was = earlier.get(node.id);
+    const [table, tableWas] = [replayRichBlock(node), was && replayRichBlock(was)];
+    const cells = table?.type === "table" && tableWas?.type === "table" && blocks.has(node.id) ? tableChange(tableWas, table) : null;
+    if (cells !== null) tables.set(node.id, cells);
     const text = nodeText(node);
     const old = was === undefined ? "" : nodeText(was);
     const { removed: ranges, added: fresh } = joinRewrites(old, left.get(node.id) ?? [], text, right.get(node.id) ?? [], atomPlaces(node));
@@ -299,5 +306,5 @@ export function mergeVersions(before: readonly DocumentNodeV3[], after: readonly
     } else if (added.size > 0) atoms.set(node.id, new Map([...added].map((at) => [at, "added"])));
     nodes.push(shown, ...(following.get(node.id) ?? []));
   }
-  return { nodes: replayListWith(after, nodes), marks, atoms, blocks, gone };
+  return { nodes: replayListWith(after, nodes), marks, atoms, blocks, tables, gone };
 }

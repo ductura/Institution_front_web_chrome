@@ -2,10 +2,8 @@
   margin: 0;
   padding: 6px 9px 2px;
   color: var(--ink-3);
-  font: 400 11.5px / 1.55 var(--ff-ui);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
+  font: 600 var(--fs-ui) / 1.55 var(--ff-ui);
+  }
 
 .item[data-tone], .remove[data-tone] {
   border: 0;
@@ -37,7 +35,7 @@
   text-overflow: ellipsis;
 }
 
-.item small { color: var(--ink-3); font-size: 12px; }
+.item small { color: var(--ink-3); font-size: var(--fs-sm); }
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { display: flex; align-items: center; gap: 2px; }
 .remove[data-tone] { width: var(--target); min-width: var(--target); padding: 0; color: var(--ink-2); }
@@ -63,6 +61,10 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .flashing { animation: none; outline: 2px solid var(--rule); }
+}
+/* A jump still identifies its destination when the local switch stops the flash. */
+@media screen {
+  :global(:root[data-editor-look][data-editor-simple]) .flashing { outline: 2px solid var(--accent); }
 }
 @media print {
   .marked::after { display: none; }

@@ -102,9 +102,14 @@ export function sessionSpans(sessions: readonly ReplaySession[], changes: readon
   return spans;
 }
 
-/** The steps that fall inside one session. */
-export const stepsIn = (steps: readonly number[], span: SessionSpan | null): number[] =>
-  span === null ? [...steps] : steps.filter((s) => s >= span.first && s <= span.last);
+/** Automatic playback must visit a gap even when a selection skips its first checked change. */
+export function stepsIn(steps: readonly number[], span: SessionSpan | null, gaps: readonly { beforeIndex: number }[] = []): number[] {
+  const path = span === null ? [...steps] : steps.filter((s) => s >= span.first && s <= span.last);
+  const first = path[0], last = path.at(-1);
+  if (!gaps.length || first === undefined || last === undefined || last - first + 1 === path.length) return path;
+  const stops = gaps.flatMap(({ beforeIndex }) => first < beforeIndex && beforeIndex < last ? [beforeIndex] : []);
+  return [...new Set([...path, ...stops])].sort((a, b) => a - b);
+}
 
 /** The session that holds change `at`, or null. */
 export const sessionAt = (spans: readonly SessionSpan[], at: number): SessionSpan | null => spans.find((s) => at >= s.first && at <= s.last) ?? null;

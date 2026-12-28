@@ -58,8 +58,10 @@ export type FastPathStudent = {
   readonly work: WorkState;
   /** ISO instant on a whole minute, or null when there is no record yet. */
   readonly lastChangeAt: string | null;
-  /** Null until the student has confirmed the notice: there is no record. */
+  /** Null until the student has confirmed the notice (there is no record), or when `recordUnavailable`. */
   readonly record: FastPathRecord | null;
+  /** Set by the reader alone: there is a record, but it could not be read. */
+  readonly recordUnavailable?: true;
 };
 
 export type FastPathLoad =

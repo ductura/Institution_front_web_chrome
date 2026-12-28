@@ -37,6 +37,7 @@ export function captionValues(node: PmNode): CaptionValues {
 const PLACES: readonly (readonly [selector: string, field: CaptionField])[] = [
   ['[data-atom="table"] caption', "title"], ["[data-table-source]", "source"],
   ["figure[data-image] figcaption", "title"], ["figure[data-image] > small", "source"],
+  ["figure[data-image] > [data-image-alt]", "alt"],
   ["[data-code-title]", "caption"],
 ];
 
@@ -72,6 +73,9 @@ export function captionPlace(editor: Editor, pos: number, field: CaptionField): 
   return drawn(field) ?? drawn("title") ?? block;
 }
 
+/** The session has ended and the sheet was emptied for the next person: no word of this work may be shown any more. */
+export const isSheetCleared = (editor: Editor): boolean => !editor.isDestroyed && !editor.isEditable && editor.isEmpty;
+
 /** Writes the changed fields as one undo step; false when the block is gone or the document refuses the text. */
 export function saveCaption(editor: Editor, block: { pos: number; node: PmNode }, values: CaptionValues): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;
@@ -88,6 +92,7 @@ export function saveCaption(editor: Editor, block: { pos: number; node: PmNode }
     next[field] = tidy;
   }
   if (Object.keys(next).length === 0) return true;
+  const beforeSave = editor.state.doc;
   editor.view.dispatch(closeHistory(editor.state.tr).setNodeMarkup(block.pos, undefined, { ...node.attrs, ...next }));
-  return true;
+  return editor.state.doc !== beforeSave;
 }

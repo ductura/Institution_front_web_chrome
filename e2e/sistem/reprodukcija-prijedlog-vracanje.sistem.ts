@@ -9,7 +9,7 @@ import { createTextAnchor } from '../../packages/editor-core/src/document/collab
 import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
 import { editorSuggestionsHr } from '../../src/components/editor/suggestions/messages.hr';
 import { app, demoTeacherHome, webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { describePageOnFailure, dismissGuide, openStudentPanel, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
 import { createFreshAssignment, enrolFirstCourseAndStartWork, postFromPage } from './svjez-zadatak';
 
 describePageOnFailure();
@@ -132,8 +132,8 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await overview.getByRole('radio', { name: 'Tjedni' }).press('ArrowLeft');
   await expect(page.locator('[data-moment="suggestion"]')).toBeVisible();
   await page.locator('html').evaluate(root => root.setAttribute('data-theme', 'dark'));
-  await expect(page.locator('[data-shell]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-  await expect(overview).toHaveCSS('background-color', 'rgb(20, 20, 20)');
+  await expect(page.locator('[data-shell]')).toHaveCSS('background-color', 'rgb(25, 26, 26)');
+  await expect(overview).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   if (process.env.REPLAY_SHOTS) {
     await page.mouse.move(0, 0);
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
@@ -296,6 +296,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       await student.reload();
       await expect(editorOf(student)).toBeEditable({ timeout: 30_000 });
       await dismissGuide(student);
+      await openStudentPanel(student);
       const card = student.locator('[data-comments-root] [data-cid]').filter({ hasText: comment });
       await expect(card).toHaveAttribute('data-cid', proposal.threadId);
       const secondCard = student.getByRole('region', { name: editorSuggestionsHr.title, exact: true })
@@ -426,21 +427,16 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       await expect(editorOf(student)).toBeEditable({ timeout: 30_000 });
       await dismissGuide(student);
       await expect(editorOf(student)).toHaveText(replacement);
-      for (const selector of ['details[data-rail-group="history"]', 'details[data-rail-section="history"]']) {
-        const disclosure = student.locator(selector);
-        if (await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').click();
-      }
-      const restore = student.getByRole('region', { name: 'Vrati raniju verziju', exact: true });
-      const versions = restore.getByRole('combobox', { name: 'Verzija koju vraćate', exact: true });
-      await expect(versions).toBeVisible();
-      await versions.selectOption(String(original.revision), { timeout: 15_000 });
-      await restore.getByRole('button', { name: 'Vrati ovu verziju', exact: true }).click();
-      const confirmation = restore.getByRole('alertdialog', { name: 'Vratiti ovu verziju?', exact: true });
-      await expect(confirmation).toBeVisible();
+      await student.locator('[data-rail-open="history"]').click();
+      const history = student.getByRole('dialog', { name: 'Povijest rada', exact: true });
+      await expect(history).toBeVisible();
+      await history.getByRole('button').filter({ has: student.getByText(`Verzija ${original.revision}`, { exact: true }) }).click({ timeout: 15_000 });
+      const restore = student.getByRole('dialog').getByRole('button', { name: 'Vrati ovu verziju', exact: true });
+      await expect(restore).toBeEnabled();
       const [response, annotation] = await Promise.all([
         waitForCommit(student, before, documentId),
         student.waitForResponse((response) => isPost(response, `/api/v1/works/${encodeURIComponent(documentId)}/restores`), { timeout: 30_000 }),
-        confirmation.getByRole('button', { name: 'Da, vrati', exact: true }).click(),
+        restore.click(),
       ]);
       const result = await committed(response);
       expect(result.revision).toBe(accepted.revision + 1);
@@ -455,6 +451,8 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       expect(await annotation.json()).toEqual({ outcome: expect.stringMatching(/^(recorded|already_recorded)$/), revision: result.revision });
       await saved(student);
       await expect(student.locator(`[data-restored-from="${original.revision}"][data-confirmed="true"]`)).toBeVisible();
+      await student.keyboard.press('Escape');
+      await expect(student.getByRole('dialog')).toHaveCount(0);
       await expect(editorOf(student)).toHaveText(before);
       return result;
     });

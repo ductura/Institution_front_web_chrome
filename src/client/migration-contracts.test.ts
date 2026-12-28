@@ -219,4 +219,17 @@ describe("WEB-07 temporary API contracts", () => {
     expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
     expect(JSON.parse(String(init?.body))).toEqual(body);
   });
+
+  it("takes the statement that steps were not received only as the contract writes it", () => {
+    const vector = vectors.find((item) => item.route === "evidence.replay.post" && item.name === "first-page-steps-not-received")!;
+    const schema = RESPONSES.get(vector.route)!["200"]!.content!["application/json"]!.schema!;
+    const { stepsNotReceived, ...rest } = vector.response.body as Record<string, unknown>;
+    const [hash] = Object.keys(stepsNotReceived as object);
+    const accepts = (mark: unknown) => matchesSchema(schema, { ...rest, stepsNotReceived: mark });
+    expect(matchesSchema(schema, rest)).toBe(true);
+    expect(accepts({ [hash!]: { statedBy: "client" } })).toBe(true);
+    for (const wrong of [null, { [hash!]: {} }, { [hash!]: { statedBy: "server" } }, { [hash!]: { statedBy: "client", count: 2 } }, { kratko: { statedBy: "client" } }]) {
+      expect(accepts(wrong), JSON.stringify(wrong)).toBe(false);
+    }
+  });
 });

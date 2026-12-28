@@ -1,0 +1,17 @@
+html .appearancePanel .smartTheme {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:8px;
+  padding:6px 10px; margin-block:8px; border-radius:14px; background:var(--appearance-wash);
+}
+html .appearancePanel .smartTheme .windowGlass { width:100%; min-height:44px; padding:0; gap:8px; line-height:1.35; text-align:left; }
+html .appearancePanel .smartTheme .windowGlass span { flex:none; }
+html .appearancePanel .smartTheme > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr)); gap:8px; }
+html .appearancePanel .smartTheme label {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:4px;
+  padding:0; border:0; min-width:0; line-height:1.4; height:auto;
+}
+html .appearancePanel .smartTheme input {
+  width:100%; min-width:0; box-sizing:border-box; min-height:44px;
+  padding:4px; background:var(--appearance-wash); border:1px solid var(--appearance-line);
+  border-radius:10px; color:inherit; font:inherit; font-variant-numeric:tabular-nums;
+}
+html .appearancePanel .smartTheme small { line-height:1.45; margin-bottom:6px; }

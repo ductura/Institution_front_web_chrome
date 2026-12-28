@@ -79,7 +79,7 @@ export function StartWork({ assignmentId, title, call = defaultCall, onOpened, t
       </p>
       {tpl === null || tpl.kind === "none" ? null : tpl.kind === "ready" ? (
         <div role="status">
-          <p className={styles.facts}>{t.template.replace("{version}", String(tpl.template.version)).replace("{sections}", String(tpl.template.sections.length))}</p>
+          <p className={styles.facts}>{t.template.replace("{version}", String(tpl.template.version)).replace("{sections}", String(tpl.template.sections.length))}, Stil citiranja {tpl.template.citationStyle.toUpperCase()}</p>
           <ul className={styles.skeleton}>
             {/* An empty hint is an empty paragraph in the editor, but no line in this preview. */}
             {templateBlocks(tpl.template, t.titleFields).filter((b) => (b.content?.[0]?.text ?? "") !== "").map((b, k) => (

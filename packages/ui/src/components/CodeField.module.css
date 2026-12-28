@@ -5,7 +5,7 @@
 .row > :not(input) { flex: none; }
 .input {
   flex: 1; width: 0; min-width: 0; min-height: var(--target); padding: var(--space-1h) var(--space-2h);
-  font: 15px var(--ff-mono); letter-spacing: 0.08em; text-transform: uppercase; text-align: center; color: var(--ink);
+  font: var(--fs-ui) var(--ff-mono); text-align: center; color: var(--ink);
   background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control);
 }
 .input::placeholder { color: var(--field-placeholder); opacity: 1; }

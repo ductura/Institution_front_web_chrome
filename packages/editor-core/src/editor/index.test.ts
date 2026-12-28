@@ -50,8 +50,10 @@ const PUBLIC_NAMES = [
     // a stored document put in place is not text the author entered (ORIG-VRSTA-WEB)
     "isStoredLoad",
     // the marks of a change, kept by the transaction's identity, not as a meta (ORIG-REGISTAR-WEB)
-    "aiTransferOfTransaction", "asAiTransfer", "asCitationForm", "asFindReplace", "asStudioImport", "isCitationForm",
+    "aiTransferOfTransaction", "asAiTransfer", "asCitationForm", "asFindReplace", "asOrdinaryImport", "asStudioImport", "isCitationForm",
     "isFindReplaceTransaction",
+    // where the text of a field outside the sheet came from (ED-POB-11)
+    "FieldText", "asFieldText",
     // a phrase dictated through our own server is input without a key (DIKTAT-GOVOR-WEB-LOGIKA)
     "asDictation", "isDictation",
     // what another writer saved enters the sheet by its own way (IP-3; no page may use it before IP-12a, foreign-steps.test.ts)

@@ -11,7 +11,7 @@ import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { AllSelection, NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
-import { BOX_KINDS, MAX_TABLE_CELLS, type BoxKind } from "../document/document/schema";
+import { BOX_KINDS, MAX_TABLE_CELLS, TABLE_LOOK_FIELDS, type BoxKind } from "../document/document/schema";
 import { canBeHeading } from "./citation";
 import { commentHighlightKey } from "./comment-anchor";
 import { crossReferenceTargets } from "./cross-references";
@@ -19,19 +19,24 @@ import { validBlockAtom } from "./extensions-v4";
 import { blockAtomToAttrs } from "./interop-v4";
 
 export type ConvertTarget = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletItem" | "orderedItem" | "quote" | "table" | `box:${BoxKind}`;
-export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableOrigin" | "cellOrigin";
-export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "separator" | "tableInvalid";
+export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableSizes" | "tableHeader" | "tableCaption" | "divider" | "tableOrigin" | "cellOrigin";
+export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "tableInvalid";
 /** Where the text of a range came from, as the sheet's record says. The cells of a table keep no such record. */
 export type OriginIn = (from: number, to: number) => "typed" | "other" | "unknown";
 export type Conversion =
   | { readonly blocked: Blocked }
-  | { readonly blocked: null; readonly losses: readonly Loss[]; readonly tr: Transaction; readonly tablePos: number | null };
+  | { readonly blocked: null; readonly losses: readonly Loss[]; readonly tr: Transaction; readonly tablePos: number | null; readonly split?: TableSplit };
+/** What stands between the columns: a tab, a semicolon, the sign |, or nothing (every line is one cell). */
+export const SEPARATORS = ["tab", "semicolon", "pipe", "line"] as const;
+export type Separator = (typeof SEPARATORS)[number];
+export type TableSplit = { readonly separator: Separator; readonly rows: readonly (readonly string[])[] };
 
 const TEXT_BLOCKS: readonly string[] = ["paragraph", "heading", "bulletItem", "orderedItem", "quote"];
 const REFERABLE: readonly string[] = ["heading", "box", "table"];
 /** Marks that say where text came from; they go only with the text (`createProvenanceGuard`). */
 const PROVENANCE: readonly string[] = ["paste", "imported"];
 const CELL = "|";
+const BETWEEN: Readonly<Record<Exclude<Separator, "line">, string>> = { tab: "\t", semicolon: ";", pipe: CELL };
 
 type Span = { readonly from: number; readonly to: number; readonly blocks: readonly PmNode[] };
 
@@ -74,7 +79,7 @@ export function convertTargets(state: EditorState): ConvertTarget[] {
   ];
 }
 
-export function planConversion(state: EditorState, target: ConvertTarget, origin: OriginIn): Conversion {
+export function planConversion(state: EditorState, target: ConvertTarget, origin: OriginIn, separator?: Separator): Conversion {
   const span = spanOf(state);
   if (!span || currentKind(state) === target) return { blocked: "nothing" };
   if (span.blocks.length === 1 && span.blocks[0]!.type.name === "table") {
@@ -83,7 +88,7 @@ export function planConversion(state: EditorState, target: ConvertTarget, origin
   if (span.blocks.some((node) => node.type.name !== "box" && !TEXT_BLOCKS.includes(node.type.name))) return { blocked: "otherBlock" };
   // A box holds paragraphs only: it is read through them.
   const lines = span.blocks.flatMap((node) => (node.type.name === "box" ? node.children : [node]));
-  if (target === "table") return linesToTable(state, span, lines, origin);
+  if (target === "table") return linesToTable(state, span, lines, origin, separator);
   return linesToBlocks(state, span, lines, target);
 }
 
@@ -142,23 +147,40 @@ function linesToBlocks(state: EditorState, span: Span, lines: readonly PmNode[],
   return { blocked: null, losses: [...losses], tr, tablePos: null };
 }
 
-/** Lines "a | b" become rows; a shorter line gets empty cells at its end. */
-function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], origin: OriginIn): Conversion {
+/** A semicolon is also a sign of ordinary sentences, so it counts only when every line has one. */
+function separatorOf(texts: readonly string[]): Separator {
+  if (texts.some((text) => text.includes(BETWEEN.tab))) return "tab";
+  if (texts.some((text) => text.includes(BETWEEN.pipe))) return "pipe";
+  return texts.length > 0 && texts.every((text) => text.includes(BETWEEN.semicolon)) ? "semicolon" : "line";
+}
+
+/** The Markdown line "|---|:---:|": only right under the header, as wide as it and with rows below. Elsewhere dashes are data. */
+const isDivider = ([header, second, ...body]: readonly (readonly string[])[]): boolean =>
+  body.length > 0 && second?.length === header?.length && second!.every((cell) => /^:?-{3,}:?$/u.test(cell));
+
+/** Each line becomes a row, cut at the separator; a shorter line gets empty cells at its end. */
+function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], origin: OriginIn, asked?: Separator): Conversion {
   const type = state.schema.nodes.table;
   if (!type) return { blocked: "nothing" };
   const lines = all.filter((line) => line.content.size > 0);
   if (lines.some((line) => some(line, (child) => !child.isText))) return { blocked: "atoms" };
   if (lines.some((line) => some(line, (child) => child.marks.some((mark) => PROVENANCE.includes(mark.type.name))))) return { blocked: "origin" };
-  if (!lines.some((line) => line.textContent.includes(CELL))) return { blocked: "separator" };
+  if (lines.length === 0) return { blocked: "nothing" };
   const from = origin(span.from, span.to);
   if (from !== "typed") return { blocked: from === "other" ? "origin" : "originUnknown" };
-  const cells = lines.map((line) => line.textContent.split(CELL).map((cell) => cell.trim()));
+  const separator = asked ?? separatorOf(lines.map((line) => line.textContent));
+  const cut = lines.map((line) => (separator === "line" ? [line.textContent] : line.textContent.split(BETWEEN[separator])).map((cell) => cell.trim()));
+  // "| a | b |": when every line is closed by the sign on both sides, the outer signs are its frame and not two empty columns.
+  const framed = separator === "pipe" && cut.every((row) => row.length > 2 && row[0] === "" && row.at(-1) === "");
+  const inner = framed ? cut.map((row) => row.slice(1, -1)) : cut;
+  const divided = separator === "pipe" && isDivider(inner);
+  const cells = divided ? inner.filter((_, index) => index !== 1) : inner;
   const width = Math.max(...cells.map((row) => row.length));
   if (cells.length * width > MAX_TABLE_CELLS) return { blocked: "tableInvalid" };
   const rows = cells.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
   const valid = validBlockAtom("table", { rows, header: rows.length > 1, stripes: false, landscape: false });
   if (!valid) return { blocked: "tableInvalid" };
-  const losses: Loss[] = ["cellOrigin"];
+  const losses: Loss[] = divided ? ["divider", "cellOrigin"] : ["cellOrigin"];
   if (lines.some((line) => some(line, (child) => child.marks.length > 0))) losses.push("marks");
   if (losesReferences(state, span, false)) losses.push("references");
   if (commentHighlightKey.getState(state)?.find(span.from, span.to).length) losses.push("comments");
@@ -168,18 +190,30 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
   const blocks = [type.create(blockAtomToAttrs(valid)), ...(after?.isTextblock && !after.type.spec.code ? [] : [state.schema.nodes.paragraph!.create()])];
   tr.replaceWith(span.from, span.to, blocks);
   tr.setSelection(TextSelection.near(tr.doc.resolve(span.from + 1), 1));
-  return { blocked: null, losses, tr, tablePos: span.from };
+  return { blocked: null, losses, tr, tablePos: span.from, split: { separator, rows } };
 }
 
-/** Each row becomes a paragraph "a | b", the title a paragraph above and the source one below. */
+/** What a table of schema v5 says of its measures and alignment; an older one has none of these attributes. */
+const SIZES: readonly string[] = ["columnWidths", ...TABLE_LOOK_FIELDS];
+
+/**
+ * Each row becomes a paragraph "a | b", the title a paragraph above and the source one below. When a cell itself holds
+ * the sign |, a tab stands between the cells, so the edges of the columns can still be told.
+ */
 function tableToText(state: EditorState, span: Span): Conversion {
   const { attrs } = span.blocks[0]!;
   const { paragraph } = state.schema.nodes;
   const line = (text: string) => paragraph!.create(null, text === "" ? null : state.schema.text(text));
-  const texts = [attrs.title, ...(attrs.rows as string[][]).map((row) => row.join(` ${CELL} `)), attrs.source]
+  const rows = attrs.rows as string[][];
+  const holds = (sign: string) => rows.some((row) => row.some((cell) => cell.includes(sign)));
+  const between = holds(CELL) && !holds(BETWEEN.tab) ? BETWEEN.tab : ` ${CELL} `;
+  const texts = [attrs.title, ...rows.map((row) => row.join(between)), attrs.source]
     .filter((text): text is string => typeof text === "string" && text !== "");
   const losses: Loss[] = ["tableOrigin"];
   if (attrs.headerFill || attrs.stripes || attrs.landscape || (attrs.cellFills as unknown[] | null)?.length || (attrs.merges as unknown[] | null)?.length) losses.unshift("tableLook");
+  if (SIZES.some((name) => attrs[name] !== undefined && attrs[name] !== null)) losses.unshift("tableSizes");
+  if (attrs.title || attrs.source) losses.unshift("tableCaption");
+  if (attrs.header) losses.unshift("tableHeader");
   if (losesReferences(state, span, false)) losses.push("references");
   const tr = closeHistory(state.tr);
   tr.replaceWith(span.from, span.to, (texts.length > 0 ? texts : [""]).map(line));

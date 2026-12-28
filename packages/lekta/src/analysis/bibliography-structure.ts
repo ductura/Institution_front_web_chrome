@@ -1,7 +1,9 @@
 import { extractCitations, extractReferences } from '../citations/author-year.ts';
 import { parseReference } from '../citations/parse-reference.ts';
+import { godinaIzvanPristupa, nosiDatumPristupa } from '../citations/zapis-datumi.ts';
 import type { CitationInput } from '../tools/citation.ts';
 import { normalize } from '../utils/helpers.ts';
+import { broj, oblik } from '../scoring/broj.ts';
 
 export type BibliographyConfidence = 'high' | 'medium' | 'low';
 
@@ -141,8 +143,10 @@ export function analyzeBibliographyStructure(
     const parsed = parseReference(rawText, 'auto');
     const fields = parsed.fields || {};
     const author = firstAuthor(fields, reference.author || '');
-    const year = String(fields.year || reference.year || '').toLowerCase();
-    const quality = confidence(fields, rawText, String((reference as { noDate?: unknown }).noDate || ''));
+    const year = String(fields.year || godinaIzvanPristupa(rawText, reference.year)).toLowerCase();
+    // Mrezni izvor s datumom pristupa, a bez datuma objave, potpun je oblik (isti kriterij kao `samoPristup`).
+    const bezGodine = String((reference as { noDate?: unknown }).noDate || '') || (!year && /https?:\/\/|www\./i.test(rawText) && nosiDatumPristupa(rawText) ? '(samo datum pristupa)' : '');
+    const quality = confidence(fields, rawText, bezGodine);
     const key = canonical(rawText);
     entries.push({
       id: `bibliography-${paragraphIndices[0]}`,
@@ -184,10 +188,10 @@ export function analyzeBibliographyStructure(
   const incompleteEntryIds = entries.filter((entry) => entry.flags.some((flag) => ['missing-author', 'missing-year', 'missing-title', 'unfilled-template'].includes(flag))).map((entry) => entry.id);
   const warnings: string[] = [];
   if (!alphabetical.expected && entries.length > 1) warnings.push('Bibliografija nije abecedno poredana.');
-  if (duplicateGroups.length) warnings.push(`Pronađeno je ${duplicateGroups.length} grupa potpuno identičnih duplikata.`);
-  if (authorYearGroups.length) warnings.push(`Pronađeno je ${authorYearGroups.length} grupa istog autora i godine za moguće a/b/c oznake.`);
-  if (missingFromBibliography.length) warnings.push(`${missingFromBibliography.length} citatnica nema sigurno podudaranje u bibliografiji.`);
-  if (uncitedEntryIds.length) warnings.push(`${uncitedEntryIds.length} bibliografskih zapisa nema pronađenu citatnicu.`);
+  if (duplicateGroups.length) warnings.push(`${oblik(duplicateGroups.length, ['Pronađena je', 'Pronađene su', 'Pronađeno je'])} ${broj(duplicateGroups.length, ['grupa', 'grupe', 'grupa'])} potpuno identičnih duplikata.`);
+  if (authorYearGroups.length) warnings.push(`${oblik(authorYearGroups.length, ['Pronađena je', 'Pronađene su', 'Pronađeno je'])} ${broj(authorYearGroups.length, ['grupa', 'grupe', 'grupa'])} istog autora i godine za moguće a/b/c oznake.`);
+  if (missingFromBibliography.length) warnings.push(`${broj(missingFromBibliography.length, ['citatnica nema', 'citatnice nemaju', 'citatnica nema'])} sigurno podudaranje u bibliografiji.`);
+  if (uncitedEntryIds.length) warnings.push(`${broj(uncitedEntryIds.length, ['bibliografski zapis nema', 'bibliografska zapisa nemaju', 'bibliografskih zapisa nema'])} pronađenu citatnicu.`);
   return {
     startParagraphIndex: refData.start >= 0 ? refData.start + 1 : null,
     endParagraphIndex: entries.length ? entries.at(-1)?.paragraphIndices.at(-1) ?? null : null,

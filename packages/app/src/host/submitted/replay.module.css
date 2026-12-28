@@ -8,7 +8,7 @@
   margin-block: 0 18px;
   padding-block: 16px;
   border-block: 1px solid var(--paper-rule, var(--rule-2, #dfded6));
-  font: 400 .875rem/1.5 var(--ff-ui, system-ui);
+  font: 400 var(--fs-ui)/1.5 var(--ff-ui);
   overflow-wrap: anywhere;
 }
 .version {
@@ -32,7 +32,7 @@
   min-height: 44px;
   max-width: 100%;
   box-sizing: border-box;
-  font: 500 .875rem/1.4 var(--ff-ui, system-ui);
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
   text-align: center;
   text-decoration: none;
   cursor: pointer;

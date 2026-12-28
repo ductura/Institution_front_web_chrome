@@ -1,6 +1,8 @@
 import type { Editor } from "@tiptap/react";
 import type { Command } from "@ductura/ui";
 import { numberedHeadings } from "@/editor";
+import { canSortBlocks, sortBlocks } from "../../../../packages/editor-core/src/outline/sort-blocks";
+import { selectionInUse } from "../../../../packages/app/src/host/editor/text-focus";
 import { ORDERED_ITEM } from "../../../../packages/editor-core/src/lists/ordered-item";
 import { displayKeys, SHORTCUTS, shortcutHint } from "./shortcut-definitions";
 import { onMac } from "./shortcuts";
@@ -31,6 +33,7 @@ import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
 import { groupOf } from "./palette-groups";
 import { sampleDoorsA } from "./palette-sample-a";
+import { sheetEntries } from "./palette-sheet";
 import { SAMPLE_COMMANDS, sampleEntryId, type SampleCommand } from "./sample-commands";
 import { sampleDoorsB } from "./palette-sample-b";
 import { sampleDoorsC } from "./palette-sample-c";
@@ -94,6 +97,14 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const unless = (offers: boolean, hint?: string, node?: string) => offers ? hint : node && !editor.schema.nodes[node] ? text.sample.newSchema : text.sample.notHere;
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
+  // Umetni offers a footnote only for a confirmed schema with academic atoms.
+  // Moving selected text into one also needs a single block that accepts it.
+  const { $from, $to } = editor.state.selection;
+  const footnote = editor.schema.nodes.footnote;
+  const canMoveToFootnote = !!offered.fusnota && !!footnote && selected && $from.sameParent($to)
+    && $from.parent.type.name !== "heading" && $from.parent.canReplaceWith($from.index(), $to.index(), footnote);
+  const { doc: sortDoc, selection: sortSelection } = editor.state;
+  const sortable = state.editable && selected && canSortBlocks(editor.state);
   const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
   // NAR-1: underline runs from here wherever Mod+U does (underline-tool.ts marks the sheet): the service takes it for this work.
   const underlined = !editor.isDestroyed && editor.view.dom.dataset.underlineShortcut === "true" && editor.schema.marks.underline;
@@ -118,14 +129,23 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     }), displayKeys(numbered))] : []),
     ...(underlined ? [action("underline", UNDERLINE.label, edit(() => { editor.chain().focus().toggleMark("underline").run(); }), displayKeys(UNDERLINE), !state.editable)] : []),
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
-    action("toQuote", text.toQuote, later(edit(() => { requestSelectionAction("toQuote"); })), text.selectedText,
-      !state.editable || editor.state.selection.empty),
+    action("toQuote", text.toQuote, later(edit(() => { requestSelectionAction("toQuote"); })),
+      state.quote ? text.sample.notHere : text.selectedText, !state.editable || !selected || state.quote),
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
-    action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
+    // ED-KRUG-01: the mouse's way to the cut of Ctrl+X.
+    action("cut", text.cut, later(edit(() => { requestSelectionAction("cut"); })), selected ? (onMac() ? "Cmd+X" : "Ctrl+X") : text.selectedText, !state.editable || !selected),
+    action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })),
+      unless(!!offered.fusnota, selected && !canMoveToFootnote ? text.sample.notHere : text.selectedText, "footnote"),
+      !state.editable || !canMoveToFootnote),
     // ED-POB-99: the whole paragraph or paragraphs as a heading, a list, a quote, a box or a table.
     action("convert", text.convert, later(edit(() => { requestSelectionAction("convert"); })), text.blockHint, !state.editable),
     action("toTable", text.toTable, later(edit(() => { requestSelectionAction("toTable"); })), text.toTableHint, !state.editable),
+    ...(["sortBlocksUp", "sortBlocksDown"] as const).map((id) => action(id, text[id], later(edit(() => {
+      if (!selectionInUse(editor) || editor.state.doc !== sortDoc || !sortSelection.eq(editor.state.selection)) return;
+      sortBlocks(editor, id === "sortBlocksDown");
+      editor.commands.focus();
+    })), sortable ? text.sortOrder : text.sortSelection, !sortable)),
     ...BLOCK_ACTIONS.map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.blockHint, !state.editable)),
     ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),
@@ -185,6 +205,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // toolbar2.js CMD (tbTab): the side bar's groups, one entry each, also for a submitted work.
     ...([["sources", text.tabSources], ["comments", text.tabComments], ["review", text.tabReview], ["work", text.tabWork], ["assistant", text.tabAssistant]] as const)
       .map(([group, label]) => action(`tab:${group}`, label, later(() => { requestPanel(group); }), text.sidebar)),
+    // ED-POB-76: what the sheet offers on the chosen place, only where it applies.
+    ...(state.editable ? sheetEntries(editor).map(([id, label, run, hint]) => action(id, label, later(edit(run)), hint)) : []),
     action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }, text.printHint),
   ];
   return [

@@ -2,6 +2,7 @@
 // bubble widens the selection to one of them; the plus beside the caret offers the sentence. Sentences come from
 // `sentenceSpans`, the same split Alt+↑/↓ uses, so the two never disagree on where a sentence ends.
 import type { Editor } from "@tiptap/core";
+import type { ResolvedPos } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 
 import { sentenceSpans } from "../../../../../editor-core/src/outline/index.ts";
@@ -25,8 +26,12 @@ export function unitSpan(text: string, offset: number, unit: Unit): Span | null 
 /** The document range of `unit` where the selection starts; null outside one text block (never reaches into another). */
 export function unitRange(state: EditorState, unit: Unit): Span | null {
   const { $from, $to } = state.selection;
+  return $from.sameParent($to) ? atUnit($from, unit) : null;
+}
+
+export function atUnit($from: ResolvedPos, unit: Unit): Span | null {
   const block = $from.parent;
-  if (!block.isTextblock || block.type.spec.code === true || $to.parent !== block) return null;
+  if (!block.isTextblock || block.type.spec.code === true) return null;
   const text = block.textBetween(0, block.content.size, undefined, ATOM);
   const span = unitSpan(text, $from.parentOffset, unit);
   if (span === null) return null;

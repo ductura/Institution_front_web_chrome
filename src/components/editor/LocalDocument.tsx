@@ -41,7 +41,7 @@ import { undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
-  createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
+  createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
@@ -63,6 +63,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePublisher } from "@/client/live-publisher";
 import { followLogoutNatively, forgetAfterLogout, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
+import { postTimeMachineCheckpoint } from "@/client/time-machine";
 import "./long-text.css";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
@@ -80,8 +81,11 @@ import {
   type DocumentSnapshot,
 } from "./document-saver";
 import { ConflictDialog } from "./ConflictDialog";
-import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
+import { UndeliveredDialog } from "./UndeliveredDialog";
+import { applyKeptDocument, resolveConflict, type ConflictChoice, type ConflictOffer, type ConflictOutcome, type UndeliveredOffer } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
+import { EditHoldNotice } from "./EditHoldNotice";
+import { keepStorage } from "./durable-storage";
 import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
 import { KeyPaceWatch } from "./origin/key-pace-watch";
@@ -94,11 +98,15 @@ import { StoppedReport } from "./stopped-report/StoppedReport";
 import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
 import { scheduleOpeningPreview } from "./opening-preview";
+import { keepSheetText, sheetLacksText, type SheetText } from "./sheet-text";
+import { workText } from "./work-text";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
 import { trackManuscriptEntry } from "./manuscript-entry";
 
 /** Quiet time after the last change before a candidate is proposed. */
 const DEBOUNCE_MS = 400;
+/** A hold shorter than this is not said. */
+const HOLD_SAID_MS = 500;
 const EXPORT_FILE_NAME = "ductus-rad.txt";
 
 /** Nothing to subscribe to: only the server and browser snapshots differ. */
@@ -129,11 +137,19 @@ type LockedLogout = {
   discard: () => Promise<void>;
 };
 
+/**
+ * OPORAVAK-SLANJA: the texts of this device kept outside the work. "elsewhere": there are some, and the tab that has the
+ * work open can show them; null: there may be some and they cannot be read.
+ */
+export type KeptCopies = NonNullable<Awaited<ReturnType<EvidenceSession["salvage"]>>> | "elsewhere" | null;
+
 type LocalDocumentValue = {
   /** The document this provider holds (the work's id on the server). */
   documentId: string;
   editor: Editor | null;
   isolatedEdit: IsolatedEdit;
+  /** A special edit waits for the server and the sheet takes no typing; not said for the first moments. */
+  editHeld: boolean;
   phase: Phase;
   snapshot: DocumentSnapshot | null;
   words: number;
@@ -151,6 +167,10 @@ type LocalDocumentValue = {
    * server's version and the text of this device; null otherwise.
    */
   conflict: ConflictOffer | null;
+  /** OPORAVAK-SLANJA: the choice while the server takes no more changes of this device's text. */
+  undelivered: UndeliveredOffer | null;
+  /** OPORAVAK-SLANJA: the texts of this device kept outside the work, newest first; null when they cannot be read. */
+  keptCopies: () => Promise<KeptCopies>;
   /**
    * Stops writing and says what a sign-out would leave behind (FE-D7), or
    * "leave" when the page's session has ended.
@@ -181,6 +201,10 @@ type LocalDocumentValue = {
    * not answer within the hold limit (the read sign-out uses).
    */
   pendingNow: () => Promise<number | null>;
+  /** OPORAVAK-SLANJA: saves what the sheet holds once more if the device lacks it, and says what came of it. */
+  keepText: () => Promise<SheetText>;
+  /** Whether the author typed words this device does not hold yet, read at the moment of the call. */
+  lacksText: () => boolean;
 };
 
 const LocalDocumentContext = createContext<LocalDocumentValue | null>(null);
@@ -226,6 +250,12 @@ export function useLocalEditorIfAny(): Editor | null {
   return value ? value.editor : (bare ?? null);
 }
 
+/** Reads the texts of this device kept outside the work (`EvidenceSession.salvage`); null outside a provider, until the work has opened and after a sign-out. */
+export function useLocalKeptCopies(): LocalDocumentValue["keptCopies"] | null {
+  const value = useContext(LocalDocumentContext);
+  return value === null || value.phase === "loading" || value.phase === "signed-out" ? null : value.keptCopies;
+}
+
 /** Special edits use the same held editor and verified save path; unavailable outside its provider. */
 export function useLocalIsolatedEditIfAny(): IsolatedEdit | null {
   return useContext(LocalDocumentContext)?.isolatedEdit ?? null;
@@ -250,6 +280,21 @@ export function useLocalDocumentId(): string {
 export function useLocalSignedOut(): boolean {
   const value = useLocalDocumentOrBare();
   return value !== null && value.phase === "signed-out";
+}
+
+/** OPORAVAK-SLANJA: the author's choice while the server takes no more of this device's text; null when there is none to make. */
+export function useLocalUndeliveredIfAny(): UndeliveredOffer | null {
+  return useContext(LocalDocumentContext)?.undelivered ?? null;
+}
+
+/** OPORAVAK-SLANJA: whether the device has every word of the open sheet, asked before a submission; null outside a provider. */
+export function useLocalKeepTextIfAny(): (() => Promise<SheetText>) | null {
+  return useContext(LocalDocumentContext)?.keepText ?? null;
+}
+
+/** Whether the open sheet has the author's words this device does not hold, asked before leaving the work; null outside a provider. */
+export function useLocalLacksTextIfAny(): (() => boolean) | null {
+  return useContext(LocalDocumentContext)?.lacksText ?? null;
 }
 
 /** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
@@ -437,11 +482,10 @@ export function LocalDocumentProvider({
   const [invalid, setInvalid] = useState(false);
   const [liveRejected, setLiveRejected] = useState(false);
   const [stickyLoad, setStickyLoad] = useState(false);
-  // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again; the kept text waits in the ref.
+  // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again, the kept text included (`keptText`).
   const [reloadKey, setReloadKey] = useState(0);
-  const keepRef = useRef<SheetDocument | null>(null);
-  // KR-V4-RESOLUTION: the revision the kept text was written on (`AdoptResult.keptOver`), set and used with keepRef.
-  const keepOverRef = useRef<number | undefined>(undefined);
+  // ED-POB-16: the server said this person cannot name a version of the work, so "both" is not offered again.
+  const [bothRefused, setBothRefused] = useState(false);
   // Set while this tab holds the lock with an editable document.
   const logoutRef = useRef<LockedLogout | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -469,6 +513,7 @@ export function LocalDocumentProvider({
   const dirtyRef = useRef(false);
   // The author changed the text of this saver; a sheet only opened never asks before the page closes.
   const typedRef = useRef(false);
+  const storageAskedRef = useRef(false);
   // Only grows: every change the editor reports, confirmed or not (DAN-314).
   const editsRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -508,7 +553,27 @@ export function LocalDocumentProvider({
     await saved;
   });
 
+  const [held] = useState(() => ({
+    writes: () => phaseRef.current === "ready",
+    dirty: () => dirtyRef.current,
+    snapshot: () => saverRef.current?.snapshot() ?? null,
+  }));
+  const [lacksText] = useState(() => () => typedRef.current && sheetLacksText(held));
+  const [keepText] = useState(() => () => keepSheetText({
+    ...held,
+    // A failed candidate is not proposed again by itself: the sheet's text counts as changed until it is written.
+    save: () => { dirtyRef.current = true; return flushRef.current(); },
+  }));
+
+  const [editHeld, setEditHeld] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
   const [isolatedEdit] = useState(() => createIsolatedEdit({
+    onHold: (held) => {
+      clearTimeout(holdTimer.current);
+      if (held) holdTimer.current = setTimeout(() => setEditHeld(true), HOLD_SAID_MS);
+      else setEditHeld(false);
+    },
     read: () => {
       const currentEditor = editorRef.current;
       const evidence = evidenceRef.current;
@@ -565,7 +630,14 @@ export function LocalDocumentProvider({
       dirtyRef.current = true;
       typedRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
-      const timer = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      const timer = setTimeout(() => {
+        flushRef.current();
+        // ED-POB-09: once per opened work, for the author's own text; the faculty's skeleton is not (see typedRef).
+        if (markTag !== null && typedRef.current && !storageAskedRef.current) {
+          storageAskedRef.current = true;
+          void keepStorage();
+        }
+      }, DEBOUNCE_MS);
       timerRef.current = timer;
       // The final keyboard update can arrive after visibilitychange. A phone
       // may suspend the 400 ms timer. Finish the transaction first, then
@@ -779,11 +851,6 @@ export function LocalDocumentProvider({
       try {
         const result = await saver.load();
         if (disposed) return;
-        // The text to type onto the server's version after a "keep this device"; used once.
-        const keep = keepRef.current;
-        const over = keepOverRef.current;
-        keepRef.current = null;
-        keepOverRef.current = undefined;
         // Undo never reaches past this load: not into an earlier person's
         // or document's sheet, nor into the one emptied when a session ended.
         startFreshHistory(editor.view, "keep");
@@ -832,10 +899,11 @@ export function LocalDocumentProvider({
         setPhase("ready");
         // F4-EDI-R05: the text of this device goes in as one change on the server's version, so the
         // saver journals it, the recorder records it and the drain sends it as a new commit.
-        // KR-V4-RESOLUTION: the segment of that change is committed with a keep_local resolution over `over`.
-        const kept = keep && readyRef.current && (evidence
-          ? evidence.keepLocal(over, () => applyKeptDocument(editor, keep, sheet))
-          : applyKeptDocument(editor, keep, sheet));
+        // KR-V4-RESOLUTION: the segment of that change is committed with a keep_local resolution over `keep.over`.
+        // ED-POB-16: the journal holds the choice until that save, so a refresh or a failed load brings it here again.
+        const keep = evidence?.keptText() ?? null;
+        const kept = evidence !== null && keep !== null && readyRef.current &&
+          evidence.keepLocal(keep.over, () => applyKeptDocument(editor, keep.document, sheet), keep.stepsNotReceived);
         if (kept) {
           // The replacement raises no update itself: the change goes on as the author's own would.
           editsRef.current += 1;
@@ -1054,34 +1122,63 @@ export function LocalDocumentProvider({
     return false;
   };
 
+  const localText = () => {
+    const current = editorRef.current;
+    return current && !current.isDestroyed ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
+  };
   const conflict: ConflictOffer | null = snapshotSpeaks(phase, stickyLoad) && evidenceNotice(snapshot) === "conflict" ? {
     serverVersion: async () => {
       const read = await evidenceRef.current?.readServerVersion();
       if (read?.kind === "signed-out") return "signed-out";
-      return read?.kind === "version" ? read.doc : null;
+      return read?.kind === "version" ? { doc: read.doc, revision: read.revision } : null;
     },
-    local: () => {
-      const current = editorRef.current;
-      return current && !current.isDestroyed ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
-    },
-    resolve: async (choice: ConflictChoice): Promise<ConflictOutcome> => {
+    local: localText,
+    bothOffered: !bothRefused,
+    resolve: async (choice: ConflictChoice, reviewedRevision: number): Promise<ConflictOutcome> => {
       const evidence = evidenceRef.current;
       const current = editorRef.current;
       if (!evidence || !current || current.isDestroyed) return "unavailable";
-      // The text of this device is read before the take, and only a take that happened keeps it.
-      const local = choice === "mine" ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
-      if (choice === "mine" && !local) return "unavailable";
-      const result = await evidence.adoptServer(true);
-      if (result.kind !== "adopted") return result.kind === "refused" || result.kind === "signed-out" ? result.kind : "unavailable";
-      keepRef.current = local;
-      keepOverRef.current = local ? result.keptOver : undefined;
+      const done = await resolveConflict(choice, {
+        reviewedRevision,
+        local: () => sheetCandidate(current, sheetRef.current)?.doc ?? null,
+        keepServer: () => postTimeMachineCheckpoint(documentId, t.editor.conflictDialog.serverCopyName),
+        adopt: (keep, only) => evidence.adoptServer(true, only, keep ?? undefined),
+      });
+      if (done === "not-holder") setBothRefused(true);
+      if (done !== "done") return done;
       setReloadKey((key) => key + 1);
       return "done";
     },
   } : null;
+  const undelivered: UndeliveredOffer | null = phase === "ready" && snapshot !== null && "undelivered" in snapshot && snapshot.undelivered && !snapshot.failure ? {
+    serverVersion: async () => {
+      const read = await evidenceRef.current?.readServerVersion();
+      if (read?.kind === "signed-out") return "signed-out";
+      return read?.kind === "version" ? { doc: read.doc, revision: read.revision } : null;
+    },
+    local: localText,
+    resolve: async (choice, revision) => {
+      const evidence = evidenceRef.current;
+      const mine = localText();
+      if (!evidence || !mine) return "unavailable";
+      const result = await evidence.adoptServer(true, revision, choice === "mine" ? mine : undefined, "undelivered");
+      if (result.kind !== "adopted") return result.kind;
+      setReloadKey((key) => key + 1);
+      return "done";
+    },
+  } : null;
+  const blocked = phase === "blocked";
+  const keptCopies = useCallback(async (): Promise<KeptCopies> => {
+    // A mounted history can outlive a session. A reader belongs to exactly one journal and work.
+    const read = sheetOwnerRef.current === `${scope}\n${documentId}` ? await evidenceRef.current?.salvage() : null;
+    if (read) return read;
+    // Without them it is said only when this device has some, or cannot tell.
+    const some = await withinHoldLimit<boolean | null>(() => AtomicDexieJournal.peekCopies(scope, documentId), null);
+    return some === false ? [] : some && blocked ? "elsewhere" : null;
+  }, [scope, documentId, blocked]);
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
-    unconfirmedNow, editsNow, pendingNow,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    unconfirmedNow, editsNow, pendingNow, keepText, lacksText,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
 }
@@ -1134,8 +1231,8 @@ const EVIDENCE_TEXT = {
   stopped: t.editor.sendStopped,
 } as const;
 
-function exportText(editor: Editor): void {
-  const text = editor.getText({ blockSeparator: "\n\n" });
+export function exportText(editor: Editor): void {
+  const text = workText(editor.state.doc);
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
@@ -1187,8 +1284,10 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
           : liveRejectedText(phase, value.liveRejected) ? <p>{liveRejectedText(phase, value.liveRejected)}</p>
           : null}
       </div>
+      <EditHoldNotice held={value.editHeld} />
       {/* F4-EDI-R05: the decision between the server's version and the text of this device. */}
       {value.conflict && notice === "conflict" ? <ConflictDialog offer={value.conflict} /> : null}
+      {value.undelivered ? <UndeliveredDialog offer={value.undelivered} /> : null}
       {canExport ? (
         <button type="button" className="btn editor-export" onClick={() => exportText(editor)}>
           {t.editor.exportText}
@@ -1272,7 +1371,7 @@ export function LocalSaveChip() {
  * provider's phase and the very state `LocalSaveChip` would show, never the
  * stored state on its own.
  */
-export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean } {
+export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean; confirmedAt?: string } {
   const value = useLocalDocument();
   const chip = chipOf(value);
   const state = chip === null || chip.state === "blocked" ? null : chip.state;
@@ -1281,7 +1380,7 @@ export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; rec
   const awaitingReply = sendError && value.snapshot?.awaitingReply === true;
   // ERROR also masks local failures and a stopped recorder that may still be writing.
   const localOnError = sendError && (value.snapshot?.state === "ERROR" || stoppedSaved(value.snapshot));
-  return { phase: value.phase, state, awaitingReply, localOnError, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
+  return { phase: value.phase, state, awaitingReply, localOnError, confirmedAt: value.snapshot?.confirmedAt, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
 }
 
 /**

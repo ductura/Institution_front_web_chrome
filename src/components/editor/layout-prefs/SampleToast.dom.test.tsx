@@ -39,7 +39,7 @@ it("draws the sample toast: 60 px above the foot, 12 px corners, Info glyph, mob
   const box = rule(".sampleToast > section > div > div {");
   expect(box).toContain("border-radius: 12px");
   expect(box).toContain("padding: 12px 16px");
-  expect(box).toContain("font-size: .91rem");
+  expect(box).toContain("font-size: var(--fs-ui)");
   expect(css).toContain(".sampleToast > section > div > div::before");
   expect(css).toContain("bottom: calc(68px + env(safe-area-inset-bottom))");
   expect(css).not.toContain("\u00b7");

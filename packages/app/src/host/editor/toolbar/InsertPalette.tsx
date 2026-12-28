@@ -7,6 +7,7 @@ import styles from "../shell/ogl-dialog.module.css";
 import type { GlyphName } from "../shell/sample-icons";
 import { Entry } from "../shell/sample-parts";
 import { toolbarBehaviourHr as hr } from "./messages.hr";
+import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
 
 /** One command of Umetni: its id, name and (if it has one) the word beside it or the reason it is off. */
 export type InsertEntry = { id: string; label: string; hint?: string; disabled?: boolean };
@@ -41,7 +42,7 @@ const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }>
   inlineFormula: { icon: "Sigma", label: "Formula unutar retka", order: 10 },
   chem: { icon: "FlaskConical", label: "Kemijska formula", order: 11 },
   codeBlock: { icon: "CodeXml", order: 12 },
-  hole: { icon: "SquarePen", label: "Mjesto za dopunu", order: 13 },
+  hole: { icon: "SquarePen", label: names.hole, order: 13 },
   fillHole: { icon: "PencilLine", order: 13.5 },
   pageBreak: { icon: "SeparatorHorizontal", label: "Prijelom stranice", order: 15 },
   workParts: { icon: "Blocks", label: "Dijelovi rada", order: 16 },

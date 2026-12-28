@@ -5,6 +5,7 @@
 import { Button } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
+import { LoadAlert } from "../../../states/States";
 import { createApi } from "../../../../../../../src/client/api";
 import { readRevisionDue } from "../../../../../../../src/client/revision-due";
 import { sendRevisionStatus } from "../../../../../../../src/client/revision-send";
@@ -81,10 +82,7 @@ export default function RevisionNotice({ assignmentId, workHref, onDeclaration =
           <dl className={look.facts}><Fact name={t.due}>{due ?? t.dueMissing}</Fact></dl>
           {route !== "unknown" && <p>{route === "whole" ? t.lead : t.passage}</p>}
           {onDeclaration && <p>{t.declaration}</p>}
-          {route === "unknown" ? <>
-            <p role="status">{t.checkFailed}</p>
-            <Button tone="secondary" onClick={() => retry(n => n + 1)}>{t.retry}</Button>
-          </> : route === "whole" ? (
+          {route === "unknown" ? <LoadAlert body={t.checkFailed} retry={{ label: t.retry, onRetry: () => retry(n => n + 1) }} /> : route === "whole" ? (
             <p>{resubmitHref ? <a href={resubmitHref}>{t.reviewSubmission}</a> : t.confirmSubmission}</p>
           ) : <>
             <p>

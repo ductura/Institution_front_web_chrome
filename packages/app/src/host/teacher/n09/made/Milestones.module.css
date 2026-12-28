@@ -1,39 +1,12 @@
-.strip {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(132px, 1fr);
-  margin: 0 0 24px;
-  padding: 0;
-  min-width: 0;
-  min-height: 102px;
-  max-width: min(100%, 1180px);
-  box-sizing: border-box;
-  list-style: none;
-  overflow-x: auto;
-  border-block: 1px solid var(--rule-2);
-}
-.strip li + li { border-inline-start: 1px solid var(--rule-2); }
-.strip button {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 4px;
-  height: 100%;
-  width: 100%;
-  padding: 18px 16px;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  text-align: start;
-  color: var(--ink);
-  font: 400 14px/1.35 var(--ff-ui);
-  overflow-wrap: anywhere;
-}
+/* The turning points of the work, one row each. */
+.strip { margin: 0; padding: 0; min-width: 0; list-style: none; }
+.strip li + li { border-top: 1px solid var(--rule, var(--rule-2)); }
+.strip button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 9px 0; border: 0; background: none; cursor: pointer; text-align: start; color: var(--ink); font: 550 15.5px/1.4 var(--ff-ui); overflow-wrap: anywhere; }
 .strip button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .strip button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.strip strong { font-weight: 500; }
-.strip span { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.strip svg { width: 16px; height: 16px; color: var(--ink-2); margin-bottom: 3px; }
-.strip [data-moment="text"] svg { color: var(--rp-k-type, var(--accent)); }
-.strip [data-moment="suggestion"] svg { color: var(--rp-k-replace, var(--accent)); }
-.strip [data-moment="first"] svg, .strip [data-moment="submission"] svg { color: var(--rp-accent, var(--accent)); }
+.strip strong { font-weight: 550; }
+.strip strong span { font-weight: 400; }
+.strip span { font: 400 13.5px/1.4 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.strip em { font: 550 14.5px/1.4 var(--ff-ui); font-style: normal; white-space: nowrap; }
+.strip em svg { display: inline-block; inline-size: 16px; block-size: 16px; margin-inline-start: 6px; color: var(--accent); vertical-align: -3px; }
+.strip svg { display: none; }

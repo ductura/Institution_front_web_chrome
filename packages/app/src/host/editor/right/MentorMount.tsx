@@ -24,6 +24,7 @@ import { placeOf, positionOf, type PlaceEditor } from "../mentor/own-place";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
 import { useMentorCompare } from "./MentorCompare";
+import { MentorHelp } from "./MentorHelp";
 import { ThesisPanel } from "../../thesis/ThesisPanel";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
 import type { DefenseNode } from "../mentor/defense-model";
@@ -250,6 +251,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
           });
           return true;
         } : undefined} />
+      {assignmentId && documentId && <MentorHelp assignmentId={assignmentId} documentId={documentId} />}
       <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} period={period} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={howText} words={words} prep={null}

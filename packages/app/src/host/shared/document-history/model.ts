@@ -4,8 +4,9 @@
 // shown as a claim from the file, never as a fact. The contract for the import event (M8.0-S1,
 // M8.9) is still a proposal, so the port is the smallest shape the plan implies; a probe answer
 // stands in for it in the tests. This module makes no network call.
-import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
+import { DEFAULT_REGION, type Region } from "../../settings/region/region";
 
+import { historyDay } from "./day";
 import { documentHistoryMessages as text } from "./messages.hr";
 
 export type ImportSource = "docx" | "pdf";
@@ -36,12 +37,15 @@ export interface DocumentHistoryPort {
   read(workId: string): Promise<HistoryRead>;
 }
 
-export type ClaimLine = { readonly key: keyof FileClaims; readonly label: string; readonly value: string; readonly text: string };
+export type ClaimLine = { readonly key: keyof FileClaims; readonly label: string; readonly value: string };
 
 export type HistoryRow = {
   readonly id: string;
-  readonly heading: string;
-  readonly source: string;
+  /** The file's name, or its kind when the file has none. */
+  readonly name: string;
+  /** What it is and when it came in: "Word, 20. 11. 2026. 11:21". */
+  readonly small: string;
+  /** What else the file says about itself; the window says once that nobody checked it. */
   readonly claims: readonly ClaimLine[];
 };
 
@@ -60,45 +64,42 @@ const LABELS: Readonly<Record<keyof FileClaims, string>> = {
   revisions: text.revisions,
 };
 
-// ED-PANEL-POVIJEST: the Zagreb wall clock, written like the versions above it ("20. studenoga 2026. u 11:21").
-const stampOf = (iso: string, stamp: Stamp): string => stamp.dateTime(iso) || iso;
-
 const isDateKey = (k: keyof FileClaims): boolean => k === "createdAt" || k === "modifiedAt";
 
-/** Every claim line carries the "tvrdnja iz datoteke" mark in its text, so no reader can miss it. */
-export function claimLines(claims: FileClaims, stamp: Stamp = DEFAULT_STAMP): readonly ClaimLine[] {
+export function claimLines(claims: FileClaims, region: Region = DEFAULT_REGION): readonly ClaimLine[] {
   const lines: ClaimLine[] = [];
   for (const key of CLAIM_ORDER) {
     const raw = claims[key];
     if (raw === undefined || raw === null || raw === "") continue;
     if (key === "revisions" && !(Number.isInteger(raw) && (raw as number) >= 0)) continue;
-    const value = isDateKey(key) ? stampOf(String(raw), stamp) : String(raw);
-    lines.push({ key, label: LABELS[key], value, text: text.claimOf(LABELS[key], value) });
+    const value = isDateKey(key) ? historyDay(String(raw), region) : String(raw);
+    lines.push({ key, label: LABELS[key], value });
   }
   return lines;
 }
 
-export function historyRow(record: ImportRecord, stamp: Stamp = DEFAULT_STAMP): HistoryRow {
+export function historyRow(record: ImportRecord, region: Region = DEFAULT_REGION): HistoryRow {
+  const source = record.source === "pdf" ? text.sourcePdf : text.sourceDocx;
   return {
     id: record.id,
-    heading: text.importedAt(stampOf(record.importedAt, stamp)),
-    source: record.source === "pdf" ? text.sourcePdf : text.sourceDocx,
-    claims: claimLines(record.claims, stamp),
+    name: record.claims.fileName || source,
+    small: `${source}, ${historyDay(record.importedAt, region)}`,
+    claims: claimLines(record.claims, region).filter((claim) => claim.key !== "fileName"),
   };
 }
 
 /** Newest import first; the order is by time only, never by who is reading. */
-export function historyView(read: HistoryRead, stamp: Stamp = DEFAULT_STAMP): HistoryView {
+export function historyView(read: HistoryRead, region: Region = DEFAULT_REGION): HistoryView {
   if (read.kind !== "ready") return { kind: read.kind };
   if (read.imports.length === 0) return { kind: "empty" };
   const sorted = [...read.imports].sort((a, b) => Date.parse(b.importedAt) - Date.parse(a.importedAt));
-  return { kind: "ready", rows: sorted.map((record) => historyRow(record, stamp)) };
+  return { kind: "ready", rows: sorted.map((record) => historyRow(record, region)) };
 }
 
 /** Reads through the port; a failure is "unavailable", never a made-up value. */
-export async function loadHistory(port: DocumentHistoryPort, workId: string, stamp: Stamp = DEFAULT_STAMP): Promise<HistoryView> {
+export async function loadHistory(port: DocumentHistoryPort, workId: string, region: Region = DEFAULT_REGION): Promise<HistoryView> {
   try {
-    return historyView(await port.read(workId), stamp);
+    return historyView(await port.read(workId), region);
   } catch {
     return { kind: "unavailable" };
   }

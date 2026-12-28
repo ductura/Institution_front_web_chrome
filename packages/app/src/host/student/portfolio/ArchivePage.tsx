@@ -16,6 +16,7 @@ import { yearLabel } from "../courses/model";
 import { courseSlots } from "../home/desk";
 import { Find, LookPage } from "../look/Look";
 import { StudentDenied } from "../read/denied";
+import { SubmissionRule } from "../submission/submit/SubmissionRule";
 import SubmissionPackage from "../submission-package/SubmissionPackage";
 import look from "../look/look.module.css";
 import styles from "./ArchivePage.module.css";
@@ -81,8 +82,9 @@ export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: Ar
 }
 
 const deletion = (work: ArchiveWork) => {
-  const day = work.deletesOn === null ? null : dayText(work.deletesOn);
-  return day === null ? t.noDeletion : t.deletesOn(day);
+  if (work.deletesOn === null) return t.undecided;
+  const day = dayText(work.deletesOn);
+  return day === null ? t.dateUnavailable : t.deletesOn(day);
 };
 
 function Years({ works, deps, query }: { works: readonly ArchiveWork[]; deps: ArchiveDeps; query: string }) {
@@ -116,6 +118,7 @@ function Years({ works, deps, query }: { works: readonly ArchiveWork[]; deps: Ar
           </section>
         );
       })}
+      {hits.size > 0 && <p className={`${styles.gap} ${look.quiet}`}>{t.retentionScope}</p>}
     </div>
   );
 }
@@ -124,6 +127,7 @@ function Years({ works, deps, query }: { works: readonly ArchiveWork[]; deps: Ar
 function ArchiveEntry({ work, deps, deletes }: { work: ArchiveWork; deps: ArchiveDeps; deletes: string | null }) {
   const region = useRegion("hr");
   const last = work.submissions.at(-1);
+  const [showRule, setShowRule] = useState(false);
   return (
     <>
       <div className={styles.cover}>
@@ -135,6 +139,10 @@ function ArchiveEntry({ work, deps, deletes }: { work: ArchiveWork; deps: Archiv
         {last?.afterDeadline ? <p>{t.afterDeadline}</p> : null}
         {last?.withdrawn ? <p>{t.withdrawn}</p> : null}
         {deletes === null ? null : <p className={look.quiet} data-archive-deletes="">{deletes}</p>}
+        <details className={styles.rule} onToggle={event => setShowRule(event.currentTarget.open)}>
+          <summary className={look.link}>{t.rule}<span className={look.sr}> — {work.assignmentTitle}</span></summary>
+          {showRule && <SubmissionRule documentId={work.workId} view="archive" />}
+        </details>
         {keptSubmission(work) !== null ? <WorkExport work={work} deps={deps} /> : null}
       </div>
     </>

@@ -57,7 +57,10 @@ export const CHECK_ID_BY_TITLE: Record<string, string> = {
   'Dijelovi verificiranog profila': 'structure.sections.profile',
   'Broj glavnih poglavlja': 'structure.chapters.count',
   'Sažeci u samom radu': 'structure.abstract',
+  'Duljina sažetka u znakovima': 'structure.abstract.length',
   'Ključne riječi u samom radu': 'structure.keywords',
+  'Najave u uvodu': 'structure.announcements',
+  'Brojke iz sažetka': 'structure.abstract.figures',
 
   // --- TOC (sadrzaj) --------------------------------------------------------------------
   'Sadržaj dokumenta': 'toc.present',
@@ -105,6 +108,7 @@ export const CHECK_ID_BY_TITLE: Record<string, string> = {
   'Isti autor i godina (a/b/c)': 'citation.author-year.suffix',
   'Minimalan broj izvora profila': 'reference.min-count',
   'Datumi pristupa mrežnim izvorima': 'reference.access-date',
+  'Izvori u zaključku': 'citation.conclusion-new-source',
 
   // --- legal citations ------------------------------------------------------------------
   'Pravne fusnote': 'legal.footnotes-present',

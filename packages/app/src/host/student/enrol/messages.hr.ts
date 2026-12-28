@@ -7,6 +7,9 @@ export const enrolText = {
   sendingStatus: "Upisivanje u kolegij…",
   alreadyEnrolled: "Već ste upisani u ovaj kolegij.",
   openAssignment: "Otvori zadatak",
+  // IDN-17: a person who is not a student yet; "already" then means another part in the course.
+  staffEntry: "Upis u kolegij kao student",
+  staffAlready: "Već sudjelujete u ovom kolegiju, pa novi upis nije napravljen.",
   noAssignment: "Upisani ste u kolegij, ali u njemu zasad nema otvorenog zadatka. Kad ga nastavnik objavi, vratite se na ovu stranicu.",
   another: "Upiši drugi kolegij",
   // STE-UPS-1: the confirmation before the enrolment names the course.

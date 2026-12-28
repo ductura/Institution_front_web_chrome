@@ -55,6 +55,12 @@ for (const width of [320, 390, 1280]) {
       // The returned work is already open, with its instructions beside it.
       await expect(row).toHaveAttribute("aria-expanded", "true");
       await expect(panel).toContainText("rok za doradu");
+      if (width <= 640) {
+        // A phone shows the summary and the action; the rest of the task waits for a tap.
+        const more = panel.getByRole("button", { name: "Više o zadatku" });
+        await expect(more).toHaveAttribute("aria-expanded", "false");
+        await more.click();
+      }
       await panel.getByRole("button", { name: "Pokušaj ponovno", exact: true }).click();
       await expect(panel).toContainText(instructions);
       await expect(panel).toContainText("1.500 do 3.000 riječi");

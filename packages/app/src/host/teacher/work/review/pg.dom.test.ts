@@ -5,6 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { readOfParts } from "../../../shared/provenance/composition-parts";
+import { compositionOfAnswer } from "../../../shared/provenance/composition-read";
+import { ORIGIN_KINDS } from "../../../shared/provenance/origin";
 import type { ReviewExtras } from "./extras";
 import { Composition, Given, Notes, Places } from "./PgSections";
 import type { Outcome } from "./model";
@@ -70,6 +72,20 @@ describe("NF-5 sections of Pregled rada", () => {
     expect(rows.join(" ")).not.toMatch(/u skladu|za pregled|prekoračeno/);
   });
 
+  it("PG-3: a zero character basis says nothing about the length of the submitted text", async () => {
+    const composition = compositionOfAnswer({
+      basis: { characters: 0, changes: 0 },
+      parts: ORIGIN_KINDS.map((kind) => ({ kind, characters: 0, changes: 0, percent: 0 })),
+    });
+    const el = await mount(h(Composition, { documentId: DOC, extras: extras({ composition: async () => composition }) }));
+    expect(el.querySelector('[data-state="empty"]')).not.toBeNull();
+    expect(el.textContent).toContain("prema broju znakova u svim zabilježenim promjenama rada");
+    expect(el.textContent).toContain("Nema dovoljno podataka za izračun udjela.");
+    expect(el.querySelector("details")?.textContent).toContain("znakova iz zabilježenih promjena");
+    expect(el.textContent).not.toContain("U radu još nema teksta");
+    expect(el.querySelector("table")).toBeNull();
+  });
+
   it("PG-3: an unavailable composition says so and reads again on retry", async () => {
     let fail = true;
     const el = await mount(h(Composition, { documentId: DOC, extras: extras({
@@ -89,6 +105,9 @@ describe("NF-5 sections of Pregled rada", () => {
     expect(el.querySelector("[aria-live]")).toBeNull();
     expect(el.textContent).toContain("Lijepljenje, 420 znakova");
     expect(el.textContent).toContain("razmak");
+    // R-112: the threshold a listed paste passed, and that nothing follows from it by itself.
+    expect(el.textContent).toContain("dulje od 200 znakova");
+    expect(el.textContent).toContain("ništa ne slijedi samo od sebe");
   });
 
   it("PG-5: without the details the list is never „nema”; it says so and reads again on retry", async () => {

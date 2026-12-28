@@ -1,0 +1,28 @@
+/* ED-POB-71: the second view of the work. One ground with the rest of the editor and one line towards the text. */
+.column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: clamp(400px, 36vw, 720px);
+  height: 100%;
+  min-height: 0;
+  background: var(--ground);
+  border-inline-start: 1px solid var(--rule-2);
+  color: var(--ink);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 0 20px;
+}
+.title { margin: 0; font: 600 var(--fs-ui) / 1.4 var(--ff-ui); color: var(--ink); }
+.pick { padding: 8px 20px 14px; border-block-end: 1px solid var(--part-line, var(--rule-2)); }
+.note { margin: 8px 0 0; font: 400 var(--fs-sm) / 1.45 var(--ff-ui); color: var(--ink-2); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; container-type: inline-size; overscroll-behavior: contain; }
+.paper { padding-block-start: 28px !important; }
+.drawer { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.drawerTitle { margin: 0; padding: 11px 16px 0 48px; font: 600 var(--fs-ui) / 20px var(--ff-ui); }
+.drawer .pick { padding: 14px 16px; }
+@media print { .column { display: none; } }

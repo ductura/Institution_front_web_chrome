@@ -17,9 +17,9 @@ const place = (state: State, n: number) => {
   state.doc.descendants((node, pos) => { if (node.attrs.nodeId === id(n)) at = pos; return at < 0; });
   return { at, node: state.doc.nodeAt(at)! };
 };
-const block = (type: string, n: number, text: string, before?: number): V4Edit => (state) =>
+const block = (type: string, n: number, text: string, before?: number, level = 1): V4Edit => (state) =>
   state.tr.insert(before === undefined ? state.doc.content.size : place(state, before).at,
-    v4Schema.nodes[type]!.create({ nodeId: id(n), ...(type === "heading" && { level: 1 }) }, v4Schema.text(text)));
+    v4Schema.nodes[type]!.create({ nodeId: id(n), ...(type === "heading" && { level }) }, v4Schema.text(text)));
 const more = (n: number, words: number): V4Edit => (state) => { const { at, node } = place(state, n); return state.tr.insertText(" " + filler(words, n + words), at + node.nodeSize - 1); };
 const cut = (n: number, part: number): V4Edit => (state) => { const { at, node } = place(state, n); return state.tr.delete(at + 1 + Math.floor(node.content.size * (1 - part)), at + node.nodeSize - 1); };
 const swap = (n: number, words: number): V4Edit => (state) => { const { at, node } = place(state, n); return state.tr.insertText(filler(words, n + 40), at + node.nodeSize - 1 - Math.min(60, node.content.size), at + node.nodeSize - 1); };
@@ -66,11 +66,77 @@ async function open(page: Page, role: ReplayRole, width = 1440) {
 }
 
 for (const role of ["student", "teacher"] as const) {
+  test(`${role}: the chart and scope menu replay the same introduction including its deleted paragraph`, async ({ page }) => {
+    const built = await buildRecordV4([[
+      block("heading", 10, "Uvod"), block("paragraph", 11, "Prvi nacrt."),
+      revise(11, "Prvi", "Drugi"), revise(11, "Drugi", "Treći"), drop(11), block("heading", 20, "Zaključak"),
+    ]]);
+    const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 9,
+      record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    const made = page.locator("[data-made]");
+    await made.getByRole("button", { name: "Uvod", exact: true }).click();
+    await made.getByRole("button", { name: "Reproduciraj poglavlje" }).click();
+    const replay = page.locator("[data-rp-window]");
+    const scope = replay.locator("[data-rp-scope]");
+    const track = replay.getByLabel("Položaj u zapisu");
+    const draft = replay.getByRole("document").locator(`[data-node-id="${id(11)}"]`);
+    const steps = async () => {
+      await expect(scope).toHaveText("Uvod");
+      await track.press("End");
+      const last = await track.getAttribute("aria-valuetext");
+      await track.press("ArrowLeft");
+      await expect(draft).toContainText("Treći");
+      const before = await track.getAttribute("aria-valuetext");
+      await track.press("ArrowLeft");
+      await expect(draft).toContainText("Drugi");
+      return [last, before, await track.getAttribute("aria-valuetext")];
+    };
+    const chart = await steps();
+    const count = await track.getAttribute("max");
+    for (const name of ["Cijeli rad", "Uvod"]) {
+      await scope.click();
+      await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name, exact: true }).click();
+      await expect(scope).toHaveText(name);
+    }
+    await expect(track).toHaveAttribute("max", count!);
+    expect(await steps()).toEqual(chart);
+  });
+
+  test(`${role}: the subheading retains the draft deleted beneath it`, async ({ page }) => {
+    const built = await buildRecordV4([[
+      block("heading", 10, "Uvod"), block("heading", 11, "Cilj", undefined, 2),
+      block("paragraph", 12, "Prvi nacrt."), revise(12, "Prvi", "Drugi"), drop(12), block("heading", 20, "Zaključak"),
+    ]]);
+    const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 9,
+      record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } });
+    await page.goto(path);
+    const made = page.locator("[data-made]");
+    await made.getByRole("button", { name: "Uvod", exact: true }).click();
+    await made.getByRole("button", { name: "Reproduciraj poglavlje" }).click();
+    const replay = page.locator("[data-rp-window]");
+    const scope = replay.locator("[data-rp-scope]");
+    await scope.click();
+    await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name: "Cilj", exact: true }).click();
+    await expect(scope).toHaveText("Cilj");
+    const track = replay.getByLabel("Položaj u zapisu");
+    const draft = replay.getByRole("document").locator(`[data-node-id="${id(12)}"]`);
+    await track.press("End");
+    await expect(draft).toHaveCount(0);
+    await track.press("ArrowLeft");
+    await expect(draft).toContainText("Drugi nacrt.");
+    await track.press("ArrowLeft");
+    await expect(draft).toContainText("Prvi nacrt.");
+  });
+
   test(`${role}: the chapters stand in the order of the work, under the sessions that worked on them`, async ({ page }) => {
     const made = await open(page, role);
     await setTheme(page, "dark");
-    await expect(page.locator("[data-shell]")).toHaveCSS("background-color", "rgb(0, 0, 0)");
-    await expect(made).toHaveCSS("background-color", "rgb(20, 20, 20)");
+    await expect(page.locator("[data-shell]")).toHaveCSS("background-color", "rgb(25, 26, 26)");
+    // The chart stands on the page itself: no card around it.
+    await expect(made).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(made).toHaveCSS("border-top-width", "0px");
     await expect(made.getByRole("rowheader")).toHaveText(["Uvod", "Teorijski okvir", "Metodologija", "Rezultati", "Rasprava", "Zaključak"]);
     await expect(made.locator("header li")).toContainText(["11 dana", "11 sesija", "73 promjene"]);
     // The words are the same for both roles.
@@ -100,13 +166,15 @@ test("a chapter is replayed alone, its text is opened at the heading, and a cell
 
   const cell = made.getByRole("button", { name: /^Zaključak, Sesija 3:/ });
   await cell.click();
-  await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 73, izvor ove promjene: upisano Promjena 28: umetnuto 9 znakova");
+  await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 73, izvor ove promjene: upisano Vrsta dokaza: opaženo. Promjena 28: umetnuto 9 znakova");
   await back();
   await expect(cell).toBeFocused();
 });
 
 test("the keyboard walks from cell to cell and through the sessions, on a phone without a fault in both themes", async ({ page }, info) => {
   const made = await open(page, "student", 360);
+  // A phone opens the chart by weeks; this walk is about sessions.
+  await made.getByText("Sesije", { exact: true }).click();
   const first = made.getByRole("button", { name: /^Uvod, Sesija 3:/ });
   await made.getByRole("button", { name: "Uvod", exact: true }).focus();
   await page.keyboard.press("Tab");
@@ -150,27 +218,14 @@ test("calendar weeks keep the selected session and the expanded chapter", async 
   await expect(theory).toHaveAttribute("aria-expanded", "true");
 });
 
-test("the teacher can bring back the menu without leaving the selected session", async ({ page }) => {
+test("the menu and one way back stay beside the selected session", async ({ page }) => {
   const made = await open(page, "teacher");
   await made.locator("button[aria-pressed]").nth(3).click();
-  const menu = page.locator("[data-shell] > aside").first();
-  await expect(menu).toBeHidden();
-  const toggle = page.getByRole("button", { name: "Prikaži izbornik", exact: true });
-  const back = page.locator("nav[aria-label='Prikazi rada'] a").last();
-  await page.mouse.move(0, 0);
-  if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
-    await expect(toggle).toHaveCSS("opacity", "0");
-    await expect(back).toHaveCSS("opacity", "0");
-    await page.locator("#rp-title").hover();
-    await expect(back).toHaveCSS("opacity", "1");
-    await page.mouse.move(0, 0);
-  }
-  await toggle.focus();
-  await expect(toggle).toHaveCSS("opacity", "1");
-  await toggle.press("Enter");
-  await expect(menu).toBeVisible();
-  await page.getByRole("button", { name: "Sakrij izbornik", exact: true }).click();
-  await expect(menu).toBeHidden();
+  await expect(page.locator("[data-shell] > aside").first()).toBeVisible();
+  const back = page.locator("a:has(+ h1)");
+  await expect(back).toHaveCount(1);
+  await expect(back).toBeVisible();
+  await expect(page.getByRole("button", { name: /izbornik/ })).toHaveCount(0);
   await expect(page.locator("#rp-session")).toHaveText("Sesija 4");
 });
 
@@ -179,6 +234,7 @@ test("the student saves a note on the chosen session and sees it after reloading
   const panel = page.locator("[data-session-panel]");
   const note = "Razrađujem primjer za raspravu.";
   async function fourth() {
+    await made.getByText("Sesije", { exact: true }).click();
     await made.locator("button[aria-pressed]").nth(3).click();
     await panel.getByRole("tab", { name: "Bilješka" }).click();
   }

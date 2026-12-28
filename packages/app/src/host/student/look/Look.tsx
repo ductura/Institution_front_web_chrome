@@ -2,6 +2,7 @@
 
 import { useRef, type ReactNode } from "react";
 
+import { ChosenMark } from "../../settings/display/IconSelection";
 import styles from "./look.module.css";
 import { lookText as t } from "./messages.hr";
 
@@ -21,7 +22,7 @@ export function Find({ value, onChange, label }: { value: string; onChange: (val
   const searching = value.trim() !== "";
   return (
     <search className={styles.find}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+      <ChosenMark slot="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></ChosenMark>
       <input ref={field} type="search" value={value} placeholder={label} aria-label={label} autoComplete="off" enterKeyHint="search"
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
@@ -29,35 +30,38 @@ export function Find({ value, onChange, label }: { value: string; onChange: (val
           event.preventDefault();
           onChange("");
         }} />
-      {searching ? <button type="button" aria-label={t.findClear} onClick={() => { onChange(""); field.current?.focus(); }}>{ICONS.close}</button> : null}
+      {searching ? <button type="button" aria-label={t.findClear} onClick={() => { onChange(""); field.current?.focus(); }}><ChosenMark slot="clear">{ICONS.close}</ChosenMark></button> : null}
     </search>
   );
 }
 
 export type LookPageProps = {
+  readonly arrange?: (header:ReactNode, children:ReactNode)=>ReactNode;
   readonly title: ReactNode;
   /** One quiet line under the title. */
   readonly sub?: ReactNode;
   /** Where the page was opened from. */
-  readonly back?: { readonly href: string; readonly label: string } | undefined;
+  readonly back?: { readonly href: string; readonly label: string; /** The phone's top bar has an arrow to the same page, so this one is left out there. */ readonly inBar?: true } | undefined;
   /** The search field and the page's own buttons, right of the title (on a phone below it). */
   readonly actions?: ReactNode;
   /** "narrow": one column of text or a form. */
   readonly width?: "wide" | "narrow";
+  /** Izgled A: rows on thin lines, no grey fills or frames. */
+  readonly plain?: boolean;
   readonly children?: ReactNode;
 };
 
 /** A student's page: the serif title, a quiet line, the actions beside it, and the page itself. */
-export function LookPage({ title, sub, back, actions, width = "wide", children }: LookPageProps) {
-  return (
-    <div className={styles.root} data-width={width}>
-      <div className={styles.mz}>
-        {back === undefined ? null : <a className={styles.back} href={back.href}>{ICONS.back}{back.label}</a>}
-        <header>
+export function LookPage({ arrange,title, sub, back, actions, width = "wide", plain = false, children }: LookPageProps) {
+  const header = <header>
           <div><h1>{title}</h1>{sub === undefined || sub === null ? null : <p className={styles.quiet}>{sub}</p>}</div>
           {actions}
-        </header>
-        {children}
+        </header>;
+  return (
+    <div className={styles.root} data-width={width} data-plain={plain ? "" : undefined}>
+      <div className={styles.mz} data-task-desk={arrange ? "true" : undefined}>
+        {back === undefined ? null : <a className={styles.back} data-in-bar={back.inBar} href={back.href}>{ICONS.back}{back.label}</a>}
+        {arrange ? arrange(header, children) : <>{header}{children}</>}
       </div>
     </div>
   );

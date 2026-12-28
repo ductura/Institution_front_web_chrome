@@ -15,10 +15,11 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { requestRevealSection } from "../../../../../../src/components/editor/layout-prefs/reveal-section.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
-import { insertSkeleton, restoreStashed } from "./left-insert";
+import { insertSkeleton } from "./left-insert";
 import { useChapterDues } from "./use-chapter-dues";
 import type { DuesApi } from "../draft-panel/chapter-dues";
 import { dueDayHr } from "../draft-panel/draft-model";
@@ -37,8 +38,11 @@ import {
   progressRatio, zagrebDay, type OwnDeadline, type StashItem,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
+import { dragPicture } from "./drag-picture";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, consumeStashItem, figurePosition, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
+import { dragStash, restoreFromStash } from "./stash-restore";
+import { selectionInUse } from "../text-focus";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
@@ -227,6 +231,7 @@ function Figures() {
 
 const FigureList = memo(function FigureList({ editor }: { editor: Editor | null }) {
   const figures = useWorkFigures(editor);
+  const editable = useEditorRead(editor, (e) => e.isEditable, false);
   const go = (row: (typeof figures)[number]) => {
     if (!editor || editor.isDestroyed) return;
     const pos = figurePosition(editor, figures, row);
@@ -238,7 +243,14 @@ const FigureList = memo(function FigureList({ editor }: { editor: Editor | null 
   const notes = figures.filter((f) => f.kind === "footnote");
   const row = (f: (typeof figures)[number], label: string) => (
     <li key={label} className={styles.item}>
-      <span>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
+      <span {...(f.image && editor && !editor.isDestroyed && editable ? {
+        draggable: true, title: t.figures.dragPicture,
+        onDragStart: (event: React.DragEvent<HTMLSpanElement>) => {
+          const pos = figurePosition(editor, figures, f);
+          if (pos === undefined || !editor.isEditable) event.preventDefault();
+          else dragPicture(editor, f.image!, pos, event.nativeEvent);
+        },
+      } : {})}>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
       <Button tone="quiet" onClick={() => go(f)}>{t.figures.go}</Button>
     </li>
   );
@@ -269,7 +281,7 @@ const WorkStash = memo(function WorkStash({ workId, editor }: Props & { editor: 
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editable);
   const stashSelection = () => {
-    if (!editor || !live || !editor.isEditable || editor.state.selection.empty) return setMessage(t.stash.selectFirst);
+    if (!editor || !live || !editor.isEditable || editor.state.selection.empty || !selectionInUse(editor)) return setMessage(t.stash.selectFirst);
     const result = keepStashRange(editor, workId);
     if (result !== "kept") return setMessage(t.stash[result]);
     editor.chain().deleteSelection().focus().run();
@@ -277,7 +289,7 @@ const WorkStash = memo(function WorkStash({ workId, editor }: Props & { editor: 
   };
   const consume = (item: StashItem, restore: boolean, removeButton?: HTMLButtonElement) => {
     if (restore && (!editor || !live || !editor.isEditable)) return;
-    const result = consumeStashItem(workId, item, restore && editor ? () => restoreStashed(editor, item.text) : undefined);
+    const result = consumeStashItem(workId, item, restore && editor ? () => restoreFromStash(editor, workId, item, "caller") : undefined);
     setMessage(result ? t.stash[result] : "");
     if (result === null && removeButton === document.activeElement) (live ? stashButton : hint).current?.focus();
   };
@@ -288,7 +300,9 @@ const WorkStash = memo(function WorkStash({ workId, editor }: Props & { editor: 
         <ul className={styles.list}>
           {items.map((item) => (
             <li key={item.id} className={styles.item}>
-              <span>{preview(item.text)}</span>
+              <span draggable={live} onDragStart={(event) => {
+                if (editor && live) dragStash(editor, workId, item, event.nativeEvent, () => setMessage(t.stash.restored));
+              }}>{preview(item.text)}</span>
               <span>
                 <Button tone="quiet" disabled={!live} onClick={() => consume(item, true)}>{t.stash.restore}</Button>
                 <Button tone="quiet" onClick={(event) => consume(item, false, event.currentTarget)}>{t.stash.remove}</Button>
@@ -735,12 +749,10 @@ export function NotebookMount({ documentId }: { documentId: string }) {
   </>;
 }
 
-const HistorySection = lazy(() => import("./HistorySection").then((m) => ({ default: m.HistorySection })));
+type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread";
 
-type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
-
-/** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "lead", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount" | "coach"> {
+/** The sections, keyed as the left panel expects them; "Povijest rada" once the work's document is known. */
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "lead", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount" | "coach" | "openHistory"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
     lead: <NextStepLead workId={workId} range={range} />,
@@ -751,11 +763,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
-    ...(documentId ? { history: (
-      <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
-        <HistorySection documentId={documentId} />
-      </Suspense>
-    ) } : {}),
+    ...(documentId ? { openHistory: () => { requestWorkHistory(); } } : {}),
   };
 }
 

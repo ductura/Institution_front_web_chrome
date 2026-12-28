@@ -15,6 +15,9 @@ export const MAX_SEARCH_ONLY = 20;
 /** Words a command is found by and never shown: `was`, its own label where the sample's name replaced it, and `also`, other names. `keys`: the shortcut shown under it. */
 export type ToolCommand = Command & { was?: string; also?: string; keys?: string };
 
+/** NAR-3: "dj" finds "đ" (folded to "d"), as in the slash menu; both sides are folded alike. */
+const loose = (value: string) => foldSearch(value).replace(/dj/g, "d");
+
 export type ToolSection = { title: string; items: ToolCommand[] };
 export type ToolView = { query: string; tab?: ToolTab; recent?: readonly string[]; recentTitle: string; bestTitle: string };
 export const MAX_BEST = 5;
@@ -36,12 +39,12 @@ function shelved(commands: readonly ToolCommand[], tab: ToolTab): ToolSection[] 
 
 export function toolSections(commands: readonly ToolCommand[], { query, tab = ALL_TOOLS, recent = [], recentTitle, bestTitle }: ToolView): ToolSection[] {
   const typed = foldSearch(query).trim() !== "";
-  const match = searchMatcher(query);
+  const match = searchMatcher(loose(query));
   let searchOnly = 0;
   const shown = commands.filter((command) => {
     if (command.searchOnly && !typed) return false;
     // Why a tool is grey is no name of it: "stranica" must not find all that this page does not offer.
-    if (!match(`${command.label} ${command.disabled ? "" : command.hint ?? ""} ${command.keys ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`)) return false;
+    if (!match(loose(`${command.label} ${command.disabled ? "" : command.hint ?? ""} ${command.keys ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`))) return false;
     return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
   });
   const lead = typed ? bestTools([...shown].sort((a, b) => order(a) - order(b)), query)
@@ -56,7 +59,7 @@ export function toolSections(commands: readonly ToolCommand[], { query, tab = AL
  * whose Enter would write into the text, never stands before a tool found by name.
  */
 export function bestTools(items: readonly ToolCommand[], query: string): ToolCommand[] {
-  const words = (value: string) => foldSearch(value).trim().replace(/\s+/g, " ");
+  const words = (value: string) => loose(value).trim().replace(/\s+/g, " ");
   const typed = words(query);
   const own = (command: ToolCommand) => [command.label, command.was ?? ""];
   const other = (command: ToolCommand) => (command.also ?? "").split(",");

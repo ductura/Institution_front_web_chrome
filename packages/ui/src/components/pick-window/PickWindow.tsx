@@ -170,6 +170,14 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
   const change = (next: string) => { clearTimeout(resting.current); setChosen(null); onQuery(next); if (list.current) list.current.scrollTop = 0; };
   const openTab = (next: string) => { clearTimeout(resting.current); setChosen(null); onTab?.(next); if (list.current) list.current.scrollTop = 0; };
 
+  /**
+   * A letter typed beside the field goes into it: on a phone with a keyboard the focus opens on "Close", where a space
+   * would shut the window and the rest would be written over the text behind it. A first space still presses the button.
+   */
+  const toField = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key.length !== 1 || event.key === " " || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target !== field.current) field.current?.focus();
+  };
   const onFieldKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
@@ -187,6 +195,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
     }
   };
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    toField(event);
     const at = tabs.findIndex((one) => one.id === tab);
     const next = event.key === "ArrowRight" ? (at + 1) % tabs.length : event.key === "ArrowLeft" ? (at - 1 + tabs.length) % tabs.length
       : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
@@ -202,7 +211,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
 
   return (
     <Dialog open bare title={title} onClose={leave} initialFocus={start}>
-      <div className={styles.head}>
+      <div className={styles.head} onKeyDown={toField}>
         {second ? <button ref={back} type="button" className={styles.back} onClick={leave}><span aria-hidden="true">‹</span> {labels.back}</button> : <>
           <Search />
           <input ref={field} className={styles.input} type="search" role="combobox" aria-label={labels.search} aria-expanded="true" aria-controls={`${id}-list`}
@@ -221,7 +230,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
         </div>
       ) : null}
       <div className={styles.main} data-ruled={showTabs ? undefined : ""} data-narrow={narrow || undefined}>
-        <div ref={list} id={`${id}-panel`} className={styles.list} hidden={second} tabIndex={0} role={showTabs ? "tabpanel" : undefined} aria-labelledby={showTabs ? `${id}-tab-${tab}` : undefined}>
+        <div ref={list} id={`${id}-panel`} className={styles.list} hidden={second} tabIndex={0} onKeyDown={toField} role={showTabs ? "tabpanel" : undefined} aria-labelledby={showTabs ? `${id}-tab-${tab}` : undefined}>
           {/* A press leaves the focus in the field, so the arrows go on from the pressed item. */}
           <div id={`${id}-list`} role="listbox" aria-label={title} onMouseDown={(event) => event.preventDefault()}>
             {sections.map((section) => (

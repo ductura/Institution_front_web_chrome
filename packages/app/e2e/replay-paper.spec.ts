@@ -26,9 +26,11 @@ async function sheetOf(page: Page, article: string, body: string) {
     const style = getComputedStyle(sheet);
     // The type in thousandths of the page's width: the stage can leave the editor's sheet a pixel or two narrower.
     const type = (value: string) => Math.round((parseFloat(value) / sheet.clientWidth) * 1000);
-    const blocks = [...text.querySelectorAll<HTMLElement>("p, h1, h2, h3, li, caption, th, td")].filter((el) => !el.closest(`.${GAP}`));
+    // The editor offers an empty source control. It is not a paragraph in the saved work.
+    const emptySource = "p[data-table-source][data-empty-caption]:empty";
+    const blocks = [...text.querySelectorAll<HTMLElement>("p, h1, h2, h3, li, caption, th, td")].filter((el) => !el.closest(`.${GAP}`) && !el.matches(emptySource));
     // The last block of a page: a gap comes next, before any other block (the replay has bullets and quotes in elements of their own).
-    const inOrder = [...text.querySelectorAll<HTMLElement>(`p, h1, h2, h3, li, caption, th, td, .${GAP}`)].filter((el) => !el.parentElement!.closest(`.${GAP}`));
+    const inOrder = [...text.querySelectorAll<HTMLElement>(`p, h1, h2, h3, li, caption, th, td, .${GAP}`)].filter((el) => !el.parentElement!.closest(`.${GAP}`) && !el.matches(emptySource));
     const endsPage = (el: HTMLElement) => inOrder.slice(inOrder.indexOf(el) + 1).find((next) => !el.contains(next))?.classList.contains(GAP) ?? false;
     const look = blocks.map((el) => {
       const s = getComputedStyle(el);
@@ -175,7 +177,11 @@ for (const width of [390, 1440]) {
     });
     await openInEditor(page, work.document);
     await settle(page);
-    const editor = await below(page.locator(".ProseMirror [data-table-source]"));
+    const sources = page.locator(".ProseMirror [data-table-source]");
+    await expect(sources).toHaveCount(2);
+    await expect(page.locator(".ProseMirror [data-table-source][data-empty-caption]:empty")).toHaveCount(1);
+    await expect(page.locator(".ProseMirror [data-table-source][data-empty-caption]:empty")).toBeHidden();
+    const editor = await below(page.locator(".ProseMirror [data-table-source]:not([data-empty-caption])"));
     expect(editor).toBeGreaterThan(0);
 
     const { path } = await serveReplay(page, "student", work.replay);

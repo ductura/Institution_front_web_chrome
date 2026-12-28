@@ -25,17 +25,6 @@
   },
   {
     "moduli": [
-      "src/core/fix.ts",
-      "src/core/heading-fix.ts"
-    ],
-    "sto": "Popravak jednog nalaza: razina naslova, razmaci, navodnici, uz točno poništavanje",
-    "gdje": "editor, gumb Popravi uz nalaz",
-    "korist": "srednja",
-    "trud": "srednji",
-    "zadatak": "DAN-1669"
-  },
-  {
-    "moduli": [
       "src/scoring/finding-scope-map.ts"
     ],
     "sto": "Za svaki nalaz kaže gdje vrijedi: svaka stranica, naslovnica, fusnote, literatura",
@@ -110,6 +99,7 @@
   {
     "moduli": [
       "src/audits/spellcheck-hr.ts",
+      "src/audits/spellcheck-lekta.ts",
       "src/audits/spellcheck-runner.ts"
     ],
     "sto": "Pravopis cijelog rada kao dio Lektina izvještaja",
@@ -305,11 +295,32 @@
   },
   {
     "moduli": [
-      "src/core/index.ts",
-      "src/core/from-paragraphs.ts",
       "src/core/types.ts"
     ],
-    "sto": "Ulazna vrata jezgre, čitač odlomaka iz .docx-a i tipovi",
-    "razlog": "Ductura model dokumenta gradi iz editora, provjere uvozi izravno, a od tipova preuzima samo opis."
+    "sto": "Tipovi jezgre",
+    "razlog": "Ductura od tipova preuzima samo opis."
+  },
+  {
+    "moduli": [
+      "src/import/"
+    ],
+    "sto": "Pretvara ODT i PDF u .docx prije Lektine provjere",
+    "razlog": "Uvoz drugih formata iz Lekte još nije odlučen; Ductura dotad koristi svoj uvoz."
+  },
+  {
+    "moduli": [
+      "src/profiles/department-registry.ts"
+    ],
+    "sto": "Uža pravila katedre, odsjeka ili predmeta unutar fakulteta",
+    "razlog": "Vrijede samo na izričit odabir, a izbor još nije u Ducturinoj provjeri."
+  },
+  {
+    "moduli": [
+      "src/text-to-docx/build-work-docx.ts",
+      "src/text-to-docx/fpzg-work.ts",
+      "src/text-to-docx/parse-text.ts"
+    ],
+    "sto": "Od čistog teksta i podataka naslovnice slaže Word dokument po pravilima profila",
+    "razlog": "U Lekti je prototip koji aplikacija ne poziva."
   }
 ]

@@ -204,7 +204,7 @@ export async function noteKeyId(name: string, raw: Uint8Array): Promise<Bytes> {
   return (await sha256(encoder.encode(`${name}\n`), Uint8Array.of(0x01), raw)).slice(0, 4);
 }
 
-async function ed25519Verify(spki: Bytes, signature: Uint8Array, data: Uint8Array): Promise<boolean> {
+export async function ed25519Verify(spki: Bytes, signature: Uint8Array, data: Uint8Array): Promise<boolean> {
   if (signature.byteLength !== 64) return false;
   try {
     const key = await crypto.subtle.importKey("spki", spki, { name: "Ed25519" }, false, ["verify"]);

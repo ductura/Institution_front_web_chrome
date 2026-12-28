@@ -15,7 +15,7 @@ const xml = (kind: string) => `<xml><records><record><ref-type name="${kind}"/>
 
 it("plans the same validated document source from a CSL object and an EndNote book, without private fields", () => {
   const fromXml = plan(xml("Book"));
-  expect(fromXml).toEqual({ kind: "done", skippedDuplicates: 0, incomplete: 0, added: [{
+  expect(fromXml).toEqual({ kind: "done", skippedDuplicates: 0, held: [], incomplete: 0, added: [{
     id, type: "book", title: "Čitanje", authors: [{ kind: "person", family: "Horvat", given: "Ana" }],
     year: 2023, publisher: "Naklada", place: "Zagreb",
   }] });

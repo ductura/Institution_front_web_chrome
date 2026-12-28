@@ -339,7 +339,8 @@ describe("N09Player: the replay's own window", () => {
     let dialog = help();
     act(() => dialog.querySelector<HTMLElement>("dl")!.click());
     expect(dialog.isConnected).toBe(true);
-    act(() => dialog.click());
+    // jsdom gives the dialog an empty box at 0,0, so a point at 5,5 lies beside it.
+    act(() => dialog.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 })));
     expect(win(host).querySelector("[data-rp-dialog]")).toBeNull();
     dialog = help();
     act(() => closeButton(dialog).click());

@@ -3,7 +3,7 @@
 import { TextArea } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { Files, Run, Sheet, ToolPage, Work, fill } from "../tool/Tool";
+import { Files, Fold, Run, Sheet, ToolPage, Work, fill } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
 import { izvoriMessages as t } from "./messages.hr";
 import { LEKTA, MAX_FILE_MB, MAX_SOURCES, problemOf, runCheck, type Door, type Outcome, type Problem, type View } from "./model";
@@ -47,8 +47,7 @@ function Result({ view }: { view: View }) {
         </>
       )}
       {view.found.length > 0 ? (
-        <details>
-          <summary>{fill(t.result.foundSummary, { count: view.claimsChecked - view.missingTotal })}</summary>
+        <Fold className={styles.checks} name={fill(t.result.foundSummary, { count: view.claimsChecked - view.missingTotal })}>
           <ul className={styles.found}>
             {view.found.map((row) => (
               <li key={`${row.paragraph}|${row.claim}`}>
@@ -61,7 +60,7 @@ function Result({ view }: { view: View }) {
               </li>
             ))}
           </ul>
-        </details>
+        </Fold>
       ) : null}
       <p className={styles.end}>{t.note}</p>
     </Sheet>
@@ -113,7 +112,7 @@ export default function IzvoriPage({ title = t.title, toolsHref, door = LEKTA }:
           <div>
             <h2>{t.work.heading}</h2>
             <Files name="work" text={t.work.file} accept=".docx,.txt,.md" onFiles={(files) => { setWorkFile(files[0] ?? null); changed(); }} />
-            <TextArea label={t.work.text} name="work-text" value={text} rows={5} hint={t.work.textHint} onChange={(e) => { setText(e.target.value); changed(); }} />
+            <TextArea data-not-kept label={t.work.text} name="work-text" value={text} rows={5} hint={t.work.textHint} onChange={(e) => { setText(e.target.value); changed(); }} />
           </div>
           <div>
             <h2>{t.sources.heading}</h2>

@@ -28,6 +28,25 @@ export function sheetFit(innerWidth: number): number {
   return Math.max(SHEET_FIT_MIN, Math.round((innerWidth / SHEET_TRUE_WIDTH) * 100) / 100);
 }
 
+/** ED-POB-68: an A4 page at 96 dpi is this tall. */
+export const SHEET_TRUE_HEIGHT = 1123;
+/** ED-POB-68: how large the page is drawn: as before, as wide as the stage, or whole in the stage. */
+export type PageZoom = "normal" | "width" | "page";
+export const PAGE_ZOOMS: readonly PageZoom[] = ["normal", "width", "page"];
+/** A whole page on a low window is small; under this it is no longer a page one can look at. */
+export const PAGE_FIT_MIN = 0.3;
+export const PAGE_FIT_MAX = 2;
+
+/** The page's scale for a choice; rounded down, so "width" and "page" never leave a scroll of a pixel or two. */
+export function pageFit(mode: PageZoom, innerWidth: number, innerHeight: number): number {
+  if (mode === "normal") return sheetFit(innerWidth);
+  if (!(innerWidth > 0) || !(innerHeight > 0)) return 1;
+  const wide = innerWidth / SHEET_TRUE_WIDTH;
+  const fit = mode === "width" ? wide : Math.min(wide, innerHeight / SHEET_TRUE_HEIGHT);
+  const min = mode === "width" ? SHEET_FIT_MIN : PAGE_FIT_MIN;
+  return Math.min(PAGE_FIT_MAX, Math.max(min, Math.floor(fit * 100) / 100));
+}
+
 export const RAIL_WIDTHS = { narrow: 248, medium: 288, wide: 340 } as const;
 export const PANEL_WIDTHS = { narrow: 300, medium: 340, wide: 400 } as const;
 

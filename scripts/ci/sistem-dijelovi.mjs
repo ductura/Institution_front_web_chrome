@@ -26,7 +26,7 @@ const SPEC_DIR = fileURLToPath(new URL("../../e2e/sistem/", import.meta.url));
 /** @type {Readonly<Record<string, readonly string[]>>} */
 export const PARTS = {
   "1/3": ["dorada", "editor-val1", "vs1-prijava-spremi-osvjezi", "zlatni-put-1-student", "zlatni-put-2-mentor", "zlatni-put-3-ustanova"],
-  "2/3": ["citiranje-bibliografija", "dvije-kartice-odjava", "k4-puni-tok", "mreza-kaos", "naslovi-navigacija", "prijedlozi-rokova"],
+  "2/3": ["citiranje-bibliografija", "dvije-kartice-odjava", "k4-puni-tok", "mreza-kaos", "naslovi-navigacija", "prijedlozi-rokova", "reprodukcija-sukob"],
   "3/3": ["navigacija-odredista", "perf-budzet", "reprodukcija-prijedlog-vracanje"],
 };
 

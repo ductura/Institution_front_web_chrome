@@ -5,6 +5,10 @@ import { createRoot, type Root } from "react-dom/client";
 import type { Command } from "@ductura/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Editor } from "@tiptap/core";
+import { createEditorExtensionsV4 } from "@/editor";
+import { V4_CORE_EXTENSIONS } from "@/editor/extensions-v4";
+import { useCarryLook } from "../../../../packages/app/src/host/editor/toolbar/use-carry-look";
 import { AllToolsDialog } from "./AllTools";
 import { pushRecent, RECENT_KEY, toolSections } from "./all-tools-logic";
 import { paperFont, toolRule } from "./tool-rules";
@@ -63,6 +67,14 @@ describe("Svi alati", () => {
     expect(input().getAttribute("aria-activedescendant")).toBe(options()[0]!.id);
     expect(aside()!.textContent).toContain("Podebljava označene riječi");
     expect(aside()!.querySelector("strong")!.textContent).toBe("češće prenose izjave");
+  });
+
+  it("says under a best match which heading the tool stands under (ED-POB-104)", () => {
+    render();
+    type("povijest");
+    expect(options()[0]!.querySelector("small")!.textContent).toBe("U skupini Verzije rada");
+    type("");
+    expect(options()[0]!.querySelector("small")).toBeNull();
   });
 
   it("opens a tab by click and by arrow, and shows only its tools", () => {
@@ -212,5 +224,103 @@ describe("the type of the small sheet", () => {
     expect(paperFont(editorIn(`<div>${text}</div>`), rules("Arial"))).toMatch(/^"Arial", /u);
     expect(paperFont(editorIn(`<div>${text}</div>`), rules(["Arial", "Calibri"]))).toBeUndefined();
     expect(paperFont(editorIn(`<div>${text}</div>`), null)).toBeUndefined();
+  });
+});
+
+describe("ED-POB-100: student format painter in Svi alati", () => {
+  const say = vi.fn();
+  const tools = [{ id: "bar:look", label: "Prenesi oblikovanje", group: "Oblikovanje" }];
+  const work = () => new Editor({ extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS, content: "<p><strong>Uzorak</strong> riječ</p>" });
+  let editor: Editor;
+  function Student({ work }: { work: Editor }) {
+    useCarryLook(work, true, say);
+    return <AllToolsDialog open editor={work} commands={tools} onRun={onRun} onClose={onClose} />;
+  }
+  const click = (detail = 1, pointerType = "mouse") => act(() => {
+    const event = new MouseEvent("click", { bubbles: true, detail });
+    Object.defineProperty(event, "pointerType", { value: pointerType });
+    options()[0]!.dispatchEvent(event);
+  });
+  const settle = () => act(() => { vi.advanceTimersByTime(500); });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    say.mockClear();
+    editor = work();
+    vi.advanceTimersByTime(1); // Let the editor finish assigning block identities before opening the palette.
+    act(() => root!.render(<Student work={editor} />));
+  });
+  afterEach(() => {
+    act(() => root!.render(null));
+    editor.destroy();
+    vi.useRealTimers();
+  });
+
+  it("runs a single mouse click once and records one recent tool", () => {
+    click();
+    expect(onClose).not.toHaveBeenCalled();
+    settle();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onRun).not.toHaveBeenCalled();
+    expect(say).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Kliknite riječ"));
+    expect(JSON.parse(localStorage.getItem(RECENT_KEY)!)).toEqual(["bar:look"]);
+  });
+
+  it("keeps the format on the second click without running the single click later", () => {
+    click();
+    click(2);
+    expect(onClose).toHaveBeenCalledOnce();
+    settle();
+    expect(onRun).not.toHaveBeenCalled();
+    expect(say).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Završite tipkom Esc."));
+  });
+
+  it("cancels the pending click on Escape", () => {
+    click();
+    press("Escape");
+    settle();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(say).not.toHaveBeenCalled();
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it("leaves a palette without a registered student toolbar alone", () => {
+    act(() => root!.render(<AllToolsDialog open editor={editor} commands={tools} onRun={onRun} onClose={onClose} />));
+    click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith("bar:look");
+    settle();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it("does not paint a changed selection", () => {
+    click();
+    act(() => { editor.commands.setTextSelection(4); });
+    settle();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(say).not.toHaveBeenCalled();
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it("cancels the pending click on a change of work", () => {
+    click();
+    const next = work();
+    try {
+      act(() => root!.render(<Student work={next} />));
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(say).not.toHaveBeenCalled();
+      expect(onRun).not.toHaveBeenCalled();
+    } finally { next.destroy(); }
+  });
+
+  it.each(["touch", "Enter"])("keeps %s immediate and cancels a prior pending click", (action) => {
+    click();
+    if (action === "touch") click(1, "touch");
+    else press("Enter");
+    expect(onRun).toHaveBeenCalledExactlyOnceWith("bar:look");
+    settle();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(say).not.toHaveBeenCalled();
   });
 });

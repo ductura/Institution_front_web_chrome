@@ -49,6 +49,8 @@ const FILES = [
   "src/mentor/comment-tasks.ts",
   // Čisti tipovi i sanitizacija spremljene revizije (bez pohrane); history/revision-snapshot.ts ih izvozi.
   "src/session/revision-storage.ts",
+  // Nazivi ustanova izvan Hrvatske, za profile pravila tih zemalja (postavke ih imenuju).
+  "data/catalog/svijet-catalog.json",
 ];
 const CODE = /\.(ts|json)$/;
 
@@ -145,6 +147,7 @@ const OVISE_O_IZVANA = new Map([
   ["tests/benchmark-fixture.test.ts", "čita data/benchmark/lekta-benchmark-v1.json (nije u paketu)"],
   ["tests/citation-quote-locator.test.ts", "stvarni .docx (fixtures/docx-authored), nikad stvarni radovi"],
   ["tests/citation-specs.test.ts", "čita data/sources/source-registry.json (tajni registar, ne ide u preglednik)"],
+  ["tests/pbf-predlozak-2026.test.ts", "čita službeni predložak iz data/sources/pbf (snimke izvora se ne prenose)"],
   ["tests/repair-anchor-collision.test.ts", "stvarni .docx (fixtures/docx)"],
   ["tests/repair-element-anchor.test.ts", "stvarni .docx (fixtures/docx)"],
   ["tests/repair-package-integrity.test.ts", "prolazi sve .docx fixtureove (nisu preneseni)"],

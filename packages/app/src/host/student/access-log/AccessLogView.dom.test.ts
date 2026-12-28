@@ -24,8 +24,8 @@ describe("access log filter and explanations", () => {
     const press = (label: string) => act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); });
 
     await show([entry(1, "teacher", "Prvi"), entry(2, "mentor", "Drugi"), entry(3, "seminar_teacher", "Treci")], "a");
-    expect(host.querySelectorAll("details p")).toHaveLength(3);
-    expect(host.querySelector("details p")?.textContent).toBe(a.explanations.replay);
+    expect(host.querySelectorAll("li small")).toHaveLength(3);
+    expect(host.querySelector("li small")?.textContent).toBe(a.explanations.replay);
     await press(a.filterTeacher);
     expect(host.textContent).toContain("Prvi");
     expect(host.textContent).toContain("Treci");

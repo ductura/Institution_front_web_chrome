@@ -24,6 +24,16 @@ describe("SheetSummary", () => {
     expect(host.textContent).toContain("Vrsta rada: tablica");
     expect(host.textContent).toContain("2 lista, 5 ispunjenih ćelija, 1 formula");
   });
+  it("does not announce a spreadsheet while finding out the kind of work", async () => {
+    let finish!: (answer: SheetWorkRead) => void;
+    const pending = new Promise<SheetWorkRead>((resolve) => { finish = resolve; });
+    await mount(() => pending);
+    expect(host.querySelector("section")?.firstElementChild?.textContent).toBe("Vrsta rada");
+    expect(host.querySelector("[role=status]")?.textContent).toBe("Provjeravam vrstu rada…");
+    expect(host.textContent).not.toMatch(/tablic/i);
+    await act(async () => { finish({ kind: "other" }); });
+    expect(host.textContent).toBe("");
+  });
   it("shows nothing for a text or slides work", async () => {
     await mount(async () => ({ kind: "other" }));
     expect(host.textContent).toBe("");
@@ -32,10 +42,13 @@ describe("SheetSummary", () => {
     const read = vi.fn<() => Promise<SheetWorkRead>>().mockResolvedValueOnce({ kind: "unavailable" }).mockResolvedValue({ kind: "empty" });
     await mount(read);
     expect(host.querySelector("[role=alert]")?.textContent).toContain("nije dostupan");
+    expect(host.querySelector("section")?.firstElementChild?.textContent).toBe("Vrsta rada");
+    expect(host.textContent).not.toMatch(/tablic/i);
     expect(host.textContent).not.toContain("prazna");
     await act(async () => { host.querySelector("button")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(read).toHaveBeenCalledTimes(2);
-    expect(host.textContent).toContain("prazna");
+    expect(host.querySelector("section")?.firstElementChild?.textContent).toBe("Tablica");
+    expect(host.textContent).toContain("Tablica je još prazna.");
   });
   it("asks for sign-in on 401", async () => {
     const onSignIn = await mount(async () => ({ kind: "signIn" }));

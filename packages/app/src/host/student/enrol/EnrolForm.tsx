@@ -2,7 +2,7 @@
 
 // E-5 as the prototype has it: the seven states are inline (no dialogs), the
 // code can arrive in ?kod (R-10) and the field takes the focus (R-17).
-import { Button, TextField } from "@ductura/ui";
+import { Button, RowAction, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { courseHref } from "./course-read.ts";
@@ -18,13 +18,15 @@ import { codeFromQuery, enrolErrorPlace } from "./model";
 
 const e = t.student.enroll;
 
-export default function EnrolForm({ signInHref, navigate, preview, onEnrolled }: {
+export default function EnrolForm({ signInHref, navigate, preview, onEnrolled, onStaffEnrolled }: {
   signInHref: string;
   navigate: (href: string, replace?: boolean) => void;
   /** STE-UPS-1: names the course before the enrolment; without it the form enrols straight away. */
   preview?: PreviewCourse;
   /** ARH-B1a: a person without a confirmed role reads the session again once the code holds, instead of opening the course. */
   onEnrolled?: () => void;
+  /** IDN-17: a signed-in person without the student role; after enrolment the session has to be read again. */
+  onStaffEnrolled?: (courseId: string) => void;
 }) {
   const [code, setCode] = useState("");
   const [sending, setSending] = useState(false);
@@ -76,6 +78,10 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled }:
       onEnrolled();
       return;
     }
+    if (onStaffEnrolled && (next.kind === "enrolled" || next.kind === "noAssignment")) {
+      onStaffEnrolled(next.courseId);
+      return;
+    }
     if (next.kind === "enrolled") {
       navigate(courseHref(next.courseId), true);
       return;
@@ -97,9 +103,17 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled }:
     );
   }
   const typed = extractEnrolCode(code) ?? "";
-  if (result?.kind === "enrolled") return <EnrolDesk code={typed}><p className={styles.say} role="status">{e.opening}</p></EnrolDesk>;
+  if (result?.kind === "enrolled" || (onStaffEnrolled && result?.kind === "noAssignment")) return <EnrolDesk code={typed}><p className={styles.say} role="status">{e.opening}</p></EnrolDesk>;
   const courseId = result && "courseId" in result ? result.courseId : null;
   // PD-5: only the sentence and the button.
+  if (result?.kind === "alreadyEnrolled" && onStaffEnrolled) {
+    return (
+      <EnrolDesk code={typed}>
+        <p className={styles.say} role="status">{enrolText.staffAlready}</p>
+        <div className={styles.actions}><Button tone="secondary" onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</Button></div>
+      </EnrolDesk>
+    );
+  }
   if (result?.kind === "alreadyEnrolled" && courseId) {
     return (
       <EnrolDesk code={typed}>
@@ -113,7 +127,7 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled }:
     return (
       <EnrolDesk code={typed}>
         <p className={styles.say} role="status">{enrolText.noAssignment}</p>
-        <div className={styles.actions}><Button tone="secondary" onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</Button></div>
+        <div><RowAction onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</RowAction></div>
       </EnrolDesk>
     );
   }

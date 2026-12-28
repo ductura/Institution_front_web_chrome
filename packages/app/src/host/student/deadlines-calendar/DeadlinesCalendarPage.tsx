@@ -1,5 +1,6 @@
 "use client";
 
+import { RowAction } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -16,6 +17,7 @@ import { ListSkeleton } from "../../states/ListSkeleton";
 import { LookPage } from "../look/Look";
 import look from "../look/look.module.css";
 import { DeadlinesExport } from "./DeadlinesExport";
+import styles from "./DeadlinesExport.module.css";
 import { deadlinesCalendarText as t } from "./messages.hr";
 
 /**
@@ -53,8 +55,13 @@ export default function DeadlinesCalendarPage() {
   } else body = <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />;
 
   return (
-    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}
-      actions={read?.kind === "ready" ? <a className={look.btn} href={appHref(base, "/student/moj-tjedan")}>{t.week}</a> : null}>
+    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true }}
+      actions={read?.kind === "ready" ? (
+        <span className={styles.ways}>
+          <RowAction href={appHref(base, "/profil#postavke-kalendar")}>{t.subscribe}</RowAction>
+          <RowAction href={appHref(base, "/student/moj-tjedan")}>{t.week}</RowAction>
+        </span>
+      ) : null}>
       {read?.kind === "ready" ? body : <div className={look.state}>{body}</div>}
     </LookPage>
   );

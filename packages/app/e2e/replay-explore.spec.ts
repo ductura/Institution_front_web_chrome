@@ -81,6 +81,8 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path);
+    // A phone opens the chart by weeks; the columns checked below are sessions.
+    await page.locator("[data-made]").getByText("Sesije", { exact: true }).click();
     const player = page.locator("[data-rp-window]");
     const tracks = page.locator("[data-session-panel]");
     await tracks.getByRole("button", { name: "Pusti sesiju ovdje" }).tap();
@@ -192,15 +194,46 @@ test("a gap in the record stands between the changes it separates", async ({ pag
   const rows = page.locator("[data-explore]").getByRole("list", { name: "Prije i poslije ovog trenutka" }).getByRole("listitem");
   await expect(rows.filter({ hasText: "Praznina u zapisu nakon promjene 1" })).toHaveCount(1);
   const texts = await rows.allTextContents();
-  const gap = texts.indexOf("Praznina u zapisu nakon promjene 1");
+  const gap = texts.indexOf("Praznina u zapisu nakon promjene 1. Uzrok nepoznat.");
   expect(texts[gap - 1]).toBe("Odabrani trenutak, 1");
   expect(texts[gap + 1]).toContain("NASTAVAK");
 });
+
+// The fixture spells this word with š. Its ASCII spelling only comes from search.
+// Observe writes as they happen, including ones undone before the next assertion.
+function watchViewWrites(query: string) {
+  const leaks = new Set<string>();
+  const check = (channel: string, value: string) => {
+    if (value.toLowerCase().includes(query)) leaks.add(channel);
+  };
+  const setItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    check("storage", String(key));
+    check("storage", String(value));
+    setItem.call(this, key, value);
+  };
+  for (const method of ["pushState", "replaceState"] as const) {
+    const write = History.prototype[method];
+    History.prototype[method] = function (state, title, url) {
+      write.call(this, state, title, url);
+      check(method, location.href);
+      check(method, JSON.stringify(history.state) ?? "");
+    };
+  }
+  Object.assign(window, { viewLeaks: () => {
+    check("URL", location.href);
+    check("localStorage", JSON.stringify(localStorage));
+    check("sessionStorage", JSON.stringify(sessionStorage));
+    return [...leaks];
+  } });
+}
 
 for (const role of ["student", "teacher"] as const) {
   test(role + " revisits earlier views by keyboard and starts a new history on reopening", async ({ page }) => {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize({ width: role === "student" ? 360 : 1440, height: 800 });
+    const query = "zavrsni";
+    await page.addInitScript(watchViewWrites, query);
     await page.goto(path);
     const open = page.locator("[data-session-panel]").getByRole("button", { name: "Istraži promjene" });
     await open.tap();
@@ -211,7 +244,22 @@ for (const role of ["student", "teacher"] as const) {
     const forward = view.getByRole("button", { name: "Sljedeći pogled" });
     await expect(back).toHaveCount(0);
     await session.selectOption("3");
-    await find.pressSequentially("zavrsni");
+    const leaks = new Set<string>();
+    page.on("request", request => {
+      const fields = [request.url(), request.postData() ?? "", JSON.stringify(request.headers())];
+      if (fields.some(value => value.toLowerCase().includes(query))) leaks.add("request");
+    });
+    page.on("framenavigated", frame => {
+      if (frame.url().toLowerCase().includes(query)) leaks.add("URL");
+    });
+    page.on("console", message => {
+      if (message.text().toLowerCase().includes(query)) leaks.add("console");
+    });
+    const expectPrivate = async () => {
+      expect(await page.evaluate(() => (window as unknown as { viewLeaks(): string[] }).viewLeaks())).toEqual([]);
+      expect([...leaks]).toEqual([]);
+    };
+    await find.pressSequentially(query);
     await expect(view.getByText("Sesija 3, promjena 4", { exact: true })).toBeVisible();
     await view.getByRole("list", { name: "Prije i poslije ovog trenutka" }).getByRole("button").last().press("Enter");
     await expect(view.getByText(/Promjena 5 je izvan/)).toBeVisible();
@@ -222,7 +270,8 @@ for (const role of ["student", "teacher"] as const) {
     await expect(session).toHaveValue("3");
     await expect(find).toHaveValue("");
     await forward.press("Enter");
-    await expect(find).toHaveValue("zavrsni");
+    await expect(find).toHaveValue(query);
+    await expectPrivate();
     await page.keyboard.press("Enter");
     await view.getByRole("button", { name: "Vrati rezultate" }).press("Enter");
     await expect(view.getByText("Sesija 3, promjena 4", { exact: true })).toBeVisible();
@@ -234,5 +283,12 @@ for (const role of ["student", "teacher"] as const) {
     await open.tap();
     await expect(find).toHaveValue("");
     await expect(back).toHaveCount(0);
+    await find.fill(query);
+    await expect(view.getByText("Sesija 3, promjena 4", { exact: true })).toBeVisible();
+    await view.getByRole("button", { name: "Otvori u reprodukciji" }).press("Enter");
+    await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("4");
+    await page.keyboard.press("Escape");
+    await expect(find).toHaveValue(query);
+    await expectPrivate();
   });
 }

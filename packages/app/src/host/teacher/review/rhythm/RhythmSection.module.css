@@ -1,9 +1,9 @@
 /* RIT-1: in a window the section is one line, and everything about it stands behind it. */
 .fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-height: 44px; padding: 10px 28px 10px 0; position: relative; cursor: pointer; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }
-.fold > summary::after { content: "+"; position: absolute; inset: 10px 0 auto auto; font: 400 1.0625rem/1.35 var(--ff-ui); color: var(--ink); }
+.fold > summary::after { content: "+"; position: absolute; inset: 10px 0 auto auto; font: 400 var(--fs-title-sm)/1.35 var(--ff-ui); color: var(--ink); }
 .fold[open] > summary::after { content: "−"; }
-.fold h2 { margin: 0; font: 600 1.0625rem/1.35 var(--ff-ui); letter-spacing: -.01em; color: var(--ink); }
-.fold summary span { font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.fold h2 { margin: 0; font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); letter-spacing: -.01em; color: var(--ink); }
+.fold summary span { font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); }
 .fold > div { display: grid; gap: 10px; padding-block: 6px 4px; }
 .fold > div > p { margin: 0; }

@@ -1,5 +1,5 @@
 // ED-OGL-23: in the student's editor one Esc closes one layer, the innermost first, and the focus goes back to what
-// opened it; with nothing open it leaves focus mode, then reading, then the sheet. Invented work, invented server.
+// opened it; with nothing open it leaves focus mode, then reading, chooses the block, then leaves the sheet. Invented work, invented server.
 import { createHash } from "node:crypto";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
@@ -79,7 +79,7 @@ for (const width of [1440, 400]) {
       await expect(editor).toBeFocused();
     });
 
-    test("leaves focus mode, then Čitanje, then the sheet, one step per press", async ({ page }) => {
+    test("leaves focus mode, then Čitanje, chooses the block, then leaves the sheet, one step per press", async ({ page }) => {
       const editor = await open(page);
       const text = page.locator(".editor-surface .ProseMirror").first();
       const focusMode = page.locator('[data-focus="true"]');
@@ -104,8 +104,13 @@ for (const width of [1440, 400]) {
 
       await editor.focus();
       await expect(editor).toBeFocused();
+      // ED-POB-03: from a caret Esc first chooses its block, and only the next one leaves the sheet.
+      await page.keyboard.press("Escape");
+      await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe("Pokusni rezultat.");
+      await expect(editor).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(editor).not.toBeFocused();
+      await expect(editor).toContainText("Pokusni rezultat.");
       await expect(editor).toContainText(FIRST);
     });
 

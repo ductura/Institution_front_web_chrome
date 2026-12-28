@@ -1,3 +1,5 @@
+import { citationChangesOf } from "./replay-citations";
+import { footnoteReader } from "./replay-footnotes";
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 
 import type { EvidenceEventV2 } from "@/domain/forensics/evidence-segment-v2";
@@ -60,20 +62,26 @@ function replayStepsOf(replayer: AsyncEvidenceStepReplayerV2<PmNode>): ReplaySte
       },
       frame: (document: PmNode) => ({ key: document.attrs, view: () => document.copy(Fragment.empty).toJSON() as JcsJsonValue }),
     },
+    sourceIds: (document: PmNode) => ((document.attrs.sources ?? []) as readonly { id: string }[]).map((source) => source.id),
     async *steps(document: PmNode, event: EvidenceEventV2) {
       let current = document;
+      const footnotesOf = footnoteReader(event.source, event.steps);
       for (const step of event.steps) {
         const after = await replayer.apply(current, { ...event, steps: [step] });
         const range = stepRange(step);
         // The blocks the step touched before it, and where that range lies after it.
         const blockIds = new Set<string>();
+        let citationChanges;
+        let footnoteChanges;
         if (range !== null) {
           for (const id of blocksBetween(current, range.from, range.to)) blockIds.add(id);
           const end = Math.max(range.from, range.to + after.content.size - current.content.size);
+          citationChanges = citationChangesOf(current, after, step, range.from, range.to, end);
+          footnoteChanges = footnotesOf(current, after, step, range.from, range.to, end);
           for (const id of blocksBetween(after, range.from, end)) blockIds.add(id);
         }
         current = after;
-        yield { document: after, blockIds: [...blockIds].sort() };
+        yield { document: after, blockIds: [...blockIds].sort(), ...(citationChanges && { citationChanges }), ...(footnoteChanges && { footnoteChanges }) };
       }
     },
     blockText(document: PmNode, blockId: string): string | null {

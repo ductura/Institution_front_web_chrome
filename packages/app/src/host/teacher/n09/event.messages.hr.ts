@@ -15,9 +15,17 @@ export const eventMessages = {
       ? [added && `Dodano znakova: ${added}.`, removed && `Uklonjeno znakova: ${removed}.`].filter(Boolean).join(" ")
       : "Bez promjene teksta.",
   moment: (session: string | null, step: number) => `Promjena ${step}` + (session ? `, ${session.toLowerCase()}` : "") + ".",
-  /** R-132: a late change with both times. It says how the record travelled, nothing of the writer. */
-  late: (recorded: string, received: string) =>
-    `Na poslužitelj je stigla naknadno. Vrijeme uređaja: ${recorded}. Vrijeme poslužitelja: ${received}.`,
+  firstStep: (sequence: number, segment: number) => `Prvi korak pripada događaju broj ${sequence} u odsječku ${segment}.`,
+  lateTitle: "Naknadno primljeni odsječci",
+  lateScope: "Poslužitelj je ove odsječke označio kao naknadno primljene. Ovdje su samo odsječci s promjenama u reprodukciji, neovisno o filtrima.",
+  lateTimes: "Kraj odsječka bilježi uređaj, a primitak poslužitelj. Iz tih vremena ne vidi se razlog razlike.",
+  lateStep: (step: number, segment: number) => `Prikaži promjenu ${step} iz odsječka ${segment}`,
+  latePrevious: "Prethodni odsječci",
+  lateNext: "Sljedeći odsječci",
+  arrival: (recorded: string, received: string, late: boolean, reversed: boolean) =>
+    `Zabilježeni kraj odsječka: ${recorded}. Primitak na poslužitelju: ${received}.` +
+    (late ? " Odsječak je stigao naknadno." : "") +
+    (reversed ? " Vrijeme je nesigurno. Prema prikazanim vremenima poslužitelj je primio odsječak prije njegova zabilježenog kraja." : ""),
   sentence: (label: string) => label.charAt(0).toLocaleUpperCase("hr") + label.slice(1).replace(/\.$/, "") + ".",
   place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} u posljednjem provjerenom stanju rada` + (chapter ? `, poglavlje „${chapter}”` : "") + ".",
   gone: "Odlomak nije u posljednjem provjerenom stanju rada.",
@@ -26,7 +34,7 @@ export const eventMessages = {
   sourcesUnavailable: "Nema dostupnih odlomaka za provjeru navoda.",
   noPlace: "Zapis ne navodi odlomak.",
   more: (n: number) => `Još odlomaka: ${n}.`,
-  noReason: "Razlog nije zabilježen.",
+  noReason: "Iz same promjene ne vidi se razlog.",
   /** R-61: how the claim is known, by the signed source of the change; the name the process summary uses. */
   level: (kind: keyof typeof messagesHr.summary.evidenceKinds) => {
     const label = `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds[kind]}.`;

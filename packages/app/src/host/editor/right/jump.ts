@@ -1,9 +1,12 @@
+import type { EditorState } from "@tiptap/pm/state";
 import { cssZoomOf } from "@ductura/ui";
 
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { QUIET_SELECTION } from "../selection-bubble/bubble-model";
+import { headingPosition } from "../../../../../editor-core/src/outline/index.ts";
+import { chapterRange, onlyChapterKey } from "../left/only-chapter";
 import { nextHole } from "../praznine/holes";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
@@ -30,9 +33,19 @@ export function jumpToBlock(editor: Editor, pos: number): boolean {
   return true;
 }
 
+/** A temporarily missing heading must not send the cursor into a hidden chapter. */
+export function visibleHoleScope(state: EditorState) {
+  const key = onlyChapterKey(state);
+  if (key === null) return null;
+  const pos = headingPosition(state, key);
+  return (pos === null ? null : chapterRange(state.doc, pos)) ?? { start: 0, end: 0 };
+}
+
 /** Selects the next place marked [?] or [izvor] after the cursor (prototype `railNext`), ready to be written over. */
 export function jumpToNextHole(editor: Editor): boolean {
-  const hole = editor.isDestroyed ? null : nextHole(editor.state.doc, editor.state.selection.to);
+  if (editor.isDestroyed) return false;
+  const { state } = editor;
+  const hole = nextHole(state.doc, state.selection.to, visibleHoleScope(state));
   if (hole === null) return false;
   showInText(editor, hole);
   return true;

@@ -2,9 +2,11 @@
 // cross reference texts, list numbers, footnote and citation order. Pure; no browser and no server.
 import { deriveChapters } from "../../../../../editor-core/src/document/document/chapters.ts";
 import type {
-  CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, VersionedDocument,
+  CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, InlineNodeV4, VersionedDocument,
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
+import { blockCitations, withVia } from "../sources-mention/citation-text";
 import type { TexCitations } from "../stem/latex";
 import { localExportText as t } from "./messages.hr";
 
@@ -77,11 +79,21 @@ export function citer(doc: ExportDocument, citations: TexCitations) {
   const sources = new Map(sourcesOf(doc).map((s) => [s.id as string, s]));
   const cited = new Set<string>();
   return {
-    inText(sourceId: string, locator?: string): string | null {
-      const source = sources.get(sourceId);
-      if (source === undefined) return null;
-      cited.add(sourceId);
-      return citations.inText(source, locator);
+    /** The citations of one block as the sheet shows them; null for a source the work does not list. */
+    inBlock(children: readonly InlineNodeV4[]): ReadonlyMap<InlineNodeV4, string | null> {
+      // A numeric style numbers a source when it is first asked for, so the ones inside a footnote are asked for in their place.
+      const inOrder = withFootnoteContent(children);
+      if (inOrder !== children) for (const c of inOrder) {
+        const source = c.type === "citation" ? sources.get(c.sourceId) : undefined;
+        if (source !== undefined) citations.inText(source);
+      }
+      return blockCitations(children, (c): c is Extract<InlineNodeV4, { type: "citation" }> => c.type === "citation", (citation) => {
+        const { sourceId, locator } = citation;
+        const source = sources.get(sourceId);
+        if (source === undefined) return null;
+        cited.add(sourceId);
+        return withVia(citations.inText(source, locator), "via" in citation ? citation.via : undefined);
+      });
     },
     /** The list of literature, only what was cited, in the style's order. */
     entries(): string[] {

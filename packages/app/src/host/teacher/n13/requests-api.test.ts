@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DeadlineRequest } from "../../../../../../src/client/deadline-requests";
 import { n13Messages as t } from "./messages.hr";
-import { changesLists, decisionNote, kindText, openRequests } from "./requests-api";
+import { changesLists, decisionNote, openRequests } from "./requests-api";
 
 const REQ: DeadlineRequest = {
   id: "r-1", studentId: "s-1", kind: "extension", proposedAt: "2026-12-27T22:59:00.000Z", reason: "Ogledni razlog.", state: "pending", reasonId: null,
@@ -34,9 +34,5 @@ describe("decisionNote", () => {
     expect(changesLists({ kind: "greska", code: "already_decided" })).toBe(true);
     expect(changesLists({ kind: "greska", code: "invalid" })).toBe(false);
     expect(changesLists({ kind: "nepoznato" })).toBe(false);
-  });
-  it("names the kind in words", () => {
-    expect(kindText(REQ)).toBe(t.requests.kindExtension);
-    expect(kindText({ kind: "late_exception" })).toBe(t.requests.kindLate);
   });
 });

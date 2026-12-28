@@ -25,6 +25,8 @@ export const n07Messages = {
   dueAt: "Rok",
   signingStarted: "Potpisivanje potvrde započelo",
   notYetRecorded: "još nije zabilježeno",
+  assignmentVersion: "Verzija zadatka",
+  revision: "Revizija rada",
   version: "Verzija",
   versionValue: (n: number): string => `verzija ${n} (predana)`,
   utc: "Točne vrijednosti iz potvrde (UTC)",

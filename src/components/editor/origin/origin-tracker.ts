@@ -41,6 +41,9 @@ export function asAppChange<T extends Transaction>(tr: T, kind: SegmentKind | nu
   return tr;
 }
 
+/** Whether the application put this change in itself. */
+export const isAppChange = (tr: Transaction): boolean => appChanges.has(tr);
+
 /** The same for a Tiptap chain: `editor.chain().command(appChange()).insertContent(...)` declares the chain's transaction. */
 export const appChange = (kind: SegmentKind | null = null) => ({ tr }: { tr: Transaction }): boolean => {
   appChanges.set(tr, kind);

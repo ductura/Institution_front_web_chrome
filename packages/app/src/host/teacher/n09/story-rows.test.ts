@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
+import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import type { ParagraphHistoryEntry, ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -9,10 +10,10 @@ import { STORY_TEXT, storyOf } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
-type Step = { block?: string | null; source?: ReplayPlayerChange["source"]; removed?: string; inserted?: string; segment?: number } & Pick<ReplayPlayerChange, "restore">;
+type Step = { block?: string | null; source?: EvidenceSourceV4; removed?: string; inserted?: string; segment?: number; sequence?: number | undefined } & Pick<ReplayPlayerChange, "restore" | "evidenceKind" | "stepsNotReceived">;
 
 function player(steps: readonly Step[], gaps: readonly { gap: "starts_later" | "resumed" | "not_resumed"; beforeIndex: number }[] = []): Player {
-  const change = (s: Step, i: number) => ({ index: i + 1, kind: "insert", source: s.source ?? "editor", evidenceKind: "observed", blockIds: s.block === null ? [] : [s.block ?? "a"], segment: s.segment ?? 0, ...(s.restore && { restore: s.restore }) });
+  const change = (s: Step, i: number) => ({ index: i + 1, kind: "insert", source: s.source ?? "editor", evidenceKind: s.evidenceKind, stepsNotReceived: s.stepsNotReceived, blockIds: s.block === null ? [] : [s.block ?? "a"], segment: s.segment ?? 0, sequence: s.sequence, ...(s.restore && { restore: s.restore }) });
   const entries = steps.flatMap((s, i) => [...gaps.filter((g) => g.beforeIndex === i + 1).map((g) => ({ entry: "gap", ...g })), { entry: "change", change: change(s, i) }]);
   entries.push(...gaps.filter((g) => g.beforeIndex > steps.length).map((g) => ({ entry: "gap" as const, ...g })));
   const history = (id: string) => steps.flatMap((s, i) => ((s.block ?? "a") === id ? [{ entry: "change", index: i + 1, kind: "insert", source: s.source ?? "editor", before: "", after: "", removed: s.removed ?? "", inserted: s.inserted ?? "" }] : [])) as ParagraphHistoryEntry[];
@@ -33,6 +34,74 @@ describe("storyOf", () => {
       { first: 1, last: 2, kind: "type", inserted: "Ogled" }, { first: 3, last: 3, kind: "paste" }, { first: 4, last: 4, kind: "delete", removed: "umetak" },
     ]);
     expect(days[1]!.rows).toMatchObject([{ kind: "restore", annotation: "Vraćena verzija 1 kao verzija 3" }]);
+  });
+
+  it("keeps a browser report before the change it belongs to without counting it as a change", () => {
+    const [day] = storyOf(player([
+      { inserted: "A" }, { inserted: "B", sequence: 2, stepsNotReceived: true }, { inserted: "C", sequence: 2 },
+    ]), []);
+    expect(day!.changes).toBe(3);
+    expect(day!.rows).toMatchObject([
+      { row: "change", first: 1, last: 1, inserted: "A" },
+      { row: "gap", declaredFor: ["c2"], text: "Dio koraka pisanja prije promjene 2 nije zaprimljen.",
+        note: expect.stringContaining(messagesHr.replay.stepsNotReceivedNote) },
+      { row: "change", first: 2, last: 3, inserted: "BC" },
+    ]);
+  });
+
+  it("ties a report to every row of its recovery event, even when the paragraph id only returns at the end", () => {
+    const [day] = storyOf(player([
+      { block: null, sequence: 5, stepsNotReceived: true }, { removed: "A", sequence: 5 },
+      { inserted: "AB", sequence: 5 }, { inserted: "C", sequence: 6 },
+    ]), []);
+    expect(day!.rows).toMatchObject([
+      { row: "gap", declaredFor: ["c1", "c2", "c3"] },
+      { first: 1 }, { first: 2, removed: "A" }, { first: 3, last: 3, inserted: "AB" }, { first: 4, inserted: "C" },
+    ]);
+  });
+
+  it("stops at a new segment, another report, a break or an unknown sequence", () => {
+    const reports = (steps: Step[], gap = false) => storyOf(player(steps, gap ? [{ gap: "resumed", beforeIndex: 2 }] : []), [])
+      .flatMap(day => day.rows.flatMap(row => row.row === "gap" && row.declaredFor ? [row.declaredFor] : []));
+    const start: Step = { inserted: "A", stepsNotReceived: true, sequence: 5 };
+    const next = { inserted: "B", sequence: 5 };
+    expect(reports([start, { ...next, segment: 1 }])).toEqual([["c1"]]);
+    expect(reports([start, { ...next, stepsNotReceived: true }])).toEqual([["c1"], ["c2"]]);
+    expect(reports([start, next], true)).toEqual([["c1"]]);
+    for (const sequence of [undefined, 0, -1, 1.5]) {
+      const [day] = storyOf(player([{ ...start, sequence }, { ...next, sequence }]), []);
+      expect(day!.rows).toMatchObject([{ declaredFor: ["c1"] }, { first: 1, last: 1 }, { first: 2 }]);
+    }
+  });
+
+  it("keeps a report on the first step and a verified break at the same position separate", () => {
+    const [day] = storyOf(player([{ inserted: "A", stepsNotReceived: true }], [{ gap: "starts_later", beforeIndex: 1 }]), []);
+    expect(day!.rows).toMatchObject([
+      { row: "gap", id: "g0" }, { row: "gap", declaredFor: ["c1"], note: expect.stringContaining("izjavljeno") },
+      { row: "change", first: 1, last: 1 },
+    ]);
+  });
+
+  it("shows only the recorded evidence for each range and never labels the gap", () => {
+    const [day] = storyOf(player([
+      { inserted: "A", evidenceKind: "observed" }, { inserted: "B", evidenceKind: "observed" },
+      { inserted: "C" }, { source: "import", inserted: "D", evidenceKind: "imported" },
+      { source: "unattributed", inserted: "E" }, { source: "ai-transfer", inserted: "F" },
+    ], [{ gap: "resumed", beforeIndex: 4 }]), []);
+    expect(day?.rows.map(r => [r.id, "evidence" in r ? r.evidence : "gap"])).toEqual([
+      ["c1", "observed"], ["c3", null], ["g0", "gap"], ["c4", "imported"], ["c5", null], ["c6", null],
+    ]);
+  });
+
+  it("checks a joined identifier step too and keeps the following row aligned", () => {
+    const record = player([{ evidenceKind: "observed" }, { source: "import", evidenceKind: "imported" }, { source: "paste", evidenceKind: "observed" }]);
+    const document = (i: number) => ({ type: "doc", content: [{ type: "paragraph", attrs: { nodeId: `block-${i}` } }] });
+    const joined: Player = {
+      ...record, documentAt: document, documentBefore: i => document(i - 1),
+      entries: record.entries.map(e => e.entry === "change" && e.change.index === 2 ? { ...e, change: { ...e.change, kind: "structure" } } : e),
+      paragraphHistory: id => record.paragraphHistory(id).map(e => e.entry === "change" ? { ...e, before: null, after: "" } : e),
+    };
+    expect(storyOf(joined, [])[0]?.rows).toMatchObject([{ first: 1, evidence: null }, { first: 2, evidence: "observed" }]);
   });
 
   it("covers every change once and in order, with each break of the record at its place", () => {

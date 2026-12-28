@@ -3,23 +3,77 @@
 // "Prati promjene" (REP-5): opened by a click or Enter on a paragraph of the sheet, in the rows of the prototype's dialogs.
 // Replays only that paragraph, lists its changes (a click jumps to one) and goes back to the whole work. Only what the record
 // holds is shown: no time, no invented names. The words are whole (Daniel, 22 Dec 2026).
-import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
-import type { ReactNode } from "react";
+import { nodeText } from "@/components/replay/replay-view";
+import type { ComponentProps, ReactNode } from "react";
 
+import { canHunt, type ReportedEvent } from "./narrowing";
 import { FindMoment } from "./FindMoment";
+import { huntMessages } from "./hunt.messages.hr";
+import trailStyles from "./SentenceTrail.module.css";
 import { SentenceTrail } from "./SentenceTrail";
 import { displayMessages as d } from "./display.messages.hr";
 import { kindClass, kindTitle, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { brief } from "./panel-model";
+import { useThreads } from "./made/SessionContext";
+import { paragraphComments, paragraphLinks, type LinkSnapshot } from "./paragraph-links";
+import { linkMessages as m } from "./paragraph-links.messages.hr";
 import { ReplayDialog } from "./ReplayDialog";
 
-export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null };
+export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null; level?: string | null };
 
-export function ParagraphDialog({ ordinal, trail, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose }: {
+type Links = LinkSnapshot & { onOpen: (id: string) => void };
+
+function ParagraphLinks({ snapshot }: { snapshot: Links }) {
+  const links = paragraphLinks(snapshot);
+  const threads = useThreads();
+  const comments = links && snapshot.revision != null && threads instanceof Map
+    ? paragraphComments(links.node, snapshot.revision, [...threads.values()].flat()) : [];
+  const direction = (title: string, places: NonNullable<typeof links>["incoming"]) => places.length > 0 && <>
+    <h4 className="pod">{title}</h4>
+    <ul className="popis">
+      {places.map(({ node, position }) => <li key={node.id}>
+        <button type="button" className="red" onClick={() => snapshot.onOpen(node.id)}>
+          <span className="ik"><KindIcon name="link" /></span>
+          <b>{m.position(position)}</b><small className="izvod">{brief(nodeText(node), 64)}</small>
+        </button>
+      </li>)}
+    </ul>
+  </>;
+  return <>
+    <h3 className="pod">{m.title}</h3>
+    {!links ? <p className="nema">{m.unavailable}</p> : <>
+      <p className="nema">{m.position(links.position)}. {m.scope}</p>
+      {links.broken > 0 && <p className="nema">{m.broken(links.broken)}</p>}
+      {links.unknown > 0 && <p className="nema">{m.unknown(links.unknown)}</p>}
+      {links.sameBlock && <p className="nema">{m.sameBlock}</p>}
+      {!links.citations.length && !links.notes.length && !comments.length && !links.sameBlock && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
+      {links.citations.length > 0 && <>
+        <h4 className="pod">{m.citations}</h4>
+        {links.citations.map(({ label, title }, i) => <p key={i} className="nema">{label} {title}</p>)}
+      </>}
+      {links.notes.length > 0 && <>
+        <h4 className="pod">{m.notes}</h4>
+        {links.notes.map((note, i) => <p key={i} className="nema">{note}</p>)}
+      </>}
+      {comments.length > 0 && <>
+        <h4 className="pod">{m.comments}</h4>
+        {comments.map(number => <p key={number} className="nema">{m.comment(number)}</p>)}
+      </>}
+      {direction(m.outgoing, links.outgoing)}
+      {direction(m.incoming, links.incoming)}
+    </>}
+  </>;
+}
+
+export function ParagraphDialog({ ordinal, links, trail, reports = [], without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
+  reports?: readonly ReportedEvent[];
+  huntTotal?: number;
+  onHunt?: () => void;
+  links?: Links;
   /** The insertions that can be left out of the picture of the work (R-43). */
   without?: ReactNode;
-  trail?: { history: readonly ParagraphHistoryEntry[]; at: number; text: string };
+  trail?: Omit<ComponentProps<typeof SentenceTrail>, "onJump">;
   ordinal: number | null; changes: readonly ParagraphChange[];
   /** This paragraph is the one already replayed alone, so only the way back is offered. */
   isScoped: boolean;
@@ -42,8 +96,12 @@ export function ParagraphDialog({ ordinal, trail, without, changes, isScoped, na
         )}
       </ul>
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
-      {trail && <FindMoment history={trail.history} at={trail.at} onJump={onJump} />}
+      {trail && <FindMoment history={trail.history} reports={reports} at={trail.at} onJump={onJump} />}
+      {trail && onHunt && canHunt(trail.history, huntTotal ?? changes.at(-1)?.index ?? trail.at) && (
+        <div className={trailStyles.trail} data-hunt-open=""><button type="button" onClick={onHunt}>{huntMessages.open}</button></div>
+      )}
       {without}
+      {links && <ParagraphLinks snapshot={links} />}
       <h3 className="pod">{d.paragraphChanges}</h3>
       {changes.length === 0 ? <p className="nema">{d.paragraphNone}</p> : (
         <ul className="popis" data-changes="">
@@ -51,10 +109,12 @@ export function ParagraphDialog({ ordinal, trail, without, changes, isScoped, na
             const gone = c.inserted.trim() === "";
             return (
               <li key={c.index}>
-                <button type="button" className="red" onClick={() => onJump(c.index)}>
+                <button type="button" className="red" onClick={() => onJump(c.index)}
+                  aria-describedby={c.level ? `rp-paragraph-level-${c.index}` : undefined}>
                   <span className={`ik ${kindClass(c.kind)}`}><KindIcon name={c.kind} /></span>
                   <b className={kindClass(c.kind)}>{c.annotation ?? kindTitle(c.kind)}</b>{" "}<i>{c.index}</i>{" "}
                   <small className={gone ? "izvod van" : "izvod"}>{brief(gone ? c.removed : c.inserted, 64)}</small>
+                  {c.level && <small id={`rp-paragraph-level-${c.index}`} aria-hidden="true">{c.level}</small>}
                 </button>
               </li>
             );

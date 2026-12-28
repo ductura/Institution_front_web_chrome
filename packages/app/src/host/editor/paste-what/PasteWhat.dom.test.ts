@@ -167,6 +167,17 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     expect(document.body.textContent).toContain(t.quoted);
   });
 
+  it("takes the paste and its quotes back in one undo, however late the quotes came (ED-POB-14)", async () => {
+    await mount();
+    await paste(PASTE);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    try { await click(t.quote); } finally { clock.mockRestore(); }
+    expect(text()).toBe(`Uvod. „${PASTE}”`);
+    editor!.commands.undo();
+    expect(text()).toBe("Uvod. ");
+  });
+
   it.each(["full", "quota"])("keeps the work, selection and snippets on %s", async reason => {
     await mount();
     await paste(PASTE);

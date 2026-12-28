@@ -20,3 +20,8 @@ it("does not reuse bibliography from a different snapshot", () => {
   expect(studioSources({ ...doc, nodes: [] })).toEqual([{ ...expected, blocks: [] }]);
   expect(studioSources(null)).toEqual([]);
 });
+
+it("links a passage whose source is cited only inside a formatted footnote (ED-POB-38)", () => {
+  const note = { type: "footnote", text: "Vidi", content: [{ type: "text", text: "Vidi ", marks: [] }, citation] };
+  expect(studioSources({ ...doc, nodes: [{ id: "p1", children: [null, note] }] })).toEqual([{ ...expected, blocks: ["p1"] }]);
+});

@@ -11,9 +11,13 @@ export async function requestWorkDocx(
   versionId: string,
   signal: AbortSignal,
   request = browserTransport,
+  uncited?: string,
 ): Promise<WorkDocxResult> {
-  const query = new URLSearchParams({ format: "docx", versionId });
-  const response = await request(`${SERVER_PREFIX}works/${encodeURIComponent(documentId)}/export?${query}`, {
+  // ED-POB-106: the route with the uncited sources takes no `format`.
+  const [path, query] = uncited === undefined
+    ? ["export", new URLSearchParams({ format: "docx", versionId })]
+    : ["export/with-uncited", new URLSearchParams({ uncited, versionId })];
+  const response = await request(`${SERVER_PREFIX}works/${encodeURIComponent(documentId)}/${path}?${query}`, {
     method: "GET",
     headers: { Accept: DOCX },
     credentials: "same-origin",
@@ -33,4 +37,18 @@ export async function requestWorkDocx(
   }
 
   return { ok: true, blob: await response.blob(), snapshotSha256 };
+}
+
+/**
+ * ED-POB-106: the PDF of a work with uncited sources in its literature (API 1.497.0, not yet in the generated
+ * contract). The answer is read by the same checks as work.export-pdf.get.
+ */
+export async function requestUncitedPdf(assignmentId: string, documentId: string, uncited: string, request = browserTransport) {
+  const query = new URLSearchParams({ uncited });
+  const response = await request(
+    `${SERVER_PREFIX}assignments/${encodeURIComponent(assignmentId)}/works/${encodeURIComponent(documentId)}/export/pdf/with-uncited?${query}`,
+    { method: "GET", headers: { Accept: "application/json" }, credentials: "same-origin", cache: "no-store", redirect: "error" },
+  );
+  if (!response.ok) return { ok: false as const, status: response.status };
+  return { ok: true as const, status: response.status, body: (await response.json()) as unknown };
 }

@@ -1,7 +1,7 @@
 /* What stands with a work on "Moji radovi": its figures, its stages and the log of who opened it. */
 .figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 26px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
-.figures dd{margin:0;color:var(--ink-3);font-size:13px;line-height:1.4}
-.figures strong{display:block;color:var(--ink);font:500 30px/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.02em}
+.figures dd{margin:0;color:var(--ink-3);font-size:var(--fs-ui);line-height:1.4}
+.figures strong{display:block;color:var(--ink);font:500 var(--fs-page)/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.02em}
 
 /*
  * The stages: one row each, the same slots in the same order (Daniel 12. 12.). Mark, title with day and state, then the
@@ -18,7 +18,7 @@
 }
 .step:first-child { border-block-start: 0; padding-block-start: var(--space-1); }
 .head { grid-column: 2; display: grid; gap: 2px; min-width: 0; }
-.head > h3 { margin: 0; font: 600 14.5px/1.3 var(--ff-ui); letter-spacing: 0; color: var(--ink); overflow-wrap: anywhere; }
+.head > h3 { margin: 0; font: 600 var(--fs-ui)/1.3 var(--ff-ui); letter-spacing: 0; color: var(--ink); overflow-wrap: anywhere; }
 .step p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
 .head > .meta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); color: var(--ink-3); font-size: var(--fs-xs); }
 .meta > .day { min-inline-size: 3.5em; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
@@ -30,14 +30,14 @@
 .mark {
   grid-column: 1; grid-row: 1; box-sizing: border-box; display: grid; place-items: center;
   inline-size: var(--mark); block-size: var(--mark); border: 1px solid var(--line); border-radius: 50%;
-  color: var(--ink-3); font: 500 15px/1 var(--serif); font-variant-numeric: tabular-nums;
+  color: var(--ink-3); font: 500 var(--fs-md)/1 var(--serif); font-variant-numeric: tabular-nums;
 }
 .mark > svg { inline-size: 16px; block-size: 16px; }
 .step[data-current] > .mark { border-color: var(--ink); color: var(--ink); }
 .step[data-state="revision_requested"] > .mark { border: 1.5px solid var(--ink); color: var(--ink); }
 .step[data-state="approved"] > .mark { border-color: var(--ink); background: var(--ink); color: var(--card); }
 
-/* The slots: the files first, then the submit button of a fixed width, in every stage. */
+/* The slots: the files first, then the submit action in a slot of a fixed width, in every stage. */
 .actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: var(--space-2); }
 .filesButton {
   display: grid; place-items: center; inline-size: var(--target); block-size: var(--target); padding: 0;
@@ -45,8 +45,7 @@
 }
 .filesButton:hover, .filesButton[aria-expanded="true"] { color: var(--ink); background: var(--lift); }
 .filesButton:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
-.submitSlot { display: flex; inline-size: var(--submit); }
-.submitSlot > button { inline-size: 100%; }
+.submitSlot { display: flex; justify-content: flex-end; inline-size: var(--submit); }
 
 /* Under the row, in the title's column: the note, the revision deadline and the opened files. */
 .extra { grid-column: 2 / -1; display: grid; gap: var(--space-1); }
@@ -56,18 +55,18 @@
 .files { grid-column: 2 / -1; }
 .files[hidden] { display: none; }
 .files > section { display: grid; gap: var(--space-1); }
-.files > section > :is(h4, h5) { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0.02em; }
+.files > section > :is(h4, h5) { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; }
 .files > section > ul { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 
 /* Narrow: the slots move under the title, still the files first and the button after, the same in every stage. */
 @media (max-width: 640px) {
   .step { grid-template-columns: var(--mark) minmax(0, 1fr); }
-  .actions { grid-column: 2; grid-row: 2; }
-  .submitSlot { inline-size: auto; flex: 1; max-inline-size: var(--submit); }
+  .actions { grid-column: 2; grid-row: 2; margin-inline-start: -12px; }
+  .submitSlot { inline-size: auto; }
 }
 
 .notice{margin:8px 0 0;color:var(--ink-3)}
 
-.log{display:grid;gap:10px;margin-top:34px}
-.log h2{font:500 19px/1.25 var(--head);letter-spacing:-.01em}
+.log{display:grid;gap:4px;margin-top:22px}
+.log h2{font:600 var(--fs-title-sm)/1.25 var(--head);letter-spacing:-.01em}
 .log p{max-width:86ch}

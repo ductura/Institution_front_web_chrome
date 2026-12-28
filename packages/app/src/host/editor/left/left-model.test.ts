@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addDeadline, clean, daysUntil, zagrebDay, defaultState, goalStatus, pagesOf, parseDeadlines, parseStash, parseStates, parseTextMap,
-  parseThread, preview, progressRatio, readJson, keepVariant, stashAdd, stashRemove, withText, writeJson, MAX_STASH,
+  parseThread, preview, progressRatio, readJson, keepVariant, stashRemove, withText, writeJson, MAX_STASH,
 } from "./left-model";
 
 // WEB-2126: invented chapters, texts and dates only.
@@ -104,15 +104,19 @@ describe("local storage", () => {
     expect(keepVariant({ getItem: () => null, setItem: () => {} }, "key", original)).toBe("notKept");
   });
 
-  it("stashes newest first, drops blanks and caps the list", () => {
-    let items = stashAdd([], "prvi odlomak", "1", "t");
-    items = stashAdd(items, "   ", "2", "t");
-    items = stashAdd(items, "drugi odlomak", "3", "t");
-    expect(items.map((i) => i.id)).toEqual(["3", "1"]);
-    expect(stashRemove(items, "3").map((i) => i.id)).toEqual(["1"]);
-    let many = items;
-    for (let i = 0; i < MAX_STASH + 5; i += 1) many = stashAdd(many, `t${i}`, `n${i}`, "t");
-    expect(many).toHaveLength(MAX_STASH);
+  it("stashes newest first, drops blanks and refuses one above the limit without evicting any", () => {
+    let value: string | null = null;
+    const store = { getItem: () => value, setItem: (_key: string, raw: string) => { value = raw; } };
+    const add = (text: string, id: string) => keepVariant(store, "key", { id, text, at: "t" });
+    const ids = () => readJson(store, "key", parseStash, []).map((i) => i.id);
+    expect([add("prvi odlomak", "1"), add("   ", "2"), add("drugi odlomak", "3")]).toEqual(["kept", "notKept", "kept"]);
+    expect(ids()).toEqual(["3", "1"]);
+    expect(stashRemove(readJson(store, "key", parseStash, []), "3").map((i) => i.id)).toEqual(["1"]);
+    for (let i = 2; i < MAX_STASH; i += 1) expect(add(`t${i}`, `n${i}`)).toBe("kept");
+    const full = ids();
+    expect(full).toHaveLength(MAX_STASH);
+    expect(add("previše", "x")).toBe("full");
+    expect(ids()).toEqual(full);
     expect(parseStash([{ id: "a", text: "x", at: "t" }, { id: 1 }, { id: "b", text: "", at: "t" }])).toHaveLength(1);
     expect(preview("riječ ".repeat(30), 20).length).toBe(20);
   });

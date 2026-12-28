@@ -2,26 +2,25 @@
 .bubble {
   position: fixed; z-index: 38; display: flex; align-items: center; gap: 2px; padding: 4px;
   background: var(--menu-ground); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
-  box-shadow: var(--lift); font-family: var(--ff-ui); font-size: 12.5px;
-  max-width: var(--bubble-room); overflow-x: auto; scrollbar-width: none;
+  box-shadow: var(--lift); font-family: var(--ff-ui); font-size: var(--fs-sm);
+  /* ED-POB-01: what does not fit in one row goes to the next one, nothing slides sideways. */
+  flex-wrap: wrap; width: max-content; max-width: var(--bubble-room);
 }
-.bubble::-webkit-scrollbar { display: none; }
-.bubble > button {
+.bubble > button, .bubble > a {
+  display: inline-flex; align-items: center; text-decoration: none;
   flex: none; height: 30px; padding: 0 9px; border: 0; border-radius: var(--radius-sm);
   background: transparent; color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer;
 }
-.bubble > button:hover { background: var(--hover); }
-.bubble > button:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 1px; }
-@media (max-width: 640px) { .bubble > button { height: 38px; padding: 0 11px; } }
+.bubble > button:hover, .bubble > a:hover { background: var(--hover); }
+.bubble > button:focus-visible, .bubble > a:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 1px; }
+@media (max-width: 640px) { .bubble > button, .bubble > a { height: 38px; padding: 0 11px; } }
 /* ED-CIJELI: the colour grid of "Marker ▾" hangs under the bubble (prototype showBub `menu-hl`). */
-.bubble:has([data-marker-pop]) { overflow: visible; }
 .markerPop {
   position: absolute; left: 0; top: calc(100% + 6px); width: 260px; padding: 8px;
   background: var(--menu-ground); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
   box-shadow: var(--lift); color: var(--ink);
 }
 /* ED-ODABIR-KRATKI: "Više" widens the selection; its two choices hang under the bubble's right end. */
-.bubble:has([data-more-pop]) { overflow: visible; }
 .morePop {
   position: absolute; right: 0; top: calc(100% + 6px); display: grid; min-width: 180px; padding: 4px;
   background: var(--menu-ground); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
@@ -46,3 +45,25 @@
 .plus:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
 .plus > svg { width: 22px; height: 22px; }
 @media (pointer: coarse) { .plus { width: 44px; height: 44px; } }
+
+/* ED-POB-82: keep the grip in the margin, outside the writing area. */
+.grip, .dropLine { position: fixed; z-index: 37; }
+.grip {
+  width: 28px; height: 28px; border-radius: 50%; color: var(--ink);
+  background: var(--menu-ground); box-shadow: var(--lift); cursor: grab; touch-action: none; user-select: none;
+}
+.grip::before {
+  content: ""; display: block; position: absolute; inset: 5px 8px;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 1.6px) 0 0 / 6px 6px;
+}
+.grip:hover { background: var(--hover); }
+.grip:active { cursor: grabbing; }
+.dropLine { height: 3px; border-radius: 2px; background: var(--ink); pointer-events: none; }
+@media (pointer: coarse) { .grip { width: 44px; height: 44px; } }
+@media print { .grip, .dropLine { display: none; } }
+/* A level change stays in place. Show its direction instead of a line across the sheet. */
+.dropLine[data-shift]::after {
+  content: ""; position: absolute; right: 0; top: -4px; width: 8px; height: 8px;
+  border-top: 3px solid var(--ink); border-right: 3px solid var(--ink); transform: rotate(45deg);
+}
+.dropLine[data-shift="left"] { transform: rotate(180deg); }

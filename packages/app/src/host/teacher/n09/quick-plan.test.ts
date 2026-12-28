@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { quickPlan } from "./quick-plan";
 
-it.each([30, 60, 180])("budgets every millisecond of %i seconds including the last frame", seconds => {
+it.each([30, 120, 600])("budgets every millisecond of %i seconds including the last frame", seconds => {
   for (const total of [1, 2, 3, 37, 150, 151, 300, 900, 901, 1_000_000_000]) {
     const plan = quickPlan(total, seconds, [{ index: 2, weight: 5 }], [1, 4, total]);
     expect(plan).toHaveLength(Math.min(total, seconds * 5));

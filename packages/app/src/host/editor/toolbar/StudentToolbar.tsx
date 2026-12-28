@@ -17,7 +17,7 @@ import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
 import { useEscLayer } from "@/components/editor/esc-layers";
-import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
+import { useLocalEditorIfAny, useLocalIsolatedEditIfAny } from "@/components/editor/LocalDocument";
 import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
@@ -25,6 +25,7 @@ import { useDictation } from "@/components/editor/addons/dictation/useDictation"
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
 import { requestEditorGuide } from "@/components/editor/help/EditorHelpMenu";
 import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
+import { splitHr } from "../split/messages.hr";
 import { useOpenFind } from "@/components/editor/commands/open-find";
 import { editorCommandsHr } from "@/components/editor/commands/messages.hr";
 import { registerEditorToolbarActions } from "@/components/editor/commands/palette";
@@ -41,6 +42,7 @@ import { EditorWorkParts } from "@/components/editor/parts/EditorWorkParts";
 import { workPartsMessages } from "@/components/editor/parts/messages.hr";
 import type { ContextualWorkPart } from "@/components/editor/parts/WorkPartsDialog";
 import { useWorkPartLinks } from "@/components/editor/parts/useWorkPartLinks";
+import { setSplitOpen, useSplitOpen } from "@/components/editor/split/split-open";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import {
   glyphOf, insertChar, insertHole, pushRecent, readRecent, SPECIAL_CHARS, writeRecent,
@@ -49,7 +51,7 @@ import { askPrintPreview, askWordDownload } from "@/components/editor/print-expo
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { insertSourceAction } from "../sources-mention/new-source-request";
 import { exportText } from "@/components/editor/EarlierDraft";
-import { textWithFootnotes } from "@/lib/document/text-with-footnotes";
+import { workText } from "@/components/editor/work-text";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
@@ -57,8 +59,10 @@ import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/F
 import { formulaHostHr } from "../formula/messages.hr";
 import { mentorActionHr } from "../../../../../../src/components/editor/experience/work-experience.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
-import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
+import { useMarkerClick } from "../marker-click/MarkerClickHost";
+import { RICH_BLOCK_IDS, useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
+import { QuickTableGrid, quickTableOrigin, type TableOrigin } from "../table/QuickTableGrid";
 import { useTableHost } from "../table/TableHost";
 import { CaptionHost } from "../caption/CaptionHost";
 import { tableHr } from "../table/messages.hr";
@@ -75,6 +79,7 @@ import { requestPageJump } from "../status/PageJump";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { DEFAULT_PAGE_VIEW, keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
 import { LektaDialog } from "../lekta/LektaDialog";
+import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { PagedSheet } from "../paged/PagedSheet";
 import { useLastEdit } from "../writing-view/last-edit";
 import { useWritingView } from "../writing-view/use-writing-view";
@@ -98,6 +103,7 @@ import { ReadingSettingsDialog } from "../reading-settings/ReadingSettingsDialog
 import { moveChapterInEditor, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { BLOCK_ACTIONS, isBlockAction, requestSelectionAction } from "../selection-bubble/selection-action-event";
 import { placeFromFlags, type ContextAction, type CursorPlace } from "./context-button";
+import { contextObject, runObjectAction } from "./context-object";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
@@ -131,7 +137,7 @@ import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-t
 import { useCarryLook } from "./use-carry-look";
 import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
-import { citationAtCursor, removeCitation } from "../marks/cite-source";
+import { citationAtCursor, removeCitationAtCursor } from "../marks/cite-source";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
@@ -161,6 +167,7 @@ import { ExportTocDialog } from "../toc/ExportTocDialog";
 import { requestTocExport } from "../toc/toc-export-request";
 import { requestPregledView } from "../right/pregled-view";
 import { useSelectionActions } from "../selection-bubble/selection-actions";
+import { blockInUse, objectInUse, selectionInUse, writesOverHidden } from "../text-focus";
 import { requestSelfNote } from "../status/SelfNoteStatus";
 import { statusHostHr } from "../status/messages.hr";
 import { countTextWords } from "@/lib/i18n/length-line";
@@ -168,16 +175,18 @@ import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
+import { undoSentence } from "../undo-name/messages.hr";
+import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
 const localStore = () => window.localStorage;
 
-/** "Stavi tekst rada u međuspremnik": text with [n] marks and the footnote list (v3). False when refused. */
+/** "Stavi tekst rada u međuspremnik": the whole work as plain text (work-text.ts). False when refused. */
 async function copyWorkText(editor: Editor | null): Promise<boolean> {
   if (!editor || editor.isDestroyed) return false;
   try {
-    await globalThis.navigator.clipboard.writeText(textWithFootnotes(editor));
+    await globalThis.navigator.clipboard.writeText(workText(editor.state.doc));
     return true;
   } catch {
     return false;
@@ -187,11 +196,11 @@ async function copyWorkText(editor: Editor | null): Promise<boolean> {
 /** What the toast says after "Stavi tekst rada u međuspremnik" (prototype ACT.copy). */
 export const copyToastText = (ok: boolean): string => ok ? toolbarBehaviourHr.copyDone : toolbarBehaviourHr.copyFailed;
 
-/** Read the current draft locally, including unsubmitted edits and numbered footnotes. */
+/** Read the current draft locally, including unsubmitted edits and the text of tables and footnotes. */
 function downloadWorkText(editor: Editor | null): boolean {
   if (!editor || editor.isDestroyed) return false;
   try {
-    exportText(textWithFootnotes(editor), "rad.txt");
+    exportText(workText(editor.state.doc), "rad.txt");
     return true;
   } catch {
     return false;
@@ -281,6 +290,9 @@ export function cursorPlaceOf(s: EditorState): CursorPlace {
 export function hiddenContextActions(canCrossReference: boolean): ContextAction[] {
   return canCrossReference ? [] : ["heading.xref"];
 }
+
+/** The entries of Umetni that put something in place of the marked text (palette-hidden.ts has the same for "Svi alati"). */
+const WRITES_OVER: ReadonlySet<string> = new Set(["footnote", "xref", "table", "image", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "characters"]);
 
 /** Runs a context action over the editor; the cross-reference dialog comes from the shell. */
 export function runContextAction(editor: Editor | null, id: ContextAction, openCrossReference?: () => void): void {
@@ -387,13 +399,17 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     numbered: inNumberedList(editor),
     underline: !!editor && !editor.isDestroyed && !!editor.schema.marks?.underline && editor.isActive("underline"),
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
+    undoName: undoNameOf(editor),
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
     alignment: live(editor) && editor.isEditable ? alignmentOf(editor) : null,
     citation: live(editor) && editor.isEditable ? citationAtCursor(editor.state) : null,
+    object: live(editor) ? contextObject(editor)?.kind : undefined,
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
+    // Before the listener below, so the names are ready when it reads them.
+    if (editor && !editor.isDestroyed) trackUndoSteps(editor);
     // A transition (Daniel 7. 12.: at most 20 ms a letter): the read runs inside the browser's input event,
     // where React would draw the toolbar before the letter.
     const read = () => {
@@ -413,7 +429,11 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
       read();
     };
     editor.on("transaction", onTransaction);
-    return () => { editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
+    // NAR-1: entering a table's cell moves no selection; the context button still has to follow.
+    const dom = editor.view.dom;
+    const later = () => { requestAnimationFrame(() => { if (!editor.isDestroyed) read(); }); };
+    dom.addEventListener("focusin", later);
+    return () => { dom.removeEventListener("focusin", later); editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
   }, [editor, version]);
   return state;
 }
@@ -441,8 +461,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const readingMode = useContext(ReadingSlot);
   // ED-OGL-1: a work not started yet has the same bar without a document (no provider, so no editor: every tool that needs one is off).
   const editor = useLocalEditorIfAny();
+  const isolated = useLocalIsolatedEditIfAny();
+  const commitLektaFix = useMemo(() => !personal && assignmentId && documentId && isolated
+    ? commitFixWithPoint(editor, documentId, isolated) : undefined, [personal, assignmentId, documentId, isolated, editor]);
   const state = useEditorSnapshot(editor, confirmedWorkSchemaVersion);
   const theme = useSheetTheme();
+  const splitOpen = useSplitOpen();
   // The host title is separate from the manuscript; its outline includes first-level chapters.
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog, true);
   // The general academic work until the caller names a profile; the student's choice of rules is the server's (FAK-3).
@@ -485,7 +509,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     setDialog("parts");
   }, []);
   // ED-127: the selection the link goes on, kept while its dialog has the focus.
-  const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
+  const [linkAt, setLinkAt] = useState<{ doc: Editor["state"]["doc"]; from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   // FAK-21: pages with the title page are the default and what pages come back to.
@@ -533,6 +557,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const toast = useStudentToast();
   const look = useCarryLook(editor, writeOk, toast);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
+  const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open(RICH_BLOCK_IDS[0]));
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
   const startComment = () => {
@@ -541,9 +566,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     requestPanel("comments");
     askComment("");
   };
+  // ED-KRUG-01: an insertion waits for a cursor in the text while something is marked there (text-focus.ts).
+  const overHidden = () => {
+    if (!live(editor) || !writesOverHidden(editor)) return false;
+    toast(editorCommandsHr.allTools.caret, "error");
+    return true;
+  };
   const editVariant = (keep: boolean) => {
     if (!live(editor)) return;
     if (keep) {
+      if (!selectionInUse(editor)) { toast(editorCommandsHr.allTools.caret, "error"); return; }
       if (keepParagraphVariant(editor)) toast("Zadržana je prikazana inačica. Ostale su obrisane.");
       return;
     }
@@ -611,6 +643,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       .then((message) => { if (message) toast(message); })
       .finally(() => { changePending.current = false; });
   }, [documentId, editor, toast]);
+  // ED-POB-76: the palette's choice among a paragraph's variants, offered while the cursor stands in one.
+  useToolbarActionRequest("variantKeep", () => editVariant(true), !!state.variantGroup);
+  useToolbarActionRequest("variantAsk", () => editVariant(false), !!state.variantGroup);
   useToolbarActionRequest("nextChange", () => stepChange(1), !!editor && !!documentId);
   useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
   // DIKTAT-GOVOR-WEB-LOGIKA: null (no item, no command) unless our server offers dictation for this work.
@@ -682,7 +717,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (onLink) on.commands.extendMarkRange("link");
     const { from, to } = on.state.selection;
     // ED-OGL-4: with nothing selected the dialog asks for the link's text too (the sample's "Tekst").
-    setLinkAt({ from, to, href: (on.getAttributes("link").href as string | undefined) ?? "", text: from === to ? "" : linkTextOf(on, { from, to }), onLink });
+    setLinkAt({ doc: on.state.doc, from, to, href: (on.getAttributes("link").href as string | undefined) ?? "", text: from === to ? "" : linkTextOf(on, { from, to }), onLink });
   }, []);
   useEffect(() => {
     if (!writeOk || !editor || !linkAvailable(editor)) return;
@@ -693,7 +728,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => (editor && breaksPages ? listenPageBreakKey(editor, () => breakPage()) : undefined), [editor, breaksPages]);
 
   const needsAssignment = personal ? toolbarBehaviourHr.needsAssignment : undefined;
-  const [insertOpen, setInsertOpen] = useState(false);
+  // Capture the caret before the palette takes focus, not in its delayed onPick callback.
+  const [insertMenu, setInsertMenu] = useState<{ origin: TableOrigin | null } | null>(null);
+  const [quickTable, setQuickTable] = useState<TableOrigin | null>(null);
+  const closeQuickTable = useCallback(() => setQuickTable(null), []);
   const chapterOffered = useDialogOffered("chapter");
   const insert: MenuRow[] = withPendingInserts([
     ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
@@ -701,6 +739,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk || personal, hint: needsAssignment },
     { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk || personal, hint: needsAssignment },
     { id: "table", label: t.toolbar.insertItems.table, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
+    { id: "quickTable", label: tableHr.quick, disabled: !writeOk || !table.availability.enabled || !insertMenu?.origin,
+      hint: !table.availability.enabled ? table.availability.reason : tableHr.quickCaret },
     // ED-OGL-4: the sample's "Uredi tablicu"; whether the caret is in a table is read on the click.
     { id: "editTable", label: tableHr.editMenu, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
@@ -777,6 +817,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...textSizeItems(zoom),
     { kind: "heading", label: "Na zaslonu" },
     ...viewItems(clean, sheetToc),
+    // ED-POB-71: only where the page draws the second view of the work.
+    ...(editor && documentId && !personal ? [{ id: "splitView", label: `${splitOpen ? "✓ " : ""}${splitHr.menu}`, hint: splitHr.menuHint }] : []),
     ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
     // Prototype toolbar2.js 124: offered only where the gutter can be drawn (wider than 1050 px).
     ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewGutter", label: `${gutterOn ? "✓ " : ""}${marksHr.gutterToggle}` }] : []),
@@ -830,22 +872,23 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <Button tone="quiet" data-tool="cite" title={needsAssignment ?? toolbarBehaviourHr.barCiteTip} disabled={!writeOk || personal}
         onClick={() => { if (writeOk) insertSourceAction(editor, "cite"); }}>{toolbarBehaviourHr.barCite}</Button>
       <Button tone="quiet" data-tool="footnote" title={t.toolbar.insertItems.footnote} disabled={!writeOk || !v3.openInsert}
-        onClick={() => v3.openInsert?.("footnote")}>{t.toolbar.insertItems.footnote}</Button>
+        onClick={() => { if (!overHidden()) v3.openInsert?.("footnote"); }}>{t.toolbar.insertItems.footnote}</Button>
       <Button tone="quiet" data-tool="table" title={table.availability.enabled ? t.toolbar.insertItems.table : table.availability.reason} disabled={!writeOk || !table.availability.enabled}
-        onClick={() => table.open()}>{t.toolbar.insertItems.table}</Button>
+        onClick={() => { if (!overHidden()) table.open(); }}>{t.toolbar.insertItems.table}</Button>
       {!personal && <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
         onClick={startComment}>{toolbarBehaviourHr.barComment}</Button>}
       <Button tone="quiet" data-tool="char" title={t.toolbar.specialChar} disabled={!writeOk}
-        onClick={() => setDialog("characters")}>{t.toolbar.specialChar}</Button>
+        onClick={() => { if (!overHidden()) setDialog("characters"); }}>{t.toolbar.specialChar}</Button>
       <Button tone="quiet" data-tool="hole" title={toolbarBehaviourHr.barHoleTip} disabled={!writeOk}
-        onClick={() => { if (writeOk) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
+        onClick={() => { if (writeOk && !overHidden()) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       {!inBar && <span data-tool-sep="" aria-hidden="true" />}
-      <Menu label={t.toolbar.insert} tool="insert" onOpen={() => setInsertOpen(true)}
+      <Menu label={t.toolbar.insert} tool="insert" onOpen={() => setInsertMenu({ origin: quickTableOrigin(editor) })}
         items={[]} onSelect={() => {}} />
-      <InsertPalette open={insertOpen} title={t.toolbar.insert} onClose={() => setInsertOpen(false)}
+      <InsertPalette open={insertMenu !== null} title={t.toolbar.insert} onClose={() => setInsertMenu(null)}
         entries={insert.filter((r): r is Item => !("kind" in r))} onPick={(id) => {
+        if (WRITES_OVER.has(id) && overHidden()) return;
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "chapter" && writeOk) requestDialog("chapter");
         else if (id === "footnote") v3.openInsert?.("footnote");
@@ -857,6 +900,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if ((id === "box" || id === "language") && writeOk) richBlocks.open(id);
         else if (id === "image" && writeOk) image.open();
         else if (id === "table" && writeOk) table.open();
+        else if (id === "quickTable" && insertMenu?.origin) setQuickTable(insertMenu.origin);
         else if (id === "editTable" && writeOk) { if (!table.edit()) toast(tableHr.editNotInTable, "error"); }
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
         else if (id === "newSkeleton" && writeOk) setDialog("newSkeleton");
@@ -910,7 +954,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "next-change") stepChange(1);
         else if (id === "prev-change") stepChange(-1);
         else if (id === "keep-variant" || id === "ask-variant") editVariant(id === "keep-variant");
-        else if (id === "fromQuote" && live(editor) && !quoteToParagraph(editor)) toast("Postavite kursor u blok-citat.");
+        else if (id === "fromQuote" && live(editor)) {
+          if (!selectionInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
+          else if (!quoteToParagraph(editor)) toast("Postavite kursor u blok-citat.");
+        }
         // ED-POB-76: the same action as the right click and the palette, once the menu has given the focus back.
         else if ((id === "toQuote" || id === "toFootnote") && writeOk) setTimeout(() => runSelectionAction(id), 0);
         else if (isBlockAction(id) && writeOk) setTimeout(() => { requestSelectionAction(id); }, 0);
@@ -938,9 +985,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "readingSettings") setDialog("reading");
         else if (id === "jumpPage" && editor) requestPageJump(editor);
         else if (id === "pageFormat") setDialog("pageFormat");
-        else if (id === "resumeEdit") { if (!resumeEdit()) toast("U ovoj kartici još nema dostupnog mjesta pisanja."); }
+        else if (id === "resumeEdit") { if (!resumeEdit()) toast("Još nema zapamćenog mjesta pisanja."); }
         else if (id === "formatMarks") writingView.toggleMarks();
         else if (id === "compactGaps") writingView.toggleCompact();
+        else if (id === "splitView") setSplitOpen(!splitOpen);
         else if (id === "viewPages") togglePages();
         else if (id === "a4") toggleA4();
         else if (id === "structure") requestStructureRail();
@@ -1000,17 +1048,21 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,
           onSelect: () => setMarkerOpen(true) }}
         behaviour={{
+          undoText: state.undoName ? undoSentence(state.undoName) : undefined,
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
-          place: state.citation !== null ? { kind: "citation" } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
+          place: state.citation !== null ? { kind: "citation" } : state.object ? { kind: state.object } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
           hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
+            else if ((id === "quote.back" || id === "citation.remove") && live(editor) && !selectionInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
+            else if (id === "object.edit" && live(editor) && !blockInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
+            else if (id === "object.remove" && live(editor) && !objectInUse(editor)) toast(editorCommandsHr.allTools.caret, "error");
+            else if (id === "heading.xref" && overHidden()) return;
             else if (id === "citation.open") requestDialog("cite");
             else if (id === "citation.remove") {
-              const at = live(editor) ? citationAtCursor(editor.state) : null;
-              const tr = at === null ? null : removeCitation(editor!.state, at);
-              if (tr) { editor!.view.dispatch(tr); editor!.view.focus(); }
+              if (live(editor)) removeCitationAtCursor(editor);
             }
+            else if (id === "object.edit" || id === "object.remove") runObjectAction(editor, id, () => table.edit());
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools: readingMode?.active
@@ -1072,17 +1124,27 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         </div>
       </Dialog>
       {linkAt && editor && <LinkDialog initial={linkAt.href} initialText={linkAt.text} onClose={() => setLinkAt(null)}
-        onRemove={linkAt.onLink ? () => { setLinkAt(null); if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); } : undefined}
+        onRemove={linkAt.onLink ? () => {
+          if (!writeOk || !live(editor) || editor.state.doc !== linkAt.doc) return "stale";
+          if (!removeLinkAt(editor, linkAt) || editor.state.doc === linkAt.doc) return "refused";
+          setLinkAt(null);
+          toast(linkHr.removed);
+          return true;
+        } : undefined}
         onSave={(href, text) => {
+          if (!writeOk || !live(editor) || editor.state.doc !== linkAt.doc) return "stale";
           const done = applyLink(editor, href, linkAt, text);
           if (done === "invalid") return false;
+          // A command may run even when a transaction filter refuses its changes.
+          if (done !== "done" || editor.state.doc === linkAt.doc) return "refused";
           setLinkAt(null);
-          if (done === "done") toast(linkHr.done); else toast(linkHr[done], "error");
+          toast(linkHr.done);
           return true;
         }} />}
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
       {dialog === "lekta" && editor && assignmentId && <LektaDialog key={assignmentId} editor={editor} writable={writeOk}
-        schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} onClose={() => setDialog(null)} />}
+        schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} commitFix={commitLektaFix}
+        onClose={() => setDialog(null)} />}
       {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)}>
         {editor && <SectionPreview key={workPartsKey} editor={editor} />}
       </PageFormatDialog>}
@@ -1102,13 +1164,18 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           ...(!paged ? [{ id: "pageEstimate", label: marksHr.pages.toggle, checked: pageEstimate, onToggle: () => keepPageEstimate(!pageEstimate) }] : []),
           { id: "paged", label: pagedHr.menu, checked: paged, onToggle: togglePages },
           { id: "a4", label: pagedHr.print, checked: pageView === "a4", onToggle: toggleA4 },
+          ...(editor ? [{ id: "formatMarks", label: readingSettingsHr.marks, checked: writingView.marks, onToggle: writingView.toggleMarks }] : []),
+          ...(editor && paged ? [{ id: "compactGaps", label: readingSettingsHr.compact, checked: writingView.compact, onToggle: writingView.toggleCompact }] : []),
         ],
       }} />
       {v3.dialog}
       {formula.dialog}
       {code.dialog}
       {richBlocks.dialog}
+      {marks.dialog}
       {table.dialog}
+      {quickTable && <QuickTableGrid origin={quickTable} editor={editor} enabled={writeOk && table.availability.enabled}
+        insert={table.insert} onClose={closeQuickTable} />}
       {image.ui}
       <CaptionHost editor={editor} />
       {blocks.dialog}

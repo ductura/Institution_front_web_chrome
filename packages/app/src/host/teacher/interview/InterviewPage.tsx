@@ -5,11 +5,29 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { NotFoundState } from "../../states/States";
+import frameStyles from "../shell/teacher-frame.module.css";
 import stack from "../work/card-stack.module.css";
 import { interviewMessages as text } from "./messages.hr";
 import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQuestions, paragraphLabel, paragraphRefOf, pdfBytes, questionError, zagrebToIso } from "./model";
 import SuggestQuestions from "./SuggestQuestions";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
+
+function questionCell({ questionText, closing }: InterviewQuestion) {
+  return (
+    <div className={stack.stack} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+      <div>{questionText}</div>
+      {closing && (
+        <>
+          <div>
+            <strong>{text.closed(momentHr(closing.closedAt))}</strong>{" "}
+            {closing.systemError ? text.closedSystemError : text.closedNoSystemError}
+          </div>
+          <div>{text.closedReason(closing.reason)}</div>
+        </>
+      )}
+    </div>
+  );
+}
 
 type Fault = "unavailable" | "notFound" | "signedOut";
 /** Where a message stands: under the invitation, under the questions or in the appointment card. */
@@ -79,7 +97,9 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
   };
 
   const frame = (body?: ReactNode) => (
-    <PageFrame title={text.title} lede={text.notice} back={{ href: workHref, label: text.backToWork }}>{body}</PageFrame>
+    <div className={`${frameStyles.compact} ${frameStyles.calm}`}>
+      <PageFrame title={text.title} lede={text.notice} back={{ href: workHref, label: text.backToWork }}>{body}</PageFrame>
+    </div>
   );
 
   // 401: the shell leads to the AAI@EduHr sign-in, so the page says nothing. 404: "Stranica ne postoji".
@@ -136,7 +156,7 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
         {prep.explanations.length > 0 && (
           <ul className={stack.stack}>
             {prep.explanations.map((e) => (
-              <li key={e.id}>
+              <li key={e.id} style={{ overflowWrap: "anywhere" }}>
                 <strong>{e.questionId === null ? text.explanationGeneral : (prep.questions.find((q) => q.id === e.questionId)?.questionText ?? text.explanationGeneral)}</strong>
                 <p>{e.text}</p>
               </li>
@@ -155,8 +175,8 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             columns={[
               { id: "paragraph", header: text.colParagraph, rowHeader: true, cell: (q) => paragraphLabel(q.paragraphRef) },
               { id: "how", header: text.colHow, cell: (q) => (q.mine ? text.howTeacher : text.howOther) },
-              { id: "question", header: text.colQuestion, cell: (q) => q.questionText },
-              { id: "remove", header: text.colRemove, cell: (q) => (q.mine
+              { id: "question", header: text.colQuestion, cell: questionCell },
+              { id: "remove", header: text.colAction, cell: (q) => (q.mine && !q.closing
                 ? <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button> : null) },
             ]}
           />
@@ -199,7 +219,7 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             <div className={stack.stack}>
               <TextField label={text.heldLabel} type="date" value={heldDay} onChange={(e) => setHeldDay(e.target.value)} />
               <div className={stack.acts}>
-                <Button disabled={!invited} onClick={() => (heldDay === "" ? setNotice({ scope: "appointment", text: text.heldEmpty }) : void act("appointment", () => port.markHeld(documentId, heldDay)))}>{text.markHeld}</Button>
+                <Button tone="secondary" disabled={!invited} onClick={() => (heldDay === "" ? setNotice({ scope: "appointment", text: text.heldEmpty }) : void act("appointment", () => port.markHeld(documentId, heldDay)))}>{text.markHeld}</Button>
               </div>
             </div>
           )}

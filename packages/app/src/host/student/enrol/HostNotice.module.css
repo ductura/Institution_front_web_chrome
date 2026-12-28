@@ -12,16 +12,16 @@
 .marks li>span:first-child{flex:none;width:12px;font-family:var(--ff-ui);font-weight:600}
 .marks[data-mark=yes] li>span:first-child{color:#1c7a5f}
 .marks[data-mark=no] li>span:first-child{color:#a3362b}
-.why{display:block;color:var(--ink-3);font-size:14px;font-style:italic}
-.source{color:var(--ink-3);font-size:14px}
-.clause summary,.whole summary{min-height:44px;padding:10px 0;font:600 14px/1.5 var(--ff-ui);cursor:pointer}
+.why{display:block;color:var(--ink-3);font-size:var(--fs-ui);font-style:italic}
+.source{color:var(--ink-3);font-size:var(--fs-ui)}
+.clause summary,.whole summary{min-height:44px;padding:10px 0;font:600 var(--fs-ui)/1.5 var(--ff-ui);cursor:pointer}
 .clause details[open]{display:grid;gap:10px}
 .whole{margin-top:26px;border-top:1px solid var(--line)}
 .whole>.clause:first-of-type{border-top:0}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 36px}
 .cols>section{display:grid;gap:10px;align-content:start}
 .end{display:grid;gap:8px;margin-top:14px;padding-top:20px;border-top:1px solid var(--line)}
-.seen.seen{display:flex;align-items:center;gap:8px;margin-top:6px;font:600 14px/1.5 var(--ff-ui);color:#1c6a53}
+.seen.seen{display:flex;align-items:center;gap:8px;margin-top:6px;font:600 var(--fs-ui)/1.5 var(--ff-ui);color:#1c6a53}
 .seen svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 
 /* Beside the sheet: what matters first, then the confirmation, which stays in view while the notice is read. */
@@ -29,13 +29,13 @@
 .last{grid-row:2;padding-top:20px;border-top:1px solid var(--line);margin-top:20px}
 .first~article{grid-row:1/span 2}
 .ack{display:grid;gap:12px}
-.ack label{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5;cursor:pointer}
+.ack label{display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-ui);line-height:1.5;cursor:pointer}
 .ack input{flex:none;--check-size:20px;--check-top:1px;accent-color:var(--accent)}
 .ack button{width:100%}
 .ack button[aria-disabled=true]{opacity:.55}
 
 /* F4-STU-R11 (E-6c): what changed between two versions of the notice. */
-.changes{width:100%;margin-top:22px;border-collapse:collapse;text-align:left;font:13.5px/1.45 var(--ff-ui)}
+.changes{width:100%;margin-top:22px;border-collapse:collapse;text-align:left;font:var(--fs-ui)/1.45 var(--ff-ui)}
 .changes caption{padding-bottom:8px;text-align:left;font-weight:600}
 .changes :is(th,td){padding:7px 10px;border:1px solid var(--line);vertical-align:top}
 .changes th{font-weight:600;overflow-wrap:break-word}

@@ -208,3 +208,11 @@ describe("buildStoredZip", () => {
     expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
   });
 });
+
+it("draws a line around every cell of a table", () => {
+  const nodes = [{ type: "table" as const, id: id(1), rows: [["Vrt", "Broj"], ["Prvi", "2"], ["Drugi", "3"]], header: true, stripes: false, landscape: false }];
+  const tex = buildTex({ schemaVersion: 4, sources: [], nodes }, { title: "T", citations });
+  const grid = /\\begin\{tabular\}\{(.*?)\}\n(.*?)\n\\end\{tabular\}/su.exec(tex)!;
+  expect(grid[1]).toBe("|l|l|");
+  expect(grid[2]!.split("\n").map((row) => row.endsWith("\\hline"))).toEqual([true, true, true, false, true]);
+});

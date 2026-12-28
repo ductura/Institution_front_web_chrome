@@ -89,8 +89,6 @@
   margin: 0;
   font-size: var(--fs-2xs);
   font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
   color: var(--accent);
 }
 
@@ -121,6 +119,20 @@
   line-height: 1.55;
   color: var(--ink-2);
   text-wrap: pretty;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1h);
+  font-size: var(--fs-ui);
+  color: var(--ink-2);
+}
+
+/* The question on its own line, the answers side by side below it. */
+.choice > span {
+  flex-basis: 100%;
 }
 
 .foot {

@@ -10,6 +10,7 @@ import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import { ICONS, LookPage } from "../look/Look";
 import look from "../look/look.module.css";
 import study from "../study/study.module.css";
@@ -41,6 +42,8 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
   const [list, setList] = useState<ListRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  // The new material stays while another one is being read.
+  useUnsentSource((text) => (text === draft.title || text === draft.text ? { fill: true } : null));
   const [error, setError] = useState<{ field: string; error: FieldError } | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);

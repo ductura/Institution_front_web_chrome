@@ -3,6 +3,7 @@
 import { Checkbox } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ICONS } from "../../student/look/Look";
 import look from "../../student/look/look.module.css";
 import { Files, Rules, Run, Sheet, ToolPage, Work, fill, label } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
@@ -141,7 +142,7 @@ function Comments({ door }: { door: Door }) {
           <Files name="commented" text={c.file} hint={fill(c.hint, { mb: MAX_FILE_MB })}
             onFiles={(files) => { run.current += 1; setReading(false); setFile(files[0] ?? null); setProblem(null); setOutcome(null); setTasks([]); }} />
           <div className={styles.run}>
-            <button type="button" className={look.btn} disabled={reading} onClick={() => void read()}>{c.read}</button>
+            <button type="button" className={look.btn} disabled={reading} onClick={() => void read()}>{c.read}{ICONS.arrow}</button>
             <p role="status" data-part="comments">{status}</p>
           </div>
         </>
@@ -158,7 +159,7 @@ function Comments({ door }: { door: Door }) {
                   {task.unsupported ? null : (
                     <div>
                       <strong>{task.userStatus === "addressed" ? c.addressed : c.open}</strong>
-                      <button type="button" onClick={() => setTasks((prev) => setAddressed(prev, task.id, task.userStatus !== "addressed"))}>
+                      <button type="button" className={look.btn} onClick={() => setTasks((prev) => setAddressed(prev, task.id, task.userStatus !== "addressed"))}>
                         {task.userStatus === "addressed" ? c.reopen : c.markAddressed}
                       </button>
                     </div>

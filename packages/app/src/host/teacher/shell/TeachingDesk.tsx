@@ -104,9 +104,12 @@ function TeachingHeader({ label }: { label?: string | undefined }) {
   </div>;
 }
 
+// The course list screens keep the smaller title of the other list pages.
+const listPages = new Set([home, course + "/popis-studenata", "/nastavnik/kolegiji-i-kodovi", home + "/[courseId]/zbirni-pregled"]);
+
 export function TeachingDesk({ path, label, children }: { path: string; label: string; children: ReactNode }) {
   if (!paths.has(path)) return <>{children}</>;
-  return <div className={styles.desk} data-teaching={path === home ? "courses" : coursePages.has(path) ? "course" : taskPages.has(path) ? "assignment" : "page"}>
+  return <div className={styles.desk} data-teaching={path === home ? "courses" : coursePages.has(path) ? "course" : taskPages.has(path) ? "assignment" : "page"} data-list={listPages.has(path) ? "" : undefined}>
     <TeachingHeader label={path === home ? undefined : label} />
     {children}
   </div>;

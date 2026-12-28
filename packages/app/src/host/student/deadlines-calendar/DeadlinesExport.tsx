@@ -92,7 +92,7 @@ export function DeadlinesExport({ rows, save = saveFile }: { rows: readonly Task
         </p>
         <p className={study.fine} id={note}>{open ? <><span className={look.sr}>{hrCount(listed.length, t.desk.deadlineForms)}. </span>{t.icsNote}</> : none}</p>
       </div>
-      <section className={`${study.sheet} ${styles.sheet}`} aria-label={d.inFile}>
+      <section className={styles.sheet} aria-label={d.inFile}>
         <header>
           <h2>{d.inFile}</h2>
           <span>{ICS_FILE}</span>

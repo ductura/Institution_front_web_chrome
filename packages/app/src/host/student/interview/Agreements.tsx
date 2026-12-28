@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Button } from "@ductura/ui";
 
 import { useRegion } from "../../settings/region/use-region";
 import { ListSkeleton } from "../../states/ListSkeleton";
@@ -11,7 +10,7 @@ import { changePlan, planSnapshot, refreshPlan, serverPlanSnapshot, subscribePla
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
 import { interviewMessages as text } from "./messages.hr";
-import { shownDate } from "./model";
+import { wordDate } from "./model";
 import type { AgreementsRead, InterviewPort } from "./port";
 import styles from "./Interview.module.css";
 
@@ -50,19 +49,19 @@ export default function Agreements({ read, documentId, assignmentId, held, onSig
 
   return (
     <section className={styles.agreed}>
-      <h2 className={sheet.head}>{text.agreedTitle}</h2>
+      <h2 className={styles.head}>{text.agreedTitle}</h2>
       {list === null || list.kind === "signedOut" ? <ListSkeleton label={text.agreedLoading} />
-        : list.kind === "unavailable" ? <LoadAlert body={text.agreedUnavailable} retry={{ label: text.retry, onRetry: retry }} />
+        : list.kind === "unavailable" ? <LoadAlert body={<>{text.agreedUnavailable} <button type="button" className={styles.act} onClick={retry}>{text.retry}</button></>} />
           : list.items.length === 0 ? <p className={look.quiet}>{text.agreedEmpty}</p> : (
             <>
               {plan.status === "loading" && <p role="status" className={look.quiet}>{text.planLoading}</p>}
-              {plan.status === "unavailable" && <LoadAlert body={text.planUnavailable} retry={{ label: text.retry, onRetry: () => void refreshPlan(assignmentId) }} />}
+              {plan.status === "unavailable" && <LoadAlert body={<>{text.planUnavailable} <button type="button" className={styles.act} onClick={() => void refreshPlan(assignmentId)}>{text.retry}</button></>} />}
               {plan.status === "unsaved" && <p role="alert" className={sheet.error}>{text.planUnsaved}</p>}
               {usable && full && <p role="status" className={look.quiet}>{text.planFull.replace("{max}", String(MAX_STEPS))}</p>}
               <ul>
                 {list.items.map((item) => (
                   <li key={item.id}>
-                    <p className={look.quiet}>{shownDate(item.heldOn, region)}, {item.topic}</p>
+                    <p className={styles.sub}>{wordDate(item.heldOn, region)}, {item.topic}</p>
                     {item.disputed ? (
                       <><p>{item.agreed}</p><p className={look.quiet}>{text.agreedDisputed}</p></>
                     ) : (
@@ -70,12 +69,12 @@ export default function Agreements({ read, documentId, assignmentId, held, onSig
                         {stepsOfAgreement(item.agreed).map((step) => (
                           <li key={step} className={styles.step}>
                             <span>{step}</span>
-                            {planned.has(step) && plan.status === "ready" ? <span role="status" className={look.quiet}>{text.inPlan}</span> : (
+                            {planned.has(step) && plan.status === "ready" ? <span role="status" className={styles.done}>{text.inPlan}</span> : (
                               // An unsaved step is already on the page's list: the same edit sends the list again.
-                              <Button tone="quiet" aria-label={text.addToPlanOf.replace("{step}", step)} disabled={!usable || (full && !planned.has(step))}
+                              <button type="button" className={styles.act} data-opens aria-label={text.addToPlanOf.replace("{step}", step)} disabled={!usable || (full && !planned.has(step))}
                                 onClick={() => void changePlan(assignmentId, (steps) => steps.some((s) => s.text === step) ? steps : addStep(steps, step))}>
                                 {text.addToPlan}
-                              </Button>
+                              </button>
                             )}
                           </li>
                         ))}

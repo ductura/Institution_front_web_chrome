@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { REASON_MAX, type Decision, type MentorshipCall, type MentorshipRequest } from "../../../../../../src/client/mentorship-requests";
+import { DEFAULT_REGION } from "../../settings/region/region";
 import { useRegion } from "../../settings/region/use-region";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
 import { submitDecision, type DecisionNote, type RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
@@ -31,6 +32,16 @@ export function RequestsCard({ read, here, call, note, onNote, onDecided, onRetr
   const [declining, setDeclining] = useState<MentorshipRequest | null>(null);
   const [reason, setReason] = useState("");
   const [dialogError, setDialogError] = useState<string | null>(null);
+
+  // "Zahtjev poslan 1. 11. 2026.": the day as written in a sentence, unless the person chose another date format.
+  const sentLine = (at: string) => {
+    const shown = region.date(at);
+    // The default dd.mm.yyyy without its leading zeros and with the spaces of running text.
+    const day = region.region.dateFormat === DEFAULT_REGION.dateFormat
+      ? shown.split(".").filter(Boolean).map((part) => `${Number(part)}.`).join(" ")
+      : shown;
+    return t.sentOn.replace("{date}.", day.endsWith(".") ? day : `${day}.`);
+  };
 
   async function decide(request: MentorshipRequest, decision: Decision, text = "") {
     if (busy !== null) return;
@@ -71,17 +82,17 @@ export function RequestsCard({ read, here, call, note, onNote, onDecided, onRetr
             const name = request.studentName ?? t.unnamed;
             const mine = busy?.id === request.requestId;
             const type = workTypes[request.workType] ?? "";
-            const sent = t.sentOn.replace("{date}", region.dateTime(request.requestedAt));
+            const sent = sentLine(request.requestedAt);
             return (
               <CalmRow key={request.requestId} marks={{ "data-testid": "mentorship-request" }}
-                title={name} meta={type === "" ? sent : `${type}, ${sent}`}
+                title={name} meta={type === "" ? sent : `${type}, ${sent.charAt(0).toLocaleLowerCase("hr")}${sent.slice(1)}`}
                 actions={(
                   <>
                     <Button size="small" busy={mine && busy?.decision === "approve"} disabled={busy !== null && !mine}
                       aria-label={`${t.approve}: ${name}`} onClick={() => void decide(request, "approve")}>
                       {mine && busy?.decision === "approve" ? t.approving : t.approve}
                     </Button>
-                    <Button size="small" tone="secondary" disabled={busy !== null} aria-label={`${t.decline}: ${name}`}
+                    <Button size="small" tone="ghost" disabled={busy !== null} aria-label={`${t.decline}: ${name}`}
                       onClick={() => { setDeclining(request); setReason(""); setDialogError(null); }}>
                       {t.decline}
                     </Button>

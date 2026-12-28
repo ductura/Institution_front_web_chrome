@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 // PROC-DODATAK-WORD: the student's screen "Poveži dokument iz Worda" in jsdom with a test double for the client.
 // Invented identifiers, codes and text only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recordLimitsMessages as limits } from "../../shared/record-limits/messages.hr";
 import { addinWordText as t } from "./messages.hr";
 
 const signIn = vi.hoisted(() => vi.fn());
@@ -68,6 +70,18 @@ async function click(name: string | RegExp) {
 const stateText = () => host.querySelector("[data-testid=addin-state]")?.textContent;
 
 describe("Poveži dokument iz Worda", () => {
+  it("ends with what the record does not see or show, closed until asked for (R-32)", async () => {
+    const { call } = apiOf({ "student.addin-link.get": () => ok({ link: PAIRED, records: [RECORD], recordCount: 1 }) });
+    await render(call);
+    const section = host.querySelector("[data-record-limits]")!;
+    expect(section.textContent).toContain(limits.title);
+    expect(section.textContent).toContain(limits.person);
+    expect(section.hasAttribute("open")).toBe(false);
+    // The column beside it already says the add-in never takes the clipboard.
+    expect(section.textContent).not.toContain(limits.clipboard);
+    expect([...section.querySelectorAll("li")]).toHaveLength(limits.notSeenItems.length + limits.notShownItems.length - 1);
+  });
+
   it("plays only snapshots of this pairing, oldest first, and stops on a manual selection", async () => {
     vi.useFakeTimers();
     const newer = { ...RECORD, recordId: "r2", receivedAt: "2026-12-13T10:03:00.000Z" };
@@ -360,7 +374,7 @@ describe("Poveži dokument iz Worda", () => {
       await click(t.newCode);
       await click(t.newCodeAgain);
       await advance(WATCH_MS);
-      expect(host.textContent).toContain(t.unavailable);
+      expect(host.textContent).toContain(besideRetry(t.unavailable));
       await act(async () => { finish(ok({ code: "JKLMNPQR", link: { ...PENDING, linkId: "new" } }, 201)); });
       await advance(WATCH_MS);
       expect(checks).toBe(2);
@@ -404,7 +418,7 @@ describe("Poveži dokument iz Worda", () => {
       await advance(WATCH_MS);
       update(new Error("offline"));
       await advance(PAIRED_WATCH_MS);
-      expect(host.textContent).toContain(t.unavailable);
+      expect(host.textContent).toContain(besideRetry(t.unavailable));
       if (resume === "visible") await visibility(true);
       else await advance(300_000);
       const count = calls.length;
@@ -515,12 +529,12 @@ describe("Poveži dokument iz Worda", () => {
       const count = calls.length;
       await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
       await advance(30_000);
-      expect(host.textContent).toContain(t.unavailable);
+      expect(host.textContent).toContain(besideRetry(t.unavailable));
       for (let retry = 1; retry <= 2; retry++) {
         await advance(WATCH_MS);
         expect(calls).toHaveLength(count + retry);
         await advance(30_000);
-        expect(host.textContent).toContain(t.unavailable);
+        expect(host.textContent).toContain(besideRetry(t.unavailable));
       }
       await advance(60_000);
       expect(calls).toHaveLength(count + 2);
@@ -649,7 +663,7 @@ describe("Poveži dokument iz Worda", () => {
       answer = failure === "timeout" ? delayed : fail(503, "unavailable");
       await advance(PAIRED_WATCH_MS);
       if (failure === "timeout") await advance(30_000);
-      expect(host.textContent).toContain(t.unavailable);
+      expect(host.textContent).toContain(besideRetry(t.unavailable));
       expect(host.querySelector("dialog")).toBe(dialog);
       expect(dialog?.open).toBe(true);
       expect(host.querySelector("[data-testid=addin-text]")).toBe(record);
@@ -657,7 +671,7 @@ describe("Poveži dokument iz Worda", () => {
       answer = paired;
       await click(t.retry);
       await act(async () => { finish(ok(EMPTY)); });
-      expect(host.textContent).not.toContain(t.unavailable);
+      expect(host.textContent).not.toContain(besideRetry(t.unavailable));
       expect(host.querySelector("[data-testid=addin-text]")).toBe(record);
       expect(stateText()).toContain("programa Word");
       await click(t.end);
@@ -677,7 +691,7 @@ describe("Poveži dokument iz Worda", () => {
       await advance(PAIRED_WATCH_MS);
       const count = calls.length;
       await advance(31_000);
-      expect(host.textContent).toContain(t.unavailable);
+      expect(host.textContent).toContain(besideRetry(t.unavailable));
       await act(async () => { finish(ok({ ...EMPTY, link: PAIRED })); });
       expect(stateText()).toContain("programa Word");
       await advance(PAIRED_WATCH_MS);
@@ -694,7 +708,7 @@ describe("Poveži dokument iz Worda", () => {
       await advance(PAIRED_WATCH_MS);
       const count = calls.length;
       await advance(30_000);
-      expect(host.textContent).toContain(t.unavailable);
+      expect(host.textContent).toContain(besideRetry(t.unavailable));
       const stalled = signals.at(-1);
       expect(stalled?.aborted).toBe(false);
       expect(calls).toHaveLength(count);
@@ -723,7 +737,7 @@ describe("Poveži dokument iz Worda", () => {
       session.update(new Error("offline"));
       await advance(WATCH_MS);
       expect(code()).toBeNull();
-      expect(host.textContent).toContain(t.unavailable);
+      expect(host.textContent).toContain(besideRetry(t.unavailable));
       return session;
     }
 
@@ -837,10 +851,10 @@ describe("Poveži dokument iz Worda", () => {
     expect(host.textContent).toContain(t.gone);
     expect(host.textContent).not.toContain(t.none);
     await render(apiOf({ "student.addin-link.get": () => fail(503, "unavailable") }).call);
-    expect(host.textContent).toContain(t.unavailable);
+    expect(host.textContent).toContain(besideRetry(t.unavailable));
     expect(host.textContent).not.toContain(t.none);
     await render(apiOf({ "student.addin-link.get": () => new Error("offline") }).call);
-    expect(host.textContent).toContain(t.unavailable);
+    expect(host.textContent).toContain(besideRetry(t.unavailable));
     await render(apiOf({ "student.addin-link.get": () => fail(401, "unauthorized") }).call);
     expect(signIn).toHaveBeenCalledWith(`/aplikacija/student/zadatak/${A}/dokument-iz-worda`);
   });

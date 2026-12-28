@@ -5,7 +5,7 @@ import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import { GOLDEN_IDS, goldenRecord } from "./golden-records.fixture";
 import { answerReplay, type ReplayWorkerMessage } from "./replay-answer";
 import { replayStepsFor } from "./replay-format";
-import { buildReplayPlayer, type ReplayPlayer, type ReplayRecord } from "./replay-player";
+import { buildReplayPlayer, replayStepReferences, type ReplayPlayer, type ReplayRecord } from "./replay-player";
 import { BLOCK_A, BLOCK_D, buildRecord, jcsOf, recordSchema, serverReplayer, sha, startNode } from "./replay-record.fixture";
 import { buildRecordV3, citeAndFootnote, typeAt, V3_START_JCS } from "./replay-record-v3.fixture";
 import { buildRecordV4, splitAtV4, typeAtV4, V4_START_JCS } from "./replay-record-v4.fixture";
@@ -44,6 +44,9 @@ function expectSame(got: Played, want: Played) {
   expect([got.total, got.end, got.entries]).toEqual([want.total, want.end, want.entries]);
   // An empty record has no document at all, not even a start.
   const places = Array.from({ length: want.entries.length === 0 ? 0 : want.total + 1 }, (_, i) => i);
+  const left = replayStepReferences(got)!;
+  const right = replayStepReferences(want)!;
+  for (const i of places) expect(left.at(i)).toEqual(right.at(i));
   expect(thrown(() => got.documentAt(0))).toEqual(thrown(() => want.documentAt(0)));
   for (const i of [...places, ...places.toReversed()]) expect(got.documentAt(i)).toEqual(want.documentAt(i));
   for (const i of places.slice(1)) expect(got.documentBefore(i)).toEqual(want.documentBefore(i));
@@ -135,6 +138,8 @@ describe("a worker that does not do the work", () => {
   const WRONG: [string, (answer: Answer) => unknown][] = [
     ["nothing", () => undefined], ["another shape", () => ({ ok: true })], ["an unknown refusal", () => ({ ok: false, reason: "elsewhere" })],
     ["another build's format", documentsOf(() => ({ format: 2 }))],
+    ["a missing segment digest", answer => ({ ...answer, segmentHashes: answer.segmentHashes.slice(1) })],
+    ["a different chain head", answer => ({ ...answer, segmentHashes: [...answer.segmentHashes.slice(0, -1), "0".repeat(64)] })],
     ["a change left out", (answer) => ({ ...answer, changes: answer.changes.slice(1) })],
     ["a document left out", documentsOf(({ after }) => ({ after: after.slice(1) }))],
     ["a block that is not there", documentsOf(({ documents }) => ({ documents: documents.map((one, i) => (i === 3 ? [...one, 1e6] : one)) }))],

@@ -22,14 +22,16 @@ export default function RhythmSection({ documentId, call = readRhythm, plain = f
   /** Inside a window: no card of its own, and one line until it is opened. */
   plain?: boolean;
 }) {
-  const [state, setState] = useState<RhythmState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const request = useMemo(() => ({ documentId, call, attempt }), [documentId, call, attempt]);
+  const [result, setResult] = useState<{ request: typeof request; state: RhythmState } | null>(null);
   useEffect(() => {
     let active = true;
-    setState({ kind: "loading" });
-    void call(documentId).then((read) => { if (active) setState(read); }, () => { if (active) setState({ kind: "unavailable" }); });
+    const finish = (state: RhythmState) => { if (active) setResult({ request, state }); };
+    void request.call(request.documentId).then(finish, () => finish({ kind: "unavailable" }));
     return () => { active = false; };
-  }, [call, documentId, attempt]);
+  }, [request]);
+  const state: RhythmState = result?.request === request ? result.state : { kind: "loading" };
   return <RhythmView plain={plain} state={state} onRetry={() => setAttempt((n) => n + 1)} />;
 }
 
@@ -48,6 +50,7 @@ export function RhythmView({ state, onRetry, plain = false }: { state: RhythmSta
   const [pages, setPages] = useState(1);
   const rows = useMemo(() => (state.kind === "ready" ? rowsOf(state.bursts, region) : []), [state, region]);
   const shown = visibleRows(rows, pages);
+  if (state.kind === "off") return null;
   const body = (
       <div data-part="rhythm" data-state={state.kind}>
         <p className="note">{t.intro}</p>
@@ -61,6 +64,7 @@ export function RhythmView({ state, onRetry, plain = false }: { state: RhythmSta
           </>
           : rows.length === 0 ? <p className="note">{t.empty}</p>
           : <>
+            <p>{t.usual}</p>
             <p className="meta">{t.part}</p>
             <DataTable caption={t.caption(shown.length, rows.length)} columns={COLUMNS} rows={shown} rowKey={(row) => row.id} empty={t.empty} />
             {shown.length < rows.length && <Button tone="secondary" onClick={() => setPages((n) => n + 1)}>{t.more}</Button>}

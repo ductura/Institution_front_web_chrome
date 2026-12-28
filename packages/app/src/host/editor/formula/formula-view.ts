@@ -4,12 +4,15 @@
 // drawn formula asks the host to open the dialog; the plugin never changes the document.
 import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import type { EditorView, NodeView } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
+
+import { crossReferenceTargets } from "../../../../../editor-core/src/editor/cross-references.ts";
 
 import type { ToolKey } from "../rules/profiles.ts";
 import type { FormulaKind } from "./limits.ts";
 import { formulaHostHr as t } from "./messages.hr.ts";
 import { paintFormula } from "./paint.ts";
+import { isSubNumbered } from "./align.ts";
 import { renderTex } from "./render.ts";
 
 export type FormulaAvailability = { enabled: true } | { enabled: false; reason: string };
@@ -68,32 +71,52 @@ export function openFormulaOf(view: EditorView, pos: number): (() => void) | nul
 /** Whether the formula can be edited; with `run` the host also opens it. */
 type FormulaViewSpec = { readonly openFormula?: (target: FormulaTarget, run: boolean) => boolean };
 
-function drawFormula(node: PmNode, kind: FormulaKind): NodeView {
+/** The number the decorations give a block formula. */
+const numberOf = (decorations: readonly Decoration[]): string | undefined =>
+  decorations.map((d) => (d as unknown as { type: { attrs?: Record<string, string> } }).type.attrs?.["data-number"]).find((n) => n !== undefined);
+
+function drawFormula(node: PmNode, kind: FormulaKind, decorations: readonly Decoration[]): NodeView {
   const dom = document.createElement(kind === "block" ? "div" : "span");
   dom.setAttribute(kind === "block" ? "data-formula" : "data-inline-formula", "");
   dom.setAttribute("data-tex", String(node.attrs.tex));
   dom.setAttribute("title", t.editHint);
-  const paint = (tex: string) => {
-    const shown = renderTex(tex, kind === "block");
+  const paint = (tex: string, number: string | undefined) => {
+    const shown = renderTex(tex, kind === "block", number);
+    // The rows carry the number themselves, so it is not drawn a second time beside the formula.
+    dom.toggleAttribute("data-subnumbered", kind === "block" && isSubNumbered(tex));
     if (shown.html) paintFormula(dom, shown.html); // KaTeX output only; trust is off in renderTex
     else dom.textContent = tex; // refused or empty: show the source, never a blank
     dom.setAttribute("data-tex", tex);
   };
-  paint(String(node.attrs.tex));
+  paint(String(node.attrs.tex), numberOf(decorations));
   return {
     dom,
-    update: (next) => {
+    update: (next, around) => {
       if (next.type !== node.type) return false;
       node = next;
-      paint(String(next.attrs.tex));
+      paint(String(next.attrs.tex), numberOf(around));
       return true;
     },
     ignoreMutation: () => true,
   };
 }
 
+// TEH-3: the number beside a block formula is the one a cross reference to it shows, so both change together.
+const drawnNumbers = new WeakMap<PmNode, DecorationSet>();
+function formulaNumbers(doc: PmNode): DecorationSet {
+  let set = drawnNumbers.get(doc);
+  if (!set) {
+    set = DecorationSet.create(doc, crossReferenceTargets(doc).filter((target) => target.group === "equations")
+      .map(({ pos, text }) => Decoration.node(pos, pos + doc.nodeAt(pos)!.nodeSize, { "data-number": text })));
+    drawnNumbers.set(doc, set);
+  }
+  return set;
+}
+
 /** Draws the formula atoms with KaTeX; `onOpen` runs on a double click of one (never in a read-only editor). */
-export function formulaViewPlugin(onOpen: (target: FormulaTarget) => void, canEdit: () => boolean): Plugin {
+export function formulaViewPlugin(
+  onOpen: (target: FormulaTarget) => void, canEdit: () => boolean, onQuick?: (target: FormulaTarget) => void,
+): Plugin {
   return new Plugin({
     key: formulaViewKey,
     openFormula: (target: FormulaTarget, run: boolean) => {
@@ -102,9 +125,17 @@ export function formulaViewPlugin(onOpen: (target: FormulaTarget) => void, canEd
       return true;
     },
     props: {
+      decorations: (state) => formulaNumbers(state.doc),
       nodeViews: {
-        [FORMULA_NODE.block]: (node) => drawFormula(node, "block"),
-        [FORMULA_NODE.inline]: (node) => drawFormula(node, "inline"),
+        [FORMULA_NODE.block]: (node, _view, _pos, decorations) => drawFormula(node, "block", decorations),
+        [FORMULA_NODE.inline]: (node, _view, _pos, decorations) => drawFormula(node, "inline", decorations),
+      },
+      // ED-POB-95: a plain click opens the small field. The click still selects the formula, as before.
+      handleClickOn: (view, _pos, node, nodePos, event) => {
+        if (!onQuick || !canEdit() || !view.editable || event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) return false;
+        const target = formulaAt(view.state.doc, nodePos);
+        if (target && target.tex === String(node.attrs.tex)) onQuick(target);
+        return false;
       },
       handleDoubleClickOn: (view, _pos, node, nodePos) => {
         if (!canEdit() || !view.editable) return false;

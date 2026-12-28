@@ -1,6 +1,7 @@
 // ED-21 (NF2-P21): Izvori are reachable without a mouse and axe finds nothing in them; the recovery offer is a
 // status region that exists before its text does. History and the submission steps have their own axe specs
 // (work-history, restore-diff, viz-puno-predaja). The server is the VIZ "puno" scenario; every text is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -15,6 +16,7 @@ async function openEditor(page: Page) {
     if (result === "hang") return undefined;
     return route.fulfill(result);
   });
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(sheet).toBeVisible({ timeout: 20_000 });

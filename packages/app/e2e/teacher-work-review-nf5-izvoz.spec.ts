@@ -29,7 +29,11 @@ const FINDING = {
   runWords: 12, recordedAt: "2026-11-01T10:00:00.000Z", attachedAt: "2026-11-02T10:00:00.000Z", explanation: null,
 };
 
-async function fakeServer(page: Page, { practice = false }: { practice?: boolean } = {}) {
+async function fakeServer(page: Page, { practice = false, reported = false } = {}) {
+  const summary = reported ? {
+    ...SUMMARY, recordState: "has_gaps",
+    stepsNotReceived: { evidenceKind: "declared", items: [{ previousEndedAt: "2026-11-10T09:30:00.000Z", nextStartedAt: "2026-11-10T09:30:00.000Z" }] },
+  } : SUMMARY;
   let detailsFail = false;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -49,9 +53,9 @@ async function fakeServer(page: Page, { practice = false }: { practice?: boolean
       case `/api/v1/teacher/assignments/${assignmentId}/grade`: return practice
         ? route.fulfill({ status: 409, json: { error: "practice_assignment" } }) : route.fulfill({ json: { eligible: true } });
       case `/api/v1/assignments/${assignmentId}/works/${documentId}/export/pdf`: return route.fulfill({ json: PDF });
-      case "/api/v1/process-summary": return route.fulfill({ json: SUMMARY });
+      case "/api/v1/process-summary": return route.fulfill({ json: summary });
       case "/api/v1/process-summary/details": return detailsFail ? route.fulfill({ status: 503, json: { error: "unavailable" } })
-        : route.fulfill({ json: { summary: SUMMARY, activeEditingMinutes: 12, keyEvents: [{ kind: "ai-transfer", at: { from: "2026-11-10T09:10:00.000Z", to: "2026-11-10T09:10:00.000Z" } }] } });
+        : route.fulfill({ json: { summary, activeEditingMinutes: 12, keyEvents: [{ kind: "ai-transfer", at: { from: "2026-11-10T09:10:00.000Z", to: "2026-11-10T09:10:00.000Z" } }] } });
       case `/api/v1/works/${documentId}/event-disputes`: return route.fulfill({ json: { disputes: [{ disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "paste.1", text: "Ogledno objašnjenje studenta.", createdAt: "2026-11-11T10:00:00.000Z" }] } });
       case `/api/v1/works/${documentId}/comment-drafts`: return route.fulfill({ json: { drafts: [{ threadId: "00000000-0000-4000-8000-0000000000a9", commentId: "00000000-0000-4000-8000-0000000000a8", position: 1, text: "Ogledni nacrt.", anchor: null, state: "open", createdWindow: "2026-11-12T12:00:00.000Z" }] } });
       case `/api/v1/works/${documentId}/origin-thresholds/v2`: return route.fulfill({ json: { comparison: [{ origin: "pasted_unknown", state: "for_review", measuredPercent: 10, thresholdPercent: 5 }] } });
@@ -96,11 +100,37 @@ test("PG-11: on paper every view prints under the header, without tabs or button
   await expect(page.locator("[data-print-only]")).toContainText("nije dokaz autorstva");
   await expect(page.getByRole("tablist")).toBeHidden();
   await expect(page.locator('[data-nf5="PG-11"]')).toBeHidden();
+  await expect(page.locator("[data-print-limits]")).toBeVisible();
   for (const nf of ["PG-3", "PG-5", "PG-7", "PG-9"]) await expect(page.locator(`[data-nf5="${nf}"]`)).toBeVisible();
   await expect(page.getByRole("heading", { name: t.tabSummary })).toBeVisible();
   await page.emulateMedia({ media: "screen" });
   await expect(page.locator("[data-print-only]")).toBeHidden();
   await expect(page.locator('[data-nf5="PG-3"]')).toBeHidden();
+});
+
+test("PG-11: a reported gap and its replay link fit on A4 while the side rail moves", async ({ page }) => {
+  await fakeServer(page, { reported: true });
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto(review + "?kartica=sazetak");
+  const places = page.locator('[data-nf5="PG-5"]');
+  const row = places.getByRole("row", { includeHidden: true }).filter({ hasText: "Vrsta dokaza: izjavljeno." });
+  await row.waitFor({ state: "attached" });
+  const shellPage = page.locator("[data-page]").filter({ has: places });
+  const left = await shellPage.evaluate((el) => el.getBoundingClientRect().left);
+  await page.emulateMedia({ media: "print" });
+  await page.setViewportSize({ width: 794, height: 1123 }); // A4 at 96 CSS px per inch.
+  await expect(row).toBeVisible();
+  // Hold the first frame of the shell's 220 ms slide so a slow run cannot miss the clipping.
+  await shellPage.evaluate((el, start) => {
+    const dx = start - (el as HTMLElement).offsetLeft;
+    const slide = el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], 220);
+    slide.pause();
+    slide.currentTime = 0;
+  }, left);
+  await expect(row.getByRole("link", { name: p.placesJump })).toBeVisible();
+  const bounds = await row.evaluate((el) => el.getBoundingClientRect().toJSON());
+  expect(bounds.left).toBeGreaterThanOrEqual(0);
+  expect(bounds.right).toBeLessThanOrEqual(794);
 });
 
 test("PG-11: a practice assignment offers neither export nor print", async ({ page }) => {

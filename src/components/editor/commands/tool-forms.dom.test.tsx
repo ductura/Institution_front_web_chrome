@@ -71,7 +71,7 @@ it("asks for the text of a footnote first and then inserts it as one paragraph",
   write(field, " Prema analizi\nobjava. ");
   go();
   await wait();
-  expect(insert).toHaveBeenCalledExactlyOnceWith("Prema analizi objava.");
+  expect(insert).toHaveBeenCalledExactlyOnceWith("Prema analizi objava.", null);
   expect(onRun).not.toHaveBeenCalled();
 });
 

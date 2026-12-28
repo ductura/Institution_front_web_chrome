@@ -7,6 +7,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { workFrameMessages as text } from "../n06/messages.hr";
 import { pauseText, rhythmOf, sessionShare, type SessionRow } from "../n06/timeline-model";
 import type { useTimeline } from "../n06/useTimeline";
+import { rhythmMessages as rhythmText } from "../review/rhythm/messages.hr";
 import { KindIcon } from "../n09/KindIcon";
 import { at, characters, duration } from "../n10/model";
 import { sessionLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
@@ -24,7 +25,7 @@ export default function SessionFigures({ rows, open, first, bursts, replayHref, 
     <div className={styles.session}>
       <div className={styles.sessionLine}>
         <h3 id="odabrana-sesija" ref={line} tabIndex={-1}>{text.sessionOf(open.index + 1, rows.length)}</h3>
-        <span>{open.day}, {open.time}</span>
+        <span>{open.day}, {open.time.replace(" – ", " do ")}</span>
         <span>{duration(open.minutes)}</span>
         {open.words !== null && <span>{m.words(open.words)}</span>}
       </div>
@@ -41,6 +42,7 @@ export default function SessionFigures({ rows, open, first, bursts, replayHref, 
           {open.pastes.map((p, i) => <li key={i}>{m.events.paste}: {at(p.at.from)}, {characters(p.characters)}</li>)}
           {open.restored && <li>{bursts === null || open.inserted ? text.sRestored : text.sRestoredSpeed}</li>}
         </ul>
+        {bursts !== null && <p className={styles.quiet}>{speed !== null && !open.inserted && `${text.speedSessionBasis} `}{open.pauseBefore !== null && `${text.pauseBasis} `}{rhythm !== null && rhythm.bursts > 0 && `${text.rhythmBasis} `}{rhythmText.usual}</p>}
       </details>
     </div>
   );

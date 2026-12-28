@@ -10,14 +10,18 @@ import { MomentContext } from "./MomentContext";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
-import type { FinishedWork } from "./event-facts";
-import { EventFacts } from "./EventFacts";
+import { lateSegments, type FinishedWork } from "./event-facts";
+import { rowEvidence } from "./made/session-panel";
+import { eventMessages } from "./event.messages.hr";
+import { Arrival, EventFacts } from "./EventFacts";
+import { StepExplanation } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import css from "./Explore.module.css";
 
 type Props = {
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
+  gaps: readonly { beforeIndex: number }[];
   spans: readonly SessionSpan[];
   bookmarks: Bookmarks;
   initial: number;
@@ -31,6 +35,32 @@ type Props = {
 
 const kinds: PinKind[] = ["type", "delete", "replace", "paste", "studio", "format"];
 const batch = 30;
+const receiptBatch = 5;
+
+function LateReceipts({ items, onPick }: { items: ReturnType<typeof lateSegments>; onPick: (index: number) => void }) {
+  const [offset, setOffset] = useState(0);
+  const start = offset < items.length ? offset : 0;
+  const end = Math.min(start + receiptBatch, items.length);
+  return <details className={css.more}>
+    <summary>{eventMessages.lateTitle}</summary>
+    <p>{eventMessages.lateScope}</p>
+    <p>{eventMessages.lateTimes}</p>
+    <ol key={start} className={css.around} aria-label={eventMessages.lateTitle}>
+      {items.slice(start, end).map(({ index, segment, arrival }) => <li key={segment}>
+        <button type="button" onClick={() => onPick(index)}>
+          <strong>{eventMessages.lateStep(index, segment + 1)}</strong>
+          <span><Arrival arrival={arrival} /></span>
+        </button>
+      </li>)}
+    </ol>
+    {items.length > receiptBatch && <div className={css.pages}>
+      <button type="button" aria-disabled={!start} onClick={() => start && setOffset(start - receiptBatch)}>{eventMessages.latePrevious}</button>
+      <span role="status">{start + 1}–{end} / {items.length}</span>
+      <button type="button" aria-disabled={end === items.length} onClick={() => end < items.length && setOffset(end)}>{eventMessages.lateNext}</button>
+    </div>}
+  </details>;
+}
+
 function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, after: boolean) {
   const before = edit.before ?? "", next = edit.after ?? "";
   const text = after ? next : before;
@@ -82,8 +112,9 @@ function useViewHistory(initial: number) {
   return { view: views[at]!, visit, endEdit, move, back: at > 0, forward: at < views.length - 1 };
 }
 
-export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+export function Explore({ changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
+  const receipts = useMemo(() => lateSegments(changes), [changes]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
   const { view, visit, endEdit, move, back, forward } = useViewHistory(initial);
   const { query, session, kind, marked, chosen, external } = view;
@@ -166,6 +197,10 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     box.scrollTop = target ? target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 2 : 0;
   }, [step, current]);
   const filter = (patch: Partial<View>, edit?: Edit) => visit({ chosen: step || chosen, external: null, ...patch }, edit);
+  const evidence = (group: ChangeGroup) => {
+    const kind = rowEvidence(changes, group);
+    return kind && <span className={css.evidence} data-evidence={kind}>{eventMessages.level(kind)}</span>;
+  };
   return <section className={css.explore} aria-labelledby="rp-explore-title" data-explore="">
     <div className={css.heading}>
       <h2 id="rp-explore-title" tabIndex={-1}>Pregled promjena</h2>
@@ -191,26 +226,29 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     <HiddenCount result={hidden} />
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
       <button type="button" onClick={() => visit({ external: null })}><u>Vrati rezultate</u></button></p>}
-    {!current ? <div className={css.empty} role="status">
+    {!current && <div className={css.empty} role="status">
       <p>{marked && !bookmarks.items.length ? pm.bookmarksEmpty : "Nema promjena za odabrane uvjete."}</p>
       <button type="button" onClick={() => visit(filtersOff)}>Prikaži sve promjene</button>
-    </div> : <div className={css.columns}>
+    </div>}
+    {(current || receipts.length > 0) && <div className={css.columns}>
       <div className={css.index}>
-        <div className={css.list} role="group" aria-label="Rezultati pretrage">
+        {receipts.length > 0 && <LateReceipts items={receipts} onPick={go} />}
+        {current && <div className={css.list} role="group" aria-label="Rezultati pretrage">
           {filtered.slice(offset, offset + batch).map(g => <button key={g.first} type="button" ref={g === current ? active : null}
             aria-current={g === current ? "true" : undefined} onClick={() => pick(g.last)}>
             <span>{g.session !== null && pm.session(g.session)}<small>{pm.range(g.first, g.last)}</small></span>
             <strong>{groupTitle(g)}</strong>
             <span>{preview(g)}</span>
+            {evidence(g)}
           </button>)}
-        </div>
+        </div>}
         {filtered.length > batch && <div className={css.pages}>
           <button type="button" disabled={!offset} onClick={() => pick(filtered[offset - batch]!.first)}>Prethodno</button>
           <span>{offset + 1}–{Math.min(filtered.length, offset + batch)} / {filtered.length}</span>
           <button type="button" disabled={offset + batch >= filtered.length} onClick={() => pick(filtered[offset + batch]!.first)}>Sljedeće</button>
         </div>}
       </div>
-      <div className={css.paper}>
+      {current && <div className={css.paper}>
         <div className={css.heading}>
           <span aria-live="polite">{current.session !== null && pm.session(current.session) + ", "}promjena {step}</span>
           <button type="button" aria-pressed={bookmarks.has(step)} onClick={() => bookmarks.toggle(step)}>
@@ -232,11 +270,12 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
             onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
           <span>{current.last}</span>
         </div>}
-        <MomentContext groups={groups} histories={histories} step={step} title={groupTitle} onPick={go} />
+        <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
+        {change && <StepExplanation step={step} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
-      </div>
+      </div>}
     </div>}
     {marked && current && <p>{pm.bookmarksLead}</p>}
   </section>;

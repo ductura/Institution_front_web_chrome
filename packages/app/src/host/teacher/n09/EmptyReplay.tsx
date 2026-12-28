@@ -11,8 +11,8 @@ import session from "./made/SessionPanel.module.css";
 import palettes from "./Palette.module.css";
 import styles from "./Replay.module.css";
 
-// Only a verified record with neither changes nor gaps reaches this view.
-export function EmptyReplay({ format }: { format?: PageFormat }) {
+// An assignment without a work has no record to verify. Keep it distinct from a verified empty record.
+export function EmptyReplay({ format, beforeStart }: { format?: PageFormat; beforeStart?: string }) {
   const [navigation, setNavigation] = useState(false);
   return (
     <div className={`${styles.video} ${palettes.palette}`} data-overview={navigation ? "navigation" : "wide"} data-empty-replay="">
@@ -25,7 +25,7 @@ export function EmptyReplay({ format }: { format?: PageFormat }) {
       <section data-made="" className={made.card} aria-labelledby="rp-made">
         <header className={made.top}><h2 id="rp-made">{madeMessages.title}</h2></header>
         <div className={styles.emptyChart}>
-          <strong>Nema zabilježenih promjena.</strong>
+          {beforeStart ? <strong role="status">{beforeStart}</strong> : <strong>Nema zabilježenih promjena.</strong>}
           <p>Ovdje će se nakon prve zabilježene promjene prikazati sesije pisanja i poglavlja rada.</p>
         </div>
       </section>
@@ -37,7 +37,7 @@ export function EmptyReplay({ format }: { format?: PageFormat }) {
           </div>
         </div>
       </section>
-      <div className={styles.folds}><RecordLimits /></div>
+      {!beforeStart && <div className={styles.folds}><RecordLimits /></div>}
     </div>
   );
 }

@@ -214,12 +214,14 @@ describe("N-07 while the assignment hides its students' names (ARH-S8c)", () => 
     expect(loadPdf).not.toHaveBeenCalled();
     expect(host!.textContent).not.toContain(SHA.slice(0, 8));
     expect(host!.textContent).not.toContain("Ime studenta nije dostupno");
+    expect(host!.textContent).not.toContain(text.assignmentVersion);
   });
 
   it("a receipt still being made says so", async () => {
     withheld = { kind: "zadrzano_ceka", revision: 1 };
     await show();
     expect(host!.textContent).toContain(text.withheldPendingBody);
+    expect(host!.textContent).not.toContain(text.assignmentVersion);
     expect(button(text.pdf)).toBeNull();
   });
 });

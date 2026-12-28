@@ -115,3 +115,18 @@ describe("WorkDigest (NTE-RS-1)", () => {
     }
   });
 });
+
+it("R-53: a figure with a place on the page links there, the others stay text", async () => {
+  await act(async () => { root.render(h(WorkDigest, { port: port(Promise.resolve({ kind: "ready", document: DOC })), documentId: "rad-ogledni-a",
+    summary: SUMMARY, details: null, links: { words: "#kako-je-nastao", record: "#sm-praznine" } })); });
+  expect([...host.querySelectorAll("li[data-figure] a[data-jump]")].map((a) => [a.closest("li")!.getAttribute("data-figure"), a.getAttribute("href")]))
+    .toEqual([["words", "#kako-je-nastao"], ["record", "#sm-praznine"]]);
+});
+
+it("R-27: says the writing time is derived only when a time is shown", async () => {
+  await show(port(Promise.resolve({ kind: "ready", document: DOC })));
+  expect(host.textContent).toContain(t.derived);
+  await act(async () => { root.render(h(WorkDigest, { port: port(Promise.resolve({ kind: "ready", document: DOC })), documentId: "rad-ogledni-a",
+    summary: SUMMARY, details: null })); });
+  expect(host.textContent).not.toContain(t.derived);
+});

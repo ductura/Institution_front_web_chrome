@@ -16,6 +16,7 @@ import { homeText as t } from "./messages.hr";
 import { rowRoute, type TaskRow } from "./model";
 import { MAX_STEP_LENGTH, type Step } from "./plan";
 import { longDay, shortDay, weekdayName } from "./week";
+import { StepMove, type Moves } from "./WeekMove";
 import { dayFraction, type DayItems } from "./week-items";
 import styles from "./WeekPage.module.css";
 import { addWritingSession, opensSession, sessionTargets } from "./writing-session";
@@ -35,6 +36,7 @@ export type WeekDesk = {
   /** The days proposed for writing, not in the plan yet. */
   readonly proposed?: ReadonlyMap<string, ProposedDay>;
   readonly toggle: (taskId: string, stepId: string, done: boolean) => void;
+  readonly moves: Moves;
 };
 
 /** Mount the shared read only on demand. A required notice is always opened through its own page. */
@@ -144,7 +146,7 @@ export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
   const add = useRef<HTMLButtonElement>(null);
   const close = () => { setAdding(false); requestAnimationFrame(() => add.current?.focus()); };
   return (
-    <li className={styles.day} data-empty={(empty && !adding) || undefined} data-when={today ? "today" : day < desk.today ? "past" : undefined} aria-labelledby={headingId} {...(today ? { "aria-current": "date" as const } : {})}>
+    <li className={styles.day} data-empty={(empty && !adding) || undefined} data-when={today ? "today" : day < desk.today ? "past" : undefined} aria-labelledby={headingId} data-day={day} {...(today ? { "aria-current": "date" as const } : {})}>
       <h2 id={headingId} tabIndex={-1} className={styles.head}>
         <span className={styles.name}>{weekdayName(day)}</span>{" "}
         <b>{Number(day.slice(8))}.</b><span className={look.sr}>{shortDay(day).slice(shortDay(day).indexOf(" "))}</span>
@@ -170,6 +172,7 @@ export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
                 <button type="button" role="checkbox" className={look.step} aria-checked={step.done} aria-label={w.toggleStep.replace("{text}", step.text)}
                   onClick={() => desk.toggle(row.id, step.id, !step.done)}><span>{ICONS.tick}</span>{step.text}</button>
                 <TaskContext row={row} day={day} desk={desk} stepId={step.id} />
+                <StepMove row={row} step={step} today={desk.today} moves={desk.moves} />
               </li>
             ))}
           </ul>

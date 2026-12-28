@@ -1,4 +1,4 @@
-import { parseVerificationCode, readVerificationFields, type VerificationCode } from "@/components/public-verification/code";
+import { parseVerificationCode, readConfirmationCode, readVerificationFields, type VerificationCode } from "@/components/public-verification/code";
 import type { VerificationState } from "@/components/public-verification/VerificationForm";
 import type { VerificationResult } from "@/components/public-verification/verify-receipt";
 
@@ -31,10 +31,11 @@ export function fragmentCode(hash: string): { readonly code: VerificationCode | 
 
 /**
  * The code the form sends: the two fields, or, when only the first is filled,
- * the text of the QR code pasted there ("r=…&o=…"). Null when it is not valid.
+ * a printed confirmation code or the QR fragment pasted there ("r=…&o=…"). Null when it is not valid.
  */
 export function formCode(code: VerificationCode): VerificationCode | null {
-  return code.fingerprint.trim() === "" ? parseVerificationCode(code.receiptId) : readVerificationFields(code);
+  if (code.fingerprint.trim() !== "") return readVerificationFields(code);
+  return readConfirmationCode(code.receiptId.trim()) ?? parseVerificationCode(code.receiptId);
 }
 
 export type Verify = (code: VerificationCode) => Promise<VerificationResult>;

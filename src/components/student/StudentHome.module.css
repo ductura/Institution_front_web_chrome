@@ -9,7 +9,7 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 48px clamp(16px, 4vw, 44px) 64px;
-  font-size: 16px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 
@@ -39,7 +39,7 @@
 .title {
   margin: 0;
   font-family: var(--ff-display);
-  font-size: var(--fs-h1);
+  font-size: var(--fs-title-lg);
   font-weight: 500;
   line-height: 1.08;
   letter-spacing: -0.025em;
@@ -48,7 +48,7 @@
 
 .lede {
   margin: 8px 0 0;
-  font-size: 25px;
+  font-size: var(--fs-display-sm);
   line-height: 1.25;
   color: var(--ink-2);
 }
@@ -63,7 +63,7 @@
   border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--fs-ui);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -80,14 +80,14 @@
 
 .plus {
   color: var(--accent);
-  font-size: 25px;
+  font-size: var(--fs-display-sm);
   line-height: 1;
 }
 
 .sectionTitle {
   margin: 20px 0 16px;
   font-family: var(--ff-display);
-  font-size: var(--fs-h2);
+  font-size: var(--fs-title-sm);
   font-weight: 500;
   line-height: 1.08;
   letter-spacing: -0.025em;
@@ -122,11 +122,11 @@
 /* Design alignment 27. 11. 2026. (A5): every size is a step of the existing type scale. */
 @media (max-width: 1250px) {
   .title {
-    font-size: var(--fs-h2);
+    font-size: var(--fs-title-lg);
   }
 
   .enroll {
-    font-size: 13.5px;
+    font-size: var(--fs-ui);
     padding-inline: 16px;
   }
 }
@@ -141,12 +141,12 @@
   }
 
   .title {
-    font-size: 32px;
+    font-size: var(--fs-title-lg);
     line-height: 1.15;
   }
 
   .lede {
-    font-size: 20px;
+    font-size: var(--fs-title);
     line-height: 1.45;
   }
 
@@ -156,6 +156,6 @@
   }
 
   .sectionTitle {
-    font-size: 32px;
+    font-size: var(--fs-title-sm);
   }
 }

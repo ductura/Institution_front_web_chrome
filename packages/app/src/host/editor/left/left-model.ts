@@ -120,13 +120,11 @@ export const MAX_STASH = 50;
 export const MAX_STASH_TEXT = 20_000;
 
 // Only new snippets have a length limit. Earlier versions stored longer text that must survive a read and rewrite.
+/** Reads above the limit of new pieces: the undo of "Vrati" may put one back on a list filled up since. */
 export function parseStash(raw: unknown): StashItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item): StashItem[] => isRecord(item) && typeof item.id === "string" && typeof item.text === "string" && typeof item.at === "string" && item.text !== ""
-    ? [{ id: item.id, text: item.text, at: item.at }] : []).slice(0, MAX_STASH);
-}
-export function stashAdd(items: readonly StashItem[], text: string, id: string, at: string): StashItem[] {
-  return text.trim() === "" ? [...items] : [{ id, text, at }, ...items].slice(0, MAX_STASH);
+    ? [{ id: item.id, text: item.text, at: item.at }] : []).slice(0, MAX_STASH * 2);
 }
 /** A replacement must keep the original in full, without evicting any earlier snippet.
  * Read at the point of replacement: the dialog can outlive a change in another tab. */
@@ -138,7 +136,7 @@ export function keepVariant(store: Store, key: string, original: StashItem): "ke
     if (raw.length >= MAX_STASH) return "full";
     const items = parseStash(raw);
     if (items.length !== raw.length || original.text.trim() === "") return "notKept";
-    const next = stashAdd(items, original.text, original.id, original.at);
+    const next = [original, ...items];
     if (!writeJson(store, key, [original, ...raw])) return "notKept";
     const read = readJson(store, key, parseStash, []);
     return read.length === next.length && read.every(({ id, text, at }, i) =>

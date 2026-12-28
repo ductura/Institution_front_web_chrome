@@ -1,8 +1,12 @@
 import type { FacultyRules } from "../format-check/format-rules-port";
 
-export type CaptionPlaces = { readonly table: "above" | "below"; readonly figure: "above" | "below" };
-/** The usual places: a table's title above it, a picture's under it. */
-export const USUAL_CAPTIONS: CaptionPlaces = { table: "above", figure: "below" };
+export type CaptionPlaces = {
+  readonly table: "above" | "below"; readonly figure: "above" | "below";
+  /** A line around every cell, or only three: above, under the heading row and below. */
+  readonly tableLines: "grid" | "three";
+};
+/** The usual look: a table's title above it, a picture's under it, and a line around every cell. */
+export const USUAL_CAPTIONS: CaptionPlaces = { table: "above", figure: "below", tableLines: "grid" };
 
 const bag = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? value as Record<string, unknown> : {});
 
@@ -16,5 +20,8 @@ export function captionPlacesOf(faculty: FacultyRules | null): CaptionPlaces {
     const named = places.map((at) => at[what]).filter((at) => at !== undefined && at !== null);
     return named.length > 0 && named.every((at) => at === place);
   };
-  return { table: only("table", "below") ? "below" : "above", figure: only("figure", "above") ? "above" : "below" };
+  return {
+    table: only("table", "below") ? "below" : "above", figure: only("figure", "above") ? "above" : "below",
+    tableLines: faculty.tableLines ?? "grid",
+  };
 }

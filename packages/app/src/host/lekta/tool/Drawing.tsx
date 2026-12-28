@@ -50,5 +50,5 @@ const DRAWN: Record<ToolKind, ReactNode> = {
   ),
 };
 
-/** What a tool does, drawn on a piece of paper: no words, no figures that could be taken for a result. */
+/** What a tool does, drawn in lines: no words, no figures that could be taken for a result. */
 export const Drawing = ({ kind }: { kind: ToolKind }) => <svg viewBox="0 0 240 124" aria-hidden="true">{DRAWN[kind]}</svg>;

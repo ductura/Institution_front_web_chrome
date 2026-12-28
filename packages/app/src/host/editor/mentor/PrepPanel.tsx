@@ -1,10 +1,10 @@
 "use client";
 
 // WEB-NF6-RUNDA (NF-6 MK-10, prototype prepMake / prepSend): "Složi iz rada" composes the preparation in the
-// browser, the student edits it, then "Pošalji mentoru" (a message, confirmed by the server before it says
+// browser, the student edits it, then "Pošalji poruku uz rad" (a message, confirmed by the server before it says
 // so) or "Kopiraj". The note "zapis o unosu, ne o autorstvu" stays with the text.
 import { ActionRow, Button, TextArea } from "@ductura/ui";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { prepText } from "./mentor-model";
 import { mentorCardHr } from "./messages.hr";
@@ -26,6 +26,8 @@ export function PrepPanel({ port, words, editable, onCopy, questions }: {
 }) {
   const [step, setStep] = useState<Step>({ kind: "empty" });
   const [note, setNote] = useState<Note>(null);
+  const audienceId = useId();
+  const sending = useRef(false);
   const [busy, setBusy] = useState(false);
 
   const make = async () => {
@@ -34,10 +36,12 @@ export function PrepPanel({ port, words, editable, onCopy, questions }: {
     setStep(input === null ? { kind: "unavailable" } : { kind: "ready", text: prepText({ ...input, questions: questions?.() ?? [] }) });
   };
   const send = async (text: string) => {
-    if (busy) return;
+    if (!editable || sending.current) return;
     if (text.length > MAX_MESSAGE) { setNote({ kind: "error", text: t.tooLong.replace("{max}", String(MAX_MESSAGE)) }); return; }
+    sending.current = true;
     setBusy(true); setNote(null);
     const outcome: SendOutcome = await port.send(text).catch(() => "failed" as const);
+    sending.current = false;
     setBusy(false);
     setNote(outcome === "sent" ? { kind: "sent" } : { kind: "error", text: outcome === "signedOut" ? t.signedOut : t.sendFailed });
   };
@@ -55,16 +59,17 @@ export function PrepPanel({ port, words, editable, onCopy, questions }: {
       {step.kind === "unavailable" && <p role="alert">{t.unavailable}</p>}
       {step.kind === "ready" && (
         <>
-          <TextArea label={t.edit} rows={9} value={step.text} readOnly={!editable}
-            onChange={(e) => setStep({ kind: "ready", text: e.currentTarget.value })} />
+          <TextArea label={t.edit} rows={9} value={step.text} readOnly={!editable || busy}
+            onChange={(e) => { setNote(null); setStep({ kind: "ready", text: e.currentTarget.value }); }} />
+          {editable && <p id={audienceId}>{t.audience}</p>}
           <ActionRow>
-            {editable && <Button size="dense" disabled={busy || step.text.trim() === ""} onClick={() => void send(step.text)}>{busy ? t.sending : t.send}</Button>}
+            {editable && <Button size="dense" aria-describedby={audienceId} disabled={busy || step.text.trim() === ""} onClick={() => void send(step.text)}>{busy ? t.sending : t.send}</Button>}
             {onCopy && <Button size="dense" tone="secondary" onClick={() => void copy(step.text)}>{t.copy}</Button>}
           </ActionRow>
         </>
       )}
       {step.kind !== "making" && (
-        <Button size="dense" tone="quiet" onClick={() => void make()}>{step.kind === "ready" ? t.remake : t.make}</Button>
+        <Button size="dense" tone="quiet" disabled={busy} onClick={() => void make()}>{step.kind === "ready" ? t.remake : t.make}</Button>
       )}
       {note?.kind === "sent" && <p role="status">{t.sent}</p>}
       {note?.kind === "copied" && <p role="status">{t.copied}</p>}

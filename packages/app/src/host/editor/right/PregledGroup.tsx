@@ -4,16 +4,18 @@
 // its three views, Nacrt (with "Poslušaj"), Pojmovnik and Provjere, and the
 // scope "Ovo poglavlje" / "Cijeli rad" (prototype right.js, INVENTAR §3.1).
 // Provjere is the existing ReviewPanel (it keeps its own chapter picker and
-// "nije greška" marks). Nothing here edits the work or sends text anywhere.
+// "nije greška" marks). Institutional text fixes use the confirmed writer boundary.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Button, Chip, Dialog, TextField } from "@ductura/ui";
 import { OglScope } from "@/components/editor/ogl-dialog/parts";
 import { Row } from "@/components/editor/panels/parts";
-import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalIsolatedEditIfAny, type useLocalEditor } from "@/components/editor/LocalDocument";
+import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
+import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { jumpToBlock as jumpInEditor, jumpToNextHole } from "./jump";
 import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { createReadAloud, READ_ALOUD_MAX_RATE, READ_ALOUD_MIN_RATE, type ReadAloudController, type ReadAloudState } from "../read-aloud/controller";
@@ -48,6 +50,7 @@ import {
 import { blockTextAt, sentenceShape } from "./sentence-shape";
 
 // IDE-B1: keep the detailed checks out of the initial Pregled view.
+const PersonalDataCheck = lazy(() => import("./PersonalDataCheck"));
 const ReviewPanel = lazy(() => import("../../../../../../src/components/editor/review/ReviewPanel").then((m) => ({ default: m.ReviewPanel })));
 const TextFixesPanel = lazy(() => import("../../../../../../src/components/editor/text-fixes/TextFixesPanel").then((m) => ({ default: m.TextFixesPanel })));
 const QuoteReviewCard = lazy(() => import("../stem/QuoteReviewCard"));
@@ -61,10 +64,29 @@ const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provj
 // As in the sample work, going to a place closes the window the list is in, then the cursor goes there: a modal window keeps
 // the page behind it inert, and closing it hands the focus back to its opener, so the jump has to come after the close.
 let closeWindow: (() => void) | null = null;
-function jumpToBlock(editor: Editor, pos: number): boolean {
+function leaveWindow(): void {
   const close = closeWindow;
   if (close) flushSync(close);
+}
+/** The same for a list that puts the cursor itself: on a phone the panel under the window covers the sheet too. */
+function toSheet(): void {
+  leaveWindow();
+  closeDrawer();
+}
+function jumpToBlock(editor: Editor, pos: number): boolean {
+  leaveWindow();
   return jumpInEditor(editor, pos);
+}
+
+function ReviewFixes({ editor, documentId, enabledCheckIds, personal }: {
+  editor: Editor; documentId: string; enabledCheckIds: readonly string[] | null; personal: boolean;
+}) {
+  const isolated = useLocalIsolatedEditIfAny();
+  // Only personal documents may dispatch directly. A missing writer must stop an institutional fix.
+  const commitFix = useMemo(() => personal ? undefined : commitFixWithPoint(editor, documentId, isolated),
+    [personal, editor, documentId, isolated]);
+  return <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds}
+    commitFix={commitFix} onJump={(pos) => { jumpToBlock(editor, pos); }} />;
 }
 
 const openGroup = (id: ProvjeraGroup): void => {
@@ -169,8 +191,11 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
       {view === "provjere" && <div className={v.view}>
         <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
-          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
-          <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} onJump={(pos) => { jumpToBlock(editor, pos); }} />
+          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} />
+          <PersonalDataCheck key={documentId} doc={snapshot.doc} onJump={pos => {
+            if (!editor.isDestroyed && editor.state.doc === snapshot.doc) jumpToBlock(editor, pos);
+          }} />
+          <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />
           {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
           {/* It reads the Word file of a saved work, which a text on this device does not have. */}
           {!personal && <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />}

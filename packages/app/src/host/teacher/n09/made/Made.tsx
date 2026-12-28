@@ -47,7 +47,7 @@ function ChartLegend({ columns }: { columns: readonly Column[] }) {
 export type MadeProps = MadeInput & ChapterActions & {
   /** The finished work, and the work around a change, for the chapters. */
   nodes: readonly DocumentNodeV3[]; blocksBefore: ChapterInput["blocksBefore"]; blocksAt: ChapterInput["blocksAt"];
-  total: number; sourceCounts: readonly number[];
+  total: number; sourceCounts: readonly ReadonlySet<string>[]; sourceHistory: ReactNode;
   /** The place of the session the page stands at, or null before one is chosen. */
   chosen: number | null; onChoose: (place: number) => void;
   onPlaySession: (from: HTMLElement, place: number) => void;
@@ -56,11 +56,11 @@ export type MadeProps = MadeInput & ChapterActions & {
   toolbar?: ReactNode;
 };
 
-export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
+export function Made({ sourceCounts, sourceHistory, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
   const threads = useThreads();
   const most = useMostColumns();
   const grouping = useId();
-  const [weekly, setWeekly] = useState(false);
+  const [weekly, setWeekly] = useState(() => typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   const starts = useMemo(() => spans.map((s) => s.startedAt), [spans]);
   const periods = useMemo(() => weekly ? calendarWeeks(starts) : groupSessions(starts, most.sessions, most.periods), [starts, weekly, most]);
   const days = useMemo(() => groupSessions(starts, Infinity).groups, [starts]);
@@ -84,7 +84,7 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
 
   const mentorCounts = useMemo(() => periods.groups.map(group => group.sessions.reduce((sum, i) => sum +
     (threads instanceof Map ? threads.get(spans[i]!.number)?.filter(t => t.comments[0]?.role === "teacher").length ?? 0 : 0), 0)), [periods, threads, spans]);
-  const addedSources = useMemo(() => periods.groups.map(group => group.sessions.reduce((sum, i) => sum + (sourceCounts[i] ?? 0), 0)), [periods, sourceCounts]);
+  const addedSources = useMemo(() => periods.groups.map(group => new Set(group.sessions.flatMap(i => [...(sourceCounts[i] ?? [])])).size), [periods, sourceCounts]);
   const deliveries = chart.some((c) => c.events.some((event) => DELIVERY_KINDS.has(event)));
   const countRows = ([["Komentari mentora", mentorCounts], ["Dodani izvori", addedSources]] as const).filter(([, counts]) => counts.some(Boolean));
   const under = rows.length > 0 || deliveries || countRows.length > 0;
@@ -108,7 +108,7 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
   return (
     <section className={`panel ${styles.card}`} aria-labelledby="rp-made" data-made="">
       <header className={styles.top}>
-        <h2 id="rp-made">{m.title}</h2>
+        <h2 id="rp-made" className="visually-hidden">{m.title}</h2>
         <ul>
           <li title={minutes > 0 ? `${m.days(dayCounts.active)} sa sesijama` : undefined}>{m.days(minutes > 0 ? dayCounts.elapsed : dayCounts.active)}</li>
           <li>{m.sessions(spans.length)}</li>
@@ -117,6 +117,7 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
         </ul>
         {actions}
       </header>
+      <div className={styles.body}>
       <div className={styles.tools}>
         <div className={styles.switcher} role="group" aria-label="Prikaz zapisa">
           {["Sesije", "Tjedni"].map((label, index) => (
@@ -130,7 +131,7 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
         {toolbar}
       </div>
       <div className={styles.chart}>
-        <SessionColumns columns={plot} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
+        <SessionColumns columns={plot} by="words" unit={periods.unit} chosen={bySession ? chosen : null} current={bySession ? null : column} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
           {...(under ? { under: (
             <>
             {rows.length > 0 && <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
@@ -161,6 +162,8 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
           ) } : {})} />
       </div>
       <ChartLegend columns={columns} />
+      {sourceHistory}
+      </div>
       {period !== null && !bySession && periods.groups[period] && (
         <PeriodWindow groups={periods.groups} columns={columns} by="words" period={period} onPeriod={setPeriod} chosen={chosen} onChoose={(place) => { if (place !== null) onChoose(place); }} onClose={() => setPeriod(null)}>{figures}</PeriodWindow>
       )}

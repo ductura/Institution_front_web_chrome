@@ -1,3 +1,4 @@
+import { StepAccess } from "../StepExplanation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { listComments, type CommentThread } from "@/client/comments";
 import type { ReplaySession } from "@/client/replay";
@@ -37,7 +38,7 @@ export function SessionContext({ documentId, current, sessions, own, later, chil
   }, [threads, sessions]);
   if (later || !sessions.length) return children;
   return <SessionNotes documentId={documentId} sessions={sessions} own={own}>
-    <Context.Provider value={grouped}>{children}</Context.Provider>
+    <StepAccess.Provider value={{ documentId, own, current }}><Context.Provider value={grouped}>{children}</Context.Provider></StepAccess.Provider>
   </SessionNotes>;
 }
 

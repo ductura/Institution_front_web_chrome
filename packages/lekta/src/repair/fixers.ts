@@ -5,6 +5,8 @@
 // XML stringove (document.xml, styles.xml) i vraca nove stringove plus
 // citljiv changelog (hrvatski, "2,0 cm -> 2,5 cm", ne sirovi twips).
 
+import { planIntroNumbering } from './intro-numbering.ts';
+import { wrapManualToc } from './manual-toc.ts';
 import {
   patchMargins,
   patchPaperSize,
@@ -22,8 +24,6 @@ import {
   nextRelationshipId,
   nextFooterPartName,
   buildFooterPageXml,
-  insertSectionBreakBeforeHeading,
-  locateBodyHeading,
   FOOTER_CONTENT_TYPE,
   FOOTER_REL_TYPE,
   type SectionNumberingTarget,
@@ -54,7 +54,9 @@ import {
   type ParagraphStyleFormattingRule,
   type ParagraphFormattingTarget,
   decodeXmlText,
+  coverTitleStarts,
 } from './xml-patch.ts';
+import { findStyleBlock } from './repeated-styles.ts';
 import { upperCaseHeadings } from './heading-case.ts';
 import { dominantBodyRunProperty, stripDirectFormatting, type RunLevelResult } from './run-level.ts';
 import { resolveTarget } from './target-constraint.ts';
@@ -63,6 +65,7 @@ import { freezeFixedBoxParagraphs } from './fixed-box-guard.ts';
 import { insertChildInSchemaOrder } from './ooxml-child-order.ts';
 import { normalize, sectionName } from '../utils/helpers.ts';
 import { lostTitlePageText } from '../shared/title-page-carry.ts';
+import { hasSpaceBefore, pPrXml, rPrXml, titlePageLineFormats, withAlignment, withSpaceBefore, type TitlePageLineFormat } from './title-page-format.ts';
 import { type ElementCaptionFixParams } from './element-caption-fixer.ts';
 import { type BibliographyRepairParams } from './bibliography-repair-fixer.ts';
 import { type CitationBibliographySyncParams } from './citation-bibliography-sync-fixer.ts';
@@ -269,9 +272,9 @@ function frozenDocument(parts: DocxXmlParts, stylesAfter: string): string {
 
 /** Run-rPr Normal stila (child od <w:style>, ne pPr>rPr paragraph-mark). */
 function normalRunRPr(stylesXml: string): string {
-  const styleMatch = stylesXml.match(/<w:style\b[^>]*w:styleId="Normal"[^>]*>[\s\S]*?<\/w:style>/);
-  if (!styleMatch) return '';
-  const withoutPPr = styleMatch[0].replace(/<w:pPr\b[\s\S]*?<\/w:pPr>/, '');
+  const style = findStyleBlock(stylesXml, 'Normal');
+  if (!style) return '';
+  const withoutPPr = style.block.replace(/<w:pPr\b[\s\S]*?<\/w:pPr>/, '');
   const rPr = withoutPPr.match(/<w:rPr\b[\s\S]*?<\/w:rPr>/);
   return rPr ? rPr[0] : '';
 }
@@ -519,7 +522,7 @@ export function fontFixer(
 }
 
 export function lineSpacingFixer(parts: DocxXmlParts, multiplier: number, deep = false): FixerOutput {
-  const bodyStyleId = resolveBodyParagraphStyleId(parts.documentXml, parts.stylesXml);
+  const bodyStyleId = resolveBodyParagraphStyleId(parts.documentXml, parts.stylesXml, true);
   const allowedStyleId = deepAllowedStyles(parts.stylesXml, bodyStyleId);
   const result = patchDefaultSpacing(parts.stylesXml, multiplierToTwips(multiplier), 'auto', bodyStyleId);
   const base: FixerOutput = !result.applied
@@ -552,7 +555,7 @@ export function alignmentFixer(
   val: 'left' | 'right' | 'center' | 'both',
   deep = false,
 ): FixerOutput {
-  const bodyStyleId = resolveBodyParagraphStyleId(parts.documentXml, parts.stylesXml);
+  const bodyStyleId = resolveBodyParagraphStyleId(parts.documentXml, parts.stylesXml, true);
   const allowedStyleId = deepAllowedStyles(parts.stylesXml, bodyStyleId);
   const result = patchDefaultAlignment(parts.stylesXml, val, bodyStyleId);
   const base: FixerOutput = !result.applied
@@ -606,10 +609,11 @@ export function paragraphSpacingFixer(parts: DocxXmlParts, deepOrOptions: boolea
 
 /**
  * Velika slova naslova. JEDINI fixer koji mijenja AUTOROV TEKST, pa ga UI nikad ne stavlja pod
- * "Popravi sve" nego iskljucivo uz izricitu privolu za tu stavku (requiresConfirmation).
+ * "Popravi sve" nego iskljucivo uz izricitu privolu za tu stavku (requiresConfirmation). Naslov rada na
+ * naslovnici i nesiguran naslov ostaju kako su napisani: pravilo o velikim slovima vrijedi za poglavlja.
  */
 export function headingCaseFixer(parts: DocxXmlParts, levels: number[]): FixerOutput {
-  const res = upperCaseHeadings(parts.documentXml, levels, parts.stylesXml);
+  const res = upperCaseHeadings(parts.documentXml, levels, parts.stylesXml, coverTitleStarts(parts.documentXml, parts.stylesXml));
   if (!res.applied) return NO_OP(parts);
   return {
     parts: { ...parts, documentXml: res.xml },
@@ -721,7 +725,7 @@ export function headingStyleFixer(
   const paragraphs = patchHeadingParagraphs(parts.documentXml, numberedTargets.map((target) => {
     const style = headingStyleInfo(styles.xml, target.level);
     return { ...target, styleId: style.styleId, keepAutoColor: style.colored };
-  }));
+  }), styles.xml);
   // Sve mete u tekstualnim okvirima: nista za popraviti, pa ni stil ni numeracija ne ulaze u paket.
   if (!paragraphs.applied && paragraphs.inTextBox === unique.length) return NO_OP(parts, 'unsupported-structure');
   if (!paragraphs.applied && !styles.applied && !numbering.applied) return NO_OP(parts, 'already-ok');
@@ -795,18 +799,31 @@ function titlePageParagraphRanges(documentXml: string): Array<{ start: number; e
   return ranges.filter((range) => bodyLevel(range.start)).sort((a, b) => a.start - b.start);
 }
 
-function titlePageParagraphXml(line: TitlePageRepairLine, previousGroup: number | undefined): string {
+/** Sto predlozak propisuje, to vrijedi; ostalo ostaje kako je bilo na izvornoj naslovnici. */
+function titlePageParagraphXml(line: TitlePageRepairLine, previousGroup: number | undefined, format: TitlePageLineFormat): string {
   const style = line.style ?? {};
-  const rPr: string[] = [];
-  if (style.font) rPr.push(`<w:rFonts w:ascii="${titlePageEscape(style.font)}" w:hAnsi="${titlePageEscape(style.font)}"/>`);
-  if (style.bold) rPr.push('<w:b/>');
-  if (style.italic) rPr.push('<w:i/>');
-  if (style.uppercase) rPr.push('<w:caps/>');
-  if (typeof style.sizePt === 'number') rPr.push(`<w:sz w:val="${Math.round(style.sizePt * 2)}"/>`);
-  const pPr: string[] = [];
-  if (line.group !== undefined && previousGroup !== undefined && line.group !== previousGroup) pPr.push('<w:spacing w:before="120"/>');
-  if (style.align) pPr.push(`<w:jc w:val="${style.align}"/>`);
-  return `<w:p>${pPr.length ? `<w:pPr>${pPr.join('')}</w:pPr>` : ''}<w:r>${rPr.length ? `<w:rPr>${rPr.join('')}</w:rPr>` : ''}<w:t xml:space="preserve">${titlePageEscape(line.text)}</w:t></w:r></w:p>`;
+  let pPr = style.align ? withAlignment(format.pPr, style.align) : format.pPr;
+  if (line.group !== undefined && previousGroup !== undefined && line.group !== previousGroup && !format.blanks.length && !hasSpaceBefore(pPr)) pPr = withSpaceBefore(pPr, 120);
+  const runs: Array<{ rPr: string; text: string }> = [];
+  format.runs.forEach(({ start, rPr: source }, i) => {
+    const rPr = { ...source };
+    if (style.font) rPr.rFonts = `<w:rFonts w:ascii="${titlePageEscape(style.font)}" w:hAnsi="${titlePageEscape(style.font)}"/>`;
+    if (style.bold) rPr.b = '<w:b/>';
+    if (style.italic) rPr.i = '<w:i/>';
+    if (style.uppercase) {
+      rPr.caps = '<w:caps/>';
+      delete rPr.smallCaps;
+    }
+    if (typeof style.sizePt === 'number') {
+      rPr.sz = `<w:sz w:val="${Math.round(style.sizePt * 2)}"/>`;
+      delete rPr.szCs;
+    }
+    const xml = rPrXml(rPr);
+    const text = line.text.slice(start, format.runs[i + 1]?.start);
+    if (runs.at(-1)?.rPr === xml) runs[runs.length - 1].text += text;
+    else runs.push({ rPr: xml, text });
+  });
+  return `<w:p>${pPrXml(pPr)}${runs.map((run) => `<w:r>${run.rPr}<w:t xml:space="preserve">${titlePageEscape(run.text)}</w:t></w:r>`).join('')}</w:p>`;
 }
 
 function patchTitlePageSection(section: string, margins?: TitlePageRepairTarget['marginsCm'], addTitlePg = true): string {
@@ -838,18 +855,11 @@ export function titlePageFixer(parts: DocxXmlParts, target: TitlePageRepairTarge
   const lines = target.lines.filter((line) => line && typeof line.text === 'string' && line.text.trim());
   if (lines.length !== target.lines.length || lines.some((line) => line.text.length > 1000 || (line.group !== undefined && (!Number.isInteger(line.group) || line.group < 0 || line.group > 100)))) return NO_OP(parts, 'invalid-params');
   const ranges = titlePageParagraphRanges(parts.documentXml);
-  const generated: string[] = [];
-  let previousGroup: number | undefined;
-  for (const line of lines) {
-    generated.push(titlePageParagraphXml(line, previousGroup));
-    previousGroup = line.group;
-  }
-  // Broj redaka nakon popravka može biti i veći i manji od izvornog broja
-  // odlomaka. Stari zahtjev ne smije duplicirati retke ni zahvatiti Uvod.
+  const texts = lines.map((line) => line.text);
   const pageBreak = /<w:br\b[^>]*\bw:type="page"[^>]*\/>/;
   const sectionBreak = /<w:sectPr\b[^>]*?(?:\/>|>[\s\S]*?<\/w:sectPr>)/;
-  function withBoundary(lastParagraph: string): string {
-    let line = generated[generated.length - 1];
+  function withBoundary(paragraph: string, lastParagraph: string): string {
+    let line = paragraph;
     const section = lastParagraph.match(sectionBreak)?.[0];
     if (section) {
       // Prijelom pripada svojstvima posljednjeg odlomka naslovnice, ispred teksta.
@@ -860,12 +870,30 @@ export function titlePageFixer(parts: DocxXmlParts, target: TitlePageRepairTarge
     const br = lastParagraph.match(pageBreak)?.[0];
     return br ? line.replace('</w:p>', () => '<w:r>' + br + '</w:r></w:p>') : line;
   }
-  if (generated.length !== target.paragraphCount && ranges.length >= generated.length) {
-    const already = generated.every((line, i) => {
-      const current = parts.documentXml.slice(ranges[i].start, ranges[i].end);
-      return current === (i === generated.length - 1 ? withBoundary(current) : line);
+  function compose(source: readonly string[]): string[] {
+    const formats = titlePageLineFormats(source, parts.stylesXml, texts);
+    const out: string[] = [];
+    let previousGroup: number | undefined;
+    lines.forEach((line, i) => {
+      out.push(...formats.lines[i].blanks, titlePageParagraphXml(line, previousGroup, formats.lines[i]));
+      previousGroup = line.group;
     });
-    if (already) return NO_OP(parts, 'already-ok');
+    const last = source[source.length - 1];
+    // Iza prijeloma stranice prazni retci nemaju ucinka; bez njega drze razmak do tijela rada.
+    if (!sectionBreak.test(last) && !pageBreak.test(last)) return [...out, ...formats.tail];
+    out.push(withBoundary(out.pop()!, last));
+    return out;
+  }
+  // Broj redaka nakon popravka može biti i veći i manji od izvornog broja
+  // odlomaka. Stari zahtjev ne smije duplicirati retke ni zahvatiti Uvod.
+  const current: string[] = [];
+  for (let i = 0, found = 0; i < ranges.length && found < lines.length; i += 1) {
+    const xml = parts.documentXml.slice(ranges[i].start, ranges[i].end);
+    const text = titlePageVisibleText(xml).trim();
+    if (text && text !== texts[found].trim()) break;
+    current.push(xml);
+    if (text) found += 1;
+    if (found === lines.length && current.length !== target.paragraphCount && compose(current).join('') === current.join('')) return NO_OP(parts, 'already-ok');
   }
   if (ranges.length < target.paragraphCount) return NO_OP(parts, 'invalid-params');
   const selected = ranges.slice(0, target.paragraphCount);
@@ -874,11 +902,11 @@ export function titlePageFixer(parts: DocxXmlParts, target: TitlePageRepairTarge
   if (selectedXml.some((xml) => /<w:(?:tbl|txbxContent|sectPrChange|pPrChange)\b/.test(xml))) return NO_OP(parts, 'unsupported-structure');
 
   // Tekst koji novi retci ne nose bio bi izbrisan, pa se naslovnica tada ne dira.
-  if (lostTitlePageText(selectedXml.map(titlePageVisibleText), lines.map((line) => line.text)).length) return NO_OP(parts, 'unsupported-structure');
+  if (lostTitlePageText(selectedXml.map(titlePageVisibleText), texts).length) return NO_OP(parts, 'unsupported-structure');
 
+  const generated = compose(selectedXml);
   const lastSelected = selectedXml[selectedXml.length - 1];
   const lastSectPr = sectionBreak.test(lastSelected);
-  generated[generated.length - 1] = withBoundary(lastSelected);
   if (generated.length > selected.length) {
     generated.splice(selected.length - 1, generated.length, generated.slice(selected.length - 1).join(''));
   }
@@ -1017,6 +1045,7 @@ export function footnoteTypographyFixer(
           // na naslijedjeno, ne na propisano.
           stripLineSpacing: update.lineSpacing !== undefined,
           allowedStyleId: 'FootnoteText',
+          requireStyle: true,
         })
       : null;
 
@@ -1194,105 +1223,31 @@ export interface SectionInsertTarget {
   align?: 'left' | 'center' | 'right';
   /** w:fmt prednjih listova; default 'lowerRoman' (rimski mala slova). */
   frontFmt?: 'lowerRoman' | 'upperRoman';
+  /** Samo dodaj broj stranice (profil raspored ne propisuje); `introParagraphIndex` se tada ne koristi. */
+  continuous?: boolean;
 }
 
-// Naslovi Uvoda (ISTI kriterij kao analyzeDocx introParagraphIndex: sectionName(text) in ovom skupu).
-const INTRO_HEADING_TERMS = ['uvod', 'introduction'];
-
-// Umetanje sekcije prije Uvoda + kompletno "numeriranje od Uvoda" (K6, BL-07c). KOMPOZITNI
-// fixer koji spaja tri koraka u jednu atomsku operaciju (sve ili NO_OP):
-//  1. umetne prijelom sekcije prije Uvoda (insertSectionBreakBeforeHeading, sidro re-derivirano po
-//     tekstu iz trenutnog XML-a); marker prednje
-//     sekcije nosi geometriju stranice zavrsnog sectPr-a + <w:titlePg/> (naslovnica = "drukcija
-//     prva stranica"; bez definiranog "first" footera Word na njoj ne prikaze broj),
-//  2. postavi pgNumType: prednja sekcija (0) rimski start=1, glavna (1) arapski start=1 (K4),
-//  3. umetne podnozje s PAGE poljem u prednju sekciju (K5 footerPageFixer); glavnu sekciju Word
-//     NASLJEDJUJE, pa isti footer daje rimski broj na prednjim, arapski od Uvoda.
-//
-// NO_OP kad se prijelom ne moze umetnuti (Uvod nepoznat/ordinal<2, dokument vec ima prijelom
-// tocno prije Uvoda -> idempotencija, sectPrChange, ili Uvod nije na razini tijela). pgNum i
-// footer su najbolji trud NAD uspjesnim prijelomom; ako footer part flow (content-types/rels)
-// nedostaje, prijelom + pgNum svejedno vrijede (broj se tada oslanja na postojece zaglavlje/
-// podnozje). applied je true cim je prijelom umetnut.
-//
-// VISE SEKCIJA (2026-12-24): zasebna naslovnica ili vodoravna stranica u tijelu radi vlastitu
-// sekciju. Sve sekcije prije Uvoda dobivaju rimski, sve od Uvoda arapski, a pocetak (start) samo
-// prva u svakoj skupini, da brojanje tece kroz vodoravne stranice. Podnozje iz prve sekcije Word
-// nasljeduje kroz sve ostale jer nijedna nema svoje. Kad je prijelom vec tocno prije Uvoda, novi se
-// ne umece. NO_OP kad bi mapiranje bilo dvojbeno: vlastita zaglavlja, podnozja ili titlePg, vlastiti
-// pocetak brojanja usred skupine, ili Uvod u sekciji koja ne pocinje na novoj stranici.
-//
-// POZNATA OGRANICENJA (svjesno deferirano na rucnu Word/LibreOffice matricu, izlazni gate K6):
-//  - Realnu valjanost (otvara li Word bez upozorenja, nasljedjuje li glavna sekcija footer,
-//    je li naslovnica doista bez broja) dokazuje rucna matrica; golden pokriva XML-transform.
-//  - <w:evenAndOddHeaders/> u settings.xml (samo neparne stranice) se ne cita, kao u K5.
-//  - Marker je prazan odlomak: neznatno povecava broj odlomaka, ali ga stiti nested-sectPr
-//    guard u paragraph-cleanup (empty-paragraph-fixer ga nikad ne brise).
+// Izracun, polazna stanja i granice: `intro-numbering.ts` (dijeli ga analiza, da se nudi samo izvedivo).
 export function sectionInsertFixer(parts: DocxXmlParts, target: SectionInsertTarget): FixerOutput {
-  if (/<w:sectPrChange\b/.test(parts.documentXml)) return NO_OP(parts);
-
-  const isIntro = (t: string) => INTRO_HEADING_TERMS.includes(sectionName(t));
-  const preSectPr = [...parts.documentXml.matchAll(/<w:sectPr\b[^>]*?(?:\/>|>[\s\S]*?<\/w:sectPr>)/g)];
-  if (!preSectPr.length) return NO_OP(parts);
-  // Dokument s VLASTITOM prvo-stranica/zaglavlje/podnozje konfiguracijom se ne dira: ako jedina
-  // sekcija vec ima <w:titlePg/> (autor je "drukcijom prvom stranicom" zabijelio naslovnicu) ili
-  // header/footerReference, umetanje markera bi ostavilo titlePg na GLAVNOJ sekciji (Uvod bi ostao
-  // bez broja jer bi mu prva stranica gadjala nedefinirani "first" footer), a postojeci footer bi
-  // presao nasljedjivanje. Takve slucajeve svjesno deferiramo na rucnu matricu (isti oprez kao K5).
-  // COMPOSABILITY (adversarial K6): repair-items UVIJEK poziva section-insert kao JEDINI zahtjev,
-  // pa je preSectPr[0] izvorni dokument. U kombiniranoj bateriji s footer-page-fixerom (samo
-  // sinteticki golden __kombinirano, nikad zivo) ovaj guard vidi vec ubacen footer pa NO_OP-a
-  // (sigurno, posteno u skipped[]); prije batchanja section-inserta uz footer-page prebaci provjeru
-  // na izvorni document.xml uhvacen u apply-fixers prije ijednog fixera.
-  if (preSectPr.some(([s]) => /<w:titlePg\b|<w:footerReference\b|<w:headerReference\b/.test(s))) return NO_OP(parts);
-
-  // Sidro (Uvod) se RE-DERIVIRA iz TRENUTNOG documentXml po tekstu (sectionName), NE iz anal-time
-  // target.introParagraphIndex (gate): raniji fixer u istoj bateriji (npr. empty-paragraph-fixer koji
-  // brise odlomke) pomakne indeks pa bi prijelom pao na krivi odlomak (adversarial K6 follow-up).
-  const heading = locateBodyHeading(parts.documentXml, isIntro);
-  if (!heading?.hasFrontMatter || heading.ownsSectPr) return NO_OP(parts);
-  // Sekcija kojoj Uvod pripada: prvi sectPr iza njega. Prednji dio nasljeduje NJEZINU geometriju, ne
-  // geometriju zadnje sekcije, koja moze biti vodoravna.
-  const mainIndex = preSectPr.findIndex((m) => m.index > heading.start);
-  if (mainIndex < 0 || (heading.breakBefore && mainIndex === 0)) return NO_OP(parts);
-  const home = preSectPr[mainIndex][0];
-  const type = home.match(/<w:type\b[^>]*w:val="([^"]*)"/)?.[1];
-  if (preSectPr.length > 1 && type && type !== 'nextPage') return NO_OP(parts);
-  if (preSectPr.some(([s], i) => i !== 0 && i !== mainIndex && /<w:pgNumType\b[^>]*w:start=/.test(s))) return NO_OP(parts);
-
-  const pgSz = home.match(/<w:pgSz\b[^>]*\/?>/)?.[0] ?? '';
-  const pgMar = home.match(/<w:pgMar\b[^>]*\/?>/)?.[0] ?? '';
-  const ins = heading.breakBefore
-    ? { xml: parts.documentXml, applied: true }
-    : insertSectionBreakBeforeHeading(parts.documentXml, isIntro, `<w:sectPr>${pgSz}${pgMar}</w:sectPr>`);
-  if (!ins.applied) return NO_OP(parts);
-  // Naslovnica je prva stranica prve sekcije; bez "first" podnozja ondje nema broja.
-  const withTitlePg = ins.xml.replace(/<w:sectPr\b[^>]*?(?:\/>|>[\s\S]*?<\/w:sectPr>)/, (s) => patchTitlePageSection(s));
-
-  // Umetnuti prijelom pomice prvu glavnu sekciju za jedno mjesto.
-  const mainStart = heading.breakBefore ? mainIndex : mainIndex + 1;
-  const total = preSectPr.length + (heading.breakBefore ? 0 : 1);
-  const front = target.frontFmt === 'upperRoman' ? 'upperRoman' : 'lowerRoman';
-  const numbered = patchSectionPageNumbering(withTitlePg, Array.from({ length: total }, (_, i) => ({
-    sectionIndex: i,
-    fmt: i < mainStart ? front : 'decimal',
-    ...(i === 0 || i === mainStart ? { start: 1 } : {}),
-  })));
-  const docAfterNum = numbered.applied ? numbered.xml : withTitlePg;
-
-  // Footer s PAGE poljem u prednju sekciju (0); glavnu (1) Word nasljedjuje. Reuse K5.
-  const align: 'left' | 'center' | 'right' =
-    target.align === 'left' || target.align === 'right' ? target.align : 'center';
-  const interim: DocxXmlParts = { ...parts, documentXml: docAfterNum };
-  const footerRes = footerPageFixer(interim, { sectionIndex: 0, align });
-  const finalParts = footerRes.applied ? footerRes.parts : interim;
-
-  const footerNote = footerRes.applied ? ', broj stranice u podnožju' : '';
+  const plan = planIntroNumbering({
+    documentXml: parts.documentXml,
+    relsXml: parts.documentRelsXml ?? '',
+    contentTypesXml: parts.contentTypesXml ?? '',
+    settingsXml: parts.packageXmlParts?.['word/settings.xml'],
+    headerFooterParts: parts.footerHeaderParts ?? {},
+    // Imena iz content-typesa, dodanih partova I zip entryja: orphan word/footerN.xml ne smije sudariti ime.
+    existingNames: [...(parts.addedParts ?? []).map((p) => p.name), ...(parts.existingParts ?? [])],
+  }, { align: target.align, frontFmt: target.frontFmt, continuous: target.continuous });
+  if (plan.status !== 'ready') return NO_OP(parts, plan.status === 'done' ? 'already-ok' : 'unsupported-structure');
   return {
-    parts: finalParts,
+    parts: {
+      ...parts,
+      documentXml: plan.documentXml,
+      ...(plan.addedParts.length ? { contentTypesXml: plan.contentTypesXml, documentRelsXml: plan.relsXml, addedParts: [...(parts.addedParts ?? []), ...plan.addedParts] } : {}),
+    },
     applied: true,
-    beforeLabel: 'Numeriranje od Uvoda nije postavljeno',
-    afterLabel: `${heading.breakBefore ? 'Postavljeno numeriranje od Uvoda' : 'Umetnut prijelom sekcije prije Uvoda'}: rimski na prednjim listovima, arapski od Uvoda (od 1), naslovnica bez broja${footerNote}`,
+    beforeLabel: target.continuous ? 'Broja stranice nema' : 'Numeriranje od Uvoda nije postavljeno',
+    afterLabel: target.continuous ? 'Dodan broj stranice u podnožje, naslovnica bez broja' : `${plan.insertedBreak ? 'Umetnut prijelom sekcije prije Uvoda' : 'Postavljeno numeriranje od Uvoda'}: rimski na prednjim listovima, arapski od Uvoda (od 1), naslovnica bez broja${plan.addedNumber ? ', broj stranice u podnožju' : ''}`,
   };
 }
 
@@ -1399,7 +1354,9 @@ export function tocFieldFixer(parts: DocxXmlParts, target: TocFieldTarget): Fixe
 
   const pos = findParagraphEndAfterMatch(parts.documentXml, (t) => TOC_HEADING_TERMS.includes(sectionName(t)));
   if (pos < 0) return NO_OP(parts);
-  const documentXml = parts.documentXml.slice(0, pos) + buildTocFieldXml() + parts.documentXml.slice(pos);
+  const wrapped = wrapManualToc(parts.documentXml, parts.stylesXml, pos);
+  if (wrapped.status === 'mismatch') return NO_OP(parts, 'unsupported-structure');
+  const documentXml = wrapped.status === 'wrapped' ? wrapped.xml : parts.documentXml.slice(0, pos) + buildTocFieldXml() + parts.documentXml.slice(pos);
   /**
    * `w:updateFields` u `word/settings.xml` uz umetnuto polje (2026-12-09). Bez njega drugi prolaz
    * punog lanca nije bio no-op: ponovna analiza vidi zivo TOC polje, `field-integrity-fixer` ga
@@ -1413,6 +1370,8 @@ export function tocFieldFixer(parts: DocxXmlParts, target: TocFieldTarget): Fixe
     parts: { ...parts, documentXml, ...(packageXmlParts ? { packageXmlParts } : {}) },
     applied: true,
     beforeLabel: 'Sadržaj: ručno upisane stavke (bez živog TOC polja)',
-    afterLabel: 'Umetnuto automatsko TOC polje (Word ga osvježi pri otvaranju); ručno upisane stavke sadržaja ispod možeš obrisati',
+    afterLabel: wrapped.status === 'wrapped'
+      ? 'Ručni sadržaj pretvoren u automatski (Word ga osvježi pri otvaranju)'
+      : 'Umetnuto automatsko TOC polje (Word ga osvježi pri otvaranju)',
   };
 }

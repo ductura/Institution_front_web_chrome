@@ -2,11 +2,13 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
+import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 
 import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
+import { equationNumbers } from "../../../../../../editor-core/src/editor/equation-numbers";
 import { listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
 import { Formula } from "../../../shared/work-paper/Formula";
@@ -43,23 +45,26 @@ export default function V4Blocks({ document, marks = [], style }: {
   // ED-OGL-POPISI: a v5 list counts per level (1., a), i.), with the editor's and the export's one function.
   const numbers = orderedListNumbers(document.nodes, { levels: document.schemaVersion === 5 });
   let figureNumber = 0;
+  const equation = equationNumbers();
   const references = referencesOf(document, style);
   return (
     <ReferencesContext.Provider value={references}>
       <article data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
-          : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} marks={byBlock} />)}
-        <FootnoteList notes={references.footnotes} />
+          : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node.type)} marks={byBlock} />)}
+        <FootnoteList notes={references.footnotes} formatted={new Map([...references.formatted].map(([place, note]) =>
+          [place, <FootnoteWords key={place} note={note} cite={(cited) => references.citations.get(cited) ?? MISSING_SOURCE} />]))} />
         <LiteratureList entries={references.literature} style={style} />
       </article>
     </ReferencesContext.Provider>
   );
 }
 
-function Block({ node, number, marks }: {
+function Block({ node, number, equation, marks }: {
   node: Exclude<DocumentNodeV4, { type: "image" }>;
   number: string | null;
+  equation?: string | undefined;
   marks: MarksByBlock;
 }): ReactNode {
   const ranges = marks.get(node.id) ?? [];
@@ -70,7 +75,7 @@ function Block({ node, number, marks }: {
     // The number is derived from the block order (never stored), as the editor and the export do.
     case "orderedItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
     case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
-    case "formula": return <Formula tex={node.tex} display itemId={node.id} />;
+    case "formula": return <Formula tex={node.tex} display itemId={node.id} number={equation} />;
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;

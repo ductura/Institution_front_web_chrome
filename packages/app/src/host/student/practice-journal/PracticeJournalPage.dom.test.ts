@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // WEB-V19-DNEVNIK-STUDENT: the journal page mounted in jsdom with a test double for the client.
 // Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -447,12 +448,12 @@ describe("PracticeJournalPage in the browser", () => {
   it("says loading, error, empty and 'no active practice' as four different things", async () => {
     let d = apiOf({ "practice.placements.get": () => ({ ok: false, status: 503, code: "unavailable" }) });
     await render(d.call);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.noPlacements.title);
     d = apiOf({ "practice.placements.get": () => ok({ placements: [] }) });
     await render(d.call);
     expect(text()).toContain(t.noPlacements.body);
-    expect(text()).not.toContain(t.unavailable);
+    expect(text()).not.toContain(besideRetry(t.unavailable));
     d = apiOf({ "practice.placements.get": () => ok({ placements: [{ ...PLACEMENT, endsOn: "2026-03-31" }] }), "practice.entries.get": () => ok({ entries: [], signoffs: [] }) });
     await render(d.call);
     expect(host.querySelector("[data-testid=no-active-placement]")).not.toBeNull();
@@ -462,7 +463,7 @@ describe("PracticeJournalPage in the browser", () => {
   it("reads entries that failed to load as an error, not as an empty practice", async () => {
     const { call } = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ({ ok: false, status: 503, code: "unavailable" }) });
     await render(call);
-    expect(text()).toContain(t.entriesUnavailable);
+    expect(text()).toContain(besideRetry(t.entriesUnavailable));
     expect(text()).not.toContain(t.noEntries);
   });
 
@@ -470,7 +471,7 @@ describe("PracticeJournalPage in the browser", () => {
     const unsigned = { entryId: "e9", date: "2026-03-20", hours: 1, text: "Ogledni zapis.", correctsEntryId: null, createdAt: "2026-03-20T10:00:00.000Z" };
     let d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ({ ok: false, status: 503, code: "unavailable" }) });
     await render(d.call);
-    expect(host.querySelector("[role=alert]")?.textContent).toContain(t.entriesUnavailable);
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(besideRetry(t.entriesUnavailable));
     d = apiOf({ "practice.placements.get": () => ok({ placements: [{ ...PLACEMENT, endsOn: "2026-03-31", signedThrough: null }] }), "practice.entries.get": () => ok({ entries: [unsigned], signoffs: [] }) });
     await render(d.call);
     expect(text()).toContain(t.unsignedMark);

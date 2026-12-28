@@ -77,6 +77,11 @@ jobs:
         with:
           path: Institution_front_web_chrome
           persist-credentials: false
+          # The 443 MB of review screenshots; no scenario reads them.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/snimke/
       # WEB-SISTEM-PINS (Ductus #835): a pull request runs against the server
       # and Preloader commits of the last green push run on the base, read
       # from e2e/sistem/pins.json, so its result does not depend on what was

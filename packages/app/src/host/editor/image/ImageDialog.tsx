@@ -1,17 +1,22 @@
 "use client";
 
 // ED-OGL-21: "Umetni sliku" as in the sample paper (app.js uploadImage, tools.js putImage): the picture, "Opis i izvor ispod slike"
-// (the caption, our `title`), then "Umetni". The sample's "Alternativni tekst" waits until the server accepts `alt` on an image.
+// (the caption, our `title`), then "Umetni". IDE-P7 adds the screen reader description in work that supports it.
 import { Dialog } from "@ductura/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { MAX_FIGURE_TEXT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
-import { checkFile } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
-import { scaledSize } from "../../../../../../src/components/editor/rich/table-image/image-downscale.ts";
+import { isAllowedTrimmedText } from "../../../../../editor-core/src/document/document/forbidden";
+import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
+import type { AttachmentUsage } from "../../../../../../src/client/work-attachments.ts";
+import { checkFile, type Ready } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
+import { scaledSize, type ImageIO } from "../../../../../../src/components/editor/rich/table-image/image-downscale.ts";
 import styles from "../shell/ogl-dialog.module.css";
 import { Foot } from "../shell/sample-parts";
 import { fitsToDraw } from "./image-size.ts";
+import { ImageSpace } from "./ImageSpace";
+import spaceStyles from "./ImageSpace.module.css";
 import { imageHostHr as t } from "./messages.hr.ts";
+import { useImageSpace } from "./use-image-space";
 
 /** The preview is at most 200 px high; twice its width in the window is enough for a sharp picture. */
 const PREVIEW_EDGE = 1000;
@@ -39,12 +44,22 @@ async function drawPreview(canvas: HTMLCanvasElement, file: File, closed: () => 
   } catch { /* unreadable picture: no preview */ }
 }
 
-export function ImageDialog({ file, onInsert, onClose }: {
+/** SL-1: where the room for pictures is read, and the hashes of the pictures already in the text. */
+export type SpaceSource = { read: () => Promise<AttachmentUsage | null>; held: () => ReadonlySet<string>; io?: ImageIO };
+
+export function ImageDialog({ file, initialTitle = "", allowAlt = false, space, onInsert, onClose }: {
   file: File;
-  onInsert: (title: string) => void;
+  /** What the student already wrote as the caption (ED-POB-92). */
+  initialTitle?: string;
+  allowAlt?: boolean;
+  space?: SpaceSource;
+  /** `ready`: the bytes already prepared, whose size the dialog showed. */
+  onInsert: (title: string, ready?: Ready, alt?: string) => void;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle);
+  const [alt, setAlt] = useState("");
+  const hint = useId();
   const picture = useRef<HTMLCanvasElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -54,14 +69,31 @@ export function ImageDialog({ file, onInsert, onClose }: {
     void drawPreview(canvas, file, () => closed);
     return () => { closed = true; canvas.hidden = true; };
   }, [file]);
-  const submit = () => onInsert(title.trim());
+  const room = useImageSpace(file, space);
+  const description = allowAlt ? alt.trim() : "";
+  const invalidAlt = description !== "" && !isAllowedTrimmedText(description, MAX_IMAGE_ALT_CODE_POINTS);
+  const refused = invalidAlt || (room !== null && room.verdict.send === null);
+  const submit = () => {
+    if (refused) return;
+    const ready = room?.verdict.send;
+    if (description) onInsert(title.trim(), ready ?? undefined, description);
+    else if (ready) onInsert(title.trim(), ready);
+    else onInsert(title.trim());
+  };
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
   return (
     <Dialog open sheet title={t.dialogTitle} onClose={onClose} initialFocus={first}>
-      <canvas ref={picture} className={styles.exerciseImage} aria-hidden="true" data-image-preview="" hidden />
+      <canvas ref={picture} className={`${styles.exerciseImage} ${spaceStyles.preview}`} aria-hidden="true" data-image-preview="" hidden />
       <label className={styles.field}><span>{t.captionField}</span>
         <input ref={first} type="text" value={title} maxLength={MAX_FIGURE_TEXT_CODE_POINTS} autoComplete="off" onChange={(event) => setTitle(event.target.value)} onKeyDown={onEnter} /></label>
-      <Foot cancel={t.cancel} onCancel={onClose} label={t.insertLabel} icon="Image" onPrimary={submit} />
+      {allowAlt ? <>
+        <label className={styles.field}><span>{t.altField}</span>
+          <input type="text" value={alt} aria-invalid={invalidAlt} autoComplete="off" aria-describedby={hint}
+            onChange={(event) => setAlt(event.target.value)} onKeyDown={onEnter} /></label>
+        <p id={hint} className={styles.note} aria-live="polite">{invalidAlt ? t.altInvalid(MAX_IMAGE_ALT_CODE_POINTS) : t.altHint}</p>
+      </> : <p className={styles.note}>{t.altUnavailable}</p>}
+      {room ? <ImageSpace usage={room.usage} state={room.verdict.state} text={room.verdict.text} /> : null}
+      <Foot cancel={t.cancel} onCancel={onClose} label={room?.verdict.smaller ? t.insertSmaller : t.insertLabel} icon="Image" disabled={refused} onPrimary={submit} />
     </Dialog>
   );
 }

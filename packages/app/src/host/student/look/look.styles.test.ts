@@ -14,7 +14,7 @@ describe("the student's look", () => {
   it("gives a finger 44 px on the controls of a page and never zooms a phone into a field", () => {
     for (const selector of [".btn", ".tabs button"]) expect(computed(look, selector)["min-height"], selector).toBe("44px");
     expect(computed(look, ".find").height).toBe("44px");
-    expect(computed(look, ".row")["min-height"]).toBe("var(--row-h,52px)");
+    expect(computed(look, ".row")["min-height"]).toBe("var(--row-h,56px)");
     for (const selector of [".link", ".step"]) expect(computed(look, selector, phone)["min-height"], selector).toBe("44px");
     expect(computed(look, ".pin", phone)["--pin-size"]).toBe("44px");
     expect(computed(look, ".find input", phone)["font-size"]).toBe("16px");

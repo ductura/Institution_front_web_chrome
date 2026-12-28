@@ -46,7 +46,8 @@ async function mount(sessions: readonly ReplaySession[], target: ReplayTarget | 
 }
 // jsdom has neither; the window's sheet asks both when it follows the place written at. Both are taken away after each test.
 beforeEach(() => {
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  // A phone opens the chart by weeks; these tests walk the sessions.
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query !== "(max-width: 720px)" }));
   Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
 });
 afterEach(() => {
@@ -103,6 +104,8 @@ describe("N09Player mobile and desktop controls", () => {
   it("moves across the sessions from their columns and arrows, on the page and outside anything closed", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 1 });
     expect(host.querySelector("[data-made]")!.closest("[role=dialog], [hidden], details")).toBeNull();
+    // R-201: a view made from the record says so.
+    expect(host.querySelector("[data-record-limits]")!.textContent).toContain(madeMessages.derived);
     expect(columns(host).map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     expect(columns(host)[0]!.textContent).toContain("Sesija 1 od 2, 14. 10.");
     clickOn(columns(host)[1]!);
@@ -270,6 +273,7 @@ describe("N09Player sessions", () => {
     expect(host.textContent).toContain(m.jumpNote);
     expect(host.querySelector("#replay-sessions")).toBeNull();
     expect(host.querySelector("datalist")).toBeNull();
+    expect(host.textContent).not.toContain("Poslužitelj je primio zapis");
   });
 
   it("lists the sessions with date, length and changes, and marks their starts on the slider", async () => {
@@ -281,6 +285,12 @@ describe("N09Player sessions", () => {
     expect(list).toContain("Sesija 2: 15. 10. 2026., oko 28 min, promjena 3");
     expect([...host.querySelectorAll("datalist option")].map((o) => [o.getAttribute("value"), o.getAttribute("label")])).toEqual([["0", "Sesija 1"], ["2", "Sesija 2"]]);
     expect(host.textContent).toContain(m.markersNote("Sesija 1 (1), Sesija 2 (3)"));
+  });
+
+  it("says up to when the server received the record, from the last session (R-132)", async () => {
+    const host = await mount(SESSIONS);
+    expect(host.querySelector("[data-record-limits]")!.textContent).toContain("Poslužitelj je primio zapis do 15. listopada 2026. u 10:30.");
+    expect(host.textContent).not.toContain("potpun do");
   });
 
   it("jumps to the start of a session and keeps playing the whole work", async () => {

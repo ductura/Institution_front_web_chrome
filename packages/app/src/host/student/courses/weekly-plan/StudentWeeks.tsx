@@ -54,7 +54,7 @@ export function StudentWeeks({ courseId, weeks, taskLinks, now }: { courseId: st
                         <li key={m.materialId} data-testid="tjedan-materijal">
                           {href === null ? <b>{m.title}</b> : /^https:/i.test(href)
                             ? <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t.openNamedNewTab.replace("{title}", m.title)}>{m.title}<LinkArrow external /></a>
-                            : <a href={href} rel="noopener noreferrer" aria-label={t.openNamed.replace("{title}", m.title)}>{m.title}</a>}
+                            : <a href={href} rel="noopener noreferrer" aria-label={t.openNamed.replace("{title}", m.title)}>{m.title}<LinkArrow /></a>}
                           <span>{about}</span>
                         </li>
                       );

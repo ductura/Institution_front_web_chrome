@@ -49,7 +49,7 @@ describe("panelSections", () => {
       { label: t.period.last, value: "5. 11. 2026. u 21:05" },
     ] });
     expect(s.sessions.meta).not.toContain(t.sessions.gapNotCounted.trim());
-    expect(s.gaps).toEqual({ items: [], hint: undefined });
+    expect(s.gaps).toEqual({ items: [], declared: [], hint: undefined });
     expect(s.record).toEqual({ state: t.record.complete, unchanged: t.record.unchanged });
   });
 
@@ -139,4 +139,92 @@ describe("NoteForm", () => {
     expect(html).toContain(t.notes.add);
     expect(html).toContain(t.notes.cancel);
   });
+});
+
+describe("a reversed pair of times", () => {
+  it("is written as before the later time, for both kinds", () => {
+    const pair = { previousEndedAt: "2026-10-19T12:05:00.000Z", nextStartedAt: "2026-10-19T08:41:00.000Z" };
+    const s = panelSections({
+      ...SUMMARY, gaps: { evidenceKind: "observed", items: [pair] }, stepsNotReceived: { evidenceKind: "declared", items: [pair] },
+    }, { submitted: false });
+    for (const row of [...s.gaps.items, ...s.gaps.declared]) {
+      expect(row).toMatch(/prije/i);
+      expect(row).not.toContain("14:05");
+    }
+    expect([...s.gaps.items, ...s.gaps.declared]).toHaveLength(2);
+  });
+});
+
+describe("steps not received (OS-2)", () => {
+  const summary = {
+    ...COMPLETE, recordState: "has_gaps",
+    stepsNotReceived: { evidenceKind: "declared", items: [{ nextStartedAt: "2026-10-19T12:05:00.000Z" }] },
+  } as ProcessSummaryV1;
+
+  it("counts them apart, offers no note beside them and keeps the record state", () => {
+    const s = panelSections(summary, { submitted: false });
+    expect(s.gaps.items).toEqual([]);
+    expect(s.gaps.declared).toHaveLength(1);
+    expect(s.gaps.declared[0]).toContain("Dio ranijih koraka nije stigao na poslužitelj: prije");
+    expect(s.gaps.hint).toBeUndefined();
+    expect(s.record.state).toBe(t.record.hasGaps);
+  });
+
+  it("lists them among the gaps as declared, without the observed note", () => {
+    const html = render({ summary: { kind: "ready", summary } });
+    expect(html).toContain("Vrsta dokaza: izjavljeno.");
+    expect(html).toContain(t.gaps.count.replace("{n}", "1"));
+    expect(html).not.toContain(t.gaps.why);
+    expect(html).not.toContain(t.gaps.none);
+  });
+});
+
+describe("active editing time agrees with process-summary details", () => {
+  const minute = (hm: string) => `2026-11-20T${hm}:00.000Z`;
+  const span = (start: string, end: string) => ({ from: minute(start), to: minute(end) });
+  const gap = (start: string, end: string) => ({ previousEndedAt: minute(start), nextStartedAt: minute(end) });
+  const five = span("08:40", "08:45");
+  const breakInWork = gap("08:40", "08:45");
+  const active = (sessions: typeof five[], gaps: typeof breakInWork[], reported = false) => {
+    const summary: ProcessSummaryV1 = {
+      ...COMPLETE, sessions: { ...COMPLETE.sessions, count: sessions.length, items: sessions },
+      gaps: { evidenceKind: "observed", items: gaps },
+      ...(reported && { stepsNotReceived: { evidenceKind: "declared", items: [breakInWork] } }),
+      recordState: gaps.length || reported ? "has_gaps" : "complete",
+    };
+    return panelSections(summary, { submitted: true }).editing.value;
+  };
+
+  it("subtracts observed time only, even when the browser also reported the break", () => {
+    expect(active([five], [], true)).toBe("5 min");
+    expect(active([five], [breakInWork])).toBe("0 min");
+    expect(active([five], [breakInWork], true)).toBe("0 min");
+  });
+
+  // Same overlapping, external and reversed gaps as the server's process-summary/details.test.ts.
+  it("clips the union of observed gaps to each session independently of order", () => {
+    const sessions = [span("10:00", "10:05"), span("09:00", "09:20")];
+    const gaps = [gap("09:10", "09:15"), gap("08:55", "09:12"), gap("09:18", "09:16"), gap("09:30", "09:50")];
+    expect(active(sessions, gaps)).toBe("10 min");
+    expect(active(sessions, [gap("09:10", "10:03")])).toBe("12 min");
+  });
+
+  it("preserves overlapping session contributions and ignores empty or duplicate breaks", () => {
+    const sessions = [span("09:00", "09:10"), span("09:05", "09:15")];
+    const gaps = [gap("09:06", "09:08"), gap("09:06", "09:08"), gap("09:09", "09:09")];
+    expect(active(sessions, gaps)).toBe("16 min");
+    expect(active([], gaps)).toBe("0 min");
+  });
+});
+
+it("distinguishes the repeated Zagreb hour in the submitted period, session and observed break", () => {
+  const from = "2026-10-25T00:55:00.000Z", to = "2026-10-25T01:06:00.000Z";
+  const s = panelSections({
+    ...SUMMARY, sessions: { ...SUMMARY.sessions, count: 1, items: [{ from, to }] },
+    gaps: { evidenceKind: "observed", items: [{ previousEndedAt: from, nextStartedAt: to }] },
+  }, { submitted: true });
+  const first = "25. 10. 2026. u 02:55 (UTC+2)", last = "25. 10. 2026. u 02:06 (UTC+1)";
+  expect(s.period).toEqual({ kind: "rows", rows: [{ label: t.period.first, value: first }, { label: t.period.last, value: last }] });
+  expect(s.sessions.list).toEqual(["25. 10. 2026., 2:55 (UTC+2) do 2:06 (UTC+1)"]);
+  expect(s.gaps.items).toEqual([`Od verzije ${first} do verzije ${last}.`]);
 });

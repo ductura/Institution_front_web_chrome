@@ -61,10 +61,11 @@ test("revoke, transfer to a new mentor after confirmation, then confirm a substi
 
   await expect(page.getByRole("heading", { level: 2, name: "Zahtjevi za privremenu zamjenu mentora" })).toBeVisible();
   await page.getByRole("button", { name: "Proširi sve" }).click();
+  await page.getByRole("button", { name: /^Više za (?!zamjenu)/ }).first().click();
   await page.getByRole("button", { name: "Opozovi ulogu" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Opozovi ulogu" }).click();
 
-  await expect(page.getByRole("heading", { level: 2, name: "Prijenos obveza nakon opoziva uloge" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Prijenos obveza" })).toBeVisible();
   await expect(page.getByText("Diplomski rad, od")).toBeVisible();
   expect(await serious(page)).toEqual([]);
   await page.getByLabel("Novi mentor").selectOption(NEW);

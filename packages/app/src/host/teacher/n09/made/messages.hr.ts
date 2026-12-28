@@ -2,13 +2,15 @@ import { countHr } from "@/lib/i18n/hr";
 
 /** The words of the columns and the chapters on the page of the replay; the kinds and the marks have theirs in the overview. */
 export const madeMessages = {
-  compareTwo: "Usporedi dvije", find: "Nađi riječ u zapisu", search: "Pretraži zapis",
+  compareTwo: "Usporedi dvije", find: "Nađi riječ u zapisu", findShort: "Nađi riječ", search: "Pretraži zapis",
   title: "Kako je rad nastao",
   days: (n: number): string => countHr(n, "dan", "dana", "dana"),
   sessions: (n: number): string => countHr(n, "sesija", "sesije", "sesija"),
   changes: (n: number): string => countHr(n, "promjena", "promjene", "promjena"),
   rows: (n: number): string => countHr(n, "redak", "retka", "redaka"),
   grouped: "Radi preglednosti Ductura spaja susjedne promjene u retke prema redoslijedu u zapisu. Redak ne pokazuje tko je pisao.",
+  /** R-201: what on this page is made from the record rather than recorded. */
+  derived: "Stupce, poglavlja i ključne trenutke Ductura izvodi iz zapisa. Redoslijed promjena i tekst ostaju kakvi su u zapisu.",
   chapters: "Poglavlja po sesijama",
   session: (number: string | number): string => `Sesija ${number}`,
   playSession: "Reproduciraj sesiju",
@@ -26,6 +28,14 @@ export const madeMessages = {
   changeOf: (n: number, total: number): string => `Promjena ${n} od ${total}`,
   openHere: "Otvori u reprodukciji",
   openChange: (title: string, change: number): string => `Otvori u reprodukciji: ${title}, promjena ${change}`,
+  sourceHistory: "Izvori i navodi kroz vrijeme",
+  sourceScope: "Stupac broji različite izvore dodane u razdoblju. Ovdje su izvori označeni redom kojim se pojavljuju u promjenama. Broj jednakih navoda u dijelu rada može se promijeniti i pri podjeli ili spajanju odlomaka.",
+  indirectCitation: (via: string, title: string) => `${via}, cit. prema ${title}`,
+  citationPage: (page: string) => /^\d+(?:\s*[-–—]\s*\d+)?$/u.test(page) ? `str. ${page}` : page,
+  citationPlace: (position: number) => position ? `Dio rada na mjestu ${position}` : "Položaj nije potvrđen",
+  citationCount: (before: number, after: number) => `Broj navoda prije promjene ${before}, poslije ${after}`,
+  citationAction: (number: number, index: number) => `Izvor ${number}, navod, promjena ${index}`,
+  sourceAction: (number: number, added: boolean, index: number) => `Izvor ${number}, ${added ? "dodan" : "uklonjen"}, promjena ${index}`,
   removedParagraphs: "Uklonjeni odlomci",
   removalScope: "Tekst odlomka prije uklanjanja. Riječi su mogle ostati u drugom odlomku ili se poslije vratiti. Umetci i oblikovanje nisu prikazani.",
   noParagraphs: "U dostupnom zapisu nema potvrđenog uklanjanja cijelog odlomka s tekstom.",

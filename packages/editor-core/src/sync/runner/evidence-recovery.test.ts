@@ -6,10 +6,10 @@ import { jcsUtf8Bytes } from "../../document/forensics/jcs";
 import { outcomeToEvents, type DrainOutcome } from "../drain";
 import type { EvidenceOpening, EvidenceSegmentTransaction, PendingTransaction } from "../journal-types";
 import type { BuiltSegment } from "../../editor";
-import type { AtomicDexieJournal } from "../../journal/atomic-dexie-journal";
+import { AtomicDexieJournal } from "../../journal/atomic-dexie-journal";
 
 import {
-  capture, conflict, DOC, journalKit, json, openedAfter, PROFILE, R0, raw, receiptKey, runnerFor, save, server, shifting, trusted, UTC,
+  capture, conflict, deps, DOC, journalKit, json, openedAfter, PROFILE, R0, raw, receiptKey, runnerFor, save, server, shifting, trusted, UTC,
   type Chain,
 } from "./evidence-test-kit";
 
@@ -138,6 +138,53 @@ describe("F-8 3d-2b1: leaving CONFLICT and RECOVERY_REQUIRED", () => {
     expect(await runnerFor(journal, net).step(DOC)).toMatchObject({ kind: "sent", state: "SYNCED", ackedRevision: R0 + 3 });
     expect(net.calls.map(({ body }) => body.baseRevision)).toEqual([R0 + 2]);
     expect((await journal.readEvidence(DOC)).meta?.evidenceHead).toEqual({ segmentHash: next.sha256, lastSequenceTo: 3 });
+  });
+
+  it("ED-POB-16: the text kept over the version taken is owed until the next write, also in a new connection", async () => {
+    const scope = kit.nextScope();
+    const journal = kit.open(scope);
+    await journal.startEvidence(DOC, local.opened, UTC);
+    for (const built of SEG.slice(0, 2)) await save(journal, built);
+    await runnerFor(journal, server(R0, chainConflict)).step(DOC);
+    expect(await journal.readKept(DOC)).toBeNull();
+    const document = (await journal.readEvidence(DOC)).snapshot!.document;
+    await refuses(journal, "invalid_input", () => journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document, over: -1 }));
+    await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document, over: R0 });
+    const kept = { document, revision: R0 + 2, over: R0 };
+    // Another load of the same version changes nothing: the choice is still owed, so the work is not ready to submit.
+    const again = kit.open(scope);
+    await again.startEvidence(DOC, SERVER, UTC);
+    expect(await again.readKept(DOC)).toEqual(kept);
+    const held = () => AtomicDexieJournal.peekDocumentHold(scope, DOC, deps);
+    expect(await held()).toBe(true);
+    const next = (await capture(1, 3, OTHER[1]!.sha256, "Uvod s drugog uredaja")).segments[0]!;
+    await again.saveSegment(DOC, next, UTC, 3);
+    expect(await again.readKept(DOC)).toBeNull();
+    await runnerFor(again, server(R0 + 2)).step(DOC);
+    expect(await held()).toBe(false);
+    expect(await again.readSalvage(DOC)).toHaveLength(1);
+  });
+
+  it("ED-POB-16: when the server moved past the version decided about, the kept text is in CONFLICT with it again", async () => {
+    const journal = await refused(2, chainConflict());
+    const document = (await journal.readEvidence(DOC)).snapshot!.document;
+    await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document, over: R0 });
+    await refuses(journal, "invalid_input", () => journal.reopenConflict(DOC, R0 + 2, DECIDED));
+    expect(await journal.reopenConflict(DOC, R0 + 3, DECIDED)).toMatchObject({ state: "CONFLICT", localSeq: 4, conflictRevision: R0 + 3 });
+    expect((await journal.readEvidence(DOC)).snapshot).toEqual({ documentId: DOC, revision: R0, document, savedAt: DECIDED });
+    expect(await journal.readKept(DOC)).toBeNull();
+    await refuses(journal, "not_queued", () => journal.reopenConflict(DOC, R0 + 4, DECIDED));
+    // The author's next decision is about the newer version only.
+    await refuses(journal, "invalid_input", () => journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 4));
+    await expect(journal.adoptServerEvidence(DOC, { ...SERVER, currentRevision: R0 + 3 }, true, DECIDED, 4)).resolves.toMatchObject({ state: "SYNCED" });
+    // Taking the server's version keeps nothing over it.
+    expect(await journal.readKept(DOC)).toBeNull();
+  });
+
+  it("ED-POB-16: a kept text equal to the server's is not owed", async () => {
+    const journal = await refused(2, chainConflict());
+    await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document: JSON.parse(new TextDecoder().decode(SERVER.document)), over: R0 });
+    expect(await journal.readKept(DOC)).toBeNull();
   });
 
   it("5: refusals write nothing", async () => {
@@ -344,5 +391,75 @@ describe("F-8 3d-2b1: leaving CONFLICT and RECOVERY_REQUIRED", () => {
     await refuses(journal, "sticky_state", () => journal.saveLocal(DOC, {
       kind: "REPLACE_DOCUMENT", clientTransactionId: "tx-zamjena", baseRevision: R0, document: text, createdAt: UTC,
     }, UTC, 1));
+  });
+});
+
+describe("OPORAVAK-SLANJA: leaving a refused row by the author's decision", () => {
+  const invalid = () => json(422, { status: "invalid" });
+  const take = (journal: AtomicDexieJournal, seq: number, confirmed = true, opening = SERVER) =>
+    journal.adoptServerEvidence(DOC, opening, confirmed, DECIDED, seq, undefined, undefined, "refused");
+
+  it("takes the server's version only with the decision and the confirmation, and keeps a copy", async () => {
+    const journal = await refused(2, invalid());
+    const before = await journal.readEvidence(DOC);
+    expect(before.meta).toMatchObject({ state: "ERROR", refusedLocalSeq: 1 });
+    await refuses(journal, "not_in_recovery", () => journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2));
+    await refuses(journal, "confirmation_required", () => take(journal, 2, false));
+    await refuses(journal, "stale_local_sequence", () => take(journal, 1));
+    const meta = await take(journal, 2);
+    expect(meta).toMatchObject({ state: "SYNCED", localSeq: 3 });
+    expect(meta).not.toHaveProperty("refusedLocalSeq");
+    const after = await journal.readEvidence(DOC);
+    expect(after.pending).toEqual([]);
+    expect(jcsUtf8Bytes(after.snapshot!.document)).toEqual(SERVER.document);
+    expect(await journal.readSalvage(DOC)).toMatchObject([{ cause: "REFUSED", document: before.snapshot!.document }]);
+    expect(await journal.readKept(DOC)).toBeNull();
+  });
+
+  it("takes the version also with a change saved after the refusal", async () => {
+    const journal = await refused(1, invalid());
+    await save(journal, SEG[1]!);
+    expect((await journal.readEvidence(DOC)).meta?.state).not.toBe("ERROR");
+    await expect(take(journal, 2)).resolves.toMatchObject({ state: "SYNCED" });
+  });
+
+  it("a row that was not refused for good is never dropped", async () => {
+    const waiting = await started();
+    await save(waiting, SEG[0]!);
+    await refuses(waiting, "not_in_recovery", () => take(waiting, 1));
+    const held = await refused(1, json(503, { status: "unavailable" }));
+    await refuses(held, "not_in_recovery", () => take(held, 1));
+  });
+
+  it("the kept text carries the mark, and a conflict reopened over it still does", async () => {
+    const journal = await refused(2, invalid());
+    const document = (await journal.readEvidence(DOC)).snapshot!.document;
+    await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document, over: R0 }, "refused");
+    expect(await journal.readKept(DOC)).toEqual({ document, revision: R0 + 2, over: R0, stepsNotReceived: true });
+    expect(await journal.reopenConflict(DOC, R0 + 3, DECIDED)).toMatchObject({ state: "CONFLICT", stepsNotReceived: true });
+    const newer = { ...SERVER, currentRevision: R0 + 3 };
+    const meta = await journal.adoptServerEvidence(DOC, newer, true, DECIDED, 4, undefined, { document, over: R0 });
+    expect(meta).not.toHaveProperty("stepsNotReceived");
+    expect(await journal.readKept(DOC)).toMatchObject({ revision: R0 + 3, stepsNotReceived: true });
+  });
+
+  it("a text kept over an ordinary conflict has no mark", async () => {
+    const journal = await refused(2, chainConflict());
+    const document = (await journal.readEvidence(DOC)).snapshot!.document;
+    await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document, over: R0 });
+    expect(await journal.readKept(DOC)).not.toHaveProperty("stepsNotReceived");
+  });
+
+  it("the row stores the mark and every try of it sends the same one", async () => {
+    const journal = await started();
+    await refuses(journal, "invalid_input", () => journal.saveSegment(DOC, { ...SEG[0]!, stepsNotReceived: false } as never, UTC, 0));
+    await journal.saveSegment(DOC, { ...SEG[0]!, stepsNotReceived: true }, UTC, 0);
+    await save(journal, SEG[1]!);
+    const net = server(R0, () => new Error("offline"));
+    const runner = runnerFor(journal, net);
+    for (let step = 0; step < 3; step += 1) await runner.step(DOC);
+    const marks = net.calls.map(({ text }) => (JSON.parse(text) as { stepsNotReceived?: unknown }).stepsNotReceived);
+    expect(marks).toEqual([true, true, undefined]);
+    expect(net.calls[1]!.text).toBe(net.calls[0]!.text);
   });
 });

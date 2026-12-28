@@ -60,6 +60,8 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(task).toHaveCount(0);
   await toggle.press("Enter");
+  // A phone shows the summary and the action; the steps wait for a tap.
+  await task.getByRole("button", { name: "Više o zadatku" }).click();
   await task.getByRole("button", { name: "Dodaj korake" }).click();
   await expect(row.getByLabel("Novi korak")).toBeFocused();
   await task.getByRole("button", { name: "Gotovo", exact: true }).click();
@@ -73,6 +75,7 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
 test("a long plan step leaves the date and remove controls accessible on a small phone", async ({ page }) => {
   await open(page, 320);
   const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" }).first();
+  await row.getByRole("button", { name: "Više o zadatku" }).click();
   await row.getByRole("button", { name: "Dodaj korake" }).click();
   const input = row.getByLabel("Novi korak");
   const task = "Provjeriti sve bilješke i izvore za završni dio seminara";

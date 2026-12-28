@@ -17,6 +17,9 @@ export type PersonName = { readonly givenName: string; readonly familyName: stri
 export type TeacherRoles = Roles;
 export type InstitutionCourse = Courses["courses"][number];
 
+/** The roles of a person at the institution, as the role routes name them. */
+export type UserRoleName = "admin" | "network_engineer" | "teacher" | "student";
+
 export type FailedKind = "signedOut" | "denied" | "unavailable";
 export type Read<T> = { kind: "ok"; value: T } | { kind: FailedKind };
 
