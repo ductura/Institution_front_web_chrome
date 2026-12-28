@@ -1,4 +1,5 @@
 // The top bar and the phone dock open comments while a draft is being written.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -16,6 +17,7 @@ async function open(page: Page) {
     const result = server.answer("student", req.method(), path, req.postData());
     return result === "hang" ? undefined : route.fulfill(result);
   });
+  await startWithEditorPanel(page);
   await page.goto(PATH);
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);

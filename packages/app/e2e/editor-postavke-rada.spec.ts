@@ -1,6 +1,7 @@
 // What a student sets on the work's screen and finds again after a reload: the layout of the contents (A, B, C), the
 // theme of the sheet apart from the app's theme, and the institution's citation style with its Lektin profil; and the
 // screen's sides at four widths, pinned or as drawers. Every value is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import vectors from "../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { axe } from "./a11y/check";
 import { pickAllTool } from "./fixtures/bar-tool";
@@ -116,6 +117,7 @@ test.describe("the screen's sides", () => {
   for (const [width, pinnedRail, pinnedPanel] of [[1250, true, true], [1050, false, true], [760, false, false], [640, false, false]] as const) {
     test(`at ${width} px the contents and the tools are pinned or open as drawers, and focus comes back`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 800 });
+      await startWithEditorPanel(page);
       await openDraft(page);
       await expect(page.locator('dialog[data-drawer-side][open]')).toHaveCount(0);
       await expect(rail(page).filter({ visible: true })).toHaveCount(pinnedRail ? 1 : 0);
