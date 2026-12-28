@@ -29,3 +29,13 @@ it("distinguishes actions with matching symbols and keeps keys stable on remount
   expect(identify(b!)!.key).not.toBe(key);
   expect(identify((node.cloneNode(true) as Element).querySelector("i")!)!.key).toBe(key);
 });
+
+it("ranks related icon actions ahead of general shortcuts", async()=>{
+  const {suggestions}=await import("./icon-suggestions");
+  const {glyphs}=await import("./catalogue-icons");
+  for(const [key,label,expected] of [["find","","Traži"],["svg-1-2","Izgled","Izgled"],["svg-1-3","Rok","Rok"],["svg-2-2","Obavijesti","Obavijesti"]] as const){
+    const choices=suggestions(key,label);
+    expect(glyphs[choices[0]!]![0]).toBe(expected);
+    expect(new Set(choices).size).toBe(choices.length);
+  }
+});

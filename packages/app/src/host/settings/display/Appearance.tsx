@@ -251,11 +251,10 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   }, []);
   const restore = useRef<(()=>void)|undefined>(undefined);
   useEffect(()=>()=>{restore.current?.();},[]);
-  const trial=(field:"look"|"theme"|"glide",value:string)=>{
+  const trial=(field:"look"|"glide",next:string)=>{
     restore.current?.();
     const root=document.documentElement;
     const before=root.dataset[field];
-    const next=field==="theme" && value==="system" ? (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light") : value;
     root.dataset[field]=next;
     restore.current=()=>{
       if(root.dataset[field]===next){
@@ -338,7 +337,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
               ["system", "Sistemska"],
             ] as const
           ).map(([key, title]) => (
-            <button key={key} onPointerEnter={e=>{if(!locked && e.pointerType==="mouse")trial("theme",key);}} onPointerLeave={()=>restore.current?.()} disabled={locked !== null} aria-pressed={(locked ?? prefs.theme) === key} onClick={() => change({ theme: key })}>
+            <button key={key} disabled={locked !== null} aria-pressed={(locked ?? prefs.theme) === key} onClick={() => change({ theme: key })}>
               {title}
             </button>
           ))}

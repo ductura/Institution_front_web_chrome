@@ -90,3 +90,36 @@ it.each([0, 1])("keeps a theme picked while the kept settings are still being ap
     delete html.dataset.theme;
   }
 });
+
+it("never previews the light, dark or system theme on pointer entry",()=>{
+  const host=document.createElement("div");
+  document.body.append(host);
+  const root=createRoot(host);
+  const html=document.documentElement;
+  const previous=html.dataset.theme;
+  try {
+    localStorage.clear();
+    act(()=>root.render(h(AppearanceProvider,{children:h(AppearanceButton,{})})));
+    act(()=>host.querySelector<HTMLButtonElement>(".appearanceButton")!.click());
+    const themes=host.querySelectorAll<HTMLButtonElement>(".themes button");
+    expect(themes.length).toBe(3);
+    const hover=(button:HTMLButtonElement)=>{
+      const event=new MouseEvent("pointerover",{bubbles:true});
+      Object.defineProperty(event,"pointerType",{value:"mouse"});
+      act(()=>{button.dispatchEvent(event);});
+    };
+    hover(themes[0]!);
+    expect(html.dataset.theme).toBe("dark");
+    act(()=>themes[0]!.click());
+    expect(html.dataset.theme).toBe("light");
+    hover(themes[1]!);
+    hover(themes[2]!);
+    expect(html.dataset.theme).toBe("light");
+    expect(themes[0]!.getAttribute("aria-pressed")).toBe("true");
+  } finally {
+    act(()=>root.unmount());
+    host.remove();
+    localStorage.clear();
+    if(previous)html.dataset.theme=previous;else delete html.dataset.theme;
+  }
+});
