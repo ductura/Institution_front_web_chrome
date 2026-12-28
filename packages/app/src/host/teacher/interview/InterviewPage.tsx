@@ -13,15 +13,18 @@ import SuggestQuestions from "./SuggestQuestions";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
 
 function questionCell({ questionText, closing }: InterviewQuestion) {
-  if (!closing) return questionText;
   return (
-    <div className={stack.stack}>
+    <div className={stack.stack} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
       <div>{questionText}</div>
-      <div>
-        <strong>{text.closed(momentHr(closing.closedAt))}</strong>{" "}
-        {closing.systemError ? text.closedSystemError : text.closedNoSystemError}
-      </div>
-      <div>{text.closedReason(closing.reason)}</div>
+      {closing && (
+        <>
+          <div>
+            <strong>{text.closed(momentHr(closing.closedAt))}</strong>{" "}
+            {closing.systemError ? text.closedSystemError : text.closedNoSystemError}
+          </div>
+          <div>{text.closedReason(closing.reason)}</div>
+        </>
+      )}
     </div>
   );
 }

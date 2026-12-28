@@ -58,6 +58,22 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
     expect(port.calls).toEqual([]);
   });
 
+  it("keeps long questions and closing reasons intact and lets them wrap in their cells", async () => {
+    const question = { ...FAKE_PREPARATION.questions[0]!, questionText: "a".repeat(2000) };
+    const closing = { closedAt: "2026-12-29T10:00:00.000Z", systemError: false, reason: "b".repeat(2000) };
+    const port = fakeTeacherPort({ ...FAKE_PREPARATION, invitedAt: "2026-11-25T10:00:00.000Z", questions: [
+      { ...question, closing }, { ...question, id: ID },
+    ] });
+    const host = await mount(port);
+    const cells = host.querySelectorAll<HTMLElement>("tbody td:nth-child(3)");
+    expect(cells).toHaveLength(2);
+    expect(cells[0]?.textContent).toContain(closing.reason);
+    for (const cell of cells) {
+      expect(cell.textContent).toContain(question.questionText);
+      expect(cell.querySelector("div")?.style.overflowWrap).toBe("anywhere");
+    }
+  });
+
   it("asks before sending the invitation and sends only after the confirmation", async () => {
     const port = fakeTeacherPort();
     const host = await mount(port);
