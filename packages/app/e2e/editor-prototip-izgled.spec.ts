@@ -442,6 +442,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   });
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    // Mentor reads comments on first render, before any tab is switched.
+    await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
     await open(page);
     // The "Vodič" tour opens by itself with the first work and lies over the bar; Escape closes it
     // (editor-vodic.spec.ts), so the clicks below reach the tabs.
@@ -485,7 +487,6 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     }
 
     // Panel settings now live inside the Mentor menu; its window opens once the comments have been read.
-    await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
     await tabs.first().click();
     await page.getByRole("button", { name: "Više o komentarima i mentoru" }).click();
     // Daniel 18. 12.: the "more" window of the sample holds the panel settings entry.

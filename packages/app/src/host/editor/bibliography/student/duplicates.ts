@@ -25,12 +25,23 @@ export type Known = { raw: Raw; doi: string | null; key: string };
 /** A source to compare with; `record` is what it was imported from, which still has the DOI the document cannot keep. */
 export const known = (raw: Raw, record: Raw = raw): Known => ({ raw, doi: ownDoi(record), key: titleKey(raw.title) });
 
-/** The first source that `record` may repeat. A record without a year is compared by its title alone. */
+/** Prefer an exact DOI anywhere in the pool. Without one, keep the first possible title and year match. */
 export function findTwin(record: Raw, pool: readonly Known[]): Raw | null {
   const doi = ownDoi(record);
   const key = titleKey(record.title).slice(0, 30);
-  return pool.find((other) => doi !== null && other.doi !== null ? doi === other.doi
-    : key !== "" && other.key.slice(0, 30) === key && (record.year === undefined || record.year === other.raw.year))?.raw ?? null;
+  let possible: Raw | null = null;
+  for (const other of pool) {
+    if (doi !== null && other.doi !== null) {
+      if (doi === other.doi) return other.raw;
+      continue;
+    }
+    if (possible || !key || other.key.slice(0, 30) !== key) continue;
+    if (record.year === undefined || record.year === other.raw.year) {
+      if (doi === null) return other.raw;
+      possible = other.raw;
+    }
+  }
+  return possible;
 }
 
 const FIELDS: Record<string, readonly [string, string][]> = {

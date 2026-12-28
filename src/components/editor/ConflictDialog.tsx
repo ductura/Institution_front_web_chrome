@@ -8,12 +8,12 @@
  *
  * 1. "Uzmi verziju s poslužitelja": the local changes leave the work; the
  *    text of this device stays only as a copy on the device.
- * 2. "Zadrži tekst s ovog uređaja": a fresh version is taken from the server
+ * 2. "Zadrži tekst s ovog uređaja": the reviewed version is taken from the server
  *    and this device's text is sent as a NEW commit on it, through the
  *    existing evidence route (`evidence.commit.post`). No new route.
  *
  * 3. "Zadrži obje verzije" (ED-POB-16): the server's version is named as a point
- *    of the work's history (`work.checkpoints.post`), then 2 follows. Not
+ *    of the work's history (`work.checkpoints.post`), then used as the base. Not
  *    offered once the server said this person cannot name a version of the work.
  *
  * All choices need the server's version, so they are offered only once it
@@ -32,7 +32,7 @@ import { CONFLICT_DIALOG_EVENT } from "./save-state/save-state-store";
 import { saveStateHr } from "./save-state/save-state-view";
 import { OglEntry, OglInfoBox, OglScope, oglStyles } from "./ogl-dialog/parts";
 import type { ConflictDetail } from "./conflict-details";
-import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
+import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ReviewedConflict } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
 
@@ -63,7 +63,7 @@ export function ConflictDetails({ details }: { details: readonly ConflictDetail[
   );
 }
 
-type Shown = { kind: "loading" } | ConflictShown;
+type Shown = { kind: "loading" } | ReviewedConflict;
 
 export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
   const [open, setOpen] = useState(false);
@@ -85,17 +85,21 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     setShown({ kind: "loading" });
     void offer.serverVersion().then((server) => {
       if (!current) return;
-      setShown(shownFor(server, offer.local()));
+      if (server === "signed-out") return setShown({ kind: "signed-out" });
+      if (!server) return setShown({ kind: "unavailable" });
+      const comparison = shownFor(server.doc, offer.local());
+      setShown(comparison.kind === "ready" ? { ...comparison, revision: server.revision } : comparison);
     }).catch(() => { if (current) setShown({ kind: "unavailable" }); });
     return () => { current = false; };
   }, [open, attempt, offer]);
 
   const choose = async (choice: ConflictChoice) => {
+    if (working || shown.kind !== "ready") return;
     setWorking(true);
     setError(undefined);
     let outcome: Awaited<ReturnType<ConflictOffer["resolve"]>> = "unavailable";
     try {
-      outcome = await offer.resolve(choice);
+      outcome = await offer.resolve(choice, shown.revision);
     } catch {
       outcome = "unavailable";
     }
@@ -103,6 +107,11 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     if (outcome === "done") setOpen(false);
     // "not-holder" is said in the place of the choice it takes away.
     else if (outcome !== "not-holder") setError(outcomeMessage(outcome, t));
+    if (choice === "mine" && outcome === "refused") {
+      // A newer revision needs a fresh comparison and another explicit choice.
+      setShown({ kind: "loading" });
+      setAttempt((n) => n + 1);
+    }
   };
 
   const ready = shown.kind === "ready";

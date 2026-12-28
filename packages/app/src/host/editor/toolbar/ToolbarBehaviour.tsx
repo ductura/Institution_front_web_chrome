@@ -11,6 +11,7 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import { OglButton, OglCheck, OglField, OglFoot, OglIconButton, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
 import type { ShortcutPlatform } from "../../shared/platform/shortcut-platform";
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
+import { applyRingColour, ringColour, RING_COLOURS } from "../ring/ring-colour";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 import { displayShortcut, displayToolbarShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
@@ -167,6 +168,16 @@ export function CustomiseToolbarDialog({ open, groups, prefs, intro, onChange, o
         </select>
       </OglField>
       <p id="customise-look-help" className={oglStyles.note}>{t.lookHelp}</p>
+      {intro === "write" && (
+        <OglField name={<>{t.ringColour} <span aria-hidden="true" style={{
+          display: "inline-block", width: "1em", height: "1em", borderRadius: "50%", border: "1px solid currentColor",
+          background: ringColour(prefs.ringColour).dot,
+        }} /></>}>
+          <select value={prefs.ringColour ?? "black"} onChange={event => onChange({ ...prefs, ringColour: ringColour(event.currentTarget.value).id })}>
+            {RING_COLOURS.map(({ id }) => <option key={id} value={id}>{t.ringColours[id]}</option>)}
+          </select>
+        </OglField>
+      )}
       <h3>{t.onToolbar}</h3>
       <ul className={`${oglStyles.grid2} ${oglStyles.panelConfig} ${styles.rows}`}>
         {order.map((id, i) => {
@@ -359,6 +370,9 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
 /** The toolbar with its tool tips, look, Više, customising and context button. */
 export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools, phoneMore, onPhoneMore, foldAlways = false, shortcutPlatform, undoText }: ToolbarBehaviourProps) {
   const wrap = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (intro === "write") return applyRingColour(document.documentElement, prefs.ringColour);
+  }, [intro, prefs.ringColour]);
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const [ownTools, setOwnTools] = useState(false);

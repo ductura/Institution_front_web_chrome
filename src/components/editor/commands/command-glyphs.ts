@@ -162,6 +162,8 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   bulletItem: "List",
   numberedList: "ListOrdered",
   quote: "Quote",
+  sortBlocksUp: "ArrowUp",
+  sortBlocksDown: "ArrowDown",
   moveParagraphUp: "MoveUp",
   moveParagraphDown: "MoveDown",
   duplicateBlock: "CopyPlus",

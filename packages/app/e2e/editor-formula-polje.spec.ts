@@ -109,3 +109,46 @@ for (const width of [1440, 390] as const) {
     });
   }
 }
+
+test("copying the formula draft as LaTeX and MathML leaves the work unchanged", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const editor = await openWork(page);
+  const formula = editor.locator("[data-formula]").first();
+  const saved = await formula.getAttribute("data-tex");
+  expect(saved).toBeTruthy();
+  const commits: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/api/v1/evidence/commit")) commits.push(path);
+  });
+
+  await formula.click();
+  const field = page.locator("[data-formula-field]");
+  const input = field.getByRole("textbox");
+  const draft = "\\frac{a+b}{2}";
+  await expect(input).toHaveValue(saved!);
+  expect(saved).not.toBe(draft);
+  await input.fill(draft);
+  await field.getByRole("button", { name: "LaTeX u međuspremnik", exact: true }).click();
+  await expect(field.getByRole("status")).toHaveText("Kopirano u međuspremnik.");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(draft);
+  await expect(formula).toHaveAttribute("data-tex", saved!);
+
+  await field.getByRole("button", { name: "MathML u međuspremnik", exact: true }).click();
+  await expect.poll(() => page.evaluate(async () => {
+    const xml = new DOMParser().parseFromString(await navigator.clipboard.readText(), "application/xml");
+    const math = xml.documentElement;
+    const fraction = math.querySelector("mfrac");
+    return {
+      root: math.localName, namespace: math.namespaceURI,
+      parts: fraction ? Array.from(fraction.children, (node) => node.textContent) : [],
+      source: math.querySelector('annotation[encoding="application/x-tex"]')?.textContent,
+    };
+  })).toEqual({ root: "math", namespace: "http://www.w3.org/1998/Math/MathML", parts: ["a+b", "2"], source: draft });
+
+  await expect(input).toHaveValue(draft);
+  await input.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(formula).toHaveAttribute("data-tex", saved!);
+  expect(commits).toEqual([]);
+});

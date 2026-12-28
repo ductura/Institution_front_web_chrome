@@ -15,6 +15,7 @@ import {
 } from "./bibliography-model";
 import styles from "./StudentBibliography.module.css";
 import { footnoteList } from "./footnote-list";
+import { bibliographyText } from "./pasted-list";
 import { PastedList } from "./PastedList";
 import { localReferences, planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, entryOfSource, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
@@ -425,6 +426,14 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   };
   const supported = !editor.isDestroyed && Array.isArray(editor.state.doc.attrs.sources);
 
+  const takeBibliography = () => {
+    if (text || editor.isDestroyed || !editor.isEditable) return;
+    const list = bibliographyText(editor.state.doc, MAX_FILE);
+    if (!list) return setResult(t.chooseBibliography);
+    setText(list);
+    setResult("");
+  };
+
   // The dialog has DOM focus; the editor still holds the student's selection.
   // Read only that range, never the clipboard or an unselected document.
   const takeSelection = () => {
@@ -499,7 +508,10 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
         setResult("");
       }}>{listMode ? t.backToFile : t.plainList}</Button>}
       <p>{listMode ? t.listHelp : t.importIntro}</p>
-      {listMode && !text && <Button tone="quiet" onClick={takeSelection}>{t.takeSelection}</Button>}
+      {listMode && !text && <>
+        <Button tone="quiet" onClick={takeSelection}>{t.takeSelection}</Button>
+        <Button tone="quiet" onClick={takeBibliography}>{t.takeBibliography}</Button>
+      </>}
       {!fileRows && <TextArea label={t.importText} value={text} rows={4} onChange={(e) => {
         reading.current++;
         if (input.current) input.current.value = "";

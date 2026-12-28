@@ -194,7 +194,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   const page = `margin:${m.top}cm ${m.right}cm ${m.bottom}cm ${m.left}cm`;
   // Fills and highlights are part of the work, so they print without the reader asking for backgrounds.
   const css = `${LIST_CSS}@page{size:A4;${page}}@page wide{size:A4 landscape;${page}}.wide{page:wide}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`
-    + 'body{font:12pt/1.5 "Times New Roman",serif}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}.caption{font-size:10pt;line-height:1.2;margin:4pt 0}'
+    + 'body{font:12pt/1.5 "Times New Roman",serif}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#000;background:#fff}.caption{font-size:10pt;line-height:1.2;margin:4pt 0}'
     + "table{border-collapse:collapse;width:100%;border:solid #000;border-width:1px 0}th,td{padding:2pt 4pt;text-align:left;vertical-align:" + CELL_ALIGN + "}" + (captions.tableLines === "three" ? "th{border-bottom:1px solid #000}" : "th,td{border:1px solid #000}") + "tr{break-inside:avoid}.caption:has(+table),table:has(+.caption){break-after:avoid}.box{border:1px solid #000;padding:0 8pt}"
     + ".title,.break{break-after:page}.title{display:flex;flex-direction:column;justify-content:space-between;min-height:90vh}.literature{margin-left:1.25cm;text-indent:-1.25cm}";
   const html = `<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${esc(title)}</title><style>${css}</style></head><body>${cover}${body}${titled ? list + notesList : notesList + list}</body></html>`;
