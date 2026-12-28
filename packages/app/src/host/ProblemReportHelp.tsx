@@ -61,6 +61,7 @@ export default function ProblemReportHelp({ triggerClass, art }: { triggerClass?
         {art ? <span>{s.open}</span> : s.open}
       </button>
       <Dialog open={open} title={s.title} onClose={close} actions={<Button type="button" onClick={close}>{s.close}</Button>}>
+        <p><a href="/aplikacija/moje-prijave">Moje prijave problema</a></p>
         <ProblemReportForm
           view={view}
           labels={{

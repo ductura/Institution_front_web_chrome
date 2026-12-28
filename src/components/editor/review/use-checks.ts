@@ -22,17 +22,32 @@ export function useChecksOf(
   wordRange: CheckOptions["wordRange"],
   slot: string,
 ): Finding[] | null | undefined {
+  const result = useCheckResult(model, enabled, wordRange, slot);
+  return model ? result?.findings : null;
+}
+
+type Answer = { model: ReviewDoc; findings: Finding[] };
+
+/** Keep the model paired with its answer while a newer one is pending. */
+export function useCheckResult(
+  model: ReviewDoc | null,
+  enabled: readonly string[] | null,
+  wordRange: CheckOptions["wordRange"],
+  slot: string,
+  paused = false,
+): Answer | undefined {
   const inThread = typeof Worker === "undefined";
-  const here = useMemo(() => (inThread && model ? runChecks(model, enabled, { wordRange }) : null), [inThread, model, enabled, wordRange]);
+  const here = useMemo(() => (inThread && model ? { model, findings: runChecks(model, enabled, { wordRange }) } : undefined), [inThread, model, enabled, wordRange]);
   // The last answer stays shown while the next is made, so the line does not blink.
-  const [found, setFound] = useState<Finding[] | undefined>(undefined);
+  const [found, setFound] = useState<Answer | undefined>(undefined);
   useEffect(() => {
-    if (inThread || !model) return;
-    let live = true;
-    void runner().run(model, enabled, { wordRange }, slot).then((findings) => { if (live) setFound(findings); });
-    return () => { live = false; };
-  }, [inThread, model, enabled, wordRange, slot]);
-  if (!model) return null;
+    if (inThread || !model || paused) return;
+    const request = new AbortController();
+    void runner().run(model, enabled, { wordRange }, slot, request.signal).then((findings) => {
+      if (!request.signal.aborted) setFound({ model, findings });
+    });
+    return () => request.abort();
+  }, [inThread, model, enabled, wordRange, slot, paused]);
   return inThread ? here : found;
 }
 

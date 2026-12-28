@@ -17,3 +17,4 @@
   .row { grid-template-columns: 1fr max-content; }
   .what { grid-column: 1 / -1; grid-row: 2; }
 }
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-block-end: var(--space-3); }

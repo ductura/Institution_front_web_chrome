@@ -1,3 +1,4 @@
+import { startWithEditorPanel } from "./open-editor-panel";
 import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-15 (NF2-P8, P2-10b): the proofs the mentor asked for, at the top of the Izvori card, read from
 // student.source-proof-requests.get. Invented assignment, invented server: loading, an error with
@@ -53,6 +54,7 @@ async function server(page: Page, answer: Answer) {
 async function openSources(page: Page, now: Reply) {
   const answer: Answer = { now };
   const asked = await server(page, answer);
+  await startWithEditorPanel(page);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   const skip = page.getByRole("button", { name: "Preskoči vodič" });

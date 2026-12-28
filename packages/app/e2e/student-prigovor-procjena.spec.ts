@@ -4,6 +4,7 @@
 import { axe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { startWithEditorPanel } from "./open-editor-panel";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { objectionHr as t } from "../src/host/shared/objection/messages.hr";
 import { generatedServer } from "./viz/server";
@@ -43,6 +44,7 @@ async function open(page: Page, window: { open: boolean }, objections: unknown[]
     return route.fulfill({ json: { window: { publicationId: PUBLICATION, openUntil: "2026-12-20T22:59:59.000Z", open: window.open }, objections: server.objections } });
   });
   await page.setViewportSize({ width: 1600, height: 1000 });
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);

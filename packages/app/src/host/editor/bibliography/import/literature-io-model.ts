@@ -77,7 +77,7 @@ export function previewFile(text: string, format: LiteratureFormat): Preview {
   return { kind: "ok", rows, usable: rows.length - problems, problems };
 }
 
-// ── The server calls (student.work-sources.import.post / export.get) ─────────────────────────────────────────
+// ── The server calls (student.work-source-records.import.post / export.get) ─────────────────────────────────────────
 
 export type RejectReason = "missing_title" | "missing_author" | "missing_field" | "unsupported_type" | "invalid_record" | "list_full";
 export type ImportReport = {
@@ -90,7 +90,7 @@ export type ExportOutcome =
   | { readonly kind: "done"; readonly fileName: string; readonly count: number; readonly text: string }
   | { readonly kind: "signedOut" | "notFound" | "tooLarge" | "invalid" | "unavailable" };
 
-export type LiteratureCall = ApiCall<"student.work-sources.import.post" | "student.work-sources.export.get">;
+export type LiteratureCall = ApiCall<"student.work-source-records.import.post" | "student.work-sources.export.get">;
 
 const REASONS: readonly string[] = ["missing_title", "missing_author", "missing_field", "unsupported_type", "invalid_record", "list_full"];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -99,7 +99,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export async function importLiterature(call: LiteratureCall, assignmentId: string, format: LiteratureFormat, text: string): Promise<ImportOutcome> {
   if (text.length > MAX_TEXT) return { kind: "tooLarge" };
   try {
-    const a = await call("student.work-sources.import.post", { params: { assignmentId }, query: undefined, body: { format, text } });
+    const a = await call("student.work-source-records.import.post", { params: { assignmentId }, query: undefined, body: { format, text } });
     if (a.status === 401) return { kind: "signedOut" };
     if (a.status === 404) return { kind: "notFound" };
     if (a.status === 413) return { kind: "tooLarge" };

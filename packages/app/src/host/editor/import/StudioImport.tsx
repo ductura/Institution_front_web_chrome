@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivateNotebook } from "./PrivateNotebook";
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, FileInput } from "@ductura/ui";
 
@@ -275,6 +276,7 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
     </>}>
       <div className={styles.form}>
         {!received && !restored && !resume && <p>{t.local}</p>}
+        {studentId && <PrivateNotebook key={JSON.stringify([studentId,documentId])} studentId={studentId} documentId={documentId}/>}
         {!received && resume && <p>{t.interrupted}</p>}
         {!file ? <>
           <label htmlFor="studio-package">{t.file}</label>

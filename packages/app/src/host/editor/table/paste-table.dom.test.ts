@@ -22,6 +22,26 @@ describe("pasted table (C-60)", () => {
     expect(parsePastedTable("", "a\tb")).toBeNull();
     expect(parsePastedTable("", "a\nb")).toBeNull();
   });
+  it.each(["\r", "\n", "\r\n"])("keeps TSV rows separated by %j", (separator) => {
+    expect(parsePastedTable("", ["a\tb", "1\t2"].join(separator))).toEqual([["a", "b"], ["1", "2"]]);
+  });
+  it("preserves rows with mixed line endings and leaves surrounding text to the editor", () => {
+    const text = "a\tb\r1\t2\r\n3\t4\n5\t6";
+    expect(parsePastedTable("", text)).toEqual([["a", "b"], ["1", "2"], ["3", "4"], ["5", "6"]]);
+    expect(parsePastedTable("", "Naslov\r" + text)).toBeNull();
+  });
+  it.each(["\r", "\n", "\r\n"])("keeps an Excel line break %j and a tab inside one cell", (separator) => {
+    const text = `a\t"b${separator}c\td"\r\n1\t2`;
+    expect(parsePastedTable("", text)).toEqual([["a", "b c d"], ["1", "2"]]);
+    expect(parsePastedTable("", '"a\tb\rc\td"')).toBeNull();
+  });
+  it("keeps doubled quotes, empty columns and literal quotes while ignoring blank lines", () => {
+    expect(parsePastedTable("", 'a\t\t"b""c"\r\n\r\n1\t2"\t')).toEqual([["a", "", 'b"c'], ["1", '2"', ""]]);
+  });
+  it("leaves incomplete or malformed quoted cells to the editor without consuming any text", () => {
+    expect(parsePastedTable("", 'a\tb\nc\t"d\ne\tf')).toBeNull();
+    expect(parsePastedTable("", 'a\tb\nc\t"d"e')).toBeNull();
+  });
   it("refuses one column, empty cells and oversized tables", () => {
     const one = "<table><tr><td>x</td></tr></table>";
     expect(parsePastedTable(one, "", cellOf(one))).toBeNull();

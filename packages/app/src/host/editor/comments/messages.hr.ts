@@ -21,6 +21,7 @@ export const commentsHr = {
     mine: (n: number) => `Na Vama ${n}`,
     waitingFor: (who: "mentora" | "studenta", n: number) => `Čeka ${who} ${n}`,
     fresh: (n: number) => `Novo ${n}`,
+    sinceSubmission: (n: number) => `Od zadnje predaje (${n})`,
     all: "Sve",
   },
   status: { open: "otvoreno", resolved: "riješeno", awaiting: "riješeno, čeka potvrdu mentora", confirmed: "riješeno, potvrdio mentor", praise: "pohvala" },
@@ -140,8 +141,8 @@ export const commentsHr = {
   unknown: "Nije poznato je li radnja zabilježena. Osvježite komentare pa provjerite.",
   readOnly: "Kao suradnik možete čitati i komentirati.",
   /** N03: one-line work state above the comments (the round card has the details). */
-  workLine: (submitted: boolean, round: number, open: number) =>
-    `${submitted ? "Rad je kod mentora" : "Rad još nije poslan mentoru"}, runda ${round}, ${open === 0 ? "nema otvorenih komentara" : `otvorenih komentara: ${open}`}`,
+  workLine: (submitted: boolean, round: number, open: number, previouslySubmitted = false) =>
+    `${submitted ? "Rad je kod mentora" : previouslySubmitted ? "Rad je ponovno u uređivanju" : "Rad još nije poslan mentoru"}, runda ${round}, ${open === 0 ? "nema otvorenih komentara" : `otvorenih komentara: ${open}`}`,
   repeated: (n: number) => `Ista primjedba ponavlja se ${n} puta`,
   more: "Više",
   // Daniel 18. 12.: the Mentor tab's "⋯" window (comment-more.ts).

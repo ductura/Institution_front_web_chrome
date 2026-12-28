@@ -2,6 +2,7 @@
 // ED-PREDAJA: the editor's submission dialog (Provjera, Izjava, Potvrda) over step 4's submission and the
 // declaration's ports, on a recorded server. It moves between steps, holds the submission while a check
 // blocks it or the declaration is not confirmed, and sends through submitWork exactly once. Invented data only.
+import { getSchema } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +14,8 @@ import { declarationStepText as dt } from "../../submission/declaration/messages
 import { submitText as st } from "../submit/messages.hr";
 import { ASSIGNMENT, CONFIRMED, DRAFT } from "../summary/declaration-gate.fixture";
 import type { Timing } from "../submit/timing";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../../editor-core/src/editor/schema";
+import { editorChecksOf, type EditorChecks } from "./model";
 import { editorSubmitText as t } from "./messages.hr";
 import SubmitDialog, { EDITOR_CONFIRM_ID } from "./SubmitDialog";
 
@@ -60,7 +63,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 const OPEN: Timing = { kind: "open" };
 
-async function show(s: ReturnType<typeof server>, options: { timing?: Timing | null; places?: readonly string[]; range?: { min: number | null; max: number | null }; onGoToPos?: (pos: number) => void } = {}) {
+async function show(s: ReturnType<typeof server>, options: { checks?: EditorChecks; timing?: Timing | null; places?: readonly string[]; range?: { min: number | null; max: number | null }; onGoToPos?: (pos: number) => void } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -70,7 +73,7 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing | n
       assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
       timing: options.timing === undefined ? OPEN : options.timing, open: true, onClose, declarationGate: s.gate, ports: s.ports,
       attachedConversations: async () => null, sessionMark: async () => null,
-      checks: { places: options.places ?? [], advice: [], lengthPos: { low: 42, high: 7 } }, onGoToPos: options.onGoToPos,
+      checks: options.checks ?? { places: options.places ?? [], advice: [], lengthPos: { low: 42, high: 7 } }, onGoToPos: options.onGoToPos,
       readRequirements: async () => ({ kind: "ready" as const, wordRange: options.range ?? null }),
     }));
   });
@@ -151,6 +154,26 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
       act(() => root?.unmount());
       root = null;
     }
+  });
+
+  it("IDE-P7: warns about missing v5 descriptions even with captions, without blocking submission", async () => {
+    const read = (v5: boolean, descriptions: string[]) => {
+      const schema = getSchema(v5 ? createEditorExtensionsV5() : createEditorExtensionsV4());
+      const images = descriptions.map((alt) => schema.node("image", { widthPercent: 100, align: "center", landscape: false, title: "Vrt", alt }));
+      return editorChecksOf(schema.node("doc", null, images));
+    };
+    expect(read(false, [""]).missingAlt).toBeUndefined();
+    expect(read(true, ["Tri gredice uz zid"]).missingAlt).toBeUndefined();
+    const checks = read(true, ["Tri gredice uz zid", "", "  "]);
+    expect(checks.missingAlt).toEqual({ count: 2, pos: 1 });
+    const onGoToPos = vi.fn();
+    await show(server(CONFIRMED), { checks, onGoToPos });
+    const row = [...dialog().querySelectorAll<HTMLButtonElement>('[data-severity="warn"]')].find((b) => b.textContent?.includes(t.missingAlt));
+    expect(row?.textContent).toContain(t.missingAltDetail.replace("{count}", "2"));
+    expect(dialog().textContent).toContain(t.canWithWarnings);
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(row);
+    expect(onGoToPos).toHaveBeenCalledWith(1);
   });
 
   it("places left for later are a warning and do not hold the submission (PRODUCT §5 rule 11)", async () => {

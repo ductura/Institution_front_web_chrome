@@ -23,7 +23,7 @@ import { offerSlashCommands } from "../slash-commands";
 import { trackUsedCell } from "../table/table-edit";
 import { offerToolbarAction, TOOLBAR_PALETTE_EVENT } from "../toolbar/palette-request";
 import { ringPreview } from "./ring-preview";
-import { applyCellTool, applyTool, cellTools, ringTools } from "./ring-tools";
+import { applyCellTool, applyTool, cellTools, insertRingTable, ringTools } from "./ring-tools";
 
 // jsdom's own copy makes objects of another realm, which the validator does not take for plain ones.
 globalThis.structuredClone = ((value: unknown) => JSON.parse(JSON.stringify(value))) as never;
@@ -245,7 +245,7 @@ describe("an empty line (ED-KRUG-02)", () => {
   it("offers a heading, a table, a picture, a formula and a list, in the prototype's order", () => {
     open(BEFORE, LINE);
     offers();
-    expect(ids()).toEqual(["heading", "table", "image", "formula", "list"]);
+    expect(ids()).toEqual(["heading", "table", "image", "formula", "list", "table-grid"]);
     expect(ringTools(editor, V4)!.range).toEqual({ from: LINE, to: LINE });
     expect(sub("heading")).toEqual(["h1", "h2", "h3", "text"]);
     expect(sub("list")).toEqual(["bullets", "numbers", "no-list"]);
@@ -254,7 +254,7 @@ describe("an empty line (ED-KRUG-02)", () => {
   it("offers only what the toolbar offers, and nothing in a box, in code or in a locked work", () => {
     open(BEFORE, LINE);
     offers(undefined, false);
-    expect(ids()).toEqual(["heading", "table", "image", "list"]);
+    expect(ids()).toEqual(["heading", "table", "image", "list", "table-grid"]);
     for (const take of withdraw.splice(0)) take();
     expect(ids()).toBeNull();
     offers();
@@ -268,6 +268,22 @@ describe("an empty line (ED-KRUG-02)", () => {
     open([block("codeBlock", 1)], 1);
     offers();
     expect(ids()).toBeNull();
+  });
+
+  it("checks the offer and the line again when inserting the chosen dimensions", () => {
+    open(BEFORE, LINE);
+    expect(insertRingTable(editor, 2, 4)).toBe(false);
+    offers();
+    editor.commands.setTextSelection(2);
+    expect(insertRingTable(editor, 2, 4)).toBe(false);
+    editor.commands.setTextSelection(LINE);
+    const original = editor.state.doc;
+    expect(insertRingTable(editor, 2, 4)).toBe(true);
+    expect(editor.getJSON().content!.find(node => node.type === "table")!.attrs).toMatchObject({
+      header: true, rows: Array(2).fill(["", "", "", ""]),
+    });
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.eq(original)).toBe(true);
   });
 
   it("puts a table in place of the line in one transaction and one step of undo, apart from the typing before it", () => {

@@ -12,6 +12,7 @@ import { generatedDefaults } from "./fixtures/contract-api";
 import { localCopies } from "./fixtures/local-copies";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
+import { receiptSigner, type CommitRequest } from "./fixtures/signed-commits";
 
 const t = homeText.offline;
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5e";
@@ -23,7 +24,7 @@ const WORK = `/aplikacija/student/radni-prostor/${ID}`;
 
 // The worker is what opens the app without a network (the config blocks it for every other spec).
 test.use({ serviceWorkers: "allow" });
-// Avoid three simultaneous shell installs and editor reloads on one CI runner.
+// Avoid simultaneous shell installs and editor reloads on one CI runner.
 // Each scenario retains its own context, time limit and independent retry.
 test.describe.configure({ mode: "default" });
 
@@ -139,6 +140,64 @@ test("closed, offline, opened: the desk lists the work opened here, she writes o
   phase.now = "back";
   await context.setOffline(false);
   await expect.poll(() => commits.filter((p) => p === "back").length, { timeout: 30_000 }).toBeGreaterThan(0);
+});
+
+// IDE-B8: once a known owner has opened the saved work offline, the first receipt on
+// reconnect must not block local writing or acknowledge text that was not in that request.
+test("writing during reconnect stays local until the previous receipt and then reaches the server", async ({ context }) => {
+  const phase = { now: "online" as Phase };
+  const commits = await server(context, phase);
+  const signer = receiptSigner();
+  const opening = generatedDefaults().operation("POST", "/api/v1/evidence/open")!.answer!;
+  const opened = signer.open(JSON.parse(opening.body!) as Parameters<typeof signer.open>[0]);
+  await context.route("**/api/v1/evidence/open", (route) =>
+    phase.now === "offline" ? route.fallback() : route.fulfill({ json: opened }));
+  await firstVisit(context, commits);
+
+  phase.now = "offline";
+  await context.setOffline(true);
+  const cold = await context.newPage();
+  await cold.goto(WORK);
+  const sheet = editor(cold);
+  const earlier = "Ogledna prva rečenica.";
+  const later = "Nastavak dok se čeka potvrda.";
+  await expect(sheet).toContainText(earlier, { timeout: 20_000 });
+  await expect.poll(() => cold.evaluate(localCopies, earlier)).toBe(1);
+
+  const sent: CommitRequest[] = [];
+  let release!: () => void;
+  const receipt = new Promise<void>((resolve) => { release = resolve; });
+  await context.route("**/api/v1/evidence/commit**", async (route) => {
+    if (phase.now !== "back" || route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON() as CommitRequest;
+    sent.push(body);
+    if (sent.length === 1) await receipt;
+    return route.fulfill({ json: signer.commit(body) });
+  });
+  const documentOf = (body: CommitRequest) => Buffer.from(body.document!, "base64").toString("utf8");
+  try {
+    phase.now = "back";
+    await context.setOffline(false);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+    await sheet.click();
+    await cold.keyboard.press("Control+End");
+    await cold.keyboard.insertText(" " + later);
+    await expect(sheet).toContainText(later);
+    await expect.poll(() => cold.evaluate(localCopies, later), { timeout: 15_000 }).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(documentOf(sent[0]!)).not.toContain(later);
+    await expect(chip(cold)).not.toContainText("Spremljeno na poslužitelju");
+  } finally {
+    release();
+  }
+  await expect.poll(() => documentOf(sent.at(-1)!).includes(later), { timeout: 30_000 }).toBe(true);
+  await expect(chip(cold)).toContainText("Spremljeno na poslužitelju", { timeout: 30_000 });
+  const last = sent.at(-1)!;
+  expect(last.baseRevision).toBeGreaterThan(sent[0]!.baseRevision);
+  for (const text of [earlier, later]) {
+    expect(documentOf(last).split(text)).toHaveLength(2);
+    expect(await cold.evaluate(localCopies, text)).toBe(1);
+  }
 });
 
 test("without a network a work never opened here is not available, and a submission needs the network", async ({ context }) => {

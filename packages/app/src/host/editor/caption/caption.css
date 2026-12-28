@@ -23,3 +23,15 @@
 .ProseMirror [data-code-block] > :first-child:has([data-caption-edit]) { flex-wrap: wrap; }
 .ProseMirror [data-code-title]:has([data-caption-edit]) { flex-basis: 100%; overflow: visible; white-space: normal; }
 .ProseMirror [data-caption-edit][data-empty]::before { content: attr(data-hint); opacity: 0.5; float: inline-start; block-size: 0; pointer-events: none; }
+/* A selected picture has an editing control for its accessible name, never a second caption on paper. */
+.ProseMirror [data-image-alt] { display: none; }
+@media screen {
+  .ProseMirror[contenteditable="true"] figure[data-image]:is(.ProseMirror-selectednode, :focus-within, :has([data-image-alt] [data-caption-edit])) > [data-image-alt] {
+    display: block; font-size: 0.875em; overflow-wrap: anywhere;
+  }
+  .ProseMirror [data-image-alt] > button {
+    background: none; color: inherit; border: 0; font: inherit; cursor: pointer; min-block-size: 24px; padding: 0;
+  }
+  .ProseMirror [data-image-alt] > button::after { content: attr(aria-label); }
+  .ProseMirror [data-image-alt] > button:hover { text-decoration: underline dotted; }
+}

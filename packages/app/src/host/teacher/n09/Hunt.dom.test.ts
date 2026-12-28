@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import { narrowingMessages as reportText } from "./narrowing.messages.hr";
 import { Hunt } from "./Hunt";
 import { ParagraphDialog } from "./ParagraphDialog";
 import { huntMessages as t } from "./hunt.messages.hr";
@@ -12,12 +13,12 @@ const history = [1, 2, 3, 4, 5].map(index => ({
   entry: "change", index: index * 2, before: String(index - 1), after: String(index),
 })) as ParagraphHistoryEntry[];
 
-function mount(entries = history) {
+function mount(entries = history, reports: readonly number[] = []) {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const onShow = vi.fn();
   const render = (at: number) => act(() => root.render(createElement(Hunt, {
-    history: entries, ordinal: 1, total: 10, at, onShow, onClose: vi.fn(), timeOf: () => null,
+    history: entries, reports: reports.map(before => ({ before, last: before })), ordinal: 1, total: 10, at, onShow, onClose: vi.fn(), timeOf: () => null,
   })));
   const button = (text: string) => [...host.querySelectorAll("button")].find(b => b.textContent === text)!;
   const click = (text: string) => act(() => button(text).click());
@@ -128,4 +129,40 @@ it("starts long results at the top and leaves scrolling keys to the focused pane
   panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   expect(keys).toHaveBeenCalledOnce();
   outside.remove();
+});
+
+it.each([5, 6])("qualifies a known change at 6 when the browser reported a break before %i", (index) => {
+  const { host, render, click, onShow } = mount(history, [index]);
+  render(4);
+  click(t.still);
+  render(6);
+  click(t.other);
+  expect(onShow).toHaveBeenLastCalledWith(6);
+  const status = host.querySelector('[role="status"]')!;
+  const result = status.textContent!;
+  const spoken = host.querySelector('[aria-live="polite"]')!;
+  expect(spoken?.textContent).toBe(`${reportText.recorded(6)} ${reportText.reported(index)}`);
+  expect(spoken.childNodes).toHaveLength(1);
+  expect(spoken.getAttribute("aria-atomic")).toBe("true");
+  expect(status.getAttribute("aria-live")).toBe("off");
+  expect(status.querySelectorAll('p[aria-hidden="true"]')).toHaveLength(2);
+  expect(result).toContain("Prije 2");
+  expect(result).toContain("Poslije 3");
+  expect(result).toContain(`Dio koraka pisanja prije promjene ${index} nije zaprimljen.`);
+  expect(result).toContain("Točan trenutak promjene nije poznat.");
+  expect(result).not.toContain(t.gap);
+  click(t.again);
+  expect(spoken.textContent).toBe("");
+  expect(status.getAttribute("aria-live")).not.toBe("off");
+  expect(host.textContent).not.toContain("nije zaprimljen");
+});
+
+it("leaves a report at or before the earlier mark and one after the result outside the answer", () => {
+  const { host, render, click } = mount(history, [4, 5, 7]);
+  render(5);
+  click(t.still);
+  render(6);
+  click(t.other);
+  expect(host.textContent).toContain(t.found(6, null));
+  expect(host.textContent).not.toContain("nije zaprimljen");
 });

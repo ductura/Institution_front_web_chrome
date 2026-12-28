@@ -13,6 +13,7 @@ export function uputeSummary(open: readonly Finding[]): UputeSummary {
 export const uputeHr = {
   task: "Zadatak",
   checks: "Provjere u tekstu",
+  findings: (count: number) => count === 0 ? "Lekta više nema otvorenih nalaza." : `Otvoreni nalazi Lekte: ${count}.`,
   requirementsNote: "Zahtjevi fakulteta su u lijevom panelu, pod Zahtjevi rada.",
   places: (n: number) => (n === 0 ? "Nema oznaka za dopunu" : `${n} ${placesWord(n)} za dopunu`),
   neverHolds: "Ne zaustavljaju predaju.",

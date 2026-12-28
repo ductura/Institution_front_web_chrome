@@ -15,6 +15,7 @@ vi.mock("@/components/editor/LocalDocument", () => ({
 
 import { createEditorReading } from "../read-aloud/ReadAloudHost";
 import type { ReadAloudHost } from "../read-aloud/support";
+import { readingModeHr } from "../reading-mode/messages.hr";
 import { StudentToolbar } from "../toolbar/StudentToolbar";
 import { readingSettingsHr as t } from "./messages.hr";
 import { READ_ALOUD_RATE_KEY, resetReadAloudRateNow, setReadAloudRate } from "./rate-store";
@@ -62,6 +63,13 @@ describe("reading settings in the student toolbar", () => {
     const dialog = document.querySelector("dialog[open]");
     expect(dialog?.textContent).toContain(t.own);
     expect([...(dialog?.querySelectorAll("label > span") ?? [])].map((s) => s.textContent)).toContain(t.rate.label);
+
+    const spacing = [...dialog!.querySelectorAll("label")].find(label => label.querySelector("span")?.textContent === readingModeHr.letterSpacing.label);
+    const select = spacing?.querySelector("select");
+    const help = document.getElementById(select?.getAttribute("aria-describedby") ?? "");
+    expect(help?.textContent).toBe(t.letterSpacingHelp);
+    expect(dialog!.contains(help)).toBe(true);
+    expect([...dialog!.querySelectorAll("select")].filter(el => el.getAttribute("aria-describedby") === help?.id)).toEqual([select]);
   });
 
   it("puts the saved settings on <html> as soon as the toolbar is drawn (after a refresh)", async () => {

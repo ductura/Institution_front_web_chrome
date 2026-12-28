@@ -49,8 +49,9 @@ async function follow(hash: string) {
 it("leads the student from the index to each setting, shows it alone, keeps the others and gives it the focus", async () => {
   const host = await mount("student");
   const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("nav a"));
-  expect(links).toHaveLength(8);
-  expect(new Set(links.map(a => a.hash)).size).toBe(8);
+  expect(links).toHaveLength(10);
+  expect(new Set(links.map(a => a.hash)).size).toBe(10);
+  expect(links.map(a => a.hash)).toEqual(expect.arrayContaining(["#sigurnost-podaci", "#pomoc-novosti"]));
   expect(shown(host)).toEqual(["postavke-ime"]);
   for (const link of links) {
     await follow(link.hash);
