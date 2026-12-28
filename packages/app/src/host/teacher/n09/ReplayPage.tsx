@@ -80,7 +80,7 @@ import { eventMessages } from "./event.messages.hr";
 import { quickEvents } from "./quick-events";
 import { SelectionReplay } from "./SelectionReplay";
 import { Made } from "./made/Made";
-import { fateScopes } from "./fates";
+import { currentPortion, fateScopes } from "./fates";
 import { lineageOf } from "./text-lineage";
 import { placesOf, withoutChange } from "./without";
 import { withoutMessages } from "./without.messages.hr";
@@ -206,7 +206,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   });
   const [n, setN] = useState(start?.index ?? player.total);
   const [limits, setLimits] = useState<HTMLDivElement | null>(null);
-  const [portion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
+  const [selectedPortion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
   const [preview, setQuick] = useState<number | "captions">(0);
   const [quickSpeed, setQuickSpeed] = useState<Speed>(1);
   // REPRODUKCIJA-IZGLED-2: a part that plays over until told otherwise. It belongs to the whole work, so any narrowing ends it.
@@ -282,6 +282,13 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const finishedWork = useMemo(() => ({ nodes: finalNodes, sources: replaySources(finalDocument) }), [finalNodes, finalDocument]);
   const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
   const wholeSteps = useMemo(() => playable(stepsOf(player.total, null)), [player]);
+  // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
+  const histories = useMemo(() => historiesOf(allChanges, player.paragraphHistory), [allChanges, player]);
+  // Check a retained or restored choice against the current record, even when its length has not changed.
+  const needFates = dialog === "scope" || selectedPortion?.value.startsWith("f:") === true;
+  const fates = useMemo(() => needFates ? fateScopes(histories, player.total, record) : [], [needFates, histories, player, record]);
+  const portion = useMemo(() => currentPortion(selectedPortion, fates), [selectedPortion, fates]);
+  useEffect(() => { if (selectedPortion && !portion) setPortion(null); }, [selectedPortion, portion]);
   const steps = useMemo(
     () => portion?.steps ?? (scoped === null ? wholeSteps : playable(stepsOf(player.total, player.paragraphHistory(scoped)))),
     [portion, player, scoped, wholeSteps],
@@ -295,11 +302,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const hereSession = held ? onlySpan : sessionAt(spans, n);
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
 
-  // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
-  const histories = useMemo(() => historiesOf(allChanges, player.paragraphHistory), [allChanges, player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
-  // Read only for the window that offers them: it follows the text of the whole record.
-  const fates = useMemo(() => (dialog === "scope" ? fateScopes(histories, player.total) : []), [dialog, histories, player]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
