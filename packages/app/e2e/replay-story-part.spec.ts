@@ -118,6 +118,11 @@ for (const [role, width, height] of [["student", 390, 844], ["teacher", 1440, 90
     await expect(limits).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(summary).toBeFocused();
+    await page.keyboard.press("Enter");
+    const print = story.getByRole("button", { name: "Ispiši odabrani dio" });
+    await expect(print).toBeVisible();
+    await print.focus();
+    await expect(print).toBeFocused();
   });
 
   test(`the ${role} prints the browser report at the start of the chosen part`, async ({ page }) => {
