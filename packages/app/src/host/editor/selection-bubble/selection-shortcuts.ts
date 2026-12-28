@@ -4,7 +4,7 @@ import type { EditorView } from "@tiptap/pm/view";
 
 import { enableBlockEscape } from "@/components/editor/use-sheet-esc";
 import { headingPosition, numberedHeadings } from "../../../../../editor-core/src/outline/index.ts";
-import { chapterRange, onlyChapterKey } from "../left/only-chapter";
+import { chapterRange, ONLY_CHAPTER_KEY, onlyChapterKey } from "../left/only-chapter";
 import { atUnit, unitRange, type Span } from "./selection-unit";
 
 export const selectionShortcutsKey = new PluginKey("selectionShortcuts");
@@ -119,6 +119,16 @@ export function selectionShortcuts() {
         const block = view.nodeDOM(selection.$head.before());
         const rtl = block instanceof Element && getComputedStyle(block).direction === "rtl";
         const right = (event.key === "ArrowRight") !== rtl;
+        // A hidden sibling still exists in the document. Stop both native text
+        // extension and the explicit step from a selected inline atom at its edge.
+        const edge = selection instanceof NodeSelection && !right ? selection.$from : selection.$head;
+        if (edge.parentOffset === (right ? edge.parent.content.size : 0)) {
+          const only = ONLY_CHAPTER_KEY.getState(view.state);
+          if (only?.key != null) {
+            const boundary = right ? edge.after() : edge.before();
+            if (only.set.find(boundary, boundary).some((d) => (right ? d.from : d.to) === boundary)) return true;
+          }
+        }
         if (selection instanceof NodeSelection) return extendNode(view, selection, right);
         const atom = right ? selection.$head.nodeAfter : selection.$head.nodeBefore;
         if (!atom?.isInline || !atom.isAtom || atom.isText) return false;
