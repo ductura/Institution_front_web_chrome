@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import "./quick-look.css";
 import { BackToTop } from "./BackToTop";
 import { ThemeSwitch } from "@ductura/ui";
 import { useLockedTheme } from "./theme-lock";
@@ -48,14 +49,14 @@ export function QuickAppearance({ background, type, saved }: Props) {
     </button>
     {open && <div id={id} className="lookPopover">
       <div className="lookTop">
+        <div className="quickTitle"><strong>Izgled</strong>{saved}</div>
         {locked === null ? <ThemeSwitch compact /> : <span>Tema ustanove</span>}
-        {saved}
       </div>
       <div className="lookTabs" role="group" aria-label="Dio izgleda">
-        <button type="button" aria-pressed={!text} onClick={() => showText(false)}>Pozadina</button>
-        <button type="button" aria-pressed={text} onClick={() => showText(true)}>Tipografija</button>
+        <button type="button" aria-pressed={!text} onClick={() => showText(false)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m3 16 6-6 5 5 3-3 4 4"/><circle cx="16" cy="8" r="1"/></svg>Pozadina</button>
+        <button type="button" aria-pressed={text} onClick={() => showText(true)}><span aria-hidden="true">Aa</span>Tipografija</button>
       </div>
-      {text ? type : background}
+      <div className="quickBody" key={String(text)}>{text ? type : background}</div>
       <button className="openPalette" type="button" onClick={() => {
         window.dispatchEvent(new Event("ductura:appearance"));
         requestAnimationFrame(() => {
@@ -66,7 +67,9 @@ export function QuickAppearance({ background, type, saved }: Props) {
           }
         });
       }}>
-        <span aria-hidden="true" />Boje, animacije i izgled
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
+        Sve postavke izgleda
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="m9 5 7 7-7 7"/></svg>
       </button>
     </div>}
   </div>;

@@ -1,4 +1,6 @@
 "use client";
+import { accentInk, accentVariations, swatchHex } from "./accent-variations";
+import {PreviewRange} from "./PreviewRange";
 import { useEffect, useState } from "react";
 
 const originals = [
@@ -41,8 +43,7 @@ const collections: (readonly Swatch[])[] = [originals, ...families.map((name, fa
     const band = Math.floor(i / 6);
     const saturation = 42 + band * 14;
     return ["tone-" + family + "-" + i, name + " " + (i + 1),
-      "hsl(" + hue + " " + saturation + "% " + (87 - band * 4) + "%)",
-      "hsl(" + hue + " " + saturation + "% " + (16 + band * 2) + "%)"];
+      swatchHex(hue, saturation, 87 - band * 4), swatchHex(hue, saturation, 16 + band * 2)];
   }))];
 const palettes = collections.flat();
 const hex = (id:unknown): id is string => typeof id === "string" && /^#[0-9a-f]{6}$/i.test(id);
@@ -69,30 +70,54 @@ export function usePalette(value: Palette, light: boolean) {
     const root = document.documentElement;
     root.dataset.pagePalette = id;
     root.style.setProperty("--page-accent", color);
+    root.style.setProperty("--page-accent-ink", accentInk(color));
     root.style.setProperty("--page-tint", (tint * 0.12).toFixed(2) + "%");
     if (tint) root.dataset.pageTint = "true";
     return () => {
       delete root.dataset.pagePalette;
       delete root.dataset.pageTint;
       root.style.removeProperty("--page-accent");
+      root.style.removeProperty("--page-accent-ink");
       root.style.removeProperty("--page-tint");
     };
   }, [id, tint, color]);
 }
 
-export function PagePalette({ value, light, change, preview=()=>{} }: {
+export function PagePalette({ value, light, change, previewTint, preview=()=>{} }: {
+  previewTint:(tint:number)=>void;
   preview?:(id?:string)=>void;
   value: Palette; light: boolean; change: (next: Palette) => void;
 }) {
   const index = light ? 3 : 2;
   const active = selected(value);
+  const [draft,setDraft]=useState("");
+  const input=draft.trim().replace(/^#/,"");
+  const valid=/^[a-f0-9]{6}$/i.test(input);
   const [family, browse] = useState(() => Math.max(0, collections.findIndex(rows => rows.includes(active))));
+  const { shades, harmonies, ratio, readable } = accentVariations(active[index], light);
+  const option = (color: string) => ({
+    onPointerEnter: (e: React.PointerEvent) => { if(e.pointerType === "mouse") preview(color); },
+    onPointerLeave: () => preview(),
+    onClick: () => { setDraft(""); change({ ...value, id: color }); }
+  });
+  const strip = (label: string, colors: string[]) => <div role="group" aria-label={label}>
+    <small>{label}</small>
+    <div className="accentStrip">{colors.map((color, i) =>
+      <button key={i} type="button" aria-label={color.toUpperCase()} title={color.toUpperCase()} {...option(color)}>
+        <span style={{backgroundColor:color}} />
+      </button>)}</div>
+  </div>;
   return <fieldset className="pagePalette">
     <legend>Boje i akcenti</legend>
     <div className="toneSample" aria-label="Primjer izgleda">
-      <div><small>Aktivna paleta</small><strong style={{ color: active[index] }}>{active[1]}</strong></div>
-      <span style={{ backgroundColor: active[index], color: light ? "#fff" : "#161719" }}>Aa</span>
+      <div><small>Aktivna paleta</small><strong style={{ color: ratio < 4.5 ? "inherit" : active[index] }}>{active[1]}</strong></div>
+      <span style={{ backgroundColor: active[index], color: accentInk(active[index]) }}>Aa</span>
     </div>
+    <details className="accentVariations">
+      <summary>Nijanse i skladne boje</summary>
+      {strip("Od tamne do svijetle", shades)}
+      {strip("Skladni akcenti", harmonies)}
+    </details>
     <label>Paleta
       <select value={family} onChange={event => browse(Number(event.target.value))}>
         {["Ductura", ...families].map((name,i) => <option key={name} value={i}>{name}</option>)}
@@ -100,19 +125,30 @@ export function PagePalette({ value, light, change, preview=()=>{} }: {
     </label>
     <div className="tones" role="group" aria-label="Paleta boja">
       {collections[family]!.map(row => <button key={row[0]} aria-label={row[1]} title={row[1]} type="button" aria-pressed={row === active}
-        onPointerEnter={e=>{if(e.pointerType==="mouse")preview(row[0]);}} onPointerLeave={()=>preview()} onClick={() => change({ ...value, id: row[0] })}>
+        {...option(row[0])}>
         <span aria-hidden="true" style={{ backgroundColor: row[index], color: light ? "#fff" : "#161719" }}>
           {row === active ? "✓" : ""}
         </span>
       </button>)}
     </div>
     <label className="customAccent">Vlastiti akcent
-      <input type="color" value={hex(active[index]) ? active[index] : light ? "#76551e" : "#e3c285"}
-        onChange={event => change({ ...value, id:event.target.value })} />
+      <input type="color" value={active[index]}
+        onChange={event => { setDraft(""); change({ ...value, id:event.target.value }); }} />
     </label>
-    <label>Nijansa površina<input type="range" min="0" max="100" value={value.tint}
-      aria-valuetext={value.tint + " %"} onChange={e => change({ ...value, tint: e.target.valueAsNumber })} /></label>
+    <div className="hexRow">
+      <label>HEX<input type="text" value={draft} placeholder={active[index].toUpperCase()} spellCheck={false} maxLength={7}
+        onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&valid){e.preventDefault();change({...value,id:"#"+input});setDraft("");}}}/></label>
+      <button type="button" disabled={!valid} onPointerEnter={e=>{if(e.pointerType==="mouse"&&valid)preview("#"+input);}} onPointerLeave={()=>preview()}
+        onClick={()=>{change({...value,id:"#"+input});setDraft("");}}>Primijeni</button>
+    </div>
+    <div className="accentContrast">
+      <small>Kontrast na {light ? "bijeloj" : "grafitnoj"} podlozi {ratio.toFixed(2).replace(".", ",")} ∶ 1</small>
+      {ratio < 4.5 && <button type="button" {...option(readable)}>
+        <span style={{backgroundColor:readable}} />Poboljšaj kontrast
+      </button>}
+    </div>
+    <label>Nijansa površina<PreviewRange min={0} max={100} value={value.tint} unit=" %" preview={previewTint} commit={tint=>change({...value,tint})}/></label>
     <small className="contrastNote">Pojačani kontrast ima prednost pred paletom.</small>
-    <button className="restorePalette" type="button" onClick={() => { browse(0); change(defaultPalette); }}>Vrati izvorne boje</button>
+    <button className="restorePalette" type="button" onClick={() => { browse(0); setDraft(""); change(defaultPalette); }}>Vrati izvorne boje</button>
   </fieldset>;
 }

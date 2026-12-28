@@ -1,16 +1,18 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect,useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { slots, useDesk } from "./DeskSettings";
+import { slots, useDesk,useTrialIcons } from "./DeskSettings";
+import { IconSpotlight } from "./IconSpotlight";
 import { IconSelection } from "./IconSelection";
-import { control, excluded, identify, paintIcon, targets, type Target } from "./icon-targets";
+import { pickIconEvent, control, excluded, identify, paintIcon, targets, type Target } from "./icon-targets";
 
 function Editor({target,close}:{target:Target;close:()=>void}) {
   const ref=useRef<HTMLDialogElement>(null);
   const {temporary}=useDesk();
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const dialog=ref.current!;
     dialog.showModal();
+    dialog.querySelector<HTMLButtonElement>("header button")?.focus({preventScroll:true});
     return ()=>dialog.close();
   },[]);
   return <dialog ref={ref} className="iconStudio" aria-label="Promijeni ikonu"
@@ -26,12 +28,13 @@ function Editor({target,close}:{target:Target;close:()=>void}) {
 }
 
 export function IconStudio(){
-  const {owner,value,trial,preview}=useDesk();
+  const {owner,value,preview}=useDesk();
+  const trial=useTrialIcons();
   const [picking,setPicking]=useState(false);
   const [target,setTarget]=useState<Target>();
   const registry=useRef(new Map<Element,string>());
   const choices=useRef<typeof value.icons>({});
-  const active=!!owner && (picking || Object.keys(value.icons).length>0 || Object.keys(trial).length>0);
+  const active=!!owner && (picking || [...Object.keys(value.icons),...Object.keys(trial)].some(k=>!Object.hasOwn(slots,k)));
   useEffect(()=>{setPicking(false);setTarget(undefined);},[owner]);
   useEffect(()=>{
     const next={...value.icons,...trial};
@@ -90,7 +93,7 @@ export function IconStudio(){
       const selected=direct && identify(direct) || icons.map(identify).find(Boolean);
       if(!selected)return;
       e.preventDefault();e.stopImmediatePropagation();
-      setPicking(false);setTarget(selected);
+      setTarget(selected);
     }
     let hold=0;
     const cancel=()=>window.clearTimeout(hold);
@@ -105,13 +108,28 @@ export function IconStudio(){
     window.addEventListener("pointerup",cancel,true);
     window.addEventListener("pointercancel",cancel,true);
     window.addEventListener("scroll",cancel,true);
-    const click=(e:MouseEvent)=>{if(picking||e.altKey)pick(e);};
+    const click=(e:MouseEvent)=>{
+      if(picking && e.target instanceof Element){
+        if(e.target.closest(".iconSpotlight"))return;
+        if(!e.target.closest("[data-pickable]")){e.preventDefault();e.stopImmediatePropagation();return;}
+      }
+      if(picking||e.altKey)pick(e);
+    };
     const key=(e:KeyboardEvent)=>{
+      if(picking && e.key==="Tab"){
+        const actions=Array.from(document.querySelectorAll<HTMLButtonElement>(".iconSpotlight button"));
+        const current=actions.indexOf(document.activeElement as HTMLButtonElement);
+        if(actions.length){
+          e.preventDefault();
+          actions[current<0?0:(current+(e.shiftKey?-1:1)+actions.length)%actions.length]?.focus({preventScroll:true});
+        }
+        return;
+      }
       if(e.altKey&&e.shiftKey&&e.code==="KeyI"){e.preventDefault();setPicking(!picking);}
       if(picking && e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();setPicking(false);}
       if(picking && (e.key==="Enter"||e.key===" "))pick(e);
     };
-    window.addEventListener("ductura:pick-icon",begin);
+    window.addEventListener(pickIconEvent,begin);
     window.addEventListener("click",click,true);
     window.addEventListener("keydown",key,true);
     return ()=>{
@@ -120,17 +138,20 @@ export function IconStudio(){
       window.removeEventListener("pointerup",cancel,true);
       window.removeEventListener("pointercancel",cancel,true);
       window.removeEventListener("scroll",cancel,true);
-      window.removeEventListener("ductura:pick-icon",begin);
+      window.removeEventListener(pickIconEvent,begin);
       window.removeEventListener("click",click,true);
       window.removeEventListener("keydown",key,true);
     };
   },[owner,picking,target]);
   useEffect(()=>{
-    if(!picking)return;
+    if(!picking||target)return;
     document.body.dataset.pickingIcon="";
     return ()=>{delete document.body.dataset.pickingIcon;};
-  },[picking]);
+  },[picking,target]);
   if(!owner)return null;
-  if(target)return createPortal(<Editor target={target} close={()=>{preview();setTarget(undefined);}}/>,document.body);
-  return picking?createPortal(<div className="iconPrompt" role="status">Odaberi ikonu<button type="button" onClick={()=>setPicking(false)}>Odustani</button></div>,document.body):null;
+  if(!target&&!picking)return null;
+  return createPortal(<>
+    {target && <Editor target={target} close={()=>{preview();setTarget(undefined);setPicking(true);}}/>}
+    <IconSpotlight target={target} choose={setTarget} finish={()=>setPicking(false)}/>
+  </>,document.body);
 }
