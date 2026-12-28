@@ -140,9 +140,14 @@ async function openLongDocument(page: Page, commits: { at: number; length: numbe
       (button) => button.click(), { noWaitAfter: true });
   }
   await expect.poll(() => editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).count(), { timeout: 30_000 }).toBeGreaterThan(paragraphs / 2);
-  // A placeholder (a paragraph far from the screen, once the window has settled) stands for one paragraph of WORDS_PER_PARAGRAPH words.
-  const words = await editor.evaluate((el, perParagraph) => (el.textContent ?? "").split(/\s+/).filter(Boolean).length + el.querySelectorAll(".long-chapter-placeholder").length * perParagraph, WORDS_PER_PARAGRAPH);
-  expect(words).toBeGreaterThan(paragraphs * WORDS_PER_PARAGRAPH * 0.93);
+  // The DOM joins adjacent paragraphs and contains page numbers and placeholders. Count
+  // the opened document before sampling, without asking the browser to lay out the text.
+  const words = await editor.evaluate((el) => {
+    type Doc = { content: { size: number }; textBetween(from: number, to: number, separator: string): string };
+    const { doc } = (el as unknown as { editor: { state: { doc: Doc } } }).editor.state;
+    return doc.textBetween(0, doc.content.size, " ").split(/\s+/).filter(Boolean).length;
+  });
+  expect(words).toBe(paragraphs * WORDS_PER_PARAGRAPH + 3); // Plus the three words in the heading.
   // Typing in the middle of a long document is the typical case.
   const middle = editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).nth(Math.floor(paragraphs / 2));
   if (page.viewportSize()?.width === 360) {
