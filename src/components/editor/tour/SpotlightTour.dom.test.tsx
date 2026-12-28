@@ -132,10 +132,12 @@ describe("SpotlightTour", () => {
     vi.unstubAllGlobals();
     expect(focusText).toHaveBeenCalledTimes(1);
     help.focus();
+    const restore = vi.spyOn(help, "focus");
     mount(steps, focusText);
     expect(card().contains(document.activeElement)).toBe(true);
     act(() => roots.pop()!.unmount());
     expect(document.activeElement).toBe(help);
+    expect(restore).toHaveBeenCalledWith({ preventScroll: true });
     expect(focusText).toHaveBeenCalledTimes(1);
   });
 
