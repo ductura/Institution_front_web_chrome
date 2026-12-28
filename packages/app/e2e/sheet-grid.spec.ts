@@ -3,6 +3,8 @@
 // `documentKind: "text"`, SRV-V14-KIND-ENUM v2); the opening is revision 0 of a table. The receipt keys are the
 // contract's own invented test keys; people, courses and ids are invented.
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { receiptSigner, type CommitRequest } from "./fixtures/signed-commits";
 
 import { verifyCanonicalEvidencePayloadV2 } from "../../editor-core/src/document/forensics/evidence-chain-v2";
 import { replayEvidenceSegmentsV2 } from "../../editor-core/src/document/forensics/evidence-replay-v2";
@@ -247,5 +249,112 @@ for (const width of [1250, 400]) {
         });
       });
     }
+  });
+}
+
+// OS-3. Exercise keyboard dismissal and the complete accessibility scan separately from the signed round trip.
+for (const [width, theme] of [[360, "dark"], [1440, "light"]] as const) {
+  test(`recovery keeps the draft on Escape and scans the dialog at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openSheet(page);
+    await page.route("**/api/v1/evidence/commit", route => route.fulfill({ status: 422, json: { status: "invalid" } }));
+    const compare = page.getByRole("button", { name: "Odluči o razlici" });
+    await fill(page, "A1", "7");
+    await expect(compare).toBeVisible();
+    await fill(page, "B1", "11");
+    await cell(page, "C1").click();
+    await page.getByRole("textbox", { name: "Traka formule" }).fill("=A1+B1");
+    await compare.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("C1: =A1+B1");
+    await expect(page.locator('[aria-label="Uvoz tablice"]')).toHaveCount(1);
+    expect(await page.locator('[aria-label="Uvoz tablice"]').evaluate(el => !!el.closest("[inert]"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(compare).toBeFocused();
+    await expect(cell(page, "C1")).toHaveText("18");
+    await compare.press("Enter");
+    await expect(dialog).toContainText("C1: =A1+B1");
+    await setTheme(page, theme);
+    await axe(page, info, `sheet-recovery-${width}-${theme}`, { singleDocument: true });
+  });
+}
+
+// OS-3. Refuse the same row twice; the second opening and every signed receipt use the same test key.
+for (const choice of ["mine", "server"] as const) {
+  test(`recovery keeps a formula draft and the original sheet, choosing ${choice}`, async ({ page }) => {
+    await page.setViewportSize({ width: choice === "mine" ? 360 : 1440, height: 900 });
+    await openSheet(page);
+    const signer = receiptSigner();
+    const sent: CommitRequest[] = [];
+    const remote = {
+      status: "opened", documentId: DOCUMENT_ID, currentRevision: 0, evidenceProfileId: "standard-v1",
+      document: Buffer.from(ZERO_JCS).toString("base64"), documentHash: ZERO_SHA256,
+      lastSequenceTo: 0, headSegmentHash: null as string | null, receiptKeys: receiptKeys as Record<string, unknown>[],
+      submitted: false, lastSignedAt: null, documentKind: "text", workKind: "spreadsheet",
+    };
+    await page.route("**/api/v1/evidence/open", route => route.fulfill({ json: signer.open(remote) }));
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/v1/evidence/commit", async route => {
+      const row = route.request().postDataJSON() as CommitRequest;
+      sent.push(row);
+      if (sent.length === 2) await pending;
+      if (sent.length <= 2) return route.fulfill({ status: 422, json: { status: "invalid" } });
+      return route.fulfill({ json: signer.commit(row, (revision, events) => {
+        remote.currentRevision = revision;
+        remote.document = row.document!;
+        remote.documentHash = createHash("sha256").update(Buffer.from(remote.document, "base64")).digest("hex");
+        remote.headSegmentHash = row.clientTransactionId.slice(4);
+        remote.lastSequenceTo = events.at(-1)!.sequence;
+      }) });
+    });
+    const compare = page.getByRole("button", { name: "Odluči o razlici" });
+    await fill(page, "A1", "7");
+    await expect(compare).toBeVisible();
+    await page.reload();
+    try {
+      await expect.poll(() => sent.length).toBe(2);
+      expect(sent[1]).toEqual(sent[0]);
+      await expect(compare).toHaveCount(0);
+      await fill(page, "B1", "11");
+    } finally { release(); }
+    await expect(compare).toBeVisible();
+    await cell(page, "C1").click();
+    const formula = page.getByRole("textbox", { name: "Traka formule" });
+    await formula.fill("=");
+    await compare.press("Enter");
+    await expect(formula).toHaveValue("=");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toHaveCount(0);
+    await formula.fill("=A1+B1");
+    await compare.press("Enter");
+    await expect(dialog).toContainText("C1: =A1+B1");
+    const name = choice === "mine" ? /Zadrži moju tablicu/ : /Uzmi verziju s poslužitelja/;
+    await dialog.getByRole("button", { name }).press("Enter");
+    await expect(dialog).toHaveCount(0);
+    if (choice === "mine") {
+      await expect.poll(() => sent.length).toBe(3);
+      expect(sent[2]).toMatchObject({ baseRevision: 0, stepsNotReceived: true });
+      expect(sent[2]!.clientTransactionId).not.toBe(sent[0]!.clientTransactionId);
+      await expect(page.getByText("Spremljeno na poslužitelju", { exact: true }).first()).toBeVisible();
+    } else await expect(cell(page, "A1")).toHaveText("");
+    await page.reload();
+    await expect(cell(page, "C1")).toHaveText(choice === "mine" ? "18" : "");
+    const copies = await page.evaluate(async scope => {
+      const read = <T,>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+      });
+      const db = await read(indexedDB.open(`ductus-journal-v1-${scope}`));
+      try { return await read(db.transaction("salvage").objectStore("salvage").getAll()); }
+      finally { db.close(); }
+    }, SCOPE);
+    expect(copies).toMatchObject([{ cause: "REFUSED", document: { sheets: [{ cells: {
+      A1: { value: 7 }, B1: { value: 11 }, C1: { formula: "=A1+B1" },
+    } }] } }]);
+    expect(sent).toHaveLength(choice === "mine" ? 3 : 2);
+    await fill(page, "D1", "4");
+    await expect.poll(() => sent.length).toBe(choice === "mine" ? 4 : 3);
+    expect(sent.at(-1)).not.toHaveProperty("stepsNotReceived");
   });
 }

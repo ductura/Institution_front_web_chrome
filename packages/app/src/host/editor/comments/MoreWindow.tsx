@@ -38,7 +38,7 @@ export type MoreWindowProps = {
   scope?: { wholeWork: boolean; where: string; onWhole: (whole: boolean) => void };
   filters?: {
     turn: TurnFilter; onTurn: (turn: TurnFilter) => void; kind: Kind | null; onKind: (kind: Kind | null) => void;
-    mine: number; other: number; fresh: number; mentorWord: "mentora" | "studenta";
+    mine: number; other: number; fresh: number; sinceSubmission?: number | null; mentorWord: "mentora" | "studenta";
   };
   alongside: { on: boolean; available: boolean; onChange: (on: boolean) => void };
   walk: number; onWalk: () => void;
@@ -55,6 +55,7 @@ export function MoreWindow(p: MoreWindowProps) {
     { value: "mine", label: t.filters.mine(p.filters.mine) },
     { value: "other", label: t.filters.waitingFor(p.filters.mentorWord, p.filters.other) },
     ...(p.filters.fresh > 0 || p.filters.turn === "new" ? [{ value: "new", label: t.filters.fresh(p.filters.fresh) }] : []),
+    ...(p.filters.sinceSubmission == null ? [] : [{ value: "submission", label: t.filters.sinceSubmission(p.filters.sinceSubmission) }]),
   ] : [];
   const kindOptions: Option<string>[] = [{ value: "", label: w.all }, ...KINDS.map((k) => ({ value: k, label: t.kinds[k] }))];
   return (

@@ -3,22 +3,24 @@
 // folded into a narrow gutter, so sessions a day apart do not shrink to slivers; a session never gets less than
 // a small share, so a short one stays visible and focusable. Pure: the same summary gives the same track.
 
+import { declaredGapMinute, type StepsNotReceived } from "../../../../../../../src/components/summary/steps-not-received.ts";
+
 export type Span = { readonly from: string; readonly to: string };
 export type TrackInput = {
   readonly sessions: readonly Span[];
   readonly pastes: readonly { readonly at: Span; readonly characters: number }[];
-  readonly gaps: readonly { readonly previousEndedAt: string; readonly nextStartedAt: string }[];
+  readonly gaps: readonly (StepsNotReceived & { readonly evidenceKind?: "declared" })[];
 };
 
 export type TrackSession = { readonly number: number; readonly left: number; readonly width: number; readonly from: string; readonly to: string; readonly minutes: number };
 export type TrackMark = { readonly left: number; readonly at: Span; readonly characters: number };
-export type TrackGap = { readonly left: number; readonly from: string; readonly to: string };
+export type TrackGap = { readonly left: number; readonly kind: "gap" | "declared" };
 export type Track = {
   readonly sessions: readonly TrackSession[];
   readonly pastes: readonly TrackMark[];
   readonly gaps: readonly TrackGap[];
   /** The kinds the legend names: only those on the track. */
-  readonly kinds: readonly ("session" | "paste" | "gap")[];
+  readonly kinds: readonly ("session" | "paste" | TrackGap["kind"])[];
 };
 
 /** The gutter between two sessions and the smallest share of one session, in percent of the track. */
@@ -67,12 +69,20 @@ export function trackLayout(input: TrackInput): Track {
   };
   const pastes = input.pastes.filter((p) => Number.isFinite(ms(p.at.from)))
     .map((p) => ({ left: round(place(p.at.from)), at: p.at, characters: p.characters }));
-  const gaps = input.gaps.filter((g) => Number.isFinite(ms(g.previousEndedAt)))
-    .map((g) => ({ left: round(place(g.previousEndedAt)), from: g.previousEndedAt, to: g.nextStartedAt }));
+  const gaps: TrackGap[] = [];
+  for (const gap of input.gaps) {
+    const declared = gap.evidenceKind === "declared" || gap.previousEndedAt === undefined;
+    const minute = declared ? declaredGapMinute(gap) : gap.previousEndedAt;
+    if (Number.isFinite(ms(minute))) gaps.push({ left: round(place(minute)), kind: declared ? "declared" : "gap" });
+  }
+  const kinds: Track["kinds"][number][] = ["session"];
+  if (pastes.length) kinds.push("paste");
+  if (gaps.some((g) => g.kind === "gap")) kinds.push("gap");
+  if (gaps.some((g) => g.kind === "declared")) kinds.push("declared");
   return {
     sessions: sessions.map((s) => ({ ...s, left: round(s.left), width: round(s.width) })),
     pastes,
     gaps,
-    kinds: ["session" as const, ...(pastes.length > 0 ? ["paste" as const] : []), ...(gaps.length > 0 ? ["gap" as const] : [])],
+    kinds,
   };
 }

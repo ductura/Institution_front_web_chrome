@@ -3,7 +3,9 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Editor } from "@tiptap/core";
 import { afterEach, expect, it, vi } from "vitest";
-import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
+import {
+  createEditorExtensions, createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5,
+} from "../../../../../editor-core/src/editor/schema";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
 import { alignmentOf, alignSelection, ParagraphLayout } from "./ParagraphLayout";
@@ -12,14 +14,18 @@ import { alignmentOf, alignSelection, ParagraphLayout } from "./ParagraphLayout"
 let root: Root;
 let editor: Editor;
 const host = document.createElement("div");
-function mount(version = 5, to?: number) {
+const extensions = {
+  1: createEditorExtensions, 2: createEditorExtensionsV2, 3: createEditorExtensionsV3,
+  4: createEditorExtensionsV4, 5: createEditorExtensionsV5,
+};
+function mount(version: keyof typeof extensions = 5, to?: number) {
   const block = (n: number) => ({
     type: "paragraph",
     attrs: { nodeId: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa${n}`, align: n === 1 ? "right" : null, indent: n },
     content: [{ type: "text", text: "Tekst", marks: [{ type: "italic" }] }],
   });
-  editor = new Editor({ element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS,
-    extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(),
+  editor = new Editor({ element: document.createElement("div"), enableCoreExtensions: version >= 4 ? V4_CORE_EXTENSIONS : true,
+    extensions: extensions[version](),
     content: { type: "doc", content: [block(1), block(2), block(3)] } });
   editor.commands.setTextSelection({ from: 2, to: to ?? 2 });
   const onClose = vi.fn();
@@ -35,15 +41,19 @@ const choose = (index: number, value: string) => act(() => {
 });
 const apply = () => act(() => host.querySelector("button")!.click());
 
-it("keeps older works free of v5 commands and says why", () => {
-  mount(4);
+it.each([1, 2, 3, 4] as const)("explains missing strike and paragraph tools in a v%i work", (version) => {
+  mount(version);
+  expect(editor.schema.marks.strike).toBeUndefined();
   expect(host.querySelector("select")).toBeNull();
-  expect(host.querySelector("[data-layout-older]")?.textContent).toContain("ne sprema poravnanje ni uvlaku");
+  const note = host.querySelector<HTMLElement>("[data-layout-older]");
+  expect(note?.hidden).toBe(false);
+  expect(note?.textContent).toContain("ne sprema precrtavanje teksta, poravnanje ni uvlaku odlomaka");
   expect(editor.view.dom.querySelector("p[data-align]")).toBeNull();
 });
 
 it("says nothing about older works in a v5 work", () => {
   mount();
+  expect(editor.schema.marks.strike).toBeDefined();
   expect(host.querySelector("[data-layout-older]")).toBeNull();
 });
 

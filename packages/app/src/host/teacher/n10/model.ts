@@ -149,16 +149,22 @@ function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: Thresho
 
 const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
-function wall(iso: string): { date: string; time: string } | null {
+function wall(iso: string, padHour = false): { date: string; time: string } | null {
   const ms = zagrebEpochMs(iso);
   if (ms === null) return null;
   const w = zagrebWall(ms);
-  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${w.hour}:${pad2(w.minute)}` };
+  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${padHour ? pad2(w.hour) : w.hour}:${pad2(w.minute)}` };
 }
 
 /** `20. 10. 2026. u 18:05` (prototype form). */
 export function at(iso: string): string {
   const w = wall(iso);
+  return w === null ? iso : `${w.date} u ${w.time}`;
+}
+
+/** The student's declared gap uses a two-digit hour, including after midnight. */
+export function declaredAt(iso: string): string {
+  const w = wall(iso, true);
   return w === null ? iso : `${w.date} u ${w.time}`;
 }
 

@@ -53,6 +53,11 @@ describe("the pictures in Word's RTF", () => {
     expect(rtfPictures(rtf(pict("0a0b", "emfblip"), pict("0a0b", "pngblip", "\\piccropl0\\piccropr120"), pict("0a0b", "pngblip", "\\piccropl0"))).map((x) => x !== null))
       .toEqual([false, false, true]);
   });
+  it("only takes pictures inside a complete RTF root group", () => {
+    const document = rtf(pict("0a0b"));
+    expect(rtfPictures(document.slice(0, -1))).toEqual([]);
+    expect(rtfPictures(document + pict("0c0d")).map((x) => x?.bytes)).toEqual([new Uint8Array([10, 11])]);
+  });
   it("jumps over raw bytes and takes nothing from another text", () => {
     expect(rtfPictures(`{\\rtf1{\\pict\\pngblip\\bin3 }{\\}${pict("0a0b")}}`).at(-1)?.bytes).toEqual(new Uint8Array([10, 11]));
     expect(rtfPictures("{\\pict\\pngblip 0a0b}")).toEqual([]);

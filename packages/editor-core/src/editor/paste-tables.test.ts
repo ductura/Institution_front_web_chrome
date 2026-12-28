@@ -4,16 +4,16 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { CanonicalDocumentV4 } from "../document/document/schema";
+import { MAX_TABLE_CELL_CODE_POINTS, type CanonicalDocumentV4 } from "../document/document/schema";
 import { FIXTURE_V4 } from "../document/document/fixture-v4";
 import { revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../document/document/revision-zero";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { EvidenceRecorder, changeOf } from "./capture";
-import { V4_CORE_EXTENSIONS } from "./extensions-v4";
+import { V4_CORE_EXTENSIONS, validBlockAtom } from "./extensions-v4";
 import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
-import { pastedTables } from "./paste-tables";
+import { onlyTable, pastedTables, rowsOfTable } from "./paste-tables";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 import { SourceObserver, sourceOfChange } from "./source";
 import { StorableInput } from "./storable-input";
@@ -120,6 +120,45 @@ describe("pasting text with tables", () => {
     paste(`<p>Prije.</p><table><tr><td>jedan</td></tr><tr><td>stupac</td></tr></table><table><tr><td>${"x".repeat(1001)}</td><td>dugo</td></tr></table>`);
     expect(outline().some((line) => line.startsWith("table:"))).toBe(false);
     for (const part of ["Prije.", "jedan", "stupac", "x".repeat(1001), "dugo"]) expect(editor.getText()).toContain(part);
+  });
+
+  it("keeps image descriptions in place when the host reads a standalone table directly", () => {
+    const html = cells([
+      ['<img src="file:///C:/Temp/clip_image001.png" alt="Kotač mlina">', "1"],
+      ['Prije<img alt="Graf  &amp;  &lt;b&gt;">između<img>poslije', '<img aria-label="Skica">'],
+    ]);
+    const body = new DOMParser().parseFromString(html, "text/html").body;
+    const table = onlyTable(body)!;
+    expect(rowsOfTable(table)).toEqual([
+      ["[Slika nije umetnuta – Kotač mlina]", "1"],
+      ["Prije[Slika nije umetnuta – Graf & <b>]između[Slika nije umetnuta]poslije", "[Slika nije umetnuta – Skica]"],
+    ]);
+    expect(table.querySelectorAll("img")).toHaveLength(4);
+  });
+
+  it.each([4, 5] as const)("records the standalone table and its picture marker together on v%i", async (version) => {
+    const opened = open(version);
+    const before = editor.getJSON();
+    paste(cells([['<img src="file:///C:/Temp/clip_image001.png" alt="Kotač mlina">', "Mlin"]]));
+    expect(outline()).toContain("table:[Slika nije umetnuta – Kotač mlina]|Mlin");
+    expect(opened.sources).toEqual(["paste"]);
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.getJSON()).toEqual(before);
+    expect(editor.commands.redo()).toBe(true);
+    await expectReplay(opened, version);
+  });
+
+  it("counts the marker towards the cell limit and keeps it as text on overflow", () => {
+    const marker = "[Slika nije umetnuta – 🌊]";
+    const prefix = "a".repeat(MAX_TABLE_CELL_CODE_POINTS - [...marker].length);
+    const html = (text: string) => cells([[text + '<img alt="🌊">', "Susjed"]]);
+    const valid = (fields: Record<string, unknown>) => validBlockAtom("table", fields) !== null;
+    expect(pastedTables(html(prefix), valid)).toContain('data-atom="table"');
+    const overflow = pastedTables(html(prefix + "b"), valid);
+    expect(overflow).not.toContain("data-atom");
+    expect(overflow).not.toContain("<img");
+    expect(overflow).toContain(prefix + "b" + marker);
+    expect(overflow).toContain("Susjed");
   });
 
   it("says in the cell that a Word picture did not come along", () => {

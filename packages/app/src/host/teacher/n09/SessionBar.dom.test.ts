@@ -62,6 +62,15 @@ describe("the track of the replay", () => {
     expect([style(track.querySelector("[data-rp-loop]")).left, style(track.querySelector("[data-rp-loop]")).width]).toEqual(["25%", "calc(50% - 3px)"]);
   });
 
+  it.each([
+    ["2026-12-31T22:30:00.000Z", "2026-12-31T23:30:00.000Z", ["31. 12. 2026.", "1. 1. 2027."]],
+    ["2026-12-31T23:30:00.000Z", "2027-01-01T01:30:00.000Z", ["1. 1.", "1. 1."]],
+  ] as const)("shows the year only across a Zagreb year boundary, from %s to %s", (first, second, labels) => {
+    const spans = [first, second].map((startedAt, i) => ({ ...span(i + 1, i + 1, i + 1), startedAt, endedAt: startedAt }));
+    const track = mount({ steps: steps(2), spans });
+    expect([...track.querySelectorAll(".ime")].map((el) => el.textContent)).toEqual(labels);
+  });
+
   it("lets a name that does not fit go only when there are many sessions", () => {
     const few = mount({ steps: steps(24), spans: Array.from({ length: 12 }, (_, i) => span(i + 1, i * 2 + 1, i * 2 + 2)) });
     expect(few.querySelector(".gusto")).toBeNull();
