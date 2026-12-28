@@ -116,3 +116,67 @@ it("does not drop a source that has proofs or notes, nor one it could not ask ab
   await view.click(`${t.mergeKeepSecond}: Ogledni članak`);
   expect(view.list()).toEqual([doubles[1]]);
 });
+
+function delayedCheck() {
+  let finish!: () => void;
+  api.proofs.mockReturnValueOnce(new Promise((resolve) => {
+    finish = () => resolve({ kind: "ok", proofs: [] });
+  }));
+  return () => act(async () => finish());
+}
+
+it.each([A, B])("requires a fresh choice if source %s changes during the proof check", async (changed) => {
+  const finish = delayedCheck();
+  const onMerged = vi.fn();
+  const view = await mount(doubles, (editor) => {
+    const [first, second] = bibSources(editor.getJSON());
+    if (!first || !second) return createElement("div");
+    return createElement(MergeDouble, { documentId: "d", assignmentId: "assignment", editor,
+      first, second, editable: true, onMerged });
+  });
+  const label = `${t.mergeKeepFirst}: Ogledni članak`;
+  await view.click(label);
+  await view.click(`${t.mergeKeepSecond}: Ogledni članak`);
+  expect(api.proofs).toHaveBeenCalledTimes(1);
+  const updated = doubles.map((s) => s.id === changed ? { ...s, pages: "12–15" } : s);
+  view.editor.view.dispatch(view.editor.state.tr.setDocAttribute("sources", updated));
+  await view.draw();
+  await finish();
+  expect(view.list()).toEqual(updated);
+  expect(view.cited()).toEqual([[B, "7"]]);
+  expect(onMerged).not.toHaveBeenCalled();
+  expect(view.host.textContent).toContain(t.heldFailed);
+  await view.click(label);
+  expect(api.proofs).toHaveBeenCalledTimes(2);
+  expect(onMerged).toHaveBeenCalledExactlyOnceWith(A, B);
+  expect(view.list()).toEqual([source(A, { pages: "12–15" })]);
+  expect(view.cited()).toEqual([[A, "7"]]);
+});
+
+it("ignores a proof check from a previous window, even if the same pair is displayed again", async () => {
+  const finish = delayedCheck();
+  const view = await mount(doubles, merger("assignment"));
+  await view.click(`${t.mergeKeepFirst}: Ogledni članak`);
+  await view.reopen();
+  await finish();
+  expect(view.list()).toEqual(doubles);
+  expect(view.cited()).toEqual([[B, "7"]]);
+  await view.click(`${t.mergeKeepSecond}: Ogledni članak`);
+  expect(view.list()).toEqual([doubles[1]]);
+});
+
+it("retries after a rejected check and preserves unrelated edits made while waiting", async () => {
+  const view = await mount(doubles, merger("assignment"));
+  const label = `${t.mergeKeepFirst}: Ogledni članak`;
+  api.notes.mockRejectedValueOnce(new Error("offline"));
+  await view.click(label);
+  expect(view.host.textContent).toContain(t.mergeUnknown);
+  expect(view.list()).toEqual(doubles);
+  const finish = delayedCheck();
+  await view.click(label);
+  view.editor.view.dispatch(view.editor.state.tr.insertText("Uvod. ", 1));
+  await finish();
+  expect(view.list()).toEqual([source(A, { pages: "1–9" })]);
+  expect(view.cited()).toEqual([[A, "7"]]);
+  expect(view.editor.state.doc.textContent).toContain("Uvod. Tekst");
+});
