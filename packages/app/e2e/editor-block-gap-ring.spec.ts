@@ -98,3 +98,35 @@ test("an ordinary blank line retains its dot, and a cell or final picture is sti
   await expect(page.locator(plus)).toHaveCount(0);
   expect(seen).toHaveLength(0);
 });
+
+test("dragging from text to the bare margin under the last picture keeps the selection and adds no line", async ({ page }) => {
+  test.setTimeout(90_000);
+  const text = "Odabir do kraja teksta";
+  const paragraph = { type: "paragraph", id: "eeeeeeee-eeee-4eee-8eee-000000000003", children: [{ type: "text", text, marks: [] }] };
+  const { editor, stored, seen } = await openClipboardWork(page, page.context(), [paragraph, nodes[1]]);
+  const before = stored();
+  await editor.locator(":scope > p").click();
+  const image = editor.locator("figure[data-image]");
+  await image.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const line = editor.locator(":scope > p");
+  const start = await line.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.left + 1, y: rect.top + rect.height / 2, right: rect.right };
+  });
+  const box = (await image.boundingBox())!;
+  const end = { x: box.x + 80, y: box.y + box.height + 3 };
+  expect(await editor.evaluate((el, point) => document.elementFromPoint(point.x, point.y) === el.parentElement, end)).toBe(true);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.right, start.y, { steps: 6 });
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toContain(text);
+  await page.mouse.up();
+  await expect(line).toHaveCount(1, { timeout: 3000 });
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toContain(text);
+  await expect(page.locator(plus)).toHaveCount(0);
+  expect(stored()).toBe(before);
+  expect(seen).toHaveLength(0);
+});

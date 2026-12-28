@@ -71,16 +71,19 @@ function openLine(view: EditorView, pos: number) {
 }
 
 /** A page margin outside the editable DOM cannot deliver a ProseMirror handleClick. */
-export function writeAtObjectEdge(view: EditorView, first: boolean, y: number) {
-  if (!view.editable || view.composing) return;
+export function atObjectEdge(view: EditorView, first: boolean, y: number) {
+  if (!view.editable || view.composing) return false;
   const { doc } = view.state;
   const node = first ? doc.firstChild : doc.lastChild;
-  if (!node || !objectBlock(node)) return;
+  if (!node || !objectBlock(node)) return false;
   const box = boxIn(view)(first ? 0 : doc.content.size - node.nodeSize);
-  if (!box || box.bottom <= box.top) return;
+  if (!box || box.bottom <= box.top) return false;
   const distance = first ? box.top - y : y - box.bottom;
-  if (distance <= 0 || distance > 16) return;
-  openLine(view, first ? 0 : doc.content.size);
+  return distance > 0 && distance <= 16;
+}
+
+export function writeAtObjectEdge(view: EditorView, first: boolean, y: number) {
+  if (atObjectEdge(view, first, y)) openLine(view, first ? 0 : view.state.doc.content.size);
 }
 
 export function writeBetweenBlocks(): Plugin {

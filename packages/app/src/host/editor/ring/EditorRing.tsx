@@ -18,7 +18,7 @@ import { besidePointer, cssZoomOf, ToolRing, type RingItem, type RingOpen, type 
 
 import { OglButton, OglField, OglFoot, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 import { onlyChapterKey } from "../left/only-chapter";
-import { GAP_INSERTION, writeAtObjectEdge } from "../../../../../editor-core/src/editor/block-gap";
+import { atObjectEdge, GAP_INSERTION, writeAtObjectEdge } from "../../../../../editor-core/src/editor/block-gap";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { DELAY_MS, QUIET_SELECTION } from "../selection-bubble/bubble-model";
@@ -226,14 +226,35 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
 
     // Only the bare margin beside the first/last object. Never a footer action,
     // a table control, an image or its grip. Interior gaps belong to ProseMirror.
-    dom.closest<HTMLElement>("article")?.addEventListener("click", event => {
+    const article = dom.closest<HTMLElement>("article");
+    const bareEdge = (event: MouseEvent) => {
       if (!(event.target instanceof HTMLElement) || event.defaultPrevented || event.button !== 0 ||
-          event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || editor.isDestroyed) return;
+          event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || editor.isDestroyed) return null;
       const first = event.target.matches(".ductura-page-gap__h");
-      if (!first && event.target !== dom.parentElement) return;
+      if (!first && event.target !== dom.parentElement) return null;
       const box = dom.getBoundingClientRect();
-      if (event.clientX < box.left || event.clientX >= box.right || onlyChapterKey(editor.state)) return;
-      writeAtObjectEdge(editor.view, first, event.clientY);
+      return event.clientX >= box.left && event.clientX < box.right && !onlyChapterKey(editor.state) ? first : null;
+    };
+    // A drag from text to the margin sends click to their common ancestor (the surface).
+    // Only a press at the same edge that stayed there can create a line.
+    let edge: { start: PointerEvent; first: boolean; doc: typeof editor.state.doc } | null = null;
+    const movedAway = (start: PointerEvent, event: MouseEvent) =>
+      Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 4;
+    article?.addEventListener("pointerdown", event => {
+      const first = bareEdge(event);
+      edge = event.isPrimary && first !== null && atObjectEdge(editor.view, first, event.clientY)
+        ? { start: event, first, doc: editor.state.doc } : null;
+    }, { signal, capture: true });
+    article?.addEventListener("pointermove", event => {
+      if (edge && movedAway(edge.start, event)) edge = null;
+    }, { signal, capture: true });
+    article?.addEventListener("pointercancel", () => { edge = null; }, { signal });
+    article?.addEventListener("click", event => {
+      const pending = edge;
+      edge = null;
+      if (!pending || event.target !== pending.start.target || movedAway(pending.start, event) ||
+          bareEdge(event) !== pending.first || pending.doc !== editor.state.doc) return;
+      writeAtObjectEdge(editor.view, pending.first, event.clientY);
     }, { signal });
     dom.addEventListener("pointerdown", (event) => {
       stop();
