@@ -1,4 +1,5 @@
 "use client";
+import {launchGuide} from "./AppearanceGuide";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import "./quick-look.css";
@@ -57,6 +58,10 @@ export function QuickAppearance({ background, type, saved }: Props) {
         <button type="button" aria-pressed={text} onClick={() => showText(true)}><span aria-hidden="true">Aa</span>Tipografija</button>
       </div>
       <div className="quickBody" key={String(text)}>{text ? type : background}</div>
+      <button type="button" className="quickGuide" onClick={()=>{toggle(false);launchGuide();}}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2m0 2v1"/></svg>
+        Vodič kroz izgled
+      </button>
       <button className="openPalette" type="button" onClick={() => {
         window.dispatchEvent(new Event("ductura:appearance"));
         requestAnimationFrame(() => {

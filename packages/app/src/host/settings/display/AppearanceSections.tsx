@@ -1,4 +1,5 @@
 "use client";
+import {AppearanceGuide} from "./AppearanceGuide";
 import {AppearanceFinder} from "./AppearanceFinder";
 import {SectionShortcuts, type useSectionShortcuts} from "./SectionShortcuts";
 import { useDesk } from "./DeskSettings";
@@ -83,6 +84,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       <button type="button" aria-pressed={!all} onClick={() => layout(false)}>Po kategorijama</button>
       <button type="button" aria-pressed={all} onClick={() => layout(true)}>Sve zajedno</button>
     </div>
+    <AppearanceGuide titles={ordered.map(([title])=>title)} full={!!motion} pick={pick} all={all}/>
     <AppearanceFinder titles={ordered.map(([title])=>title)} jump={jump}/>
     <SectionShortcuts shortcuts={shortcuts} titles={ordered.map(([title])=>title)} />
     {ordered.flatMap(([title,hint,icon,content]) => {
