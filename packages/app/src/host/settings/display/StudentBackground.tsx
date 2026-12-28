@@ -4,6 +4,10 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore,us
 import { createPortal } from "react-dom";
 
 import { parseShape, ShapeSettings, usePageShape, type PageShape } from "./PageShape";
+import {useSectionShortcuts} from "./SectionShortcuts";
+import {useSmartTheme} from "./SmartTheme";
+import {LookHistory,useLookHistory} from "./LookHistory";
+import {Workspaces} from "./Workspaces";
 import {AccountDisplay} from "./AccountDisplay";
 import {ReadingSettings,parseReading,useReading,type Reading} from "./ReadingSettings";
 import {PreviewRange} from "./PreviewRange";
@@ -119,6 +123,7 @@ function read(key: string, light: boolean, snapshot?: string | null): Collection
 
 // The editor owns its layout. Only carry the active window material into it.
 export function EditorGlass({ owner }: { owner: string }) {
+  useSmartTheme("ductura.student.background.v1."+owner);
   useDeskOwner("ductura.student.background.v1." + owner,null);
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
   const key = "ductura.student.background.v1." + owner + (light ? ".light" : "");
@@ -143,6 +148,8 @@ export function StudentBackground({ owner, route = "", account=false }: { owner:
 function PageAppearance({ storage, light, route,account }: { account:boolean;route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
   useDeskOwner(storage,slot);
+  const shortcuts=useSectionShortcuts(storage);
+  const schedule=useSmartTheme(storage);
   const zoom = usePageZoom(storage, slot);
   const desk=useDesk();
   const profile=useContext(Appearance);
@@ -156,7 +163,25 @@ function PageAppearance({ storage, light, route,account }: { account:boolean;rou
   const stage=(patch:Partial<Variant>)=>surface.current?.queue(patch);
   const {background:choice,type}=current;
   const testBackground=(id?:string)=>stage(id ? {background:{...current.background,id}} : {});
-  useMotion(current.motion, route);
+  const [comparison,compare]=useState<Variant>();
+  useMotion(comparison?.motion??current.motion, route);
+  useEffect(()=>{
+    if(!comparison?.snapshot)return;
+    const {profile:before,desk:layout,zoom:level}=comparison.snapshot;
+    desk.inspect(layout);
+    zoom.inspect(level);
+    const root=document.documentElement;
+    const prior=root.dataset.look;
+    root.dataset.look=before.look;
+    return ()=>{
+      desk.inspect(undefined);
+      zoom.inspect(undefined);
+      if(root.dataset.look===before.look){
+        if(prior===undefined)delete root.dataset.look;else root.dataset.look=prior;
+      }
+    };
+  },[comparison,desk.inspect,zoom.inspect]);
+  useEffect(()=>compare(undefined),[light,slot,current]);
   useEffect(()=>{surface.current?.clear();},[slot,current,light]);
   useEffect(()=>{
     if(!slot || !document.fonts?.load)return;
@@ -180,6 +205,12 @@ function PageAppearance({ storage, light, route,account }: { account:boolean;rou
   }
   const update = (background: Choice) => patch({ background });
   const snapshot={profile,desk:desk.snapshot,zoom:zoom.level};
+  const history=useLookHistory(storage+(light?".light":"")+".versions",
+    JSON.stringify({...current,snapshot}),desk.owner===storage+".desk");
+  const version=(raw:string):Variant=>{
+    try{return read(storage,light,JSON.stringify({items:[JSON.parse(raw)]})).items[0]!;}
+    catch{return fresh(light).items[0]!;}
+  };
   function activate(selected:number){
     const row=pair.items[selected];
     if(!row||selected===pair.selected)return;
@@ -347,10 +378,10 @@ function PageAppearance({ storage, light, route,account }: { account:boolean;rou
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker compact={!slot} previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
-  return <><LiveSurface current={current} light={light} handle={surface}/>
+  return <><LiveSurface current={comparison??current} light={light} handle={surface}/>
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
     {slot ? createPortal(<>{saved}
-    <AppearanceSections storage={storage} sections={[
+    <AppearanceSections shortcuts={shortcuts} storage={storage} sections={[
       ["Raspored", "Moji zadaci", "M3 4h18v16H3zM3 10h18M12 10v10", <LayoutSettings />],
       ["Ikone", "173 × 27", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],
       ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],
@@ -371,6 +402,35 @@ function PageAppearance({ storage, light, route,account }: { account:boolean;rou
             save({...target,items:target.items.map((row,i)=>i===target.selected?
               {...row,reading:parseReading({...row.reading,...changes})}:row)},targetLight);
           }}/> : <p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Ovdje možeš prenijeti izgled putem datoteke u Mojim izgledima.</p>],
+      ["Radni prostori",current.name,"M3 5h18v14H3zM3 10h18M10 10v9",
+        <Workspaces names={pair.items.map(row=>row.name)} active={pair.selected} choose={activate} storage={storage+(light?".light":"")}
+          create={(name,kind)=>{
+            if(pair.items.length>=10)return;
+            const [look,face]=({write:["Focus","Lora"],learn:["Minimal","Inter"],teach:["Compact","Manrope"],review:["Glass","Source Serif 4"]} as const)[kind];
+            const row:Variant={...current,name,type:{...current.type,face,heading:undefined},
+              snapshot:{...snapshot,profile:{...profile,look}}};
+            if(kind==="write")row.type.leading=150;
+            if(kind==="learn")row.reading={...current.reading,focus:true,links:true};
+            if(kind==="teach")row.shape={...current.shape,height:44,gap:0};
+            if(kind==="review"){row.reading={...current.reading,contrast:true};row.type.spacing=3;}
+            save({items:[...pair.items.map((v,i)=>i===pair.selected?{...v,snapshot}:v),row],selected:pair.items.length});
+            restoreSnapshot(row);
+          }}/>],
+      ["Pametne teme",schedule.enabled?"Uključeno":"Po vremenu","M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l4 2",schedule.control],
+      ["Povijest izgleda",history.entries.length+" / 12","M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2",
+        <LookHistory history={history} names={history.entries.map(entry=>version(entry.raw).name)}
+          details={raw=>{
+            const row=version(raw);
+            const i=Math.max(0,presets.findIndex(p=>p[0]===row.background.id));
+            return [row.snapshot?.profile.look,light?paleNames[i]:presets[i]?.[1],row.type.face||"Zadani font",row.type.size+" %"].filter(Boolean).join(", ");
+          }}
+          compare={raw=>compare(raw?version(raw):undefined)}
+          restore={raw=>{
+            const row=version(raw);
+            if(!row.snapshot)return;
+            patch({...row,name:current.name,reading:row.reading,shape:row.shape,noticeSize:row.noticeSize});
+            restoreSnapshot(row);
+          }}/>],
     ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
   </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />}</>;

@@ -33,13 +33,15 @@ export function usePageZoom(storage: string, slot: HTMLElement | null) {
       window.removeEventListener("storage", sync);
     };
   }, [key, slot]);
+  const [sample,inspect]=useState<number>();
+  const shown=sample??level;
   useEffect(() => {
     const root = document.documentElement;
-    if (level !== 100) root.style.setProperty("--content-zoom", String(factor(level)));
-    if (level > 100) root.dataset.enlarged = "true";
+    if (shown !== 100) root.style.setProperty("--content-zoom", String(factor(shown)));
+    if (shown > 100) root.dataset.enlarged = "true";
     return () => { delete root.dataset.enlarged; root.style.removeProperty("--content-zoom"); };
-  }, [level]);
-  return { level, save, control: <div className="pageZoom" role="group" aria-label="Uvećanje prikaza">
+  }, [shown]);
+  return { level, inspect, save, control: <div className="pageZoom" role="group" aria-label="Uvećanje prikaza">
     <span>Uvećanje prikaza</span>
     <div>
       <button type="button" aria-label="Smanji prikaz" disabled={level <= 25} onClick={() => save(levels[levels.indexOf(level) - 1] ?? level)}>−</button>

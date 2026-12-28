@@ -1,9 +1,11 @@
 "use client";
+import {SectionShortcuts, type useSectionShortcuts} from "./SectionShortcuts";
 import { useDesk } from "./DeskSettings";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Section = [title:string, hint:string, icon:string, content:ReactNode];
-export function AppearanceSections({ storage, sections, motion }: {
+export function AppearanceSections({ storage, sections, motion, shortcuts }: {
+  shortcuts:ReturnType<typeof useSectionShortcuts>;
   storage:string; sections:Section[]; motion:ReactNode;
 }) {
   const key = storage + ".layout";
@@ -23,6 +25,26 @@ export function AppearanceSections({ storage, sections, motion }: {
       first.current?.scrollIntoView?.({block:"start"});
     });
   },[returning,all,back]);
+  const {target,jump}=shortcuts;
+  useEffect(()=>{
+    if (!target) return;
+    const slot=first.current?.closest(".studentBackgroundSlot");
+    const animation=slot?.querySelector<HTMLDetailsElement>(".motionCatalogue");
+    const showMotion=target==="Animacije";
+    if(animation)animation.open=showMotion;
+    pick(all||showMotion ? "" : target);
+    jump("");
+    requestAnimationFrame(()=>{
+      const index=sections.findIndex(([title])=>title===target);
+      const node=showMotion ? animation?.querySelector("summary") :
+        slot?.querySelectorAll<HTMLButtonElement>(".sectionLink")[index];
+      const focus=all && !showMotion ? node?.parentElement : node;
+      focus?.focus({preventScroll:true});
+      const panel=slot?.closest(".appearancePanel");
+      if(panel&&!all)panel.scrollTop=0;
+      else focus?.scrollIntoView?.({block:"center"});
+    });
+  },[target,all,jump,sections]);
   function layout(next:boolean) {
     setAll(next);
     pick("");
@@ -33,9 +55,10 @@ export function AppearanceSections({ storage, sections, motion }: {
       <button type="button" aria-pressed={!all} onClick={() => layout(false)}>Po kategorijama</button>
       <button type="button" aria-pressed={all} onClick={() => layout(true)}>Sve zajedno</button>
     </div>
+    <SectionShortcuts shortcuts={shortcuts} titles={[...sections.map(([title])=>title),"Animacije"]} />
     {sections.map(([title,hint,icon,content]) => {
       const current = title === active;
-      return <div key={title} className="settingsPart" data-current={current || undefined} data-inline={all || undefined}>
+      return <div key={title} className="settingsPart" tabIndex={all?-1:undefined} data-current={current || undefined} data-inline={all || undefined}>
         <button ref={title==="Raspored"?first:undefined} type="button" className="sectionLink" aria-expanded={all || current} disabled={all}
           onClick={event => {
             pick(current ? "" : title);

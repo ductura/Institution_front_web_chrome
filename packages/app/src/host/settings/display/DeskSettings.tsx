@@ -77,7 +77,7 @@ function iconPreview(){
   };
 }
 const idle = {value:original, reflow:(_patch:Partial<Layout>)=>{}, undo:()=>{}, canUndo:false, lock:()=>{}};
-const Context = createContext({ ...idle, device:desktop(), snapshot:original, forDevice:(_target:Device)=>idle, returning:false, back:(_on:boolean)=>{}, owner:"", previews:iconPreview(), preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
+const Context = createContext({ ...idle, inspect:(_value?:Settings)=>{}, device:desktop(), snapshot:original, forDevice:(_target:Device)=>idle, returning:false, back:(_on:boolean)=>{}, owner:"", previews:iconPreview(), preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
 export const useDesk = () => useContext(Context);
 export function useTrialIcons(){
   const {previews}=useDesk();
@@ -104,6 +104,9 @@ export function DeskProvider({children}:{children:ReactNode}) {
   const [past,setPast] = useState<Partial<Record<Device,Arrangement[]>>>({});
   const [data,save] = useState({key:"",value:original});
   const snapshot = data.key===key ? data.value : original;
+  const [sample,inspect]=useState<Settings>();
+  useEffect(()=>inspect(undefined),[key]);
+  const shown=sample&&(device==="desktop"?sample:sample.devices?.[device]??sample);
   const layouts = {desktop:arrangement(snapshot),tablet:snapshot.devices?.tablet??arrangement(snapshot),mobile:snapshot.devices?.mobile??arrangement(snapshot)};
   useEffect(()=>{edit(false);},[device]);
   useEffect(()=>{
@@ -166,7 +169,7 @@ export function DeskProvider({children}:{children:ReactNode}) {
     try { if(key)localStorage.setItem(key,JSON.stringify(next)); warn(false); }
     catch { warn(true); }
   }
-  return <Owner.Provider value={set}><Context.Provider value={{...forDevice(device),device,snapshot,forDevice,returning,back,owner:key,previews,preview:previews.queue,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
+  return <Owner.Provider value={set}><Context.Provider value={{...forDevice(device),...(sample&&shown?{value:{...shown,icons:sample.icons}}:{}),inspect,device,snapshot,forDevice,returning,back,owner:key,previews,preview:previews.queue,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
 }
 export function movePart(order:Part[],from:number,to:number) {
   const next=order.slice();
