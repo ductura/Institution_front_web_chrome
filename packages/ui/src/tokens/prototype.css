@@ -291,7 +291,9 @@ input[type="radio"] {
 /* VIZ-POLIR-5 (VIZ-PREGLED-MAIN, forms): a bare native control, one with no class of its own,
    looks like .input, so selects, text fields and file pickers match the system and stand at one
    height beside each other. :where() keeps the weight at zero and :not([class]) leaves every
-   styled control alone. The border stays --field-rule (3:1 against the page, WCAG 1.4.11). */
+   styled control alone. The border stays --field-rule (3:1 against the page, WCAG 1.4.11).
+   A select keeps the browser's own arrow, as in the sample paper: a drawn one is a background, and
+   every form that paints its own ground would lose it. */
 :where(
   select:not([class]),
   textarea:not([class]),
@@ -316,17 +318,6 @@ input[type="radio"] {
 :where(textarea:not([class]), input:not([class]))::placeholder {
   color: var(--field-placeholder);
   opacity: 1;
-}
-
-/* Not in the editor's look: there, as in the sample paper, a select keeps the browser's own arrow. */
-:where(select:not([class], [multiple], [size], [data-editor-look] *)) {
-  appearance: none;
-  padding-inline-end: calc(var(--space-2h) + 22px);
-  text-overflow: ellipsis;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: right calc(var(--space-2h) + 6px) center, right var(--space-2h) center;
-  background-size: 6px 6px, 6px 6px;
-  background-repeat: no-repeat;
 }
 
 :where(select:not([class]), textarea:not([class]), input:not([class]))[aria-invalid="true"] {

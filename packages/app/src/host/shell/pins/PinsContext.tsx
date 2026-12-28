@@ -9,6 +9,7 @@ export type PinsValue = {
   readonly pins: readonly Pin[];
   readonly isPinned: (href: string) => boolean;
   /** Five are pinned: another place can only be pinned after one is unpinned. */
+  readonly replace?: (next: Pin[]) => void;
   readonly full: boolean;
   readonly toggle: (pin: Pin) => void;
   /** The side bar moves a pin (dragged, or Alt and an arrow). */
@@ -52,12 +53,13 @@ export function PinsProvider({ storeKey, children }: { storeKey: string | null; 
   const remove = useCallback((index: number) => change((now) => now.filter((_, at) => at !== index)), [change]);
   const value = useMemo<PinsValue>(() => ({
     pins,
+    ...(storeKey !== null && {replace: (next: Pin[]) => change(() => next.slice(0, MAX_PINS))}),
     isPinned: (href) => pins.some((p) => href === p.href),
     full: pins.length >= MAX_PINS,
     toggle,
     move,
     remove,
-  }), [pins, toggle, move, remove]);
+  }), [pins, toggle, move, remove, storeKey, change]);
   return <PinsContext value={value}>{children}</PinsContext>;
 }
 

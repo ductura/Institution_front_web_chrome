@@ -120,6 +120,8 @@ function lineTools(editor: Editor): RingItem[] {
     ...(offered.slika ? [{ id: "image", label: t.image, sample: { text: t.image, style: { fontSize: 24 } } }] : []),
     ...(toolbarActionOffered("formula") ? [{ id: "formula", label: t.formula, style: { fontStyle: "italic" }, sample: { text: "k ⁄ n", style: { fontSize: 28, fontStyle: "italic" } } }] : []),
     ...listTool(editor.state),
+    // Keep the original one-press 3 × 3 action. The size picker also fits in Svi alati.
+    ...(offered.tablica ? [{ id: "table-grid", label: t.tableGrid, name: t.gridName, sample: grid(0, 1, 3, 4) }] : []),
   ];
 }
 
@@ -127,13 +129,23 @@ function lineTools(editor: Editor): RingItem[] {
 function insertAtLine(editor: Editor, id: string): boolean {
   if (id === "formula") return requestToolbarAction("formula");
   if (id === "image") { slashCommandsOf(editor).slika?.(); return true; }
-  const table = emptyTable(NEW_TABLE);
-  if (!table || !editor.chain().focus(undefined, { scrollIntoView: false }).command(({ tr }) => { closeHistory(tr); return true; }).insertTable(table).run()) return false;
-  // What is typed in the first cell at once is a step of its own.
-  editor.view.dispatch(closeHistory(editor.state.tr));
-  // The writing goes on in the first cell, as after the table's own window.
+  if (!insertRingTable(editor, NEW_TABLE.rows, NEW_TABLE.columns)) return false;
   const drawn = tableBeforeCaret(editor);
   requestAnimationFrame(() => drawn?.querySelector<HTMLElement>("[data-row]")?.focus());
+  return true;
+}
+
+/** The grid checks its original document and selection; also check the live toolbar offer at commit. */
+export function insertRingTable(editor: Editor, rows: number, columns: number): boolean {
+  if (editor.isDestroyed || !editor.isEditable || !slashCommandsOf(editor).tablica) return false;
+  const range = ringRange(editor.state);
+  if (!range || range.from !== range.to) return false;
+  const before = editor.state.doc;
+  const table = emptyTable({ rows, columns });
+  if (!table || !editor.chain().focus(undefined, { scrollIntoView: false }).command(({ tr }) => { closeHistory(tr); return true; }).insertTable(table).run()) return false;
+  if (editor.isDestroyed || editor.state.doc.eq(before)) return false;
+  // What is typed in the first cell at once is a step of its own.
+  editor.view.dispatch(closeHistory(editor.state.tr));
   return true;
 }
 

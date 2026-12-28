@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { createTextAnchor, resolveTextAnchor } from "../document/collaboration/anchor";
 import type { NodeId } from "../document/document";
 
+import { rotateBlocks } from "./identity";
+import { asMovedText } from "./moved-text";
 import { tiptapToCanonical, type TiptapDocumentJSON, type TiptapNodeJSON } from "./interop";
 import { createEditorExtensions, ID_CARRYING_TYPES, NODE_ID_ATTRIBUTE } from "./schema";
 
@@ -92,6 +94,36 @@ function expectNew(ids: string[], count: number): void {
     expect([ID_A, ID_B, ID_C, ID_OUTSIDE]).not.toContain(id);
   }
 }
+
+describe("ED-POB-135: only an exact permutation keeps ambiguous ids", () => {
+  const twins = () => open({ type: "doc", content: [
+    block("paragraph", ID_A, "Isti."), block("paragraph", ID_B, "Isti."), block("paragraph", ID_C, "Zadnji."),
+  ] });
+
+  it.each(["copy", "repeat", "missing", "wrong target", "wrong source", "meta", "undeclared"])(
+    "does not accept a %s as proof", (mode) => {
+      const editor = twins();
+      const { doc, tr } = editor.state;
+      const a = doc.child(0), b = doc.child(1), c = doc.child(2);
+      const first = mode === "copy" ? a.type.create(a.attrs, a.content, a.marks) : a;
+      tr.replaceWith(0, doc.content.size, [c, first, mode === "repeat" ? a : b]);
+      const spans = [
+        { from: posOf(editor, 2), to: doc.content.size, at: 0 },
+        { from: 0, to: a.nodeSize, at: c.nodeSize },
+        { from: a.nodeSize, to: a.nodeSize + b.nodeSize, at: c.nodeSize + a.nodeSize },
+      ];
+      if (mode === "missing") spans.pop();
+      if (mode === "wrong target") spans[2]!.at = 0;
+      if (mode === "wrong source") spans[2]!.from = 0;
+      if (mode === "meta") tr.setMeta("movedText", { spans, cut: null });
+      else if (mode !== "undeclared") asMovedText(tr, spans);
+      editor.view.dispatch(tr);
+      expectNew(idOfText(editor, "Isti."), 2);
+      expect(idOfText(editor, "Zadnji.")).toEqual([ID_C]);
+      editor.destroy();
+    },
+  );
+});
 
 describe.each(ID_CARRYING_TYPES)("block identity (%s)", (type) => {
   const copies = () => abc(type).content;
@@ -625,5 +657,25 @@ describe.each(ID_CARRYING_TYPES)("block identity (%s)", (type) => {
     expect(rewritten.map((entry) => resolveTextAnchor(anchor, entry.id as NodeId, entry.text).status)).toEqual(
       Array.from({ length: 7 }, () => "missing"),
     );
+  });
+});
+
+describe("closed block rotations", () => {
+  it.each(["claim", "wrong spans", "extra step", "duplicate outside"])("still repairs ids with %s", (mode) => {
+    const editor = open({ type: "doc", content: [
+      block("heading", ID_A, "Isti."), block("heading", ID_B, "Isti."),
+      block("paragraph", mode === "duplicate outside" ? ID_A : ID_C, "Kraj."),
+    ] });
+    const { state } = editor;
+    const a = state.doc.child(0), b = state.doc.child(1);
+    const pivot = a.nodeSize, to = pivot + b.nodeSize;
+    const tr = mode === "claim"
+      ? asMovedText(state.tr.replaceWith(0, to, [b, a]), [{ from: pivot, to, at: 0 }, { from: 0, to: pivot, at: b.nodeSize }])
+      : rotateBlocks(state, 0, pivot, to);
+    if (mode === "wrong spans") asMovedText(tr, [{ from: 0, to: pivot, at: 0 }, { from: pivot, to, at: pivot }]);
+    if (mode === "extra step") tr.insertText("!", to + 1);
+    editor.view.dispatch(tr);
+    expectNew(idOfText(editor, "Isti."), 2);
+    editor.destroy();
   });
 });

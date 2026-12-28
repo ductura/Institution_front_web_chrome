@@ -13,14 +13,34 @@
 .tabs > button[aria-selected="true"]::after { transform: none; }
 .body { display: flex; flex-direction: column; align-items: stretch; gap: 8px; animation: in .35s cubic-bezier(.22, 1, .36, 1); }
 @keyframes in { from { opacity: 0; transform: translateY(6px); } }
-.points > li { display: grid; column-gap: 4px; padding-inline-start: 4px; grid-template-columns: 20px minmax(0, 1fr); border-radius: 8px; transition: background .2s; }
+.points { --point-size: 24px; }
+@media (any-pointer: coarse) { .points { --point-size: 44px; } }
+.points > li { display: grid; column-gap: 4px; padding-inline-start: 4px; grid-template-columns: var(--point-size) minmax(0, 1fr); border-radius: 8px; transition: background .2s; }
 .points > li[data-open] { background: var(--hover); padding-block-end: 8px; }
 .point { min-block-size: max(36px, var(--target, 0px)); padding: 8px 4px; }
 .point:hover { color: var(--ink); }
 .points > li:has(.tick:checked) .point { color: var(--ink-3); }
 .tick { appearance: none; flex: none; box-sizing: border-box; --check-top: calc((max(36px, var(--target, 0px)) - 16px) / 2); border: 1.5px solid var(--ink-3); border-radius: 50%; background: none center / 12px no-repeat; cursor: pointer; transition: background-color .25s, border-color .25s; }
-.tick:hover { border-color: var(--accent); }
-.tick:checked { border-color: var(--accent); background-color: var(--accent); background-image: url("../shell/tool-icons/check-done.svg"); }
+/* Let the entire square take the click while retaining the sample's circular mark. */
+.points .tick {
+  --check-size: var(--point-size);
+  --check-top: calc((max(36px, var(--point-size)) - var(--point-size)) / 2);
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 0;
+}
+.points .tick::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+  background: none center / 12px no-repeat;
+}
+.items .tick:hover, .points .tick:hover::before { border-color: var(--accent); }
+.items .tick:checked, .points .tick:checked::before { border-color: var(--accent); background-color: var(--accent); background-image: url("../shell/tool-icons/check-done.svg"); }
 .how { grid-column: 2; display: grid; gap: 6px; padding-inline: 4px 10px; animation: in .3s cubic-bezier(.22, 1, .36, 1); }
 .question, .link { color: var(--accent); }
 .link { align-self: start; justify-self: start; min-block-size: max(28px, var(--target, 0px)); font-weight: 500; }

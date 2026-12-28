@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Editor } from "@tiptap/core";
+import { Editor, getSchema } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { act, createElement } from "react";
@@ -9,7 +9,8 @@ import { createEditorExtensionsV2 } from "@/editor";
 import { citationLabelPlugin } from "../../sources-mention/citation-labels";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../../citation-styles/catalog";
 import { ImportRefs } from "./StudentBibliographyHost";
-import { previewList } from "./pasted-list";
+import { createEditorExtensionsV5 } from "../../../../../../editor-core/src/editor/schema";
+import { bibliographyText, previewList } from "./pasted-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -268,6 +269,59 @@ it("selects just the safe citation in a group across marks, skipping ambiguous s
   const { from, to } = editor.state.selection;
   expect(doc.textBetween(from, to)).toBe("Uzorčić i sur., 2021: 3–4");
   expect(editor.state.doc).toBe(doc);
+});
+
+const heading = (value: string) => ({ type: "heading", attrs: { nodeId: uuid(), level: 2 }, content: [{ type: "text", text: value }] });
+const paragraph = (value: string) => ({ type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: value }] });
+
+it("keeps the editor’s list numbers for citation matching and rejects an oversized section", () => {
+  const doc = getSchema(createEditorExtensionsV5()).nodeFromJSON({ type: "doc", attrs: { sources: [] }, content: [
+    paragraph("Izvor [2]."), heading("Literatura"), { ...paragraph(book), type: "orderedItem" },
+    { ...paragraph(article), type: "orderedItem" }, { ...paragraph("Dopuniti"), type: "bulletItem" },
+  ] });
+  const list = ["1. " + book, "2. " + article, "Dopuniti"].join("\n");
+  expect(bibliographyText(doc, list.length - 1)).toBeNull();
+  expect(bibliographyText(doc, list.length)).toBe(list);
+  expect(previewList(list, [], doc, uuid)?.[1]).toMatchObject({ numbered: [{ page: "" }] });
+});
+
+it("takes the bibliography section on request and keeps the original text through review and confirmed import", async () => {
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    paragraph(text), heading("7. Popis literature:"), { ...paragraph(book), content: [
+      { type: "text", text: book.slice(0, 10) }, { type: "text", marks: [{ type: "italic" }], text: book.slice(10) },
+    ] }, paragraph("Provjeriti"), heading("Prilozi"), paragraph(article),
+  ] }, false);
+  const state = editor.state;
+  await click(t.plainList);
+  expect(host.querySelector("textarea")?.value).toBe("");
+  await click(t.takeBibliography);
+  expect(host.querySelector("textarea")?.value).toBe(book + "\nProvjeriti");
+  expect(host.textContent).not.toContain(t.takeBibliography);
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.unrecognized);
+  expect(host.querySelectorAll("input[type=checkbox]")).toHaveLength(1);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  expect(editor.state).toBe(state);
+  await click(t.addSelected(1));
+  expect(editor.state.doc.attrs.sources).toMatchObject([{ title: "Ogledna knjiga" }]);
+  expect(editor.state.doc.content.eq(state.doc.content)).toBe(true);
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022)");
+});
+
+it.each([
+  [paragraph("Literatura"), paragraph(book)],
+  [heading("Literatura"), heading("Prilozi"), paragraph(book)],
+  [heading("Literatura"), paragraph(book), heading("References"), paragraph(article)],
+  [heading("Literatura"), paragraph(book), { type: "paragraph", content: [{ type: "citation", attrs: { sourceId: uuid() } }] }],
+])("leaves an absent, empty, ambiguous or embedded bibliography for manual selection (%#)", async (...content) => {
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [] }, content }, false);
+  const state = editor.state;
+  await click(t.plainList);
+  await click(t.takeBibliography);
+  expect(host.querySelector("textarea")?.value).toBe("");
+  expect(host.textContent).toContain(t.chooseBibliography);
+  expect(host.textContent).toContain(t.takeSelection);
+  expect(editor.state).toBe(state);
 });
 
 it("reads only selected paragraphs, preserving marks and the document until explicit import", async () => {

@@ -8,7 +8,8 @@
  * unavailable, never shown.
  */
 
-import { isTextAnchorInput, type TextAnchor } from "../../packages/editor-core/src/document/collaboration";
+import { ANCHOR_QUOTE_MAX, isTextAnchorInput, type TextAnchor } from "../../packages/editor-core/src/document/collaboration";
+import { isNodeId } from "../../packages/editor-core/src/document/document/schema";
 
 import type { CommentState } from "./shown-versions";
 import { browserTransport, createApi, type ApiOptions, type ApiResult, type Input } from "./api";
@@ -30,6 +31,11 @@ export type ThreadComment = {
   readonly deletedWindow: string | null;
 };
 
+/** ED-POB-57: a snapshot of a title or a whole block, never a text range. */
+export type ThreadPlace =
+  | { readonly type: "title"; readonly quote: string }
+  | { readonly type: "node"; readonly nodeId: string; readonly quote: string };
+
 export type CommentThread = {
   readonly id: string;
   /** 1, 2, 3… in the order the threads were opened; threads are never deleted (B-10). */
@@ -37,6 +43,10 @@ export type CommentThread = {
   readonly state: ThreadState;
   /** Null when the stored anchor is not a valid TextAnchor: shown, never placed. */
   readonly anchor: TextAnchor | null;
+  /** Absent on older servers. When present, only the opening comment carries it. */
+  readonly place?: ThreadPlace | null;
+  /** Keep an unreadable stored anchor distinct from a deliberate null (whole work). */
+  readonly invalidAnchor?: boolean;
   /**
    * The revision of the work the thread was written on (INT-15, API 1.97.0); a
    * reply has its thread's. Null for a thread written before revisions were
@@ -96,6 +106,19 @@ function suggestionOf(value: unknown): ThreadSuggestion | null | undefined {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** The response shape of collaboration.comments.post. Image and table nodes may have no text. */
+function threadPlace(value: unknown): ThreadPlace | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (!isObject(value)) return undefined;
+  const { type, quote, nodeId } = value;
+  if (typeof quote !== "string" || quote.length > ANCHOR_QUOTE_MAX * 2 || [...quote].length > ANCHOR_QUOTE_MAX
+    || /[\uD800-\uDFFF]/u.test(quote)) return undefined;
+  const keys = Object.keys(value).sort().join(",");
+  if (type === "title" && keys === "quote,type" && quote !== "") return { type, quote };
+  if (type === "node" && keys === "nodeId,quote,type" && isNodeId(nodeId)) return { type, nodeId, quote };
+  return undefined;
+}
+
 /** A revision as the contract bounds it: a safe integer from 1. */
 export const isRevision = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
@@ -107,7 +130,7 @@ export const isRevision = (value: unknown): value is number =>
 export function threadsFromList(value: unknown): CommentThread[] | null {
   if (!isObject(value) || !Array.isArray(value.comments)) return null;
   const threads: {
-    id: string; state: ThreadState; anchor: TextAnchor | null; revision: number | null; kind: CommentKind | null;
+    id: string; state: ThreadState; anchor: TextAnchor | null; place: ThreadPlace | null; invalidAnchor?: boolean; revision: number | null; kind: CommentKind | null;
     round: number | null; mandatory: boolean; confirmed: boolean; also: TextAnchor[]; suggestion: ThreadSuggestion | null;
     comments: ThreadComment[];
   }[] = [];
@@ -122,6 +145,7 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
     const confirmed = row.confirmed === undefined ? false : row.confirmed;
     const alsoRaw = row.also === undefined ? [] : row.also;
     const suggestion = suggestionOf(row.suggestion);
+    const place = threadPlace(row.place);
     const standing = deletedWindow === null && typeof body === "string";
     const deleted = body === null && typeof deletedWindow === "string" && !Number.isNaN(Date.parse(deletedWindow));
     if (typeof threadId !== "string" || !UUID.test(threadId) || typeof commentId !== "string" || !UUID.test(commentId)
@@ -133,6 +157,7 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
       || !(kind === null || (typeof kind === "string" && KINDS.has(kind)))
       || !(round === null || isRevision(round)) || typeof mandatory !== "boolean" || typeof confirmed !== "boolean"
       || !Array.isArray(alsoRaw) || alsoRaw.length > 20
+      || place === undefined || (place !== null && (position !== 1 || anchor !== null))
       // Only a thread's first comment carries its suggestion.
       || suggestion === undefined || (position !== 1 && suggestion !== null)) {
       return null;
@@ -144,8 +169,10 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
     const last = threads.at(-1);
     if (position === 1) {
       if (threads.some((t) => t.id === threadId)) return null;
+      const text = isTextAnchorInput(anchor) ? anchor : null;
       threads.push({
-        id: threadId, state: state as ThreadState, anchor: isTextAnchorInput(anchor) ? anchor : null,
+        id: threadId, state: state as ThreadState, anchor: text, place,
+        ...(anchor !== null && !text ? { invalidAnchor: true } : {}),
         revision: revision as number | null, kind: kind as CommentKind | null,
         round: round as number | null, mandatory, confirmed,
         // An entry that is not a valid anchor is left out, like a thread anchor that cannot be placed.

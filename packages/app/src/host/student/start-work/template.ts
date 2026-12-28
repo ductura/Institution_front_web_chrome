@@ -14,7 +14,7 @@ export type WorkTemplate = {
   readonly version: number;
   readonly titlePage: readonly TitleField[];
   readonly sections: readonly { readonly title: string; readonly hint: string }[];
-  readonly citationStyle: "fpzg";
+  readonly citationStyle: "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote";
 };
 
 export type TemplateRead =
@@ -38,7 +38,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 /** The server's body as a template, or null when its shape is not the contract's. */
 export function parseTemplate(body: unknown): WorkTemplate | null {
   if (!isRecord(body) || !Number.isInteger(body.version) || (body.version as number) < 1) return null;
-  if (body.citationStyle !== "fpzg" || !Array.isArray(body.titlePage) || !Array.isArray(body.sections)) return null;
+  if (typeof body.citationStyle !== "string" || !["fpzg","apa","chicago","ieee","vancouver","fusnote"].includes(body.citationStyle) || !Array.isArray(body.titlePage) || !Array.isArray(body.sections)) return null;
   if (body.sections.length > MAX_SECTIONS) return null;
   const titlePage = body.titlePage;
   if (!titlePage.every((f): f is TitleField => (TITLE_FIELDS as readonly unknown[]).includes(f))) return null;
@@ -47,7 +47,7 @@ export function parseTemplate(body: unknown): WorkTemplate | null {
     if (!isRecord(s) || typeof s.title !== "string" || typeof s.hint !== "string" || s.title.trim() === "") return null;
     sections.push({ title: s.title, hint: s.hint });
   }
-  return { version: body.version as number, titlePage, sections, citationStyle: "fpzg" };
+  return { version: body.version as number, titlePage, sections, citationStyle: body.citationStyle as "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" };
 }
 
 const text = (value: string): Block["content"] => (value === "" ? undefined : [{ type: "text", text: value }]);

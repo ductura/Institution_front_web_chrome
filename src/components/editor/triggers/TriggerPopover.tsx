@@ -97,6 +97,12 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
     const current = latest.current;
     if (!current || !editor?.isEditable || event.defaultPrevented || event.isComposing || editor.view.composing) return;
     const { key } = event;
+    if (key === "Tab" && current.trigger.mode === "slash") {
+      // Leave native focus traversal intact, but do not let the editor indent a list on the way out.
+      event.stopPropagation();
+      dismiss();
+      return;
+    }
     if (current.active < 0 || !["ArrowDown", "ArrowUp", "Enter", "Tab"].includes(key)) return;
     event.preventDefault();
     event.stopPropagation();

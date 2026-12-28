@@ -1,7 +1,8 @@
 "use client";
 
+import { ObjectionFilter } from "./ObjectionFilter";
 import { useEffect, useState, type ReactNode } from "react";
-import { LinkArrow } from "@ductura/ui";
+import { LinkArrow, Select } from "@ductura/ui";
 
 import { appHref } from "../../../../../../../src/components/shell/nav";
 import { useHost } from "../../../context";
@@ -52,6 +53,9 @@ function Row({ id, main, facts, since, href, action }: {
 export default function Today({ port }: { port: TodayPort }) {
   const { base } = useHost();
   const [read, setRead] = useState<TodayRead | null>(null);
+  const [course, choose] = useState("");
+  const [timing, filter] = useState("");
+  const [grade, setGrade] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -75,6 +79,9 @@ export default function Today({ port }: { port: TodayPort }) {
   else if (read.kind === "unavailable") body = failed(text.unavailable);
   else {
     const { works, requests, mentorships, questions, upcoming, courses, partial } = read;
+    const matching = works.filter(w => (!course || course === (w.courseId ?? w.course))
+      && (!grade || (w.gradeDraft !== undefined && grade === (w.gradeDraft ? "draft" : "new")))
+      && (!timing || timing === (w.late === null ? "unknown" : w.late ? "late" : "onTime")));
     const waiting = works.length + requests.length + mentorships.length + questions.length;
     // With a part missing the number would be too small, so it is not said.
     if (!partial && waiting > 0) headline = text.headline(waiting);
@@ -83,9 +90,18 @@ export default function Today({ port }: { port: TodayPort }) {
         <div className={styles.main}>
           {partial && failed(text.partial)}
           {waiting === 0 && !partial && <p className="note" data-testid="today-empty">{text.empty}</p>}
-          <Group title={text.toGrade} items={works.map((w) => (
+          {works.length > 0 && <div className={styles.workFilters}>
+            <Select label="Kolegij za ocjenjivanje" placeholder="Svi kolegiji" value={course} onChange={e => choose(e.target.value)}
+              options={[...new Map(works.map(w => [w.courseId ?? w.course, w.course] as const))].map(([value,label]) => ({value,label}))} />
+            <Select label="Rok predaje" placeholder="Svi rokovi" value={timing} onChange={e => filter(e.target.value)}
+              options={[{value:"onTime",label:"U roku"},{value:"late",label:"Nakon roka"},{value:"unknown",label:"Nema podatka"}]} />
+            {works.some(w => w.gradeDraft !== undefined) && <Select label="Stanje ocjenjivanja" value={grade} onChange={e => setGrade(e.target.value)}
+              placeholder="Sva stanja" options={[{value:"new",label:"Bez ocjene"},{value:"draft",label:"Nacrt ocjene"}]} />}
+          </div>}
+          {works.length > 0 && !matching.length && <p role="status">Nema radova za odabrane filtre.</p>}
+          <Group title={text.toGrade} items={matching.map((w) => (
             <Row key={w.documentId} id={w.documentId} main={w.name ?? text.noName} since={w.requestedMinute}
-              facts={w.late ? `${w.assignment}, ${text.late}` : w.assignment}
+              facts={[w.assignment,w.late && text.late,w.gradeDraft && "Nacrt ocjene"].filter(Boolean).join(", ")}
               href={appHref(base, `/nastavnik/rad/${encodeURIComponent(w.documentId)}`)} action={text.open} />
           ))} />
           <Group title={text.requests} items={requests.map((r) => (
@@ -98,8 +114,8 @@ export default function Today({ port }: { port: TodayPort }) {
               href={appHref(base, "/nastavnik/radovi-uz-mentora")} action={text.decide} />
           ))} />
           <Group title={text.questions} items={questions.map((q) => (
-            <Row key={q.id} id={q.id} main={q.title ?? text.conversation} facts={text.unread(q.unread)}
-              href={appHref(base, `/poruke/${encodeURIComponent(q.id)}`)} action={text.answer} />
+            <Row key={(q.work ? "work:" : "chat:") + q.id} id={q.id} since={q.since ?? null} main={q.title ?? text.conversation} facts={q.work ? "Pitanje uz rad" : text.unread(q.unread)}
+              href={appHref(base, q.work ? `/nastavnik/rad/${encodeURIComponent(q.id)}` : `/poruke/${encodeURIComponent(q.id)}`)} action={text.answer} />
           ))} />
         </div>
         {(upcoming.length > 0 || courses.length > 0) && (
@@ -135,6 +151,7 @@ export default function Today({ port }: { port: TodayPort }) {
         <h2 className={styles.headline}>{headline}</h2>
       </div>
       {body}
+      {read?.kind === "ready" && !!read.tasks?.length && <ObjectionFilter tasks={read.tasks} />}
     </section>
   );
 }

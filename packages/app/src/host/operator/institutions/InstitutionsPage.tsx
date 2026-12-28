@@ -220,6 +220,7 @@ export default function InstitutionsPage() {
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="institutions-page">
       <PageFrame title={t.title} lede={t.lead}>
+        <p className={styles.line}><a href={appHref(base, "/operater/izlazak-ustanove")}>Izlazak ustanove</a></p>
         <p className={styles.line}><a href={appHref(base, BACK_TO_MEASURES)}>{t.back}</a></p>
         {view.kind === "ready" && !wizard && <div className={styles.actions}><Button onClick={() => setWizard(true)}>{t.newInstitution}</Button></div>}
         {/* Outside the states of the list: its requestRefs and outcome must survive a reread that fails. */}

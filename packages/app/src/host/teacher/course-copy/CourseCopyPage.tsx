@@ -89,6 +89,8 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
     return () => { mounted.current = false; };
   }, []);
   const shift = parseShiftDays(days);
+  const [query, search] = useState("");
+  const matches = source.assignments.filter(task => task.title.toLocaleLowerCase("hr").includes(query.trim().toLocaleLowerCase("hr")));
   type Task = TeacherCourse["assignments"][number];
   const target = targets.find((course) => course.id === targetId);
   const previewRow = (task: Task) => {
@@ -183,8 +185,11 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
             disabled={busy || locked} aria-describedby="shift-hint" error={shift === null ? t.invalidShift : undefined}
             onChange={(event) => { setDays(event.target.value); changed(); }} />
         </div>
+        {source.assignments.length > 1 && <TextField type="search" label="Pronađi zadatak u pregledu" value={query}
+          hint="Pretraga sužava samo pregled. Prenose se svi zadaci." onChange={event => search(event.target.value)} />}
+        {matches.length === 0 && source.assignments.length > 0 && <p role="status">Nema zadataka za ovu pretragu.</p>}
         {source.assignments.length === 0 ? <p className="meta">{t.noAssignments}</p>
-          : <ul className={styles.rows} aria-label={t.preview}>{source.assignments.map(previewRow)}</ul>}
+          : <ul className={styles.rows} aria-label={t.preview}>{matches.map(previewRow)}</ul>}
         <p id="shift-hint" className={styles.hint}>{t.shiftHint}</p>
         {!busy && sessionUnavailable && <p role="alert">{t.sessionUnavailable}</p>}
         {result !== null && !busy && !sessionUnavailable && <p role="alert">{t.errors[result.kind]}</p>}

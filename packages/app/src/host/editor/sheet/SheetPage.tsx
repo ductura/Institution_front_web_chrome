@@ -8,13 +8,17 @@
 // shown as an empty sheet.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SavedVersions } from "../../shared/revision-playback/SavedVersions";
-import { Button, Card } from "@ductura/ui";
+import { createPortal } from "react-dom";
+import { Button, Card, Dialog, DiffView } from "@ductura/ui";
 
 import { browserTransport } from "../../../../../../src/client/api.ts";
 import { openWork, type OpenedWork } from "../../../../../../src/client/evidence-ingest.ts";
 import { guardedFetch, watchClosedBySubmission } from "../../../../../../src/client/evidence-session-deps.ts";
 import { readOnline } from "../../../../../../src/client/online-status.ts";
 import { browserMarkStore, hasEnded, SESSION_END_CHANNEL, type SessionMark } from "../../../../../../src/client/session-marks.ts";
+import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
+import { OglEntry, OglInfoBox, OglScope, oglStyles } from "../../../../../../src/components/editor/ogl-dialog/parts";
+import styles from "../../../../../../src/components/editor/UndeliveredDialog.module.css";
 import EditorPage from "../../../../../../src/components/editor/EditorPage.tsx";
 import { readJournalScope } from "../../../../../../src/components/editor/EditorPage.scope.ts";
 import StatusBar, { type StatusSave } from "../../../../../../src/components/editor/StatusBar.tsx";
@@ -33,6 +37,7 @@ import { LoadAlert } from "../../states/States";
 import { tabCommitProtocol } from "../evidence-protocol";
 import SheetExport from "../sheet-export/SheetExport";
 import SheetImport from "../sheet-import/SheetImport";
+import { sheetRecovery, undelivered, type SheetOffer } from "./sheet-recovery";
 import { SheetGrid } from "./SheetGrid";
 import { sheetPageHr as t } from "./messages.hr";
 
@@ -168,6 +173,8 @@ export type SheetSession =
   | { phase: "signed-out" }
   | { phase: "recovery"; document: SheetDocument | null; state: SyncState }
   | { phase: "ready"; documentId: string; document: SheetDocument; readOnly: boolean; state: SyncState; stopped: boolean; journalHalted: boolean; refused: boolean;
+      locked: boolean; canCompare: boolean; compare: () => Promise<SheetOffer | null>; release: () => void;
+      decide: (offer: SheetOffer, choice: "mine" | "server") => Promise<boolean>;
       recordingFailed: boolean; getWorkingDocument: () => SheetDocument; onChange: (next: SheetDocument) => boolean };
 
 const noBrowserStorage = () => typeof navigator === "undefined" || !navigator.locks || typeof indexedDB === "undefined" || !indexedDB;
@@ -206,7 +213,29 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
       const journal = new AtomicDexieJournal(scope);
       const dispose = () => { journal.close(); };
       try {
+        let closed = opened?.submitted === true;
+        let locked = false;
+        let decision: Promise<boolean> | null = null;
+        const active = () => current() && !closed && !abort.signal.aborted;
+        const recovery = sheetRecovery(journal, verified, stepsBetween, async () => {
+          const answer = await openWork(assignmentId, guardedFetch(browserTransport, active));
+          if (answer.status !== "opened") return null;
+          if (answer.work.documentId === documentId && answer.work.submitted && locked && current()) {
+            closed = true;
+            publish();
+          }
+          return answer.work;
+        }, active);
         let contents = await journal.readEvidence(documentId, verified);
+        if (contents.meta && contents.pending.length === 0) {
+          const preserved = await recovery.resume(contents, opened);
+          if (!current()) return dispose();
+          if (preserved) {
+            setSession({ phase: "recovery", document: preserved, state: "RECOVERY_REQUIRED" });
+            return await hold(dispose);
+          }
+          contents = await journal.readEvidence(documentId, verified);
+        }
         const meta = contents.meta;
         if (opened !== null && contents.pending.length === 0 && meta?.evidenceStopped === undefined && !(meta && STICKY.has(meta.state))) {
           try {
@@ -231,10 +260,10 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
         const getWorkingDocument = () => working;
         let pendingChanges = 0;
         let recordingFailed = false;
-        let closed = opened?.submitted === true;
         let syncedHere = false;
         let syncing = false;
-        let refused = false;
+        let refused = undelivered(contents);
+        let retryOnly = false;
         let timer: ReturnType<typeof setTimeout> | null = null;
         let queue = Promise.resolve();
         let runner: DrainRunner | null = null;
@@ -271,23 +300,26 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
           else if (stored === "SYNCED" && !syncedHere) state = "LOCAL_DURABLE";
           setSession({
             phase: "ready", documentId, document: working, readOnly: closed, state, getWorkingDocument, onChange, recordingFailed,
-            stopped: snap.failure?.kind === "evidence_stopped", journalHalted: snap.failure?.kind === "journal", refused,
+            stopped: snap.failure?.kind === "evidence_stopped", journalHalted: snap.failure?.kind === "journal", refused: retryOnly,
+            locked, compare, decide, release,
+            canCompare: !closed && !syncing && refused && !recordingFailed && snap.failure?.kind !== "journal",
           });
         };
 
         const drive = async () => {
-          if (runner === null || closed || disposed || !readOnline(globalThis.window)) return;
+          if (runner === null || locked || closed || disposed || !readOnline(globalThis.window)) return;
           if (syncing) return;
           syncing = true;
           publish();
           try {
             for (;;) {
               const result = await runner.step(documentId);
-              refused = result.kind === "needs_retry";
+              retryOnly = result.kind === "needs_retry";
               if (result.kind === "sent" && result.state === "SYNCED") syncedHere = true;
               // The journal's own state after the step: an acknowledged send, or a conflict that needs the recovery card.
-              const meta = (await journal.readEvidence(documentId, verified).catch(() => null))?.meta;
-              if (meta) drained = meta.state;
+              const rows = await journal.readEvidence(documentId, verified);
+              refused = undelivered(rows);
+              if (rows.meta) drained = rows.meta.state;
               if (drained !== null && STICKY.has(drained)) { publish(); return; }
               if (result.kind === "sent") continue;
               if (result.kind === "waiting" && !disposed) {
@@ -304,12 +336,41 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
         // never holds back the next edit (each edit is recorded against the newest document).
         const flush = (send = true) => {
           if (timer !== null) { clearTimeout(timer); timer = null; }
-          const saved = (queue = queue.then(() => saver.flush()).then(() => { drained = null; publish(); }).catch(() => { publish(); }));
+          const saved = (queue = queue.then(async () => {
+            await saver.flush();
+            if (saver.snapshot().failure?.kind === "evidence_stopped") refused = undelivered(await journal.readEvidence(documentId, verified));
+            drained = null;
+            publish();
+          }).catch(() => { recordingFailed = true; publish(); }));
           return send ? saved.then(() => drive()) : saved;
         };
 
+        // Lock synchronously before awaiting the last accepted edit. A stopped saver writes
+        // another snapshot on every flush, so pagehide must not advance the sequence mid-choice.
+        async function compare() {
+          if (!active() || syncing || decision) return null;
+          locked = true;
+          publish();
+          await queue;
+          await flush(false);
+          if (!active() || !locked || recordingFailed || saver.snapshot().failure?.kind === "journal") return null;
+          return recovery.offer(working);
+        }
+        function release() {
+          if (!locked || decision) return;
+          locked = false;
+          publish();
+        }
+        async function decide(shown: SheetOffer, choice: "mine" | "server") {
+          if (!active() || !locked || syncing || decision || working !== shown.mine) return false;
+          decision = recovery.decide(shown, choice).catch(() => false);
+          const adopted = await decision;
+          if (!adopted) decision = null;
+          return adopted;
+        }
+
         function onChange(next: SheetDocument): boolean {
-          if (closed || disposed || abort.signal.aborted || recordingFailed || saver.snapshot().failure?.kind === "journal") return false;
+          if (locked || closed || disposed || abort.signal.aborted || recordingFailed || saver.snapshot().failure?.kind === "journal") return false;
           const before = working;
           if (!canRecordChange(before, next)) return false;
           // The next grid action uses this document immediately. Recording retains the exact pair for each action.
@@ -329,7 +390,7 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
               drained = null;
               await saver.edit({ steps, document: next, at });
               if (timer !== null) clearTimeout(timer);
-              timer = setTimeout(() => { timer = null; void flush(); }, SAVE_DEBOUNCE_MS);
+              timer = locked ? null : setTimeout(() => { timer = null; void flush(); }, SAVE_DEBOUNCE_MS);
             } catch {
               // Later pairs start from unrecorded work. Keep it visible and stop recording at this boundary.
               recordingFailed = true;
@@ -342,7 +403,7 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
           return true;
         }
 
-        const leave = () => { void flush(); };
+        const leave = () => { if (!locked) void flush(); };
         const hide = () => { if (document.visibilityState === "hidden") leave(); };
         globalThis.addEventListener?.("pagehide", leave);
         document.addEventListener("visibilitychange", hide);
@@ -357,7 +418,7 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
         globalThis.removeEventListener?.("online", onlineAgain);
         document.removeEventListener("visibilitychange", hide);
         unwatch();
-        await flush(false);
+        if (!await decision) await flush(false);
         dispose();
       } catch {
         if (!disposed) setSession({ phase: "unavailable" });
@@ -463,6 +524,7 @@ function SessionPage({ assignmentId, course, title, topBar, length, onRetry, exe
 
 function Body({ session, retry, assignmentId, title }: { session: SheetSession; retry: () => void; assignmentId: string; title: string | null }) {
   const [refusal, setRefusal] = useState(false);
+  const finishEdit = useRef<(() => boolean) | null>(null);
   switch (session.phase) {
     case "loading": return <SheetGrid state="loading" document={null} onChange={() => {}} />;
     case "blocked": return <Card title={t.blockedTitle}><p role="status">{t.blockedBody}</p></Card>;
@@ -482,26 +544,108 @@ function Body({ session, retry, assignmentId, title }: { session: SheetSession; 
     case "ready": return (
       <>
         {session.readOnly && <p role="status">{t.submittedNote}</p>}
-        {session.stopped && <p role="alert">{t.stoppedNote}</p>}
-        {session.refused && <p role="alert">{t.refusedNote}</p>}
+        {session.canCompare ? <Undelivered session={session} finishEdit={() => finishEdit.current?.() === true} retry={retry} />
+          : session.stopped ? <p role="alert">{t.stoppedNote}</p> : session.refused ? <p role="alert">{t.refusedNote}</p> : null}
         {(session.journalHalted || session.recordingFailed) && <p role="alert">{t.journalNote}</p>}
         {refusal && <p role="alert">{t.notRecordable}</p>}
-        <SheetGrid state="ready" document={session.document} getWorkingDocument={session.getWorkingDocument}
-          readOnly={session.readOnly || session.journalHalted || session.recordingFailed}
+        <SheetGrid state="ready" document={session.document} finishEdit={finishEdit} getWorkingDocument={session.getWorkingDocument}
+          readOnly={session.readOnly || session.locked || session.journalHalted || session.recordingFailed}
           onChange={(next) => {
             const ok = session.onChange(next);
             setRefusal(!ok);
             return ok;
           }} />
         <SavedVersions key={session.documentId} documentId={session.documentId} path={`/student/radni-prostor/${assignmentId}`} kind="spreadsheet" />
-        <SheetImport getDocument={session.getWorkingDocument} readOnly={session.readOnly || session.journalHalted || session.recordingFailed}
-          onChange={(next) => {
-            const ok = session.onChange(next);
-            setRefusal(!ok);
-            return ok;
-          }} />
+        <div inert={session.locked}>
+          <SheetImport getDocument={session.getWorkingDocument} readOnly={session.readOnly || session.journalHalted || session.recordingFailed}
+            onChange={(next) => {
+              const ok = session.onChange(next);
+              setRefusal(!ok);
+              return ok;
+            }} />
+        </div>
         <SheetExport documentId={session.documentId} title={title} here={`/student/radni-prostor/${assignmentId}`} />
       </>
     );
   }
+}
+
+const shared = messagesHr.editor.conflictDialog;
+const dialog = messagesHr.editor.undeliveredDialog;
+
+function SheetDifferences({ shown }: { shown: SheetOffer }) {
+  const parts: { kind: "removed" | "added"; text: string }[] = [];
+  const text = (sheet: Sheet, other?: Sheet) => {
+    const cells = Object.entries(sheet.cells).filter(([ref, cell]) => !other?.cells[ref] || !sameCell(cell, other.cells[ref]!));
+    return [t.sheetSize(sheet.name, sheet.rows, sheet.columns), ...cells.map(([ref, cell]) => {
+      const value = JSON.stringify(cell.value);
+      return ref + ": " + (cell.formula === undefined ? value : cell.formula + (cell.value === null ? "" : " (" + value + ")"));
+    })].join("\n");
+  };
+  const a = shown.server.sheets, b = shown.mine.sheets;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const before = a[i], after = b[i];
+    const left = before && text(before, after), right = after && text(after, before);
+    const replaced = before && after && before.id !== after.id;
+    if (left === right && !replaced) continue;
+    if (left) parts.push({ kind: "removed", text: shared.details.server + "\n" + left + "\n" });
+    if (right) parts.push({ kind: "added", text: shared.details.device + "\n" + right + (replaced ? "\n" + t.replaced : "") + "\n" });
+  }
+  return parts.length ? <div className={styles.text} data-both><DiffView parts={parts} /></div> : <p className={oglStyles.note}>{t.equal}</p>;
+}
+
+function Undelivered({ session, retry, finishEdit }: {
+  session: Extract<SheetSession, { phase: "ready" }>; retry: () => void; finishEdit: () => boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<SheetOffer | null | undefined>();
+  const [working, setWorking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const reading = useRef(0);
+  const chosen = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (shown) { chosen.current?.focus(); chosen.current = null; }
+  }, [shown]);
+  const { release } = session;
+  useEffect(() => () => { ++reading.current; release(); }, [release]);
+  const read = async () => {
+    const id = ++reading.current;
+    setShown(undefined);
+    const next = await session.compare().catch(() => null);
+    if (id === reading.current) setShown(next);
+  };
+  const choose = async (choice: "mine" | "server", button: HTMLButtonElement) => {
+    if (!shown || working) return;
+    chosen.current = button;
+    const id = reading.current;
+    setWorking(true);
+    const done = await session.decide(shown, choice);
+    if (id !== reading.current) return;
+    if (done) { retry(); return; }
+    setWorking(false);
+    setFailed(true);
+    void read();
+  };
+  return <>
+    <LoadAlert body={dialog.title} />
+    <button type="button" className="btn editor-conflict" onClick={() => {
+      if (!finishEdit()) return;
+      setOpen(true); setFailed(false); void read();
+    }}>{shared.open}</button>
+    {open && createPortal(<Dialog open sheet wide title={dialog.title} dismissible={!working} onClose={() => {
+      if (!working) { ++reading.current; release(); chosen.current = null; setOpen(false); }
+    }}>
+      <OglScope />
+      <OglInfoBox title={t.introTitle}>{t.intro}</OglInfoBox>
+      {shown === undefined ? <p role="status" className={oglStyles.note}>{shared.loading}</p>
+        : shown === null ? <p role="alert" className={oglStyles.note}>{t.compareUnavailable} <button type="button" className={oglStyles.quiet} onClick={() => void read()}>{shared.retry}</button></p>
+        : <SheetDifferences shown={shown} />}
+      <div className={styles.choices}>
+        <OglEntry title={t.keepMine} small={t.keepMineHelp} onClick={event => void choose("mine", event.currentTarget)} disabled={working || !shown} />
+        <OglEntry title={dialog.takeServer} small={t.takeServerHelp} onClick={event => void choose("server", event.currentTarget)} disabled={working || !shown} />
+      </div>
+      {working && <p role="status" className={oglStyles.note}>{shared.working}</p>}
+      {failed && <p role="alert" className={oglStyles.error}>{t.failed}</p>}
+    </Dialog>, document.body)}
+  </>;
 }

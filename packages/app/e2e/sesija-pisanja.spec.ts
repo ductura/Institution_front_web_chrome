@@ -1,6 +1,7 @@
 // ED-77: "Sesija pisanja" at the foot of the right panel. A session started with a goal counts the words written,
 // "Završi" shows the summary by chapter and the earlier sessions. The server is the VIZ "puno" scenario; every
 // person and text is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -67,6 +68,7 @@ test("ED-OGL: the right panel has no foot row of its own, and its last control i
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page);
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });

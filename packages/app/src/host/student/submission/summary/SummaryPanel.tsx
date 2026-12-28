@@ -6,7 +6,7 @@ import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, ToastRegion, 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
-import { stepsNotReceivedMeta } from "../../../../../../../src/components/summary/steps-not-received.ts";
+import { observedGapMeta, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { LoadAlert } from "../../../states/States";
 import { createApi } from "../../../../../../../src/client/api.ts";
 
@@ -158,30 +158,35 @@ function Figures({ items, note }: { items: readonly { label: string; value: stri
  */
 export default function SummaryPanel(props: SummaryPanelProps) {
   const { summary, kind } = props;
-  if (summary.kind !== "ready") {
-    return (
-      <FlowPart id="sb-sum-h" title={t.title} tag={kind} busy={summary.kind === "loading"}>
-        {summary.kind === "loading" && <StepLoading message={t.loading} />}
-        {summary.kind === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: props.onRetry }} />}
-        {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
-        {summary.kind !== "loading" && <Notes {...props} />}
-        {summary.kind !== "loading" && <div className={styles.limits}><RecordLimits /></div>}
-      </FlowPart>
-    );
-  }
-  return <ReadySummary {...props} summary={summary} />;
+  const retry = () => {
+    // The retry button disappears during loading. Only the receipt made its title a focus target.
+    if (props.submitted) document.getElementById("sb-sum-h")?.focus();
+    props.onRetry();
+  };
+  // ReceiptScreen may already have focused the title while the summary was loading.
+  return (
+    <FlowPart id="sb-sum-h" title={t.title} tag={kind} busy={summary.kind === "loading"}>
+      {summary.kind === "ready" && <ReadySummary {...props} summary={summary} />}
+      {summary.kind === "loading" && <StepLoading message={t.loading} />}
+      {summary.kind === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: retry }} />}
+      {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
+      {(summary.kind === "error" || summary.kind === "unavailable") && <Notes {...props} />}
+      {summary.kind !== "loading" && <div className={styles.limits}><RecordLimits /></div>}
+    </FlowPart>
+  );
 }
 
 // Mount the extra reads only once the summary is ready. A retry unmounts them and cancels stale updates.
 function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead, { kind: "ready" }> }) {
-  const { summary, submitted, confirmed, workHref, kind } = props;
+  const { summary, submitted, confirmed, workHref } = props;
   const notes = <Notes {...props} />;
   const raw = summary.summary;
   const s = panelSections(raw, { submitted });
   const { disputes } = props;
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
-  const gapRows = s.gaps.items.length + s.gaps.declared.length;
+  const trackGaps = [...raw.gaps.items, ...stepsNotReceivedOf(raw).map((step) => ({ ...step, evidenceKind: "declared" as const }))];
+  const gapRows = trackGaps.length;
   const body = (
     <div className={styles.root}>
       <div className={styles.main}>
@@ -192,7 +197,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         { label: t.sessions.title, value: s.sessions.value },
         { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–" },
       ]} />
-      <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: raw.gaps.items }}
+      <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: trackGaps }}
         replayHref={props.replayHref} />
       </div>
       <div className={styles.parts}>
@@ -232,7 +237,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
             </>}</Extra>
         </> : undefined}
       </Part>
-      <Part title={t.record.title} tag={observed} state={s.record.state}>
+      <Part title={t.record.title} tag={derived} state={s.record.state}>
         {s.record.unchanged ? <p className="meta">{s.record.unchanged}</p> : undefined}
       </Part>
       <Part title={t.provenance.title}>
@@ -263,7 +268,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.gaps.title} tag={s.gaps.declared.length === 0 ? observed : s.gaps.items.length === 0 ? declared : undefined} open={gapRows > 0}
         state={gapRows === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(gapRows))}>
         {gapRows === 0 ? <p>{t.gaps.none}</p> : <ul className={styles.events} role="list" aria-label={t.gaps.title}>{s.gaps.items.map((line, i) => (
-          <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={t.gaps.why} />
+          <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={observedGapMeta(t.gaps.why, s.gaps.declared.length > 0)} />
         ))}{s.gaps.declared.map((line, i) => (
           <Event key={`declared-${i}`} section="gaps" index={s.gaps.items.length + i} marked={false}
             title={line} meta={stepsNotReceivedMeta()} />
@@ -274,11 +279,6 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       </div>
     </div>
   );
-  return (
-    <FlowPart id="sb-sum-h" title={t.title} tag={kind}>
-      {disputes === undefined ? body
-        : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>}
-      <div className={styles.limits}><RecordLimits /></div>
-    </FlowPart>
-  );
+  return disputes === undefined ? body
+    : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>;
 }

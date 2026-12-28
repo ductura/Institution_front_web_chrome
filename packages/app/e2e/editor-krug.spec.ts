@@ -7,6 +7,7 @@ import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { allTools, clickBarTool, openAllTools } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -240,6 +241,7 @@ test.describe("on a computer", () => {
     await expect(mark).toHaveCount(0);
 
     await openByDot(page);
+    await pick(page, "Svi alati");
     await pick(page, "Naslov");
     await pick(page, "Naslov 2");
     await expect(editor.locator("h2").filter({ hasText: FIRST })).toHaveCount(1);
@@ -270,6 +272,88 @@ test.describe("on a computer", () => {
     await page.keyboard.press("Shift+F10");
     await expect(page.getByRole("menu", { name: "Izbornik teksta" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Pretvori u…" })).toBeVisible();
+  });
+
+  test("the keyboard customises a text ring, keeps the full menu and restores the default after reopening", async ({ page }) => {
+    const editor = await openWork(page);
+    const range = () => editor.evaluate((el) => {
+      const { state } = (el as unknown as { editor: import("@tiptap/core").Editor }).editor;
+      const { anchor, head, from, to } = state.selection;
+      return { anchor, head, text: state.doc.textBetween(from, to) };
+    });
+    const openFromText = async () => {
+      const at = await spot(page, "Mjerenja");
+      await page.mouse.click(at.x, at.y);
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await centre(page);
+      const selected = await range();
+      expect(selected.text.trim()).toBe("Mjerenja");
+      await page.keyboard.press("Tab");
+      await expect(dot(page)).toBeFocused();
+      await page.keyboard.press("Enter");
+      return selected;
+    };
+    const settings = page.getByRole("dialog", { name: "Krug za tekst" });
+    const fullList = async () => {
+      await page.keyboard.press("ArrowLeft");
+      await expect(part(page, "Svi alati")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(part(page, "Podebljano")).toBeFocused();
+    };
+    const customise = async () => {
+      await fullList();
+      await page.keyboard.press("ArrowLeft");
+      await expect(part(page, "Prilagodi")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(settings).toBeVisible();
+    };
+    const initial = await openFromText();
+    await expect(part(page, "Podebljano")).toBeFocused();
+    // The full list has its own submenus. Escape returns to that list before the first ring.
+    await fullList();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(part(page, "Naslov")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(part(page, "Naslov 2")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ring(page)).toHaveAttribute("aria-label", "Svi alati");
+    expect(await range()).toEqual(initial);
+    await expect(part(page, "Podebljano")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(part(page, "Svi alati")).toBeVisible();
+    expect(await range()).toEqual(initial);
+    await expect(part(page, "Podebljano")).toBeFocused();
+    await customise();
+    const first = settings.getByRole("combobox", { name: "Mjesto 1" });
+    await first.selectOption({ label: "Naslov" });
+    await settings.getByRole("button", { name: "Spremi" }).click();
+    await expect(settings).toBeHidden();
+
+    await page.reload();
+    await skipGuide(page);
+    const line = paragraph(page, "Mjerenja traju");
+    await line.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const reloaded = await openFromText();
+    await expect(part(page, "Naslov")).toBeFocused();
+    await expect(part(page, "Podebljano")).toHaveCount(0);
+    await customise();
+    await expect(first).toHaveValue("heading");
+    await settings.getByRole("button", { name: "Vrati zadano" }).click();
+    await expect(settings).toBeHidden();
+    expect(await range()).toEqual(reloaded);
+    const selected = await openFromText();
+    await expect(part(page, "Podebljano")).toBeFocused();
+    await customise();
+    await first.selectOption({ label: "Naslov" });
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+    // Do not click the sheet or reselect the text after cancelling the draft.
+    await expect(editor).toBeFocused();
+    expect(await range()).toEqual(selected);
+    await expect.poll(() => marked(page)).toBe(selected.text);
+    await expect(line).toHaveText("Mjerenja traju od travnja do rujna.");
   });
 
   test("the keyboard alone: mark, Tab to the dot, the ring by arrows, and back to the text", async ({ page }) => {
@@ -548,6 +632,7 @@ test.describe("on a computer", () => {
   });
 
   test("from a field beside the sheet the button of the table removes nothing", async ({ page }) => {
+    await startWithEditorPanel(page);
     const editor = await openWork(page, ...FIELDS);
     const table = editor.locator('[data-atom="table"]');
     await page.getByRole("gridcell", { name: "Uz potok" }).click();
@@ -709,7 +794,7 @@ test.describe("a cell of a table", () => {
       await enter(page);
       await expect(cell(page, "340"), "only the caret until the ring opens").toHaveCSS("box-shadow", "none");
       await openByDot(page);
-      expect(await ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Novi redak", "Novi stupac", "Ukloni"]);
+      expect(await ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Novi redak", "Novi stupac", "Ukloni", "Svi alati"]);
       await expect(cell(page, "340")).toHaveCSS("box-shadow", /inset/);
       await pointAt(page, name);
       await expect(editor.locator(".ring-ghost tr")).toHaveCount(after.length);
@@ -725,6 +810,62 @@ test.describe("a cell of a table", () => {
     }
     expect(await texts(page)).toEqual(text);
     await expect(editor.locator("strong")).toHaveCount(0);
+  });
+
+  for (const theme of ["light", "dark"] as const) test(`five optional cell favourites survive reload and reset in ${theme}`, async ({ page }) => {
+    await openWork(page, ...FIELDS);
+    const settings = page.getByRole("dialog", { name: "Krug za ćeliju" });
+    const keys = async (...names: string[]) => { for (const name of names) await page.keyboard.press(name); };
+    const open = async () => {
+      await enter(page);
+      await centre(page);
+      await dot(page).focus();
+      await keys("Enter");
+      await expect(part(page, "Novi redak")).toBeFocused();
+    };
+    const customise = async () => {
+      await keys("ArrowLeft");
+      await expect(part(page, "Svi alati")).toBeFocused();
+      await keys("Enter");
+      await expect(ring(page)).toHaveAttribute("aria-label", "Svi alati");
+      await expect(part(page, "Novi redak")).toBeFocused();
+      await keys("ArrowLeft");
+      await expect(part(page, "Prilagodi")).toBeFocused();
+      await keys("Enter");
+      await expect(settings).toBeVisible();
+    };
+    await setTheme(page, theme);
+    await open();
+    await customise();
+    const slot = (n: number) => settings.getByRole("combobox", { name: `Mjesto ${n}` });
+    await expect(settings.getByRole("combobox")).toHaveCount(5);
+    await slot(4).selectOption({ label: "Ukloni redak" });
+    await slot(5).selectOption({ label: "Ukloni stupac" });
+    await settings.getByRole("button", { name: "Spremi" }).click();
+    await expect(settings).toBeHidden();
+    expect(await grid(page)).toEqual(ROWS);
+    await page.reload();
+    await skipGuide(page);
+    await setTheme(page, theme);
+    await open();
+    const labels = () => ring(page).locator("[role^=menuitem]").evaluateAll(all => all.map(one => one.getAttribute("aria-label")));
+    expect(await labels()).toEqual(["Novi redak", "Novi stupac", "Ukloni", "Ukloni redak", "Ukloni stupac", "Svi alati"]);
+    await keys("ArrowLeft", "ArrowLeft");
+    await expect(part(page, "Ukloni stupac")).toBeFocused();
+    expect(await grid(page)).toEqual(ROWS);
+    await keys("Enter");
+    await expect.poll(() => grid(page)).toEqual([["Gredica"], ["Uz potok"]]);
+    await keys("Control+z");
+    await expect.poll(() => grid(page)).toEqual(ROWS);
+    await open();
+    await customise();
+    await expect(slot(4)).toHaveValue("row-remove");
+    await settings.getByRole("button", { name: "Vrati zadano" }).click();
+    await expect(settings).toBeHidden();
+    await open();
+    expect(await labels()).toEqual(["Novi redak", "Novi stupac", "Ukloni", "Svi alati"]);
+    await keys("Escape");
+    expect(await grid(page)).toEqual(ROWS);
   });
 
   test("Ukloni opens the second ring: the row, the column, the table, each one step back", async ({ page }) => {
@@ -803,7 +944,7 @@ test.describe("an empty line", () => {
     await beside(page, at);
     await openByDot(page);
     await expect.poll(() => ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((el) => el.getAttribute("aria-label"))))
-      .toEqual(["Naslov", "Tablica", "Slika", "Formula", "Popis"]);
+      .toEqual(["Naslov", "Tablica", "Slika", "Formula", "Popis", "Svi alati"]);
     await pointAt(page, "Tablica");
     await expect(editor.locator(".ring-ghost[data-atom=table] tr")).toHaveCount(3);
     // The drawing stands out: only the student's own text is quieted.
@@ -1084,6 +1225,32 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test.describe(
       await expect(page.locator("[data-table-bar]").first()).toBeVisible();
       expect(await editor.locator(".ring-ghost").count()).toBe(0);
     }
+  });
+});
+
+test.describe("returning through nested rings by touch", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+
+  test("a tap in the middle goes back one level and closes only at the root", async ({ page }) => {
+    await openWork(page);
+    const at = await spot(page, "travnja");
+    await page.touchscreen.tap(at.x, at.y);
+    await dot(page).tap();
+    await part(page, "Svi alati").locator("text").tap();
+    await part(page, "Naslov").locator("text").tap();
+    await expect(part(page, "Naslov 2")).toBeVisible();
+    const middle = async () => {
+      const box = (await ring(page).boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await middle();
+    await expect(ring(page)).toHaveAttribute("aria-label", "Svi alati");
+    await expect(part(page, "Naslov")).toBeVisible();
+    await middle();
+    await expect(part(page, "Svi alati")).toBeVisible();
+    await middle();
+    await expect(ring(page)).toHaveCount(0);
+    await expect(paragraph(page, "Mjerenja")).toHaveText("Mjerenja traju od travnja do rujna.");
   });
 });
 
