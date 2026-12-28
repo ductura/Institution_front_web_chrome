@@ -190,6 +190,14 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
   };
 }
 
+/** A v5 picture is bound to the table id, even when its visible source is user-written or out of date. */
+export function linkedChartTable(doc: PmNode, link: unknown) {
+  const id = linkedTableId(link);
+  if (!id) return null;
+  const target = findTable(doc, id);
+  return target ? { id, number: target.number, at: target.at } : null;
+}
+
 /** The table an earlier chart picture names as its source, when the work still has it. */
 export function chartSourceTable(doc: PmNode, source: unknown): { id: string; number: number } | null {
   const number = chartTableNumber(source);

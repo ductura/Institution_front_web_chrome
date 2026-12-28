@@ -14,7 +14,7 @@ import { createAnchorPlacer } from "@/editor";
 import { countTextWords } from "@/lib/i18n/length-line";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { jumpTo } from "../review/ReviewPanel";
+import { jumpTo } from "../review/jump-to";
 import { reviewMessagesHr as review } from "../review/messages.hr";
 import { rowsOf } from "../review/view";
 import { submissionPackageMessages as packageText } from "../submission-package/messages.hr";

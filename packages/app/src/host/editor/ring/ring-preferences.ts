@@ -6,7 +6,7 @@ const KEY = "ductura.editor.ring-tools.v1";
 export const MAX_FAVOURITES = 5;
 const KNOWN: Record<RingContext, readonly string[]> = {
   text: ["bold", "italic", "underline", "mark", "list", "heading"],
-  line: ["heading", "table", "image", "formula", "list"],
+  line: ["heading", "table", "image", "formula", "list", "table-grid"],
   cell: ["row-add", "column-add", "remove", "table-remove", "row-remove", "column-remove"],
 };
 type RingContext = "text" | "line" | "cell";
@@ -58,7 +58,7 @@ export function choices(tools: RingTools): readonly RingItem[] {
   return items;
 }
 
-export const defaultTools = (tools: RingTools) => tools.items.slice(0, MAX_FAVOURITES);
+export const defaultTools = (tools: RingTools) => tools.items.filter(item => item.id !== "table-grid").slice(0, MAX_FAVOURITES);
 
 /** Resolve IDs against the live offer, preserving submenus, checked states and all schema restrictions. */
 export function favourites(tools: RingTools, prefs: RingPreferences): readonly RingItem[] {

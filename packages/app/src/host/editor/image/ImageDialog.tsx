@@ -86,12 +86,12 @@ export function ImageDialog({ file, initialTitle = "", allowAlt = false, space, 
       <canvas ref={picture} className={`${styles.exerciseImage} ${spaceStyles.preview}`} aria-hidden="true" data-image-preview="" hidden />
       <label className={styles.field}><span>{t.captionField}</span>
         <input ref={first} type="text" value={title} maxLength={MAX_FIGURE_TEXT_CODE_POINTS} autoComplete="off" onChange={(event) => setTitle(event.target.value)} onKeyDown={onEnter} /></label>
-      {allowAlt && <>
+      {allowAlt ? <>
         <label className={styles.field}><span>{t.altField}</span>
           <input type="text" value={alt} aria-invalid={invalidAlt} autoComplete="off" aria-describedby={hint}
             onChange={(event) => setAlt(event.target.value)} onKeyDown={onEnter} /></label>
         <p id={hint} className={styles.note} aria-live="polite">{invalidAlt ? t.altInvalid(MAX_IMAGE_ALT_CODE_POINTS) : t.altHint}</p>
-      </>}
+      </> : <p className={styles.note}>{t.altUnavailable}</p>}
       {room ? <ImageSpace usage={room.usage} state={room.verdict.state} text={room.verdict.text} /> : null}
       <Foot cancel={t.cancel} onCancel={onClose} label={room?.verdict.smaller ? t.insertSmaller : t.insertLabel} icon="Image" disabled={refused} onPrimary={submit} />
     </Dialog>

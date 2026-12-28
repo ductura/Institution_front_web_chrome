@@ -3,7 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { AppearanceProvider, AppearanceButton } from "./Appearance";
-import { darkColor, parseBackground, StudentBackground } from "./StudentBackground";
+import { darkColor, parseBackground, EditorGlass, StudentBackground } from "./StudentBackground";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,4 +118,33 @@ it("shares quick controls with settings, isolates themes and restores legacy cho
     host.remove();
     localStorage.clear();
   }
+});
+
+it("carries only the selected window material into the editor and resets it per owner", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const html = document.documentElement;
+  const key = "ductura.student.background.v1.glass-editor";
+  const theme = html.dataset.theme;
+  html.dataset.theme = "dark";
+  localStorage.setItem(key, JSON.stringify({ selected:1, items:[
+    { background:{id:"black"}, solid:true },
+    { background:{id:"black"}, transparency:8, blur:35 },
+  ] }));
+  try {
+    act(() => root.render(h(EditorGlass, {owner:"glass-editor"})));
+    expect(html.dataset.windowGlass).toBe("glass");
+    expect(html.style.getPropertyValue("--window-opacity")).toBe("92%");
+    expect(html.style.getPropertyValue("--window-radius")).toBe("35px");
+    expect(html.dataset.pageAppearance).toBeUndefined();
+    expect(host.childElementCount).toBe(0);
+    act(() => root.render(h(EditorGlass, {owner:"another"})));
+    expect(html.style.getPropertyValue("--window-radius")).toBe("22px");
+  } finally {
+    act(() => root.unmount());
+    localStorage.removeItem(key);
+    if (theme === undefined) delete html.dataset.theme;
+    else html.dataset.theme = theme;
+  }
+  expect(html.dataset.windowGlass).toBeUndefined();
 });

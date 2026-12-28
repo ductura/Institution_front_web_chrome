@@ -21,23 +21,27 @@ const browserStorage: Pick<Storage, "getItem" | "setItem"> = {
   setItem: (key, value) => globalThis.localStorage.setItem(key, value),
 };
 
-/** The stored choice, or both shown; a missing, broken or blocked storage never throws. */
-export function readVisibility(storage: Pick<Storage, "getItem"> | undefined = browserStorage): SideVisibility {
+/** Absence is distinct from a decision to show the panel, including for a rail-only preference. */
+export function sideChoices(storage: Pick<Storage, "getItem"> = browserStorage): Partial<SideVisibility> {
   try {
-    const raw = storage?.getItem(VISIBILITY_KEY);
-    if (!raw) return DEFAULT_VISIBILITY;
+    const raw = storage.getItem(VISIBILITY_KEY);
+    if (!raw) return {};
     const value = JSON.parse(raw) as Partial<Record<keyof SideVisibility, unknown>>;
     return {
-      rail: typeof value.rail === "boolean" ? value.rail : true,
-      panel: typeof value.panel === "boolean" ? value.panel : true,
+      ...(typeof value.rail === "boolean" ? { rail: value.rail } : {}),
+      ...(typeof value.panel === "boolean" ? { panel: value.panel } : {}),
     };
   } catch {
-    return DEFAULT_VISIBILITY;
+    return {};
   }
 }
 
+export function readVisibility(storage?: Pick<Storage, "getItem">): SideVisibility {
+  return { ...DEFAULT_VISIBILITY, ...sideChoices(storage) };
+}
+
 /** Keeps the choice; false when the browser would not. */
-export function writeVisibility(value: SideVisibility, storage: Pick<Storage, "setItem"> | undefined = browserStorage): boolean {
+export function writeVisibility(value: Partial<SideVisibility>, storage: Pick<Storage, "setItem"> | undefined = browserStorage): boolean {
   try {
     storage?.setItem(VISIBILITY_KEY, JSON.stringify(value));
     return storage !== undefined;

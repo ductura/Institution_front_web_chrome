@@ -117,7 +117,7 @@ export const summaryText = {
   },
   provenance: {
     title: "Karta podrijetla",
-    meta: "Isti događaji mogu se prikazati kao oznake u tekstu rada, na mjestu gdje su nastali.",
+    meta: "Udjeli se računaju prema broju znakova u svim zabilježenim promjenama rada. Broj oznaka pokazuje koliko je dijelova teksta označeno za svaku navedenu vrstu.",
     link: "Prikaži oznake u tekstu",
     unavailable: "Podrijetlo teksta trenutačno nije moguće učitati.",
     sharesTitle: "Sastav teksta",

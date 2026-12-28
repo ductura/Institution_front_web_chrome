@@ -1,7 +1,7 @@
 // IDE-B6: initial same-origin JavaScript response bodies of the student work in a cold browser.
 // Use the production app shard logs of green main runs to establish a baseline before setting a budget.
 // No interaction, inline scripts, response headers, resource names or student content in the report.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Response } from "@playwright/test";
 
 import { ASSIGNMENT_ID } from "./a11y/fake-server";
 import type { Screen } from "./a11y/screens";
@@ -43,14 +43,32 @@ test("IDE-B6: initial JavaScript bytes of the student editor", async ({ page }) 
     };
   });
 
+  // Check shipped code, not just the absence of the dialog in the DOM. Keep
+  // response bodies out of the report and inspect them only after the snapshot.
+  const scripts: Response[] = [];
+  const collect = (response: Response) => {
+    const url = new URL(response.url());
+    if (response.ok() && url.origin === new URL(page.url()).origin && /\.m?js$/i.test(url.pathname)) scripts.push(response);
+  };
+  page.on("response", collect);
   // The shared fixture waits for network idle and the loading screen to disappear.
   await otvori(page, WORK, "puno");
   await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible({ timeout: 20_000 });
   const totals = await page.evaluate(() => (window as unknown as Probe).readInitialJs());
+  page.off("response", collect);
   expect(totals.responses).toBeGreaterThan(0);
   expect(totals.missingSizes).toBe(0);
   expect(totals.encodedBytes).toBeGreaterThan(0);
   expect(totals.decodedBytes).toBeGreaterThan(0);
   const sha = process.env.GITHUB_SHA ?? "";
   console.log("IDE-B6", JSON.stringify({ sha: /^[a-f0-9]{40}$/i.test(sha) ? sha : "local", ...totals }));
+  let entry = false;
+  let conversation = false;
+  for (const script of scripts) {
+    const bytes = await script.body();
+    entry ||= bytes.includes("assistant-chat");
+    conversation ||= bytes.includes("data-purpose-picker");
+  }
+  expect(entry, "the assistant entry is present").toBe(true);
+  expect(conversation, "the assistant conversation waits for its dialog").toBe(false);
 });

@@ -2,6 +2,7 @@
 // (docs/prototip/editor/editor.css). With a fine pointer and the panels beside the sheet the controls
 // are 32 px and the bars' word buttons have no frame; the text keeps its visible focus and on a phone
 // every target stays 44 px. Invented assignment, invented server.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
@@ -444,6 +445,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     // Mentor reads comments on first render, before any tab is switched.
     await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
+    await startWithEditorPanel(page);
     await open(page);
     // The "Vodič" tour opens by itself with the first work and lies over the bar; Escape closes it
     // (editor-vodic.spec.ts), so the clicks below reach the tabs.
@@ -899,6 +901,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   test("1280: the sources' search shows its whole placeholder and shares one row with the buttons", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    await startWithEditorPanel(page);
     await open(page);
     const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
@@ -1018,6 +1021,7 @@ test("student workspace visual evidence and reading mode", async ({ page }) => {
     const result = server.answer("student", req.method(), new URL(req.url()).pathname);
     return result === "hang" ? undefined : route.fulfill(result);
   });
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
@@ -1180,6 +1184,7 @@ for (const width of [390, 1440]) test("revision overview filters and opens retur
       [response, { ...accepted, state: "returned", text: "Dodaj godinu i broj sudionika." }] : [response],
   }));
   await page.route("**/api/v1/works/*/revision-plans", route => route.fulfill({ json: { plans: [{ id, createdAt, revision: 3, items }] } }));
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
@@ -1222,6 +1227,7 @@ for (const width of [320, 390, 1440]) test("linked student instruction selects i
   const quote = "jednostavna i jeftina praksa";
   const prefix = "Čitanje naglas u razredu često se opisuje kao ";
   const suffix = " koja djeci otvara svijet knjige.";
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });

@@ -26,7 +26,7 @@ const hashOf = (document: string) => createHash("sha256").update(Buffer.from(doc
 
 /** What the open that follows the take answers: nothing at all, an ended sign-in, or a version newer than the one taken. */
 type NextOpen = "hang" | "signed-out" | "moved";
-type Server = { newer: boolean; revision: number; pointAnswer: number; holder: boolean; takeThen: NextOpen | null; waiting: number; calls: { path: string; body: Record<string, unknown> }[] };
+type Server = { newer: boolean; revision: number; pointAnswer: number; advanceAfterPoint?: boolean; holder: boolean; takeThen: NextOpen | null; waiting: number; calls: { path: string; body: Record<string, unknown> }[] };
 
 async function serve(page: Page): Promise<Server> {
   const state: Server = { newer: false, revision: 1, pointAnswer: 200, holder: true, takeThen: null, waiting: 0, calls: [] };
@@ -49,7 +49,12 @@ async function serve(page: Page): Promise<Server> {
     if (path.endsWith("/checkpoints") && request.method() === "POST") {
       state.calls.push({ path: "point", body: request.postDataJSON() as Record<string, unknown> });
       if (state.pointAnswer !== 200) return route.fulfill({ status: state.pointAnswer, json: { status: "unavailable" } });
-      return route.fulfill({ json: state.holder ? { outcome: "saved", revision: base + state.revision } : { outcome: "no_saved_revision" } });
+      const revision = base + state.revision;
+      if (state.advanceAfterPoint) {
+        state.advanceAfterPoint = false;
+        state.revision += 1;
+      }
+      return route.fulfill({ json: state.holder ? { outcome: "saved", revision } : { outcome: "no_saved_revision" } });
     }
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
@@ -127,6 +132,27 @@ test("both versions stay: the server's by name in the history, this device's as 
   expect(point!.body).toEqual({ name: "Verzija s poslužitelja" });
   expect(commit!.body.baseRevision).toBe((server.calls[0]!.body.baseRevision as number) + 1);
   expect(Buffer.from(String(commit!.body.document), "base64").toString("utf8")).toContain(MINE);
+});
+
+test("both asks again if a newer revision arrives between the checkpoint and adoption", async ({ page }) => {
+  const server = await serve(page);
+  const both = await toDecision(page);
+  const dialog = dialogOf(page);
+  await expect(dialog).toContainText("drugog");
+  await expect(dialog).not.toContainText("novija");
+  const before = server.calls.length;
+  server.advanceAfterPoint = true;
+  await both.click();
+  await expect(dialog.getByRole("alert")).toContainText("Odluka nije primijenjena");
+  await expect(page.locator(".ProseMirror").first()).toContainText(MINE);
+  await expect(dialog).toContainText("novija", { timeout: 20_000 });
+  const calls = () => server.calls.slice(before).map(({ path }) => path);
+  expect(calls()).toEqual(["point"]);
+  await both.click();
+  await expect.poll(calls, { timeout: 20_000 }).toEqual(["point", "point", "commit"]);
+  const commit = server.calls.at(-1)!.body;
+  expect(commit.baseRevision).toBe((server.calls[0]!.body.baseRevision as number) + 2);
+  expect(Buffer.from(String(commit.document), "base64").toString("utf8")).toContain(MINE);
 });
 
 test("when the server's version cannot be named, nothing changes and the student decides again", async ({ page }) => {

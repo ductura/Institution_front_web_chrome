@@ -70,6 +70,7 @@ import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
 import { CAPTION_SECONDS, captionOf, captionReview, sentences } from "./captioned";
+import { chartEvent } from "./chart-event";
 import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
@@ -85,6 +86,7 @@ import { placesOf, withoutChange } from "./without";
 import { withoutMessages } from "./without.messages.hr";
 import { WithoutBar, WithoutChoice } from "./WithoutInsert";
 import { Hunt } from "./Hunt";
+import { reportsOf } from "./narrowing";
 import { chaptersOf, type Portion } from "./portions";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
@@ -502,8 +504,11 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   // A checkpoint is after the gap but before change n. It is not the end of the preceding session.
   const atCheckpoint = peeking && gaps.some(g => g.gap === "resumed" && g.beforeIndex === n);
   const gapBoundary = atCheckpoint ? n : comparedAt;
-  const comparisonGap = compare && gaps.some(g =>
-    g.beforeIndex > Math.min(referenceAt, gapBoundary) && g.beforeIndex <= Math.max(referenceAt, gapBoundary));
+  const crosses = (before: number) => before > Math.min(referenceAt, gapBoundary) && before <= Math.max(referenceAt, gapBoundary);
+  const comparisonGap = compare && gaps.some(g => crosses(g.beforeIndex));
+  // A report marks a boundary before a change, even on an intact chain. Keep it separate from a gap.
+  const comparisonReports = useMemo(() => compare ? allChanges.filter(c => c.stepsNotReceived) : [], [compare, allChanges]);
+  const reported = comparisonReports.some(c => crosses(c.index));
   const differences = useMemo(() => {
     if (!compare || !referenceNodes || !comparedNodes) return null;
     const pages = comparePages(referenceNodes, comparedNodes);
@@ -625,6 +630,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const { tint, setTint, zoom, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [paragraphId, setParagraphId] = useState<string | null>(null);
   const [hunt, setHunt] = useState<string | null>(null);
+  const finding = paragraphId !== null || hunt !== null;
+  const reports = useMemo(() => finding ? reportsOf(allChanges) : [], [allChanges, finding]);
   const [without, setWithout] = useState<{ change: number; at: number } | null>(null);
   const lineage = useMemo(() => (paragraphId !== null || without !== null ? lineageOf(histories, n) : null), [paragraphId, without, histories, n]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -794,6 +801,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     return whole(edits);
   };
   const referenceLabel = pinned?.label ?? (n === 0 || held || lastSent === null ? "Početak" : "Predana verzija " + lastSent[1]);
+  const comparedLabel = peeking ? compareMessages.before(n) : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : "Sada, promjena " + n;
   const referenceDocument = pinned !== null ? pinned.document : held || n === 0 ? currentDocument : sentDocument;
   // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
   const repeatChange = (g: ChangeGroup) => {
@@ -1023,7 +1031,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
     : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
     : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
-  const spoken = change === null ? t.startLive : held ? "" : describeChange(n, change.kind, parts, change);
+  const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
+  const spoken = change === null ? t.startLive : held ? "" : chart?.spoken ?? describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
@@ -1175,12 +1184,13 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     if (to !== null) {
       setOnly(null);
       revealStep(to);
-      setSaid(m.sliderValue(to, player.total));
+      // A focused native range already announces its value. Other controls still need the live region.
+      setSaid(document.activeElement?.id === "rp-r" ? "" : m.sliderValue(to, player.total));
     }
     jumpFromPanel(to);
   };
   const rail = (
-    <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}
+    <Rail steps={steps} place={place} n={n} total={player.total} held={held} baseline={portion?.baseline} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}
       session={hereSession?.number ?? null} onSeek={seekOnPage} />
   );
   const placeOf = (id: string) => pm.place(chapterOf?.(id) ?? null, ordinalIn(finalNodes, id));
@@ -1385,7 +1395,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       )}
       {linkHref !== null && <LinkDialog href={linkHref} onClose={closeDialog} />}
       {paragraphId !== null && (
-        <ParagraphDialog key={paragraphId} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
+        <ParagraphDialog key={paragraphId} reports={reports} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
           links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
             sources: replaySources(peeking ? priorDocument : currentDocument),
             revision: player.end === "complete" && gaps.length === 0
@@ -1536,17 +1546,17 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           if (on && chosenChapter && !chosenChapter.changed) setChapterKey("");
         }}
         coverChanged={coverChanged} firstLater={referenceAt > comparedAt}
-        gap={comparisonGap} level={comparedLevel} />}
+        gap={comparisonGap} reported={reported} level={comparedLevel} />}
       {compare && <section className={display.version} aria-label="Referentna verzija">
-        <Stage stageRef={beforeRef} style={sheetStyle}>
+        <Stage stageRef={beforeRef} style={sheetStyle} previewLabel={referenceLabel}>
           {referenceNodes ? <Text whole zoom={zoom} {...pageFormat} omitted={omitted} caption={referenceLabel} hidden="Na lijevoj stranici je uklonjeno precrtano, a na desnoj je novo označeno bojom vrste promjene." highlights={differences?.left} onChange={jumpFromPanel} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
             sources={replaySources(referenceDocument)} notesAtFoot origins={new Map()} pasteNow={false} edits={new Map()} />
             : <p role="status">{t.unavailable}</p>}
         </Stage>
       </section>}
       <div className={compare ? display.version : display.single}>
-      <Stage stageRef={stageRef} style={sheetStyle} {...(left && without ? { previewLabel: withoutMessages.imagined(without.change) } : {})}>
-          <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: peeking ? compareMessages.before(n) : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
+      <Stage stageRef={stageRef} style={sheetStyle} {...(compare ? { previewLabel: comparedLabel } : left && without ? { previewLabel: withoutMessages.imagined(without.change) } : {})}>
+          <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: comparedLabel } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
@@ -1566,7 +1576,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       </div>
       </div>
       <div id="tijek" className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
-        <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+        <Panel chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
@@ -1583,7 +1593,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
       </div>
       {hunt !== null && popOpen && (
-        <Hunt key={hunt} history={histories.get(hunt) ?? []} ordinal={ordinal(hunt)} at={n} total={player.total}
+        <Hunt key={hunt} reports={reports} history={histories.get(hunt) ?? []} ordinal={ordinal(hunt)} at={n} total={player.total}
           timeOf={(index) => {
             const span = spans.find((s) => index >= s.first && index <= s.last);
             const at = sessions.find((s) => s.number === span?.number);

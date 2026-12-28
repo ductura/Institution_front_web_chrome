@@ -17,7 +17,7 @@ async function readMixes(id: string, sessions: readonly Span[], current: () => b
   const player = await buildReplayPlayer(read.record, steps);
   if (!player.ok) return null;
   const spans = segmentSpans(read.record.segments);
-  return { id, mixes: sessionMixes(player, spans, sessions), changeAt: changeFinder(player, spans) };
+  return { id, mixes: sessionMixes(player, spans, sessions), changeAt: changeFinder(player, spans, read.record.segments) };
 }
 
 /** The words by kind of every one of `sessions` and the way to the exact change of an event, once the record is read and verified; null before that and when it cannot be. */

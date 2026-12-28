@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures/test";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("ED-POB-86: cancelling leaves B3 intact, accepting expands the table in one recorded paste and one undo restores it", async ({ page, context }) => {
+test("ED-POB-86: cancelling leaves B3 intact, accepting expands the table in one recorded paste through undo and redo", async ({ page, context }) => {
   test.setTimeout(120_000);
   const { editor, seen, stored, replayed } = await openClipboardWork(page, context);
   const initial = stored();
@@ -16,8 +16,12 @@ test("ED-POB-86: cancelling leaves B3 intact, accepting expands the table in one
     await cell.click();
     await putOnClipboard(page, 'UzorakA\t"Raspon\nuzorka"\t12,5\r\nDrugi\t\t14,2\r\n');
     const response = page.waitForEvent("dialog", { timeout: 10_000 }).then(async (dialog) => {
+      const beforeDecision = stored();
+      const recorded = changes().length;
       if (accept) await dialog.accept();
       else await dialog.dismiss();
+      expect(beforeDecision).toBe(initial);
+      expect(recorded).toBe(0);
       return dialog;
     });
     const [dialog] = await Promise.all([response, page.keyboard.press("Control+v")]);
@@ -35,18 +39,31 @@ test("ED-POB-86: cancelling leaves B3 intact, accepting expands the table in one
   await original();
   expect(changes()).toEqual([]);
 
+  const expanded = async () => {
+    await expect(third).toHaveText(["Drugi Grad", "UzorakA", "Raspon uzorka", "12,5"]);
+    await expect(fourth).toHaveText(["", "Drugi", "", "14,2"]);
+  };
   await paste(true);
-  await expect(third).toHaveText(["Drugi Grad", "UzorakA", "Raspon uzorka", "12,5"]);
-  await expect(fourth).toHaveText(["", "Drugi", "", "14,2"]);
+  await expanded();
   await expect(cell).toBeFocused();
   await expect.poll(() => changes().map((event) => event.source), { timeout: 30_000 }).toEqual(["paste"]);
   expect(changes()[0]!.external).toBe("other");
   expect(changes()[0]!.json).toContain("UzorakA");
-  expect(stored()).toContain("UzorakA");
-  expect(await replayed()).toBe(stored());
+  const accepted = stored();
+  expect(accepted).toContain("UzorakA");
+  expect(await replayed()).toBe(accepted);
 
   await page.keyboard.press("Control+z");
   await expect.poll(() => changes().map((event) => event.source), { timeout: 30_000 }).toEqual(["paste", "unattributed"]);
   await original();
   expect(await replayed()).toBe(initial);
+
+  // History restores the whole rectangle without claiming a second clipboard event.
+  await page.keyboard.press("Control+y");
+  await expanded();
+  await expect.poll(() => changes().map(event => event.source), { timeout: 30_000 })
+    .toEqual(["paste", "unattributed", "unattributed"]);
+  expect(changes().map(event => event.external)).toStrictEqual(["other", undefined, undefined]);
+  expect(stored()).toBe(accepted);
+  expect(await replayed()).toBe(accepted);
 });
