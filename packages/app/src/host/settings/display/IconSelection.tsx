@@ -1,6 +1,6 @@
 "use client";
 import { cloneElement, isValidElement, useState, type ReactNode } from "react";
-import { slots, type Slot, useDesk } from "./DeskSettings";
+import { slots, type Slot, useDesk,useTrialIcons } from "./DeskSettings";
 import { pickIconEvent,sprite } from "./icon-targets";
 import { suggestions } from "./icon-suggestions";
 import { glyphs, treatments } from "./catalogue-icons";
@@ -16,7 +16,8 @@ function Mark({n}:{n:number}) {
   return <i aria-hidden="true" className="catalogueMark" style={{background:sprite(n)}} />;
 }
 export function ChosenMark({slot,children}:{slot:Slot;children:ReactNode}) {
-  const {value,trial}=useDesk();
+  const {value}=useDesk();
+  const trial=useTrialIcons();
   const n=trial[slot]??value.icons[slot];
   if(n!==undefined)return <i data-icon-slot={slot} aria-hidden="true" className="catalogueMark" style={{background:sprite(n)}} />;
   return isValidElement<Record<string,string>>(children) ? cloneElement(children,{"data-icon-slot":slot}) : <>{children}</>;

@@ -109,13 +109,18 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
       list(old => old.length === next.length && old.every((item,i) => item.el === next[i]?.el && item.name === next[i]?.name) ? old : next);
     };
     update();
-    const observer = new MutationObserver(update);
+    let frame=0;
+    function schedule(){
+      if(!frame)frame=requestAnimationFrame(()=>{frame=0;update();});
+    }
+    const observer = new MutationObserver(schedule);
     const main = document.querySelector("[data-shell] > [data-page]");
     if (main) observer.observe(main, {childList:true,subtree:true,attributes:true,attributeFilter:["open","aria-busy","hidden"]});
-    window.addEventListener("resize",update);
+    window.addEventListener("resize",schedule);
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize",update);
+      window.removeEventListener("resize",schedule);
+      if(frame)cancelAnimationFrame(frame);
       window.clearTimeout(timer.current);
       cancel.current?.();
     };

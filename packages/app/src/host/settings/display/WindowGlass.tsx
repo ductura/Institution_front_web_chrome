@@ -59,9 +59,9 @@ export function WindowGlass({ value, light, change }: { value: Glass; light: boo
   const {transparency,blur} = draft ?? saved;
   const pending = useRef<typeof saved | undefined>(undefined);
   const frame = useRef(0);
-  const dragging = useRef(false);
+  const dragging = useRef<keyof typeof saved|null>(null);
   function finish() {
-    dragging.current=false;
+    dragging.current=null;
     const next=pending.current;
     if(!next)return;
     cancelAnimationFrame(frame.current);
@@ -71,8 +71,10 @@ export function WindowGlass({ value, light, change }: { value: Glass; light: boo
     setDraft(undefined);
     change(next);
   }
+  const latest=useRef(finish);
+  latest.current=finish;
   useEffect(()=>{
-    const release=()=>{ if(dragging.current) finish(); };
+    const release=()=>{ if(dragging.current) latest.current(); };
     window.addEventListener("pointerup",release);
     window.addEventListener("pointercancel",release);
     window.addEventListener("blur",release);
@@ -81,13 +83,13 @@ export function WindowGlass({ value, light, change }: { value: Glass; light: boo
       window.removeEventListener("pointercancel",release);
       window.removeEventListener("blur",release);
     };
-  });
+  },[]);
   useEffect(()=>()=>{ if(frame.current)cancelAnimationFrame(frame.current); },[]);
   const slider=(key:keyof typeof saved,max:number,unit:string)=><input type="range" min="0" max={max}
     value={draft?.[key] ?? saved[key]} aria-valuetext={(draft?.[key] ?? saved[key])+unit}
-    onPointerDown={()=>{dragging.current=true;}} onBlur={finish} onChange={event=>{
+    onPointerDown={()=>{dragging.current=key;}} onBlur={()=>{if(dragging.current===key)finish();}} onChange={event=>{
       const next={...saved,[key]:event.target.valueAsNumber};
-      if(!dragging.current){change(next);return;}
+      if(dragging.current!==key){change(next);return;}
       pending.current=next;
       setDraft(next);
       if(!frame.current)frame.current=requestAnimationFrame(()=>{
