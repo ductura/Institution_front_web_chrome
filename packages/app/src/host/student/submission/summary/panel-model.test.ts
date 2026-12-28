@@ -216,3 +216,15 @@ describe("active editing time agrees with process-summary details", () => {
     expect(active([], gaps)).toBe("0 min");
   });
 });
+
+it("distinguishes the repeated Zagreb hour in the submitted period, session and observed break", () => {
+  const from = "2026-10-25T00:55:00.000Z", to = "2026-10-25T01:06:00.000Z";
+  const s = panelSections({
+    ...SUMMARY, sessions: { ...SUMMARY.sessions, count: 1, items: [{ from, to }] },
+    gaps: { evidenceKind: "observed", items: [{ previousEndedAt: from, nextStartedAt: to }] },
+  }, { submitted: true });
+  const first = "25. 10. 2026. u 02:55 (UTC+2)", last = "25. 10. 2026. u 02:06 (UTC+1)";
+  expect(s.period).toEqual({ kind: "rows", rows: [{ label: t.period.first, value: first }, { label: t.period.last, value: last }] });
+  expect(s.sessions.list).toEqual(["25. 10. 2026., 2:55 (UTC+2) do 2:06 (UTC+1)"]);
+  expect(s.gaps.items).toEqual([`Od verzije ${first} do verzije ${last}.`]);
+});

@@ -1,6 +1,7 @@
 // OS-2: the optional `stepsNotReceived` of the process summary, the same break the replay marks. It is declared by
 // the browser, not observed, and it says only when: no cause, no number of steps, nothing about the student. Every
 // reader that lists or counts the gaps of the record goes through here, so a list and its state never disagree.
+import { zagrebOffset, zagrebWall } from "../../lib/i18n/zagreb";
 import { messagesHr } from "../../lib/i18n/messages.hr";
 
 export type StepsNotReceived = { readonly previousEndedAt?: string; readonly nextStartedAt: string };
@@ -46,6 +47,28 @@ export const stepsNotReceivedMeta = (): string => {
 export const declaredGapMinute = (step: StepsNotReceived): string =>
   step.previousEndedAt !== undefined && inOrder(step.previousEndedAt, step.nextStartedAt) ? step.previousEndedAt : step.nextStartedAt;
 
+type Clock = (iso: string) => string;
+
+function clockPair(from: string, to: string, at: Clock, offsetOf?: Clock, changedAt = at) {
+  const readOffset = Date.parse(from) < Date.parse(to) ? offsetOf : undefined;
+  const start = readOffset?.(from), end = readOffset?.(to);
+  const stamp = (iso: string, offset?: string) => {
+    if (offset === undefined || start === end) return at(iso);
+    return `${changedAt(iso)} (UTC${offset.replace(/^([+-])0?(\d{1,2}):00$/, "$1$2")})`;
+  };
+  return { from: stamp(from, start), to: stamp(to, end) };
+}
+
+/** A session or observed interval can repeat or reverse a wall hour on a single Zagreb day.
+ * Keep ordinary multi-day ranges as written, with the date at each end. */
+export function zagrebPair(from: string, to: string, at: Clock, changedAt = at) {
+  const start = Date.parse(from), end = Date.parse(to);
+  if (!(start < end)) return { from: at(from), to: at(to) };
+  const a = zagrebWall(start), b = zagrebWall(end);
+  const sameDay = a.year === b.year && a.month === b.month && a.day === b.day;
+  return clockPair(from, to, at, sameDay ? zagrebOffset : undefined, changedAt);
+}
+
 /** Only a caller that knows the zone of its clock supplies offsets (±HH:mm). */
 export function stepsNotReceivedLine(
   step: StepsNotReceived, at: (iso: string) => string, offsetOf?: (iso: string) => string,
@@ -56,11 +79,6 @@ export function stepsNotReceivedLine(
   }
   const { previousEndedAt: from, nextStartedAt: to } = step;
   if (from === undefined || !inOrder(from, to)) return t.before.replace("{to}", at(to));
-  const readOffset = Date.parse(from) < Date.parse(to) ? offsetOf : undefined;
-  const start = readOffset?.(from), end = readOffset?.(to);
-  const stamp = (iso: string, offset?: string) => {
-    if (offset === undefined || start === end) return at(iso);
-    return `${at(iso)} (UTC${offset.replace(/^([+-])0?(\d{1,2}):00$/, "$1$2")})`;
-  };
-  return t.between.replace("{from}", stamp(from, start)).replace("{to}", stamp(to, end));
+  const pair = clockPair(from, to, at, offsetOf);
+  return t.between.replace("{from}", pair.from).replace("{to}", pair.to);
 }
