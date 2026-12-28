@@ -1,4 +1,4 @@
-import type { RestoreMark, SuggestionMark } from "../replay-marks";
+import type { ArrivalMark, RestoreMark, StepsNotReceivedMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -22,7 +22,7 @@ import {
  * paragraph history from the same record, and nothing here takes who looks
  * as an input (PRODUCT §5 rule 5).
  *
- * It is the replay timeline without time. No minute, no pause and no
+ * Only a segment with an arrival carries both minutes. No pause or
  * distance between segments reaches its output: the timeline is built with
  * no session break at all, so the time between segments is never compared
  * (D-143, D-239; tempo is rb 262). A change is only "change n of N".
@@ -44,7 +44,7 @@ export type ReplayGap =
   /** A break with no document to resume from: what follows is not replayed. */
   | "not_resumed";
 
-/** One change, as the player shows it: no time of any kind. */
+/** A change in chain order. */
 export type ReplayPlayerChange = ReplayAnnotation & {
   /** 1 to N, in chain order. */
   index: number;
@@ -64,6 +64,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
    * other device stay before it in the record.
    */
   resolution?: { conflictBaseRevision: number };
+  /** OPORAVAK-SLANJA: only on the first change of a segment whose client said that steps before it were not received. */
+  stepsNotReceived?: true;
 };
 
 export type ReplayPlayerEntry =
@@ -102,16 +104,18 @@ export type ReplayPlayer =
     }
   | ReplayTimelineRefusal;
 
-/** The whole record as the replay pages gave it; no time, no reader. */
+/** The whole record as the replay pages gave it; no reader. */
 export type ReplayRecord = {
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
+  arrivals?: Readonly<Record<string, ArrivalMark>>;
   startDocument: string | null;
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;
   resumeDocuments: Readonly<Record<string, string>>;
   /** KR-V4-RESOLUTION: the pages' marks per segment hash; none from an older server. */
   resolutions?: Readonly<Record<string, ReplayResolution>>;
+  stepsNotReceived?: Readonly<Record<string, StepsNotReceivedMark>>;
 };
 
 type Gap = { gap: ReplayGap; beforeIndex: number };
@@ -167,10 +171,12 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
 
   // KR-V4-RESOLUTION: a mark before a change past the last one (a segment with no step) names no change.
   const resolvedAt = new Map<number, number>();
+  const notReceivedBefore = new Set<number>();
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
+    if (marker.kind === "stepsNotReceived") notReceivedBefore.add(marker.beforeIndex);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -183,7 +189,9 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       ...(studio && { studio }),
       ...(restore && { restore }),
       ...(suggestion && { suggestion }),
+      ...(arrival && { arrival }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
+      ...(notReceivedBefore.has(index) && { stepsNotReceived: true as const }),
     };
   });
   const entries = interleave<ReplayPlayerEntry>(

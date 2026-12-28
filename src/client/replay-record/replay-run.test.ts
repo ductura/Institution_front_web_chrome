@@ -94,6 +94,24 @@ describe("a record replayed in a worker (REPRO-BRZINA-WEB, PR B)", () => {
     expectSame(played(await runReplay(record, undefined, never)), want);
   });
 
+  it("keeps a reported break distinct from the resumed gap in the worker answer", async () => {
+    const record = broken(true);
+    const receivedAt = "2026-12-24T18:30:00.000Z";
+    const marked: ReplayRecord = {
+      ...record,
+      arrivals: Object.fromEntries(record.segments.map((text, i) => [sha(text), { receivedAt, late: i === 1 }])),
+      stepsNotReceived: { [sha(record.segments[1]!)]: { statedBy: "client" } },
+    };
+    const { fake, start } = worker();
+    const got = played(await runReplay(marked, undefined, start));
+    expect(fake.said.at(-1)).toMatchObject({ kind: "answer", answer: { ok: true } });
+    expectSame(got, played(await onPage(marked)));
+    const changes = got.entries.flatMap(e => e.entry === "change" ? [e.change] : []);
+    expect(changes.map(c => c.stepsNotReceived)).toEqual([undefined, undefined, true, undefined]);
+    expect(changes.map(c => c.arrival?.late)).toEqual([false, false, true, true]);
+    expect(got.entries).toContainEqual({ entry: "gap", gap: "resumed", beforeIndex: 3 });
+  });
+
   it("refuses what the page refuses, with the same reason", async () => {
     const { record } = await goldenRecord("honest");
     const cases: ReplayRecord[] = [

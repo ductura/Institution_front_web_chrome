@@ -1,7 +1,7 @@
 import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
-import { replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
+import { type ArrivalMark, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
 import {
   EDIT_STEP_FORMAT_V1,
@@ -106,6 +106,8 @@ export type ReplayAnnotation = {
   studio?: "insert" | "continuation";
   restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
   suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
+  /** Whole minutes for the segment, never individual step times. Only the server determines lateness. */
+  arrival?: { recorded: string; received: string; late: boolean };
 };
 
 export type ReplayChange = ReplayAnnotation & {
@@ -135,7 +137,12 @@ export type ReplayMarker =
    * begun from revision `conflictBaseRevision`, over the revisions of another
    * device after it. Those stay in the chain; nothing was removed.
    */
-  | { kind: "resolution"; beforeIndex: number; conflictBaseRevision: number };
+  | { kind: "resolution"; beforeIndex: number; conflictBaseRevision: number }
+  /**
+   * OPORAVAK-SLANJA: the client that sent the segment starting at change `beforeIndex` said that steps before it were not
+   * received. The chain itself is whole, so this is no `gap`: the replay goes on over the same document.
+   */
+  | { kind: "stepsNotReceived"; beforeIndex: number };
 
 export type ReplayBlockChange = {
   index: number;
@@ -190,6 +197,8 @@ export type ReplayTimelineInput = {
   resolutions?: Readonly<Record<string, ReplayResolution>>;
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
+  arrivals?: Readonly<Record<string, ArrivalMark>>;
+  stepsNotReceived?: Readonly<Record<string, StepsNotReceivedMark>>;
   /** P-01 (faculty configuration). */
   sessionBreakAboveMinutes: number;
 };
@@ -265,8 +274,12 @@ export async function buildReplayTimeline<TDocument>(
   const resolutions = Object.entries(resolutionsByHash);
   const restores = Object.entries(annotations.restores);
   const suggestions = Object.entries(annotations.suggestions);
+  const arrivals = Object.entries(annotations.arrivals);
+  const stepsNotReceived = Object.keys(annotations.stepsNotReceived);
+  const notReceivedBefore = new Set<number>();
   const atSegment = new Map<number, ReplayAnnotation>();
-  if (resolutions.length + restores.length + suggestions.length > 0) {
+  const arrivalAt = new Map<number, NonNullable<ReplayAnnotation["arrival"]>>();
+  if (resolutions.length + restores.length + suggestions.length + arrivals.length + stepsNotReceived.length > 0) {
     const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
     const byHash = new Map(hashes.map((hash, i) => [hash, i]));
     for (const [hash, mark] of resolutions) {
@@ -288,6 +301,16 @@ export async function buildReplayTimeline<TDocument>(
       const at = byHash.get(hash);
       if (at === undefined) return { ok: false, reason: "invalid_segment" };
       atSegment.set(at, { ...atSegment.get(at), suggestion: { beforeRevision, authorRole } });
+    }
+    for (const hash of stepsNotReceived) {
+      const at = byHash.get(hash);
+      if (at === undefined) return { ok: false, reason: "invalid_segment" };
+      notReceivedBefore.add(at);
+    }
+    for (const [hash, { receivedAt, late }] of arrivals) {
+      const at = byHash.get(hash);
+      if (at === undefined) return { ok: false, reason: "invalid_segment" };
+      arrivalAt.set(at, { recorded: segments[at]!.observedEndedAt, received: receivedAt, late });
     }
   }
 
@@ -368,10 +391,12 @@ export async function buildReplayTimeline<TDocument>(
       if (conflictBaseRevision !== undefined) {
         markers.push({ kind: "resolution", beforeIndex: changes.length + 1, conflictBaseRevision });
       }
+      if (notReceivedBefore.has(segmentIndex)) markers.push({ kind: "stepsNotReceived", beforeIndex: changes.length + 1 });
 
       // The accepted suggestion binds the segment's exact initial and final
       // documents. A restore describes only its final unattributed event.
       const annotation = atSegment.get(segmentIndex);
+      const arrival = arrivalAt.get(segmentIndex);
       if (annotation && !segment.events.at(-1)?.steps.length) return refused("invalid_segment");
       // ARH-R1: every event's document is still hashed and compared with its recorded hash; the digests run beside the
       // steps and are compared together, every MAX_DIGESTS_IN_FLIGHT events and at the segment's end. Nothing is given
@@ -425,6 +450,7 @@ export async function buildReplayTimeline<TDocument>(
               blockIds: [...applied.blockIds],
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
+              ...(arrival && { arrival }),
               ...(annotation?.restore && event === segment.events.at(-1) && { restore: annotation.restore }),
             });
           }
