@@ -13,7 +13,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/react";
-import { blockPosition } from "@/editor";
 
 import { withAdvice, type Finding } from "./checks";
 import { FindingList } from "./FindingList";
@@ -21,7 +20,7 @@ import { OglNote, oglStyles } from "@/components/editor/ogl-dialog/parts";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
 import { reviewMessagesHr as t } from "./messages.hr";
-import { findingRange } from "./model";
+import { jumpTo } from "./jump-to";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
 import { useCheckResult } from "./use-checks";
 import { useReviewDoc } from "./use-review-doc";
@@ -41,20 +40,7 @@ export type ReviewPanelProps = DigestExtras & {
 
 const storage = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
 
-/** Puts the cursor in the block of the finding, found by its id now (not the position it was drawn with). */
-export function jumpTo(editor: Editor, finding: Finding): boolean {
-  if (editor.isDestroyed) return false;
-  const pos = finding.blockId ? blockPosition(editor.state.doc, finding.blockId) : finding.pos < editor.state.doc.content.size ? finding.pos : null;
-  if (pos === null) return false;
-  const block = editor.state.doc.nodeAt(pos);
-  if (!block) return false;
-  // The focus comes first: ProseMirror scrolls only to a selection the page holds inside the editor.
-  editor.view.focus();
-  // A table or an image holds no text position of its own: the block itself is chosen, as a click on it does.
-  if (block.isAtom) editor.chain().setNodeSelection(pos).scrollIntoView().run();
-  else editor.chain().setTextSelection(findingRange(block, pos, finding) ?? pos + 1).scrollIntoView().run();
-  return true;
-}
+export { jumpTo };
 
 export function ReviewPanel(props: ReviewPanelProps) {
   const { editor, documentId } = props;
