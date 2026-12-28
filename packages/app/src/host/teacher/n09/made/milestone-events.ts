@@ -1,5 +1,5 @@
 import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
-import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
+import { EVIDENCE_SOURCES_V2, type EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import type { SubmissionEvent, Submissions } from "../submissions";
 
 // A submission may share an index with a change, but never its source.
@@ -9,6 +9,12 @@ type Moment =
 
 // V4 extends the older source union still declared by ReplayPlayerChange.
 const imported = (source: EvidenceSourceV4) => source === "import";
+
+// D-343: treat all ways of entering text alike. Use the closed v2 vocabulary, excluding transfers,
+// automatic replacements and changes of unknown origin. Later formats add other operations.
+const ordinaryInput = new Set<EvidenceSourceV4>(EVIDENCE_SOURCES_V2.filter(source =>
+  source !== "paste" && source !== "cut" && source !== "drop"
+  && source !== "system-replacement" && source !== "unattributed"));
 
 type Edits = ReadonlyMap<number, { inserted: string; removed?: string; footnotes?: unknown }>;
 type ParagraphPair = (index: number, a: string, b: string) => boolean;
@@ -34,7 +40,7 @@ function returnToParagraph(entries: readonly ReplayPlayerEntry[], texts: Edits, 
     // A single event can touch several blocks. Do not treat its steps as visits to different paragraphs.
     if (!id || sequence === undefined || (continuation && id !== last)
       || change.stepsNotReceived || change.resolution || change.restore || change.suggestion || change.studio
-      || (change.source !== "editor" && change.source !== "keyless-input" && change.source !== "composition")
+      || !ordinaryInput.has(change.source)
       || (kind !== "insert" && kind !== "replace" && kind !== "delete")
       || text?.footnotes || (!text?.inserted.trim() && !text?.removed?.trim())) {
       earlier = last = undefined;

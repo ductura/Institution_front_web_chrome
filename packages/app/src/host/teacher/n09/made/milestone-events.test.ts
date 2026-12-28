@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
+import { EVIDENCE_SOURCES_V4, type EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import { milestones } from "./milestone-events";
 
 const step = (index: number, suggested = false): ReplayPlayerEntry => ({
@@ -128,8 +129,25 @@ it("does not turn a footnote, a merged edit, a missing event number or a reporte
   expect(milestones(entriesOf(joined), words, new Map(), [], false, () => true)).toEqual([]);
 });
 
-it.each(["keyless-input", "composition"] as const)("keeps a return made through %s", source => {
-  const changes = edits("aba").map(change => ({ ...change, source }));
-  expect(milestones(entriesOf(changes), words, new Map(), [], true, () => true))
-    .toContainEqual({ kind: "return", index: 3 });
+// D-343: how the input was made never changes a return. Other operations break the run.
+const ordinary: Record<EvidenceSourceV4, boolean> = {
+  editor: true, composition: true, "keyless-input": true,
+  paste: false, cut: false, drop: false, "system-replacement": false, unattributed: false,
+  "citation-form": false, import: false, "ai-transfer": false,
+};
+
+it.each(EVIDENCE_SOURCES_V4)("checks the boundary of ordinary text edits for %s", source => {
+  for (const positions of [[0], [1], [2], [0, 1, 2]]) {
+    const changes = edits("aba");
+    for (const position of positions) changes[position]!.source = source as ReplayPlayerChange["source"];
+    const returns = milestones(entriesOf(changes), words, new Map(), [], true, () => true)
+      .filter(event => event.kind === "return");
+    expect(returns).toEqual(ordinary[source] ? [{ kind: "return", index: 3 }] : []);
+  }
+});
+
+it("ends the run on a source outside the signed vocabulary", () => {
+  const changes = edits("aba");
+  changes[1]!.source = "unknown" as ReplayPlayerChange["source"];
+  expect(milestones(entriesOf(changes), words, new Map(), [], false, () => true)).toEqual([]);
 });
