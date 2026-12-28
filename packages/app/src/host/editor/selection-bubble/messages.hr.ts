@@ -1,6 +1,7 @@
 import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
 
 export const selectionBubbleHr = {
+  dragBlock: "Povuci blok ili označene blokove. Za odustajanje pritisni Esc.",
   label: "Radnje za označeni tekst",
   menuLabel: "Izbornik teksta",
   // NAR-5: the right-click menu of an object in the text.

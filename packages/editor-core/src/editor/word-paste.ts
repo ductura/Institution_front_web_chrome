@@ -1,5 +1,5 @@
 import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT } from "../document/document/schema";
-import { wordFootnote } from "./word-footnotes";
+import { wordFootnotes } from "./word-footnotes";
 
 // Word puts numbering in a generated span and the actual depth on the paragraph.
 // Keep an unrecognised marker as text instead of guessing at the author's words.
@@ -81,7 +81,7 @@ export function wordPaste(html: string, emptyParagraph: boolean, leftOut?: (page
   template.innerHTML = light;
   const root = template.content;
   if (!strip(root)) return html;
-  const addNote = wordFootnote(root);
+  const addNotes = wordFootnotes(root);
   // A table is read cell by cell afterwards (paste-tables.ts), so what stands in it keeps its markup here.
   const outside = <T extends Element>(selector: string) => Array.from(root.querySelectorAll<T & HTMLElement>(selector)).filter((el) => !el.closest("table"));
   // Raw Word images have no verified attachment. Leave an explicit text
@@ -110,7 +110,7 @@ export function wordPaste(html: string, emptyParagraph: boolean, leftOut?: (page
       }
     }
   }
-  addNote?.();
+  addNotes?.();
   // With an empty destination keep the first block's style. In the middle of
   // a sentence retain the ordinary open slice, so surrounding text stays put.
   // The end stays open: a closed one sends the cursor on into the next block.
