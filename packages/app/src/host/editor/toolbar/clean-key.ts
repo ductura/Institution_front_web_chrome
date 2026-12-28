@@ -7,13 +7,16 @@ import { editorShortcutsOn } from "@/components/editor/commands/shortcut-setting
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform ?? "");
 
-type KeyLike = { key: string; altKey: boolean; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; defaultPrevented?: boolean; isComposing?: boolean };
+type KeyLike = Pick<KeyboardEvent, "key" | "altKey" | "shiftKey" | "ctrlKey" | "metaKey">
+  & Partial<Pick<KeyboardEvent, "code" | "defaultPrevented" | "isComposing" | "getModifierState">>;
 
 /** True for the clean-text chord. Alt+H makes a different character on some layouts, so the physical key is read too. */
-export function isCleanKey(event: KeyLike & { code?: string }, mac = IS_MAC): boolean {
+export function isCleanKey(event: KeyLike, mac = IS_MAC): boolean {
   if (event.defaultPrevented || event.isComposing) return false;
   const mod = mac ? event.metaKey : event.ctrlKey;
   if (!event.altKey || !mod || event.shiftKey) return false;
+  // NAR-6: AltGr can report Ctrl+Alt, and a dead key precedes composition.
+  if (event.key === "Dead" || event.getModifierState?.("AltGraph")) return false;
   return event.key.toLowerCase() === "h" || event.code === "KeyH";
 }
 

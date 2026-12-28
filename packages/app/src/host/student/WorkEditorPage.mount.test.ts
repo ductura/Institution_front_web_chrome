@@ -38,7 +38,7 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
       return { ok: true, status: 200, body: { courses: [{ name: "Kolegij A", assignments: [{ id: ID, title: "Prezentacija", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false, ...kinds }] }] } };
     }
     if (op === "student.assignment-work.get") return { ok: true, status: 200, body: { assignments: [{ assignmentId: ID, workState: lifecycle.workState }] } };
-    if (op === "student.assignment-template.get") return template.answer;
+    if (op === "student.assignment-template-second.get") return template.answer;
     return { ok: false, status: 404, code: "not_found" };
   },
 }));

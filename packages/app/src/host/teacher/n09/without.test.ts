@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 
 import type { DocumentNodeV3 } from "@/domain/document";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import { reportsOf } from "./narrowing";
 import { lineageOf } from "./text-lineage";
 import type { Histories } from "./video";
 import { insertsIn, placesOf, withoutChange } from "./without";
@@ -81,4 +82,21 @@ it("keeps Unicode pairs intact and counts characters rather than UTF-16 units fo
   const left = withoutChange(doc, lineage, 2)!;
   expect(left[0]?.children).toEqual([text(short)]);
   expect(placesOf(left, lineage, 2, doc).get("a")?.[0]?.from).toBe(short.length);
+});
+
+it("never offers or removes a recovered paragraph as one insertion, but keeps the next event", () => {
+  const recovered = "U vrtu raste stablo. Procvjetalo je.";
+  const later = " Danas smo zalili voćke u vrtu.";
+  const sheet = [node("a", text(recovered + later))];
+  const lineage = lineageOf(new Map([["a", [change(7, null, recovered), change(8, recovered, recovered + later)]]]), 8);
+  const reports = reportsOf([
+    { index: 5, segment: 3, sequence: 5, stepsNotReceived: true },
+    { index: 6, segment: 3, sequence: 5 },
+    { index: 7, segment: 3, sequence: 5 },
+    { index: 8, segment: 3, sequence: 6 },
+  ]);
+  expect(insertsIn(lineage, "a", sheet, reports)).toEqual([{ change: 8, text: later }]);
+  expect(withoutChange(sheet, lineage, 7, reports)).toBeNull();
+  expect(withoutChange(sheet, lineage, 8, reports)?.[0]?.children).toEqual([text(recovered)]);
+  expect(sheet[0]?.children).toEqual([text(recovered + later)]);
 });

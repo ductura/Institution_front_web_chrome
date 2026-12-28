@@ -55,7 +55,7 @@ export default function OriginPage({ assignmentId: raw, call = readOrigin, match
   } else if (work.kind !== "document") {
     body = <p role="alert" className={look.state}>{originText.unavailable}</p>;
   } else {
-    body = <OriginBody read={read} onRetry={retry} documentId={work.documentId} matchCall={matchCall} />;
+    body = <OriginBody key={work.documentId} read={read} onRetry={retry} documentId={work.documentId} matchCall={matchCall} />;
   }
   return <LookPage title={originText.title} back={back}>{body}</LookPage>;
 }

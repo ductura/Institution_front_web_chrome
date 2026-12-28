@@ -64,8 +64,10 @@ function lift(stage: HTMLElement, by: number): void {
   go();
 }
 
-function BarMenu({ label, icon, bare = false, entries, onSelect }: { label: string; icon: ReactNode; bare?: boolean; entries: MenuEntry[]; onSelect: (id: string) => void }) {
-  const [anchor, setAnchor] = useState<MenuPoint | null>(null);
+type Structure = () => { row: number; split: string | null; join: string | null; header: boolean; run: (kind: "split" | "join") => void };
+
+function BarMenu({ label, icon, bare = false, entries, onSelect, structure }: { structure?: Structure; label: string; icon: ReactNode; bare?: boolean; entries: MenuEntry[]; onSelect: (id: string) => void }) {
+  const [anchor, setAnchor] = useState<(MenuPoint & { plan?: ReturnType<Structure> }) | null>(null);
   const tool = useRef<HTMLButtonElement>(null);
   const layer = useContext(ToolbarMenuLayer);
   const close = () => setAnchor(null);
@@ -75,17 +77,29 @@ function BarMenu({ label, icon, bare = false, entries, onSelect }: { label: stri
     if (!opened || !grid) return undefined;
     return () => { const stage = stageOf(grid); if (stage) stage.style.paddingBlockEnd = ""; };
   }, [opened, grid]);
+  // Check references only when opening More. Keep the table pair and row from this opening.
+  const plan = anchor?.plan;
+  const extra: MenuEntry[] = [];
+  if (plan) {
+    extra.push({ kind: "item", id: "split", label: t.splitTable(plan.row + 1), disabled: !!plan.split });
+    if (plan.split) extra.push({ kind: "note", label: plan.split });
+    extra.push({ kind: "item", id: "join", label: t.joinTables, disabled: !!plan.join });
+    if (plan.join) extra.push({ kind: "note", label: plan.join });
+    else if (plan.header) extra.push({ kind: "note", label: t.joinHeader });
+    extra.push({ kind: "separator" });
+  }
   return <>
     <button ref={tool} type="button" className={styles.tool} aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={label} title={label}
       // With the mouse the focus stays in the cell, and the menu gives it back there: the writer goes on typing.
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
-        setAnchor({ x: box.left, y: box.bottom });
+        setAnchor({ x: box.left, y: box.bottom, ...(structure && { plan: structure() }) });
       }}>
       {icon}{!bare && <span>{label}</span>}{!bare && <Icon name="chevronDown" />}
     </button>
-    {anchor && createPortal(<ContextMenu anchor={anchor} entries={entries} label={label} onClose={close} onSelect={onSelect}
+    {anchor && createPortal(<ContextMenu anchor={anchor} entries={plan ? [...extra, ...entries] : entries} label={label} onClose={close}
+      onSelect={(id) => { if (id === "split" || id === "join") plan?.run(id); else onSelect(id); }}
       place={(size, viewport) => {
         const own = tool.current!, plate = own.closest<HTMLElement>("[data-object-plate]") ?? own;
         const { scroll, ...at } = plateMenuPlace(own.getBoundingClientRect(), plate.getBoundingClientRect(), plate.dataset["place"] === "side", size, viewport, actsOn ? clearOf(actsOn) : undefined);
@@ -113,7 +127,8 @@ const on = (active: boolean | undefined, label: string) => (active ? `✓ ${labe
 
 export type WidthChange = "wider" | "narrower" | "even";
 
-export function TableMenus({ grid, table, cell, canMerge, chosenFill, picking, canMove, sortable, canTotal, onSort, onTotal, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview }: {
+export function TableMenus({ grid, table, cell, canMerge, chosenFill, picking, canMove, sortable, canTotal, onSort, onTotal, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview, structure }: {
+  structure: Structure;
   grid: HTMLElement; table: Table; cell: { row: number; column: number }; canMerge: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
   chosenFill: string | null | undefined; picking: boolean;
@@ -202,7 +217,7 @@ export function TableMenus({ grid, table, cell, canMerge, chosenFill, picking, c
       {!narrow && <button type="button" className={styles.tool} aria-haspopup="dialog" aria-label={captionHr.open} title={captionHr.open} onClick={onCaption}>
         <Shape name="title" /><span>{t.titleTool}</span>
       </button>}
-      <BarMenu label={t.moreMenu} bare icon={<Shape name="more" />} onSelect={run} entries={[
+      <BarMenu label={t.moreMenu} structure={structure} bare icon={<Shape name="more" />} onSelect={run} entries={[
         ...(narrow ? [{ kind: "item" as const, id: "caption", label: captionHr.open }, ...look, { kind: "separator" as const }] : []),
         { kind: "item", id: "convert", label: convertHr.tableToText }, { kind: "item", id: "keys", label: t.keysMenu },
       ]} />

@@ -4,7 +4,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
@@ -26,7 +26,9 @@ let root: Root | null = null;
 let mount: HTMLDivElement | null = null;
 afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; root = null; mount = null; });
 
-const content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni odlomak." }] }] } as JSONContent;
+// Start with an identified paragraph so the asynchronous onCreate hook cannot mint
+// an id between the before/after snapshots of an otherwise unchanged document.
+const content = { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, content: [{ type: "text", text: "Ogledni odlomak." }] }] } as JSONContent;
 
 async function render(version: 3 | 4, tools: Parameters<typeof useFormulaHost>[2]): Promise<{ api: () => FormulaHostApi }> {
   const element = document.createElement("div");
@@ -54,10 +56,76 @@ const type = async (value: string) => {
 };
 
 describe("useFormulaHost", () => {
+  it("does not reopen the field when the pending load fails after closing", async () => {
+    let fail!: (reason: Error) => void;
+    const load = vi.fn(() => new Promise<never>((_, reject) => { fail = reject; }));
+    vi.doMock("./FormulaDialog.tsx", load);
+    try {
+      const { api } = await render(4, ["formula"]);
+      const before = editor!.state.doc;
+      await act(async () => { api().open("block"); });
+      await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+      await type("x+y");
+      await act(async () => { document.querySelector<HTMLButtonElement>('dialog button[aria-label="Zatvori"]')!.click(); });
+      await act(async () => { fail(new Error("offline")); await vi.dynamicImportSettled(); });
+      expect(document.querySelector("dialog[open]")).toBeNull();
+      expect(editor!.state.doc.eq(before)).toBe(true);
+    } finally {
+      vi.doUnmock("./FormulaDialog.tsx");
+    }
+  });
+
+  it("validates and confirms a new formula without downloading the full dialog", async () => {
+    vi.doMock("./FormulaDialog.tsx", () => { throw new Error("offline"); });
+    try {
+      const { api } = await render(4, ["formula"]);
+      await act(async () => { api().open("block"); });
+      await act(async () => { await vi.dynamicImportSettled(); });
+      expect(button("Pokušaj ponovno")).toBeTruthy();
+      for (const invalid of [" ", "\\frac{", "x+□", "x".repeat(4001)]) {
+        await type(invalid);
+        expect(button("Potvrdi")!.disabled).toBe(true);
+      }
+      await type(" x+y ");
+      expect(button("Potvrdi")!.disabled).toBe(false);
+      await act(async () => { button("Potvrdi")!.click(); });
+      expect(document.querySelector("dialog[open]")).toBeNull();
+      const found: string[] = [];
+      editor!.state.doc.descendants((node) => { if (node.type.name === "formula") found.push(String(node.attrs.tex)); });
+      expect(found).toEqual(["x+y"]);
+    } finally {
+      vi.doUnmock("./FormulaDialog.tsx");
+    }
+  });
+
+  it("loads the full editor only on demand and keeps a draft through a failed load and retry", async () => {
+    let fail!: (reason: Error) => void;
+    const load = vi.fn(() => new Promise<never>((_, reject) => { fail = reject; }));
+    vi.doMock("./FormulaDialog.tsx", load);
+    try {
+      const { api } = await render(4, ["formula"]);
+      expect(load).not.toHaveBeenCalled();
+      await act(async () => { api().open("block"); });
+      await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+      expect(document.activeElement).toBe(document.querySelector("dialog textarea"));
+      await type("x+y");
+      await act(async () => { fail(new Error("offline")); await vi.dynamicImportSettled(); });
+      expect(document.querySelector<HTMLTextAreaElement>("dialog textarea")!.value).toBe("x+y");
+    } finally {
+      vi.doUnmock("./FormulaDialog.tsx");
+    }
+    await act(async () => { button("Pokušaj ponovno")!.click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(document.querySelector<HTMLTextAreaElement>("dialog textarea")!.value).toBe("x+y");
+    expect(document.activeElement?.closest("dialog[open]")).toBeTruthy();
+    await act(async () => { button("Potvrdi")!.click(); });
+    expect(JSON.stringify(editor!.getJSON())).toContain("x+y");
+  });
   it("inserts a block formula through the dialog into the v4 document", async () => {
     const { api } = await render(4, ["formula"]);
     expect(api().availability.enabled).toBe(true);
     await act(async () => { api().open("block"); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     await type("\\frac{a}{b}");
     await act(async () => { button("Potvrdi")!.click(); });
     const found: string[] = [];
@@ -68,6 +136,7 @@ describe("useFormulaHost", () => {
   it("keeps the dialog open and the document unchanged for a formula over the limit", async () => {
     const { api } = await render(4, ["formula"]);
     await act(async () => { api().open("inline"); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     await type("x".repeat(1001));
     expect(button("Potvrdi")?.hasAttribute("disabled")).toBe(true);
     expect(editor!.getJSON()).toEqual(expect.objectContaining({ content: [expect.objectContaining({ type: "paragraph" })] }));
@@ -99,6 +168,7 @@ describe("useFormulaHost", () => {
     expect(api().availability.enabled).toBe(false);
     expect(api().chem.enabled).toBe(true);
     await act(async () => { api().openChem(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(document.querySelector("textarea")!.value).toBe("\\ce{H2SO4}");
     await act(async () => { button("Potvrdi")!.click(); });
     const found: string[] = [];
@@ -169,6 +239,7 @@ describe("small formula field", () => {
     await setUp();
     await write("a+b");
     await act(async () => { button("Otvori u prozoru")!.click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(small()).toBeNull();
     expect(document.querySelector<HTMLTextAreaElement>("dialog textarea")!.value).toBe("a+b");
   });

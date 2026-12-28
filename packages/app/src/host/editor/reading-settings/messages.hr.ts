@@ -6,6 +6,7 @@ export const readingSettingsHr = {
   compact: "Sakrij margine između listova",
   title: "Prikaz i čitanje",
   spacing: "Ove su postavke za čitanje na zaslonu. Za Word i PDF koristite oblik stranice.",
+  letterSpacingHelp: "Ako imate disleksiju, provjerite čitate li lakše uz veći razmak slova i riječi.",
   own: "Font za disleksiju mijenja samo tekst rada. Nova brzina vrijedi od sljedeće rečenice. Širina teksta i brzina čitanja spremaju se i na Vaš račun; ostalo ostaje u ovom pregledniku.",
   lineHeight: "Prored na zaslonu",
   customise: "Prilagodi alate",

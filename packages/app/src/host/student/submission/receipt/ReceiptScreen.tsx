@@ -128,7 +128,7 @@ export default function ReceiptScreen({
     const heading = document.getElementById("sb-sum-h");
     if (heading === null) return;
     heading.setAttribute("tabindex", "-1");
-    heading.scrollIntoView?.({ block: "start" });
+    heading.scrollIntoView?.({ block: "center" });
     heading.focus();
   }, [open]);
   const { toasts, show, dismiss } = useToasts();
@@ -210,9 +210,9 @@ export default function ReceiptScreen({
           <div className={flow.block}>
             <Utc rows={view.utc} />
             <div className={look.under}>
-              <StepLink className={look.link} href="#potvrda" aria-expanded={open} aria-controls="sb-sum-h" onClick={() => setOpen(!open)}>
+              <button type="button" className={look.link} aria-expanded={open} aria-controls="sb-sum-h" onClick={() => setOpen(!open)}>
                 {open ? t.closeSummary : t.openSummary}
-              </StepLink>
+              </button>
               <StepLink className={look.link} href="#potvrda" aria-expanded={portfolioOpen} aria-controls="sb-portfolio" onClick={() => setPortfolioOpen(!portfolioOpen)}>
                 {portfolioOpen ? t.portfolioClose : t.portfolioOpen}
               </StepLink>

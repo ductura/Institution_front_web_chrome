@@ -213,7 +213,7 @@ async function openSettings(page: Page) {
   const index = page.getByRole("navigation", { name: "Postavke profila" });
   await expect(index.getByRole("link", { name: "Dvostruka potvrda" })).toBeVisible();
   const names = await index.getByRole("link").allTextContents();
-  expect(names).toEqual(["Vaš profil", "Jezik i regija", "Izgled", "Zadani prikazi", "Obavijesti u aplikaciji", "Veza za kalendar", "Prečaci", "Dvostruka potvrda"]);
+  expect(names).toEqual(["Vaš profil", "Sigurnost i podaci", "Pomoć i novosti", "Jezik i regija", "Izgled", "Zadani prikazi", "Obavijesti u aplikaciji", "Veza za kalendar", "Prečaci", "Dvostruka potvrda"]);
   const open = page.getByRole("main").locator("[data-settings-section]:visible");
   return { index, names, open };
 }

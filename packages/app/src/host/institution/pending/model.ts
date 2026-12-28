@@ -54,3 +54,11 @@ export function ageOf(since: string | null, now: number): Age {
   if (hours < 1) return { unit: "now", n: 0 };
   return hours < 48 ? { unit: "hours", n: hours } : { unit: "days", n: Math.floor(hours / 24) };
 }
+
+export function matchesAge(since: string | null, now: number, filter: string): boolean {
+  if (!filter) return true;
+  const stamp = since === null ? NaN : Date.parse(since);
+  if (!Number.isFinite(stamp)) return filter === "unknown";
+  const days = (now - stamp) / 86_400_000;
+  return filter === "day" ? days < 1 : filter === "week" ? days >= 1 && days < 7 : filter === "older" && days >= 7;
+}

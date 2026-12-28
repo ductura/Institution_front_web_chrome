@@ -1,3 +1,4 @@
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test } from "./fixtures/test";
 import { longWork, openInEditor } from "./fixtures/long-work";
 
@@ -122,6 +123,7 @@ for (const width of [390, 1440]) {
 
 test("ED-POB-110: a book and article with the same author, year and title leave the citation ambiguous", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 844 });
+  await startWithEditorPanel(page);
   const editor = await openInEditor(page, (await longWork()).document);
   const block = editor.locator("p").filter({ hasText: "Završni ogledni odlomak." }).first();
   await block.click({ position: { x: 30, y: 8 } });
@@ -155,6 +157,7 @@ test("ED-POB-110: a book and article with the same author, year and title leave 
 
 test("ED-POB-110: a numbered citation is suggested from the list's own number and linked on confirmation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 844 });
+  await startWithEditorPanel(page);
   const editor = await openInEditor(page, (await longWork()).document);
   const block = editor.locator("p").filter({ hasText: "Završni ogledni odlomak." }).first();
   await block.click({ position: { x: 30, y: 8 } });

@@ -20,7 +20,7 @@ const OURS: Record<string, PaletteGroup> = Object.fromEntries([
   ...IN("Umetanje", ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "specialChar",
     "findSource", "editCite", "removeCite", "chartBar", "chartLine"]),
   ...IN("Oblikovanje", ["undo", "redo", "cut", "bold", "italic", "underline", "bulletItem", "numberedList", "quote", "toQuote", "toFootnote", "convert", "toTable", "cleanText",
-    "moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock", "caseUp", "caseLow", "caseFirst",
+    "sortBlocksUp", "sortBlocksDown", "moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock", "caseUp", "caseLow", "caseFirst",
     "quoteBack", "openLink", "openObject", "removeObject", "caption", "imagePlacement", "imageReplace", "tableToText"]),
 ]);
 

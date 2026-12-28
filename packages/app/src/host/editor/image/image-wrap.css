@@ -1,0 +1,14 @@
+/* ED-POB-66. Keep the caption and credit with the image. Only paragraphs may flow beside it. */
+.ProseMirror figure[data-image][data-wrap] {
+  clear: both;
+  margin-inline: 0;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+@media (min-width: 601px) {
+  .ProseMirror figure[data-image][data-wrap] { width: var(--picture-width); }
+  .ProseMirror figure[data-image]:not([data-wrap-wide])[data-wrap="left"] { float: left; margin-right: 1em; }
+  .ProseMirror figure[data-image]:not([data-wrap-wide])[data-wrap="right"] { float: right; margin-left: 1em; }
+  .ProseMirror figure[data-image][data-wrap="right"][data-wrap-wide] { margin-left: auto; }
+  .ProseMirror figure[data-image][data-wrap] ~ :not(p) { clear: both; }
+}
