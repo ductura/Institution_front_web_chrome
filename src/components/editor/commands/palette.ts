@@ -52,9 +52,6 @@ import { BLOCK_ACTIONS, requestSelectionAction } from "../../../../packages/app/
 import { requestCleanToggle } from "../../../../packages/app/src/host/editor/toolbar/clean-key";
 import { addonsMessages } from "../addons/messages.hr";
 import { dictationRunning } from "../addons/dictation/running";
-import { builtIn } from "../triggers/items";
-import { editorTriggersHr } from "../triggers/messages.hr";
-import { workOriginOf } from "../../../../packages/app/src/host/editor/sources-mention/mention-commands";
 import { insertSourceAction } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 
 type Action = Command & { run?: () => void };
@@ -188,7 +185,6 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     ...(state.editable && toolbarActionOffered("dictate")
       ? [action("dictate", dictationRunning() ? addonsMessages.dictateStop : addonsMessages.dictate, later(edit(() => { requestToolbarAction("dictate"); })), addonsMessages.dictateHint)] : []),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), text.holeHint, !state.editable),
-    action("sourceHole", editorTriggersHr.command.izvor[0], edit(() => { builtIn.izvor(editor.chain().focus()).run(); }), editorTriggersHr.command.izvor[1], !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), text.citeHint, !state.editable),
     action("newSource", t.toolbar.insertItems.newSource, edit(() => insertSourceAction(editor, "newSource")), text.newSourceHint, !state.editable),
@@ -252,7 +248,6 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
   const present = new Map(commands.map((command) => [command.id, command]));
   const editable = editor.isEditable;
   const doors: Record<string, Pick<Action, "run" | "hint" | "disabled"> | undefined> = {
-    origin: { run: later(workOriginOf(editor)) },
     lekta: dialogOffered("lekta") ? { run: later(() => { requestDialog("lekta"); }) } : undefined,
     page: dialogOffered("pageFormat") ? { run: later(() => { requestDialog("pageFormat"); }) } : undefined,
     export: pageControl(TOOLBAR_MENU("export")) ? { run: later(() => openToolbarMenu("export")) } : undefined,

@@ -54,7 +54,7 @@ describe("the selection a command may change (ED-KRUG-01)", () => {
   it("puts off the commands that take, move or write over it, and leaves the rest", () => {
     mark(1, 7);
     editor.view.dom.focus();
-    const taking = ["cut", "stash", "toFootnote", "toQuote", "toTable", "caseUp", "moveParagraphUp", "duplicateBlock", "removeBlock", "convert", "hole", "sourceHole"];
+    const taking = ["cut", "stash", "toFootnote", "toQuote", "toTable", "caseUp", "moveParagraphUp", "duplicateBlock", "removeBlock", "convert", "hole"];
     expect(taking.filter((id) => listed().get(id))).toEqual([]);
     focus("#note");
     expect(taking.filter((id) => !listed().get(id))).toEqual([]);

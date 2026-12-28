@@ -14,7 +14,7 @@ export const ON_SELECTION: ReadonlySet<string> = new Set(["cut", "stash", "toFoo
 /** They act on whole blocks: from a cell on its table (ED-POB-81), from a title on the picked block it belongs to. */
 export const ON_BLOCK: ReadonlySet<string> = new Set(["moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock", "convert", "tableToText"]);
 /** They put something in place of the selection; with none they only add. */
-export const OVER_SELECTION: ReadonlySet<string> = new Set(["hole", "sourceHole", "specialChar", "phrase", "footnote", "xref", "table", "image", "math", "inline", "chem", "code"]);
+export const OVER_SELECTION: ReadonlySet<string> = new Set(["hole", "specialChar", "phrase", "footnote", "xref", "table", "image", "math", "inline", "chem", "code"]);
 
 /** The sample's twin of one of these has the same name after "sample:". */
 const writesOver = (id: string) => OVER_SELECTION.has(id.replace(/^sample:/u, "")) || id.startsWith("source:");

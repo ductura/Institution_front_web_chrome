@@ -5,17 +5,6 @@ import type { Command } from "../../../../../../src/components/editor/triggers/i
 import type { SlashCommands } from "../slash-commands";
 import { requestToolbarAction, toolbarActionOffered, type ToolbarPaletteRequest } from "../toolbar/palette-request";
 
-// Each mount owns a distinct offer. A palette may run after the page has changed.
-const origins = new WeakMap<object, () => void>();
-
-export function offerWorkOrigin(editor: object, open: () => void): () => void {
-  const run = () => { if (origins.get(editor) === run) open(); };
-  origins.set(editor, run);
-  return () => { if (origins.get(editor) === run) origins.delete(editor); };
-}
-
-export const workOriginOf = (editor: object) => origins.get(editor);
-
 /** NAR-7: the inserts of Umetni that the toolbar answers for, as the command palette asks for them. */
 const TOOLBAR_COMMANDS = {
   poveznica: "link", formula: "formula", uretku: "inlineFormula", kemija: "chem", kôd: "codeBlock", znak: "characters",

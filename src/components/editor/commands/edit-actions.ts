@@ -75,12 +75,6 @@ const block = (inTool: string, inMenu = "runBlockAction(editor, id,"): Proof[] =
 /** The palette asks the part that holds the command (toolbar/palette-request.ts). */
 const requested = (id: string, file: string, code: string): Proof[] => [[SHEET, `requestToolbarAction("${id}")`], [file, code]];
 
-const MENTION = `${APP}sources-mention/mention-commands.ts`;
-const SLASH_DOORS = "src/components/editor/commands/palette-sample-c.ts";
-/** The slash menu and the palette both request a named action from the toolbar. */
-const slashDoor = (id: string, command: string, target: string): EditAction =>
-  both(`sample:${id}`, [[MENTION, `${command}: "${target}"`], [SLASH_DOORS, `${id}: toolbarDoor("${target}",`]], `slash:${command}`);
-
 const NO_INSERT = "na listu nema puta za umetanje; krug za umetanje je ED-POB-80";
 const NO_BLOCK_HANDLE = "na listu nema puta; dolazi ručka uz blok (ED-POB-77 i 82)";
 const NO_LOOK = "na listu nema puta: ni desni klik ni oblačić ne nude ovo oblikovanje";
@@ -91,10 +85,8 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   pressed("italic", "key:italic", call("toggleItalic().run()", SELECTION), "bubble:italic", "menu:italic"),
   both("underline", call('toggleMark("underline")', PALETTE, `${APP}toolbar/underline-tool.ts`), "key:underline"),
   both("sample:highlight", [[TOOLBAR, 'setMark("highlight", { color })'], [BUBBLE, "chain.setHighlight(value)"]], "bubble:marker"),
-  both("cite", [[PALETTE, 'insertSourceAction(editor, "cite")'], [`${APP}sources-mention/new-source-request.ts`, "requestCiteAtCaret(editor, target)"], [SELECTION, "requestCiteAtCaret(editor)"], [TOOLBAR, 'insertSourceAction(editor, "cite")'],
-    [`${APP}sources-mention/SourcesMention.tsx`, "insertCitation(editor.state, range, sourceId, page)"],
-    [`${APP}sources-mention/CiteDialog.tsx`, "insertCitation(e.state, range, source.id, page, via)"]],
-    "slash:navod", "bubble:cite", "menu:cite", "menu:citeAfter", "context:quote.cite", "key:citeKey"),
+  both("cite", [[PALETTE, 'insertSourceAction(editor, "cite")'], [`${APP}sources-mention/new-source-request.ts`, "requestCiteAtCaret(editor, target)"], [SELECTION, "requestCiteAtCaret(editor)"], [TOOLBAR, 'insertSourceAction(editor, "cite")']],
+    "bubble:cite", "menu:cite", "menu:citeAfter", "context:quote.cite", "key:citeKey"),
   both("newSource", [[`${APP}sources-mention/SourcesMention.tsx`, "addSource: (author: string) => setQuick({ author })"], [`${APP}sources-mention/SourcesMention.tsx`, 'setQuick({ author: "", ...(identifier'], ["src/components/editor/triggers/items.ts", "actions.addSource?.("]], "at:add"),
   both("stash", asked("stash"), "bubble:stash", "menu:stash"),
   both("comment", call('askComment("")', PALETTE, SELECTION), "bubble:comment", "menu:comment", "key:comment"),
@@ -102,10 +94,10 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("toFootnote", asked("toFootnote"), "menu:toFootnote"),
   both("convert", asked("convert"), "menu:convert"),
   both("toTable", [...asked("toTable"), [SELECTION, 'askToConvert(editor, "table")'], [SELECTION, "askToConvert(editor);"]], "menu:convert"),
-  both("hole", call("insertHole(editor)", PALETTE, SELECTION), "menu:hole", "slash:provjera"),
-  both("sample:link", [[TOOLBAR, "link: { run: () => { if (editor) startLink(editor); }"], [TOOLBAR, "listenLinkKey(editor, () => startLink(editor))"]], "key:link", "slash:poveznica"),
+  both("hole", call("insertHole(editor)", PALETTE, SELECTION), "menu:hole"),
+  both("sample:link", [[TOOLBAR, "link: { run: () => { if (editor) startLink(editor); }"], [TOOLBAR, "listenLinkKey(editor, () => startLink(editor))"]], "key:link"),
   both("sample:unlink", [[PALETTE, "removeLink(editor)"], [BUBBLE, 'a === "removeLink") removeLink(editor)']], "bubble:removeLink"),
-  both("sample:pageBreak", [[TOOLBAR, 'pageBreak: { run: () => blocks.run("pageBreak")'], [TOOLBAR, 'useEffectEvent(() => { blocks.run("pageBreak"); })']], "key:pageBreak", "slash:prijelom"),
+  both("sample:pageBreak", [[TOOLBAR, 'pageBreak: { run: () => blocks.run("pageBreak")'], [TOOLBAR, 'useEffectEvent(() => { blocks.run("pageBreak"); })']], "key:pageBreak"),
   pressed("undo", "key:undo"),
   pressed("redo", "key:redo"),
   both("findSource", [[SHEET, 'requestSelectionAction("findSource")'], [BUBBLE, 'run("findSource")'], [TEXT_MENU, "run(id)"]], "menu:findSource"),
@@ -118,13 +110,13 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("saveCopy", requested("manualCopy", `${APP}work-history/manual-copy.ts`, "if (!event.repeat && editorShortcutsOn()) copy();"), "key:manualCopy"),
   both("openLink", [[SHEET, "openHref(editor)"], [BUBBLE, "href={openHref(editor)"]], "bubble:openLink"),
   // The shape of a paragraph.
-  pressed("paragraph", "key:paragraph", [], "slash:tekst"),
-  pressed("heading1", "key:heading1", [], "slash:naslov"),
-  pressed("heading2", "key:heading2", call('commands.setBlock("heading2")', TOOLBAR), "context:heading.level2", "bubble:heading.level2", "slash:poglavlje"),
-  pressed("heading3", "key:heading3", call('commands.setBlock("heading3")', TOOLBAR), "context:heading.level3", "bubble:heading.level3", "slash:potpoglavlje"),
-  pressed("bulletItem", "key:bulletList", call("commands.toggleBulletList()", TOOLBAR), "context:list.leave", "bubble:list.leave", "slash:popis"),
-  pressed("numberedList", "key:numberedList", [], "slash:numerirano"),
-  pressed("quote", "key:quote", [], "slash:citat"),
+  pressed("paragraph", "key:paragraph"),
+  pressed("heading1", "key:heading1"),
+  pressed("heading2", "key:heading2", call('commands.setBlock("heading2")', TOOLBAR), "context:heading.level2", "bubble:heading.level2"),
+  pressed("heading3", "key:heading3", call('commands.setBlock("heading3")', TOOLBAR), "context:heading.level3", "bubble:heading.level3"),
+  pressed("bulletItem", "key:bulletList", call("commands.toggleBulletList()", TOOLBAR), "context:list.leave", "bubble:list.leave"),
+  pressed("numberedList", "key:numberedList"),
+  pressed("quote", "key:quote"),
   both("quoteBack", [[SHEET, "quoteToParagraph(editor)"], [TOOLBAR, "quoteToParagraph(editor)"]], "context:quote.back", "bubble:quote.back"),
   both("editCite", [[SHEET, 'runBlockAction(editor, "editCite"'], [TOOLBAR, 'requestDialog("cite")'], [TEXT_MENU, "runBlockAction(editor, id,"]], "context:citation.open", "object:editCite"),
   both("removeCite", call("removeCitationAtCursor(editor)", SHEET, TOOLBAR), "context:citation.remove"),
@@ -154,19 +146,7 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   toolGap("sample:variant", "na listu nema puta za novu inačicu odlomka"),
   both("variantKeep", requested("variantKeep", TOOLBAR, 'editVariant(id === "variant.keep")'), "context:variant.keep"),
   both("variantAsk", requested("variantAsk", TOOLBAR, 'editVariant(id === "variant.keep")'), "context:variant.ask"),
-  ...["chapter", "importFile"].map((id) => toolGap(id, NO_INSERT)),
-  slashDoor("math", "formula", "formula"),
-  slashDoor("inline", "uretku", "inlineFormula"),
-  slashDoor("chem", "kemija", "chem"),
-  slashDoor("code", "kôd", "codeBlock"),
-  slashDoor("part", "dijelovi", "workParts"),
-  slashDoor("cover", "naslovnica", "cover"),
-  both("specialChar", [[MENTION, 'znak: "characters"'], [PALETTE, 'requestToolbarAction("characters")']], "slash:znak"),
-  both("sheetToc", [[MENTION, 'sadržaj: "sheetToc"'], [PALETTE, 'requestToolbarAction("sheetToc")']], "slash:sadržaj"),
-  both("rules", call('requestDialog("rules")', MENTION, PALETTE), "slash:fakultet", "slash:sastavnice"),
-  both("compare", call("requestWorkCompare();", MENTION, PALETTE), "slash:predaje"),
-  both("sourceHole", [[PALETTE, "builtIn.izvor(editor.chain().focus())"], ["src/components/editor/triggers/items.ts", "builtIn[id as BuiltIn]"]], "slash:izvor"),
-  both("sample:origin", [[PALETTE, "later(workOriginOf(editor))"], [MENTION, "podrijetlo: openOrigin"]], "slash:podrijetlo"),
+  ...["chapter", "specialChar", "importFile", "sheetToc", "sample:math", "sample:inline", "sample:chem", "sample:code", "sample:part", "sample:cover"].map((id) => toolGap(id, NO_INSERT)),
   // The look of the text.
   ...["caseUp", "caseLow", "caseFirst", "sample:strike", "sample:sub", "sample:sup", "sample:clean", "sample:transform"].map((id) => toolGap(id, NO_LOOK)),
   toolGap("bar:look", "na listu nema prenošenja oblikovanja"),
