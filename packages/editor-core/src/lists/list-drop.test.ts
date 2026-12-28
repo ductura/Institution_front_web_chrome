@@ -58,6 +58,45 @@ describe("list item drag", () => {
     expect(editor.state.doc.eq(after.doc)).toBe(true);
   });
 
+  it.each([
+    [0, 9, 1, 5, "C"], [0, 9, 5, 1, "C"],
+    [6, 0, 4, 8, "A"], [6, 0, 8, 4, "A"],
+    // Inserting an unselected item between two selected items is unsafe too.
+    [6, 3, 1, 5, "C"], [0, 6, 4, 8, "A"],
+  ] as const)("refuses %i to %i across selection %i to %i before typing", (from, target, anchor, head, kept) => {
+    open([0, 0, 0]);
+    const tr = editor.state.tr.insertText("B", 4, 5).insertText("C", 7, 8).setMeta("addToHistory", false);
+    editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, anchor, head)));
+    const before = editor.state;
+    const source = drag(from);
+    expect(dropListInEditor(editor, source, target)).toBe(false);
+    expect(source.plan(before, target)).toBeNull();
+    expect(editor.state).toBe(before);
+    expect(editor.can().undo()).toBe(false);
+    editor.on("transaction", ({ transaction }) => {
+      const replay = transaction.steps.reduce((doc, step) => Step.fromJSON(editor.schema, step.toJSON()).apply(doc).doc!, transaction.before);
+      expect(replay.eq(transaction.doc)).toBe(true);
+    });
+    editor.view.dispatch(editor.state.tr.insertText("X"));
+    expect(editor.state.doc.textContent).toBe(kept === "C" ? "XC" : "AX");
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.eq(before.doc)).toBe(true);
+    expect(editor.state.selection.eq(before.selection)).toBe(true);
+    expect(editor.commands.undo()).toBe(false);
+    expect(editor.commands.redo()).toBe(true);
+    expect(editor.state.doc.textContent).toBe(kept === "C" ? "XC" : "AX");
+  });
+
+  it.each([0, 18])("keeps a subtree selection ending at the next item when moved to %i", target => {
+    open();
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 4, 13)));
+    expect(dropListInEditor(editor, drag(), target)).toBe(true);
+    const { $from, $to } = editor.state.selection;
+    expect($from.parent.attrs.nodeId).toBe(id(2));
+    expect($to.parent.attrs.nodeId).toBe(id(4));
+    expect($to.parentOffset).toBe(1);
+  });
+
   it("shifts the whole subtree, restoring absent zeroes and the same ids", () => {
     open();
     const before = editor.state;

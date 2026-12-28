@@ -40,6 +40,14 @@ export function beginListDrag({ doc, selection }: EditorState, from: number) {
         return { by, at: from };
       }
       if (!Number.isInteger(target) || target < first || target > last || (target >= from && target <= to)) return null;
+      // Mapping endpoints independently is safe only while the selected text
+      // travels together. Neither edge of the subtree nor the insertion point
+      // may cut through it. The next item's start is an exclusive end.
+      if (selection instanceof TextSelection && !selection.empty) {
+        const { $to } = selection;
+        const end = $to.depth === 1 && !$to.parentOffset ? $to.before(1) : selection.to;
+        if ([from, to, target].some(pos => selection.from < pos && pos < end)) return null;
+      }
       const place = doc.resolve(target);
       // Do not separate another item from its descendants by inserting their new parent in between.
       if (place.depth || (target < last && depth(place.nodeAfter!) > level)) return null;
