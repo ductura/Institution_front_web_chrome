@@ -13,6 +13,7 @@ import { pluralHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { facultySettingsMessages } from "./faculty-settings/messages.hr";
+import { CourseUnits } from "./reports/People";
 import { milestoneTemplateMessages } from "./milestone-template/messages.hr";
 import { coverageMessages } from "../lekta/coverage/messages.hr";
 import { teacherImportMessages } from "./isvu/teacher-import/messages.hr";
@@ -587,6 +588,7 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
           <Button tone={adding ? "secondary" : "primary"} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>{nc.heading}</Button>
         </>}
       </div>
+      <CourseUnits key={year} year={year} />
       {courses.length === 0 ? <PlainSection title={t.emptyYear}><p>{t.emptyNote}</p></PlainSection> : null}
       {/* Daniel 9. 12.: the form opens with one click; a year without courses shows it at once. */}
       {adding || courses.length === 0 ? tools : null}

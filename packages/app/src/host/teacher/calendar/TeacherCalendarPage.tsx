@@ -1,5 +1,6 @@
 "use client";
 
+import { Consultations } from "./Consultations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalmFilters, LinkArrow, PageState, RowAction, Select } from "@ductura/ui";
 
@@ -187,6 +188,11 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
           <Select label={t.filters.kind} value={filters.kind} onChange={(e) => { selectDay(""); setFilters({ ...filters, kind: e.target.value }); }}
             placeholder={t.filters.allKinds} options={kindOptions()} />
         </div>
+        <div className={styles.filters}>
+          <RowAction onClick={() => { selectDay(""); setMode("list"); setFilters({ ...filters, kind: "consultation" }); }}>Termini konzultacija</RowAction>
+          {filters.kind === "consultation" && <RowAction href={appHref(base, "/nastavnik/radovi-uz-mentora")}>Zapisnici po mentoriranom radu</RowAction>}
+        </div>
+        {read?.kind === "ready" && filters.kind === "consultation" && <Consultations client={client} base={base} />}
         {read?.kind === "ready" && <BusyWeeks items={items} current={current} />}
         <div aria-live={mode === "week" && read?.kind === "ready" && shown.length > 0 ? undefined : "polite"}>{body}</div>
       </div>
