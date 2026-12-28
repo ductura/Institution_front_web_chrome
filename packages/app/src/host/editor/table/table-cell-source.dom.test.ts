@@ -3,7 +3,7 @@
 // real observer. jsdom cannot make a trusted event, so the observer is handed each event as a trusted one unless the test
 // says otherwise; the real browser is in e2e/izvor-unosa-napadi.spec.ts. Invented cells.
 import { Editor } from "@tiptap/core";
-import type { Transaction } from "@tiptap/pm/state";
+import { Plugin, type Transaction } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
@@ -240,6 +240,7 @@ describe("what an event may not claim", () => {
     open();
     select(at(0, 0));
     await paste(at(0, 0), "z".repeat(6000));
+    expect(at(0, 0).textContent).toBe("ab");
     expect(seen).toEqual([]);
     at(0, 0).textContent = "abZALIJEPLJENO";
     select(at(0, 0));
@@ -305,6 +306,92 @@ describe("what an event may not claim", () => {
 });
 
 describe("the clipboard and a drag", () => {
+  it("does not replace a selection outside the cell receiving a plain paste", async () => {
+    open();
+    select(at(0, 1), 0, 2);
+    const before = editor.state.doc;
+    await paste(at(0, 0), "novi");
+    expect(at(0, 0).textContent).toBe("ab");
+    expect(at(0, 1).textContent).toBe("cd");
+    expect(document.getSelection()?.toString()).toBe("cd");
+    expect(editor.state.doc).toBe(before);
+    expect(seen).toEqual([]);
+  });
+
+  it("leaves a selection spanning two cells intact", async () => {
+    open();
+    const cell = at(0, 0);
+    select(cell, 1);
+    document.getSelection()!.extend(at(0, 1).firstChild!, 1);
+    await paste(cell, "X");
+    expect(cell.textContent).toBe("ab");
+    expect(at(0, 1).textContent).toBe("cd");
+    expect(rowsNow()[0]).toEqual(["ab", "cd"]);
+    expect(seen).toEqual([]);
+  });
+
+  it("never commits a refused paste on blur, and a retry is one paste with its own undo", async () => {
+    open();
+    let reject = true;
+    editor.registerPlugin(new Plugin({ filterTransaction: tr => !reject || !tr.docChanged }));
+    let refused = 0;
+    editor.view.dom.addEventListener("ductura-table-refused", () => { refused++; });
+    const before = editor.state.doc;
+    select(at(0, 0), 1, 2);
+    await paste(at(0, 0), "ne");
+    expect(at(0, 0).textContent).toBe("ab");
+    expect(document.getSelection()?.toString()).toBe("b");
+    expect(refused).toBe(1);
+    reject = false;
+    select(at(0, 1));
+    expect(editor.state.doc).toBe(before);
+    expect(seen).toEqual([]);
+    select(at(0, 0), 1, 2);
+    const refId = "11111111-1111-4111-8111-111111111111";
+    await paste(at(0, 0), "da", { [DUCTURA_CLIPBOARD_TYPE]: refId });
+    expect(rowsNow()[0]).toEqual(["ada", "cd"]);
+    expect(seen).toEqual(["paste"]);
+    expect(claims).toEqual([{ kind: "ductura-document", refId }]);
+    fire(at(0, 0), "keydown", { key: "z", ctrlKey: true });
+    expect(editor.state.doc.eq(before)).toBe(true);
+    expect(seen).toEqual(["paste", "unattributed"]);
+  });
+
+  it("recognises the exact range and its claim through expansion, but not undo or redo", async () => {
+    open([["A", "B"], ["C", ""]]);
+    select(at(1, 1));
+    const refId = "11111111-1111-4111-8111-111111111111";
+    await paste(at(1, 1), '\t"x\r\ny"\r\n3\t4\r\n', { [DUCTURA_CLIPBOARD_TYPE]: refId });
+    expect(rowsNow()).toEqual([["A", "B", ""], ["C", "", "x y"], ["", "3", "4"]]);
+    expect(claims).toEqual([{ kind: "ductura-document", refId }]);
+    fire(at(1, 1), "keydown", { key: "z", ctrlKey: true });
+    await endTask();
+    fire(at(1, 1), "keydown", { key: "y", ctrlKey: true });
+    expect(seen).toEqual(["paste", "unattributed", "unattributed"]);
+  });
+
+  it("gives an untrusted range no source, even with a clipboard claim", async () => {
+    open([["", ""]]);
+    trusted = false;
+    select(at(0, 0));
+    await paste(at(0, 0), "x\ty", { [DUCTURA_CLIPBOARD_TYPE]: "11111111-1111-4111-8111-111111111111" });
+    expect(rowsNow()).toEqual([["x", "y"]]);
+    expect(seen).toEqual(["unattributed"]);
+    expect(claims).toEqual([undefined]);
+  });
+
+  it("checks the whole range against what was observed before any cell handler ran", async () => {
+    open([["", ""]]);
+    const cell = at(0, 0);
+    select(cell);
+    const data = clipboard({ "text/plain": "a\tb", "text/html": "<table></table>" });
+    cell.addEventListener("paste", () => { data.kept["text/plain"] = "a\tother"; }, { once: true });
+    fire(cell, "paste", { clipboardData: data });
+    expect(rowsNow()).toEqual([["a", "other"]]);
+    expect(seen).toEqual(["unattributed"]);
+    expect(claims).toEqual([undefined]);
+  });
+
   it("a paste after a space, over letters and with line breaks is a paste with its claim (attack 5)", async () => {
     open();
     select(at(0, 0));

@@ -14,13 +14,13 @@ export function LinkPop({ anchor, rect, initial, initialText, onSave, onClose }:
   rect: ClickRect;
   initial: string;
   initialText: string;
-  /** False when the address was refused; the window stays open and says so. */
-  onSave: (href: string, text: string) => boolean;
+  /** False for an invalid address, "stale" for a changed document or "refused" for a rejected edit; the window stays open and says so. */
+  onSave: (href: string, text: string) => boolean | "stale" | "refused";
   onClose: () => void;
 }) {
   const [href, setHref] = useState(initial);
   const [text, setText] = useState(initialText);
-  const [refused, setRefused] = useState(false);
+  const [error, setError] = useState<string>();
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => {
     // The window is hidden until it is placed, and a hidden field takes no focus.
@@ -31,8 +31,10 @@ export function LinkPop({ anchor, rect, initial, initialText, onSave, onClose }:
   const address = href.trim();
   const save = () => {
     if (address === "") return;
-    if ((address === initial && text === initialText) || onSave(address, text.trim() === "" ? address : text)) onClose();
-    else setRefused(true);
+    if (address === initial && text === initialText) { onClose(); return; }
+    const result = onSave(address, text.trim() === "" ? address : text);
+    if (result === true) onClose();
+    else setError(result === false ? t.invalid : t[result]);
   };
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); save(); } };
   return (
@@ -41,9 +43,9 @@ export function LinkPop({ anchor, rect, initial, initialText, onSave, onClose }:
       <div className={styles.pick}>
         <div className={styles.note}>
           <label>{t.address}<input ref={first} type="url" inputMode="url" value={href} placeholder={t.placeholder} autoComplete="off" spellCheck={false}
-            aria-invalid={refused || undefined} onChange={(event) => { setHref(event.target.value); setRefused(false); }} onKeyDown={onEnter} /></label>
-          <label>{t.text}<input type="text" value={text} autoComplete="off" onChange={(event) => { setText(event.target.value); setRefused(false); }} onKeyDown={onEnter} /></label>
-          {refused && <p role="alert">{t.invalid}</p>}
+            aria-invalid={error === t.invalid || undefined} onChange={(event) => { setHref(event.target.value); setError(undefined); }} onKeyDown={onEnter} /></label>
+          <label>{t.text}<input type="text" value={text} autoComplete="off" onChange={(event) => { setText(event.target.value); setError(undefined); }} onKeyDown={onEnter} /></label>
+          {error && <p role="alert">{error}</p>}
         </div>
         <div className={styles.actions}>
           <Button size="small" disabled={address === ""} onClick={save}>{t.keep}</Button>

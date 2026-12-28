@@ -352,6 +352,8 @@
   .one .cloud ~ .acts .savedChip { display: none; }
   /* 5 px before the eye, as in the sample: the shell's empty slot between them adds no gap. */
   .one .cloud { margin-inline-end: -6px; }
+  .one:has(button.cloud) .brand { min-width: 44px; min-height: 44px; }
+  .one button.cloud { min-inline-size: 44px; min-block-size: 44px; margin-inline-end: 0; }
 }
 /* The teacher's bar has no cloud on a phone: its state ("U pisanju") stays in words down to 383 px. */
 @media (max-width: 382px) {

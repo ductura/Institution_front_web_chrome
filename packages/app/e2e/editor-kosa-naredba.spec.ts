@@ -228,20 +228,43 @@ for (const width of [1440, 1250, 1050, 400]) for (const low of [false, true]) te
 });
 
 // NAR-2, SVI-ALATI: every tool says its shortcut or what has to be done first, and beside the list what it does.
+async function checkToolHints(page: Page, width: number, touch: boolean) {
+  await newLine(page);
+  await page.setViewportSize({ width, height: 800 });
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Svi alati" });
+  const option = (name: string) => dialog.getByRole("option", { name, exact: true });
+  await expect(option("Podebljano")).toHaveAccessibleDescription(/Ctrl\+B/u);
+  const shortcut = option("Podebljano").locator("kbd");
+  await expect(shortcut).toHaveText("Ctrl+B");
+  expect(await page.evaluate(() => matchMedia("(pointer: fine)").matches)).toBe(!touch);
+  if (touch) await expect(shortcut).toBeHidden();
+  else {
+    await expect(shortcut).toBeVisible();
+    await shortcut.scrollIntoViewIfNeeded();
+    await expect(shortcut).toBeInViewport();
+  }
+  await expect(option("Ukloni oblikovanje").locator("small")).toBeVisible();
+  await expect(option("Uredi tablicu").locator("small")).toBeVisible();
+  await expect(option("Ukloni oblikovanje").locator("small")).toHaveText("Prvo označite tekst.");
+  await expect(option("Uredi tablicu").locator("small")).toHaveText("Prvo kliknite u tablicu.");
+  await expect(option("Uredi tablicu")).toHaveAccessibleDescription(/Prvo kliknite u tablicu/u);
+  const wide = await dialog.evaluate((el) => [...el.querySelectorAll('[role="option"]')].filter((o) => o.scrollWidth > o.clientWidth).map((o) => o.textContent));
+  expect(wide).toEqual([]);
+  return { dialog, option };
+}
+
+test.describe("the touch layout of Svi alati", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("a 360px phone shows reasons without desktop key badges", async ({ page }) => {
+    await checkToolHints(page, 360, true);
+  });
+});
+
 for (const width of [1440, 360]) {
   test(`every tool of "Svi alati" shows its shortcut or what it waits for at ${width}px`, async ({ page }, info) => {
-    await newLine(page);
-    await page.setViewportSize({ width, height: 800 });
-    await page.keyboard.press("Control+k");
-    const dialog = page.getByRole("dialog", { name: "Svi alati" });
-    const option = (name: string) => dialog.getByRole("option", { name, exact: true });
+    const { dialog, option } = await checkToolHints(page, width, false);
     const run = dialog.locator("[data-pick-run]");
-    await expect(option("Podebljano")).toHaveAccessibleDescription(/Ctrl\+B/u);
-    await expect(option("Ukloni oblikovanje").locator("small")).toHaveText("Prvo označite tekst.");
-    await expect(option("Uredi tablicu").locator("small")).toHaveText("Prvo kliknite u tablicu.");
-    await expect(option("Uredi tablicu")).toHaveAccessibleDescription(/Prvo kliknite u tablicu/u);
-    const wide = await dialog.evaluate((el) => [...el.querySelectorAll('[role="option"]')].filter((o) => o.scrollWidth > o.clientWidth).map((o) => o.textContent));
-    expect(wide).toEqual([]);
     // A grey tool says the same beside its button, and nothing runs it.
     await option("Uredi tablicu").click({ force: true }); // Playwright waits for a greyed option to become enabled.
     await expect(run).toBeDisabled();

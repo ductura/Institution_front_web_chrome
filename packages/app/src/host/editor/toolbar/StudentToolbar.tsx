@@ -62,6 +62,7 @@ import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useMarkerClick } from "../marker-click/MarkerClickHost";
 import { RICH_BLOCK_IDS, useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
+import { QuickTableGrid, quickTableOrigin, type TableOrigin } from "../table/QuickTableGrid";
 import { useTableHost } from "../table/TableHost";
 import { CaptionHost } from "../caption/CaptionHost";
 import { tableHr } from "../table/messages.hr";
@@ -508,7 +509,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     setDialog("parts");
   }, []);
   // ED-127: the selection the link goes on, kept while its dialog has the focus.
-  const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
+  const [linkAt, setLinkAt] = useState<{ doc: Editor["state"]["doc"]; from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   // FAK-21: pages with the title page are the default and what pages come back to.
@@ -716,7 +717,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (onLink) on.commands.extendMarkRange("link");
     const { from, to } = on.state.selection;
     // ED-OGL-4: with nothing selected the dialog asks for the link's text too (the sample's "Tekst").
-    setLinkAt({ from, to, href: (on.getAttributes("link").href as string | undefined) ?? "", text: from === to ? "" : linkTextOf(on, { from, to }), onLink });
+    setLinkAt({ doc: on.state.doc, from, to, href: (on.getAttributes("link").href as string | undefined) ?? "", text: from === to ? "" : linkTextOf(on, { from, to }), onLink });
   }, []);
   useEffect(() => {
     if (!writeOk || !editor || !linkAvailable(editor)) return;
@@ -727,7 +728,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => (editor && breaksPages ? listenPageBreakKey(editor, () => breakPage()) : undefined), [editor, breaksPages]);
 
   const needsAssignment = personal ? toolbarBehaviourHr.needsAssignment : undefined;
-  const [insertOpen, setInsertOpen] = useState(false);
+  // Capture the caret before the palette takes focus, not in its delayed onPick callback.
+  const [insertMenu, setInsertMenu] = useState<{ origin: TableOrigin | null } | null>(null);
+  const [quickTable, setQuickTable] = useState<TableOrigin | null>(null);
+  const closeQuickTable = useCallback(() => setQuickTable(null), []);
   const chapterOffered = useDialogOffered("chapter");
   const insert: MenuRow[] = withPendingInserts([
     ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
@@ -735,6 +739,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk || personal, hint: needsAssignment },
     { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk || personal, hint: needsAssignment },
     { id: "table", label: t.toolbar.insertItems.table, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
+    { id: "quickTable", label: tableHr.quick, disabled: !writeOk || !table.availability.enabled || !insertMenu?.origin,
+      hint: !table.availability.enabled ? table.availability.reason : tableHr.quickCaret },
     // ED-OGL-4: the sample's "Uredi tablicu"; whether the caret is in a table is read on the click.
     { id: "editTable", label: tableHr.editMenu, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
@@ -878,9 +884,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       {!inBar && <span data-tool-sep="" aria-hidden="true" />}
-      <Menu label={t.toolbar.insert} tool="insert" onOpen={() => setInsertOpen(true)}
+      <Menu label={t.toolbar.insert} tool="insert" onOpen={() => setInsertMenu({ origin: quickTableOrigin(editor) })}
         items={[]} onSelect={() => {}} />
-      <InsertPalette open={insertOpen} title={t.toolbar.insert} onClose={() => setInsertOpen(false)}
+      <InsertPalette open={insertMenu !== null} title={t.toolbar.insert} onClose={() => setInsertMenu(null)}
         entries={insert.filter((r): r is Item => !("kind" in r))} onPick={(id) => {
         if (WRITES_OVER.has(id) && overHidden()) return;
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
@@ -894,6 +900,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if ((id === "box" || id === "language") && writeOk) richBlocks.open(id);
         else if (id === "image" && writeOk) image.open();
         else if (id === "table" && writeOk) table.open();
+        else if (id === "quickTable" && insertMenu?.origin) setQuickTable(insertMenu.origin);
         else if (id === "editTable" && writeOk) { if (!table.edit()) toast(tableHr.editNotInTable, "error"); }
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
         else if (id === "newSkeleton" && writeOk) setDialog("newSkeleton");
@@ -1117,12 +1124,21 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         </div>
       </Dialog>
       {linkAt && editor && <LinkDialog initial={linkAt.href} initialText={linkAt.text} onClose={() => setLinkAt(null)}
-        onRemove={linkAt.onLink ? () => { setLinkAt(null); if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); } : undefined}
+        onRemove={linkAt.onLink ? () => {
+          if (!writeOk || !live(editor) || editor.state.doc !== linkAt.doc) return "stale";
+          if (!removeLinkAt(editor, linkAt) || editor.state.doc === linkAt.doc) return "refused";
+          setLinkAt(null);
+          toast(linkHr.removed);
+          return true;
+        } : undefined}
         onSave={(href, text) => {
+          if (!writeOk || !live(editor) || editor.state.doc !== linkAt.doc) return "stale";
           const done = applyLink(editor, href, linkAt, text);
           if (done === "invalid") return false;
+          // A command may run even when a transaction filter refuses its changes.
+          if (done !== "done" || editor.state.doc === linkAt.doc) return "refused";
           setLinkAt(null);
-          if (done === "done") toast(linkHr.done); else toast(linkHr[done], "error");
+          toast(linkHr.done);
           return true;
         }} />}
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
@@ -1158,6 +1174,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {richBlocks.dialog}
       {marks.dialog}
       {table.dialog}
+      {quickTable && <QuickTableGrid origin={quickTable} editor={editor} enabled={writeOk && table.availability.enabled}
+        insert={table.insert} onClose={closeQuickTable} />}
       {image.ui}
       <CaptionHost editor={editor} />
       {blocks.dialog}

@@ -107,3 +107,18 @@ it("reads back every exported source of the longest list, with the characters Bi
   expect(plan).toMatchObject({ incomplete: 0, skippedDuplicates: 0 });
   expect(plan.added).toHaveLength(500);
 });
+
+it.each(["\n", "\r", "\r\n"])("preserves the first RIS entry and the record numbers with a BOM and %j endings", (newline) => {
+  const incomplete = "TY  - BOOK\nTI  - Drugi zapis\nER  -\n";
+  const input = "\ufeff" + (RIS + incomplete).replaceAll("\n", newline);
+  expect(parseRis(input)).toEqual(parseRis(RIS + incomplete));
+  const result = planImport(input, [], () => "00000000-0000-4000-8000-000000000001", "2026-11-22");
+  expect(result.kind).toBe("done");
+  expect(result.added.map(record => record.title)).toEqual(["Članak o izvorima"]);
+  expect(result.held).toMatchObject([{ n: 2, record: { title: "Drugi zapis" } }]);
+});
+
+it("keeps all records when RIS files with different line endings are joined", () => {
+  const input = RIS.replaceAll("\n", "\r") + RIS.replaceAll("\n", "\r\n") + RIS;
+  expect(parseRis(input)).toEqual(parseRis(RIS.repeat(3)));
+});

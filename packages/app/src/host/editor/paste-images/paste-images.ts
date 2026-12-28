@@ -5,8 +5,10 @@ import type { Mark, Node as PmNode } from "@tiptap/pm/model";
 import { Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
-import { ACCEPTED_TYPES } from "@/components/editor/rich/table-image/attachment";
+import { ACCEPTED_TYPES, type Ready, type Uploaded } from "@/components/editor/rich/table-image/attachment";
 
+import { isAllowedTrimmedText } from "../../../../../editor-core/src/document/document/forbidden";
+import { MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
 import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4";
 import { blockAtomToAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { missingPicture, type WordPictures } from "../../../../../editor-core/src/editor/word-paste";
@@ -21,6 +23,7 @@ export type LeftOut = { readonly label: string; readonly inTable: boolean; reado
 export type Missing = {
   readonly id: number; readonly mark: string; readonly name: string; readonly from: number; readonly to: number;
   readonly file: File | null; readonly caption: string | null;
+  readonly retry?: { title?: string; alt?: string; ready?: Ready; uploaded?: Uploaded };
 };
 
 type Clipboard = { getData: (type: string) => string; readonly files?: ArrayLike<File> };
@@ -137,7 +140,7 @@ function standsAt(doc: PmNode, mark: string, from: number): boolean {
  * Without a title given, Word's caption under the mark becomes it, unless the student changed it meanwhile. With a title
  * that caption goes: its text would stand there twice.
  */
-export function placePicture(state: EditorState, at: Pick<Missing, "mark" | "from" | "to" | "caption">, picture: { attachmentId: string; attachmentSha256: string; title?: string }): Transaction | null {
+export function placePicture(state: EditorState, at: Pick<Missing, "mark" | "from" | "to" | "caption">, picture: Uploaded & { title?: string; alt?: string }): Transaction | null {
   if (!standsAt(state.doc, at.mark, at.from)) return null;
   const { image, paragraph } = state.schema.nodes;
   const $from = state.doc.resolve(at.from);
@@ -153,10 +156,12 @@ export function placePicture(state: EditorState, at: Pick<Missing, "mark" | "fro
   const under = state.doc.resolve(end).nodeAfter;
   // One the student has changed meanwhile is theirs and stays.
   const intact = !after && at.caption !== null && captionOf(under) === at.caption;
-  const { title = intact ? captionTitle(at.caption) : "", ...file } = picture;
+  const { title = intact ? captionTitle(at.caption) : "", alt, ...file } = picture;
+  // Alternative text is a v5 attribute, separate from the shared v4 image fields.
+  if (alt !== undefined && (!image.spec.attrs?.alt || !isAllowedTrimmedText(alt, MAX_IMAGE_ALT_CODE_POINTS))) return null;
   const fields = validBlockAtom("image", { widthPercent: 100, align: "center", landscape: false, ...file, ...(title ? { title } : {}) });
   if (!fields) return null;
-  const node = image.create(blockAtomToAttrs(fields));
+  const node = image.create({ ...blockAtomToAttrs(fields), ...(alt ? { alt } : {}) });
   const caption = intact && title ? under : null;
   // Whoever stands in the caption, as right after a paste that ends with it, gets its line, empty, under the picture.
   const inside = caption !== null && state.selection.from > end && state.selection.to < end + caption.nodeSize;

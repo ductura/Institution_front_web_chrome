@@ -10,11 +10,13 @@
  * `captureReducer`, so a failed send keeps it.
  */
 
-import { Button, Dialog, TextArea, TextField } from "@ductura/ui";
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { Button, Details, Dialog, TextArea, TextField } from "@ductura/ui";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { dragRect, nudgeRect, type Point, type Rect } from "./crop";
 import { proofsHr as t } from "./messages.hr";
+import { checkParaphrase, type ParaphraseResult } from "./paraphrase";
+import { pageText } from "./quote-match";
 import { fieldErrors, LIMITS, type Capture, type CaptureAction, type QuoteNote } from "./proof-draft";
 import styles from "./Proofs.module.css";
 
@@ -147,6 +149,9 @@ export function ProofDialog({ state, dispatch, onSave, onCancel, onPdfPage, onFi
       {state.notice && (
         <p className={styles.notice} role="status" data-notice={state.notice.kind}>{noticeText(state.notice)}</p>
       )}
+      {pdf && !pdf.loading && picture && (
+        <ParaphraseCheck key={JSON.stringify([state.sourceId, pdf.page])} runs={state.runs} sending={sending} />
+      )}
       <div className={styles.stage} tabIndex={0} role="group" aria-label={t.canvasLabel} onKeyDown={key}>
         {/* The sheet is exactly the drawn canvas: the pointer and the frame are measured on it, not on the scrolled stage. */}
         <div className={styles.sheet}
@@ -171,5 +176,31 @@ export function ProofDialog({ state, dispatch, onSave, onCancel, onPdfPage, onFi
           onChange={(event) => dispatch({ type: "field", field: "noteQuote", value: event.target.value })} />
       </div>
     </Dialog>
+  );
+}
+
+const PARAPHRASE_TEXT = {
+  short: t.paraphraseShort, unavailable: t.paraphraseUnavailable,
+  close: t.paraphraseClose, inconclusive: t.paraphraseInconclusive,
+} as const;
+
+// This private scratch field is never part of Capture or the upload.
+function ParaphraseCheck({ runs, sending }: { runs: Capture["runs"]; sending: boolean }) {
+  const [sentence, setSentence] = useState("");
+  const [result, setResult] = useState<{ runs: Capture["runs"]; kind: ParaphraseResult } | null>(null);
+  return (
+    <Details summary={t.paraphrase}>
+      <TextArea label={t.sentence} hint={t.sentenceHint} rows={2} maxLength={1000}
+        data-work-text="" autoComplete="off" spellCheck={false} readOnly={sending} value={sentence}
+        onChange={(event) => {
+          setSentence(event.target.value);
+          setResult(null);
+        }} />
+      <Button type="button" tone="quiet" aria-disabled={sending || undefined}
+        onClick={() => { if (!sending) setResult({ runs, kind: checkParaphrase(sentence, pageText(runs)) }); }}>
+        {t.compare}
+      </Button>
+      <p className={styles.notice} role="status">{result && result.runs === runs ? PARAPHRASE_TEXT[result.kind] : null}</p>
+    </Details>
   );
 }

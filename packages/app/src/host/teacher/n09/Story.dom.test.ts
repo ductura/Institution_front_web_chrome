@@ -113,8 +113,11 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
   const change = (first: number, evidence: "observed" | null = "observed") => ({ row: "change" as const, id: `c${first}`, first, last: first,
     kind: "replace" as const, annotation: null, evidence, place: null, removed: "", inserted: `tekst ${first}` });
   vi.mocked(storyOf).mockReturnValue([
-    { date: "14. 10. 2026.", changes: 3, kinds: [], rows: [change(1), change(2), change(3, null)] },
-    { date: "15. 10. 2026.", changes: 2, kinds: [], rows: [{ row: "gap", id: "g0", text: "Prekid.", note: null }, change(4), change(5)] },
+    { date: "14. 10. 2026.", changes: 3, kinds: [], rows: [
+      change(1), { row: "gap", id: "d2", declaredFor: ["c2", "c3"], text: "Prijava prije 2.", note: null }, change(2), change(3, null),
+    ] },
+    { date: "15. 10. 2026.", changes: 2, kinds: [], rows: [{ row: "gap", id: "g0", text: "Prekid.", note: null }, change(4),
+      { row: "gap", id: "d5", declaredFor: ["c5"], text: "Prijava prije 5.", note: null }, change(5)] },
     { date: "16. 10. 2026.", changes: 1, kinds: [], rows: [change(6), { row: "gap", id: "g1", text: "Kraj zapisa.", note: null }] },
   ]);
   const host = document.body.appendChild(document.createElement("div"));
@@ -130,6 +133,8 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
     act(() => { for (const d of host.querySelectorAll<HTMLDetailsElement>("details details")) { d.open = true; d.dispatchEvent(new Event("toggle")); } });
     act(() => button(t.printPart).click());
     expect(button(t.printPicked).disabled).toBe(true);
+    const firstDay = host.querySelector("table")!;
+    expect(firstDay.textContent!.split("Vrsta dokaza: opaženo.")).toHaveLength(3);
     expect(host.querySelector("[role=status]")!.textContent).toBe(t.pickHint);
     act(() => box(t.range(3, 3)).click());
     const day = box(t.pickDay("14. 10. 2026."));
@@ -138,10 +143,17 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
     // The row keeps the note it has on screen, and nothing outside the choice comes along.
     let text = printed();
     expect(text).toContain(t.partNote(1, 6));
+    expect(text).not.toContain("Vrsta dokaza: opaženo.");
+    expect(text).toContain("Prijava prije 2.");
+    expect(text).not.toContain("tekst 2");
+    expect(text).not.toContain("Prijava prije 5.");
     expect(text).toContain(t.noLevel);
     expect(text).not.toContain("Prekid.");
     expect(text).not.toContain("tekst 4");
     expect(text).toContain(limits.person);
+    act(() => box(t.range(2, 2)).click());
+    expect(printed().split("Prijava prije 2.")).toHaveLength(2);
+    act(() => box(t.range(2, 2)).click());
     act(() => box(t.range(4, 4)).click());
     expect(printed()).toContain("Prekid.");
     act(() => box(t.pickDay("16. 10. 2026.")).click());
@@ -156,6 +168,8 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
     expect(paper()).toBeNull();
     expect(text).toContain(t.noLevel);
     expect(text).toContain("tekst 6");
+    expect(text).toContain("Prijava prije 2.");
+    expect(text).toContain("Prijava prije 5.");
     expect(text).not.toContain("tekst 5");
     act(() => button(t.cancel).click());
     expect(host.querySelectorAll("input[type=checkbox]")).toHaveLength(1);

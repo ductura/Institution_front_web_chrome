@@ -1130,15 +1130,16 @@ export function LocalDocumentProvider({
     serverVersion: async () => {
       const read = await evidenceRef.current?.readServerVersion();
       if (read?.kind === "signed-out") return "signed-out";
-      return read?.kind === "version" ? read.doc : null;
+      return read?.kind === "version" ? { doc: read.doc, revision: read.revision } : null;
     },
     local: localText,
     bothOffered: !bothRefused,
-    resolve: async (choice: ConflictChoice): Promise<ConflictOutcome> => {
+    resolve: async (choice: ConflictChoice, reviewedRevision: number): Promise<ConflictOutcome> => {
       const evidence = evidenceRef.current;
       const current = editorRef.current;
       if (!evidence || !current || current.isDestroyed) return "unavailable";
       const done = await resolveConflict(choice, {
+        reviewedRevision,
         local: () => sheetCandidate(current, sheetRef.current)?.doc ?? null,
         keepServer: () => postTimeMachineCheckpoint(documentId, t.editor.conflictDialog.serverCopyName),
         adopt: (keep, only) => evidence.adoptServer(true, only, keep ?? undefined),

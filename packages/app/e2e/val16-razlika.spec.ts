@@ -5,6 +5,7 @@
 //
 // The administrator names the committee through the faculty's list of theses (`ThesisOverviewPage` at
 // /ustanova/zavrsni-radovi, which mounts `CommitteeEditor`); the student then reads the list the fake saved.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -195,6 +196,7 @@ async function skipGuide(page: Page) {
 async function studentPanel(page: Page, w: World, width = 1250) {
   w.role = "student";
   await page.setViewportSize({ width, height: 900 });
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   const tab = page.getByRole("tab", { name: /^Rad/ });

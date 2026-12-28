@@ -6,7 +6,7 @@ import { undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV2 } from "@/editor";
+import { createEditorExtensionsV2, EvidenceRecorder, NO_OBSERVATION, recordWithSource } from "@/editor";
 import { originOfChange, OriginTracker } from "@/components/editor/origin/origin-tracker";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
@@ -171,6 +171,39 @@ describe("a paste and the offer after it", () => {
     expect(text()).toBe(`Uvod.${PASTE}`);
     undo();
     expect(text()).toBe("Uvod.");
+  });
+
+  it.each(["stash", "note"] as const)("restores a paste removed immediately by %s with its origin intact", (action) => {
+    mount();
+    const recorder = new EvidenceRecorder(undefined, 2);
+    const origins = new OriginTracker();
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      const all = [transaction, ...appendedTransactions];
+      const seen = transaction.getMeta("uiEvent") === "paste" ? { ...NO_OBSERVATION, clipboard: "paste" as const } : NO_OBSERVATION;
+      const source = recordWithSource(recorder, all, seen, clock);
+      if (source !== null) origins.apply(all, originOfChange(all, source), undoDepth(editor.state));
+    });
+    const range = paste();
+    const pasted = origins.freeze().ranges;
+    expect(pasted).toContainEqual({ ...range, kind: "pasted_unknown" });
+    send(nameUndo(removePasted(editor.state, range), action), 50);
+    recorder.close();
+    expect(recorder.pendingEvents).toBe(2);
+    expect(text()).toBe("Uvod.");
+    expect(undoNameOf(editor)).toBe(action);
+    undo();
+    expect(text()).toBe(`Uvod.${PASTE}`);
+    expect(origins.freeze().ranges).toEqual(pasted);
+    expect(undoNameOf(editor)).toBe("paste");
+    undo();
+    expect(text()).toBe("Uvod.");
+    redo();
+    expect(text()).toBe(`Uvod.${PASTE}`);
+    expect(origins.freeze().ranges).toEqual(pasted);
+    redo();
+    expect(text()).toBe("Uvod.");
+    expect(undoNameOf(editor)).toBe(action);
+    expect(recorder.intact).toBe(true);
   });
 
   it("keeps where the text came from through undo and redo", () => {

@@ -17,3 +17,4 @@ export * from "./move";
 export * from "./editor";
 export * from "./sentence-move";
 export * from "./move-paragraph";
+export { beginBlockDrag } from "./block-drop";
