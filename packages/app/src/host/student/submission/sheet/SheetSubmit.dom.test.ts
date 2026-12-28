@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+
+const id = "00000000-0000-4000-8000-0000000000a1";
+const router = { replace: vi.fn(), push: vi.fn() };
+const api = vi.fn(async (op: string) => {
+  const assignment = { id, title: "Ogledna tablica", dueAt: "2999-12-01T10:00:00Z", noticeFirst: false, workKind: "spreadsheet" };
+  if (op === "student.assignments.get") return { ok: true, status: 200, body: { courses: [{ name: "Kolegij", assignments: [assignment] }] } };
+  if (op === "student.assignment-work.get") return { ok: true, status: 200, body: { assignments: [{ assignmentId: id, workState: "in_progress" }] } };
+  return { ok: false, status: 404 };
+});
+vi.mock("next/navigation", () => ({ useRouter: () => router, notFound: vi.fn() }));
+vi.mock("../../../context", () => ({ useHost: () => ({ base: "" }) }));
+vi.mock("../../../../../../../src/client/api", async (orig) => ({ ...(await orig<object>()), createApi: () => api }));
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root;
+afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
+it("opens the spreadsheet submission from the assignment kind, including when its content cannot be read", async () => {
+  read.mockResolvedValue({ kind: "unavailable" }); gate.mockResolvedValue({ kind: "missing" });
+  const { SubmitStepPage } = await import("../index");
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => { root.render(h(SubmitStepPage, { assignmentId: id })); });
+  expect(document.body.textContent).toContain("Stanje tablice");
+});
+
+const send = vi.fn();
+const read = vi.fn();
+const lock = vi.fn();
+const gate = vi.fn();
+const fresh = vi.fn();
+const current = vi.fn();
+vi.mock("./submit-model", async (orig) => ({
+  ...(await orig<object>()), readTarget: () => read(), withSettledSheet: (_id: string, run: () => Promise<unknown>) => lock() ?? run(),
+}));
+vi.mock("../../../../../../../src/client/submission", async (orig) => ({
+  ...(await orig<object>()), submitWork: (...args: unknown[]) => send(...args),
+}));
+vi.mock("../summary/declaration-gate", async (orig) => ({ ...(await orig<object>()), serverGate: () => gate() }));
+vi.mock("../submit/retry-halt", async (orig) => ({
+  ...(await orig<object>()),
+  useRetryHalt: () => ({ current: { current: () => true, signal: new AbortController().signal, sameSession: current } }),
+}));
+
+const target = { kind: "ready", assignmentId: id, documentId: "ogled", revision: 3, hash: "a", head: "b", sequence: 3,
+  summary: { sheets: 1, filledCells: 2, formulas: 1 } };
+const button = (dialog = false) => [...document.querySelectorAll("button")].find((b) =>
+  b.textContent === "Predaj rad" && !!b.closest("dialog") === dialog);
+const press = (dialog = false) => act(async () => { button(dialog)!.click(); });
+async function mount(timing: import("../submit/timing").Timing = { kind: "open" }) {
+  const { default: SheetSubmit } = await import("./SheetSubmit");
+  gate.mockResolvedValue({ kind: "confirmed" });
+  fresh.mockResolvedValue(timing);
+  current.mockResolvedValue(true);
+  read.mockResolvedValue(target);
+  lock.mockReset();
+  send.mockReset().mockResolvedValue({ kind: "nepoznato" });
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => { root.render(h(SheetSubmit, {
+    assignmentId: id, title: "Ogled", dueAt: "2099-01-01T10:00:00Z", timing, refreshTiming: fresh, onReload: vi.fn(),
+  })); });
+}
+
+it("requires a second click and submits only the named revision once, even under a double click", async () => {
+  await mount();
+  await press();
+  expect(document.querySelector("dialog")?.textContent).toContain("V3");
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => { button(true)!.click(); button(true)!.click(); });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0]![0]).toEqual({ assignmentId: id, documentId: "ogled", revision: 3 });
+  expect(button()).toBeUndefined();
+});
+
+it.each(["pending", "busy", "unknown"])("does not offer a confirmation when the device is %s", async (state) => {
+  await mount();
+  lock.mockReturnValue(state);
+  await press();
+  expect(button(true)).toBeUndefined();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it.each(["local", "revision", "declaration", "late", "session"])("reviews the %s again before sending", async (change) => {
+  await mount();
+  await press();
+  if (change === "local") lock.mockReturnValue("pending");
+  if (change === "revision") read.mockResolvedValue({ ...target, revision: 4 });
+  if (change === "declaration") gate.mockResolvedValue({ kind: "missing" });
+  if (change === "late") fresh.mockResolvedValue({ kind: "late", dueAt: "2020-01-01T10:00:00Z" });
+  if (change === "session") current.mockResolvedValue(false);
+  await press(true);
+  expect(send).not.toHaveBeenCalled();
+  expect(button(true)).toBeUndefined();
+});
+
+it("requires separate consent for a late submission", async () => {
+  await mount({ kind: "late", dueAt: "2020-01-01T10:00:00Z" });
+  await press();
+  await press(true);
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => { document.querySelector<HTMLInputElement>("dialog input")!.click(); });
+  await press(true);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a closed deadline closed", async () => {
+  await mount({ kind: "forbidden", dueAt: "2020-01-01T10:00:00Z" });
+  await press();
+  expect(button(true)).toBeUndefined();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("does not submit if the browser goes offline while the dialog is open", async () => {
+  await mount();
+  await press();
+  const status = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  try {
+    await act(async () => { window.dispatchEvent(new Event("offline")); });
+    await press(true);
+    expect(send).not.toHaveBeenCalled();
+  } finally { status.mockRestore(); }
+});
