@@ -1,9 +1,10 @@
 // WEB-V14-SHEET-SUBMIT: Croatian text of the sheet summary. Counts only; no word of the PRODUCT §5 vocabulary.
 export const sheetSummaryText = {
+  workKind: "Vrsta rada",
   title: "Tablica",
   kind: "Vrsta rada: tablica",
-  loading: "Čitam tablicu…",
-  unavailable: "Sažetak tablice trenutačno nije dostupan.",
+  loading: "Provjeravam vrstu rada…",
+  unavailable: "Podatak o vrsti rada trenutačno nije dostupan.",
   retry: "Pokušaj ponovno",
   empty: "Tablica je još prazna.",
   sheets: { one: "{n} list", few: "{n} lista", many: "{n} listova" },

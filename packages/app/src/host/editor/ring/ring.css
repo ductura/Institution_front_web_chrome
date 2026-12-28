@@ -1,0 +1,26 @@
+/* ED-KRUG-01: the text the ring works on, drawn over the sheet and never in it (CSS Custom Highlight API). The shade
+   is the prototype's #e6e1d6 on its paper, as a tint. Dark paper needs a lighter shade even when the ring itself is dark. */
+::highlight(ductura-ring-text) { background-color: color-mix(in srgb, var(--ring-shade, #8f7a4c) 22%, transparent); }
+[data-sheet-theme="dark"] ::highlight(ductura-ring-text) { background-color: var(--ring-shade-dark, #7f6a3d); }
+/* A highlight's own currentcolor is the page's, not the sheet's, so the ink comes as a variable (ring-preview.ts). */
+::highlight(ductura-ring-rest) { color: color-mix(in srgb, var(--ring-ink, currentcolor) 30%, transparent); }
+/* A number is not in the text, so no highlight reaches it. */
+.ProseMirror[data-ring-open="text"] > :is(h1, h2, h3, h4)::before { opacity: .3; }
+/* While the ring is open its shade stands for the selection, so the previewed colours are seen as they will be. */
+.ProseMirror[data-ring-open]::selection, .ProseMirror[data-ring-open] ::selection { background: transparent !important; }
+/* What a preview takes away from an element that stands round the text. */
+.ProseMirror u:has(.ring-no-underline) { text-decoration: none; }
+.ProseMirror mark:has(.ring-no-mark) { background-color: transparent !important; color: inherit !important; }
+.ProseMirror .ring-no-number::before { content: none !important; }
+/* ED-KRUG-02: the cell the open ring works on; until then one cell shows only the caret (ED-OKVIR-I-RUCICA).
+   A cell's lines are its background, so the shade lies over it. */
+.ProseMirror[data-ring-open] [data-atom="table"] [data-ring-cell] { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--ring-shade, #8f7a4c) 22%, transparent); }
+.ProseMirror div.ring-ghost[data-atom="table"]:has([data-row]) { margin: 8pt 0; }
+/* The bar of the table lies over the ring on a narrow screen; it waits until the ring closes. */
+body:has(.ProseMirror[data-ring-open]) [data-table-bar] { visibility: hidden; }
+/* ED-KRUG-02: what an empty line would become, drawn for the look only. */
+.ProseMirror :is(figure, div).ring-ghost { margin: 6px 0 20px; text-indent: 0; }
+.ProseMirror figure.ring-ghost svg { display: block; inline-size: 100%; block-size: auto; }
+.ProseMirror figure.ring-ghost figcaption { padding-block-start: 6px; font-size: .8333em; text-align: start; }
+.ProseMirror div.ring-ghost:not([data-atom]) { text-align: center; font-size: 1.25em; font-style: italic; }
+.ProseMirror .ordered-item[data-ghost]::before { color: inherit; font-style: inherit; }

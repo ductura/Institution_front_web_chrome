@@ -12,8 +12,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
-import { useEditorState, type Editor } from "@tiptap/react";
-import { blockPosition } from "@/editor";
+import type { Editor } from "@tiptap/react";
 
 import { withAdvice, type Finding } from "./checks";
 import { FindingList } from "./FindingList";
@@ -21,9 +20,10 @@ import { OglNote, oglStyles } from "@/components/editor/ogl-dialog/parts";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
 import { reviewMessagesHr as t } from "./messages.hr";
-import { findingRange, readReviewDoc } from "./model";
+import { jumpTo } from "./jump-to";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
-import { useChecksOf } from "./use-checks";
+import { useCheckResult } from "./use-checks";
+import { useReviewDoc } from "./use-review-doc";
 import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
 
 export type ReviewPanelProps = DigestExtras & {
@@ -40,35 +40,31 @@ export type ReviewPanelProps = DigestExtras & {
 
 const storage = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
 
-/** Puts the cursor in the block of the finding, found by its id now (not the position it was drawn with). */
-export function jumpTo(editor: Editor, finding: Finding): boolean {
-  if (editor.isDestroyed) return false;
-  const pos = finding.blockId ? blockPosition(editor.state.doc, finding.blockId) : finding.pos < editor.state.doc.content.size ? finding.pos : null;
-  if (pos === null) return false;
-  const block = editor.state.doc.nodeAt(pos);
-  if (!block) return false;
-  // The focus comes first: ProseMirror scrolls only to a selection the page holds inside the editor.
-  editor.view.focus();
-  // A table or an image holds no text position of its own: the block itself is chosen, as a click on it does.
-  if (block.isAtom) editor.chain().setNodeSelection(pos).scrollIntoView().run();
-  else editor.chain().setTextSelection(findingRange(block, pos, finding) ?? pos + 1).scrollIntoView().run();
-  return true;
+export { jumpTo };
+
+export function ReviewPanel(props: ReviewPanelProps) {
+  const { editor, documentId } = props;
+  if (!editor || editor.isDestroyed) return null;
+  return <WorkReview key={JSON.stringify([editor.instanceId, documentId])} {...props} editor={editor} />;
 }
 
-export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, beforeJump }: ReviewPanelProps) {
-  const doc = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? e.state.doc : null), equalityFn: (a, b) => a === b });
-  const model = useMemo(() => (doc ? readReviewDoc(doc) : null), [doc]);
+function WorkReview({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, beforeJump }: ReviewPanelProps & { editor: Editor }) {
+  const { doc, model: latest, typing } = useReviewDoc(editor);
   // PERF-12B: made in the checks worker; until its first answer the card shows no findings yet.
   // WEB-LEKTA-SAVJETI: Pregled adds Lekta's advice to the server's list (always on until LEKTA-SAVJETI-POPIS-SRV).
   const checkIds = useMemo(() => withAdvice(enabledCheckIds), [enabledCheckIds]);
-  const all = useChecksOf(model, checkIds, wordRange, "pregled") ?? [];
+  const answer = useCheckResult(latest, checkIds, wordRange, "pregled", typing);
+  const model = answer?.model ?? latest;
+  const all = answer?.findings ?? [];
+  const busy = typing || answer?.model !== latest;
+  const ready = () => !busy && !editor.isDestroyed && editor.state.doc === doc;
   const [scope, setScope] = useState<Scope>(WHOLE_WORK);
   const [marked, setMarked] = useState<string[]>([]);
   const [digestOpen, setDigestOpen] = useState(false);
   const [copyNote, setCopyNote] = useState<string | null>(null);
   const [kindNote, setKindNote] = useState<string | null>(null);
   useEffect(() => { setMarked(readIgnored(storage(), documentId)); setKindNote(null); }, [documentId]);
-  if (!editor || editor.isDestroyed || !model) return null;
+  useEffect(() => { setCopyNote(null); }, [doc]);
 
   const current = validScope(model, scope);
   const { open, ignored } = splitIgnored(all, marked);
@@ -85,12 +81,13 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
   const digest = digestOf(model, open);
   const extras: DigestExtras = { question, wordRange };
   const copy = async () => {
+    if (!ready()) return;
     try { await navigator.clipboard.writeText(digestText(digest, extras)); setCopyNote(t.digest.copied); }
     catch { setCopyNote(t.digest.copyFailed); }
   };
 
   return (
-    <section aria-label={t.title}>
+    <section aria-label={t.title} aria-busy={busy} inert={busy}>
       {loading && <p role="status">{t.loading}</p>}
       {!loading && enabledCheckIds === null && <p role="status">{t.configUnavailable}</p>}
       {!loading && enabledCheckIds !== null && enabledCheckIds.length === 0 && <p role="status">{t.noChecks}</p>}
@@ -108,9 +105,10 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
       <OglNote>{t.intro}</OglNote>
       <FindingList findings={shown}
         onAction={({ findingId, actionId }) => {
+          if (!ready()) return;
           const finding = shown.find((item) => item.id === findingId);
           if (!finding) return;
-          if (actionId === ACTION_GO) { beforeJump?.(); jumpTo(editor, finding); }
+          if (actionId === ACTION_GO) { beforeJump?.(); if (ready()) jumpTo(editor, finding); }
           if (actionId === ACTION_IGNORE) mark(ignore(marked, finding.key));
         }} />
       <OglNote data-review-waiting="">{t.waiting}</OglNote>
@@ -153,9 +151,9 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
         </p>
       )}
       {kindNote && <p role="status">{kindNote}</p>}
-      <button type="button" className={oglStyles.quiet} onClick={() => setDigestOpen(true)} aria-haspopup="dialog">{t.digestOpen}</button>
+      <button type="button" className={oglStyles.quiet} onClick={() => { if (ready()) setDigestOpen(true); }} aria-haspopup="dialog">{t.digestOpen}</button>
       <Dialog sheet open={digestOpen} title={t.digest.title} onClose={() => { setDigestOpen(false); setCopyNote(null); }}
-        actions={<><Button tone="quiet" onClick={copy}>{t.digest.copy}</Button></>}>
+        actions={<><Button tone="quiet" disabled={busy} onClick={copy}>{t.digest.copy}</Button></>}>
         <h3>{digest.title ?? t.digest.untitled}</h3>
         <dl>
           <dt>{t.digest.question}</dt><dd>{question?.trim() || t.digest.questionNone}</dd>

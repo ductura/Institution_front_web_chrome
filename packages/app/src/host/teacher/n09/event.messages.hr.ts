@@ -16,9 +16,16 @@ export const eventMessages = {
       : "Bez promjene teksta.",
   moment: (session: string | null, step: number) => `Promjena ${step}` + (session ? `, ${session.toLowerCase()}` : "") + ".",
   firstStep: (sequence: number, segment: number) => `Prvi korak pripada događaju broj ${sequence} u odsječku ${segment}.`,
-  arrival: (recorded: string, received: string, late: boolean) =>
+  lateTitle: "Naknadno primljeni odsječci",
+  lateScope: "Poslužitelj je ove odsječke označio kao naknadno primljene. Ovdje su samo odsječci s promjenama u reprodukciji, neovisno o filtrima.",
+  lateTimes: "Kraj odsječka bilježi uređaj, a primitak poslužitelj. Iz tih vremena ne vidi se razlog razlike.",
+  lateStep: (step: number, segment: number) => `Prikaži promjenu ${step} iz odsječka ${segment}`,
+  latePrevious: "Prethodni odsječci",
+  lateNext: "Sljedeći odsječci",
+  arrival: (recorded: string, received: string, late: boolean, reversed: boolean) =>
     `Zabilježeni kraj odsječka: ${recorded}. Primitak na poslužitelju: ${received}.` +
-    (late ? " Odsječak je stigao naknadno." : ""),
+    (late ? " Odsječak je stigao naknadno." : "") +
+    (reversed ? " Vrijeme je nesigurno. Prema prikazanim vremenima poslužitelj je primio odsječak prije njegova zabilježenog kraja." : ""),
   sentence: (label: string) => label.charAt(0).toLocaleUpperCase("hr") + label.slice(1).replace(/\.$/, "") + ".",
   place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} u posljednjem provjerenom stanju rada` + (chapter ? `, poglavlje „${chapter}”` : "") + ".",
   gone: "Odlomak nije u posljednjem provjerenom stanju rada.",

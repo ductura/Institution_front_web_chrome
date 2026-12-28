@@ -1,4 +1,5 @@
 // R-23 and R-32: the record as a text and a table under the replay, by keyboard, at 360 px, in both themes and on paper.
+import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Schema } from "../../../src/client/replay-record/replay-record-v4.fixture";
 import { axe, setTheme, settle } from "./a11y/check";
 import { annotatedReplay, OWN_TEXT, serveReplay } from "./fixtures/replay-annotations";
 import { expect, test } from "./fixtures/test";
@@ -14,8 +15,8 @@ for (const width of [1440, 360]) {
     await story.locator("summary").first().focus();
     await page.keyboard.press("Enter");
     await expect(story.getByText("5 promjena", { exact: false })).toBeVisible();
-    // The reading and printing controls stand above the days: the checkbox, "Ispiši", then the only day, open from the start.
-    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+    // The reading and printing controls stand above the days: the checkbox, the two print buttons, then the only day, open from the start.
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
     const day = story.locator("details").first();
     await expect(day.locator("summary")).toBeFocused();
     await expect(day).toHaveAttribute("open", "");
@@ -42,9 +43,9 @@ for (const width of [1440, 360]) {
     await setTheme(page, "dark");
     // On paper there is only the text: every day open, what the record does not see at the end, nothing of the page.
     await page.evaluate(() => { window.print = () => { document.body.dataset.printed = String(Number(document.body.dataset.printed ?? 0) + 1); }; });
-    await story.getByRole("button", { name: "Ispiši" }).click();
+    await story.getByRole("button", { name: "Ispiši", exact: true }).click();
     // A browser that never says the print window closed: pressing again still prints, on one sheet.
-    await story.getByRole("button", { name: "Ispiši" }).click();
+    await story.getByRole("button", { name: "Ispiši", exact: true }).click();
     await expect(page.locator("body")).toHaveAttribute("data-printed", "2");
     await expect(page.locator("[data-story-paper]")).toHaveCount(1);
     await page.emulateMedia({ media: "print" });
@@ -67,5 +68,50 @@ for (const width of [1440, 360]) {
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
     await expect(paper).toHaveCount(0);
     await expect(page.locator("main").first()).toBeVisible();
+  });
+}
+
+// Both sessions start on 31 December in UTC, but in Zagreb the second starts in the new year.
+const twoDays = async () => {
+  const block = (n: number, type: "heading" | "paragraph", text: string): V4Edit => (state) =>
+    state.tr.insert(state.doc.content.size, v4Schema.nodes[type]!.create({
+      nodeId: `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, "0")}`, ...(type === "heading" && { level: 1 }),
+    }, v4Schema.text(text)));
+  const append = (text: string): V4Edit => (state) => state.tr.insertText(text, state.doc.content.size - 1);
+  const built = await buildRecordV4([
+    [block(1, "heading", "Zaključak"), block(2, "paragraph", "Lišće"), append(" se"), append(" razgradilo.")],
+    [block(3, "heading", "Uvod"), block(4, "paragraph", "Vrt"), append(" smo"), append(" pratili.")],
+  ], { writing: [{ at: "2026-12-31T22:30:00.000Z", sessionId: "prva" }, { at: "2026-12-31T23:30:00.000Z", sessionId: "druga" }] });
+  return { workId: V4_DOCUMENT_ID, total: 12, record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } };
+};
+
+for (const role of ["student", "teacher"] as const) {
+  test(`${role} opens the last recorded change for a day or the start of its last row`, async ({ page }) => {
+    const { path } = await serveReplay(page, role, await twoDays());
+    await page.goto(path);
+    const story = page.locator("details[data-replay-story]");
+    await story.locator("summary").first().press("Enter");
+    const replay = page.locator("[data-rp-window]");
+    const sheet = replay.getByRole("document");
+    const slider = replay.getByLabel("Položaj u zapisu");
+    for (const [date, last] of [["31. 12. 2026.", 6], ["1. 1. 2027.", 12]] as const) {
+      const summary = story.locator("details > summary").filter({ hasText: date });
+      await summary.press("Enter");
+      const table = story.getByRole("table", { name: date, exact: true });
+      const row = table.getByRole("rowheader").last().getByRole("button");
+      await row.press("Enter");
+      await expect(slider).toHaveValue(String(last - 2));
+      await expect(sheet).not.toContainText(last === 6 ? "Lišće se razgradilo." : "Vrt smo pratili.");
+      await page.keyboard.press("Escape");
+      await expect(row).toBeFocused();
+      const end = story.getByRole("button", { name: `Otvori rad nakon posljednje zabilježene promjene za ${date}` });
+      await end.press("Enter");
+      await expect(slider).toHaveValue(String(last));
+      await expect(sheet).toContainText("Lišće se razgradilo.");
+      if (last === 6) await expect(sheet).not.toContainText("Uvod");
+      else await expect(sheet).toContainText("Vrt smo pratili.");
+      await page.keyboard.press("Escape");
+      await expect(end).toBeFocused();
+    }
   });
 }

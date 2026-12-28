@@ -33,7 +33,9 @@
  *     block edge the editor's step takes out and puts back;
  *   - an atom block put in inside a box, which holds only paragraphs: the box
  *     is divided around it (`atBoxEdge`, `insideBox`);
- *   - text blocks put in where no text block stands in front (`insertBlocks`).
+ *   - text blocks put in where no text block stands in front (`insertBlocks`);
+ *   - blocks whose last one takes in the text of a later block with other attributes (alignment, indent, level,
+ *     version): written as the block that stood there, then its new attributes (`intoLaterBlock`).
  * Every other step keeps its form and only gets the ids the format asks for:
  * the id of the block it continues on an open side of a slice or around a
  * `replaceAround` (`open_start_block`, `open_end_block`,
@@ -122,7 +124,8 @@ export function writtenSteps(doc: PmNode, json: Json): Json[] {
     insideBox($from, $to, slice) ??
     fromBlockStart($from, $to, slice) ??
     blocksAtBlockStart($from, $to, slice) ??
-    closedBlocksAfterBlock($from, to, slice) ?? [withSliceIds(json, $from, $to, slice)]
+    closedBlocksAfterBlock($from, to, slice) ??
+    intoLaterBlock(json, $from, $to, slice) ?? [withSliceIds(json, $from, $to, slice)]
   );
 }
 
@@ -397,13 +400,14 @@ function blocksAtBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJs
   const steps: Json[] = $to.pos > $from.pos ? [{ stepType: "replace", from: $from.pos, to: $to.pos }] : [];
   steps.push(...insertBlocks(doc, $from.before(), items));
   const start = $from.pos + sizeOf(items, doc.type.schema);
-  if (last.content) steps.push({ stepType: "replace", from: start, to: start, slice: { content: last.content } });
-  // The text takes the kind of the last new block (a paragraph pasted in front of a heading).
-  const size = block.content.size - ($to.pos - $from.pos) + (last.content ? sizeOf([last], doc.type.schema) - 2 : 0);
+  // The text takes the kind of the last new block (a paragraph pasted in front of a heading), and takes it before the
+  // new text goes in: the kind it had may not hold that (a heading takes no footnote), the one it gets does.
+  const size = block.content.size - ($to.pos - $from.pos);
   // With no text block in front the text went to a new block, which has no id until the end of the change.
   const held = steps.reduce((now, step) => Step.fromJSON(doc.type.schema, step).apply(now).doc ?? now, doc).nodeAt(start - 1);
   if (!held) throw new UnwritableStep();
   steps.push(...typeChange(held, last, start - 1, size));
+  if (last.content) steps.push({ stepType: "replace", from: start, to: start, slice: { content: last.content } });
   return steps;
 }
 
@@ -443,11 +447,32 @@ function fromBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJson |
   const steps: Json[] = [];
   if ($to.parentOffset > 0) steps.push({ stepType: "replace", from: $to.start(), to: $to.pos });
   steps.push({ stepType: "replace", from: start, to: $to.before() });
+  // The text takes the kind of the first block (a heading and the start of the paragraph below it, removed), before the
+  // new text goes in, which the kind it had may not hold (`blocksAtBlockStart`).
+  steps.push(...typeChange(last, markup(blockAt($from)!, null), start, last.content.size - $to.parentOffset));
   if (slice) steps.push({ stepType: "replace", from: start + 1, to: start + 1, slice });
-  // The text takes the kind of the first block (a heading and the start of the paragraph below it, removed).
-  const size = last.content.size - $to.parentOffset + (slice ? Slice.fromJSON($from.doc.type.schema, slice).size : 0);
-  steps.push(...typeChange(last, markup(blockAt($from)!, null), start, size));
   return steps;
+}
+
+/**
+ * Blocks put over a range that ends in the text of a later block of the same kind: that text takes the attributes of
+ * the last new block (two plain paragraphs pasted over the end of one justified paragraph and the start of the next).
+ * An open end continues the block it ends in, attributes included, so it is written with those and the new ones come
+ * in a step of their own, like any other change of a block's attributes.
+ */
+function intoLaterBlock(json: Json, $from: ResolvedPos, $to: ResolvedPos, slice: SliceJson | undefined): Json[] | null {
+  if (!isBlockSlice(slice, $from) || slice.openEnd !== 1 || (slice.openStart && slice.content.length < 2)) return null;
+  const block = blockAt($to);
+  const last = slice.content.at(-1)!;
+  if (!block || (blockAt($from) && $from.before() === $to.before()) || !sameKind(last, block)) return null;
+  const kept = markup(block, null);
+  const { schema } = block.type;
+  const size = schema.nodeFromJSON(last).content.size + block.content.size - $to.parentOffset;
+  const at = $from.pos + sizeOf(slice.content.slice(0, -1), schema) - (slice.openStart ?? 0);
+  const change = typeChange(block, last, at, size);
+  if (change.length === 0) return null;
+  const content = [...slice.content.slice(0, -1), { ...last, attrs: kept.attrs }];
+  return [withSliceIds(json, $from, $to, { ...slice, content }), ...change];
 }
 
 /**

@@ -107,3 +107,15 @@ it("redovi potvrde nose samo vrijeme predaje, rok i potpis, bez internih oznaka"
   const out = html(receipt(false));
   expect(out).not.toContain("5b1f0c7e-3d2a-4c8e-9a41-0f6e2d7b8c13");
 });
+
+it("explains the source of a gap without drawing a conclusion from a continuous receipt", () => {
+  const reported = html(receipt(false, "with_gaps"));
+  expect(reported).toContain("Zapis ima praznine. Stanje je izvedeno iz prijave preglednika");
+  expect(reported).toContain("dio ranijih koraka nije stigao na poslužitelj");
+  expect(reported).not.toContain("student je");
+  for (const other of [html(receipt(false, "continuous")), html({ kind: "ceka", revision: 2, requestedAt: "2026-11-12T20:15:00Z" })]) {
+    expect(other).not.toContain("iz prijave preglednika");
+    expect(other).not.toContain("Zapis je cjelovit.");
+    expect(other).not.toContain("Zapis ima praznine.");
+  }
+});

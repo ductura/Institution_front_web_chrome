@@ -1,22 +1,24 @@
 "use client";
 
-// "Rad bez jednog umetka" (R-43): in the window of a paragraph the reader chooses an insertion, and the whole work as it stands at
-// this change is drawn without it, on the editor's paper and under a line that says the picture is imagined.
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+// "Rad bez jednog umetka" (R-43): in the window of a paragraph the reader chooses an insertion, and the replay's own sheet
+// is drawn without it, above a line that says the picture is imagined.
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { DocumentNodeV3 } from "@/domain/document";
-import { WorkPaper } from "../../shared/work-paper/WorkPaper";
 import { shorten } from "./display";
-import { ReplayDialog } from "./ReplayDialog";
+import bar from "./Hunt.module.css";
 import styles from "./SentenceTrail.module.css";
+import type { ReportedEvent } from "./narrowing";
 import type { TextLineage } from "./text-lineage";
-import { insertsIn, withoutChange } from "./without";
+import { insertsIn } from "./without";
 import { withoutMessages as t } from "./without.messages.hr";
 
 /** Nothing at all when no insertion in the paragraph is long enough to be left out. */
-export function WithoutChoice({ lineage, id, onPick }: { lineage: TextLineage; id: string; onPick: (change: number) => void }) {
+export function WithoutChoice({ lineage, nodes, id, reports, onPick }: {
+  nodes?: readonly DocumentNodeV3[]; lineage: TextLineage; id: string; reports: readonly ReportedEvent[]; onPick: (change: number) => void;
+}) {
   const [open, setOpen] = useState(false);
-  const inserts = useMemo(() => insertsIn(lineage, id), [lineage, id]);
+  const inserts = useMemo(() => insertsIn(lineage, id, nodes, reports), [lineage, id, nodes, reports]);
   if (inserts.length === 0) return null;
   return (
     <div className={styles.trail} data-without="">
@@ -28,22 +30,20 @@ export function WithoutChoice({ lineage, id, onPick }: { lineage: TextLineage; i
   );
 }
 
-export function WithoutDialog({ change, paragraph, lineage, nodes, onClose, ...paper }: {
-  change: number; paragraph: string; lineage: TextLineage; nodes: readonly DocumentNodeV3[]; onClose: () => void;
-} & Pick<ComponentProps<typeof WorkPaper>, "format" | "sources" | "omitted" | "zoom">) {
-  const left = useMemo(() => withoutChange(nodes, lineage, change), [nodes, lineage, change]);
-  const sheet = useRef<HTMLDivElement>(null);
-  // The place the insertion stood at, or what now stands there when the whole paragraph went with it.
-  const at = Math.max(0, nodes.findIndex((node) => node.id === paragraph));
-  const place = [...nodes.slice(0, at + 1)].reverse().find((node) => left?.some((own) => own.id === node.id))?.id;
+/** R-43: the line that stands under the sheet for as long as the imagined picture is on it. */
+export function WithoutBar({ change, hasText, onBack }: { change: number; hasText: boolean; onBack: () => void }) {
+  const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (place !== undefined) sheet.current?.querySelector(`[data-node-id="${CSS.escape(place)}"]`)?.scrollIntoView({ block: "center" });
-  }, [place]);
-  if (left === null) return null;
+    back.current?.focus();
+    back.current?.closest("[data-rp-window]")?.querySelector("[data-omission]")?.scrollIntoView?.({ block: "center" });
+  }, []);
   return (
-    <ReplayDialog id="rp-without" sheet title={t.title(change)} onClose={onClose}>
-      <p className="nema" data-imagined="">{t.imagined}</p>
-      <div ref={sheet}><WorkPaper {...paper} whole label={t.sheet(change)} work={{ nodes: left }} /></div>
-    </ReplayDialog>
+    <section className={bar.hunt} aria-label={t.open} data-imagined="">
+      <div role="status">
+        <p><b>{t.imagined(change)}</b> {t.unchanged}</p>
+        <p>{hasText ? t.later : t.empty}</p>
+      </div>
+      <div className={bar.actions}><button type="button" ref={back} onClick={onBack}>{t.back}</button></div>
+    </section>
   );
 }

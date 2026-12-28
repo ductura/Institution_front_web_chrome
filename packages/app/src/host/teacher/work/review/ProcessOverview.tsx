@@ -1,11 +1,12 @@
 "use client";
 
-import { Button, Card, LinkArrow } from "@ductura/ui";
+import { Button, Card, LinkArrow, Tag } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { readAssistantMatch, type MatchCall } from "../../../shared/provenance/contract";
 import type { MatchRead } from "../../../shared/provenance/match-model";
 import { Kv } from "../../../shared/work-page/WorkPage";
+import { gapCount } from "../../../../../../../src/components/summary/steps-not-received";
 import { assistantTransfers, noComparisonLine, rulesLine, sessionsCount } from "../../n10/model";
 import { matchPart, matchShareLine, partOf, ruleLines, type Outcome, type Part } from "./model";
 import type { ReviewReads } from "./read";
@@ -75,10 +76,10 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
         </div>
       </Card>
       <PartBlock id="pg-record" title={t.recordHeading} part={summary} onRetry={retrySummary}>
-        {(s) => s.sessions.count === 0 && s.pastes.listed.length === 0 && s.gaps.items.length === 0 && s.recordState === "complete"
+        {(s) => s.sessions.count === 0 && s.pastes.listed.length === 0 && gapCount(s) === 0 && s.recordState === "complete"
           ? <p className="note">{t.recordEmpty}</p>
           : <>
-            <p>{s.recordState === "complete" ? t.recordComplete : t.recordGaps(s.gaps.items.length)}</p>
+            <p>{s.recordState === "complete" ? t.recordComplete : t.recordGaps(gapCount(s))} <Tag>{n10.derived}</Tag></p>
             <Kv label={t.sessions}>{sessionsCount(s.sessions.count)}</Kv>
             <p>{t.pastes(s.pastes.listed.length, s.pastes.listedAboveCharacters)}</p>
           </>}

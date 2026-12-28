@@ -14,6 +14,7 @@ import { duplicateBlocksInEditor, moveChapterInEditor, moveParagraphInEditor, mo
 import { insertVariant } from "../../../../packages/app/src/host/editor/insert-blocks/insert-blocks-model";
 import { addParagraphVariant, quoteToParagraph } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
 import { planConversion, type ConvertTarget } from "../../../../packages/editor-core/src/editor/convert-block";
+import { sortBlocks } from "../../../../packages/editor-core/src/outline/sort-blocks";
 import { asMovedText } from "../../../../packages/editor-core/src/editor/moved-text";
 import { workPartsMessages } from "../parts/messages.hr";
 import { writeWorkParts } from "../parts/work-parts-document";
@@ -328,6 +329,24 @@ describe("ED-POB-81: undo and redo bring text back with the kinds it had", () =>
   const redoIn = (s: ReturnType<typeof sheet>) => { expect(redo(s.e.state, s.e.view.dispatch)).toBe(true); };
   /** What follows is an event of its own in the history, as after a pause. */
   const pause = (s: ReturnType<typeof sheet>) => s.e.view.dispatch(closeHistory(s.e.state.tr));
+
+  it("a sorted selection keeps the origin of the moved text on undo and redo", () => {
+    const s = sheet({ [A]: "Žir.", [B]: "Brod." });
+    s.put(s.endOf(1), " Tuđe", "pasted_unknown");
+    s.put(s.endOf(1), " moje", "typed");
+    const previous = s.kinds();
+    expect(previous).toEqual([[" Tuđe", "pasted_unknown"], [" moje", "typed"]]);
+    s.select(1, s.endOf(1));
+    expect(sortBlocks(s.e, false)).toBe(true);
+    expect(s.e.state.doc.child(0).attrs.nodeId).toBe(B);
+    expect(s.kinds()).toEqual(previous);
+    undoIn(s);
+    expect(s.e.state.doc.child(1).attrs.nodeId).toBe(B);
+    expect(s.kinds()).toEqual(previous);
+    redoIn(s);
+    expect(s.e.state.doc.child(0).attrs.nodeId).toBe(B);
+    expect(s.kinds()).toEqual(previous);
+  });
 
   it("a moved paragraph, back and forth", () => {
     const s = mixed();

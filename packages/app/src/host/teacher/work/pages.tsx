@@ -211,6 +211,9 @@ function OpenWork({ documentId, path, view, session }: {
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
+/** Where the figures at the top are explained on the summary page. */
+const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao", record: "#sm-praznine" } as const;
+
 /**
  * N-10 with the whole "Kako je rad nastao" above it; under the origin map the paragraph shares of pasted and unconfirmed
  * input (NAST-POVIJEST-NASTANKA) and what the record cannot show.
@@ -220,17 +223,18 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
 }) {
   const summary = useProcessSummary(documentId, current, true);
   const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
+  const [firsts, setFirsts] = useState<ReadonlyMap<string, number> | null>(null);
   const digestPort = useMemo(() => workDigestPort(current), [current]);
   const replayHref = `${workHref}${VIEWS.replay.suffix}`;
   // The chapters and the map in "Svi podaci" draw the same text: one read for both.
   const text = useMemo(() => readOnce(readMarkedText), []);
-  return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    digest={(read) => <WorkDigest plain port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
-    below={() => <TextOrigin plain documentId={documentId} call={text} replayHref={replayHref} />}
+  return <SummaryPage replayHref={replayHref} changeAt={changeAt} firsts={firsts} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    digest={(read) => <WorkDigest plain links={DIGEST_LINKS} port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
+    header={<WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
+    below={() => <TextOrigin plain legendLinks documentId={documentId} call={text} replayHref={replayHref} />}
     aside={(read) => <Talk plain changeAt={changeAt} versions={read.versions ?? []} sessions={read.summary.sessions.items} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
-    after={<><WorkShare documentId={documentId} folded /><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
+    after={<><WorkShare documentId={documentId} folded paragraphs="pg-odlomci" /><ParagraphOrigin documentId={documentId} replayHref={replayHref} /><RecordLimits folded /></>} />;
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */

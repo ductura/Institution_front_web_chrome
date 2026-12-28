@@ -2,8 +2,9 @@
 // invented.
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
-import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { pressBarItem } from "./fixtures/table-bar";
@@ -26,8 +27,22 @@ const document = {
   ],
 };
 
-async function openWork(page: Page) {
-  const jcs = canonicalizeJcs(document);
+/** A v5 work whose table has its own measures, and lines with | round them. */
+const measured = {
+  ...document,
+  schemaVersion: 5,
+  nodes: [
+    { type: "heading", id: id(10), level: 1, children: [plain("Ogledni rad")] },
+    { type: "table", id: id(16), rows: [["Skup", "Oznaka"], ["Sjeverni", "a | b"]], header: true, stripes: false, landscape: false, title: "Oznake gredica", columnWidths: [140, 60] },
+    { type: "paragraph", id: id(17), children: [plain("| Gredica | Broj |")] },
+    { type: "paragraph", id: id(19), children: [plain("|---|---|")] },
+    { type: "paragraph", id: id(18), children: [plain("| Južna | 4 |")] },
+    { type: "paragraph", id: id(15), children: [plain("Kraj rada.")] },
+  ],
+};
+
+async function openWork(page: Page, content: object = document, version: 4 | 5 = 4) {
+  const jcs = canonicalizeJcs(content as never);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -41,7 +56,7 @@ async function openWork(page: Page) {
     const result = JSON.parse(response.body ?? "{}");
     delete result.schemaVersion;
     return route.fulfill({ json: {
-      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      ...result, workKind: "text", workSchemaVersion: version, revisionZeroHash: version === 4 ? REVISION_ZERO_V4_SHA256 : REVISION_ZERO_V5_SHA256,
       documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
     } });
   });
@@ -86,6 +101,11 @@ async function markJournal(state: string): Promise<number> {
 }
 
 const kinds = (page: Page) => page.getByRole("menu", { name: "Pretvori u" });
+/** The menu of the text (ED-KRUG-01: a right click opens the ring there), at the caret after a press on the line. */
+const menuOn = async (page: Page, text: string) => {
+  await line(page, text).click({ position: { x: 20, y: 10 } });
+  await page.keyboard.press("Shift+F10");
+};
 const line = (page: Page, text: string) => page.locator(".ProseMirror p").filter({ hasText: text });
 
 test.describe("on a computer", () => {
@@ -93,7 +113,7 @@ test.describe("on a computer", () => {
 
   test("a paragraph becomes a chapter, and a paragraph with a footnote says why it cannot", async ({ page }) => {
     const editor = await openWork(page);
-    await line(page, "Metoda").click({ button: "right" });
+    await menuOn(page, "Metoda");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await expect(kinds(page).getByRole("menuitem", { name: "Običan tekst" })).toBeDisabled();
     await kinds(page).getByRole("menuitem", { name: "Poglavlje", exact: true }).click();
@@ -103,7 +123,7 @@ test.describe("on a computer", () => {
     await page.keyboard.type(" rada");
     await expect(editor.locator("h2").filter({ hasText: "Metoda rada" })).toBeVisible();
 
-    await line(page, "Tvrdnja").click({ button: "right", position: { x: 20, y: 10 } });
+    await menuOn(page, "Tvrdnja");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Poglavlje", exact: true }).click();
     const refusal = page.getByRole("dialog", { name: "To se ne može pretvoriti" });
@@ -114,11 +134,14 @@ test.describe("on a computer", () => {
 
   test("two lines become a table after the loss is shown, the title is asked for, and the table goes back to text", async ({ page }) => {
     const editor = await openWork(page);
-    await line(page, "Gredica | Broj").click();
+    const first = line(page, "Gredica | Broj");
+    await first.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await first.click({ position: { x: 20, y: 10 } });
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Shift+End");
-    await line(page, "Gredica | Broj").click({ button: "right", position: { x: 30, y: 10 } });
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toMatch(/Gredica \| Broj\s+Sjeverna \| 2/u);
+    await page.keyboard.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Tablica" }).click();
     const toTable = page.getByRole("dialog", { name: "Pretvori u tablicu" });
@@ -170,7 +193,15 @@ test.describe("on a computer", () => {
     await page.keyboard.press("Enter");
     await page.evaluate(() => navigator.clipboard.writeText("Ogledni | redak"));
     await page.keyboard.press("Control+v");
-    await line(page, "Ogledni | redak").click({ button: "right", position: { x: 20, y: 10 } });
+    const pasted = line(page, "Ogledni | redak");
+    const offer = page.locator("[data-paste-what]");
+    await expect(offer).toBeVisible();
+    await pasted.click({ position: { x: 20, y: 10 } });
+    // The paste offer stays put as the sheet scrolls. Open the text menu over it.
+    const above = await page.locator("[data-paste-offers]").getAttribute("data-at") === "top";
+    await pasted.evaluate((el, top) => el.scrollIntoView({ block: top ? "start" : "center", behavior: "instant" }), above);
+    await page.keyboard.press("Shift+F10");
+    await expect(offer).toBeVisible();
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Tablica" }).click();
     await expect(page.getByRole("dialog", { name: "To se ne može pretvoriti" })).toContainText("bez potvrđenog izvora");
@@ -181,7 +212,7 @@ test.describe("on a computer", () => {
   test("without a connection the conversion is kept on this device, and a conflict leaves it as it is", async ({ page, context }) => {
     const editor = await openWork(page);
     await context.setOffline(true);
-    await line(page, "Metoda").click({ button: "right" });
+    await menuOn(page, "Metoda");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Poglavlje", exact: true }).click();
     const converted = editor.locator("h2").filter({ hasText: "Metoda" });
@@ -215,3 +246,41 @@ test.describe("on a phone", () => {
     await expect(editor.locator('p[data-block="quote"]')).toHaveCount(1);
   });
 });
+
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`from the command list at ${width}px: a table says its measures go, and lines framed by | become one`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const editor = await openWork(page, measured, 5);
+    await setTheme(page, "dark");
+    const run = async (name: string) => {
+      await page.keyboard.press("Control+k");
+      await page.getByRole("combobox", { name: "Pretraži naredbe" }).fill(name);
+      await expect(page.getByRole("option", { name }).first()).toBeVisible();
+      await page.keyboard.press("Enter");
+      // On a phone a command first shows what it does, with one button to run it.
+      if (width === 390) await page.getByRole("complementary", { name }).getByRole("button").click();
+    };
+    await line(page, "| Gredica | Broj |").click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+End");
+    await run("Pretvori retke u tablicu");
+    const toTable = page.getByRole("dialog", { name: "Pretvori u tablicu" });
+    await expect(toTable.getByRole("status")).toHaveText("2 × 2");
+    await expect(toTable).toContainText("redak crtica ispod zaglavlja");
+    await toTable.getByRole("button", { name: "Odustani" }).click();
+    await expect(line(page, "| Južna | 4 |")).toHaveCount(1);
+
+    // From one cell: the whole table is meant, never a part of it.
+    await editor.locator('[data-atom="table"] td').first().click();
+    await run("Pretvori u tekst");
+    const losses = page.getByRole("dialog", { name: "Prije pretvaranja" });
+    for (const lost of ["istaknuti redak zaglavlja", "natpis i broj tablice", "širinu i poravnanje tablice i stupaca"]) await expect(losses).toContainText(lost);
+    await losses.getByRole("button", { name: "Pretvori" }).click();
+    await expect(editor.locator('[data-atom="table"]')).toHaveCount(0);
+    await expect(line(page, "Sjeverni\ta | b")).toHaveCount(1);
+    await page.keyboard.press("Control+z");
+    await expect(editor.locator('[data-atom="table"]')).toHaveCount(1);
+  });
+}

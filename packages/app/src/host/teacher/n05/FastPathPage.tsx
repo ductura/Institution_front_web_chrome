@@ -152,7 +152,7 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
   const current = sorted[index]!;
   const work = liveWorkHref(current.documentId);
   const documentId = current.documentId;
-  const persistent = assignmentId && current.work === "submitted" && documentId;
+  const persistent = assignmentId && current.work === "submitted" && documentId && !current.recordUnavailable;
   const step = (to: FastPathStudent | undefined, label: string, direction: -1 | 1) => (
     <button type="button" className={styles.step} aria-label={label} title={label} aria-disabled={to === undefined ? "true" : undefined}
       onClick={() => to && setChosenId(to.id)}>
@@ -195,8 +195,8 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
         </div>
         {!persistent && current.record && <p className={styles.note} id="brz-put-note">{t.note}</p>}
         {current.record ? <Work student={current} record={current.record} summaryHref={work && hrefOf(`${work}#${SUMMARY_ANCHOR}`)} />
-          : <p className="note" role="status">{t.notStarted}</p>}
-        {assignmentId && documentId && current.record && <PrivateNotes key={documentId} documentId={documentId}
+          : <p className="note" role="status">{current.recordUnavailable ? messagesHr.summaryCard.unavailable : t.notStarted}</p>}
+        {assignmentId && documentId && (current.record || current.recordUnavailable) && <PrivateNotes key={documentId} documentId={documentId}
           draft={drafts.get(documentId) ?? ""} change={value => setDrafts(old => {
             const next = new Map(old);
             if (value) next.set(documentId, value);

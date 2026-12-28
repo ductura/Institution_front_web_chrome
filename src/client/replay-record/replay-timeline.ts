@@ -1,8 +1,10 @@
 import type { ReplayCitationChange } from "./replay-citations";
+import type { ReplayFootnoteChange } from "./replay-footnotes";
+import { difference } from "./text-difference";
 import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
-import { type ArrivalMark, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
+import { type ArrivalMark, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
 import {
   EDIT_STEP_FORMAT_V1,
@@ -15,6 +17,7 @@ import {
   type EditStepV4,
 } from "@/domain/document/edit-step";
 import { REVISION_ZERO_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "@/domain/document/revision-zero";
+import { sourceMoveRun, type SourceMoveRun } from "@/domain/document/source-order";
 import { sha256BytesWebCrypto, sha256WebCrypto } from "@/domain/forensics/crypto";
 import {
   verifyEvidenceChainV2,
@@ -67,7 +70,9 @@ export interface ReplayStepReplayer<TDocument> {
    * each step and the ids of the top-level blocks the step touched, before or
    * after it. Throws or rejects on any step it refuses.
    */
-  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[]; citationChanges?: readonly ReplayCitationChange[] }>;
+  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[]; citationChanges?: readonly ReplayCitationChange[]; footnoteChanges?: readonly ReplayFootnoteChange[] }>;
+  /** The ids of the sources of the work, in their order. */
+  sourceIds?(document: TDocument): readonly string[];
   /**
    * The editor's JSON of any document the steps produce, for display only:
    * never hashed or compared. Inside an event a document need not be a
@@ -127,8 +132,12 @@ export type ReplayChange = ReplayAnnotation & {
   pasteExternal?: EvidencePasteExternalV4;
   /** Absent for metadata edits, citation edits and other steps that leave membership unchanged. */
   sourceChanges?: ReplaySourceChanges;
+  /** One of several steps that write the sources in another order: the first of them, or one that belongs to it. */
+  sourceOrder?: "start" | "continuation";
   /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
   citationChanges?: readonly ReplayCitationChange[];
+  /** The text of footnotes and of table cells the step took out and put in, by the block that holds them. */
+  footnoteChanges?: readonly ReplayFootnoteChange[];
   /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
   evidenceKind?: ReplayEvidenceKind;
   /** The minutes of the segment (D-24); nothing finer. */
@@ -148,7 +157,12 @@ export type ReplayMarker =
    * begun from revision `conflictBaseRevision`, over the revisions of another
    * device after it. Those stay in the chain; nothing was removed.
    */
-  | { kind: "resolution"; beforeIndex: number; conflictBaseRevision: number };
+  | { kind: "resolution"; beforeIndex: number; conflictBaseRevision: number }
+  /**
+   * OPORAVAK-SLANJA: the client that sent the segment starting at change `beforeIndex` said that steps before it were not
+   * received. The chain itself is whole, so this is no `gap`: the replay goes on over the same document.
+   */
+  | { kind: "stepsNotReceived"; beforeIndex: number };
 
 export type ReplayBlockChange = {
   index: number;
@@ -206,6 +220,7 @@ export type ReplayTimelineInput = {
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
   arrivals?: Readonly<Record<string, ArrivalMark>>;
+  stepsNotReceived?: Readonly<Record<string, StepsNotReceivedMark>>;
   /** P-01 (faculty configuration). */
   sessionBreakAboveMinutes: number;
 };
@@ -231,7 +246,9 @@ export function revisionZeroHashOf(transactionFormat: string): string | null {
   return null;
 }
 
-function sourceChangesOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplaySourceChanges | undefined {
+function sourceChangesOf(step: EditStepV1 | EditStepV3 | EditStepV4, moved?: ReadonlySet<string>): ReplaySourceChanges | undefined {
+  // A source written in another place never left the work (`sourceMoveRun`).
+  if (moved && ((step.stepType === "sourceSet" && moved.has(step.source.id)) || (step.stepType === "sourceRemove" && moved.has(step.sourceId)))) return undefined;
   // applySourceStep has verified the old source hash for every replacement or removal.
   // Only a new id can pass sourceSet without that hash. No document scan is needed.
   if (step.stepType === "sourceSet" && !("removedSha256" in step)) return { added: [step.source.id], removed: [] };
@@ -253,17 +270,6 @@ const MAX_DIGESTS_IN_FLIGHT = 32;
 
 /** How often the end of a segment is read whole, with nothing kept from the documents before it (REPRO-BRZINA-WEB). */
 export const WHOLE_DOCUMENT_EVERY_SEGMENTS = 50;
-
-/** The part of `before` replaced by the part of `after`, by common prefix and suffix. */
-function difference(before: string, after: string): { removed: string; inserted: string } {
-  const a = [...before];
-  const b = [...after];
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let end = 0;
-  while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
-  return { removed: a.slice(start, a.length - end).join(""), inserted: b.slice(start, b.length - end).join("") };
-}
 
 export async function buildReplayTimeline<TDocument>(
   input: ReplayTimelineInput,
@@ -290,9 +296,11 @@ export async function buildReplayTimeline<TDocument>(
   const restores = Object.entries(annotations.restores);
   const suggestions = Object.entries(annotations.suggestions);
   const arrivals = Object.entries(annotations.arrivals);
+  const stepsNotReceived = Object.keys(annotations.stepsNotReceived);
+  const notReceivedBefore = new Set<number>();
   const atSegment = new Map<number, ReplayAnnotation>();
   const arrivalAt = new Map<number, NonNullable<ReplayAnnotation["arrival"]>>();
-  if (resolutions.length + restores.length + suggestions.length + arrivals.length > 0) {
+  if (resolutions.length + restores.length + suggestions.length + arrivals.length + stepsNotReceived.length > 0) {
     const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
     const byHash = new Map(hashes.map((hash, i) => [hash, i]));
     for (const [hash, mark] of resolutions) {
@@ -314,6 +322,11 @@ export async function buildReplayTimeline<TDocument>(
       const at = byHash.get(hash);
       if (at === undefined) return { ok: false, reason: "invalid_segment" };
       atSegment.set(at, { ...atSegment.get(at), suggestion: { beforeRevision, authorRole } });
+    }
+    for (const hash of stepsNotReceived) {
+      const at = byHash.get(hash);
+      if (at === undefined) return { ok: false, reason: "invalid_segment" };
+      notReceivedBefore.add(at);
     }
     for (const [hash, { receivedAt, late }] of arrivals) {
       const at = byHash.get(hash);
@@ -399,6 +412,7 @@ export async function buildReplayTimeline<TDocument>(
       if (conflictBaseRevision !== undefined) {
         markers.push({ kind: "resolution", beforeIndex: changes.length + 1, conflictBaseRevision });
       }
+      if (notReceivedBefore.has(segmentIndex)) markers.push({ kind: "stepsNotReceived", beforeIndex: changes.length + 1 });
 
       // The accepted suggestion binds the segment's exact initial and final
       // documents. A restore describes only its final unattributed event.
@@ -427,11 +441,19 @@ export async function buildReplayTimeline<TDocument>(
           let assigningStudioIds = false;
           const evidenceKind = evidenceKindOf(event.source);
           let step = 0;
+          let move: SourceMoveRun | null = null;
           for await (const applied of replayer.steps(current as TDocument, event)) {
             const recorded = parsed.steps[step];
             if (recorded === undefined) return await settle(refused("step_failed"));
+            if (move !== null && step >= move.end) move = null;
+            const movedOn: boolean = move !== null;
+            // Only from the first removal of a run: the rest of one that is no move can look like a move of fewer sources.
+            const startsRun = recorded.stepType === "sourceRemove" && parsed.steps[step - 1]?.stepType !== "sourceRemove";
+            if (move === null && startsRun && replayer.sourceIds) {
+              move = sourceMoveRun(replayer.sourceIds(current as TDocument), parsed.steps, step);
+            }
             step++;
-            const sourceChanges = sourceChangesOf(recorded);
+            const sourceChanges = sourceChangesOf(recorded, move?.moved);
             const studioInsert = !annotation && isStudioInsertion(event.source, recorded);
             const studioPart: boolean = assigningStudioIds && (
               (recorded.stepType === "attr" && recorded.attr === "nodeId") ||
@@ -451,6 +473,7 @@ export async function buildReplayTimeline<TDocument>(
               sequence: event.sequence,
               kind: kindOf(recorded),
               ...(sourceChanges && { sourceChanges }),
+              ...(move && { sourceOrder: movedOn ? "continuation" as const : "start" as const }),
               source: event.source,
               ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
               ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
@@ -458,6 +481,7 @@ export async function buildReplayTimeline<TDocument>(
               minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
               blockIds: [...applied.blockIds],
               ...(applied.citationChanges && { citationChanges: applied.citationChanges }),
+              ...(applied.footnoteChanges && { footnoteChanges: applied.footnoteChanges }),
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
               ...(arrival && { arrival }),

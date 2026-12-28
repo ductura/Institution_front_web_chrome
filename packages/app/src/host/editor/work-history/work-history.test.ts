@@ -472,3 +472,31 @@ describe("WorkHistoryHost", () => {
     expect(calls).toEqual(["5>7", "3>7"]);
   });
 });
+
+it("closes the device preview when the current reader no longer owns that copy, even with the same id", async () => {
+  const port = fakeTimeMachinePort();
+  const copy = (text: string) => ({
+    id: 1, at: "2026-12-01T10:00:00Z", keptByAuthor: false,
+    document: JSON.stringify({ schemaVersion: 1, nodes: [{ type: "paragraph", id: "cccccccc-cccc-4ccc-8ccc-000000000001", children: [{ type: "text", text, marks: [] }] }] }),
+  });
+  const first = copy("Prvi primjer.");
+  const second = copy("Drugi primjer.");
+  const el = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(el);
+  roots.push(root);
+  const show = async (deviceCopies: typeof first[]) => {
+    await act(async () => {
+      root.render(createElement(WorkHistoryDialog, { open: true, onClose: () => {}, documentId: "rad", replayHref: "/r", port, onCompare: () => {}, deviceCopies }));
+    });
+  };
+  const open = () => act(async () => { el.querySelector<HTMLButtonElement>("[data-device-copies] button")!.click(); });
+  await show([first]);
+  await open();
+  expect(el.textContent).toContain("Prvi primjer.");
+  await show([second]);
+  expect(el.textContent).not.toContain("Prvi primjer.");
+  await open();
+  expect(el.textContent).toContain("Drugi primjer.");
+  await show([]);
+  expect(el.textContent).not.toContain("Drugi primjer.");
+});

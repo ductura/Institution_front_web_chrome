@@ -107,14 +107,21 @@ for (const width of [390, 1280]) {
       await expect(main(page).getByText(/Prenosivi zapis|za referadu/u)).toHaveCount(0);
       await axe(page, info, `potvrda-${width}-${theme}`);
       // PR-18: the summary opens by keyboard, comes into view with the focus on its title, and says so.
-      const open = main(page).getByRole("link", { name: "Otvori sažetak procesa" });
+      const open = main(page).getByRole("button", { name: "Otvori sažetak procesa" });
       await open.focus();
       await page.keyboard.press("Enter");
       const heading = page.locator("#sb-sum-h");
       await expect(heading).toBeFocused();
       await expect(heading).toBeInViewport();
       await expect(main(page).getByRole("status").filter({ hasText: "Sažetak procesa je otvoren ispod." })).toBeVisible();
-      await expect(main(page).getByRole("link", { name: "Zatvori sažetak procesa" })).toHaveAttribute("aria-expanded", "true");
+      const close = main(page).getByRole("button", { name: "Zatvori sažetak procesa" });
+      await expect(close).toHaveAttribute("aria-expanded", "true");
+      await close.press("Space");
+      await expect(heading).toHaveCount(0);
+      await expect(open).toBeFocused();
+      await page.keyboard.press("Space");
+      await expect(heading).toBeFocused();
+      await expect(close).toHaveAttribute("aria-expanded", "true");
       // WEB-PREDAJA-SAZETO: the summary folds each part into a line; the scan sees every part open.
       await openAllFolds(page);
       await axe(page, info, `potvrda-sazetak-${width}-${theme}`);

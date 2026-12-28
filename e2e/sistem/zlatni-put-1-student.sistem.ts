@@ -4,7 +4,7 @@ import { expect, test, type Response } from '@playwright/test';
 
 import { canonicalizeJcs } from '../../packages/editor-core/src/document/forensics/jcs';
 import { webOrigin } from './stog';
-import { UNCONFIRMED_V2, journalHolds, describePageOnFailure, dismissGuide, signInDemoStudent, signInThroughPreloader } from './student';
+import { UNCONFIRMED_V2, journalHolds, describePageOnFailure, dismissGuide, openStudentPanel, signInDemoStudent, signInThroughPreloader } from './student';
 import { createFreshAssignment, enrolAndStartWork, int03Names, postFromPage } from './svjez-zadatak';
 
 describePageOnFailure();
@@ -150,6 +150,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
       await expect(editor).toBeEditable({ timeout: 30_000 });
       await dismissGuide(page);
       await expect(editor).toContainText(paragraphs[0]);
+      await openStudentPanel(page);
       const card = page.locator('[data-comments-root] [data-cid]').filter({ hasText: question });
       await expect(card).toBeVisible({ timeout: 15_000 });
       await expect(card).toHaveAttribute('data-cid', threadId);

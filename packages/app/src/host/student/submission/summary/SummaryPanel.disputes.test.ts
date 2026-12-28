@@ -57,8 +57,8 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
   };
   const MARKS = '[aria-label="Dopune i osporavanja događaja"]';
   const marks = (host: HTMLElement) => [...host.querySelectorAll(`${MARKS} li`)].map((li) => li.textContent?.replace(/^(Dopuna|Osporavanje)/, "") ?? "");
-  // An event's card: its title and the line under it, without the marks in its foot.
-  const eventText = (host: HTMLElement) => [...host.querySelectorAll("li[data-event]")].map((li) => li.children[1]?.textContent ?? "");
+  // An event's row: its title and the line under it, without the marks in its foot.
+  const eventText = (host: HTMLElement) => [...host.querySelectorAll("li[data-event]")].map((li) => li.children[0]?.textContent ?? "");
   const gets = (fetchImpl: ReturnType<typeof server>["fetchImpl"]) => fetchImpl.mock.calls.filter(([, init]) => (init?.method ?? "GET") === "GET");
   const posts = (fetchImpl: ReturnType<typeof server>["fetchImpl"]) => fetchImpl.mock.calls.filter(([, init]) => init?.method === "POST");
 

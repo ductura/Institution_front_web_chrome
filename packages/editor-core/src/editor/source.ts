@@ -30,6 +30,8 @@
  *   listens to them on the sheet itself. An event of a cell counts only for a change of that cell, and only
  *   when it explains the whole difference of its text (`cell-source.ts`); an event outside cells never for a cell.
  *   Between tasks the observer keeps one number, how many typed spaces at the cell's end the document trimmed.
+ * - The text of a field outside the sheet (`asFieldText`, ED-POB-11) comes with the field's click, so the field itself
+ *   says when all of it was pasted or dropped there (`field-text.ts`); that is a `paste` or `drop` of its own.
  * - A find and replace (`asFindReplace`, DAN-507) is `unattributed` and an
  *   event of its own in the same way.
  */
@@ -41,7 +43,9 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
-import { cellOfEvent, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
+import { planCellPaste } from "./cell-paste";
+import { cellOfEvent, cellPasteKey, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
+import type { FieldSource } from "./field-text";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
 import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding, type CapturedChange } from "./capture";
 import { isForeign } from "./foreign-change";
@@ -125,6 +129,26 @@ export function asDictation<T extends Transaction>(tr: T): T {
 
 export function isDictation(tr: Transaction): boolean {
   return dictations.has(tr);
+}
+
+const fieldTexts = new WeakMap<Transaction, FieldSource>();
+
+/**
+ * ED-POB-11: marks the one transaction that writes the text of a field into the work with where the whole text came
+ * from (`FieldText.whole`). Null, when not all of it was pasted or dropped, declares nothing. Undo and Redo of it stay
+ * `unattributed`.
+ */
+export function asFieldText<T extends Transaction>(tr: T, from: FieldSource | null | undefined): T {
+  if (from) fieldTexts.set(tr, from);
+  return tr;
+}
+
+function fieldTextOf(transactions: readonly Transaction[]): FieldSource | undefined {
+  for (const tr of transactions) {
+    const from = fieldTexts.get(tr);
+    if (from) return from;
+  }
+  return undefined;
 }
 
 const isFindReplace = (transactions: readonly Transaction[]) => transactions.some(isFindReplaceTransaction);
@@ -391,6 +415,7 @@ export class SourceObserver {
   private cell: SeenCell | null = null;
   /** What the clipboard, or a drag, brings into the cell; kept like `inputData`. */
   private cellData: string | null = null;
+  private cellPaste: { key: object; raw: string } | null = null;
   /** A trusted key or input that only removes text in the cell. */
   private cellRemoval = false;
   /** The cell took something no event of this task explains, so none of its spaces are known. */
@@ -496,6 +521,7 @@ export class SourceObserver {
     this.replacementText = null;
     this.composedText = null;
     this.cellData = null;
+    this.cellPaste = null;
     this.cellRemoval = false;
   }
 
@@ -563,10 +589,13 @@ export class SourceObserver {
   }
 
   private clipboardInCell(kind: StandaloneSource, event: Event): void {
+    this.cellPaste = null;
     this.clipboard(kind, event);
     if (!event.isTrusted) return;
     const data = kind === "paste" ? (event as ClipboardEvent).clipboardData : (event as DragEvent).dataTransfer;
-    const text = kind === "cut" ? null : (data?.getData("text/plain").replace(/\r\n/gu, " ") ?? null);
+    const raw = kind === "cut" ? null : data?.getData("text/plain") ?? null;
+    if (kind === "paste" && data && raw?.includes("\t")) this.cellPaste = { key: cellPasteKey(data), raw };
+    const text = raw?.replace(/\r\n/gu, " ") ?? null;
     // A pasted text is trimmed before it is put in; a dragged one is not.
     this.cellData = kind === "paste" ? text?.trim() ?? null : text;
   }
@@ -574,7 +603,15 @@ export class SourceObserver {
   /** The one source that explains the whole change of the table's cells, or none. */
   private sourceInCell(change: TableChange): EvidenceSource {
     const { seen, cell } = this;
-    if (cell === null || change.node !== cell.node || change.cells === null || change.cells.length === 0) return "unattributed";
+    if (cell === null || change.node !== cell.node) return "unattributed";
+    if (change.paste || this.cellPaste) {
+      // Reconstruct from the trusted event's original text, cell and node. Check every
+      // attribute, including the empty cells and dimensions introduced by expansion.
+      if (seen.clipboard !== "paste" || !change.paste || !this.cellPaste || this.cellPaste.key !== change.paste.key) return "unattributed";
+      const plan = planCellPaste(cell.node.attrs, cell, this.cellPaste.raw);
+      return plan && cell.node.type.create(plan.attrs, null, cell.node.marks).eq(change.paste.after) ? "paste" : "unattributed";
+    }
+    if (change.cells === null || change.cells.length === 0) return "unattributed";
     // A chosen range is emptied by one key; only a cut of it has an event of its own.
     if (change.range) return seen.clipboard === "cut" && change.cells.every(({ after }) => after === "") ? "cut" : "unattributed";
     const [only] = change.cells;
@@ -650,6 +687,9 @@ export function sourceOfChange(
   if (isFindReplace(transactions) || studioImportOf(transactions)) return "unattributed";
   // 1c. An assistant's text: a program change; the recorder writes `ai-transfer` from the binding alone.
   if (aiTransferOf(transactions) !== undefined) return "unattributed";
+  // 1d. The text of a field, pasted or dropped there whole; the click that saves it is no event of the text.
+  const field = fieldTextOf(transactions);
+  if (field) return field.source;
   const uiEvent = transactions.map((tr) => tr.getMeta("uiEvent") as unknown).find(isStandalone);
   // 1a. The Literatura form, unless a clipboard event claims the same change.
   if (uiEvent === undefined && transactions.some(isCitationForm)) return "citation-form";
@@ -711,7 +751,8 @@ export function changeOrigin(transactions: readonly Transaction[], observation: 
   const studioImport = studioImportOf(transactions);
   const alone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions)
     || studioImport !== undefined || aiTransfer !== undefined || transactions.some(tr => ordinaryImports.has(tr));
-  const paste = source === "paste" ? observation.pasted : undefined;
+  const field = fieldTextOf(transactions);
+  const paste = source !== "paste" ? undefined : field?.source === "paste" ? field.paste : observation.pasted;
   return { source, at, alone, ...(studioImport ? { studioImport } : aiTransfer ? { aiTransfer } : paste ? { paste } : {}) };
 }
 

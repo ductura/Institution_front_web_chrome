@@ -38,8 +38,10 @@ import {
   progressRatio, stashRemove, zagrebDay, type OwnDeadline, type StashItem,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
+import { dragPicture } from "./drag-picture";
 import { leftHr as t } from "./messages.hr";
-import { restoreFromStash } from "./stash-restore";
+import { dragStash, restoreFromStash } from "./stash-restore";
+import { selectionInUse } from "../text-focus";
 import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
@@ -232,7 +234,10 @@ function Figures() {
   const notes = figures.filter((f) => f.kind === "footnote");
   const row = (f: (typeof figures)[number], label: string) => (
     <li key={`${f.kind}-${f.pos}`} className={styles.item}>
-      <span>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
+      <span {...(f.image && editor && !editor.isDestroyed && editor.isEditable ? {
+        draggable: true, title: t.figures.dragPicture,
+        onDragStart: (event: React.DragEvent<HTMLSpanElement>) => dragPicture(editor, f.image!, f.pos, event.nativeEvent),
+      } : {})}>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
       <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
     </li>
   );
@@ -256,7 +261,7 @@ function Stash({ workId }: Props) {
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editor.isEditable);
   const stashSelection = () => {
-    if (!editor || !live || editor.state.selection.empty) return setMessage(t.stash.selectFirst);
+    if (!editor || !live || editor.state.selection.empty || !selectionInUse(editor)) return setMessage(t.stash.selectFirst);
     const result = keepStashRange(editor, workId);
     if (result !== "kept") return setMessage(t.stash[result]);
     editor.chain().deleteSelection().focus().run();
@@ -272,7 +277,9 @@ function Stash({ workId }: Props) {
         <ul className={styles.list}>
           {items.map((item) => (
             <li key={item.id} className={styles.item}>
-              <span>{preview(item.text)}</span>
+              <span draggable={live} onDragStart={(event) => {
+                if (editor && live) dragStash(editor, workId, item, event.nativeEvent, () => setMessage(t.stash.restored));
+              }}>{preview(item.text)}</span>
               <span>
                 <Button tone="quiet" disabled={!live} onClick={() => restore(item)}>{t.stash.restore}</Button>
                 <Button tone="quiet" onClick={() => setItems(stashRemove(items, item.id))}>{t.stash.remove}</Button>

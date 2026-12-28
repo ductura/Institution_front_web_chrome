@@ -6,6 +6,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ApiResult } from "../../../../../../src/client/api";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../src/client/process-summary";
+import { gapCount, zagrebPair } from "../../../../../../src/components/summary/steps-not-received";
 import { ORIGIN_KINDS, holdsThreshold, type OriginKind, type ThresholdKind } from "../../shared/provenance/origin";
 import { matchText } from "../../shared/provenance/match-messages.hr";
 import { percentHr } from "../../shared/provenance/origin-model";
@@ -64,7 +65,7 @@ async function safe<T>(read: () => Promise<T>, fallback: T): Promise<T> {
 
 /** A summary with nothing recorded: no session, no paste, no gap. */
 export const isEmpty = (s: ProcessSummaryV1): boolean =>
-  s.sessions.count === 0 && s.pastes.listed.length === 0 && s.pastes.smallerCount === 0 && s.gaps.items.length === 0;
+  s.sessions.count === 0 && s.pastes.listed.length === 0 && s.pastes.smallerCount === 0 && gapCount(s) === 0;
 
 /**
  * The summary is required; the details and the versions only add sections. A details answer for another
@@ -148,11 +149,11 @@ function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: Thresho
 
 const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
-function wall(iso: string): { date: string; time: string } | null {
+function wall(iso: string, padHour = false): { date: string; time: string } | null {
   const ms = zagrebEpochMs(iso);
   if (ms === null) return null;
   const w = zagrebWall(ms);
-  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${w.hour}:${pad2(w.minute)}` };
+  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${padHour ? pad2(w.hour) : w.hour}:${pad2(w.minute)}` };
 }
 
 /** `20. 10. 2026. u 18:05` (prototype form). */
@@ -161,11 +162,19 @@ export function at(iso: string): string {
   return w === null ? iso : `${w.date} u ${w.time}`;
 }
 
+/** The student's declared gap uses a two-digit hour, including after midnight. */
+export function declaredAt(iso: string): string {
+  const w = wall(iso, true);
+  return w === null ? iso : `${w.date} u ${w.time}`;
+}
+
 /** `20. 10. 2026., 18:05 do 19:40`; both dates when the day changes. */
 export function sessionLine(span: Span): string {
   const from = wall(span.from), to = wall(span.to);
   if (from === null || to === null) return `${span.from} – ${span.to}`;
-  return from.date === to.date ? `${from.date}, ${from.time} do ${to.time}` : `${from.date}, ${from.time} do ${to.date}, ${to.time}`;
+  if (from.date !== to.date) return `${from.date}, ${from.time} do ${to.date}, ${to.time}`;
+  const times = zagrebPair(span.from, span.to, (iso) => iso === span.from ? from.time : to.time);
+  return `${from.date}, ${times.from} do ${times.to}`;
 }
 
 /** `22. 10. 2026., odsječak oko 10:35`; a segment spanning minutes is given as its range. */
@@ -218,7 +227,3 @@ export function versionLines(versions: readonly N10Version[]): readonly VersionL
 /** Transfers from the AI assistant, in the server's order. */
 export const assistantTransfers = (details: SummaryDetails): readonly Span[] =>
   details.keyEvents.filter((e) => e.kind === "ai-transfer").map((e) => e.at);
-
-/** Anchors in the origin map (N-10 br. 18) that "Prikaži mjesto u radu" jumps to. */
-export const pasteAnchor = (index: number): string => `pv-paste-${index + 1}`;
-export const assistantAnchor = (index: number): string => `pv-ai-${index + 1}`;

@@ -9,11 +9,11 @@ import { OglLead } from "../ogl-naredbe-b/OglRow";
 import { requestDialog, useDialogOffered, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { askPrintPreview, askWordDownload } from "../../../../../../src/components/editor/print-export/print-event";
+import { workText } from "../../../../../../src/components/editor/work-text";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { copyText } from "./copy-text";
-import { docParts } from "./doc-parts";
 import { oglAlatiHr } from "./messages.hr";
-import { downloadPlainText, plainTextFileName, workToPlainText } from "./plain-text";
+import { downloadPlainText, plainTextFileName } from "./plain-text";
 import { askedFor, UncitedChoice } from "./UncitedChoice";
 
 const t = oglAlatiHr.export;
@@ -34,11 +34,7 @@ export function ExportDialog({ title, saved = true, assignmentId }: { title: str
   const live = !!editor && !editor.isDestroyed;
   const close = () => { setOpen(false); setManual(null); };
 
-  const wholeText = (): string => {
-    if (!editor || editor.isDestroyed) return "";
-    const parts = docParts(editor.getJSON());
-    return workToPlainText(parts.blocks, parts.footnotes);
-  };
+  const wholeText = (): string => (!editor || editor.isDestroyed ? "" : workText(editor.state.doc));
   const selectedText = (): string => {
     if (!editor || editor.isDestroyed) return "";
     const { from, to, empty } = editor.state.selection;

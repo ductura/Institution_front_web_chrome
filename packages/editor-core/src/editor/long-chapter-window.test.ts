@@ -95,6 +95,21 @@ describe("LongChapterWindow", () => {
     expect(press({}, true)).toBe(2);
   });
 
+  it("puts its own caret back as soon as the focus returns, except under a press, an input method or in a text only read", () => {
+    const editor = editorOf(3);
+    let put = 0;
+    const back = (state: object = {}) => {
+      const focus = longChapterKey.get(editor.state)!.props.handleDOMEvents!.focus!;
+      const view = { editable: true, composing: false, input: { mouseDown: null }, focus: () => { put += 1; }, ...state } as unknown as typeof editor.view;
+      expect(focus.call(longChapterKey.get(editor.state)!, view, {} as FocusEvent)).toBe(false);
+      return put;
+    };
+    expect(back()).toBe(1);
+    expect(back({ input: { mouseDown: {} } })).toBe(1);
+    expect(back({ composing: true })).toBe(1);
+    expect(back({ editable: false })).toBe(1);
+  });
+
   it("reads the caret before a selected block is let go, in the order the sheet loads its extensions", () => {
     const editor = new Editor({ element: null, extensions: [...createEditorExtensions(), ArrowCollapse, LongChapterWindow], content: { type: "doc", content: [{ type: "paragraph" }] } });
     const { plugins } = editor.extensionManager;

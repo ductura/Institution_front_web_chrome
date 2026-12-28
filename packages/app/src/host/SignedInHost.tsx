@@ -32,6 +32,7 @@ import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk"
 import { NoRoleScreen } from "./signin/SignInScreen";
 import { isUnconfirmed } from "./signin/unconfirmed";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
+import { leaveWork } from "./leave-work";
 import { StudentSearch as ShellSearch, SearchTrigger } from "./shell/search/StudentSearch";
 import { ThemeLock } from "./settings/display/theme-lock";
 import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
@@ -39,6 +40,7 @@ import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 import { statusLabel } from "./settings/profile/ProfileFaceSettings";
+import { EditorGlass, StudentBackground } from "./settings/display/StudentBackground";
 import { AppearanceButton } from "./settings/display/Appearance";
 import { useRememberWorkspace } from "./student/courses/WorksPage.resume";
 import { ReturnContext, useVisits } from "./shared/return-state";
@@ -185,6 +187,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
         {bar !== null && !ownsSearch && !ended && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
+        {!ended && owner && (ownMain || ownsSearch) && <EditorGlass owner={owner} />}
+        {!ended && bar !== null && owner && !ownMain && !ownsSearch && <StudentBackground account key={owner} owner={owner} route={screenRoute} />}
         <WithPins>{(pins) => (
         <SideShell
           role={role}
@@ -214,7 +218,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             ...guideLink(role, link, catalogues.app.pages),
           ]}
           help={(linkClass, art) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
-            onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
+            onChoose={(next) => leaveWork(() => { choose(next); navigate(signedInHome(next, institutionSlug)); })} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
           tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} role={role} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           // After the end these would act for whoever is signed in now ("Odjava" above all), so they go.
@@ -253,6 +257,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (standalone) {
     return cover(
       <EditorSignOutSlot>
+        {!ended && owner && <EditorGlass owner={owner} />}
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
         <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext></StudentToasts>

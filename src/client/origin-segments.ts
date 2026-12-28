@@ -39,9 +39,13 @@ export type OriginRecordAnswer =
   | { readonly kind: "recorded"; readonly revision: number; readonly recorded: number }
   | { readonly kind: "already" | "notFound" | "rejected" | "signedOut" | "unavailable" | "empty" };
 
-/** The ranges the server keeps for the latest (or the asked) revision of the work, or nothing it could say. */
+/**
+ * The ranges the server keeps for the latest (or the asked) revision of the work, or nothing it could say. `segments`
+ * are the ranges of the blocks' own text; `inNotes`, present only when there are any, is the number of ranges the
+ * revision has in the text of notes (ED-POB-37), so a revision with those alone is not one without ranges.
+ */
 export type OriginStoredAnswer =
-  | { readonly kind: "ready"; readonly revision: number | null; readonly segments: readonly OriginSegment[] }
+  | { readonly kind: "ready"; readonly revision: number | null; readonly segments: readonly OriginSegment[]; readonly inNotes?: number }
   | { readonly kind: "unavailable" };
 
 export interface OriginSegmentsPort {
@@ -59,6 +63,12 @@ export function isValidSegment(segment: OriginSegment): boolean {
   return BLOCK_ID.test(segment.blockId) && Number.isInteger(segment.start) && Number.isInteger(segment.end) &&
     segment.start >= 0 && segment.end > segment.start && segment.end <= MAX_END && isKind(segment.kind);
 }
+
+/**
+ * ED-POB-37 (API 1.503.0): whether a range stands in the block's own text. With `note` its offsets count the text of
+ * that note (footnote) of the block, so laid over the block they would mark words the range says nothing about.
+ */
+export const inBlockText = (range: { readonly note?: number }): boolean => range.note === undefined;
 
 /** A range as origin-segments-v1 carries it: `unknown_input` is `pasted_unknown` with `unknownInput: true`. */
 type WireSegment = {
@@ -115,8 +125,9 @@ export function createOriginSegmentsPort(call?: Call): OriginSegmentsPort {
         const query = revision === undefined ? {} : { revision: String(revision) };
         const result = await api()("work.origin-segments.get", { params: { documentId }, query, body: undefined });
         if (!result.ok) return { kind: "unavailable" };
-        const segments = result.body.segments.map(fromWire);
-        return { kind: "ready", revision: result.body.revision, segments };
+        const segments = result.body.segments.filter(inBlockText).map(fromWire);
+        const inNotes = result.body.segments.length - segments.length;
+        return { kind: "ready", revision: result.body.revision, segments, ...(inNotes > 0 ? { inNotes } : {}) };
       } catch {
         return { kind: "unavailable" };
       }

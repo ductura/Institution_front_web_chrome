@@ -40,6 +40,8 @@ const forksOnly = [
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
+  // The recorder and the document check want realm-local plain objects.
+  "src/host/editor/ring/ring-tools.dom.test.ts",
   "src/host/editor/sheet-export/SheetExport.dom.test.ts",
   "src/host/editor/sheet-import/SheetImport.dom.test.ts",
   "src/host/editor/sheet-import/plan.test.ts",
@@ -76,11 +78,14 @@ const forksOnly = [
   // Tables, footnotes and formulas go through the same plain-object document check.
   "src/host/teacher/n09/chapter-differences.test.ts",
   "src/host/teacher/n09/golden-records.test.ts",
+  "src/host/teacher/n09/table-moves.test.ts",
   "src/host/teacher/n09/event-facts.test.ts",
   "src/host/teacher/n09/CompareControls.test.ts",
   "src/host/teacher/n09/ReplaySessions.dom.test.ts",
   "src/host/teacher/submissions/SubmittedReplay.dom.test.ts",
   "src/host/teacher/n09/fates.dom.test.ts",
+  // The recorder of a work with sources checks realm-local plain objects.
+  "src/host/teacher/n09/shown-record.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
   "src/host/teacher/review/event-log/blank-line.test.ts",

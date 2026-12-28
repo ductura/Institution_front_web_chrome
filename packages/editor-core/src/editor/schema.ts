@@ -26,7 +26,6 @@ import Document from "@tiptap/extension-document";
 import Heading from "@tiptap/extension-heading";
 import History from "@tiptap/extension-history";
 import Italic from "@tiptap/extension-italic";
-import Paragraph from "@tiptap/extension-paragraph";
 import Placeholder from "@tiptap/extension-placeholder";
 import Text from "@tiptap/extension-text";
 import { PluginKey } from "@tiptap/pm/state";
@@ -57,15 +56,23 @@ import {
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
 import { BulletItemV5, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike, TableV5 } from "./extensions-v5";
+import { ParagraphWithLook } from "./paste-look";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
 import { createNodeIdentityPlugin, mintMissingIds, repeatedNodeIds, type NodeIdMinter } from "./identity";
 import { NODE_ID_ATTRIBUTE } from "./interop";
 
 // Render canonical v4 content. Only the host knows whether a work can write
-// underline, so this mark must not opt in to HTML paste or a key binding.
-const Underline = Mark.create({
+// underline, so this mark has no key binding, and reads a paste only while the host has said so (`storage.paste`): the
+// underline of a Google document, which `pastedLook` marks.
+const Underline = Mark.create<Record<string, never>, { paste: boolean }>({
   name: "underline",
+  addStorage: () => ({ paste: false }),
+  parseHTML() {
+    // The editor's storage, read at the paste: `this.storage` of a schema rule is a copy nobody writes to.
+    const carried = () => (this.editor?.storage as unknown as { underline?: { paste: boolean } } | undefined)?.underline?.paste;
+    return [{ tag: "u[data-carried]", getAttrs: () => (carried() ? null : false) }];
+  },
   renderHTML: ({ HTMLAttributes }) => ["u", HTMLAttributes, 0],
 });
 
@@ -254,7 +261,7 @@ export function createEditorExtensions(
 ): Extensions {
   return [
     Document,
-    Paragraph,
+    ParagraphWithLook,
     MarkedHeading.configure({ levels: [...F1_HEADING_LEVELS] }),
     BulletItem,
     Text,
@@ -299,7 +306,7 @@ export function createEditorExtensionsV2(
 ): Extensions {
   return [
     DocumentV2,
-    Paragraph,
+    ParagraphWithLook,
     MarkedHeading.extend({ content: "text*" }).configure({ levels: [...F1_HEADING_LEVELS] }),
     BulletItem,
     Text,

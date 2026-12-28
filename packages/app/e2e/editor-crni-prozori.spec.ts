@@ -1,4 +1,4 @@
-// CRNI-DIJALOZI (Daniel, 25 Dec 2026): in the dark theme every window of the editor stands on the one near-black ground
+// CRNI-DIJALOZI (Daniel, 25 Dec 2026): in the dark theme floating dialogs use dialog glass, while navigation stays on the near-black ground
 // (--menu-ground), never on grey. The test runs every command of "Svi alati", so a new window is measured without being
 // named here; one that takes its own colour fails. UREDIVAC-CRNO (26 Dec 2026): the parts inside the windows, the rail and
 // the panels are measured too, so a grey card, field or button fails as well. Every value is invented.
@@ -30,6 +30,9 @@ const windows = (page: Page) => page.evaluate(() => {
   probe.style.background = "var(--menu-ground)";
   (document.body ?? document.documentElement).append(probe);
   const ground = getComputedStyle(probe).backgroundColor;
+  probe.style.background = "var(--dialog-fill), var(--dialog-base)";
+  const glass = getComputedStyle(probe).backgroundColor;
+  const gradient = getComputedStyle(probe).backgroundImage;
   probe.remove();
   return [...document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"]')]
     .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.getBoundingClientRect().width > 0)
@@ -38,12 +41,14 @@ const windows = (page: Page) => page.evaluate(() => {
       const title = document.getElementById(el.getAttribute("aria-labelledby") ?? "")?.textContent;
       return {
         name: (el.getAttribute("aria-label") ?? title ?? el.id).trim(), colour: style.backgroundColor, image: style.backgroundImage,
-        black: style.backgroundColor === ground && !/gradient/u.test(style.backgroundImage.replaceAll("rgba(0, 0, 0, 0)", "").replace(/linear-gradient\([, ]*\)/gu, "")),
+        matchesMaterial: el.matches("[data-window]")
+          ? style.backgroundColor === glass && style.backgroundImage === gradient
+          : style.backgroundColor === ground && !/gradient/u.test(style.backgroundImage.replaceAll("rgba(0, 0, 0, 0)", "").replace(/linear-gradient\([, ]*\)/gu, "")),
       };
     });
 });
 
-for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is black in the dark theme (${part + 1}/${PARTS})`, async ({ page }) => {
+for (let part = 0; part < PARTS; part += 1) test(`editor windows use the expected dark material (${part + 1}/${PARTS})`, async ({ page }) => {
   test.setTimeout(240_000);
   await openWork(page);
   await openTools(page);
@@ -57,7 +62,7 @@ for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is 
     if (page.url().includes(work.path)) grey.push(...(await greySurfaces(page)).map((part) => `${command}: ${part}`));
     for (const found of await windows(page)) {
       if (process.env.POPIS) seen.set(found.name, `${found.colour} ${found.image.slice(0, 60)} <- ${command}`);
-      if (!found.black) grey.push(`${command}: ${found.name} ${found.colour} ${found.image}`);
+      if (!found.matchesMaterial) grey.push(`${command}: ${found.name} ${found.colour} ${found.image}`);
     }
   };
   await measure("Svi alati");
@@ -111,7 +116,7 @@ test("the panels of a phone stand on the same black, their feet too", async ({ p
     await page.getByRole("button", { name, exact: true }).last().click();
     const panel = page.locator("dialog[data-drawer-side][open]");
     await expect(panel, name).toBeVisible();
-    expect((await windows(page)).filter((found) => !found.black), name).toEqual([]);
+    expect((await windows(page)).filter((found) => !found.matchesMaterial), name).toEqual([]);
     expect(await greySurfaces(page), name).toEqual([]);
     // A head or a foot of the panel: a part as wide as the panel, with its own ground.
     const own = await panel.evaluate((el) => [...el.querySelectorAll<HTMLElement>("*")]

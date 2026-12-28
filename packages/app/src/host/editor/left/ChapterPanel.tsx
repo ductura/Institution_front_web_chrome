@@ -12,7 +12,7 @@
 // ED-36 (C-02, C-03, C-05): the writing help of the chapter sits under the
 // note: its role, "Što ovdje ide", what the text shows, the review that marks
 // it "gotovo", the plan, own tasks and the sources it cites.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Dialog, Popover, TextArea, TextField } from "@ductura/ui";
 
 import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
@@ -27,6 +27,7 @@ import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import { loadNotes, notesKey, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved, type NoteStorage, type WorkNotes } from "../assist/work-notes";
 import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
 import { useChapterFixes } from "./chapter-fixes";
+import { chapterLevelLimit } from "./chapter-level.hr";
 import { onChapterMenuRequest } from "./chapter-menu-event";
 import { CHAPTER_STATES, defaultState, parseStates, parseTextMap, parseThread, EMPTY_THREAD, withText, type ChapterState } from "./left-model";
 import { leftHr as t } from "./messages.hr";
@@ -67,6 +68,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const dueDraft = useRef<{ key: string; day: string } | null>(null);
   const targets = useChapterTargets(editor !== null);
   const [message, setMessage] = useState("");
+  const levelNoteId = useId();
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
   // The deadline field opens from the "rok" chip (prototype: the chip is the control), not always.
@@ -264,7 +266,9 @@ export function ChapterPanel({ workId }: { workId: string }) {
               onChange={(e) => setNotes(withText(notes, entry.key, e.currentTarget.value))}
               onBlur={() => setMessage(t.chapter.saved)} />
           </div>
-          <div className={chm.actions} role="menu" aria-label={moreLabel} onKeyDown={onMenuKeyDown}>
+          {entry.level === 3 && <p className={styles.muted} role="note" id={levelNoteId}>{chapterLevelLimit}</p>}
+          <div className={chm.actions} role="menu" aria-label={moreLabel}
+            aria-describedby={entry.level === 3 ? levelNoteId : undefined} onKeyDown={onMenuKeyDown}>
             {entry.level === 2 && <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={addSub}><span>{t.chapter.addSub}</span></button>}
             <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={rename}><span>{t.chapter.rename}</span></button>
             {entry.level >= 3

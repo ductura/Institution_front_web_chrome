@@ -8,6 +8,7 @@ import { useCallback } from "react";
 import { changeSelectionCase } from "@/components/editor/commands/case-transform";
 import { duplicateBlocksInEditor, moveParagraphInEditor, removeBlocksInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { insertAcademicAtom } from "@/components/editor/footnotes/inline-atoms";
+import { ON_BLOCK, ON_SELECTION } from "@/components/editor/commands/palette-hidden";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { convertBlock, insertHole } from "@/components/editor/toolbar-menu";
 import { requestCiteAtCaret } from "@/components/editor/triggers/TriggerPopover";
@@ -22,6 +23,7 @@ import { askToConvert } from "../convert/ask-to-convert";
 import { leftHr } from "../left/messages.hr";
 import { keepStashRange } from "../left/use-left";
 import { tableInUse } from "../table/table-edit";
+import { blockInUse, selectionInUse } from "../text-focus";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { isBlockAction } from "./selection-action-event";
 
@@ -43,15 +45,18 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
 
   return useCallback((id: string) => {
     if (!editor || editor.isDestroyed || !editor.isEditable) return;
+    // Asked before the table is picked: from a field beside the sheet no block is in use, not even the table of the last cell.
+    if (ON_BLOCK.has(id) && !blockInUse(editor)) return toast(t.failed, "error");
     // While the student writes in a cell the editor's selection is still where it was in the text: the block is the table.
     const table = isBlockAction(id) || id === "convert" || id === "tableToText" ? tableInUse(editor) : null;
     if (table) editor.commands.setNodeSelection(table.target.pos);
+    // A selection left in the text while the cursor is in a title or a cell is not the student's choice: nothing of it changes.
+    if (ON_SELECTION.has(id) && !selectionInUse(editor)) return toast(t.failed, "error");
     const { to } = editor.state.selection;
     const { text } = selectionFacts(editor, version);
-    const toClipboard = async (cut: boolean) => {
+    const copyText = async () => {
       try {
         await navigator.clipboard.writeText(text);
-        if (cut) editor.chain().deleteSelection().focus().run();
       } catch {
         toast(t.failed, "error");
       }
@@ -112,10 +117,14 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
       case "duplicateBlock":
         if (!duplicateBlocksInEditor(editor)) toast(t.failed, "error");
         return;
-      case "removeBlock":
-        if (removeBlocksInEditor(editor)) toast(t.blockRemoved);
-        else toast(t.failed, "error");
+      case "removeBlock": {
+        const before = editor.state.doc;
+        if (!removeBlocksInEditor(editor) || editor.state.doc === before) return toast(t.failed, "error");
+        // Uredi returns focus to its button. Otherwise Ctrl+Z can undo native typing in a surviving cell.
+        editor.view.focus();
+        toast(t.blockRemoved);
         return;
+      }
       case "convert":
         askToConvert(editor);
         return;
@@ -126,8 +135,12 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         askToConvert(editor, "paragraph");
         return;
       case "cut":
+        // The browser's own cut, the one Ctrl+X makes: the editor fills the clipboard and the record reads it as a cut.
+        editor.view.focus();
+        if (!document.execCommand("cut")) toast(t.failed, "error");
+        return;
       case "copy":
-        void toClipboard(id === "cut");
+        void copyText();
         return;
     }
   }, [editor, version, workId, toast]);

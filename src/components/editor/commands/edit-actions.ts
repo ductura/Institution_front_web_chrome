@@ -101,7 +101,8 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   pressed("undo", "key:undo"),
   pressed("redo", "key:redo"),
   both("findSource", [[SHEET, 'requestSelectionAction("findSource")'], [BUBBLE, 'run("findSource")'], [TEXT_MENU, "run(id)"]], "menu:findSource"),
-  sheetOnly("međuspremnik označenog teksta; naredba „copy” uzima cijeli rad", "menu:cut", "menu:copy", "bubble:clipboard"),
+  both("cut", asked("cut"), "menu:cut"),
+  sheetOnly("međuspremnik označenog teksta; naredba „copy” uzima cijeli rad", "menu:copy", "bubble:clipboard"),
   sheetOnly("lijepljenje ide samo iz međuspremnika uređaja", "key:pastePlain"),
   sheetOnly("dopisuje stranicu dok se piše, odmah iza navoda", "key:citePage"),
   sheetOnly("otvara popis naredbi u tekstu, sam ništa ne mijenja", "key:slashKey"),
@@ -123,7 +124,7 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("sample:sentenceDown", [[`${APP}sentence/sentence-menu.ts`, "moveSentenceInEditor(editor, direction)"], [`${CORE}sentence-move.ts`, '"Alt-ArrowDown": () => moveSentenceInEditor(this.editor, "down")']], "key:moveSentence"),
   both("sample:order", [[`${APP}ogl-naredbe-a/SampleADialogs.tsx`, "moveChapterInEditor(editor, "], [`${CORE}editor.ts`, '"Alt-Shift-ArrowUp": () => moveChapterInEditor(this.editor, "up")'], [TOOLBAR, 'moveChapterInEditor(editor, id === "heading.up" ? "up" : "down")']],
     "key:moveChapter", "context:heading.up", "context:heading.down"),
-  ...["moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock"].map((id) => toolGap(id, NO_BLOCK_HANDLE)),
+  ...["sortBlocksUp", "sortBlocksDown", "moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock"].map((id) => toolGap(id, NO_BLOCK_HANDLE)),
   // Things put into the text.
   both("table", [[TOOLBAR, "tablica: () => table.open()"], [TOOLBAR, "table: writeOk && table.availability.enabled ? () => table.open()"]], "slash:tablica"),
   both("image", [[TOOLBAR, "slika: () => image.open()"], [TOOLBAR, "image: writeOk && image.availability.enabled ? () => image.open()"]], "slash:slika"),

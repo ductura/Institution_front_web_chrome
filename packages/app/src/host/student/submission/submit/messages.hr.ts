@@ -133,6 +133,22 @@ export const submitText = {
     other: "Predaju nije moguće poslati. Pokušajte ponovno.",
   },
   reload: "Učitaj ponovno",
+  // OPORAVAK-SLANJA: owner approved the text on 27 Dec (docs/snimke/OS-2b).
+  device: {
+    title: "Koji tekst predajete?",
+    introTitle: "Na ovom uređaju je noviji tekst",
+    intro: "Poslužitelj ne preuzima dio promjena s ovog uređaja. Nakon izbora slijedi potvrda predaje.",
+    mine: "Zadrži moj tekst i predaj ga",
+    mineHelp: "Šalje se kao verzija V{n} (riječi: {words}), a u zapisu ostaje napomena da dio koraka pisanja nije zaprimljen. Vidi je i nastavnik.",
+    server: "Predaj verziju V{n} s poslužitelja",
+    serverHelp: "Riječi: {words}. Noviji tekst ostaje na ovom uređaju i nije dio predaje.",
+    unknownTitle: "Predaje se verzija V{n} s poslužitelja",
+    unknown: "Ne može se provjeriti ima li na ovom uređaju novijeg teksta. Ako ste pisali nakon te verzije, prije predaje otvorite rad i provjerite tekst.",
+    // The open sheet holds words neither the device nor the server has.
+    unkept: "Zadnje promjene iz otvorenog rada nisu spremljene na uređaju i nisu dio ove verzije, pa prije predaje izvezite tekst da ih ne izgubite.",
+    openWork: "Otvori rad",
+    submitVersion: "Predaj verziju V{n}",
+  },
   // INT-16: a newer version on this device that the server has not confirmed yet.
   newer: {
     title: "Na uređaju je novija verzija",

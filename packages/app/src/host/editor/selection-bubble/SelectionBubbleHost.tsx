@@ -22,7 +22,8 @@ import { objectAtMenu, opensObject, removeObject } from "./object-at-menu";
 
 import { ConvertHost } from "../convert/ConvertHost";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
-import { cssZoomOf } from "@ductura/ui";
+import { cssZoomOf, type RingOpen } from "@ductura/ui";
+import { EditorRing, type OpenRingAt } from "../ring/EditorRing";
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { bubbleActions, bubblePlace, DELAY_MS, QUIET_SELECTION, type BubbleAction, type BubblePlaceKind, type Box } from "./bubble-model";
 import { selectionBubbleHr as t } from "./messages.hr";
@@ -30,21 +31,26 @@ import { selectionFacts, useSelectionActions } from "./selection-actions";
 import { selectionShortcuts, selectionShortcutsKey } from "./selection-shortcuts";
 import { selectUnit, unitRange, type Unit } from "./selection-unit";
 import { SentencePlus } from "./SentencePlus";
+import { BlockHandle } from "./BlockHandle";
 import { TextMenu } from "./TextMenu";
 import styles from "./SelectionBubble.module.css";
 
 type Shown = { readonly actions: BubbleAction[]; readonly box: Box };
 const UNITS: readonly Unit[] = ["sentence", "paragraph"];
-type Props = { replayHref?: string | undefined; editor: Editor; workId: string; version: number | undefined; delay?: number };
+type Props = { replayHref?: string | undefined; editor: Editor; workId: string; version: number | undefined; delay?: number; /** The ring of tools is open over the text. */ covered?: boolean };
 
-export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVersion }: { replayHref?: string | undefined; workId: string; confirmedWorkSchemaVersion?: number }) {
+export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVersion, underlineAvailable = false }: { replayHref?: string | undefined; workId: string; confirmedWorkSchemaVersion?: number; underlineAvailable?: boolean }) {
   const editor = useLocalEditor();
+  const [ring, setRing] = useState<RingOpen>(false);
+  const openRing = useRef<OpenRingAt | null>(null);
   if (!editor) return null;
   return (
     <>
-      <SelectionBubble replayHref={replayHref} editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
-      <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
-      <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
+      <SelectionBubble replayHref={replayHref} editor={editor} workId={workId} version={confirmedWorkSchemaVersion} covered={!!ring} />
+      <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} covered={!!ring} />
+      {!ring && <BlockHandle editor={editor} />}
+      <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} openRing={openRing} />
+      <EditorRing editor={editor} work={{ version: confirmedWorkSchemaVersion, underline: underlineAvailable }} open={ring} onOpenChange={setRing} openAt={openRing} />
       <ConvertHost editor={editor} />
     </>
   );
@@ -81,7 +87,7 @@ function placeOfSelection(editor: Editor): BubblePlaceKind {
   return name === "quote" ? "quote" : name === "bulletItem" ? "list" : "text";
 }
 
-export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS }: Props) {
+export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS, covered = false }: Props) {
   useEffect(() => {
     if (editor.isDestroyed) return;
     editor.registerPlugin(selectionShortcuts());
@@ -161,7 +167,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     };
   }, [editor, update, delay]);
   // One Esc per layer, innermost first (the colour grid and "Više" sit on the bubble, the bubble on the sheet).
-  useEscLayer(shown !== null, () => { setShown(null); setMarkerOpen(false); setMoreOpen(false); });
+  useEscLayer(shown !== null && !covered, () => { setShown(null); setMarkerOpen(false); setMoreOpen(false); });
   useEscLayer(shown !== null && markerOpen, () => setMarkerOpen(false));
   useEscLayer(shown !== null && moreOpen, () => setMoreOpen(false));
 
@@ -177,7 +183,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     const at = bubblePlace(css(shown.box), { width: el.offsetWidth, height: el.offsetHeight }, sheet);
     el.style.left = `${at.left}px`;
     el.style.top = `${at.top}px`;
-  }, [editor, shown]);
+  }, [editor, shown, covered]);
 
   const mark = (value: string | null) => {
     setMarkerOpen(false);
@@ -196,7 +202,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     else run(a === "clipboard" ? "copy" : a);
   };
 
-  if (!shown || editor.isDestroyed) return null;
+  if (!shown || covered || editor.isDestroyed) return null;
   const object = objectAtMenu(editor, null, true);
   const { $from, $to, empty } = editor.state.selection;
   const marker = canMark && !placeOfSelection(editor).startsWith("heading");

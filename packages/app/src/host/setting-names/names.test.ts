@@ -4,7 +4,7 @@ import vectors from "../../../../../src/client/migration-contract-vectors.genera
 import catalog from "../../../../lekta/data/catalog/zagreb-catalog.json";
 import profiles from "../../../../lekta/data/profiles/verified-profiles-heavy.json";
 import { groupName, settingName, UNNAMED, valueName } from "./index";
-import { FACULTIES } from "./profiles.hr";
+import { FACULTIES, WORLD } from "./profiles.hr";
 
 type Definition = { readonly key: string; readonly kind: string; readonly group?: string; readonly values?: readonly string[] };
 const catalogue = (vectors as unknown as readonly { route: string; name: string; response: { body: { keys: readonly Definition[] } } }[])
@@ -112,7 +112,14 @@ describe("the names of the settings catalogue", () => {
     const names = all.map(([id]) => valueName("lekta.profile", id));
     expect(all.filter((_, i) => names[i] === UNNAMED.value).map(([id]) => id)).toEqual([]);
     expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
-    expect(all.filter(([, p], i) => !new RegExp(`^${FACULTIES[p.unitId]}[,:]`).test(names[i] as string)).map(([id]) => id)).toEqual([]);
+    const unit = (unitId: string): string | undefined => FACULTIES[unitId] ?? WORLD[unitId];
+    expect(all.filter(([, p], i) => ![",", ":"].some((end) => names[i]!.startsWith(`${unit(p.unitId)}${end}`))).map(([id]) => id)).toEqual([]);
+  });
+
+  it("names a profile outside Croatia by its faculty and university", () => {
+    expect(valueName("lekta.profile", "ba-unsa-alu-zavrsni")).toBe("Akademija likovnih umjetnosti, Univerzitet u Sarajevu: završni rad");
+    expect(valueName("lekta.profile", "ba-unibl-med-diplomski-magistarski")).toMatch(/: magistarski rad$/);
+    expect(valueName("lekta.profile", "ba-nepostojeci-diplomski")).toBe(UNNAMED.value);
   });
 
   it("names a profile whose id starts with a university, or ends with the language", () => {

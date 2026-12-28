@@ -1,16 +1,35 @@
-/* How the work was made: the three figures beside the track of the sessions, then the sections in two columns. */
-.made{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 44px;align-items:start;padding-bottom:8px}
+/* "Sažetak procesa" (Daniel 27. 12. 2026.): like "Kako je rad nastao", without cards: the sections, and beside them on
+   a desktop the places of the record (after them on a phone), parted by a 1 px rule, 28 px on each side. The same
+   columns as the teacher's page, written here because a student screen does not import a teacher's (ARH-G3). */
+.root{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:40px;min-width:0}
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-content:start;min-width:0}
+.aside{min-width:0}
+@media (min-width:1200px){
+  .root{grid-template-columns:minmax(0,1fr) minmax(329px,385px);gap:28px}
+  .root>.aside{padding-inline-start:28px;border-inline-start:1px solid var(--rule-2)}
+}
+.made{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 .figures{display:grid;gap:14px}
-.numbers{display:grid;grid-template-columns:1.5fr 1fr 1fr;margin:0}
-.numbers>div{display:flex;flex-direction:column;gap:2px;padding-right:10px}
-.numbers>div+div{padding-left:18px;border-left:1px solid var(--line)}
+/* The figures in one open row, as large serif numbers, between two 1 px rules. */
+.numbers{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 20px;margin:0;padding:16px 0 14px;border-block:1px solid var(--rule-2)}
+.numbers>div{display:flex;flex-direction:column;gap:2px}
 .numbers dt{order:1;color:var(--ink-3);font-size:var(--fs-ui);line-height:1.35}
 .numbers dd{margin:0}
-.numbers dd:nth-of-type(1){font:500 var(--fs-display-sm)/1.15 var(--serif);letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
+.numbers dd:nth-of-type(1){font:500 var(--fs-title)/1.15 var(--serif);font-variant-numeric:lining-nums tabular-nums}
 .numbers dd:nth-of-type(2){order:2}
-.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;align-items:start}
-@media(max-width:899.98px){.made,.parts{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640.98px){.numbers dd:nth-of-type(1){font-size:var(--fs-title-lg)}.numbers>div+div{padding-left:12px}}
+.parts{display:grid;grid-template-columns:minmax(0,1fr)}
+/* One event is one row: what happened, what is said about it, then its marks. */
+.events{display:grid;grid-template-columns:minmax(0,1fr);margin:0;padding:0;list-style:none}
+.events>li{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:12px 0;border-top:1px solid var(--rule-2)}
+.events>li>a{justify-self:start}
+.event{display:grid;gap:2px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.event>span{font:600 var(--fs-ui)/1.45 var(--ff-ui);color:var(--ink)}
+.event>small{font-size:var(--fs-sm);line-height:1.45;color:var(--ink-3)}
+.kind{flex:none;white-space:nowrap;font-size:var(--fs-sm);color:var(--ink-3)}
+/* The supplements and disputes under an event are rows too: the name in small text, the sentence under it (the list
+   and its tag are @ductura/ui's EventDispute, changed here only). */
+.events ul[aria-label]>li{padding:0;background:none;border:0;border-radius:0}
+.events ul[aria-label]>li>span>span{padding:0;border:0;border-radius:0;background:none;font-size:var(--fs-sm);font-weight:600;color:var(--ink-3)}
 /* What a record does not see: one more line of the summary, not a box of its own. */
 .limits{--details-line:1px 0 0;--details-radius:0;--details-ground:transparent;--details-pad:0px;--details-rule:0px}
 .limits summary{justify-content:space-between;gap:12px;font-size:var(--fs-ui)}

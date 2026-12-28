@@ -6,11 +6,18 @@ import { useEffect, useMemo, useState } from "react";
 import type { OriginComposition } from "../../shared/provenance/origin";
 import { readTeacherComposition } from "../../shared/provenance/composition-read";
 import { percentHr, teacherShareRows } from "../../shared/provenance/origin-model";
+import { paragraphOriginMessages } from "../../shared/paragraph-origin/messages.hr";
 import { workFrameMessages as text } from "./messages.hr";
 import { shareSegments } from "./timeline-model";
 import styles from "./timeline.module.css";
 
-export default function WorkShare({ documentId, folded = false }: { documentId: string; /** Behind its title, where the page already shows the kinds. */ folded?: boolean }) {
+export default function WorkShare({ documentId, folded = false, paragraphs }: {
+  documentId: string;
+  /** Behind its title, where the page already shows the kinds. */
+  folded?: boolean;
+  /** The id of the table by paragraphs, when the page has it. */
+  paragraphs?: string;
+}) {
   const request = useMemo(() => ({ documentId }), [documentId]);
   const [read, setRead] = useState<{ request: typeof request; composition: OriginComposition } | null>(null);
   useEffect(() => {
@@ -31,6 +38,8 @@ export default function WorkShare({ documentId, folded = false }: { documentId: 
         {shareSegments(composition).map((s) => <rect key={s.kind} data-kind={s.kind} x={s.from} y={0} width={s.width} height={4} />)}
       </svg>
       <ul className={styles.legend}>{shares.map((s) => <li key={s.kind}><i data-kind={s.kind} />{s.label}</li>)}</ul>
+      <p className={styles.note}>{text.shareDerived}</p>
+      {paragraphs !== undefined && <p className={styles.note}><a href={`#${paragraphs}`} data-jump="">{paragraphOriginMessages.title}</a></p>}
     </section>
   );
   return folded ? <details className={styles.folded}><summary>{text.shareTitle}</summary>{share}</details> : share;

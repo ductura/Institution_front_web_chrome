@@ -135,6 +135,9 @@ export const workFrameMessages = {
   sRestored: "Uključuje vraćenu raniju verziju.",
   totalRestored: "Dodane riječi uključuju i tekst vraćenih verzija.",
   shareTitle: "Udio rada",
+  /** R-27 */
+  shareDerived: "Udjeli su izvedeni iz zapisa.",
+  factsDerived: "Udjeli i trajanja po danima izvedeni su iz zapisa.",
   outline: "Struktura rada",
 } as const;
 

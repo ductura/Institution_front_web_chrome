@@ -5,6 +5,8 @@
  * The editor-core atom stays an empty span, so the export and the canonical document do not change. Only a copy carries the
  * text inside that span, so a work without the source still says who is cited (editor-core `pastedCitations`).
  */
+import { getTextBetween, getTextSerializersFromSchema } from "@tiptap/core";
+import { footnoteWords, type FootnoteLike } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { DOMSerializer, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
@@ -14,7 +16,7 @@ import type { CitationStyle } from "../../../../../editor-core/src/document/cita
 import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
 import { styledLiterature } from "../bibliography/student/styled-entries";
 import { citationStyleOf } from "../citation-styles/catalog";
-import { drawnCitations, joinedCitations } from "./citation-text";
+import { drawnCitations, joinedCitations, MISSING_SOURCE } from "./citation-text";
 import { citationsInFootnote } from "./footnote-citations";
 
 export type CitationLabel = { readonly pos: number; readonly size: number; readonly text: string; readonly missing: boolean };
@@ -114,6 +116,30 @@ export function copySerializer(schema: Schema, getStyle: () => CitationStyle, ge
   } } : {}) }, marks);
 }
 
+/**
+ * ED-POB-37: a textarea (the note field) receives only text/plain. Keep the names of the sources
+ * and the words of notes there too, without nesting a note, sending HTML to the field or changing
+ * the native paste event. Like Tiptap, take only the selected ranges, in document order.
+ */
+export function copyFieldText({ doc, selection, schema }: EditorState, style?: CitationStyle): string {
+  const textSerializers = getTextSerializersFromSchema(schema);
+  if (style) {
+    let labels: Map<string, string> | undefined;
+    const cite = (attrs: Parameters<typeof citeKey>[0]) => {
+      labels ??= citationTexts(doc, style);
+      return labels.get(citeKey(attrs)) || MISSING_SOURCE;
+    };
+    textSerializers.citation = ({ node }) => cite(node.attrs);
+    textSerializers.footnote = ({ node }) => `[${footnoteWords(node.attrs as FootnoteLike, cite)}]`;
+  }
+  return [...selection.ranges].sort((a, b) => a.$from.pos - b.$from.pos)
+    .map(({ $from, $to }) => getTextBetween(doc, { from: $from.pos, to: $to.pos }, { textSerializers }))
+    .join("\n\n");
+}
+
+/** ProseMirror uses the first clipboardTextSerializer. Register before Tiptap's default. */
+export const beforePlainCopy = (plugin: Plugin, plugins: readonly Plugin[]) => [plugin, ...plugins];
+
 /** The decorations, recomputed only when the document changes. `getStyle` is read on every recompute. With `schema`, a copy carries the texts. */
 export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: () => boolean = () => false, getName: () => string | null = () => null, schema?: Schema): Plugin {
   let view: EditorView | null = null;
@@ -126,7 +152,10 @@ export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: 
     labelStyle: (): LabelStyle => ({ style: getStyle(), footnote: getFootnote(), name: getName() }),
     view: (opened) => { view = opened; return { destroy: () => { view = null; } }; },
     props: {
-      ...(schema ? { clipboardSerializer: copySerializer(schema, getStyle, () => view?.state.doc) } : {}),
+      ...(schema ? {
+        clipboardSerializer: copySerializer(schema, getStyle, () => view?.state.doc),
+        clipboardTextSerializer: (_slice: unknown, owner: EditorView) => copyFieldText(owner.state, getStyle()),
+      } : {}),
       decorations(state) {
         const style = getStyle();
         const footnote = getFootnote();

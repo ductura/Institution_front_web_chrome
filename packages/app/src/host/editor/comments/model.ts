@@ -3,6 +3,7 @@
 // route exists yet: the port below is the smallest contract the plan implies, and a probe stands
 // in for it in tests. Success is shown only from the server's answer (B-6). Nothing here makes a
 // network call.
+import type { HistoryEvent } from "../../student/submission/history/contract";
 import { commentsHr as text } from "./messages.hr";
 
 export type Role = "student" | "teacher" | "collaborator";
@@ -19,6 +20,8 @@ export type Comment = {
   readonly place: Place;
   /** A comment on the whole work (D49): it has no place in the text, which is not the same as a place whose text is gone. */
   readonly general?: boolean;
+  /** A snapshot without a text range. Missing offsets do not imply that this subject was removed. */
+  readonly subject?: "node" | "title";
   readonly also: readonly Place[];
   readonly resolved: boolean;
   readonly answered?: boolean;
@@ -31,6 +34,14 @@ export type Comment = {
   /** ED-D-PRIJEDLOG: the teacher's text for the place, decided over the suggestion routes; absent or null when none. */
   readonly suggestion?: CommentSuggestion | null;
 };
+export function commentExcerpt(c: Comment): string | null {
+  if (c.general) return null;
+  const quote = c.place.quote.trim() ? `„${c.place.quote}”` : null;
+  if (!c.subject) return quote;
+  const label = c.subject === "title" ? "Komentar uz naslov rada" : "Komentar uz blok rada";
+  return quote ? `${label} ${quote}` : label;
+}
+
 export type CommentSuggestion = { readonly id: string; readonly text: string; readonly state: "pending" | "accepted" | "rejected" };
 export type Template = { readonly id: string; readonly text: string; readonly kind: Kind };
 
@@ -63,7 +74,7 @@ export interface CommentsPort {
 }
 
 export type Turn = "mentor" | "student";
-export type TurnFilter = "mine" | "other" | "new" | null;
+export type TurnFilter = "mine" | "other" | "new" | "submission" | null;
 
 /** Only a "must" comment from the mentor asks for the mentor's confirmation; others close when resolved. */
 export const needsConfirmation = (c: Comment): boolean => c.role === "teacher" && c.kind === "must";
@@ -79,6 +90,21 @@ export function turnOf(c: Comment): Turn | null {
 const mentorSide = (role: Role): boolean => role === "teacher";
 export const isMine = (turn: Turn | null, viewer: Role): boolean =>
   turn !== null && (viewer === "teacher" ? turn === "mentor" : viewer === "student" && turn === "student");
+
+/** IDE-R6: only receiptWork-bound submissions can identify a work. A newer unconfirmed
+ * submission might belong to this work too, so never substitute an older date for it. */
+export function lastSubmissionAt(events: readonly HistoryEvent[], documentId: string): number | null {
+  const withdrawn = new Set(events.filter((e) => e.kind === "withdrawal").map((e) => e.submissionId));
+  let last: Extract<HistoryEvent, { kind: "submission" }> | undefined;
+  for (const event of events) {
+    if (event.kind !== "submission" || withdrawn.has(event.submissionId)) continue;
+    if (event.documentId !== undefined && event.documentId !== documentId) continue;
+    if (!last || event.at > last.at || (event.at === last.at && event.attempt > last.attempt)) last = event;
+  }
+  if (!last || last.documentId !== documentId) return null;
+  const time = Date.parse(last.at);
+  return Number.isFinite(time) && new Date(time).toISOString() === last.at ? time : null;
+}
 
 /** New since the viewer last opened the card: someone else's comment or reply newer than `seen`. */
 export function isNew(c: Comment, viewer: Role, seen: number): boolean {
@@ -101,7 +127,7 @@ export const showFilters = (n: number, filter: TurnFilter, kind: Kind | null, fr
   n >= 4 || filter !== null || kind !== null || fresh > 0;
 
 /** Comments that pass the filters; the active one always stays so a click never makes it vanish. */
-export function applyFilters(list: readonly Comment[], viewer: Role, seen: number, turn: TurnFilter, kind: Kind | null, keepId: string | null): readonly Comment[] {
+export function applyFilters(list: readonly Comment[], viewer: Role, seen: number, turn: TurnFilter, kind: Kind | null, keepId: string | null, submittedAt: number | null = null): readonly Comment[] {
   return list.filter((c) => {
     if (c.id === keepId) return true;
     if (kind && c.kind !== kind) return false;
@@ -109,6 +135,7 @@ export function applyFilters(list: readonly Comment[], viewer: Role, seen: numbe
     if (turn === "mine") return isMine(t, viewer);
     if (turn === "other") return t !== null && !isMine(t, viewer);
     if (turn === "new") return isNew(c, viewer, seen);
+    if (turn === "submission") return submittedAt !== null && isNew(c, viewer, submittedAt);
     return true;
   });
 }

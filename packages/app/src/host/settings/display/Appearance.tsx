@@ -1,23 +1,15 @@
 "use client";
-import { useEffect, useState, useContext, createContext, useId, useRef, type ReactNode } from "react";
+import { useEffect, useState, useContext, useId, useRef, type ReactNode } from "react";
 import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
 import { useLocale } from "../../../i18n";
 import { Row } from "../pane/Pane";
 import pane from "../pane/settings.module.css";
+import { IconStudio } from "./IconStudio";
+import { DeskProvider,useDesk } from "./DeskSettings";
+import { BackgroundSlot } from "./StudentBackground";
 import { useLockedTheme, type LockedTheme } from "./theme-lock";
-export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
-export const faces = [
-  "Ductura",
-  "Newsreader",
-  "Instrument Sans",
-  "Literata",
-  "Sustav",
-  "Geist",
-  "Manrope",
-  "IBM Plex Sans",
-  "Source Serif 4",
-  "DM Sans",
-] as const;
+import {Appearance,SetAppearance,choices,defaults,faces,looks,parseAppearance,type Preferences} from "./LookState";
+export {parseAppearance} from "./LookState";
 const symbols = [
   "M4 5h16M4 12h3m4 0h9M4 19h3m4 0h9",
   "M4 8h16M4 16h10",
@@ -43,31 +35,6 @@ function Icon({ d }: { d: string }) {
   );
 }
 const key = "ductura.appearance.v1";
-const defaults = { look: "Original", face: "Ductura", theme: "dark", motion: "normal", surface: "normal", size: 1 };
-type Preferences = typeof defaults;
-const choices = {
-  look: looks,
-  face: faces,
-  theme: ["system", "dark", "light"],
-  motion: ["normal", "less", "off"],
-  surface: ["normal", "less", "off"],
-  size: [0.9, 1, 1.1, 1.2, 1.3],
-};
-export function parseAppearance(raw: string | null, previousTheme: string | null = null): Preferences {
-  const out = { ...defaults };
-  if (previousTheme === "light" || previousTheme === "dark") out.theme = previousTheme;
-  try {
-    const input: unknown = JSON.parse(raw ?? "null");
-    if (input && typeof input === "object")
-      for (const name of Object.keys(choices) as (keyof Preferences)[]) {
-        const value = (input as Record<string, unknown>)[name];
-        if ((choices[name] as readonly unknown[]).includes(value)) Object.assign(out, { [name]: value });
-      }
-  } catch {
-    /* Invalid browser preference. */
-  }
-  return out;
-}
 const themeKey = "ductura.theme";
 function keptTheme(): string | null {
   try {
@@ -76,8 +43,6 @@ function keptTheme(): string | null {
     return null; // Storage blocked, or the page is drawn on the server.
   }
 }
-const Appearance = createContext(defaults);
-const SetAppearance = createContext<((prefs: Preferences) => void) | null>(null);
 export function ProfileAppearance() {
   const prefs = useAppearance();
   const set = useContext(SetAppearance);
@@ -117,6 +82,7 @@ export function AppearanceButton({ className, art }: { className?: string; art?:
   );
 }
 export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [prefs, set] = useState(defaults),
     [ready, start] = useState(false),
     [open, toggle] = useState(false);
@@ -165,8 +131,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         return;
       }
     }
+    root.dataset.glide = prefs.glide;
     root.dataset.look = prefs.look;
-    root.dataset.face = prefs.face;
+    root.dataset.profileFace = prefs.face;
+    root.dataset.face = root.dataset.pageFace || prefs.face;
     root.dataset.surface = prefs.surface;
     root.dataset.animation = prefs.motion;
     root.dataset.textSize = String(Math.round(prefs.size * 100));
@@ -225,16 +193,35 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       ),
     [],
   );
+  function applyProfile(next:Preferences){
+    if(next.motion!==prefs.motion || next.size!==prefs.size){
+      const current=readDisplay(browserStorage);
+      saveDisplay({...current,
+        textSize:next.size===prefs.size?current.textSize:"100",
+        motion:next.motion===prefs.motion?current.motion:next.motion==="normal"?"system":"reduce"
+      },browserStorage);
+    }
+    set(next);
+  }
   return (
-    <Appearance.Provider value={prefs}>
-      <SetAppearance.Provider value={set}>{children}</SetAppearance.Provider>
-      {open && <Panel prefs={prefs} set={set} close={close} locked={locked} />}
-    </Appearance.Provider>
+    <DeskProvider><IconStudio/><Appearance.Provider value={prefs}>
+      <SetAppearance.Provider value={applyProfile}><BackgroundSlot.Provider value={slot}>{children}</BackgroundSlot.Provider></SetAppearance.Provider>
+      {open && <Panel slot={slot} setSlot={setSlot} prefs={prefs} set={set} close={close} locked={locked} />}
+    </Appearance.Provider></DeskProvider>
   );
 }
-type PanelProps = { prefs: Preferences; set: (p: Preferences) => void; close: () => void; locked: LockedTheme | null };
-function Panel({ prefs, set, close, locked }: PanelProps) {
+type PanelProps = { slot: HTMLElement | null; setSlot: (node: HTMLDivElement | null) => void; prefs: Preferences; set: (p: Preferences) => void; close: () => void; locked: LockedTheme | null };
+function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   const panel = useRef<HTMLElement>(null);
+  const [custom, setCustom] = useState(false);
+  useEffect(() => {
+    if (!slot) return;
+    const sync = () => setCustom(slot.childElementCount > 0);
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(slot, { childList: true });
+    return () => observer.disconnect();
+  }, [slot]);
   const lockNote = useId();
   const lockText = useLocale().app.profile.display.theme.locked;
   useEffect(() => {
@@ -262,7 +249,22 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
       target?.focus({ preventScroll: true });
     };
   }, []);
+  const restore = useRef<(()=>void)|undefined>(undefined);
+  useEffect(()=>()=>{restore.current?.();},[]);
+  const trial=(field:"look"|"glide",next:string)=>{
+    restore.current?.();
+    const root=document.documentElement;
+    const before=root.dataset[field];
+    root.dataset[field]=next;
+    restore.current=()=>{
+      if(root.dataset[field]===next){
+        if(before===undefined)delete root.dataset[field];else root.dataset[field]=before;
+      }
+      restore.current=undefined;
+    };
+  };
   function change(patch: Partial<Preferences>) {
+    restore.current=undefined;
     const current = readDisplay(browserStorage);
     if (patch.size !== undefined || patch.motion !== undefined)
       saveDisplay(
@@ -277,7 +279,24 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
       );
     set({ ...prefs, ...patch });
   }
-  const reset = () => change(locked === null ? defaults : { ...defaults, theme: prefs.theme });
+  const {owner}=useDesk();
+  const askKey=owner+".skipReset";
+  const [skip,omit]=useState(false);
+  const [unchanged,inform]=useState(false);
+  useEffect(()=>{if(!unchanged)return;const id=window.setTimeout(()=>inform(false),2200);return ()=>window.clearTimeout(id);},[unchanged]);
+  useEffect(()=>{
+    try{omit(localStorage.getItem(askKey)==="1");}catch{omit(false);}
+  },[askKey]);
+  function skipQuestion(next:boolean){
+    omit(next);
+    try{if(next)localStorage.setItem(askKey,"1");else localStorage.removeItem(askKey);}catch{/* current panel only */}
+  }
+  const reset = () => {
+    restore.current?.();
+    if(slot && !slot.dispatchEvent(new CustomEvent("request-reset",{cancelable:true,detail:{skip,disable:()=>skipQuestion(true),unchanged:()=>inform(true)}})))return;
+    slot?.dispatchEvent(new Event("reset"));
+    change(locked === null ? defaults : { ...defaults, theme: prefs.theme });
+  };
   const select = (title: string, name: "face" | "motion" | "surface", pairs: string[][]) => (
     <label>
       {title}
@@ -304,7 +323,7 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
       <div className="inner">
         <div className="modes" role="group" aria-label="Stil">
           {looks.map((name, i) => (
-            <button key={name} onClick={() => change({ look: name })} aria-pressed={prefs.look === name}>
+            <button key={name} onPointerEnter={e=>{if(e.pointerType==="mouse")trial("look",name);}} onPointerLeave={()=>restore.current?.()} onClick={() => change({ look: name })} aria-pressed={prefs.look === name}>
               <Icon d={symbols[i]!} />
               {name}
             </button>
@@ -324,6 +343,8 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
           ))}
         </div>
         {locked === null ? null : <p id={lockNote}>{lockText}</p>}
+        <div ref={setSlot} className="studentBackgroundSlot" />
+        {!custom && <>
         {select(
           "Font",
           "face",
@@ -349,6 +370,17 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
             </button>
           </div>
         </div>
+        </>}
+        <details className="extraAppearance" open={!custom || undefined}>
+        <summary>Dodatne postavke</summary>
+        <div className="themeStyles"><strong>Klizač teme</strong>
+          {["Glatko","Opruga","Brzo","Polako","Odmah"].map((label,i)=>{
+            const mode=choices.glide[i]!;
+            return <button type="button" key={mode} aria-pressed={prefs.glide===mode}
+              onPointerEnter={e=>{if(e.pointerType==="mouse")trial("glide",mode);}} onPointerLeave={()=>restore.current?.()}
+              onClick={()=>change({glide:mode})}>{label}<i aria-hidden="true"/></button>;
+          })}
+        </div>
         {select("Animacije", "motion", [
           ["normal", "Standardne"],
           ["less", "Smanjene"],
@@ -359,7 +391,10 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
           ["less", "Smanjena"],
           ["off", "Isključena"],
         ])}
-        <p>Promjene vrijede za sve uloge i pamte se u ovom pregledniku.</p>
+        {custom && <label className="askReset"><input type="checkbox" checked={!skip} onChange={e=>skipQuestion(!e.target.checked)}/>Pitaj prije vraćanja izgleda</label>}
+        </details>
+        <p>Postavke vrijede za sve uloge. Osobni izgledi čuvaju se u ovom pregledniku do odjave.</p>
+        {unchanged && <small role="status">Već koristiš zadani izgled.</small>}
         <button className="reset" onClick={() => reset()}>
           Vrati zadani izgled
         </button>

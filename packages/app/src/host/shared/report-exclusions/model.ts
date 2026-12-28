@@ -1,5 +1,7 @@
 // The pure part of "Isključeno iz izvještaja" (IZVJ-UKLONI-IZVOR-LOGIKA; API 1.395.0, work.report-exclusions.*).
 // Nothing here is summed, ranked or turned into a measure; the rows keep the server's order.
+import { inBlockText } from "@/client/origin-segments";
+
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { kindLabel } from "../provenance/origin-model";
 import { originText } from "../provenance/origin-messages.hr";
@@ -92,19 +94,20 @@ function fallbackLabel(target: ExclusionTarget): string {
   return target.kind === "origin_segment" ? t.targetRangeEarlier(target.start + 1, target.end) : t.targetMatchGone;
 }
 
-type RangeIn = { readonly blockId: string; readonly start: number; readonly end: number; readonly kind: string; readonly unknownInput?: boolean };
+type RangeIn = { readonly blockId: string; readonly start: number; readonly end: number; readonly kind: string; readonly unknownInput?: boolean; readonly note?: number };
 type FindingIn = { readonly segmentRef: string; readonly messageId: string };
 
 /**
  * The items of the report that can be excluded: the marked ranges that are not typed (the ones the report
  * draws attention to) and the findings of the match with an answer of the assistant, in the server's order.
  * The block number counts the blocks as they first appear among the ranges; it names a place, never a size.
+ * A range of a note (ED-POB-37) is not offered: the target names no note, so it would exclude the block's own words.
  */
 export function candidatesOf(revision: number | null, ranges: readonly RangeIn[], findings: readonly FindingIn[]): readonly Candidate[] {
   const blocks = new Map<string, number>();
   const out: Candidate[] = [];
   if (revision !== null) {
-    for (const r of ranges) {
+    for (const r of ranges.filter(inBlockText)) {
       if (!blocks.has(r.blockId)) blocks.set(r.blockId, blocks.size + 1);
       if (r.kind === "typed") continue;
       const target: ExclusionTarget = { kind: "origin_segment", revision, blockId: r.blockId, start: r.start, end: r.end };

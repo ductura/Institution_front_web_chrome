@@ -119,3 +119,27 @@ it("groups the column by session and leaves what belongs to none under its own d
   expect(Array.from(host.querySelectorAll("li a"), (e) => e.textContent)).toEqual(["Prikaži mjesto u radu →"]);
   expect(host.textContent).not.toMatch(/\d{1,2}:\d{2}/);
 });
+
+it("R-53: a way of the legend leads to its first paragraph, only where the page asks", async () => {
+  await act(async () => { root.render(h(TextOrigin, { documentId: "d", call: async () => TEXT, replayHref: "/r", legendLinks: true })); });
+  expect([...host.querySelectorAll("header li a")].map((a) => [a.textContent, a.getAttribute("href")]))
+    .toEqual([["Upisano", "/r?iz=summary&odlomak=p1"], ["Zalijepljeno 1", "/r?iz=summary&odlomak=p2"]]);
+});
+
+it("describes only the empty list when the submitted text carries an import without a separate event", async () => {
+  const text = placeRanges(3, [{ id: "p", heading: false, text: "Crvene jabuke dozrijevaju u rujnu. Ubrali smo ih dvadeset." }], [
+    { blockId: "p", start: 0, end: 34, kind: "imported_file", segmentRef: null },
+    { blockId: "p", start: 34, end: 58, kind: "unknown_input", segmentRef: null },
+  ]);
+  const call = async (): Promise<TextRead> => ({ kind: "text", text });
+  await act(async () => {
+    root.render(h("div", {},
+      h(TextOrigin, { plain: true, legendLinks: true, documentId: "d", call, replayHref: "/r" }),
+      h(Talk, { plain: true, versions: [], moments: [], unlisted: NOTHING, replayHref: "/r" })));
+  });
+  expect(host.querySelector("header li[data-kind=import]")?.textContent).toBe("Uvezeno 1");
+  const places = host.querySelector('section[aria-labelledby="za-razgovor"]')!;
+  expect(places.querySelector("h2")?.textContent).toBe("Važna mjesta");
+  expect(places.querySelector("a")).toBeNull();
+  expect(places.querySelector("p")?.textContent).toBe("Na ovom popisu nema izdvojenih događaja ni napomena.");
+});

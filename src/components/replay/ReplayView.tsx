@@ -23,6 +23,7 @@ import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
+import { editText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -202,7 +203,7 @@ export function ReplayPlayerView({ player }: { player: Player }) {
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const parts: ChangePart[] = touchedHistories.flatMap(({ id, history }) => {
     const entry = history.find((e) => e.entry === "change" && e.index === n);
-    return entry?.entry === "change" ? [{ ordinal: ordinal(id), removed: entry.removed, inserted: entry.inserted }] : [];
+    return entry?.entry === "change" ? [{ ordinal: ordinal(id), ...editText(entry) }] : [];
   });
   const edits = n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>();
   const live = n === 0 || change === null ? t.startLive : describeChange(n, change.kind, parts, change);

@@ -59,7 +59,7 @@ const HISTORY = { extensions: [{ id: "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e6a1", sco
 const LISTS = /^(Za predati|Čeka potvrdu uputa|Predano|Rok prošao)$/;
 const rowsOf = (page: Page) => page.getByRole("list", { name: LISTS }).getByRole("listitem");
 /** The row in the list; on a phone the chosen work opens inside it, so its button is asked for. */
-const rowOf = (page: Page, title: string) => rowsOf(page).filter({ hasText: title }).locator("[aria-expanded]");
+const rowOf = (page: Page, title: string) => rowsOf(page).locator(":scope > button[aria-expanded]").filter({ hasText: title });
 /** Chooses the work and gives its panel. */
 async function choose(page: Page, title: string) {
   const row = rowOf(page, title);

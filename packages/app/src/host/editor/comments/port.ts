@@ -30,6 +30,7 @@ export type CommentsPortDeps = {
 };
 
 const bodyOf = (c: ThreadComment): string => c.body ?? text.deleted;
+const isGeneral = (thread: CommentThread): boolean => thread.anchor === null && !thread.place && !thread.invalidAnchor;
 const timeOf = (c: ThreadComment): number => Date.parse(c.createdWindow);
 
 /** One thread of the route as a card comment; `anchors` remembers each place's anchor. */
@@ -43,7 +44,8 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     anchors?.set(found, anchor);
     return found;
   };
-  const place: Place = thread.anchor ? placeOf(thread.anchor) : { from: 0, to: 0, quote: "", lost: true };
+  // A title or a node has no text offsets. Keep its snapshot without guessing where it is today.
+  const place: Place = thread.anchor ? placeOf(thread.anchor) : { from: 0, to: 0, quote: thread.place?.quote ?? "", lost: true };
   const replies: Reply[] = rest.map((r) => ({ id: r.id, role: r.role, text: bodyOf(r), ts: timeOf(r) }));
   return {
     id: thread.id,
@@ -51,7 +53,8 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     kind: thread.kind ?? null,
     text: first ? bodyOf(first) : "",
     place,
-    general: thread.anchor === null,
+    general: isGeneral(thread),
+    ...(!thread.anchor && thread.place ? { subject: thread.place.type } : {}),
     also: (thread.also ?? []).map(placeOf),
     resolved: thread.state === "resolved",
     answered: thread.state === "answered",
@@ -62,7 +65,7 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     ts: first ? timeOf(first) : 0,
     replies,
     template: null,
-    // A suggestion belongs to a place: a general thread never carries one.
+    // A suggestion needs a text anchor, including when a whole block has a quote.
     suggestion: thread.anchor === null ? null : thread.suggestion ?? null,
   };
 }
@@ -134,15 +137,15 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
       const anchor = deps.anchorFor?.(input.place) ?? null;
       if (!anchor) return refused;
       const body = input.text.normalize("NFC");
-      // The route answers without the new thread: the newest of this person's threads with this text.
+      // Match only an own text thread, even if a later whole block has the same comment.
       return write(documentId, () => createComment(documentId, body, anchor, current, deps.options),
-        (ts) => ts.filter((t) => t.comments[0]?.isOwn && t.comments[0].body === body).at(-1));
+        (ts) => ts.filter((t) => t.anchor !== null && t.comments[0]?.isOwn && t.comments[0].body === body).at(-1));
     },
-    // D49: a comment on the whole work has anchor null; found again as the newest own thread of that text with no anchor.
+    // D49: a general comment has neither a text anchor nor a title or node place.
     async createGeneral(documentId, text) {
       const body = text.normalize("NFC");
       return write(documentId, () => createGeneralComment(documentId, body, undefined, current, deps.options),
-        (ts) => ts.filter((t) => t.anchor === null && t.comments[0]?.isOwn && t.comments[0].body === body).at(-1));
+        (ts) => ts.filter((t) => isGeneral(t) && t.comments[0]?.isOwn && t.comments[0].body === body).at(-1));
     },
     // D47: the teacher of the work confirms the resolution or sends the thread back (409 unless resolved, "must" and unconfirmed).
     confirm: (documentId, threadId) =>

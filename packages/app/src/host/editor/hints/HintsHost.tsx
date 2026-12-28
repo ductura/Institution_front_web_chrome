@@ -13,6 +13,7 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { requestCiteAtCaret } from "../../../../../../src/components/editor/triggers/TriggerPopover.tsx";
 import { HELP_CHANGED, readHelp, settingsKey, type HelpSettings } from "../../../../../../src/components/editor/help/preferences.ts";
+import { expansionKey, expansionPlugin } from "../phrases/expansion";
 import { loadTerms } from "../right/pregled-model";
 import { requestPregledView } from "../right/pregled-view";
 import { hintsAt, replacementFor, type Hint } from "./hints-model";
@@ -38,6 +39,12 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
   const anchor = useMemo(() => ({ current: editor && !editor.isDestroyed ? editor.view.dom : null }), [editor]);
 
   useEscLayer(pick !== null, () => { setPick(null); setPhrases(false); }, { popover: true, returnTo: () => anchor.current });
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !scope) return;
+    editor.registerPlugin(expansionPlugin(scope));
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(expansionKey); };
+  }, [editor, scope]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

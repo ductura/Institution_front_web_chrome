@@ -25,7 +25,11 @@ export function listenUnderlineKey(editor: Editor, toggle: () => void): () => vo
   // The list advertises this shortcut only while this editor handles it, even on mobile.
   root.dataset.underlineShortcut = "true";
   root.addEventListener("keydown", onKey);
+  // The same decision lets a paste bring its underline.
+  const storage = (editor.storage as unknown as { underline?: { paste: boolean } } | undefined)?.underline;
+  if (storage) storage.paste = true;
   return () => {
+    if (storage) storage.paste = false;
     root.removeEventListener("keydown", onKey);
     delete root.dataset.underlineShortcut;
   };

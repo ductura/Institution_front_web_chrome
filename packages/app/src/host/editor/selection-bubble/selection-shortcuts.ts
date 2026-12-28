@@ -3,19 +3,25 @@ import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Editor
 import type { EditorView } from "@tiptap/pm/view";
 
 import { enableBlockEscape } from "@/components/editor/use-sheet-esc";
-import { numberedHeadings } from "../../../../../editor-core/src/outline/index.ts";
+import { headingPosition, numberedHeadings } from "../../../../../editor-core/src/outline/index.ts";
+import { chapterRange, ONLY_CHAPTER_KEY, onlyChapterKey } from "../left/only-chapter";
 import { atUnit, unitRange, type Span } from "./selection-unit";
 
 export const selectionShortcutsKey = new PluginKey("selectionShortcuts");
 
-function chapterRange(state: EditorState): Span | null {
-  const { doc, selection } = state;
+function* chapterRanges({ doc, selection }: EditorState): Generator<Span> {
   const headings = numberedHeadings(doc);
-  const start = headings.findLast((h) => h.pos < selection.from);
-  if (!start) return null;
-  const end = headings.find((h) => h.pos > start.pos && h.level <= start.level)?.pos ?? doc.content.size;
-  const last = Selection.findFrom(doc.resolve(end), -1, true);
-  return last ? { from: start.pos + 1, to: last.head } : null;
+  // Walk outward from the nearest heading. An earlier sibling cannot contain this selection.
+  let level = Infinity;
+  for (let i = headings.findLastIndex((h) => h.pos < selection.from); i >= 0; i--) {
+    const start = headings[i]!;
+    if (start.level >= level) continue;
+    level = start.level;
+    const end = headings.find((h) => h.pos > start.pos && h.level <= level)?.pos ?? doc.content.size;
+    const last = Selection.findFrom(doc.resolve(end), -1, true);
+    if (last) yield { from: start.pos + 1, to: last.head };
+    if (level === 1) break;
+  }
 }
 
 function widen(state: EditorState): Span | null {
@@ -26,8 +32,10 @@ function widen(state: EditorState): Span | null {
     const range = unitRange(state, unit);
     if (grows(range)) return range;
   }
-  const chapter = chapterRange(state);
-  return grows(chapter) ? chapter : null;
+  for (const chapter of chapterRanges(state)) {
+    if (grows(chapter)) return chapter;
+  }
+  return null;
 }
 
 function select(view: EditorView, anchor: number, head: number) {
@@ -93,6 +101,14 @@ export function selectionShortcuts() {
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return false;
           if (!inlineAtom && !(selection instanceof TextSelection)) return false;
           const range = widen(view.state);
+          const only = onlyChapterKey(view.state);
+          if (only !== null) {
+            // Hidden blocks still belong to the document. Consume the shortcut at the
+            // visible boundary so native selection cannot continue into a hidden parent.
+            const pos = headingPosition(view.state, only);
+            const visible = pos === null ? null : chapterRange(view.state.doc, pos);
+            if (!range || !visible || range.from <= visible.start || range.to >= visible.end) return true;
+          }
           if (!range) return false;
           return event.key === "ArrowUp" ? select(view, range.to, range.from) : select(view, range.from, range.to);
         }
@@ -103,6 +119,16 @@ export function selectionShortcuts() {
         const block = view.nodeDOM(selection.$head.before());
         const rtl = block instanceof Element && getComputedStyle(block).direction === "rtl";
         const right = (event.key === "ArrowRight") !== rtl;
+        // A hidden sibling still exists in the document. Stop both native text
+        // extension and the explicit step from a selected inline atom at its edge.
+        const edge = selection instanceof NodeSelection && !right ? selection.$from : selection.$head;
+        if (edge.parentOffset === (right ? edge.parent.content.size : 0)) {
+          const only = ONLY_CHAPTER_KEY.getState(view.state);
+          if (only?.key != null) {
+            const boundary = right ? edge.after() : edge.before();
+            if (only.set.find(boundary, boundary).some((d) => (right ? d.from : d.to) === boundary)) return true;
+          }
+        }
         if (selection instanceof NodeSelection) return extendNode(view, selection, right);
         const atom = right ? selection.$head.nodeAfter : selection.$head.nodeBefore;
         if (!atom?.isInline || !atom.isAtom || atom.isText) return false;

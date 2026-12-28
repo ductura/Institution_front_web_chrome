@@ -10,6 +10,7 @@ import { createEditorExtensionsV3, createEditorExtensionsV4 } from "@/editor";
 
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { requestedAction, requestSelectionAction } from "./selection-action-event";
+import { objectAtMenu, opensObject, removeObject } from "./object-at-menu";
 import { TextMenu } from "./TextMenu";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -117,7 +118,7 @@ describe("TextMenu", () => {
     const quotes: string[] = [];
     editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
     expect(quotes).toEqual(["rečenica"]);
-    expect(requestedAction(new CustomEvent("x", { detail: "cut" }))).toBeNull();
+    expect(requestedAction(new CustomEvent("x", { detail: "copy" }))).toBeNull();
   });
 
   it("changes the case of the selection and reports a paragraph at the document edge (ED-OGL-3)", async () => {
@@ -205,6 +206,49 @@ describe("TextMenu", () => {
       view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 11)));
     });
   };
+
+  it("refuses a stale footnote after the document shrinks, including an already prepared open action", async () => {
+    await withNote();
+    const e = editor!;
+    const object = objectAtMenu(e, null, true)!;
+    const open = opensObject(e, object)!;
+    await rightClick();
+    act(() => { e.commands.clearContent(); });
+    const before = e.state;
+    expect(before.doc.content.size).toBeLessThan(object.pos);
+    expect(removeObject(e, object)).toBe(false);
+    expect(opensObject(e, object)).toBeNull();
+    expect(open).not.toThrow();
+    await act(async () => { item("Ukloni")!.click(); });
+    expect(menu()).toBeNull();
+    expect(e.state.doc).toBe(before.doc);
+    expect(e.state.selection.eq(before.selection)).toBe(true);
+  });
+
+  it.each(["replacement", "selection"])("does not apply the old picture menu after a %s change", async (change) => {
+    const attrs = { attachmentId: WORK, widthPercent: 100, align: "center", landscape: false, alt: "Prva slika." };
+    const at = await append("image", attrs);
+    const e = editor!;
+    act(() => { e.commands.setNodeSelection(at); });
+    await rightClick();
+    act(() => {
+      if (change === "replacement") {
+        const node = e.schema.nodes.image!.create({ ...attrs, alt: "Druga slika." });
+        const tr = e.state.tr.replaceWith(at, at + 1, node);
+        e.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+      } else {
+        e.commands.setTextSelection(3);
+      }
+    });
+    let requests = 0;
+    e.view.dom.addEventListener("ductura-image-action", () => { requests++; });
+    const before = e.state;
+    await act(async () => { item("Zamijeni sliku")!.click(); });
+    expect(requests).toBe(0);
+    expect(menu()).toBeNull();
+    expect(e.state.doc).toBe(before.doc);
+    expect(e.state.selection.eq(before.selection)).toBe(true);
+  });
 
   it("on a footnote offers what can be done with it, never the items for selected text (NAR-5)", async () => {
     await withNote();

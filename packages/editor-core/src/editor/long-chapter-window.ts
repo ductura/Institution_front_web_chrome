@@ -114,13 +114,23 @@ const remembered = new WeakMap<EditorView, EditorState>();
 function rememberSizes(view: EditorView): void {
   if (remembered.get(view) === view.state) return;
   remembered.set(view, view.state);
-  const kept = view.dom.querySelector(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`) !== null;
+  // Only a real paragraph can wrap around a page end. Hiding the ends in
+  // empty boxes alone would force a layout of the whole chapter for nothing.
+  const elements = controllers.get(view)?.elements;
+  if (!elements) return;
+  let kept = false;
+  for (const [el, { drawn }] of elements) {
+    if (drawn && el.childElementCount && el.querySelector(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`)) {
+      kept = true;
+      break;
+    }
+  }
   const { minHeight } = view.dom.style;
   if (kept) {
     view.dom.style.minHeight = `${view.dom.offsetHeight}px`;
     view.dom.setAttribute(LONG_CHAPTER_READING_ATTRIBUTE, "");
   }
-  for (const [el, { drawn }] of controllers.get(view)?.elements ?? []) if (drawn) rememberSize(drawn(), el as HTMLElement);
+  for (const [el, { drawn }] of elements) if (drawn) rememberSize(drawn(), el as HTMLElement);
   if (kept) {
     view.dom.removeAttribute(LONG_CHAPTER_READING_ATTRIBUTE);
     view.dom.style.minHeight = minHeight;
@@ -151,6 +161,9 @@ const supportsPlaceholders = () => typeof IntersectionObserver !== "undefined";
 export function readSelection(view: EditorView): void {
   if (!view.composing) (view as EditorView & { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
 }
+
+/** Whether a button is held in the text now, as ProseMirror itself keeps it. */
+const pressed = (view: EditorView): boolean => Boolean((view as EditorView & { input?: { mouseDown?: unknown } }).input?.mouseDown);
 
 function dispatchViewport(view: EditorView, viewport: Viewport | null): void {
   const current = longChapterKey.getState(view.state)?.viewport ?? null;
@@ -446,6 +459,14 @@ export const LongChapterWindow = Extension.create<Options>({
             // `keepArrowedBlock` lets go of a selected block, so a caret that strayed from it is still not believed.
             keydown(view, event) {
               if (!event.isComposing && event.keyCode !== 229) readSelection(view);
+              return false;
+            },
+            // A window that closes gives the focus back, and the browser then puts the caret at the start of the work.
+            // ProseMirror puts its own back 20 ms later; whatever read the caret meanwhile believed the browser if the text
+            // had been clicked just before, and the command changed the first paragraph. So it is put back at once.
+            // A press in the text brings its own caret, which is left alone.
+            focus(view) {
+              if (view.editable && !view.composing && !pressed(view)) view.focus();
               return false;
             },
           },

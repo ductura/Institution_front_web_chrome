@@ -202,7 +202,7 @@ describe("ED-POB-16: resolveConflict, the order of a choice", () => {
     const order: string[] = [];
     const adopt = vi.fn(async () => { order.push("adopt"); return { kind: "adopted" as const, meta, keptOver: 3 }; });
     const keepServer = vi.fn(async () => { order.push("point"); return point; });
-    return { order, adopt, keepServer, deps: { local: () => local, keepServer, adopt } };
+    return { order, adopt, keepServer, deps: { reviewedRevision: 6, local: () => local, keepServer, adopt } };
   };
 
   it("both: names the server's version first, then takes exactly that revision together with the local text", async () => {
@@ -233,13 +233,30 @@ describe("ED-POB-16: resolveConflict, the order of a choice", () => {
     expect(await resolveConflict("both", { ...deps, adopt: async () => ({ kind: "refused", code: "other_revision" }) })).toBe("refused");
   });
 
-  it("one side: no point is made, any newest revision is taken, and only \"mine\" keeps the local text", async () => {
-    for (const [choice, keep] of [["mine", mine], ["server", null]] as const) {
-      const { order, adopt, deps } = run({ kind: "saved", revision: 7 });
-      expect(await resolveConflict(choice, deps)).toBe("done");
-      expect(order).toEqual(["adopt"]);
-      expect(adopt).toHaveBeenCalledWith(keep, undefined);
+  it("server takes the latest revision without a checkpoint or a kept text", async () => {
+    const { order, adopt, deps } = run({ kind: "saved", revision: 7 });
+    expect(await resolveConflict("server", deps)).toBe("done");
+    expect(order).toEqual(["adopt"]);
+    expect(adopt).toHaveBeenCalledWith(null, undefined);
+  });
+
+  it("mine takes only the reviewed revision without a checkpoint and refuses an unseen change", async () => {
+    const { order, adopt, deps } = run({ kind: "saved", revision: 7 });
+    expect(await resolveConflict("mine", deps)).toBe("done");
+    expect(order).toEqual(["adopt"]);
+    expect(adopt).toHaveBeenCalledWith(mine, 6);
+    const moved = vi.fn(async () => ({ kind: "refused" as const, code: "other_revision" }));
+    expect(await resolveConflict("mine", { ...deps, adopt: moved })).toBe("refused");
+    expect(moved).toHaveBeenCalledWith(mine, 6);
+    expect(deps.keepServer).not.toHaveBeenCalled();
+  });
+
+  it("mine never falls back to the newest version for an invalid revision", async () => {
+    const { deps, order } = run({ kind: "saved", revision: 7 });
+    for (const reviewedRevision of [NaN, -1, 1.5]) {
+      expect(await resolveConflict("mine", { ...deps, reviewedRevision })).toBe("unavailable");
     }
+    expect(order).toEqual([]);
   });
 });
 

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import vectors from "@/client/migration-contract-vectors.generated.json";
 import { DEMO_FAST_PATH } from "@/lib/i18n/demo-fast-path.hr";
 
 import { FAST_PATH_REFRESH_MS, readFastPath, readRevisionPreview, startFastPathReader } from "./read";
@@ -30,6 +31,31 @@ describe("assignment read", () => {
     expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: empty })).toEqual({ kind: "ok", students: [] });
     expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: denied })).toEqual({ kind: "signedOut" });
     expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: unexpected })).toEqual({ kind: "unavailable" });
+  });
+});
+
+// OS-2: the contract's vector of 1.509.0, a record whose summary carries stepsNotReceived.
+describe("steps not received (OS-2)", () => {
+  it("accepts the roster with the field", async () => {
+    const body = vectors.find((v) => v.route === "teacher.fast-path.post" && v.name === "students-steps-not-received")!.response.body;
+    expect(JSON.stringify(body)).toContain("stepsNotReceived");
+    expect((await readFastPath(assignmentId, { baseUrl, fetchImpl: answer(body) })).kind).toBe("ok");
+  });
+});
+
+// Times come from different device clocks, so either order is valid.
+describe.each([["reversed", "2026-10-19T12:05:00.000Z", "2026-10-19T08:41:00.000Z"], ["equal", "2026-10-19T08:41:00.000Z", "2026-10-19T08:41:00.000Z"]])("%s times in a roster", (_, previousEndedAt, nextStartedAt) => {
+  it("keep every student, for both kinds of gap", async () => {
+    const roster = vectors.find((v) => v.route === "teacher.fast-path.post" && v.name === "students-steps-not-received")!.response.body as unknown as
+      { kind: string; students: { id: string; record: { summary: Record<string, unknown> } | null }[] };
+    const body = structuredClone(roster);
+    const first = body.students.find((s) => s.record)!;
+    first.record!.summary.gaps = { evidenceKind: "observed", items: [{ previousEndedAt, nextStartedAt }] };
+    first.record!.summary.stepsNotReceived = { evidenceKind: "declared", items: [{ previousEndedAt, nextStartedAt }] };
+    first.record!.summary.recordState = "has_gaps";
+    const students = [first, { ...started, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d09" }, pending];
+    const result = await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students }) });
+    expect(result).toEqual({ kind: "ok", students });
   });
 });
 
@@ -95,5 +121,30 @@ describe("refresh", () => {
     expect(onChange).toHaveBeenLastCalledWith({ state: "signedOut" });
     expect(read).toHaveBeenCalledTimes(3);
     stop();
+  });
+});
+
+describe("a record that cannot be read", () => {
+  const summary = started.record!.summary;
+  const broken: [string, unknown][] = [
+    ["a field the contract does not name", { ...started.record, privateNotes: ["Radna bilješka"] }],
+    ["a missing field", { pastesWithoutSource: 0, blocks: [] }],
+    ["a summary that contradicts itself", { ...started.record, summary: { ...summary, recordState: summary.recordState === "complete" ? "has_gaps" : "complete" } }],
+  ];
+
+  it.each(broken)("is unavailable for that student alone: %s", async (_, record) => {
+    const other = { ...started, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d03" };
+    const result = await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students: [{ ...started, record }, other, pending] }) });
+    expect(result).toEqual({ kind: "ok", students: [{ ...started, record: null, recordUnavailable: true }, other, pending] });
+    expect(JSON.stringify(result)).not.toContain("Radna bilješka");
+  });
+
+  it("does not loosen the envelope", async () => {
+    for (const body of [
+      { kind: "ok", students: [{ ...started, record: "" }] },
+      { kind: "ok", students: [{ ...pending, record: {} }] },
+      { kind: "ok", students: [{ ...started, recordUnavailable: true }] },
+      { kind: "ok", students: [started], extra: 1 },
+    ]) expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: answer(body) })).toEqual({ kind: "unavailable" });
   });
 });

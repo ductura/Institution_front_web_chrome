@@ -41,3 +41,10 @@
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
+
+.stage[tabindex="0"]:focus-visible { outline: 2px solid var(--rp-ring); outline-offset: -3px; }
+
+/* Keep the original text styles and the replay's wash. The boundary also reads without colour. */
+.stage [data-imported] {
+  border-bottom: 1px dashed currentColor;
+}

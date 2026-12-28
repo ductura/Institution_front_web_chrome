@@ -46,6 +46,7 @@ import { AssistantMatchNoticeHost } from "../editor/assistant-match-notice/Assis
 import { PasteOffers } from "../editor/paste-offers/PasteOffers";
 import { PasteSourceHost } from "../editor/paste-source/PasteSourceHost";
 import { PasteImagesHost } from "../editor/paste-images/PasteImagesHost";
+import { PasteFormatHost } from "../editor/paste-format/PasteFormatHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
 import { ImportHost } from "../editor/import/ImportHost";
@@ -118,6 +119,8 @@ import { SampleADialogsHost } from "../editor/ogl-naredbe-a/SampleADialogs";
 import { requestSampleA } from "../../../../../src/components/editor/commands/sample-a-request.ts";
 import { OglViewsHost } from "../editor/ogl-naredbe-b/OglViewsHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
+import { LeaveWorkHost } from "../editor/leave-work/LeaveWorkHost";
+import { leaveWork } from "../leave-work";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
 import { lateNoteFor } from "./submission/submit/late-note";
@@ -307,7 +310,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             <ReadOnlyMentor role="student" submitted documentId={documentId} submittedAt={after.submitted.at} />
             <SharedPlan documentId={documentId} role="student" readOnly />
             <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
-            <SubmittedOrigin documentId={documentId} assignmentId={assignmentId} submittedAt={after.submitted.at} replayHref={replayLink(replayPage, "submitted")} />
+            <SubmittedOrigin documentId={documentId} assignmentId={assignmentId} submittedAt={after.submitted.at} replayHref={replayPage} />
             <DirectEditSettingHost documentId={documentId} here={here} submitted /></>} /> });
       };
       if (frame.view === "draft" && kind === "text" && !spreadsheet && returned !== null) return showSubmitted(returned);
@@ -331,7 +334,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             startContent={startContentFor(readTemplate)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} bare />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} openStyle={openStyleDialog} /><CodeRunMount assignmentId={assignmentId} />
-              <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} />
+              <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} underlineAvailable={ctx.underlineAvailable} />
               <PasteOffers>
                 {/* ED-76: a paste that holds a quote from the source notebook offers its citation. */}
                 <PasteSourceHost documentId={ctx.documentId} />
@@ -341,9 +344,11 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <PasteLinesHost />
                 {/* ED-POB-92: after a passage from Word, the pictures it left out, each in the place of its mark. */}
                 <PasteImagesHost assignmentId={assignmentId} schemaVersion={ctx.confirmedWorkSchemaVersion} />
+                {/* ED-POB-11: a paste that lost a part of its look says so in one line. */}
+                <PasteFormatHost />
               </PasteOffers></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
-              openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
+              openOrigin={() => leaveWork(() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`)))} />}
             literature={({ documentId }) => <LiteratureList assignmentId={assignmentId}
               // ED-OGL-7: "Stanje literature" opens from the sample's "Uskladi literaturu", in its window.
               sync={(close) => <BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} onClose={close} />} />}
@@ -362,7 +367,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <ResumeEntry workId={assignmentId} editor={editor} />
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
                   replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "mentor")}
-                  onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
+                  onOrigin={() => leaveWork(() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`)))} />
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 {/* Keep Drive actions in the always available work group, inside the viewport. */}
                 <GdocsHost documentId={documentId} />
@@ -372,7 +377,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <SimilarityLink documentId={documentId}><p><a href={appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}/podudarnost`)}>{similarityMessages.title}<LinkArrow /></a></p></SimilarityLink>
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
-                <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} useLate={useLate} onNavigate={(href) => router.push(href)} />
+                <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} useLate={useLate} onNavigate={(href) => leaveWork(() => router.push(href))} />
                 {/* WEB-PRILOZI-ISTR: the work's research attachments under "Predaja rada": the card reads its list once seen,
                     and growing below the block never moves it out of view. */}
                 <AttachmentsCard assignmentId={assignmentId} readOnly={submitted} onSignedOut={() => goToSignIn(here)} />
@@ -430,6 +435,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <WorkHistoryHost documentId={documentId} assignmentId={assignmentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")} />
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
+              {/* OPORAVAK-SLANJA: words only the open sheet holds are named before the student leaves the work. */}
+              <LeaveWorkHost assignmentId={assignmentId} />
               <DialogsBHost workId={assignmentId} />
               <ExportDialog title={read.title} assignmentId={assignmentId} />
               <SentenceLengthDialog />

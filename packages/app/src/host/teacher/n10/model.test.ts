@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_SUMMARY, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import {
-  assistantAnchor, assistantTransfers, at, characters, duration, isEmpty, loadSummary, pasteAnchor, period, segmentLine,
+  assistantTransfers, at, characters, duration, isEmpty, loadSummary, period, segmentLine,
   sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Port,
 } from "./model";
 
@@ -58,13 +58,19 @@ describe("N-10 text forms", () => {
     ]);
     expect(versionLines([])).toEqual([]);
   });
-  it("takes only AI transfers from the key events, and names the map anchors", () => {
+  it("takes only AI transfers from the key events", () => {
     const imports = { kind: "import" as const, at: { from: "2026-10-21T08:00:00.000Z", to: "2026-10-21T08:00:00.000Z" } };
     expect(assistantTransfers({ ...FAKE_DETAILS, keyEvents: [imports, ...FAKE_DETAILS.keyEvents] })).toEqual([FAKE_DETAILS.keyEvents[0]!.at]);
-    expect([pasteAnchor(0), assistantAnchor(1)]).toEqual(["pv-paste-1", "pv-ai-2"]);
   });
 });
 
 it("says in words that a submission time is hidden", () => {
   expect(versionLines([{ kind: "submission", revision: 2, savedMinute: null }])[0]!.line).toContain(HIDDEN_TIME);
+});
+
+it("marks both clocks across the Zagreb spring and autumn transitions", () => {
+  expect(sessionLine({ from: "2026-03-29T00:55:00Z", to: "2026-03-29T01:06:00Z" }))
+    .toBe("29. 3. 2026., 1:55 (UTC+1) do 3:06 (UTC+2)");
+  expect(sessionLine({ from: "2026-10-25T00:25:00Z", to: "2026-10-25T01:25:00Z" }))
+    .toBe("25. 10. 2026., 2:25 (UTC+2) do 2:25 (UTC+1)");
 });

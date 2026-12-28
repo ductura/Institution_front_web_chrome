@@ -14,29 +14,36 @@ export function LinkDialog({ initial, initialText, onSave, onRemove, onClose }: 
   initial: string;
   /** The text of the link: the selection, or empty when nothing is selected. */
   initialText: string;
-  /** False when the address was refused; the dialog stays open and says so. */
-  onSave: (href: string, text: string) => boolean;
+  /** False for an invalid address or "stale" for a changed document; the dialog stays open and says so. */
+  onSave: (href: string, text: string) => boolean | "stale" | "refused";
   /** Given only when the caret is on a link: takes the link off and keeps its text. */
-  onRemove?: () => void;
+  onRemove?: () => true | "stale" | "refused";
   onClose: () => void;
 }) {
   const [href, setHref] = useState(initial);
   const [text, setText] = useState(initialText);
-  const [refused, setRefused] = useState(false);
+  const [error, setError] = useState<string>();
   const first = useRef<HTMLInputElement>(null);
   const ready = href.trim() !== "";
-  const save = () => { if (ready && !onSave(href, text.trim() === "" ? href.trim() : text)) setRefused(true); };
+  const save = () => {
+    if (!ready) return;
+    const result = onSave(href, text.trim() === "" ? href.trim() : text);
+    if (result !== true) setError(result === false ? linkHr.invalid : linkHr[result]);
+  };
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); save(); } };
   return (
-    <Dialog open sheet title={linkHr.title} onClose={onClose} initialFocus={first} error={refused ? linkHr.invalid : undefined}>
+    <Dialog open sheet title={linkHr.title} onClose={onClose} initialFocus={first} error={error}>
       <label className={styles.field}><span>{linkHr.address}</span>
         <input ref={first} type="url" inputMode="url" value={href} placeholder={linkHr.placeholder} autoComplete="off" spellCheck={false}
-          aria-invalid={refused || undefined}
-          onChange={(event) => { setHref(event.target.value); setRefused(false); }} onKeyDown={onEnter} /></label>
+          aria-invalid={error === linkHr.invalid || undefined}
+          onChange={(event) => { setHref(event.target.value); setError(undefined); }} onKeyDown={onEnter} /></label>
       <label className={styles.field}><span>{linkHr.text}</span>
-        <input type="text" value={text} autoComplete="off" onChange={(event) => { setText(event.target.value); setRefused(false); }} onKeyDown={onEnter} /></label>
+        <input type="text" value={text} autoComplete="off" onChange={(event) => { setText(event.target.value); setError(undefined); }} onKeyDown={onEnter} /></label>
       <Foot cancel={linkHr.cancel} onCancel={onClose} label={linkHr.save} icon="Link" onPrimary={save} disabled={!ready}
-        extra={onRemove ? <Quiet icon="Unlink2" onClick={onRemove}>{linkHr.remove}</Quiet> : undefined} />
+        extra={onRemove ? <Quiet icon="Unlink2" onClick={() => {
+          const result = onRemove();
+          if (result !== true) setError(linkHr[result]);
+        }}>{linkHr.remove}</Quiet> : undefined} />
     </Dialog>
   );
 }
