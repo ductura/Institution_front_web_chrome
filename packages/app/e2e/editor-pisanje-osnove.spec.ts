@@ -178,7 +178,7 @@ test("what is written on after a version of a paragraph stays when that version 
 });
 
 test("a table is moved, duplicated and deleted from Uredi, and Ctrl+Z brings it back", async ({ page }) => {
-  await newLine(page);
+  const editor = await newLine(page);
   await page.keyboard.type("Ogledni redak");
   await page.keyboard.press("Enter");
   await command(page, "tablica");
@@ -197,11 +197,17 @@ test("a table is moved, duplicated and deleted from Uredi, and Ctrl+Z brings it 
   await expect(page.locator('.ProseMirror [data-atom="table"] + p', { hasText: /^Ogledni redak$/u })).toHaveCount(1);
   await act(/^Dupliciraj odlomak/u);
   await expect(mine).toHaveCount(2);
+  const tableIds = () => mine.evaluateAll(tables => tables.map(table => table.getAttribute("data-node-id")));
+  const before = await tableIds();
+  expect(before.every(Boolean)).toBe(true);
+  expect(new Set(before).size).toBe(2);
   await act(/^Obriši odlomak/u);
   await expect(mine).toHaveCount(1);
   await expect(page.getByText("Obrisano. Ctrl+Z vraća.")).toBeVisible();
+  await expect(editor).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect(mine).toHaveCount(2);
+  expect(await tableIds()).toEqual(before);
 });
 
 // A table, a picture and a page break stand one after another in this work.
