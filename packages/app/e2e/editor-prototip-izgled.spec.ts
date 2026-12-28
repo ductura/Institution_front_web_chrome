@@ -1184,6 +1184,7 @@ for (const width of [390, 1440]) test("revision overview filters and opens retur
       [response, { ...accepted, state: "returned", text: "Dodaj godinu i broj sudionika." }] : [response],
   }));
   await page.route("**/api/v1/works/*/revision-plans", route => route.fulfill({ json: { plans: [{ id, createdAt, revision: 3, items }] } }));
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
@@ -1226,6 +1227,7 @@ for (const width of [320, 390, 1440]) test("linked student instruction selects i
   const quote = "jednostavna i jeftina praksa";
   const prefix = "Čitanje naglas u razredu često se opisuje kao ";
   const suffix = " koja djeci otvara svijet knjige.";
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
