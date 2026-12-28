@@ -1,6 +1,6 @@
 "use client";
 import {watchScreen} from "./screen-changes";
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {identify} from "./ScreenLooks";
 import "./element-studio.css";
@@ -137,33 +137,55 @@ export function elementCss(style:Style){
 }
 
 function LiveRules({rules,screen}:{rules:Rules;screen:string}){
+  // Keep the catalogue and sheet alive while sliders move. Only structural mutations
+  // invalidate the catalogue; repeated input is coalesced into a single paint.
+  const current=useRef(rules);
+  const repaint=useRef<(()=>void)|null>(null);
+  const enabled=Object.keys(rules).length>0;
   useLayoutEffect(()=>{
-    if(!Object.keys(rules).length)return;
+    current.current=rules;
+    repaint.current?.();
+  },[rules]);
+  useLayoutEffect(()=>{
+    if(!enabled)return;
     const sheet=document.createElement("style");
     document.head.append(sheet);
     let frame=0;
-    const marked=new Set<HTMLElement>();
+    let marked=new Set<HTMLElement>();
+    let catalogue:Target[]|undefined;
     function apply(){
       frame=0;
       const lines:string[]=[];
-      for(const el of marked)el.removeAttribute("data-personal-element");
-      marked.clear();
-      for(const {el,kind,id} of locate(screen,rules)){
-        const style={...rules[kind],...rules[screen+"."+kind],...rules[screen+"."+kind+"."+id]};
-        if(!Object.keys(style).length)continue;
-        const tag="e"+marked.size;
-        el.setAttribute("data-personal-element",tag);marked.add(el);
+      const next=new Set<HTMLElement>();
+      const rules=current.current;
+      catalogue??=locate(screen,rules);
+      const tags=new Map<string,string>();
+      for(const {el,kind,id} of catalogue){
+        const all=rules[kind],page=rules[screen+"."+kind],one=rules[screen+"."+kind+"."+id];
+        if(!all&&!page&&!one)continue;
+        const token=one?kind+":"+id:kind;
+        const tag=tags.get(token)??"e"+tags.size;
+        if(el.dataset.personalElement!==tag)el.setAttribute("data-personal-element",tag);
+        next.add(el);
+        if(tags.has(token))continue;
+        tags.set(token,tag);
+        const style={...all,...page,...one};
         const sel='html body [data-personal-element="'+tag+'"]';
         lines.push(sel+"{"+elementCss(style)+"}");
         const effect=typeof style.effect==="number"?["","translate:0 -2px","scale:1.025","box-shadow:0 0 18px currentColor"][style.effect]:null;
         if(effect)lines.push('@media(hover:hover) and (prefers-reduced-motion:no-preference){html:not([data-focus-session],[data-animation=less],[data-animation=off],[data-display-motion=reduce],[data-look=Focus]) body [data-personal-element="'+tag+'"]{transition:translate .2s,scale .2s,box-shadow .2s}'+sel.replace("html","html:not([data-focus-session],[data-animation=less],[data-animation=off],[data-display-motion=reduce],[data-look=Focus])")+":hover{"+effect+" !important}}");
       }
-      sheet.textContent=lines.join("\n");
+      for(const el of marked)if(!next.has(el))el.removeAttribute("data-personal-element");
+      marked=next;
+      const css=lines.join("\n");
+      if(sheet.textContent!==css)sheet.textContent=css;
     }
+    function schedule(){if(!frame)frame=requestAnimationFrame(apply);}
+    repaint.current=schedule;
     apply();
-    const observer=watch(()=>{if(!frame)frame=requestAnimationFrame(apply);});
-    return ()=>{observer.disconnect();cancelAnimationFrame(frame);sheet.remove();for(const el of marked)el.removeAttribute("data-personal-element");};
-  },[rules,screen]);
+    const observer=watch(()=>{catalogue=undefined;schedule();});
+    return ()=>{repaint.current=null;observer.disconnect();cancelAnimationFrame(frame);sheet.remove();for(const el of marked)el.removeAttribute("data-personal-element");};
+  },[enabled,screen]);
   return null;
 }
 
@@ -179,6 +201,10 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
   const [list,expand]=useState(false);
   const [topSide,position]=useState(false);
   const [query,search]=useState("");
+  const [filter,filterBy]=useState<Kind|"">("");
+  const [inspected,inspect]=useState("");
+  const [mini,fold]=useState(false);
+  const [compare,original]=useState(false);
   const [lost,message]=useState(false);
   const saved=useRef(initial);
   saved.current=initial;
@@ -195,14 +221,18 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
     const observed=new Set<HTMLElement>();
     const trackedMotion=new WeakSet<Animation>();
     let connected=true;
+    let catalogue:Target[]|undefined;
     function measure(){
       frame=0;
       const visible:Spot[]=[];
-      const items=locate(screen,saved.current);
-      const tracked=new Set([...surfaces(),...items.map(item=>item.el)]);
-      for(const el of observed)if(!tracked.has(el)){observer?.unobserve(el);observed.delete(el);}
-      for(const el of tracked)if(!observed.has(el)){observer?.observe(el);observed.add(el);}
-      for(const item of items){
+      if(!catalogue){
+        catalogue=locate(screen,saved.current);
+        const tracked=new Set([...surfaces(),...catalogue.map(item=>item.el)]);
+        for(const el of observed)if(!tracked.has(el)){observer?.unobserve(el);observed.delete(el);}
+        for(const el of tracked)if(!observed.has(el)){observer?.observe(el);observed.add(el);}
+      }
+      for(const item of catalogue){
+        if(target&&item.el!==target.el&&scope===0)continue;
         const rect=item.el.getBoundingClientRect();
         const x=Math.max(rect.left,4),y=Math.max(rect.top,4);
         const w=Math.min(rect.right,innerWidth-4)-x,h=Math.min(rect.bottom,innerHeight-4)-y;
@@ -222,7 +252,7 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
         visible.push({...item,x,y,w,h});
       }
       if(target&&!visible.some(item=>item.el===target.el&&item.id===target.id)){
-        pick(undefined);mark(false);update(saved.current);message(true);
+        pick(undefined);original(false);fold(false);mark(false);update(saved.current);message(true);
       }
       visible.sort((a,b)=>b.w*b.h-a.w*a.h);
       show(previous=>previous.length===visible.length && previous.every((old,i)=>{
@@ -233,56 +263,83 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
     const observer=typeof ResizeObserver==="undefined"?null:new ResizeObserver(schedule);
     measure();
-    const changes=watch(schedule,true);
+    const changes=watch(()=>{catalogue=undefined;schedule();},true);
     const after=window.setTimeout(schedule,360);
     window.addEventListener("resize",schedule);
-    window.addEventListener("scroll",schedule,true);
-    return ()=>{connected=false;changes.disconnect();observer?.disconnect();window.clearTimeout(after);cancelAnimationFrame(frame);window.removeEventListener("resize",schedule);window.removeEventListener("scroll",schedule,true);};
-  },[target]);
+    const scroll=(event:Event)=>{if(!(event.target instanceof Element && dialog.current?.contains(event.target)))schedule();};
+    window.addEventListener("scroll",scroll,true);
+    return ()=>{connected=false;changes.disconnect();observer?.disconnect();window.clearTimeout(after);cancelAnimationFrame(frame);window.removeEventListener("resize",schedule);window.removeEventListener("scroll",scroll,true);};
+  },[target,scope,screen]);
   const start=(item:Spot)=>{
-    message(false);choose(0);pick(item);position(item.y+item.h/2>innerHeight/2);expand(false);search("");
+    message(false);inspect("");fold(false);original(false);choose(0);pick(item);position(item.y+item.h/2>innerHeight/2);expand(false);search("");filterBy("");
   };
-  const cancel=()=>{if(target){pick(undefined);mark(false);update(initial);}else exit();};
+  const cancel=()=>{if(target){pick(undefined);original(false);fold(false);mark(false);update(initial);}else exit();};
   const ids=target?[screen+"."+target.kind+"."+target.id,screen+"."+target.kind,target.kind]:[];
   const id=ids[scope]??"";
   const current=rules[id]??{};
   function change(patch:Style|null){
     const next={...rules};
     if(patch)next[id]={...current,...patch};else delete next[id];
-    update(next);mark(true);
+    original(false);update(next);mark(true);
   }
-  const active=spots.find(s=>s.id===target?.id);
-  const choices=spots.filter(s=>(kinds[s.kind]+" "+s.name).toLocaleLowerCase("hr").includes(query.trim().toLocaleLowerCase("hr")));
-  const nested=new Set<Element>();
-  for(const spot of spots)for(let el=spot.el.parentElement;el;el=el.parentElement)nested.add(el);
+  const active=spots.find(s=>s.id===(target?.id??(list?inspected:"")));
+  const types=useMemo(()=>Array.from(new Set(spots.map(s=>s.kind))),[spots]);
+  const choices=useMemo(()=>{
+    const text=query.trim().toLocaleLowerCase("hr");
+    return spots.filter(s=>(!filter||s.kind===filter)&&(kinds[s.kind]+" "+s.name).toLocaleLowerCase("hr").includes(text));
+  },[spots,query,filter]);
+  const highlights=useMemo(()=>{
+    if(target&&scope)return spots.filter(item=>item.kind===target.kind);
+    if(active)return [active];
+    return list?choices:spots;
+  },[active,spots,list,choices,scope,target]);
+  const mask=useMemo(()=>{
+    const nested=new Set<Element>();
+    for(const spot of highlights)for(let el=spot.el.parentElement;el;el=el.parentElement)nested.add(el);
+    const holes=highlights.filter(s=>!nested.has(s.el));
+    if(!holes.length||holes.length>90)return "none";
+    return "path(evenodd, 'M0 0 H"+innerWidth+" V"+innerHeight+" H0 Z "+
+      holes.map(s=>"M"+s.x+" "+s.y+"h"+s.w+"v"+s.h+"h-"+s.w+"z").join(" ")+"')";
+  },[highlights]);
   const corner=target&&target.x+target.w/2>innerWidth/2?"left":"right";
   return createPortal(<dialog data-element-editor="" ref={dialog} className="elementPicker" aria-label="Uređivanje elemenata"
     onCancel={e=>{e.preventDefault();cancel();}}>
-    <LiveRules rules={rules} screen={screen}/>
-    {!target&&<>
-      <div className="elementHaze" style={{clipPath:"path(evenodd, 'M0 0 H"+innerWidth+" V"+innerHeight+" H0 Z "+
-        spots.filter(s=>!nested.has(s.el)).map(s=>"M"+s.x+" "+s.y+"h"+s.w+"v"+s.h+"h-"+s.w+"z").join(" ")+"')"}}/>
-      {spots.map(s=><button type="button" className="elementSpot" key={s.id} tabIndex={-1} style={{left:s.x,insetBlockStart:s.y,width:s.w,height:s.h}}
+    <LiveRules rules={compare?initial:rules} screen={screen}/>
+    {mask!=="none"&&<div className="elementHaze" data-muted={!!active} style={{clipPath:mask}}/>}
+    {!target&&(list?choices:spots).map(s=><button type="button" className="elementSpot" key={s.id} tabIndex={-1} style={{left:s.x,insetBlockStart:s.y,width:s.w,height:s.h}}
         aria-label={kinds[s.kind]+", "+s.name} onClick={()=>start(s)}/>)}
-    </>}
-    {active&&<div className="elementPointer" style={{left:active.x,insetBlockStart:active.y,width:active.w,height:active.h}}/>}
-    <section className={"elementSheet "+corner+(topSide?" above":"")} key={target?.id??"pick"}>
+    {(active?highlights:[]).map(s=><div key={s.id} className="elementPointer" style={{left:s.x,insetBlockStart:s.y,width:s.w,height:s.h}}/>)}
+    <section className={"elementSheet "+corner+(topSide?" above":"")} key={target?.id??"pick"} data-mini={mini}>
       <header><strong>{target?kinds[target.kind]:"Odaberi element"}</strong>
+        {target&&<button type="button" className="elementFold" aria-expanded={!mini} aria-label={mini?"Proširi uređivanje":"Sažmi uređivanje"} onClick={()=>fold(!mini)}>{mini?"＋":"−"}</button>}
         <button type="button" onClick={cancel}>{target?"Odustani":"Natrag"}</button>
-        {target&&<button className="elementDone" type="button" onClick={()=>{if(dirty)save(rules);pick(undefined);mark(false);}}>Gotovo</button>}</header>
+        {target&&<button className="elementDone" type="button" onClick={()=>{if(dirty)save(rules);original(false);fold(false);pick(undefined);mark(false);}}>Gotovo</button>}</header>
       {!target?<>{lost&&<small role="status">Element više nije vidljiv. Odaberi drugi.</small>}
-        <button type="button" aria-live="polite" className="elementListToggle" onClick={()=>expand(!list)} aria-expanded={list}>Popis elemenata ({spots.length})</button>
+        <button type="button" aria-live="polite" className="elementListToggle" onClick={()=>{expand(!list);inspect("");}} aria-expanded={list}>Popis elemenata ({spots.length})</button>
         {list&&<>
           <input type="search" aria-label="Pretraži elemente" placeholder="Pretraži elemente" value={query} onChange={e=>search(e.currentTarget.value)}/>
+          <label>Vrsta<select value={filter} onChange={e=>filterBy(e.currentTarget.value as Kind|"")}>
+            <option value="">Sve vrste</option>
+            {types.map(kind=><option key={kind} value={kind}>{kinds[kind]}</option>)}
+          </select></label>
           <small role="status">{choices.length?"Pronađeno elemenata ("+choices.length+")":"Nema dostupnih elemenata."}</small>
-          {choices.map((s,i)=><button key={s.id} className="elementChoice" type="button" onClick={()=>start(s)}>
+          {choices.map((s,i)=><button key={s.id} className="elementChoice" type="button"
+            onPointerEnter={()=>inspect(s.id)} onPointerLeave={()=>inspect("")} onFocus={()=>inspect(s.id)} onBlur={()=>inspect("")} onClick={()=>start(s)}>
             <small>{kinds[s.kind]} ({i+1})</small>{s.name}
           </button>)}
         </>}</>:<>
-        <small>{target.name}</small>
+        <div className="elementSource"><small>{target.name}</small>
+          <button type="button" aria-pressed={compare} disabled={!dirty} onClick={()=>original(!compare)}>{compare?"Prikaži izmjene":"Usporedi"}</button>
+        </div>
         <label>Primijeni na<select value={scope} onChange={e=>choose(Number(e.target.value))}>
           <option value="0">Ovaj element</option><option value="1">Iste na zaslonu</option><option value="2">Iste u aplikaciji</option>
         </select></label>
+        {scope>0&&<small role="status">Označeno na zaslonu ({highlights.length})</small>}
+        <div className="elementPresets" role="group" aria-label="Brzi stilovi">
+          <button type="button" onClick={()=>change({radius:8,pad:5,shadow:0,blur:0})}>Zbijeno</button>
+          <button type="button" onClick={()=>change({radius:18,pad:12,shadow:12,blur:0})}>Meko</button>
+          <button type="button" onClick={()=>change({radius:16,pad:10,shadow:14,blur:12,paper:document.documentElement.dataset.theme==="light"?"#ffffff":"#15171a",opacity:38})}>Staklo</button>
+        </div>
         <div className="elementSwatches">
           <label>Tekst<input type="color" value={current.ink??"#e7e7e5"} onChange={e=>change({ink:e.target.value})}/></label>
           <label>Podloga<input type="color" value={current.paper??"#242424"} onChange={e=>change({paper:e.target.value})}/></label>

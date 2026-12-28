@@ -1,6 +1,7 @@
 "use client";
 import {ShareLook} from "./ShareLook";
 import { useId, useRef, useState } from "react";
+import "./saved-looks.css";
 
 type Props = {
   exportLook:()=>string;
@@ -10,12 +11,15 @@ type Props = {
   choose: (index: number) => void;
   rename: (name: string) => void;
   copy: (name: string) => void;
-  remove: () => void;
+  remove: (indices:number[]) => void;
+  previews: {tone:string;detail:string}[];
+  syncLabel:string;
+  light:boolean;
 };
 
-export function SavedLooks({ exportLook, importLook, names, active, choose, rename, copy, remove }: Props) {
+export function SavedLooks({ exportLook, importLook, names, active, choose, rename, copy, remove, previews, syncLabel, light }: Props) {
   const [shown, show] = useState(false);
-  const [mode, set] = useState<"list" | "rename" | "copy" | "remove">("list");
+  const [mode, set] = useState<"list" | "rename" | "copy" | "remove" | "multiple">("list");
   const [name, edit] = useState("");
   const id = useId();
   const panel = useRef<HTMLDialogElement>(null);
@@ -23,36 +27,72 @@ export function SavedLooks({ exportLook, importLook, names, active, choose, rena
   const [notice,report]=useState("");
   const [file,select]=useState<string>();
   const title = names[active];
+  const [picked,selectLooks]=useState<number[]>([]);
+  const [batch,multi]=useState(false);
+  const [before,remember]=useState("");
+  const signature=JSON.stringify([active,names,previews]);
+  const stale=mode!=="list" && before!==signature;
+  const all=picked.length===names.length;
+  const change=(i:number)=>selectLooks(old=>old.includes(i)?old.filter(n=>n!==i):[...old,i]);
+  function begin(many:boolean){
+    multi(many);
+    selectLooks(many?[]:[active]);
+    remember(signature);
+    set(many?"multiple":"remove");
+  }
   const duplicate = names.some((n, i) => (mode !== "rename" || i !== active) &&
     n.toLocaleLowerCase("hr") === name.trim().toLocaleLowerCase("hr"));
   const close = () => panel.current?.close();
   return <div className="savedLooks">
     <button className="lookName" type="button" aria-haspopup="dialog" aria-label={"Moji izgledi, aktivan " + title}
-      onClick={() => { set("list"); report("");select(undefined);show(true); panel.current?.showModal(); }}>
+      onClick={() => { set("list"); remember(signature); report("");select(undefined);show(true); panel.current?.showModal(); }}>
       <span>{title}</span>
       <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
-    <dialog onClose={() => show(false)} ref={panel} aria-labelledby={id} onKeyDown={e => e.stopPropagation()}
+    <dialog className="lookLibrary" onClose={() => show(false)} ref={panel} aria-labelledby={id} onKeyDown={e => e.stopPropagation()}
+      onCancel={event=>{if(mode!=="list"){event.preventDefault();set(mode==="remove"&&batch&&!stale?"multiple":"list");}}}
       onClick={e => { if (e.target === panel.current) close(); }}>
       {shown && <div className="savedInner">
         <header><h3 id={id}>{mode === "list" ? "Moji izgledi" : mode === "rename" ? "Preimenuj izgled" :
-          mode === "copy" ? "Novi izgled" : "Obrisati izgled?"}</h3>
+          mode === "copy" ? "Novi izgled" : mode==="multiple"?"Odaberi izglede":picked.length===1?"Obrisati izgled?":"Obrisati odabrane izglede?"}</h3>
           <button type="button" onClick={close} aria-label="Zatvori izglede">×</button></header>
-        {mode === "list" ? <>
-          <small>{names.length} od 10. Do odjave u ovom pregledniku</small>
-          <div className="lookList">
-            {names.map((n, i) => <button key={i} type="button" aria-pressed={i === active}
-              onClick={() => { choose(i); close(); }}>{n}</button>)}
+        {stale?<><p role="status">Popis izgleda se promijenio. Ponovno odaberi izglede.</p>
+          <button type="button" className="saveLook" onClick={()=>set("list")}>Natrag na popis</button></>:
+        mode==="list"||mode==="multiple"?<>
+          <div className="libraryMeta"><small>{light?"Svijetla":"Tamna"} tema – {names.length} od 10</small>
+            {mode==="list"?<button type="button" className="libraryChoose" onClick={()=>begin(true)}>Odaberi više</button>:
+              <button type="button" className="libraryAll" onClick={()=>selectLooks(all?[]:names.map((_,i)=>i))}>{all?"Poništi odabir":"Označi sve"}</button>}
           </div>
-          {names.length < 10 && <button className="saveLook" type="button" onClick={() => {
-            edit(Array.from("ABCDEFGHIJ").find(letter => !names.some(n => n.toUpperCase() === letter)) ?? "");
-            set("copy");
-          }}>+ Novi izgled</button>}
-          <footer>
-            <button type="button" onClick={() => { edit(title ?? ""); set("rename"); }}>Preimenuj</button>
-            {names.length > 1 && <button type="button" onClick={() => set("remove")}>Obriši</button>}
+          <div className="lookList" role="group" aria-label="Spremljeni izgledi">
+            {names.map((n,i)=>{
+              const content=<>
+                <span className="lookSample" aria-hidden="true" style={{color:previews[i]?.tone}}>Aa</span>
+                <span className="lookInfo"><strong>{n}</strong><small>{previews[i]?.detail}</small></span>
+                {i===active&&<small className="activeLook">Aktivan</small>}
+              </>;
+              return mode==="list"?<button key={i} type="button" aria-pressed={i===active} onClick={()=>{choose(i);close();}}>{content}</button>:
+                <label key={i}>{content}<input type="checkbox" checked={picked.includes(i)} aria-label={"Odaberi izgled "+n} onChange={()=>change(i)}/></label>;
+            })}
+          </div>
+          {mode==="multiple"?<>
+            <small role="status">Odabrano {picked.length} od {names.length}</small>
+            <div className="libraryActions">
+              <button type="button" onClick={()=>set("list")}>Odustani</button>
+              <button type="button" className="libraryDelete" disabled={!picked.length} onClick={()=>set("remove")}>Obriši odabrane ({picked.length})</button>
+            </div>
+          </>:<>
+          <small className="libraryStorage">{syncLabel}</small>
+          <footer className="libraryActions">
+            {names.length<10&&<button className="saveLook" type="button" onClick={()=>{
+              edit(Array.from("ABCDEFGHIJ").find(letter=>!names.some(n=>n.toUpperCase()===letter))??"");
+              remember(signature);set("copy");
+            }}>+ Novi izgled</button>}
+            <button type="button" onClick={()=>{edit(title??"");remember(signature);set("rename");}}>Preimenuj</button>
+            {names.length>1&&<button className="libraryDelete" type="button" onClick={()=>begin(false)}>Obriši</button>}
           </footer>
+          {names.length>=10&&<small>Za novi izgled prvo oslobodi mjesto.</small>}
           <ShareLook exportLook={exportLook} importLook={importLook} full={names.length>=10}/>
+          <details className="lookFiles"><summary>Datoteke izgleda</summary>
           <button type="button" className="exportLook" onClick={async ()=>{
             const {downloadBlob}=await import("../../../../../../src/components/editor/EarlierDraft");
             downloadBlob(new Blob([exportLook()],{type:"application/json"}),"Ductura-izgled-"+(active+1)+".json");
@@ -68,8 +108,15 @@ export function SavedLooks({ exportLook, importLook, names, active, choose, rena
           <button type="button" className="exportLook" disabled={names.length>=10} onClick={()=>picker.current?.click()}>Uvezi iz datoteke</button>
           {file!==undefined && <button className="saveLook" type="button" onClick={()=>{report(importLook(file));select(undefined);}}>Dodaj kao novi izgled</button>}
           {notice && <small role="status">{notice}</small>}
+          </details>
+          </>}
         </> : <>
-          {mode === "remove" ? <p>Izgled „{title}” bit će trajno obrisan.</p> : <>
+          {mode==="remove"?<>
+            <p>Trajno ćeš obrisati sljedeće izglede iz {light?"svijetle":"tamne"} teme.</p>
+            <ul className="libraryRemoval">{names.map((n,i)=>picked.includes(i)&&<li key={i}>{n}</li>)}</ul>
+            {all?<p>Ostat će jedan zadani izgled A.</p>:picked.includes(active)&&<p>Aktivan će biti izgled „{names.find((_,i)=>!picked.includes(i))}”.</p>}
+            <p>{syncLabel}</p>
+          </>:<>
             {mode === "copy" && <p>Počni s kopijom izgleda „{title}”.</p>}
             <label>Naziv<input autoFocus maxLength={28} value={name} onFocus={e => e.target.select()} onChange={e => edit(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -78,14 +125,14 @@ export function SavedLooks({ exportLook, importLook, names, active, choose, rena
               } }} /></label>
             {duplicate && <small role="alert">Taj naziv već postoji.</small>}
           </>}
-          <button className="saveLook" type="button" disabled={mode !== "remove" && (!name.trim() || duplicate)}
+          <button className={mode==="remove"?"saveLook libraryDelete":"saveLook"} type="button" disabled={mode !== "remove" && (!name.trim() || duplicate)}
             onClick={() => {
-              if (mode === "remove") remove();
+              if (mode === "remove") remove(picked);
               else if (mode === "rename") rename(name.trim());
               else copy(name.trim());
               close();
-            }}>{mode === "remove" ? "Obriši izgled" : mode === "copy" ? "Stvori izgled" : "Spremi"}</button>
-          <button type="button" onClick={() => set("list")}>Odustani</button>
+            }}>{mode === "remove" ? "Potvrdi brisanje ("+picked.length+")" : mode === "copy" ? "Stvori izgled" : "Spremi"}</button>
+          <button type="button" onClick={() => set(mode==="remove"&&batch?"multiple":"list")}>Odustani</button>
         </>}
       </div>}
     </dialog>

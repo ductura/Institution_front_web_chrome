@@ -18,3 +18,26 @@ html .appearancePanel .sectionShortcuts button {
 .appearancePanel .sectionShortcuts button[aria-pressed=true] svg { color:var(--panel-accent); }
 .appearancePanel .sectionShortcuts button:hover { background:var(--appearance-wash); }
 html .appearancePanel .sectionShortcuts select { width:100%; min-width:0; max-width:100%; height:44px; padding-inline-start:8px; }
+html .appearancePanel .sectionShortcuts summary {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:44px;
+  list-style:none;
+  padding-inline:4px;
+}
+.appearancePanel .sectionShortcuts summary::-webkit-details-marker {display:none;}
+.appearancePanel .sectionShortcuts summary svg:first-child {color:var(--panel-accent,currentColor);}
+.appearancePanel .sectionShortcuts summary svg:last-child {margin-inline-start:auto;}
+.appearancePanel .sectionShortcuts[open] summary svg:last-child {transform:rotate(90deg);}
+html .appearancePanel .sectionShortcuts button[aria-pressed=true] {
+  box-shadow:none;
+  background:transparent;
+}
+html .appearancePanel .sectionShortcuts :is(summary,button)::before,
+html .appearancePanel .sectionShortcuts :is(summary,button)::after {content:none;}
+html .appearancePanel .sectionShortcuts button {
+  justify-content:flex-start;
+  min-width:0;
+}
+html .appearancePanel .sectionShortcuts button:is(:hover,:focus-visible) {background:var(--appearance-wash);}

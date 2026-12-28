@@ -53,3 +53,19 @@ it("checks the session and requests an explicit choice before writing a backup",
     expect(host.textContent).toContain("Provjeri račun");
   }finally{act(()=>root.unmount());localStorage.clear();}
 });
+
+it("shows why sync is unavailable while keeping local backups available when signed out",()=>{
+  const host=document.createElement("div"),root=createRoot(host);
+  const capture=vi.fn();
+  function Probe(){
+    return useLookSync({storage:"offline",account:false,ready:true,capture,apply:vi.fn()}).control;
+  }
+  try{
+    call.mockClear();
+    act(()=>root.render(h(Probe)));
+    expect(host.textContent).toContain("Potrebna je prijava");
+    expect(host.textContent).toContain("Preuzmi sve izglede");
+    expect(host.textContent).not.toContain("Provjeri račun");
+    expect(call).not.toHaveBeenCalled();
+  }finally{act(()=>root.unmount());}
+});

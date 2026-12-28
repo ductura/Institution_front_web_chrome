@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import "./focus-session.css";
 
 const modes={
-  reading:{label:"Čitanje",minutes:25,detail:"Širi prored i kraći redci teksta za čitanje."},
+  reading:{label:"Čitanje",minutes:25,detail:"Alati za pisanje povlače se u pozadinu dok čitaš."},
   writing:{label:"Pisanje",minutes:45,detail:"Istaknuto aktivno polje i jasniji pokazivač teksta."},
   review:{label:"Pregled",minutes:20,detail:"Jasniji rokovi, komentari i odabrane stavke."},
 };
@@ -23,7 +23,7 @@ function read(key:string):Session|null{
   return null;
 }
 
-function Countdown({value}:{value:Session}){
+function Countdown({value,compact}:{value:Session;compact?:boolean}){
   const [,refresh]=useState(0);
   useEffect(()=>{
     if(value.paused)return;
@@ -32,9 +32,11 @@ function Countdown({value}:{value:Session}){
   },[value.paused]);
   const left=remaining(value);
   const seconds=Math.ceil(left/1000);
+  const clock=<span role="timer" aria-label="Preostalo vrijeme">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</span>;
+  if(compact)return clock;
   return <div className="focusClock">
     <strong>{modes[value.mode].label}{value.paused?" (pauza)":""}</strong>
-    <span role="timer" aria-label="Preostalo vrijeme">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</span>
+    {clock}
     <progress aria-label="Proteklo vrijeme" value={Math.max(0,value.total-left)} max={value.total}/>
   </div>;
 }
@@ -44,7 +46,7 @@ function Countdown({value}:{value:Session}){
 export function useFocusSession({storage,route,role}:Props){
   const key=storage+".focus";
   const preferred:Mode=role==="teacher" || role==="operator" || role==="admin" ? "review" :
-    /\/(pisanje|uredi|editor)(\/|$)/.test(route) ? "writing" : "reading";
+    /\/(pisanje|uredi|editor|radni-prostor|skica)(\/|$)/.test(route) ? "writing" : "reading";
   const [record,setRecord]=useState(()=>({key,value:read(key)}));
   const active=record.key===key?record.value:null;
   const [mode,pick]=useState<Mode>(active?.mode??preferred);
@@ -93,7 +95,19 @@ export function useFocusSession({storage,route,role}:Props){
     };
   },[active,key,running]);
   const save=(value:Session|null)=>{setRecord({key,value});done(false);};
+  const pause=()=>{if(active)save(running?
+    {...active,end:0,paused:Math.max(1,remaining(active))}:
+    {...active,end:Date.now()+active.paused,paused:0});};
+  const indicator=active?<div className="focusIndicator" role="group" aria-label="Rad u fokusu" data-paused={!running||undefined}>
+    <strong>{running?"Fokus":"Pauza"}</strong>
+    <Countdown value={active} compact/>
+    <button type="button" aria-label={running?"Pauziraj fokus":"Nastavi fokus"} onClick={pause}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d={running?"M3 2h3v12H3zM10 2h3v12h-3z":"M4 2l10 6-10 6z"}/></svg>
+    </button>
+    <button type="button" onClick={()=>save(null)}>Završi</button>
+  </div>:null;
   const control=<section className="focusSession" aria-label="Rad u fokusu">
+    {!active&&<small>Odaberi koliko dugo želiš raditi uz manje ometanja. Sat ostaje na zaslonu i kad zatvoriš postavke.</small>}
     {active?<Countdown value={active}/>:<>
       <div className="focusChoices" role="group" aria-label="Način rada">
         {(Object.keys(modes) as Mode[]).map(name=>
@@ -105,16 +119,14 @@ export function useFocusSession({storage,route,role}:Props){
           onChange={event=>duration(event.currentTarget.valueAsNumber)}/>
       </label>
     </>}
-    <small>{modes[mode].detail} Pozadina je jednobojna, a animacije su smanjene dok traje fokus.</small>
+    <small>{modes[mode].detail} Animacije su smanjene dok traje fokus.</small>
     <button className="windowGlass" type="button" role="switch" aria-checked={quiet}
       onClick={()=>{mute(!quiet);if(active)save({...active,quiet:!quiet});}}>
       Sakrij kratke potvrde<span aria-hidden="true"/>
     </button>
     {quiet&&<small>Upozorenja, pogreške i poruke ostaju vidljivi.</small>}
     {active?<div className="focusActions">
-      <button type="button" onClick={()=>save(running?
-        {...active,end:0,paused:Math.max(1,remaining(active))}:
-        {...active,end:Date.now()+active.paused,paused:0})}>{running?"Pauziraj":"Nastavi"}</button>
+      <button type="button" onClick={pause}>{running?"Pauziraj":"Nastavi"}</button>
       <button type="button" disabled={active.total>=120*minute} onClick={()=>{
         duration(minutes+5);
         save({...active,total:active.total+5*minute,...(running?{end:active.end+5*minute}:{paused:active.paused+5*minute})});
@@ -125,5 +137,5 @@ export function useFocusSession({storage,route,role}:Props){
     {finished&&<small role="status">Vrijeme je isteklo. Fokus je završen.</small>}
     {temporary&&active&&<small role="status">Fokus vrijedi do ponovnog učitavanja stranice.</small>}
   </section>;
-  return {control,hint:active?(running?modes[active.mode].label:"Pauza"):"Isključeno"};
+  return {control,indicator,hint:active?(running?modes[active.mode].label:"Pauza"):"Isključeno"};
 }

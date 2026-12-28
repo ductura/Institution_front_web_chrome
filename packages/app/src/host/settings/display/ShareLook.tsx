@@ -40,20 +40,25 @@ function portable(raw:string) {
 type Props={exportLook:()=>string;importLook:(raw:string)=>string;full:boolean};
 export function ShareLook({exportLook,importLook,full}:Props) {
   const [code,edit]=useState("");
+  const [tab,choose]=useState<"share"|"receive">("share");
   const [manual,show]=useState("");
   const [message,report]=useState("");
   const output=useRef<HTMLTextAreaElement>(null);
   const native=typeof navigator!=="undefined" && typeof navigator.share==="function";
-  async function send(method:"copy"|"native"|"file") {
+  async function send(method:"copy"|"native"|"file"|"create") {
     report("");show("");
     let raw:string;
     try {raw=portable(exportLook());}
     catch {report("Nije moguće pripremiti izgled za dijeljenje.");return;}
     const text=prefix+btoa(raw);
     try {
-      if(method==="file"){
+      if(method==="create"){
+        show(text);report("Kod je spreman. Pošalji ga osobi koja koristi istu temu.");
+        requestAnimationFrame(()=>output.current?.select());
+      } else if(method==="file"){
         const {downloadBlob}=await import("../../../../../../src/components/editor/EarlierDraft");
         downloadBlob(new Blob([raw],{type:"application/json"}),"Ductura-dijeljeni-izgled.json");
+        report("Datoteka za dijeljenje je pripremljena.");
       } else if (method==="native") {
         await navigator.share({text});
       } else {
@@ -85,18 +90,26 @@ export function ShareLook({exportLook,importLook,full}:Props) {
   }
   return <details className="shareLook">
     <summary>Podijeli izgled ili unesi kod</summary>
-    <small>Dijeliš postavke aktivnog izgleda bez naziva i podataka o računu.</small>
-    <div>
-      {native && <button type="button" className="nativeShare" onClick={()=>send("native")}>Podijeli</button>}
+    <div className="codeTabs" role="group" aria-label="Dijeljenje izgleda">
+      <button type="button" aria-pressed={tab==="share"} onClick={()=>{choose("share");report("");}}>Podijeli</button>
+      <button type="button" aria-pressed={tab==="receive"} onClick={()=>{choose("receive");report("");}}>Unesi kod</button>
+    </div>
+    <div className="codeActions" hidden={tab!=="share"}>
+      <small>Dijeliš postavke aktivnog izgleda bez naziva i podataka o računu.</small>
+      <button type="button" className="createCode" onClick={()=>send("create")}>Izradi kod</button>
       <button type="button" className="copyCode" onClick={()=>send("copy")}>Kopiraj kod</button>
+      {manual && <textarea ref={output} readOnly aria-label="Kod za dijeljenje" value={manual} onFocus={e=>e.target.select()}/>}
+      {native && <button type="button" className="nativeShare" onClick={()=>send("native")}>Podijeli putem uređaja</button>}
       <button type="button" className="shareFile" onClick={()=>send("file")}>Preuzmi za dijeljenje (.json)</button>
     </div>
-    {manual && <textarea ref={output} readOnly aria-label="Kod za dijeljenje" value={manual} onFocus={e=>e.target.select()}/>}
-    {full ? <small>Za uvoz oslobodi jedno mjesto u Mojim izgledima.</small> : <>
-      <label>Primljeni kod<textarea value={code} spellCheck={false} autoCapitalize="off" placeholder="DUCTURA1.…"
-        onChange={e=>{edit(e.target.value);report("");}} /></label>
-      <button className="acceptCode" type="button" disabled={!code.trim()} onClick={receive}>Dodaj kao novi izgled</button>
-    </>}
+    <div className="codeActions" hidden={tab!=="receive"}>
+      {full ? <small>Za uvoz oslobodi jedno mjesto u Mojim izgledima.</small> : <>
+        <small>Uvoz stvara novi izgled. Aktivni izgled ostaje isti.</small>
+        <label>Primljeni kod<textarea value={code} spellCheck={false} autoCapitalize="off" autoComplete="off" placeholder="DUCTURA1.…"
+          onChange={e=>{edit(e.target.value);report("");}} /></label>
+        <button className="acceptCode" type="button" disabled={!code.trim()} onClick={receive}>Dodaj kao novi izgled</button>
+      </>}
+    </div>
     {message && <small role="status">{message}</small>}
   </details>;
 }

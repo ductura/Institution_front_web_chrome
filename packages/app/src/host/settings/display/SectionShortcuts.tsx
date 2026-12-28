@@ -23,7 +23,7 @@ function read(key:string):Prefs {
 }
 
 // The signed-in page stays mounted while the appearance panel is closed.
-export function useSectionShortcuts(storage:string) {
+export function useSectionShortcuts(storage:string,editor=false) {
   const key = storage + ".shortcuts";
   const [prefs,setPrefs] = useState(()=>read(key));
   const [temporary,warn] = useState(false);
@@ -37,7 +37,7 @@ export function useSectionShortcuts(storage:string) {
         event.defaultPrevented || event.repeat || event.getModifierState?.("AltGraph")) return;
       const digit = /^Digit\d$/.test(event.code) ? event.code.slice(-1) : event.key;
       const title=prefs.digits[digit];
-      if (!digits.includes(digit) || !title) return;
+      if (!digits.includes(digit) || !title || (editor ? !["Raspored","Uredi element","Fokus"].includes(title) : title==="Fokus")) return;
       if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable],[role=textbox],[role=combobox],.editor-surface')) return;
       if (document.querySelector('dialog[open],[role=dialog]:not(dialog,[hidden],[hidden] *,[aria-hidden=true],[aria-hidden=true] *,[inert],[inert] *,[data-open=false]),[data-picking-icon],.deskEdit')) return;
       event.preventDefault();
@@ -50,7 +50,7 @@ export function useSectionShortcuts(storage:string) {
       window.removeEventListener("keydown",keydown);
       window.removeEventListener("storage",sync);
     };
-  },[key,prefs]);
+  },[key,prefs,editor]);
   function save(next:Prefs) {
     setPrefs(next);
     try { localStorage.setItem(key,JSON.stringify(next)); warn(false); }
@@ -59,6 +59,12 @@ export function useSectionShortcuts(storage:string) {
   return {prefs,temporary,save,target,jump};
 }
 
+function Favorite({active=false}:{active?:boolean}) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor"
+    strokeWidth="1.7" strokeLinejoin="round" fill={active?"currentColor":"none"} aria-hidden="true">
+    <path d="M11 3.7q1-2 2 0l2.2 4.5 5 .7q2.2.3.6 1.9l-3.6 3.5.9 5q.4 2.2-1.6 1.1L12 18l-4.5 2.4q-2 1.1-1.6-1.1l.9-5-3.6-3.5q-1.6-1.6.6-1.9l5-.7Z"/>
+  </svg>;
+}
 type Options=ReturnType<typeof useSectionShortcuts>;
 export function SectionShortcuts({shortcuts,titles}:{shortcuts:Options;titles:string[]}) {
   const {prefs:{pins,digits:assigned},save,jump,temporary}=shortcuts;
@@ -70,7 +76,9 @@ export function SectionShortcuts({shortcuts,titles}:{shortcuts:Options;titles:st
         onClick={()=>jump(name)}>{name}{shortcut(name)&&<kbd>Alt + {shortcut(name)}</kbd>}</button>)}
     </div>}
     <details className="sectionShortcuts">
-      <summary>Favoriti i prečaci</summary>
+      <summary><Favorite active={pins.length>0}/>Favoriti i prečaci
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m5 3 5 5-5 5"/></svg>
+      </summary>
       <p>Zvjezdicom prikvači kategoriju. Za otvaranje sa stranice dodijeli joj Alt i broj.</p>
       {titles.map(name=>{
         const pinned=pins.includes(name);
@@ -79,10 +87,7 @@ export function SectionShortcuts({shortcuts,titles}:{shortcuts:Options;titles:st
           <button type="button" aria-pressed={pinned} onClick={()=>save({
             pins:pinned ? pins.filter(p=>p!==name) : [...pins,name],digits:assigned,
           })}>
-            <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor"
-              strokeWidth="1.6" strokeLinejoin="round" fill={pinned?"currentColor":"none"} aria-hidden="true">
-              <path d="M12 2.5 15 9l7 .8-5.2 4.9 1.4 7L12 18l-6.2 3.7 1.4-7L2 9.8 9 9Z"/>
-            </svg>{name}
+            <Favorite active={pinned}/>{name}
           </button>
           <select aria-label={"Prečac za "+name} value={digit??""} onChange={event=>{
             const next={...assigned};

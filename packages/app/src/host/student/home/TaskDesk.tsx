@@ -47,7 +47,7 @@ function Pips({ id }: { id: string }) {
   if (steps.length === 0) return null;
   const done = steps.filter((step) => step.done).length;
   return (
-    <span className={styles.pips} role="img" aria-label={m.pips.replace("{done}", String(done)).replace("{total}", String(steps.length))}>
+    <span data-card-detail="progress" className={styles.pips} role="img" aria-label={m.pips.replace("{done}", String(done)).replace("{total}", String(steps.length))}>
       {steps.map((step) => <i key={step.id} className={step.done ? styles.on : undefined} />)}
     </span>
   );
@@ -58,7 +58,7 @@ function PlanToday({ id, now }: { id: string; now: number }) {
   const { steps } = usePlan(id);
   const today = zagrebDayOf(now);
   const step = steps.find((one) => !one.done && one.day === today);
-  return step === undefined ? null : <span className={styles.planned}>{m.planToday.replace("{step}", step.text)}</span>;
+  return step === undefined ? null : <span data-card-detail="today" className={styles.planned}>{m.planToday.replace("{step}", step.text)}</span>;
 }
 
 function End({ row, now, showProgress }: { row: TaskRow; now: number; showProgress: boolean }) {
@@ -89,8 +89,8 @@ function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean
   const date = leafDate(row.dueAt);
   return (
     <>
-      <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b>{!hidden.includes("weekday") && <small>{weekdayOf(row.dueAt)?.short}</small>}</>}</span>
-      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong>{!hidden.includes("course") && <span className={styles.course}>{row.course}</span>}{!hidden.includes("today") && (row.kind === "rad" || row.kind === "zadatak") ? <PlanToday id={row.id} now={now} /> : null}</span>
+      <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b>{!hidden.includes("weekday") && <small data-card-detail="weekday">{weekdayOf(row.dueAt)?.short}</small>}</>}</span>
+      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong>{!hidden.includes("course") && <span data-card-detail="course" className={styles.course}>{row.course}</span>}{!hidden.includes("today") && (row.kind === "rad" || row.kind === "zadatak") ? <PlanToday id={row.id} now={now} /> : null}</span>
       <End row={row} now={now} showProgress={!hidden.includes("progress")} />
     </>
   );

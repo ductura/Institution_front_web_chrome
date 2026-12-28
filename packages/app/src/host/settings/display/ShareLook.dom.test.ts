@@ -65,3 +65,22 @@ it("falls back to manual copying and never imports truncated or foreign codes",a
     expect(add).not.toHaveBeenCalled();
   }finally{close();}
 });
+
+it("generates a private share code without clipboard or network access and imports it only on confirmation",async()=>{
+  const share=vi.fn(),writeText=vi.fn();
+  vi.stubGlobal("navigator",{share,clipboard:{writeText}});
+  const {host,add,paste,click,close}=setup();
+  try{
+    await click(".createCode");
+    const text=host.querySelector<HTMLTextAreaElement>("textarea[readonly]")!.value;
+    expect(text.startsWith("DUCTURA1.")).toBe(true);
+    expect(share).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
+    await click(".codeTabs button:last-child");
+    expect(host.querySelector(".codeActions[hidden] .createCode")).not.toBeNull();
+    paste(text);
+    expect(add).not.toHaveBeenCalled();
+    await click(".acceptCode");
+    expect(add).toHaveBeenCalledTimes(1);
+  }finally{close();}
+});

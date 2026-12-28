@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {pagePerson} from "@/client/page-person";
 import {personKey} from "../../shell/pins/pins";
 import {createApi} from "@/client/api";
+import "./saved-looks.css";
 
 const extras=[".spaces",".light.spaces",".screens",".light.screens",".shortcuts",".schedule",".cardFields",".regions",".editor-layout"];
 const limit=524288;
@@ -62,7 +63,11 @@ function stored(key:string):Copy|null{
 }
 
 export function useLookSync(props:Props){
-  const [scope]=useState(()=>props.account?pagePerson():null);
+  // Bind this mounted library to the first confirmed account. A different session must remount it.
+  const confirmed=props.account?pagePerson():null;
+  const [bound,bind]=useState(confirmed);
+  useEffect(()=>{if(!bound&&confirmed)bind(confirmed);},[bound,confirmed]);
+  const scope=confirmed===bound?confirmed:null;
   const key=props.storage+".sync."+ (scope?personKey({role:"sync",institutionSlug:null,displayName:scope}):"");
   const picker=useRef<HTMLInputElement>(null);
   const [enabled,toggle]=useState(()=>!!scope&&!!stored(key));
@@ -72,11 +77,16 @@ export function useLookSync(props:Props){
   const [busy,work]=useState(false);
   const latest=useRef(props),running=useRef(false),epoch=useRef(0);
   useEffect(()=>{latest.current=props;});
-  useEffect(()=>()=>{epoch.current++;},[]);
+  useEffect(()=>{
+    toggle(!!scope&&!!stored(key));
+    offer(undefined);select(undefined);tell("");work(false);
+    return ()=>{epoch.current++;running.current=false;};
+  },[key,scope]);
+  const signIn="Prijava nije potvrđena. Ponovno se prijavi za sinkronizaciju.";
   const failed="Prijenos nije uspio. Provjeri vezu i prostor na uređaju pa pokušaj ponovno.";
 
   async function sync(choice?:"send"|"receive"){
-    if(!props.account||!latest.current.ready||running.current)return;
+    if(!scope||!props.account||!latest.current.ready||running.current)return;
     const token=epoch.current;
     running.current=true;
     work(true);
@@ -87,7 +97,10 @@ export function useLookSync(props:Props){
       const args={params:undefined,query:undefined};
       const identity=await api("profile.me.get",{...args,body:undefined});
       if(token!==epoch.current)return;
-      if(!scope||!identity.ok||identity.body.journalScope!==scope||pagePerson()!==scope)throw Error();
+      if(!identity.ok||identity.body.journalScope!==scope||pagePerson()!==scope){
+        tell(signIn);
+        return;
+      }
       const response=await api("profile.appearance.get",{...args,body:undefined});
       if(token!==epoch.current)return;
       if(pagePerson()!==scope||!response.ok)throw Error();
@@ -104,7 +117,7 @@ export function useLookSync(props:Props){
       let revision=remote.revision;
       if(action==="send"){
         const result=await api("profile.appearance.put",{...args,body:{revision,data:local}});
-        if(token!==epoch.current)return;
+        if(token!==epoch.current||pagePerson()!==scope)return;
         if(!result.ok){
           if(result.status===409){
             offer(undefined);
@@ -121,11 +134,11 @@ export function useLookSync(props:Props){
       offer(undefined);
       tell("Usklađeno s računom. Verzija "+revision+".");
     }catch{if(token===epoch.current)tell(failed);}
-    finally{running.current=false;if(token===epoch.current)work(false);}
+    finally{if(token===epoch.current){running.current=false;work(false);}}
   }
   const run=useRef(sync);
   useEffect(()=>{run.current=sync;});
-  const active=enabled&&props.account&&props.ready&&!pending&&!file;
+  const active=enabled&&!!scope&&props.account&&props.ready&&!pending&&!file;
   useEffect(()=>{
     if(!active)return;
     let last=0;
@@ -152,19 +165,27 @@ export function useLookSync(props:Props){
       downloadBlob(new Blob([data],{type:"application/json"}),"Ductura-izgledi.json");
     }catch{tell(failed);}
   }
-  return {hint:pending?"Odaberi kopiju":enabled?"Uključena":"Prijenos",control:
+  const hint=!scope||status===signIn?"Potrebna prijava":busy?"Provjera…":pending?"Odaberi kopiju":!props.ready?"Na čekanju":
+    status===failed?"Prijenos nije uspio":enabled?"Uključena":"Isključena";
+  const label=!scope||status===signIn?"Samo na uređaju – Za sinkronizaciju se prijavi":enabled?"Sinkronizacija – "+hint:"Na uređaju – Sinkronizacija je isključena";
+  return {hint,label,control:
     <div className="accountDisplay lookSync">
-      <p>Obje teme, spremljeni izgledi, rasporedi, prečaci i pravila po zaslonu. Povijest ostaje na uređaju.</p>
-      {props.account?<>{!pending?<button type="button" disabled={busy||!props.ready||!!file}
+      <div className="syncCard" data-enabled={active||undefined}>
+        <strong>{scope&&status!==signIn?"Prijavljen račun":"Potrebna je prijava"}</strong>
+        <small>{scope?"Sinkronizacija – "+hint:"Izgledi ostaju u ovom pregledniku. Prijavi se u Ducturu za prijenos između uređaja."}</small>
+      </div>
+      {scope?<><p>Sinkroniziraju se obje teme, izgledi, rasporedi, prečaci i pravila po zaslonu. Povijest ostaje na uređaju.</p>{!pending?<button type="button" disabled={busy||!props.ready||!!file}
         onClick={()=>void sync()}>{enabled?"Uskladi sada":"Provjeri račun"}</button>:<>
         <button type="button" disabled={busy} onClick={()=>void sync("send")}>Zadrži izgled uređaja i uključi sinkronizaciju</button>
         {!!pending.revision&&<button type="button" disabled={busy} onClick={()=>void sync("receive")}>Zamijeni lokalne izglede kopijom s računa</button>}
       </>}
       {(enabled||pending)&&<button type="button" disabled={busy} onClick={()=>{
         localStorage.removeItem(key);toggle(false);offer(undefined);tell("Automatska sinkronizacija je isključena.");
-      }}>{enabled?"Isključi sinkronizaciju":"Odustani"}</button>}</>:<p>Automatska sinkronizacija dostupna je u prijavljenoj aplikaciji.</p>}
+      }}>{enabled?"Isključi sinkronizaciju":"Odustani"}</button>}</>:null}
       {(busy||status)&&<p role="status">{busy?"Provjeravam račun…":status}</p>}
-      <button type="button" onClick={()=>void download()}>Preuzmi sve izglede</button>
+      <strong className="backupTitle">Sigurnosna kopija</strong>
+      <small>Datoteka sadrži obje teme i nazive izgleda. Čuvaj je za sebe.</small>
+      <button type="button" disabled={!props.ready||busy} onClick={()=>void download()}>Preuzmi sve izglede</button>
       {!file?<>
         <button type="button" disabled={busy||!!pending||enabled||!props.ready} onClick={()=>picker.current?.click()}>Vrati iz datoteke</button>
         <input type="file" accept=".json,application/json" ref={picker} hidden style={{display:"none"}} disabled={busy||!!pending||enabled||!props.ready}
@@ -177,7 +198,7 @@ export function useLookSync(props:Props){
               select({data,local:pack(latest.current)});tell("Zamijeniti obje teme i sve lokalne izglede?");
             }catch{tell("Datoteka nije valjana kopija izgleda.");}
           }}/>
-        {enabled&&"Prije vraćanja isključi sinkronizaciju."}</>:<>
+        {enabled&&<small>Prije vraćanja isključi sinkronizaciju.</small>}</>:<>
         <button type="button" onClick={()=>{
           try{
             if(pack(latest.current)!==file.local)return tell("Izgled se promijenio. Ponovno odaberi datoteku.");

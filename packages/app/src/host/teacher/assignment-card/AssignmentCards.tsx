@@ -208,7 +208,7 @@ export function NewCourseLink() {
 function CourseEnrollment({ courseId, hidden }: { courseId: string; hidden: boolean }) {
   const team = useTeam(courseId);
   const enrolled = team.done ? enrolledText(team.view) : null;
-  return !hidden && enrolled ? <span>{enrolled}</span> : null;
+  return !hidden && enrolled ? <span data-card-detail="enrollment">{enrolled}</span> : null;
 }
 
 /**
@@ -243,10 +243,10 @@ export function CourseListCard({ course, expanded = true }: { course: TeacherCou
         )}
       </>}
       meta={<>
-        {!hiddenFields.includes("year") && <span>{course.academicYear}</span>}
+        {!hiddenFields.includes("year") && <span data-card-detail="year">{course.academicYear}</span>}
         {expanded ? <CourseEnrollment courseId={course.id} hidden={hiddenFields.includes("enrollment")} /> : null}
         <span>{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>
-        {next && !hiddenFields.includes("next") ? <span>{t.nextLine} {next.title}</span> : null}
+        {next && !hiddenFields.includes("next") ? <span data-card-detail="next">{t.nextLine} {next.title}</span> : null}
       </>}
       trail={clock === null ? undefined : <><b>{clock.time}</b><span>{clock.day}</span></>}
       actions={<TaskCardLink tone="primary" href={appHref(base, coursePagePath(course.id))} aria-label={`${t.openCourse}: ${course.name}`}>{t.openCourse}</TaskCardLink>} />

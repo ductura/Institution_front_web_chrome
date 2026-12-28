@@ -46,7 +46,8 @@ export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
   return (
     <>
       {state.kind === "loading" ? <Card title={t.title} level={2} busy /> : (
-        <section className={pageStyles.tiles} aria-label={t.title}>
+        <section className={pageStyles.tiles} aria-label={t.title}
+          data-card-tiles={[state.overview.sessions.kind==="ready"?"institutions":"",state.overview.events.kind==="ready"?"latest":"",state.overview.load.kind==="ready"?"memory":""].join(" ")}>
           <StatTile title={t.health.title} level={2} {...tileOf(state.overview.health, healthTile)} link={to(SYSTEM_HEALTH, t.health.open)} />
           <StatTile title={t.sessions.title} level={2} {...tileOf(state.overview.sessions, (data) => optional(sessionsTile(data, scope), "institutions"))} link={to(LIVE_SESSIONS, t.sessions.open)} />
           <StatTile title={t.events.title} level={2} {...tileOf(state.overview.events, data => optional(eventsTile(data), "latest"))} link={to(SYSTEM_EVENTS, t.events.open)} />

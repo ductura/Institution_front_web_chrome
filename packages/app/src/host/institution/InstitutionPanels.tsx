@@ -149,11 +149,11 @@ export function OverviewPanel() {
   const order = ["confirmedTeachers", "teacherCandidates", "teachersWithoutAffiliation", "courses", "students"] as const;
   return (
     <Card level={2} title={t.countsLabel}>
-      {!hiddenFields.includes("intro") && <p>{t.lead}</p>}
+      {!hiddenFields.includes("intro") && <p data-card-detail="intro">{t.lead}</p>}
       <KeyValueList items={order.map((key) => ({
         id: key,
         label: t.counts[key].label,
-        value: <>{number.format(counts[key])} {(!hiddenFields.includes("notes") || year === null) && <span>{key === "courses" || key === "students" ? notes[key] : t.counts[key].note}</span>}</>,
+        value: <>{number.format(counts[key])} {(!hiddenFields.includes("notes") || year === null) && <span data-card-detail="notes">{key === "courses" || key === "students" ? notes[key] : t.counts[key].note}</span>}</>,
       }))} />
     </Card>
   );
@@ -600,8 +600,8 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
           {courses.map((course) => (
             <CourseRow key={course.courseId} course={course} hidden={!visible.has(course)}
               meta={<>
-                {!hiddenFields.includes("students") && <span>{count(course.students, t.enrolled)}</span>}
-                {(!hiddenFields.includes("holder") || course.holder === null) && <span>{t.holder}: {course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed)}</span>}
+                {!hiddenFields.includes("students") && <span data-card-detail="students">{count(course.students, t.enrolled)}</span>}
+                {(!hiddenFields.includes("holder") || course.holder === null) && <span data-card-detail="holder">{t.holder}: {course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed)}</span>}
               </>}>
               <p className={styles.line}>{t.team}: {course.team.length === 0 ? t.noTeam : names(course.team)}</p>
               <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />

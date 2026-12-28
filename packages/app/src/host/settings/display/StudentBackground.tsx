@@ -14,16 +14,17 @@ import {useLookSync} from "./LookSync";
 import {useSectionShortcuts} from "./SectionShortcuts";
 import {useSmartTheme} from "./SmartTheme";
 import {LookHistory,useLookHistory} from "./LookHistory";
-import {Workspaces} from "./Workspaces";
+import {Workspaces,spaceTemplates} from "./Workspaces";
 import {AccountDisplay} from "./AccountDisplay";
 import {ReadingSettings,parseReading,useReading,type Reading} from "./ReadingSettings";
 import {PreviewRange} from "./PreviewRange";
 import { warmFonts,originalType, PageTypePicker, parseType, usePageType, type PageType } from "./PageType";
-import { defaultPalette, PagePalette, parsePalette, usePalette, type Palette } from "./PagePalette";
+import { defaultPalette, PagePalette, parsePalette, selected as paletteSample, usePalette, type Palette } from "./PagePalette";
 import { usePageZoom, zoomLevel } from "./PageZoom";
 import { MotionPicker, useMotion } from "./MotionPicker";
 import { parseMotion, type Motion } from "./motion-catalogue";
 import { SavedLooks } from "./SavedLooks";
+import {glyphs} from "./catalogue-icons";
 import { NoticeSettings, readGlass, useWindowGlass, WindowGlass, type Glass } from "./WindowGlass";
 import { LiveSelect } from "./LiveSelect";
 import {Appearance,SetAppearance,defaults,parseAppearance,type Preferences} from "./LookState";
@@ -146,9 +147,9 @@ export function EditorGlass({ owner,route="",role }: { owner:string;route?:strin
   const editor=useEditorLayout({storage,route,role});
   const universal=useUniversalLayout({storage,route,role,enabled:!!route&&!editor.hint});
   const layout=editor.hint?editor:universal;
-  const shortcuts=useSectionShortcuts(storage);
+  const shortcuts=useSectionShortcuts(storage,true);
   if(!route)return null;
-  return <>{elements.layers}
+  return <>{focus.indicator}{elements.layers}
     {slot?createPortal(<><span hidden data-standalone-tools=""/>
       <AppearanceSections storage={storage} shortcuts={shortcuts} motion={null} sections={[
         ["Raspored",layout.hint,"M3 4h18v16H3zM3 10h18M12 10v10",layout.control],
@@ -235,6 +236,13 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
   }
   const update = (background: Choice) => patch({ background });
   const snapshot={profile,desk:desk.snapshot,zoom:zoom.level};
+  function workspace(kind:keyof typeof spaceTemplates,name:string):Variant {
+    const {look,type,reading,shape}=spaceTemplates[kind];
+    return {...current,name,type:{...current.type,heading:undefined,...type},
+      shape:shape?{...current.shape,...shape}:current.shape,
+      reading:reading?{...current.reading,...reading}:current.reading,
+      snapshot:{...snapshot,profile:{...profile,look}}};
+  }
   const ready=desk.owner===storage+".desk";
   const universal=useUniversalLayout({storage,route,role,enabled:!desk.available});
   const elements=useElementStudio({storage,route,role,light});
@@ -329,7 +337,11 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     return ()=>slot?.removeEventListener("request-reset",listener);
   });
   useEffect(()=>ask(undefined),[slot,light]);
-  const saved = <SavedLooks key={String(light)} names={pair.items.map(row => row.name)} active={pair.selected}
+  const saved = <SavedLooks key={String(light)} light={light} syncLabel={sync.label}
+    previews={pair.items.map(row=>{
+      const i=Math.max(0,presets.findIndex(p=>p[0]===row.background.id));
+      return {tone:paletteSample(row.palette)[light?3:2],detail:[light?paleNames[i]:presets[i]?.[1],row.type.face||"Zadani font",row.type.size+" %"].join(" – ")};
+    })} names={pair.items.map(row => row.name)} active={pair.selected}
     importLook={raw=>{
       const invalid="Datoteka ne sadrži valjan Ducturin izgled.";
       try{
@@ -353,13 +365,16 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     copy={name => {
       if (pair.items.length < 10) save({ items: [...pair.items.map((v,i)=>i===pair.selected?{...v,snapshot}:v), { ...current, name, snapshot }], selected: pair.items.length });
     }}
-    remove={() => {
-      if(pair.items.length>1){
-        const items=pair.items.filter((_,i)=>i!==pair.selected);
-        const selected=Math.max(0,pair.selected-1);
-        save({items,selected});
-        restoreSnapshot(items[selected]!);
+    remove={indices=>{
+      const items=pair.items.filter((_,i)=>!indices.includes(i));
+      if(items.length===pair.items.length)return;
+      const kept=items.indexOf(current);
+      const next=items.length?{items,selected:Math.max(0,kept)}:fresh(light);
+      if(kept<0){
+        const row=next.items[next.selected]!;
+        restoreSnapshot(row.snapshot?row:{...row,snapshot:{profile:defaults,desk:deskSettings(null),zoom:100}});
       }
+      save(next);
     }} />;
   useEffect(() => {
     const sync = (e: StorageEvent) => {
@@ -428,12 +443,12 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker compact={!slot} previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
-  return <>{elements.layers}<LiveSurface current={comparison??current} light={light} handle={surface}/>
+  return <>{focus.indicator}{elements.layers}<LiveSurface current={comparison??current} light={light} handle={surface}/>
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
     {slot ? createPortal(<>{saved}
     <AppearanceSections shortcuts={shortcuts} storage={storage} sections={[
       ["Raspored", desk.available?desk.boardTitle:universal.hint, "M3 4h18v16H3zM3 10h18M12 10v10", desk.available?<LayoutSettings />:universal.control],
-      ["Ikone", "173 × 27", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],
+      ["Ikone", glyphs.length+" oblika", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],
       ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],
       ["Tipografija", type.face || "Zadano", "M4 19 10 5l6 14M6 14h8m3-4h5m-2.5 0v9", typography],
       ["Boje i akcenti", "", "M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 3-12-6-12ZM7 11h.2M10 7h.2M15 8h.2", <PagePalette previewTint={tint=>stage({palette:{...current.palette,tint}})} key={String(light) + pair.selected} value={current.palette} preview={id=>stage(id ? {palette:{...current.palette,id}} : {})} light={light} change={palette => patch({ palette })} />],
@@ -454,15 +469,10 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
           }}/> : <p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Ovdje možeš prenijeti izgled putem datoteke u Mojim izgledima.</p>],
       ["Radni prostori",current.name,"M3 5h18v14H3zM3 10h18M10 10v9",
         <Workspaces names={pair.items.map(row=>row.name)} active={pair.selected} choose={activate} storage={storage+(light?".light":"")}
+          preview={kind=>compare(kind?workspace(kind,current.name):undefined)}
           create={(name,kind)=>{
             if(pair.items.length>=10)return;
-            const [look,face]=({write:["Focus","Lora"],learn:["Minimal","Inter"],teach:["Compact","Manrope"],review:["Glass","Source Serif 4"]} as const)[kind];
-            const row:Variant={...current,name,type:{...current.type,face,heading:undefined},
-              snapshot:{...snapshot,profile:{...profile,look}}};
-            if(kind==="write")row.type.leading=150;
-            if(kind==="learn")row.reading={...current.reading,focus:true,links:true};
-            if(kind==="teach")row.shape={...current.shape,height:44,gap:0};
-            if(kind==="review"){row.reading={...current.reading,contrast:true};row.type.spacing=3;}
+            const row=workspace(kind,name);
             save({items:[...pair.items.map((v,i)=>i===pair.selected?{...v,snapshot}:v),row],selected:pair.items.length});
             restoreSnapshot(row);
           }}/>],
@@ -485,7 +495,7 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
       ["Sinkronizacija",sync.hint,"M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6",sync.control],
       ["Uredi element",elements.hint,"M4 3l15 9-7 1-3 7zM13 14l6 7",elements.control],
       ["Sadržaj kartica",fields.hint,"M3 5h18v14H3zM7 10h10M7 14h6",fields.control],
-      ["Fokus",focus.hint,"M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",focus.control],
+
     ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
   </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />}</>;

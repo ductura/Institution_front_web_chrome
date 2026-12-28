@@ -1447,7 +1447,21 @@ html[data-notice="Istaknute"]:not([data-display-contrast=more],[data-editor-simp
   --notice-edge:inset 3px 0 var(--window-color,var(--accent));
 }
 .noticeSettings { display:grid; gap:16px; }
-.noticeSettings > div:first-child { display:flex; flex-wrap:wrap; gap:6px; }
+.noticeSettings [role=group] { display:flex; flex-wrap:wrap; gap:6px; }
+.appearancePanel .noticeSettings [aria-label="Stil obavijesti"] { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr)); }
+html[data-notice="Obrubljene"] {--notice-edge:inset 0 0 0 2px var(--window-color,var(--ink))}
+html[data-notice="Tonirane"]:not([data-display-contrast=more],[data-surface=off]) {
+  --notice-fill:linear-gradient(115deg,color-mix(in srgb,var(--window-color,var(--ink)) 14%,transparent),transparent);
+  --notice-base:var(--dialog-ground);
+}
+html[data-notice="Matirane"]:not([data-display-contrast=more],[data-surface=off]) {
+  --notice-fill:linear-gradient(transparent,transparent);--notice-base:var(--card);--notice-edge:inset 0 -3px var(--window-color,var(--ink));
+}
+.appearancePanel .noticeSettings {gap:10px}
+.appearancePanel .noticeSettings .noticeSample {line-height:1.55;min-height:5em;align-content:center;overflow-wrap:anywhere}
+.appearancePanel .noticeSettings .noticeExamples button {font-size:var(--fs-sm);padding:0 6px}
+.appearancePanel .noticeSettings .extraRow button {padding:0 5px}
+.appearancePanel .noticeSettings > small {margin-top:8px}
 .appearancePanel .noticeSettings button { min-height:44px; padding:0 10px; flex:auto; border-radius:12px; }
 .appearancePanel .noticeSettings button:is(:hover,[aria-pressed=true]) { background:var(--appearance-active); }
 .appearancePanel .noticeSettings button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--panel-accent); }
@@ -1714,3 +1728,9 @@ html .appearancePanel .motionStyle { margin-bottom:6px; }
 html .appearancePanel .motionStyle small { line-height:1.45; opacity:.82; }
 .resetWindow .keepOptions label:last-child:nth-child(odd) { grid-column:1/-1; }
 .savedLooks .savedInner .exportLook { width:100%; margin-top:6px; background:var(--appearance-wash); }
+.appearancePanel .studentBackgroundSlot > .appearanceCategory {
+  display:flex; align-items:center; gap:12px; margin:21px 4px 7px; color:var(--ink-2,var(--ink));
+  font-size:var(--fs-sm); line-height:1.55; font-weight:600; letter-spacing:.015em;
+}
+.appearancePanel .appearanceCategory::after {content:"";flex:1;height:1px;background:currentColor;opacity:.14}
+.appearancePanel .studentBackgroundSlot:has(.settingsLayout[data-all]) > .appearanceCategory {margin-block:24px 12px;font-size:var(--fs-ui);color:var(--ink)}
