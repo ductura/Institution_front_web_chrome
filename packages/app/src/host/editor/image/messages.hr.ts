@@ -33,6 +33,7 @@ export const imageHostHr = {
   altField: "Opis slike za čitač zaslona",
   altInvalid: (max: number) => `Unesite najviše ${max} znakova bez nedopuštenih znakova ili ostavite opis prazan.`,
   altRefused: "Slika nije umetnuta jer se opis nije mogao povezati sa slikom. Pokušajte ponovno u praznom odlomku.",
+  altUnavailable: "Ovaj format rada ne podržava zaseban opis slike za čitač zaslona. Opis možete napisati ispod slike.",
   altHint: "Ukratko opišite što je važno na slici kako bi i osobe koje je ne vide razumjele njezin sadržaj. Opis možete dodati i kasnije.",
   captionField: "Opis i izvor ispod slike",
   cancel: "Odustani",
