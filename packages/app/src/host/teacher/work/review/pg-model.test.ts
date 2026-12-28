@@ -50,6 +50,16 @@ describe("PG-5 importantPlaces", () => {
     expect(places.map((p) => p.key)).toEqual(["gap:0", "event:0", "paste:0"]);
     expect(places[2]!.what).toBe("Lijepljenje, 420 znakova");
   });
+  it("preserves each source's order when twelve pastes and transfers share a minute", () => {
+    const at = { from: "2026-11-10T09:40:00.000Z", to: "2026-11-10T09:40:00.000Z" };
+    const listed = Array.from({ length: 12 }, (_, i) => ({ at, characters: 201 + i, origin: "not_observed" as const }));
+    const summary: Parameters<typeof importantPlaces>[0] = SUMMARY;
+    const keyEvents = listed.map(() => ({ kind: "ai-transfer" as const, at }));
+    const places = importantPlaces({ ...summary, pastes: { ...summary.pastes, listed } }, { activeEditingMinutes: 5, keyEvents });
+    for (const source of ["paste", "event"]) {
+      expect(places.filter(p => p.key.startsWith(source + ":")).map(p => p.key)).toEqual(listed.map((_, i) => `${source}:${i}`));
+    }
+  });
   it("is empty for a record with nothing to note, and works without details", () => {
     const empty = { ...(SUMMARY as object), pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: [] }, gaps: { evidenceKind: "observed", items: [] } } as never;
     expect(importantPlaces(empty, null)).toEqual([]);
