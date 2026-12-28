@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore,us
 import { createPortal } from "react-dom";
 
 import { parseShape, ShapeSettings, usePageShape, type PageShape } from "./PageShape";
+import {AccountDisplay} from "./AccountDisplay";
+import {ReadingSettings,parseReading,useReading,type Reading} from "./ReadingSettings";
 import {PreviewRange} from "./PreviewRange";
 import { warmFonts,originalType, PageTypePicker, parseType, usePageType, type PageType } from "./PageType";
 import { defaultPalette, PagePalette, parsePalette, usePalette, type Palette } from "./PagePalette";
@@ -86,7 +88,7 @@ function observeTheme(changed: () => void) {
 }
 
 type Snapshot = {profile:Preferences;desk:ReturnType<typeof deskSettings>;zoom:number};
-type Variant = Glass & {shape?:PageShape; snapshot?:Snapshot; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
+type Variant = Glass & {reading?:Reading;shape?:PageShape; snapshot?:Snapshot; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
 function fresh(light: boolean): Collection {
   return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
@@ -107,7 +109,7 @@ function read(key: string, light: boolean, snapshot?: string | null): Collection
       const name = typeof row.name === "string" ? row.name.trim().slice(0, 28) : "";
       const snapshot=row.snapshot ? {profile:parseAppearance(JSON.stringify(row.snapshot.profile)),
         desk:deskSettings(JSON.stringify(row.snapshot.desk)),zoom:zoomLevel(row.snapshot.zoom)} : undefined;
-      items.push({ snapshot,shape:parseShape(row.shape),...readGlass(row), motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
+      items.push({ snapshot,reading:parseReading(row.reading),shape:parseShape(row.shape),...readGlass(row), motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
         background: parseBackground(JSON.stringify(row.background)), type: parseType(row.type) });
     }
     const selected = saved.selected === "b" ? 1 : saved.selected;
@@ -132,13 +134,13 @@ function subscribeGlass(refresh: () => void) {
   return () => window.removeEventListener("storage", refresh);
 }
 
-export function StudentBackground({ owner, route = "" }: { owner: string; route?: string }) {
+export function StudentBackground({ owner, route = "", account=false }: { owner: string; route?: string; account?:boolean }) {
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
   const storage = "ductura.student.background.v1." + owner;
-  return <PageAppearance key={storage} route={route} storage={storage} light={light} />;
+  return <PageAppearance key={storage} account={account} route={route} storage={storage} light={light} />;
 }
 
-function PageAppearance({ storage, light, route }: { route: string; storage: string; light: boolean }) {
+function PageAppearance({ storage, light, route,account }: { account:boolean;route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
   useDeskOwner(storage,slot);
   const zoom = usePageZoom(storage, slot);
@@ -165,10 +167,10 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   const [id, , , depth, texture] = presets.find(([name]) => name === choice.id) ?? presets[0];
   const tune = choice.settings[id] ?? { depth, texture };
 
-  function save(next: Collection) {
-    (light ? setPale : setDark)(next);
+  function save(next: Collection,targetLight=light) {
+    (targetLight ? setPale : setDark)(next);
     try {
-      localStorage.setItem(storage + (light ? ".light" : ""), JSON.stringify(next));
+      localStorage.setItem(storage + (targetLight ? ".light" : ""), JSON.stringify(next));
       warn(false);
     } catch { warn(true); }
   }
@@ -177,7 +179,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     save({ ...pair, items: pair.items.map((row, i) => i === pair.selected ? { ...row, ...changes } : row) });
   }
   const update = (background: Choice) => patch({ background });
-  const snapshot={profile,desk:desk.value,zoom:zoom.level};
+  const snapshot={profile,desk:desk.snapshot,zoom:zoom.level};
   function activate(selected:number){
     const row=pair.items[selected];
     if(!row||selected===pair.selected)return;
@@ -196,6 +198,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     const base=fresh(light).items[0]!;
     const original=deskSettings(null);
     const next:Variant={...base,name:current.name};
+    if(keep.includes("Pristupačnost"))next.reading=current.reading;
     if(keep.includes("Razmaci i oblik"))next.shape=current.shape;
     if(keep.includes("Pozadina"))next.background=current.background;
     if(keep.includes("Tipografija"))next.type=current.type;
@@ -213,7 +216,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     try{localStorage.setItem(storage+(light?".light":""),JSON.stringify(result));}
     catch{if(name)return false;warn(true);}
     (light?setPale:setDark)(result);
-    desk.update({...(keep.includes("Raspored")?desk.value:original),icons:keep.includes("Ikone")?desk.value.icons:{}});
+    desk.update({...(keep.includes("Raspored")?desk.snapshot:original),icons:keep.includes("Ikone")?desk.snapshot.icons:{}});
     if(!keep.includes("Uvećanje"))zoom.save(100);
     setProfile?.({...defaults,theme:profile.theme,
       ...(keep.includes("Stil sučelja")?{look:profile.look}:{}),
@@ -229,13 +232,13 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
       e.preventDefault();
       const detail=(e as CustomEvent<Request>).detail;
       const bg=current.background;
-      const clean=!current.shape && bg.id==="black" && !bg.mirror && !Object.keys(bg.settings).length &&
+      const clean=!current.reading && !current.shape && bg.id==="black" && !bg.mirror && !Object.keys(bg.settings).length &&
         !current.type.face && !current.type.heading && !current.type.spacing && !current.type.leading && current.type.size===100 && current.type.weight===400 &&
         !current.solid && current.blur===undefined && current.transparency===undefined &&
         current.reflection===undefined && current.saturation===undefined && current.angle===undefined &&
         (!current.notice || current.notice==="Usklađene") && (!current.noticeSize||current.noticeSize===100) &&
         current.palette.id==="original" && !current.palette.tint && !Object.keys(current.motion).length &&
-        zoom.level===100 && JSON.stringify(desk.value)===JSON.stringify(deskSettings(null)) &&
+        zoom.level===100 && JSON.stringify(desk.snapshot)===JSON.stringify(deskSettings(null)) &&
         (Object.keys(defaults) as (keyof Preferences)[]).every(k=>k==="theme"||defaults[k]===profile[k]);
       if(clean){detail.unchanged();return;}
       if(detail.skip)reset([],"",false);
@@ -246,6 +249,24 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   });
   useEffect(()=>ask(undefined),[slot,light]);
   const saved = <SavedLooks key={String(light)} names={pair.items.map(row => row.name)} active={pair.selected}
+    importLook={raw=>{
+      const invalid="Datoteka ne sadrži valjan Ducturin izgled.";
+      try{
+        const data=JSON.parse(raw);
+        if(data?.format!=="Ductura Look" || data.version!==1 || !["light","dark"].includes(data.theme) ||
+          typeof data.look?.name!=="string" || !data.look.name.trim() || typeof data.look?.background?.id!=="string" ||
+          !presets.some(([id])=>id===data.look.background.id))return invalid;
+        if(data.theme!==(light?"light":"dark"))return "Prije uvoza prebaci se na "+(light?"tamnu":"svijetlu")+" temu.";
+        if(pair.items.length>=10)return "Prvo oslobodi mjesto u Mojim izgledima.";
+        const imported=read(storage,light,JSON.stringify({items:[data.look]})).items[0]!;
+        if(!imported.snapshot || imported.name!==data.look.name.trim().slice(0,28))return invalid;
+        let name=imported.name;
+        for(let i=2;pair.items.some(row=>row.name.toLowerCase()===name.toLowerCase());i++)
+          name=imported.name.slice(0,24)+" ("+i+")";
+        save({...pair,items:[...pair.items,{...imported,name}]});
+        return "Dodan je izgled „"+name+"”. Odaberi ga za primjenu.";
+      }catch{return invalid;}
+    }}
     exportLook={()=>JSON.stringify({format:"Ductura Look",version:1,theme:light?"light":"dark",look:{...current,snapshot}},null,2)}
     choose={activate} rename={name => patch({ name })}
     copy={name => {
@@ -340,6 +361,16 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
       ["Obavijesti", current.notice ?? "Usklađene", "M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3zM10 20h4", <NoticeSettings value={current} change={patch} preview={notice=>stage(notice ? {notice} : {})} />],
       ["Razmaci i oblik", current.shape ? "Prilagođeno" : "Zadano", "M4 10V7q0-3 3-3h10q3 0 3 3v3M4 14v3q0 3 3 3h10q3 0 3-3v-3M8 12h8", <ShapeSettings key={String(light)+pair.selected} value={current.shape}
         preview={shape=>stage(shape ? {shape} : {})} change={shape=>patch({shape})} />],
+      ["Pristupačnost",current.reading?"Prilagođeno":"Čitljivost","M12 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4M4 8l8 2 8-2M12 10v4m-5 7 5-7 5 7",
+        <ReadingSettings value={current.reading} change={reading=>patch({reading})} preview={reading=>stage(reading?{reading}:{})} />],
+      ["Moj račun","Prijenos","M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
+        account ? <AccountDisplay focus={!!current.reading?.focus} links={!!current.reading?.links}
+          applyReading={(changes,theme)=>{
+            const targetLight=theme==="system"?!window.matchMedia?.("(prefers-color-scheme: dark)").matches:theme==="light";
+            const target=targetLight?pale:dark;
+            save({...target,items:target.items.map((row,i)=>i===target.selected?
+              {...row,reading:parseReading({...row.reading,...changes})}:row)},targetLight);
+          }}/> : <p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Ovdje možeš prenijeti izgled putem datoteke u Mojim izgledima.</p>],
     ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
   </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />}</>;
@@ -372,6 +403,7 @@ function LiveSurface({current,light,handle}:{current:Variant;light:boolean;handl
   usePageType(live.type);
   usePalette(live.palette,light);
   usePageShape(live.shape);
+  useReading(live.reading);
   const choice=live.background;
   const [id,,gradient,depth,texture]=presets.find(([name])=>name===choice.id)??presets[0];
   const tune=choice.settings[id]??{depth,texture};

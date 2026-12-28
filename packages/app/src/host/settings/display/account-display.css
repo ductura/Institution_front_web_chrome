@@ -1,0 +1,9 @@
+html .appearancePanel .accountDisplay { display:grid; gap:8px; line-height:1.45; }
+html .appearancePanel .accountDisplay p { margin:0 0 6px; }
+html .appearancePanel .accountDisplay button {
+  width:100%; min-height:44px; height:auto; padding:10px 12px; background:var(--appearance-wash);
+  border-radius:12px; color:inherit; white-space:normal;
+}
+html .appearancePanel .accountDisplay button[aria-pressed] { display:grid; text-align:left; gap:3px; justify-content:stretch; }
+html .appearancePanel .accountDisplay button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--panel-accent); }
+html .appearancePanel .accountDisplay small { font-size:var(--fs-sm); line-height:1.5; opacity:.85; }

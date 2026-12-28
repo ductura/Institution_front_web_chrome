@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 
 type Props = {
   exportLook:()=>string;
+  importLook:(raw:string)=>string;
   names: string[];
   active: number;
   choose: (index: number) => void;
@@ -11,19 +12,22 @@ type Props = {
   remove: () => void;
 };
 
-export function SavedLooks({ exportLook, names, active, choose, rename, copy, remove }: Props) {
+export function SavedLooks({ exportLook, importLook, names, active, choose, rename, copy, remove }: Props) {
   const [shown, show] = useState(false);
   const [mode, set] = useState<"list" | "rename" | "copy" | "remove">("list");
   const [name, edit] = useState("");
   const id = useId();
   const panel = useRef<HTMLDialogElement>(null);
+  const picker=useRef<HTMLInputElement>(null);
+  const [notice,report]=useState("");
+  const [file,select]=useState<string>();
   const title = names[active];
   const duplicate = names.some((n, i) => (mode !== "rename" || i !== active) &&
     n.toLocaleLowerCase("hr") === name.trim().toLocaleLowerCase("hr"));
   const close = () => panel.current?.close();
   return <div className="savedLooks">
     <button className="lookName" type="button" aria-haspopup="dialog" aria-label={"Moji izgledi, aktivan " + title}
-      onClick={() => { set("list"); show(true); panel.current?.showModal(); }}>
+      onClick={() => { set("list"); report("");select(undefined);show(true); panel.current?.showModal(); }}>
       <span>{title}</span>
       <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
@@ -51,6 +55,17 @@ export function SavedLooks({ exportLook, names, active, choose, rename, copy, re
             const {downloadBlob}=await import("../../../../../../src/components/editor/EarlierDraft");
             downloadBlob(new Blob([exportLook()],{type:"application/json"}),"Ductura-izgled-"+(active+1)+".json");
           }}>Izvezi aktivni izgled (.json)</button>
+          <input ref={picker} type="file" accept=".json,application/json" hidden onChange={async event=>{
+            const item=event.target.files?.[0];
+            event.target.value="";
+            if(!item)return;
+            report("");select(undefined);
+            if(item.size>512*1024){report("Datoteka je prevelika. Odaberi izvezeni izgled do 512 KB.");return;}
+            try{select(await item.text());}catch{report("Datoteku nije moguće pročitati.");}
+          }}/>
+          <button type="button" className="exportLook" disabled={names.length>=10} onClick={()=>picker.current?.click()}>Uvezi iz datoteke</button>
+          {file!==undefined && <button className="saveLook" type="button" onClick={()=>{report(importLook(file));select(undefined);}}>Dodaj kao novi izgled</button>}
+          {notice && <small role="status">{notice}</small>}
         </> : <>
           {mode === "remove" ? <p>Izgled „{title}” bit će trajno obrisan.</p> : <>
             {mode === "copy" && <p>Počni s kopijom izgleda „{title}”.</p>}
