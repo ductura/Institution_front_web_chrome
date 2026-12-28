@@ -1,28 +1,58 @@
-.quickAppearance .lookPopover button.quickGuide,.appearancePanel button.guideStart:not([hidden]){
- display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:8px 0;min-height:36px;border-radius:12px;
- background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;font:inherit;font-size:.92em;cursor:pointer
+html .quickAppearance .lookPopover button.quickGuide,.appearancePanel button.guideStart:not([hidden]){
+ display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:10px 0;min-height:38px;border-radius:12px;
+ background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;font:inherit;font-size:.93em;cursor:pointer
 }
-.appearancePanel button.guideStart[hidden]{display:none}
-.appearancePanel .inner .guideHost{display:block!important;scroll-margin-block-start:68px;min-width:0;margin:10px 0 14px}
-.appearancePanel .inner .guideCard{padding:10px 14px;border-radius:18px;background:color-mix(in srgb,var(--panel-accent,currentColor) 10%,transparent);display:grid;gap:7px;min-width:0}
-.appearancePanel .guideCard>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.appearancePanel .guideCard strong{font-size:.84em;color:var(--panel-accent)}
-.appearancePanel .guideCard p{margin:0;line-height:1.5;font-size:.94em;color:inherit;text-align:left;overflow-wrap:anywhere}
-.appearancePanel .guideCard select{min-width:0;width:100%;max-width:100%;font-weight:600;min-height:34px}
-.appearancePanel .guideCard button{font:inherit;color:inherit;border:0;background:transparent;border-radius:10px;min-height:32px;min-width:32px;padding:4px 8px;cursor:pointer}
-.appearancePanel .guideCard button:disabled{opacity:.42;cursor:default}
-.appearancePanel .guideCard button:enabled:hover,.appearancePanel .guideCard>div:last-child button:last-child{background:color-mix(in srgb,currentColor 10%,transparent)}
-.appearancePanel [data-guided]{outline:1px solid var(--panel-accent,currentColor);outline-offset:2px;border-radius:12px}
-html .quickAppearance .lookPopover button.quickGuide {
-  box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;
-  padding:11px 13px;margin:12px 0 0;text-align:left;line-height:1.28;
-  background:color-mix(in srgb,var(--quick-ink,currentColor) 12%,transparent);
-  color:inherit;border:1px solid color-mix(in srgb,var(--quick-ink,currentColor) 32%,transparent);
-  border-radius:15px;font-size:var(--fs-ui);font-weight:600;white-space:normal
+html .quickAppearance .lookPopover button.quickGuide{
+ display:grid;grid-template-columns:30px minmax(0,1fr) 16px;box-sizing:border-box;
+ padding:10px 12px;text-align:left;line-height:1.35;border:0;border-radius:15px;
+ font-size:var(--fs-ui);font-weight:550;white-space:normal;
+ background:linear-gradient(110deg,color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 3%,transparent));
 }
-html .quickAppearance .lookPopover button.quickGuide svg{color:var(--quick-ink)}
-html .quickAppearance .lookPopover button.quickGuide small{display:block;font:inherit;font-weight:400;font-size:.88em;margin-top:3px;opacity:.82}
-html .quickAppearance .lookPopover button.quickGuide:is(:hover,:focus-visible){background:color-mix(in srgb,var(--quick-ink,currentColor) 20%,transparent)}
-.appearancePanel button:is(.resumeGuide,.explainSetting){display:block;color:var(--panel-accent);background:transparent;font:inherit;font-size:.9em;min-height:34px;padding:4px 8px;cursor:pointer;margin:0 auto 8px;border:0}
+html .quickAppearance .lookPopover button.quickGuide svg{color:inherit;opacity:.92}
+html .quickAppearance .lookPopover button.quickGuide small{display:block;font:inherit;font-size:.86em;font-weight:400;opacity:.74;margin-top:2px}
+html .quickAppearance .lookPopover button.quickGuide:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 13%,transparent)}
+.appearancePanel button.guideStart[hidden],.lockedHint{display:none}
+html[data-appearance-locked] .lockedHint{display:block;text-align:center;margin:8px auto;font-size:.91em}
+html[data-appearance-locked] .lookPopover .quickBody,html[data-appearance-locked] .lookPopover .lookTop{opacity:.55;pointer-events:none}
+.appearancePanel button:is(.resumeGuide,.explainSetting){display:block;color:inherit;background:transparent;font:inherit;font-size:.9em;min-height:34px;padding:4px 8px;cursor:pointer;margin:0 auto 8px;border:0}
 .appearancePanel button:is(.resumeGuide,.explainSetting):hover{text-decoration:underline}
 .appearancePanel:has(.guideCard) button.explainSetting{display:none}
+.appearancePanel .inner .guideHost{display:block!important;scroll-margin-block-start:64px;min-width:0;margin:6px 0 16px}
+html .appearancePanel .inner .guideCard{
+ --tour-ink:#f2f3f5;--tour-fill:#ffffff10;--tour-bg:#222326;
+ color:var(--tour-ink);background:var(--tour-bg);padding:12px 15px 14px;border-radius:19px;
+ display:grid;gap:7px;min-width:0;box-shadow:0 10px 24px #0001,inset 0 1px 0 #ffffff0d;
+}
+html[data-theme=light] .appearancePanel .inner .guideCard{--tour-ink:#202124;--tour-fill:#0000000c;--tour-bg:#f3f4f6}
+html .appearancePanel .guideCard>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+html .appearancePanel .guideCard strong{font-size:.84em;color:inherit;opacity:.77;letter-spacing:.025em}
+html .appearancePanel .guideCard p{margin:0;line-height:1.5;font-size:.96em;color:inherit;text-align:left;overflow-wrap:anywhere}
+html .appearancePanel .guideCard :is(select,button){min-width:0;max-width:100%;min-height:32px;margin:0;padding:4px 8px;font:inherit;color:inherit;background:transparent;border:0;cursor:pointer;border-radius:10px;box-shadow:none}
+html .appearancePanel .guideCard option{color:var(--tour-ink);background:var(--tour-bg)}
+html .appearancePanel .guideCard>select{width:100%;font-size:1.14em;font-weight:600;padding-inline:0}
+html .appearancePanel .guideCard .guideBar button{font-size:1.3em;width:32px}
+html .appearancePanel .guideCard button:disabled{opacity:.4;cursor:default}
+html .appearancePanel .guideCard .guidePlayback{justify-content:flex-start;font-size:.88em}
+html .appearancePanel .guideCard .guidePlayback small{margin-left:auto;color:inherit;white-space:nowrap;opacity:.8}
+html .appearancePanel .guideCard .guidePlayback select{width:auto}
+html .appearancePanel .guideCard button:enabled:hover,html .appearancePanel .guideCard .guidePlayback :is(button,select){background:var(--tour-fill)}
+html .appearancePanel .guideCard .guideNav button:last-child{background:var(--tour-ink);color:var(--tour-bg);padding:6px 16px}
+html .appearancePanel .guideCard .guideTrack{gap:4px}
+html .appearancePanel .guideCard .guideTrack button{flex:1;min-height:20px;padding:0}
+html .appearancePanel .guideCard .guideTrack button:after{content:"";display:block;height:3px;background:currentColor;opacity:.18;border-radius:8px}
+html .appearancePanel .guideCard .guideTrack button[aria-current]:after{opacity:.95}
+.appearancePanel:has(.guideCard) .inner>:not(.guideHost,[data-guided],[data-guide-branch]),
+.appearancePanel [data-guide-branch]>:not(.guideHost,[data-guided]){
+ filter:blur(4px);opacity:.28;pointer-events:none;user-select:none
+}
+.appearancePanel [data-guided] {border-radius:14px}
+.appearancePanel [data-guide-control]{outline:1px solid color-mix(in srgb,currentColor 48%,transparent);outline-offset:3px;border-radius:10px}
+.appearancePanel .smartActions:has([data-guide-control])>details:not([data-guide-control]){filter:blur(3px);opacity:.36}
+@media(max-width:420px),(max-height:620px){
+ html .appearancePanel .inner .guideCard{padding:8px 11px;gap:3px}
+ html .appearancePanel .guideCard .guidePlayback{flex-wrap:wrap}
+ .appearancePanel .inner .guideHost{scroll-margin-block-start:46px}
+}
+html .appearancePanel:has(.guideCard) [data-guided]>.sectionLink svg,html .appearancePanel:has(.guideCard) [data-guided]>.sectionLink{color:inherit}
+html .appearancePanel .guideCard :is(button,select):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+html .appearancePanel .guideCard .guideNav button:last-child:focus-visible{outline-color:var(--tour-ink)}

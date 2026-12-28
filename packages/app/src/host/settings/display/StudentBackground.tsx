@@ -1,4 +1,8 @@
 "use client";
+import {AppearanceLock} from "./AppearanceLock";
+import {FloatingDesk} from "./FloatingDesk";
+import {SmartActions} from "./SmartActions";
+import {PersonalMedia} from "./PersonalMedia";
 
 import { createContext, useContext, useEffect, useState, useSyncExternalStore,useRef,useImperativeHandle,type Ref } from "react";
 import { createPortal } from "react-dom";
@@ -151,9 +155,17 @@ export function EditorGlass({ owner,route="",role }: { owner:string;route?:strin
   const shortcuts=useSectionShortcuts(storage,true);
   if(!route)return null;
   return <>{focus.indicator}{elements.layers}{universal.layer}
+    <FloatingDesk storage={storage} windows/>
+    <PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")} runtime/>
+    <SmartActions key={storage} storage={storage} route={route} runtime editor/>
+    <AppearanceLock storage={storage} runtime/>
     {slot?createPortal(<><span hidden data-standalone-tools=""/>
       <AppearanceSections storage={storage} shortcuts={shortcuts} motion={null} sections={[
-        ["Raspored",layout.hint,"M3 4h18v16H3zM3 10h18M12 10v10",layout.control],
+        ["Vlastiti stil","Lokalno","M3 5h18v14H3zM3 16l5-6 4 4 3-3 6 6",<PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")}/>],
+      ["Widgeti i prozori","Na zaslonu","M3 3h12v12H3zM10 15v6h11V9h-6",<FloatingDesk storage={storage}/>],
+      ["Pametne radnje","Pravila","M13 2 4 14h7l-1 8 10-13h-8z",<SmartActions storage={storage} route={route} editor/>],
+      ["Zaključavanje izgleda","Zaštita","M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",<AppearanceLock storage={storage}/>],
+      ["Raspored",layout.hint,"M3 4h18v16H3zM3 10h18M12 10v10",layout.control],
         ["Uredi element",elements.hint,"M4 3l15 9-7 1-3 7zM13 14a1 1 0 0 0 1 1l5 6",elements.control],
         ["Fokus",focus.hint,"M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",focus.control],
       ]}/>
@@ -458,8 +470,16 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
   const typography = <PageTypePicker compact={!slot} previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
   return <>{focus.indicator}{elements.layers}{universal.layer}<LiveSurface current={comparison??current} light={light} handle={surface}/>
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
+    <FloatingDesk storage={storage} windows/>
+    <PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")} runtime/>
+    <SmartActions key={storage} storage={storage} route={route} runtime/>
+    <AppearanceLock storage={storage} runtime/>
     {slot ? createPortal(<>{saved}{tools}
     <AppearanceSections shortcuts={shortcuts} storage={storage} sections={[
+      ["Vlastiti stil","Lokalno","M3 5h18v14H3zM3 16l5-6 4 4 3-3 6 6",<PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")}/>],
+      ["Widgeti i prozori","Na zaslonu","M3 3h12v12H3zM10 15v6h11V9h-6",<FloatingDesk storage={storage}/>],
+      ["Pametne radnje","Pravila","M13 2 4 14h7l-1 8 10-13h-8z",<SmartActions storage={storage} route={route}/>],
+      ["Zaključavanje izgleda","Zaštita","M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",<AppearanceLock storage={storage}/>],
       ["Raspored", desk.available?desk.boardTitle:universal.hint, "M3 4h18v16H3zM3 10h18M12 10v10", desk.available?<LayoutSettings />:universal.control],
       ["Ikone", glyphs.length+" oblika", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],
       ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],

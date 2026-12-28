@@ -6,10 +6,10 @@ import { useDesk } from "./DeskSettings";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 const groups=[
-  ["Vizualni stil",["Pozadina","Boje i akcenti","Tipografija","Ikone","Stakleni prozori","Animacije"]],
-  ["Raspored i sadržaj",["Raspored","Uredi element","Sadržaj kartica","Razmaci i oblik"]],
+  ["Vizualni stil",["Pozadina","Boje i akcenti","Tipografija","Ikone","Stakleni prozori","Animacije","Vlastiti stil"]],
+  ["Raspored i sadržaj",["Raspored","Uredi element","Sadržaj kartica","Razmaci i oblik","Widgeti i prozori"]],
   ["Čitljivost i obavijesti",["Uvećanje prikaza","Pristupačnost","Obavijesti","Fokus"]],
-  ["Moji izgledi",["Radni prostori","Izgled po zaslonu","Pametne teme","Povijest izgleda"]],
+  ["Moji izgledi",["Radni prostori","Izgled po zaslonu","Pametne teme","Pametne radnje","Povijest izgleda","Zaključavanje izgleda"]],
   ["Račun i podaci",["Moj račun","Sinkronizacija"]],
 ] as const;
 
@@ -80,6 +80,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
     try { localStorage.setItem(key, next ? "all" : "single"); } catch { /* Session only. */ }
   }
   return <>
+    <button type="button" className="lockedHint" onClick={()=>jump("Zaključavanje izgleda")}>Izgled je zaključan · Otključaj</button>
     <div className="settingsLayout" data-all={all || undefined} role="group" aria-label="Prikaz postavki">
       <button type="button" aria-pressed={!all} onClick={() => layout(false)}>Po kategorijama</button>
       <button type="button" aria-pressed={all} onClick={() => layout(true)}>Sve zajedno</button>

@@ -2,6 +2,10 @@
 import {useState} from "react";
 
 const aliases:Record<string,string>={
+  "Vlastiti stil":"slika datoteka fotografija podloga paleta vlastiti font",
+  "Widgeti i prozori":"sat kalendar bilješke statistika odbrojavanje grupa plutajući",
+  "Pametne radnje":"pravila automatizacija performanse snimanje desni klik",
+  "Zaključavanje izgleda":"zaštita otključaj",
   "Pozadina":"grafit svila tekstura podloga prijelaz boja crna",
   "Boje i akcenti":"paleta naglasak ton",
   "Tipografija":"font pismo slova tekst debljina veličina prored",

@@ -4,7 +4,11 @@ import {createPortal} from "react-dom";
 import "./appearance-guide.css";
 
 const notes:Record<string,string>={
-  "Stil i tema":"Odaberi stil pa klikni Svijetla, Tamna ili Sistemska. Sistemska prati uređaj. Prelazak mišem ne mijenja temu. Ustanova može zaključati izbor.",
+  "Vlastiti stil":"Učitaj sliku s uređaja i namjesti zatamnjenje podloge. Dodaj datoteku fonta za vlastito pismo. Odaberi boju za svaku ulogu teksta ili naglaska zasebno. Datoteke ostaju u pregledniku.",
+  "Widgeti i prozori":"Uključi sat, kalendar, bilješke, statistiku ili odbrojavanje. Povuci naslov prozora ili pomakni prozor strelicama. Označi U grupi uz više prozora za zajedničko pomicanje.",
+  "Pametne radnje":"U pravilima odaberi vrijeme, uređaj i aktivnost te dodaj pravilo. U brzini prikaza odaberi automatsku optimizaciju. Odaberi što otvara desni klik na stranici. Pokreni snimanje, otvori željene kategorije pa zaustavi snimanje i ponovi slijed.",
+  "Zaključavanje izgleda":"Zaključaj kontrole da slučajno ne promijeniš izgled. Za ponovne izmjene odaberi Otključaj izgled. Automatska pravila ostaju aktivna.",
+  "Stil i tema":"Odaberi stil prikaza i pogledaj kako se mijenjaju razmaci i oblik sučelja. Klikni Svijetla, Tamna ili Sistemska. Sistemska prati uređaj. Prelazak mišem ne mijenja temu. Ustanova može zaključati izbor.",
   "Moji izgledi":"Klikni naziv aktivnog izgleda. Prije isprobavanja napravi novi izgled. U tom prozoru možeš preimenovati, označiti više izgleda, otvoriti galeriju ili prenijeti izgled datotekom i kodom.",
   "Galerija i dijeljenje":"Otvori naziv izgleda pa galeriju. Pregledaj predložak i spremi kopiju za uređivanje. Za prijenos drugoj osobi izradi kod u dijelu za dijeljenje. Kod primi u istoj temi.",
   "Usporedba i izmjene":"Nakon promjene klikni Usporedi i pomakni granicu između starog i novog prikaza. Gotovo zatvara usporedbu. Poništi vraća prethodnu promjenu, a Ponovi je primjenjuje ponovno.",
@@ -55,10 +59,17 @@ export function launchGuide(){
 }
 export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boolean;pick:(title:string)=>void;all:boolean}){
   const button=useRef<HTMLButtonElement>(null);
+  const [part,step]=useState(0);
+  const [playing,play]=useState(false);
+  const [seconds,speed]=useState(8);
+  const [acted,ack]=useState(false);
   const [index,set]=useState(-1);
   const [host,mount]=useState<HTMLElement>();
   const list=topics(titles,full);
   const title=list[index]??"";
+  const parts=(notes[title]??"Isprobaj dostupne opcije ispod.").split(/(?<=\.) (?=[A-ZČŠĐŽĆ])/);
+  const lastPart=part===parts.length-1;
+  const end=index===list.length-1&&lastPart;
   const progressKey=full?"ductura.guide.page":"ductura.guide.editor";
   const [last,remember]=useState(()=>{
     try{return sessionStorage.getItem(progressKey)??"";}catch{return "";}
@@ -79,7 +90,8 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     return ()=>panel?.removeEventListener("ductura:explain",explain);
   },[titles,all]);
   const name=title==="Bilješke"?"Uredi element":["Predlošci rasporeda","Vodilice i veličina"].includes(title)?"Raspored":title;
-  function go(i:number){
+  function go(i:number,sub=0){
+    step(sub);ack(false);
     const t=list[i]??"";
     const category=t==="Bilješke"?"Uredi element":["Predlošci rasporeda","Vodilice i veličina"].includes(t)?"Raspored":t;
     pick(all||anchors[t]||category==="Animacije"?"":category);
@@ -90,11 +102,38 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     if(!panel||!title)return;
     const motion=panel.querySelector<HTMLDetailsElement>(".motionCatalogue");
     const section=Array.from(panel.querySelectorAll<HTMLElement>(".sectionLink")).find(el=>el.dataset.section===name);
-    const target=(anchors[title]?panel.querySelector<HTMLElement>(anchors[title]!):name==="Animacije"?motion:section?.parentElement)??button.current!;
+    const selector=title==="Stil i tema"&&part>0?".themes":title==="Prikaz postavki"&&part===2?".appearanceFinder":anchors[title];
+    const target=(selector?panel.querySelector<HTMLElement>(selector):name==="Animacije"?motion:section?.parentElement)??button.current!;
     const container=document.createElement("div");
     container.className="guideHost";
     target.before(container);
     target.setAttribute("data-guided","");
+    const branch=target.closest(".studentBackgroundSlot");
+    branch?.setAttribute("data-guide-branch","");
+    const subSelectors:Record<string,string[]>={
+      "Pozadina":[".liveSelect",".studentBackground label:has(input[type=range])",".studentBackground label:has(input[type=range])"],
+      "Tipografija":[".fontSamples",".pageType label:has(input[type=range])"],
+      "Vlastiti stil":[".mediaAsset",".mediaAsset",".mediaColor"],
+      "Stakleni prozori":[".glassSettings label:has(input[type=range])",".glassSettings label:has(input[type=range])"],
+      "Pametne radnje":Array(4).fill(".smartActions details")
+    };
+    const sel=subSelectors[title]?.[part];
+    const controls=sel?Array.from(target.querySelectorAll<HTMLElement>(sel)):[];
+    const sub=controls[title==="Pametne radnje"||title==="Stakleni prozori"||title==="Vlastiti stil"&&part===1?part:0];
+    const subDetails=sub?.tagName==="DETAILS"?sub as HTMLDetailsElement:null;
+    const wasOpen=subDetails?.open;
+    if(subDetails)subDetails.open=true;
+    sub?.setAttribute("data-guide-control","");
+    const stop=()=>play(false);
+    const interacted=(e:Event)=>{
+      if(!(e.target instanceof Element)||!e.target.closest("button,summary,input,select,textarea"))return;
+      stop();
+      if(e.type==="change"||e.target.closest("button:enabled,summary"))ack(true);
+    };
+    target.addEventListener("pointerdown",stop,true);
+    target.addEventListener("click",interacted,true);
+    target.addEventListener("change",interacted,true);
+    document.addEventListener("visibilitychange",stop);
     const details=target.tagName==="DETAILS"?target as HTMLDetailsElement:null;
     const opened=details?.open;
     if(details)details.open=true;
@@ -107,10 +146,17 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     return ()=>{
       cancelAnimationFrame(frame);
       if(details)details.open=!!opened;
+      target.removeEventListener("pointerdown",stop,true);
+      target.removeEventListener("click",interacted,true);
+      target.removeEventListener("change",interacted,true);
+      document.removeEventListener("visibilitychange",stop);
+      sub?.removeAttribute("data-guide-control");
+      if(subDetails)subDetails.open=!!wasOpen;
+      branch?.removeAttribute("data-guide-branch");
       target.removeAttribute("data-guided");
       container.remove();
     };
-  },[title,name,all]);
+  },[title,name,all,part]);
   useEffect(()=>{
     if(!title)return;
     function escape(e:KeyboardEvent){
@@ -121,23 +167,48 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     document.addEventListener("keydown",escape,true);
     return ()=>document.removeEventListener("keydown",escape,true);
   },[title]);
-  function finish(){go(-1);requestAnimationFrame(()=>button.current?.focus());}
+  function forward(){
+    if(!lastPart)go(index,part+1);
+    else if(!end)go(index+1);
+    else{
+      remember("");
+      try{sessionStorage.removeItem(progressKey);}catch{ /* Optional. */ }
+      finish();
+    }
+  }
+  useEffect(()=>{
+    if(!playing||!title)return;
+    const timer=window.setTimeout(()=>{
+      if(end||document.hidden||document.querySelector("dialog[open]"))play(false);
+      else forward();
+    },seconds*1000);
+    return ()=>window.clearTimeout(timer);
+  },[playing,seconds,title,part]);
+  function finish(){play(false);go(-1);requestAnimationFrame(()=>button.current?.focus());}
   return <>
     <button type="button" className="guideStart" ref={button} hidden={!!title} onClick={()=>go(0)}>Vodič kroz izgled <span aria-hidden="true">→</span></button>
     {!title&&list.indexOf(last)>0&&<button type="button" className="resumeGuide" onClick={()=>go(list.indexOf(last))}>Nastavi vodič · {last}</button>}
     {title&&host&&createPortal(<section className="guideCard" aria-label="Vodič kroz izgled">
-      <div><strong>Vodič · {index+1} / {list.length}</strong><button type="button" onClick={finish} aria-label="Zatvori vodič">×</button></div>
-      <select aria-label="Odaberi temu vodiča" value={index} onChange={e=>go(Number(e.target.value))}>
+      <div className="guideBar"><strong>Vodič · {index+1} / {list.length}</strong>
+        <button type="button" onClick={finish} aria-label="Zatvori vodič">×</button></div>
+      <select aria-label="Odaberi temu vodiča" value={index} onChange={e=>{play(false);go(Number(e.target.value));}}>
         {list.map((item,i)=><option key={item} value={i}>{item}</option>)}
       </select>
-      <p aria-live="polite">{notes[title]??"Isprobaj dostupne opcije ispod."}</p>
-      <div><button type="button" disabled={!index} onClick={()=>go(index-1)}>Natrag</button>
-        <button type="button" onClick={()=>{
-          if(index<list.length-1){go(index+1);return;}
-          remember("");
-          try{sessionStorage.removeItem(progressKey);}catch{ /* Optional. */ }
-          finish();
-        }}>{index===list.length-1?"Završi":"Dalje →"}</button></div>
+      <div className="guideTrack" aria-label="Podkoraci">{parts.map((text,i)=><button type="button" key={i} aria-label={"Podkorak "+(i+1)} title={text} aria-current={i===part?"step":undefined} onClick={()=>{play(false);go(index,i);}}/>)}</div>
+      <p aria-live="polite">{parts[part]}</p>
+      <div className="guidePlayback">
+        <button type="button" aria-pressed={playing} onClick={()=>play(!playing)}>{playing?"Ⅱ Pauziraj":"▷ Automatski"}</button>
+        <select aria-label="Trajanje podkoraka" value={seconds} onChange={e=>speed(Number(e.target.value))}>
+          {[5,8,12,20].map(n=><option key={n} value={n}>{n} s</option>)}
+        </select>
+        <small role="status">{acted?"✓ Isprobano":(part+1)+" / "+parts.length}</small>
+      </div>
+      <div className="guideNav"><button type="button" disabled={!index&&!part} onClick={()=>{
+        play(false);
+        if(part)go(index,part-1);
+        else go(index-1,(notes[list[index-1]!]??"").split(/(?<=\.) (?=[A-ZČŠĐŽĆ])/).length-1);
+      }}>Natrag</button>
+      <button type="button" onClick={()=>{play(false);forward();}}>{end?"Završi":"Dalje →"}</button></div>
     </section>,host)}
   </>;
 }

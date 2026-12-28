@@ -1,0 +1,34 @@
+// @vitest-environment jsdom
+import {it,expect} from "vitest";
+import {createRoot} from "react-dom/client";
+import {createElement as h,act} from "react";
+import {FloatingDesk,moveWidgets} from "./FloatingDesk";
+(globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
+it("keeps a group together at the viewport edge without moving unrelated widgets",()=>{
+  const board={clock:{x:30,y:100,linked:true},notes:{x:100,y:160,linked:true},timer:{x:60,y:200}};
+  const next=moveWidgets(board,"notes",-200,20,{width:410,height:600});
+  expect(next.clock).toMatchObject({x:8,y:120});
+  expect(next.notes).toMatchObject({x:78,y:180});
+  expect(next.timer).toBe(board.timer);
+});
+it("opens from settings, moves by keyboard, retains positions after closing settings and isolates owners",()=>{
+  const host=document.createElement("div");
+  document.body.append(host);
+  const root=createRoot(host);
+  const render=(storage:string,open=true)=>act(()=>root.render(h("div",{},open?h(FloatingDesk,{storage}):null,h(FloatingDesk,{storage,windows:true}))));
+  try{
+    render("alice");
+    act(()=>host.querySelector<HTMLButtonElement>("button")!.click());
+    const clock=document.querySelector<HTMLElement>(".floatBox")!;
+    expect(clock.querySelector("time")).toBeTruthy();
+    const before=parseInt(clock.style.left);
+    act(()=>{clock.querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}));});
+    expect(parseInt(clock.style.left)).toBe(before-8);
+    render("alice",false);
+    expect(document.querySelector(".floatBox")).toBeTruthy();
+    render("bob");
+    expect(document.querySelector(".floatBox")).toBeNull();
+    render("alice");
+    expect(document.querySelector<HTMLElement>(".floatBox")?.style.left).toBe(before-8+"px");
+  }finally{act(()=>root.unmount());localStorage.clear();host.remove();}
+});

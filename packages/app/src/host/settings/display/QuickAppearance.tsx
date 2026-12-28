@@ -60,6 +60,7 @@ export function QuickAppearance({ background, type, saved }: Props) {
         <span>Vodič kroz izgled<small>Upoznaj postavke korak po korak</small></span>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
       </button>
+      <small className="lockedHint">Izgled je zaključan. Otključaj ga u svim postavkama.</small>
       <div className="lookTabs" role="group" aria-label="Dio izgleda">
         <button type="button" aria-pressed={!text} onClick={() => showText(false)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m3 16 6-6 5 5 3-3 4 4"/><circle cx="16" cy="8" r="1"/></svg>Pozadina</button>
         <button type="button" aria-pressed={text} onClick={() => showText(true)}><span aria-hidden="true">Aa</span>Tipografija</button>

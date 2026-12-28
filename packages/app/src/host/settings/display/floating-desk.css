@@ -1,0 +1,32 @@
+.floatSettings,.floatContent:not([hidden]){display:grid;gap:10px}
+.floatSettings>div,.floatHead,.floatContent>div:not(.floatMonth){display:flex;align-items:center;gap:6px;justify-content:space-between}
+.appearancePanel .floatSettings>div button,.floatBox button,.floatBox input,.floatBox textarea{
+  border:none;border-radius:10px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);
+  min-height:36px;font:inherit;cursor:pointer;padding:5px 9px;min-width:0;box-sizing:border-box
+}
+.appearancePanel .floatSettings>div button{flex:1;display:flex;justify-content:space-between;align-items:center}
+.appearancePanel .floatSettings>div button[aria-pressed=true]{background:color-mix(in srgb,currentColor 16%,transparent)}
+.appearancePanel .floatSettings>div label{display:flex;gap:5px;align-items:center;font-size:.92em;cursor:pointer}
+.floatLabel{position:absolute;clip-path:inset(100%);height:1px;width:1px}
+.floatBox{
+  position:fixed;width:min(240px,calc(100vw - 16px));max-width:100%;
+  box-sizing:border-box;padding:5px;overflow:auto;overscroll-behavior:contain;
+  border:1px solid var(--dialog-rim,#8884);border-radius:18px;scrollbar-width:thin;
+  background:var(--dialog-fill,linear-gradient(transparent,transparent)),var(--dialog-base,#202124);
+  color:var(--ink,#eee);box-shadow:0 12px 32px #0002;
+  backdrop-filter:var(--window-filter,var(--glass-blur,blur(16px)));
+  -webkit-backdrop-filter:var(--window-filter,var(--glass-blur,blur(16px)));
+  font:500 14px/1.45 var(--page-type-body,"Ductura UI",sans-serif);font-variant-numeric:tabular-nums
+}
+.floatBox button:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 14%,transparent)}
+.floatBox button:focus-visible,.floatBox textarea:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.floatHead button{min-width:34px;background:transparent}
+.floatHead .floatDrag{flex:1;text-align:left;touch-action:none;user-select:none;cursor:grab;font-weight:600;overflow-wrap:anywhere}
+.floatHead .floatDrag:active{cursor:grabbing}
+.floatContent{padding:4px 9px 10px}
+.floatContent time{font-size:30px;font-weight:500;line-height:1.15;letter-spacing:-.03em}
+.floatContent textarea{width:100%;resize:vertical;cursor:text}
+.floatContent input{width:65px;cursor:text}
+.floatMonth{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;line-height:1.8}
+.floatMonth [aria-current=date]{background:color-mix(in srgb,currentColor 16%,transparent);border-radius:10px;font-weight:700}
+@media print{.floatLayer{display:none}}
