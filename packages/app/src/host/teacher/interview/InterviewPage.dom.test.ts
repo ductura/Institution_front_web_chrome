@@ -61,10 +61,19 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
   it("keeps long questions and closing reasons intact and lets them wrap in their cells", async () => {
     const question = { ...FAKE_PREPARATION.questions[0]!, questionText: "a".repeat(2000) };
     const closing = { closedAt: "2026-12-29T10:00:00.000Z", systemError: false, reason: "b".repeat(2000) };
-    const port = fakeTeacherPort({ ...FAKE_PREPARATION, invitedAt: "2026-11-25T10:00:00.000Z", questions: [
-      { ...question, closing }, { ...question, id: ID },
-    ] });
+    const port = fakeTeacherPort({
+      ...FAKE_PREPARATION,
+      invitedAt: "2026-11-25T10:00:00.000Z",
+      questions: [{ ...question, closing }, { ...question, id: ID }],
+      explanations: [{
+        id: "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a63", questionId: question.id,
+        text: "Odgovor na pitanje.", createdAt: "2026-11-26T10:00:00.000Z",
+      }],
+    });
     const host = await mount(port);
+    const repeated = host.querySelector("li strong");
+    expect(repeated?.textContent).toBe(question.questionText);
+    expect(repeated?.closest("li")?.style.overflowWrap).toBe("anywhere");
     const cells = host.querySelectorAll<HTMLElement>("tbody td:nth-child(3)");
     expect(cells).toHaveLength(2);
     expect(cells[0]?.textContent).toContain(closing.reason);

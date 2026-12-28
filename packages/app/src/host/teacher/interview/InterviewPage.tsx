@@ -156,7 +156,7 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
         {prep.explanations.length > 0 && (
           <ul className={stack.stack}>
             {prep.explanations.map((e) => (
-              <li key={e.id}>
+              <li key={e.id} style={{ overflowWrap: "anywhere" }}>
                 <strong>{e.questionId === null ? text.explanationGeneral : (prep.questions.find((q) => q.id === e.questionId)?.questionText ?? text.explanationGeneral)}</strong>
                 <p>{e.text}</p>
               </li>
