@@ -21,6 +21,8 @@ import { tableHr } from "../table/messages.hr";
 import { chartSourceTable, useTableChart } from "../table/useTableChart";
 import type { DragAlign } from "./resize-width";
 import styles from "./ImagePlacement.module.css";
+import { placementHr } from "./placement.hr";
+import "./image-wrap.css";
 
 function current(editor: Editor) {
   if (editor.isDestroyed || !editor.isEditable) return null;
@@ -34,14 +36,19 @@ function pictureOf(editor: Editor, selection: NodeSelection): HTMLCanvasElement 
   return block instanceof HTMLElement ? block.querySelector("canvas") : null;
 }
 
-/** Changes the picture in one step of its own, so one Ctrl+Z takes it back. False when the selection has moved on. */
+/** Changes the picture in one step of its own, so one Ctrl+Z takes it back. A filter can refuse the dispatch. */
 function change(editor: Editor, selection: NodeSelection, attrs: Record<string, unknown>): boolean {
   if (current(editor) !== selection) return false;
   const tr = closeHistory(editor.state.tr);
   tr.setNodeMarkup(selection.from, undefined, fittingAttrs({ ...selection.node.attrs, ...attrs }));
   tr.setSelection(NodeSelection.create(tr.doc, selection.from));
   editor.view.dispatch(tr);
-  return true;
+  const doc = editor.state.doc;
+  if (doc === tr.before || selection.from >= doc.content.size) return false;
+  const applied = doc.nodeAt(selection.from);
+  // A previously unidentified block can receive its ID in an appended transaction.
+  return !!applied && applied.hasMarkup(selection.node.type, { ...applied.attrs, ...attrs }, selection.node.marks)
+    && (!selection.node.attrs.nodeId || applied.attrs.nodeId === selection.node.attrs.nodeId);
 }
 
 function Crop({ editor, selection, close }: { editor: Editor; selection: NodeSelection; close: () => void }) {
@@ -52,10 +59,12 @@ function Crop({ editor, selection, close }: { editor: Editor; selection: NodeSel
     onApply={(crop) => { if (change(editor, selection, { crop })) close(); else setStale(true); }} />;
 }
 
-function Placement({ editor, selection, close }: { editor: Editor; selection: NodeSelection; close: () => void }) {
+function Placement({ editor, selection, close, v5 }: { v5: boolean; editor: Editor; selection: NodeSelection; close: () => void }) {
   const [align, setAlign] = useState<DragAlign>(selection.node.attrs.align);
   const [width, setWidth] = useState<number>(selection.node.attrs.widthPercent);
-  const [wrap, setWrap] = useState(false);
+  const supported = v5 && selection.node.attrs.landscape !== true;
+  const initialWrap = supported && selection.node.attrs.wrap === true;
+  const [wrap, setWrap] = useState(initialWrap);
   const [stale, setStale] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState(false);
@@ -64,14 +73,17 @@ function Placement({ editor, selection, close }: { editor: Editor; selection: No
   useEffect(() => {
     if (canvas.current && copyPicture(pictureOf(editor, selection), canvas.current, (selection.node.attrs.crop as ImageCrop | null) ?? undefined)) setDrawn(true);
   }, [editor, selection]);
+  const beside = align !== "center" && width <= 70;
+  const blocked = supported && wrap && !beside;
   const apply = () => {
-    if (change(editor, selection, { align, widthPercent: width })) close(); else setStale(true);
+    const attrs = supported ? { wrap: wrap ? true : null } : {};
+    if (change(editor, selection, { align, widthPercent: width, ...attrs })) close(); else setStale(true);
   };
   const floating = wrap && align !== "center" && width <= 70 && !!excerpt;
   return <Dialog open sheet title={t.placement} onClose={close} error={stale ? t.changed : undefined} actions={<>
     <Button tone="quiet" onClick={close}>{t.cancelPlacement}</Button>
-    <Button disabled={stale || (align === selection.node.attrs.align && width === selection.node.attrs.widthPercent)}
-      onClick={apply}>{t.apply}</Button>
+    <Button disabled={stale || blocked || ((!supported || wrap === initialWrap) && align === selection.node.attrs.align && width === selection.node.attrs.widthPercent)}
+      onClick={apply}>{supported ? placementHr.apply : t.apply}</Button>
   </>}>
     <div className={styles.layout}>
       <div>
@@ -82,10 +94,10 @@ function Placement({ editor, selection, close }: { editor: Editor; selection: No
         <label className={styles.width}>{t.imageWidth} · {width} %
           <input type="range" min={20} max={100} value={width} onChange={(e) => setWidth(e.currentTarget.valueAsNumber)} />
         </label>
-        {excerpt && <>
+        {(excerpt || initialWrap) && <>
           <label className={styles.wrap}><input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.currentTarget.checked)} />
-            {t.wrap}</label>
-          {wrap && <p className={styles.note} role="status">{floating ? t.previewOnly : t.wrapHint}</p>}
+            {supported ? placementHr.wrap : t.wrap}</label>
+          {wrap && <p className={styles.note} role="status">{supported ? (beside ? placementHr.narrow : placementHr.hint) : (floating ? t.previewOnly : t.wrapHint)}</p>}
         </>}
       </div>
       <div className={styles.preview}>
@@ -122,12 +134,13 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
   }, () => current(editor), () => null);
   const [target, setTarget] = useState<NodeSelection | null>(null);
   const [cropping, setCropping] = useState<NodeSelection | null>(null);
-  const [onSheet, setOnSheet] = useState<{ selection: NodeSelection; crop: SheetCrop } | null>(null);
+  const [onSheet, setOnSheet] = useState<{ selection: NodeSelection; crop: SheetCrop; refused?: boolean } | null>(null);
   // The frame belongs to one chosen picture: any other selection, a change of the picture or leaving takes it away.
   useEffect(() => {
     if (onSheet && onSheet.selection !== selected) setOnSheet(null);
   }, [onSheet, selected]);
-  useEffect(() => () => onSheet?.crop.stop(), [onSheet]);
+  const activeCrop = onSheet?.crop;
+  useEffect(() => () => activeCrop?.stop(), [activeCrop]);
   // NAR-5: the same two buttons, asked for from the right-click menu.
   useEffect(() => {
     if (editor.isDestroyed) return undefined;
@@ -149,10 +162,10 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
   };
   if (onSheet && onSheet.selection === selected) {
     return <BelowBar>
-      <span role="status">{t.cropHint}</span>
+      {onSheet.refused ? <span role="alert">{t.changed}</span> : <span role="status">{t.cropHint}</span>}
       <Button onPointerDown={(e) => e.preventDefault()} onClick={() => {
-        change(editor, onSheet.selection, { crop: normalizeCrop(onSheet.crop.value()) });
-        leaveCrop();
+        if (change(editor, onSheet.selection, { crop: normalizeCrop(onSheet.crop.value()) })) leaveCrop();
+        else setOnSheet({ ...onSheet, refused: true });
       }}>{t.cropApply}</Button>
       <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={() => onSheet.crop.reset()}>{tableImageMessages.cropReset}</Button>
       <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => { setOnSheet(null); setCropping(onSheet.selection); }}>{t.cropSliders}</Button>
@@ -165,7 +178,7 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
     {selected && onReplace && <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={() => onReplace(selected)}>{t.replace}</Button>}
     {selected && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => askForCaption(editor.view.dom, { pos: selected.from })}>{captionHr.open}</Button>}
     {selected && workId !== "" && <ChartChoice editor={editor} selection={selected} workId={workId} version={version} />}
-    {target && <Placement editor={editor} selection={target} close={() => setTarget(null)} />}
+    {target && <Placement v5={version === 5} editor={editor} selection={target} close={() => setTarget(null)} />}
     {cropping && <Crop editor={editor} selection={cropping} close={() => setCropping(null)} />}
   </BelowBar>;
 }

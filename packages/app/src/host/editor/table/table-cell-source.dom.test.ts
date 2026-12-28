@@ -305,6 +305,41 @@ describe("what an event may not claim", () => {
 });
 
 describe("the clipboard and a drag", () => {
+  it("recognises the exact range and its claim through expansion, but not undo or redo", async () => {
+    open([["A", "B"], ["C", ""]]);
+    select(at(1, 1));
+    const refId = "11111111-1111-4111-8111-111111111111";
+    await paste(at(1, 1), '\t"x\r\ny"\r\n3\t4\r\n', { [DUCTURA_CLIPBOARD_TYPE]: refId });
+    expect(rowsNow()).toEqual([["A", "B", ""], ["C", "", "x y"], ["", "3", "4"]]);
+    expect(claims).toEqual([{ kind: "ductura-document", refId }]);
+    fire(at(1, 1), "keydown", { key: "z", ctrlKey: true });
+    await endTask();
+    fire(at(1, 1), "keydown", { key: "y", ctrlKey: true });
+    expect(seen).toEqual(["paste", "unattributed", "unattributed"]);
+  });
+
+  it("gives an untrusted range no source, even with a clipboard claim", async () => {
+    open([["", ""]]);
+    trusted = false;
+    select(at(0, 0));
+    await paste(at(0, 0), "x\ty", { [DUCTURA_CLIPBOARD_TYPE]: "11111111-1111-4111-8111-111111111111" });
+    expect(rowsNow()).toEqual([["x", "y"]]);
+    expect(seen).toEqual(["unattributed"]);
+    expect(claims).toEqual([undefined]);
+  });
+
+  it("checks the whole range against what was observed before any cell handler ran", async () => {
+    open([["", ""]]);
+    const cell = at(0, 0);
+    select(cell);
+    const data = clipboard({ "text/plain": "a\tb", "text/html": "<table></table>" });
+    cell.addEventListener("paste", () => { data.kept["text/plain"] = "a\tother"; }, { once: true });
+    fire(cell, "paste", { clipboardData: data });
+    expect(rowsNow()).toEqual([["a", "other"]]);
+    expect(seen).toEqual(["unattributed"]);
+    expect(claims).toEqual([undefined]);
+  });
+
   it("a paste after a space, over letters and with line breaks is a paste with its claim (attack 5)", async () => {
     open();
     select(at(0, 0));
