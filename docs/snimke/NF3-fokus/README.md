@@ -25,7 +25,7 @@ Chromium u studentskoj ljusci koristi izmišljenu potvrdu iz scenarija „puno�
 
 ## Odnos prema postojećem prikazu
 
-Uzor je postojeći naslov „Sažetak procesa” u komponenti FlowPart. U svih 12 parova zadržani su oblik, dimenzije i boja naslova. Nema vodoravnog preljeva. Promijenjen je položaj na zaslonu pri otvaranju tipkom. Snimke prikazuju zajedničke izgradnje val78 i val79 s drugim izmjenama izvan obrađenih datoteka.
+Uzor je postojeći naslov „Sažetak procesa” u komponenti FlowPart. U svih 12 parova zadržani su oblik, dimenzije i boja naslova. Nema vodoravnog preljeva. Promijenjen je položaj na zaslonu pri otvaranju tipkom. Snimke prikazuju zajedničke izgradnje val78 i val82 s drugim izmjenama izvan obrađenih datoteka.
 
 | Mjerenje | Prije | Poslije |
 |---|---|---|
@@ -37,3 +37,11 @@ Uzor je postojeći naslov „Sažetak procesa” u komponenti FlowPart. U svih 1
 U primjeru na 360 px ljepljivo zaglavlje završava na 53 px. Prije promjene na mjestu sredine naslova nalazila se poveznica iz zaglavlja. Nakon izmjene vrh naslova je na 302,5 px i sva su slova vidljiva. Donji desni kut pravokutnika izlazi iz zaobljenog ruba samog naslova. Provjerena je vidljivost svakog pojedinog slova.
 
 Fokus je utvrđen očitanjem aktivnog elementa i identiteta naslova tijekom i nakon učitavanja. Naslov nema poseban vidljivi obrub u ovom uzorku. Snimka sama ne potvrđuje položaj fokusa.
+
+## Otvaranje sažetka uz čitač ekrana
+
+U prethodnoj inačici čitač ekrana Orca nakon najave naslova vratio bi fokus na poveznicu za zatvaranje. Nativni gumb za istu radnju zadržava postojeći naziv i stanje proširenosti. Na izgradnji val82 provjereno je otvaranje tipkama Enter i razmaka. Fokus ostaje na naslovu do pritiska tipke Tab, kada čitač najavljuje prvu sesiju. Uspješan ponovni pokušaj daje jednak rezultat.
+
+Gumb ima jednak položaj, veličinu i stil kao prethodna poveznica. Chromium unutar gumba okomito centrira natpis „Zatvori sažetak procesa”. Na širinama 360, 390 i 400 px vrh natpisa je 8,53 px niže u kontroli visine 44 px. Na 1050, 1250 i 1440 px razlika je 3,53 px u kontroli visine 34 px. Mjerenje se odnosi na natpis, položaj naslova ostaje jednak.
+
+Snimke nakon izmjene prikazuju zajedničku izgradnju val82. U kontrolnom pokusu unutar iste izgradnje samo je gumb zamijenjen prijašnjom poveznicom u testnoj kartici. Svih 14 snimki te kontrole podudaralo se bajt po bajt s prethodnim snimkama iz val79. Izmjene ostalih dijelova aplikacije u val82 nisu promijenile taj prikaz.
