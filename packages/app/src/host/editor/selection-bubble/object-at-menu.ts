@@ -30,19 +30,23 @@ export function objectAtMenu(editor: Editor, target: EventTarget | null, keyboar
 
 /** How the object opens, by the way it already has; null when it has none here. */
 export function opensObject(editor: Editor, { pos, node }: MenuObject): (() => void) | null {
+  const current = () => !editor.isDestroyed && objectAt(editor.state.doc, pos)?.node === node;
+  if (!current()) return null;
   const { view } = editor;
   if (node.type.name === "formula" || node.type.name === "inlineFormula") {
-    return openFormulaOf(view, pos);
+    const open = openFormulaOf(view, pos);
+    return open ? () => { if (current()) open(); } : null;
   }
   if (node.type.name !== "footnote" && node.type.name !== "crossReference") return null;
   return () => {
+    if (!current()) return;
     const mark = view.nodeDOM(pos);
-    if (view.state.doc.nodeAt(pos) === node && mark instanceof HTMLElement) mark.click();
+    if (mark instanceof HTMLElement) mark.click();
   };
 }
 
 /** Takes the object out as Backspace does, as an undo step of its own; false when it is no longer there. */
 export function removeObject(editor: Editor, { pos, node }: MenuObject): boolean {
-  if (editor.isDestroyed || !editor.isEditable || editor.state.doc.nodeAt(pos) !== node) return false;
+  if (editor.isDestroyed || !editor.isEditable || objectAt(editor.state.doc, pos)?.node !== node) return false;
   return editor.chain().command(({ tr }) => { closeHistory(tr); return true; }).setNodeSelection(pos).deleteSelection().focus().run();
 }

@@ -1,6 +1,7 @@
 // WEB-NUZ-MENTOR-1 (NF-6 MK-1): the whole Mentor card in the "Mentor" tab of the editor's right panel,
 // and on a phone in the panel's drawer. The server is the VIZ "puno" scenario over the contract's vectors,
 // with the card's reads answered per test. Every person, course, text and identifier is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -15,6 +16,7 @@ const MILESTONES = { milestones: [
 type Answers = { requests?: unknown; failMessages?: boolean; consent?: "none" | "given" };
 
 async function student(page: Page, answers: Answers = {}) {
+  await startWithEditorPanel(page);
   const server = generatedServer("puno");
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   await page.route("**/api/v1/**", (route) => {

@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { pickMore } from "./more-window.test-utils";
 import { requestCommentMore } from "./comment-more";
 import { CommentsPanel } from "./CommentsPanel";
 import { FAKE_COMMENTS, fakeCommentsPort } from "./fake-port";
@@ -18,13 +19,13 @@ describe("ED-78 Riješi redom", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
-  const mount = async (port: CommentsPort, role: Role = "student", submitted = false) => {
+  const mount = async (port: CommentsPort, role: Role = "student", submitted = false, seen = 0, activeId: string | null = null, readSubmissionAt?: () => Promise<number | null>) => {
     const jumps: Place[] = [];
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(h(CommentsPanel, { workId: "w", role, submitted, port, selection: () => null, docSize: () => 100, onJump: (p: Place) => { jumps.push(p); } }));
+      root?.render(h(CommentsPanel, { workId: "w", role, submitted, seen, activeId, readSubmissionAt, port, selection: () => null, docSize: () => 100, onJump: (p: Place) => { jumps.push(p); } }));
     });
     return { host, jumps };
   };
@@ -72,6 +73,22 @@ describe("ED-78 Riješi redom", () => {
     await press(t.walk.close);
     expect(host.querySelectorAll("li[data-cid]").length).toBe(3);
     expect(await inMore(t.walk.start(1))).toBeDefined();
+  });
+
+  it.each(["new", "submission"])("walks only %s feedback, excluding a visible old thread with just the student's own reply", async (filter) => {
+    const replied = { ...FAKE_COMMENTS[0]!, replies: [{ id: "r2", role: "teacher" as const, text: "Dopuna.", ts: 2500 }] };
+    const old = FAKE_COMMENTS[1]!;
+    const { jumps } = await mount(fakeCommentsPort([old, replied]), "student", false, filter === "new" ? 2000 : 5000, old.id, async () => 2000);
+    await pickMore(t.moreWindow.turn, filter);
+    expect(button(t.walk.start(1))).toBeDefined();
+    await pickMore(t.moreWindow.kind, "q");
+    expect(button(t.walk.start(1))).toBeUndefined();
+    expect(button(t.walk.start(2))).toBeUndefined();
+    await pickMore(t.moreWindow.kind, "");
+    await press(t.walk.start(1));
+    expect(jumps).toEqual([replied.place]);
+    await press(t.walk.skip);
+    expect(button(t.walk.close)).toBeDefined();
   });
 
   it("a comment resolved without a note is listed as resolved, and Završi goes back to the list", async () => {

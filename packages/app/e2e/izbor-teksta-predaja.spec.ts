@@ -100,15 +100,17 @@ test("words written just before the choice: the dialog says it was not applied, 
   await askInEditor(page);
   await expect(pick(page, KEEP)).toBeVisible();
   server.refusing = false;
-  // Letters keep coming until the choice is answered, so the last one is always younger than the sheet's pause.
-  await editorOf(page).evaluate((el) => {
+  // Keep the last edit pending when the choice checks the server revision. A timer can
+  // miss that window on a busy runner. The original fake still answers the request.
+  const type = (text: string) => editorOf(page).evaluate((el, value) => {
     const { commands } = (el as unknown as { editor: { commands: { insertContent: (text: string) => boolean } } }).editor;
-    commands.insertContent(" kraj");
-    const typing = setInterval(() => {
-      if (document.querySelector('dialog[open] [role="alert"]') === null) commands.insertContent("a");
-      else clearInterval(typing);
-    }, 50);
-  });
+    return commands.insertContent(value);
+  }, text);
+  await page.route("**/api/v1/evidence/open", async (route) => {
+    expect(await type("!")).toBe(true);
+    await route.fallback();
+  }, { times: 1 });
+  expect(await type(" kraj")).toBe(true);
   await pick(page, KEEP).click();
   await expect(choice(page).getByRole("alert")).toHaveText("Odluka nije primijenjena. Tekst je ostao kakav je bio. Pokušajte ponovno.");
   expect(server.commits).toEqual([]);
@@ -119,7 +121,7 @@ test("words written just before the choice: the dialog says it was not applied, 
   }).toPass({ timeout: 30_000 });
   expect(server.commits).toHaveLength(1);
   expect(server.commits[0]).toMatchObject({ baseRevision: base, stepsNotReceived: true });
-  expect(textOf(server.commits[0]!)).toContain(`${MINE} kraj`);
+  expect(textOf(server.commits[0]!)).toContain(`${MINE} kraj!`);
   await confirmation(page).getByRole("button", { name: "Predaj rad" }).click();
   await expect.poll(() => server.submitted).toEqual([base + 1]);
 });

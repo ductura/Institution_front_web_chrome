@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, FileInput } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import { confirmImport, previewImport, reviewDocxImport, type DocxReview } from "../../../../../../src/client/import.ts";
+import { collectDocxImages, confirmImport, previewImport, reviewDocxImport, type DocxReview } from "../../../../../../src/client/import.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
@@ -80,6 +80,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ImportState>(START);
   /** The detailed review and the import it is of; an import it was never asked for (a cloud version) has none. */
+  const [source,remember]=useState<{id:string;file:File}>();
   const [review, setReview] = useState<{ importId: string; found: DocxReview | null | undefined } | null>(null);
   const [done, setDone] = useState("");
   const [studio, setStudio] = useState<{ file?: File } | null>(null);
@@ -99,7 +100,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
 
   if (!writable || !editor) return null;
 
-  const close = () => { latest.current += 1; setOpen(false); setState(START); setStudio(null); setTarget(null); };
+  const close = () => { latest.current += 1; remember(undefined); setOpen(false); setState(START); setStudio(null); setTarget(null); };
   const enterStudio = (file?: File) => { latest.current += 1; setStudio({ file }); };
   const run = async () => {
     const file = input.current?.files?.[0];
@@ -119,6 +120,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     setState(afterPreview(result));
     if (result.kind === "preview" && result.preview.format === "docx") {
       const { importId } = result.preview;
+      remember({id:importId,file});
       setReview({ importId, found: undefined });
       // Kept apart from the preview, so a confirmation started meanwhile and refused does not lose it.
       const found = await reviewDocxImport(documentId, file, client) ?? null;
@@ -143,7 +145,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
       }
       setDone(t.done(next.words));
       announceImportConfirmed(documentId);
-      setOpen(false);
+      remember(undefined); setOpen(false);
       setState(START);
       return;
     }
@@ -163,7 +165,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     if (stopped) return setState({ ...state, error: stopped });
     if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, notebookContent(state.blocks))) return setState({ ...state, error: ipynbHr.refused.insertFailed });
     setDone(ipynbHr.done(state.blocks.length, state.discarded));
-    setOpen(false);
+    remember(undefined); setOpen(false);
     setState(START);
   };
 
@@ -214,7 +216,9 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
+              {preview.format === "pdf" && <p>{t.pdfReconstruction}</p>}
               {preview.format === "docx" && <DocxReviewSummary review={review?.importId === preview.importId ? review.found : null} />}
+              {source?.id===preview.importId && review?.found && review.found.omitted.some(o=>o.omittedKind==="image" && o.count>0) && <StoredImages key={preview.importId} documentId={documentId} file={source.file} client={client} />}
               <h3 id="uvoz-tekst">{t.textHeading}</h3>
               <div className={styles.text} tabIndex={0} role="region" aria-labelledby="uvoz-tekst">
                 {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}
@@ -237,4 +241,17 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
       )}
     </>
   );
+}
+
+function StoredImages({documentId,file,client}:{documentId:string;file:File;client?:Api}) {
+  const [message,set]=useState("");
+  async function save(){
+    set("Spremanje slika…");
+    try {
+      const result=await collectDocxImages(documentId,file,client);
+      set("Spremljeno slika u privitke: "+result.images+". Stavki popisa u dokumentu: "+result.items+".");
+    } catch { set("Spremanje nije potvrđeno. Provjerite privitke prije novog pokušaja."); }
+  }
+  return <div><p>Slike se spremaju u privitke rada i ako kasnije odustanete od uvoza teksta.</p>
+    {message?<p role="status">{message}</p>:<Button tone="quiet" onClick={()=>void save()}>Spremi slike u privitke</Button>}</div>;
 }

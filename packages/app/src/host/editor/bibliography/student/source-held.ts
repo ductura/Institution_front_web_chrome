@@ -6,7 +6,11 @@
 import type { RefRecord } from "./import-refs";
 
 /** `n` is the place of the record in the imported text; `of` the source it may repeat. */
-export type HeldRecord = { n: number; record: RefRecord; of?: string };
+export type HeldRecord = {
+  n: number; record: RefRecord; of?: string;
+  /** A same-batch DOI match whose DOI the document cannot retain. */
+  doiMatch?: { type: string; title: string; year: number };
+};
 
 const KEY = (documentId: string) => `ductura.editor.source-held:${documentId}`;
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -21,7 +25,12 @@ const isHeld = (v: unknown): v is HeldRecord => {
 export function readHeld(documentId: string, store: Store | null = local()): HeldRecord[] {
   try {
     const parsed: unknown = JSON.parse(store?.getItem(KEY(documentId)) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(isHeld) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isHeld).map(({ doiMatch, ...item }) => {
+      if (typeof item.of !== "string" || typeof doiMatch?.type !== "string"
+        || typeof doiMatch.title !== "string" || !Number.isInteger(doiMatch.year)) return item;
+      return { ...item, doiMatch };
+    });
   } catch { return []; }
 }
 

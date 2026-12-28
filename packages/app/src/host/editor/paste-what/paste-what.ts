@@ -3,6 +3,7 @@
 // started before the paste to where it ends after it; the offer works on that range only while the text
 // is unchanged. Nothing here makes a network call or touches the schema: quotes are text, the stash and
 // the source note live where they already live.
+import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection, type EditorState } from "@tiptap/pm/state";
 
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
@@ -32,5 +33,5 @@ export function quotePasted(state: EditorState, range: PastedRange) {
   return tr.setSelection(TextSelection.create(tr.doc, range.to + 2));
 }
 
-/** The paste taken out of the text ("Odloži za poslije", "Bilješka uz izvor"). */
-export const removePasted = (state: EditorState, range: PastedRange) => state.tr.delete(range.from, range.to);
+/** Stash and source notes remove the paste. Undo must restore it even inside the history grouping delay. */
+export const removePasted = (state: EditorState, range: PastedRange) => closeHistory(state.tr).delete(range.from, range.to);

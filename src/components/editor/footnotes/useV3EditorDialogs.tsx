@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -19,7 +19,7 @@ import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./
 
 type Request = { kind: AcademicAtom; document: Node } & (
   | { mode: "insert"; from: number; to: number; picking?: true }
-  | { mode: "read"; pos: number; node: Node; anchor: HTMLElement | null; edit: boolean }
+  | { mode: "read"; pos: number; node: Node; anchor: HTMLElement | null; edit: boolean; openedIn: Editor; editable: boolean; opening: number }
 );
 
 export type FootnotePreviewTarget = { preview?: { anchor: HTMLElement; onDismiss: () => void; edit?: boolean } };
@@ -33,6 +33,7 @@ export function useV3EditorDialogs(
   Footnote: FootnoteDialogComponent = FootnoteDialog,
   includeFirstLevelChapters = false,
 ) {
+  const opening = useRef(0);
   const [request, setRequest] = useState<Request | null>(null);
   const active = editor && !editor.isDestroyed && supportsAcademicAtoms(editor.schema, confirmedWorkSchemaVersion)
     ? editor : null;
@@ -46,7 +47,13 @@ export function useV3EditorDialogs(
       if (!node || (kind !== "footnote" && kind !== "crossReference")) return false;
       const dom = view.nodeDOM(pos);
       const anchor = kind === "footnote" && dom instanceof HTMLElement ? dom : null;
-      setRequest({ kind, mode: "read", pos, node, anchor, edit, document: view.state.doc });
+      const { doc } = view.state;
+      const editable = active.isEditable;
+      const next = ++opening.current;
+      setRequest(previous => ({
+        kind, mode: "read", pos, node, anchor, edit, openedIn: active, editable, document: doc,
+        opening: previous?.mode === "read" && previous.document === doc && previous.pos === pos ? previous.opening : next,
+      }));
       return true;
     };
     // A touch or assistive click can have zero coordinates or land on a wrapped
@@ -123,7 +130,9 @@ export function useV3EditorDialogs(
     },
   } : undefined;
 
-  if (!active || !request) return { openInsert, insertReference, footnote, dialog: null };
+  if (!active || !request || (request.mode === "read" && request.openedIn !== active)) {
+    return { openInsert, insertReference, footnote, dialog: null };
+  }
   const close = () => setRequest(null);
   const focusEditor = () => requestAnimationFrame(() => { if (!active.isDestroyed) active.view.focus(); });
   const closeToEditor = () => {
@@ -171,8 +180,10 @@ export function useV3EditorDialogs(
           : undefined;
         const note = { number, text, words };
         const preview = request.anchor ? { anchor: request.anchor, onDismiss: close, edit: request.edit } : undefined;
-        dialog = writable()
-          ? <Footnote key={`${request.pos}:${request.edit}`} mode="edit" note={note} preview={preview}
+        // Keep the original form mounted so a new document revision cannot discard its local draft.
+        // change() still checks the live document and permissions on every save and removal.
+        dialog = request.editable
+          ? <Footnote key={`${request.opening}:${request.edit}`} mode="edit" note={note} preview={preview}
               onSave={(next, from) => change({ text: next }, from)} onRemove={() => change()} onClose={closeToEditor} />
           : <Footnote key={request.pos} mode="read" note={note} preview={preview} onClose={closeToEditor} />;
       }

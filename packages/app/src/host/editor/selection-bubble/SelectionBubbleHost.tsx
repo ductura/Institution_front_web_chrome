@@ -31,6 +31,7 @@ import { selectionFacts, useSelectionActions } from "./selection-actions";
 import { selectionShortcuts, selectionShortcutsKey } from "./selection-shortcuts";
 import { selectUnit, unitRange, type Unit } from "./selection-unit";
 import { SentencePlus } from "./SentencePlus";
+import { BlockHandle } from "./BlockHandle";
 import { TextMenu } from "./TextMenu";
 import styles from "./SelectionBubble.module.css";
 
@@ -47,6 +48,7 @@ export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVer
     <>
       <SelectionBubble replayHref={replayHref} editor={editor} workId={workId} version={confirmedWorkSchemaVersion} covered={!!ring} />
       <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} covered={!!ring} />
+      {!ring && <BlockHandle editor={editor} />}
       <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} openRing={openRing} />
       <EditorRing editor={editor} work={{ version: confirmedWorkSchemaVersion, underline: underlineAvailable }} open={ring} onOpenChange={setRing} openAt={openRing} />
       <ConvertHost editor={editor} />

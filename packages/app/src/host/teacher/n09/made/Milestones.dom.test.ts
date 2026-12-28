@@ -30,3 +30,37 @@ it.each(["observed", "imported", null] as const)("shows %s evidence on the first
   expect(first?.querySelector("strong span")?.getAttribute("aria-hidden")).toBe(kind ? "true" : undefined);
   expect(host.querySelector('[data-moment="submission"]')?.getAttribute("aria-description")).toBeNull();
 });
+
+it.each(["paragraph", "table", "heading", "missing", "duplicate"])("checks both blocks of one candidate in the selected document: %s", (type) => {
+  const ids = [REVISION_ZERO_NODE_ID, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"];
+  const reads: number[] = [];
+  const entries = [0, 1, 0].map((block, i) => ({
+    entry: "change" as const, change: {
+      index: i + 1, sequence: i + 1, segment: 0, blockIds: [ids[block]!], kind: "insert" as const, source: "editor" as const,
+    },
+  }));
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(createElement(Milestones, {
+    player: {
+      ok: true, end: "complete", total: 3, entries,
+      documentAt: index => {
+        reads.push(index);
+        const a = { type: "paragraph", attrs: { nodeId: ids[0]! } };
+        if (index === 0 || type === "missing") return { type: "doc", content: [a] };
+        const b = { type: type === "duplicate" ? "paragraph" : type, attrs: { nodeId: ids[1]! } };
+        return { type: "doc", content: type === "duplicate" ? [a, b, a] : [a, b] };
+      },
+      documentBefore: () => null, paragraphHistory: () => [],
+    },
+    spans: [], texts: new Map(entries.map(({ change }) => [change.index, { inserted: "Tekst" }])),
+    sent: new Map(), submissions: [], onOpen: () => {},
+  }));
+  const button = host.querySelector('[data-moment="return"]');
+  if (type === "paragraph") {
+    expect(button?.querySelector("strong")?.textContent).toBe("Ponovna izmjena odlomka (izvedeno)");
+    expect(button?.querySelector("strong span")?.getAttribute("aria-hidden")).toBe("true");
+    expect(button?.getAttribute("aria-description")).toBe("Izvedeno iz redoslijeda izmjena dvaju odlomaka.");
+    expect(button?.textContent).toContain("Promjena 3");
+  } else expect(button).toBeNull();
+  expect(reads).toEqual([0, 3]);
+});

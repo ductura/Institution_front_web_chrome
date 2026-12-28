@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 // WEB-GDOCS: the buttons and dialogs over a fake api and a fake editor. Invented ids and text.
 const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown>, signedOut: false }));
-vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalSignedOut: () => editor.signedOut, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalSignedOut: () => editor.signedOut, useLocalIsolatedEditIfAny: () => ({ run: async () => ({ kind: "unchanged", before: { revision: 1 } }) }), useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
 const insert = vi.hoisted(() => vi.fn(() => true));
 vi.mock("../import/insert-imported", () => ({ insertImported: insert }));
 

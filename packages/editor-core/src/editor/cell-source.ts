@@ -2,7 +2,7 @@
  * ED-CELIJA-PODRIJETLO (plan Ductus#2088): what one trusted DOM event may explain in a table cell. A cell is a part of
  * the table's attributes, so writing in it replaces the whole table and the step holds no inserted text. The change is
  * therefore read by comparing the cells before and after, never from the slice, and an event counts only when it
- * explains the whole difference of the one cell it came to. Everything here is pure; `source.ts` watches and decides.
+ * explains the whole difference of the cell or pasted range it came to. Everything here is pure; `source.ts` watches and decides.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
@@ -38,18 +38,35 @@ export function asRangeEmptied<T extends Transaction>(tr: T): T {
   return tr;
 }
 
+// A grid paste must be the same clipboard event observed in capture and a single replacement
+// of the table. Neither the clipboard nor any of its text stays attached to the transaction.
+const clipboardKeys = new WeakMap<DataTransfer, object>();
+const gridPastes = new WeakMap<Transaction, object>();
+export function cellPasteKey(data: DataTransfer): object {
+  let key = clipboardKeys.get(data);
+  if (!key) { key = {}; clipboardKeys.set(data, key); }
+  return key;
+}
+
+export function asCellPaste(tr: Transaction, data: DataTransfer): Transaction {
+  gridPastes.set(tr, cellPasteKey(data));
+  return tr;
+}
+
 type CellText = { readonly row: number; readonly column: number; readonly before: string; readonly after: string };
 export type TableChange = {
   readonly node: PmNode;
   /** The cells whose text changed; null when the change is not only of cell texts. */
   readonly cells: readonly CellText[] | null;
   readonly range: boolean;
+  readonly paste?: { key: object; after: PmNode };
 };
 
 /** The change of a table that stays the same table, or null when the change rewrites none. */
 export function tableChangeOf(transactions: readonly Transaction[]): TableChange | null {
   let found: { before: PmNode; after: PmNode } | null = null;
   let steps = 0;
+  let paste: object | undefined;
   for (const tr of transactions) {
     for (const [j, step] of tr.steps.entries()) {
       steps += 1;
@@ -58,10 +75,12 @@ export function tableChangeOf(transactions: readonly Transaction[]): TableChange
       const before = tr.docs[j]!.nodeAt(step.from);
       if (after.type.name !== "table" || before?.type !== after.type || before.attrs.nodeId !== after.attrs.nodeId) continue;
       found ??= { before, after };
+      paste = gridPastes.get(tr);
     }
   }
   if (found === null) return null;
   const range = transactions.some((tr) => rangeEmptied.has(tr));
+  if (paste && steps === 1 && !range) return { node: found.before, cells: null, range, paste: { key: paste, after: found.after } };
   return { node: found.before, cells: steps === 1 ? changedCells(found.before, found.after) : null, range };
 }
 

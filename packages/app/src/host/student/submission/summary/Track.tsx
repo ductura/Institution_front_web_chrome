@@ -7,7 +7,7 @@
 import { RowAction } from "@ductura/ui";
 import { useState, type CSSProperties } from "react";
 
-import { trackText as t } from "./messages.hr";
+import { summaryText, trackText as t } from "./messages.hr";
 import { durationText, pasteWhen, spanText } from "./panel-model";
 import styles from "./Track.module.css";
 import { trackLayout, type TrackInput } from "./track-model";
@@ -25,6 +25,12 @@ export default function Track({ input, replayHref }: { readonly input: TrackInpu
     const s = track.sessions[n - 1]!;
     return t.session.replace("{n}", String(n)).replace("{span}", spanText(s)).replace("{duration}", durationText(s.minutes));
   };
+  const legend = {
+    session: t.legendSession,
+    paste: t.legendPaste,
+    gap: `${t.legendGap} (${summaryText.observed})`,
+    declared: `${t.legendGap} (${summaryText.declared})`,
+  };
   return (
     <figure className={styles.figure}>
       <figcaption className={styles.title}>{t.title}</figcaption>
@@ -41,13 +47,13 @@ export default function Track({ input, replayHref }: { readonly input: TrackInpu
         {/* The marks share the sessions' frame (the lane's inset), so a percent means the same place on both. */}
         <div className={styles.marks} aria-hidden="true">
           {track.pastes.map((p, i) => <span key={`p${i}`} className={styles.paste} style={{ left: `${p.left}%` }} title={pasteWhen(p.at)} />)}
-          {track.gaps.map((g, i) => <span key={`g${i}`} className={styles.gap} style={{ left: `${g.left}%` }} />)}
+          {track.gaps.map((g, i) => <span key={`g${i}`} className={styles.gap} data-kind={g.kind} style={{ left: `${g.left}%` }} />)}
         </div>
       </div>
       <p className={styles.caption} aria-hidden="true">{shown === null ? t.hint : words(shown)}</p>
       <ul className={styles.legend}>
         {track.kinds.map((kind) => (
-          <li key={kind} data-kind={kind}>{kind === "session" ? t.legendSession : kind === "paste" ? t.legendPaste : t.legendGap}</li>
+          <li key={kind} data-kind={kind}>{legend[kind]}</li>
         ))}
       </ul>
       <p className="meta">{t.folded}</p>

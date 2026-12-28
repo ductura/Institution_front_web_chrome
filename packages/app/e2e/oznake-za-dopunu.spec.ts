@@ -1,5 +1,6 @@
 // ED-STUD-OBAVIJEST-OZNAKE: a place marked [?] or [izvor] puts nothing on the sheet and moves no text; Provjera counts
 // the places and leads from one to the next, on a phone too. Invented texts and the shared invented server.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, setTheme, settle } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
@@ -120,6 +121,7 @@ test("a work that is opened with marked places has them counted before anything 
     if (response !== "hang") return route.fulfill(response);
   });
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija${work.path}`);
   await expect(sheet).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);

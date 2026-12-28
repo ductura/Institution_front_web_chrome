@@ -53,6 +53,39 @@ function blockWritten(view: EditorView): NodeSelection | null {
   return view.editable && !view.composing && selection instanceof NodeSelection && selection.node.isBlock ? selection : null;
 }
 
+/** Live view hint on the existing insertion only. No extra step or selection transaction. */
+export const GAP_INSERTION = "gapInsertion";
+
+const objectBlock = (node: PMNode) => node.type.name === "image" || node.type.name === "table";
+
+function openLine(view: EditorView, pos: number) {
+  const tr = paragraphAt(view.state, pos);
+  if (!tr) return false;
+  const { nodeBefore, nodeAfter } = view.state.doc.resolve(pos);
+  if ((!nodeBefore || objectBlock(nodeBefore)) && (!nodeAfter || objectBlock(nodeAfter))) {
+    tr.setMeta(GAP_INSERTION, true);
+  }
+  view.dispatch(tr);
+  view.focus();
+  return true;
+}
+
+/** A page margin outside the editable DOM cannot deliver a ProseMirror handleClick. */
+export function atObjectEdge(view: EditorView, first: boolean, y: number) {
+  if (!view.editable || view.composing) return false;
+  const { doc } = view.state;
+  const node = first ? doc.firstChild : doc.lastChild;
+  if (!node || !objectBlock(node)) return false;
+  const box = boxIn(view)(first ? 0 : doc.content.size - node.nodeSize);
+  if (!box || box.bottom <= box.top) return false;
+  const distance = first ? box.top - y : y - box.bottom;
+  return distance > 0 && distance <= 16;
+}
+
+export function writeAtObjectEdge(view: EditorView, first: boolean, y: number) {
+  if (atObjectEdge(view, first, y)) openLine(view, first ? 0 : view.state.doc.content.size);
+}
+
 export function writeBetweenBlocks(): Plugin {
   return new Plugin({
     props: {
@@ -60,11 +93,7 @@ export function writeBetweenBlocks(): Plugin {
         // Only the sheet itself: a click on a block, its cell or its button is that block's.
         if (!view.editable || event.button !== 0 || event.shiftKey || event.target !== view.dom) return false;
         const gap = gapAt(view.state.doc, event.clientY, boxIn(view));
-        const tr = gap === null ? null : paragraphAt(view.state, gap);
-        if (!tr) return false;
-        view.dispatch(tr);
-        view.focus();
-        return true;
+        return gap !== null && openLine(view, gap);
       },
       handleDOMEvents: {
         // ProseMirror would write the letter here, in place of the block and before the `beforeinput` that confirms who

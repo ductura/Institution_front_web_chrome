@@ -17,14 +17,24 @@ const key = (event: Partial<KeyboardEvent>) => ({
 });
 
 describe("structure rail keys", () => {
+  it("leaves dead keys and AltGraph to typing even on the physical Backslash key", () => {
+    const chord = { code: "Backslash", ctrlKey: true };
+    expect(togglesRail(key({ ...chord, key: "Dead" }), false)).toBe(false);
+    expect(togglesRail(key({ ...chord, key: "\\", getModifierState: (name) => name === "AltGraph" }), false)).toBe(false);
+    expect(togglesRail(key({ ...chord, key: "ž", getModifierState: () => false }), false)).toBe(true);
+  });
+
   it("Ctrl+\\ and Cmd+\\ show or hide it", () => {
     expect(togglesRail(key({ key: "\\", code: "Backslash", ctrlKey: true }), false)).toBe(true);
     expect(togglesRail(key({ key: "\\", code: "Backslash", metaKey: true }), false)).toBe(true);
   });
 
-  it("a Croatian keyboard reaches it both by AltGr+Q and by the key where \\ is on an English one", () => {
-    // AltGr+Q types "\" and the browser reports Ctrl and Alt held.
-    expect(togglesRail(key({ key: "\\", code: "KeyQ", ctrlKey: true, altKey: true }), false)).toBe(true);
+  it("leaves AltGr+Q for typing a backslash and keeps the Croatian physical shortcut", () => {
+    // On Windows AltGr can appear as Ctrl+Alt, even without an explicit AltGraph flag.
+    expect(togglesRail(key({ key: "\\", code: "KeyQ", ctrlKey: true, altKey: true }), false)).toBe(false);
+    expect(togglesRail(key({ key: "\\", ctrlKey: true, altKey: true }), false)).toBe(false);
+    expect(togglesRail(key({ key: "\\", ctrlKey: true }), false)).toBe(true);
+    expect(togglesRail(key({ key: "ž", code: "Backslash", metaKey: true }), false)).toBe(true);
     // The key right of the brackets types "ž" on a Croatian keyboard.
     expect(togglesRail(key({ key: "ž", code: "Backslash", ctrlKey: true }), false)).toBe(true);
     expect(togglesRail(key({ key: "ž", code: "Backslash", ctrlKey: true, altKey: true }), false)).toBe(false);

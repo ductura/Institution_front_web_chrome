@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { devices, expect, test, type Browser, type Locator, type Page, type Response } from '@playwright/test';
 
 import { webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader, signInUnenrolledStudent, type FreshStudent } from './student';
+import { describePageOnFailure, dismissGuide, openStudentPanel, expectDemoSession, signInDemoStudent, signInThroughPreloader, signInUnenrolledStudent, type FreshStudent } from './student';
 import { createFreshAssignment, enrolAndStartWork, enrolFirstCourseAndStartWork } from './svjez-zadatak';
 
 /**
@@ -28,7 +28,10 @@ async function openPart(page: Page, name: 'Izvori' | 'Piši') {
   // While the sheet has the focus a phone shows the keyboard and hides the bar: the student leaves the text first.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   if (await bar.isVisible()) return bar.click();
-  if (name === 'Izvori') await page.getByRole('tab', { name, exact: true }).click();
+  if (name === 'Izvori') {
+    await openStudentPanel(page);
+    await page.getByRole('tab', { name, exact: true }).click();
+  }
 }
 
 /** The institution's citation style, set as its administrator would; the admin pages have no field for it yet. */

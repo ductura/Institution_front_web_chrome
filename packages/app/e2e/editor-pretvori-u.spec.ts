@@ -134,10 +134,13 @@ test.describe("on a computer", () => {
 
   test("two lines become a table after the loss is shown, the title is asked for, and the table goes back to text", async ({ page }) => {
     const editor = await openWork(page);
-    await line(page, "Gredica | Broj").click();
+    const first = line(page, "Gredica | Broj");
+    await first.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await first.click({ position: { x: 20, y: 10 } });
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Shift+End");
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toMatch(/Gredica \| Broj\s+Sjeverna \| 2/u);
     await page.keyboard.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Tablica" }).click();
@@ -190,7 +193,15 @@ test.describe("on a computer", () => {
     await page.keyboard.press("Enter");
     await page.evaluate(() => navigator.clipboard.writeText("Ogledni | redak"));
     await page.keyboard.press("Control+v");
-    await menuOn(page, "Ogledni | redak");
+    const pasted = line(page, "Ogledni | redak");
+    const offer = page.locator("[data-paste-what]");
+    await expect(offer).toBeVisible();
+    await pasted.click({ position: { x: 20, y: 10 } });
+    // The paste offer stays put as the sheet scrolls. Open the text menu over it.
+    const above = await page.locator("[data-paste-offers]").getAttribute("data-at") === "top";
+    await pasted.evaluate((el, top) => el.scrollIntoView({ block: top ? "start" : "center", behavior: "instant" }), above);
+    await page.keyboard.press("Shift+F10");
+    await expect(offer).toBeVisible();
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Tablica" }).click();
     await expect(page.getByRole("dialog", { name: "To se ne može pretvoriti" })).toContainText("bez potvrđenog izvora");
