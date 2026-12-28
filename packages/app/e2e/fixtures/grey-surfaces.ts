@@ -20,6 +20,9 @@ export const greySurfaces = (page: Page) => page.evaluate(() => {
     probe.style.background = `var(${name})`;
     return getComputedStyle(probe).backgroundColor;
   });
+  probe.style.background = "var(--dialog-fill), var(--dialog-base)";
+  const glass = getComputedStyle(probe).backgroundColor;
+  const gradient = getComputedStyle(probe).backgroundImage;
   probe.remove();
   /** What is seen of the element's fill: the fill laid over everything under it. */
   const seen = (el: Element | null): number[] => {
@@ -33,6 +36,7 @@ export const greySurfaces = (page: Page) => page.evaluate(() => {
   return [...document.querySelectorAll<HTMLElement>("body *")].flatMap((el) => {
     if (el.closest("article.sheet, .skip-link") || el.matches('input[type="range"]')) return [];
     const style = getComputedStyle(el);
+    if (el.matches("[data-window]") && style.backgroundColor === glass && style.backgroundImage === gradient) return [];
     const colour = read(style.backgroundColor);
     if (!colour || colour.alpha === 0 || shared.includes(style.backgroundColor) || style.maskImage !== "none") return [];
     if (Math.max(...colour.rgb) - Math.min(...colour.rgb) >= 12) return [];

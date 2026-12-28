@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { AssistantChatView } from "./AssistantChat";
+import { AssistantChatView } from "./AssistantChatEntry";
 import {
   SHOWN,
   PURPOSE_CATALOG_VERSION, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, summaryOnlyOf, wordCount, askablePurposes, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, requestsLeft, titleOf, transferRecorder,

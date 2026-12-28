@@ -3,12 +3,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
-import { follows, statesOf } from "./narrowing";
+import { firstReport, follows, statesOf, type ReportedEvent } from "./narrowing";
+import { narrowingMessages } from "./narrowing.messages.hr";
 import { huntMessages as t } from "./hunt.messages.hr";
 import styles from "./Hunt.module.css";
 
-type Marks = { still: number | null; other: number | null };
-const empty: Marks = { still: null, other: null };
+type Marks = { from: number; still: number | null; other: number | null };
+const empty: Marks = { from: 0, still: null, other: null };
 
 // R-42. A position belongs to the last observed state, but only until a break.
 // A new independent run also starts when two consecutive states disagree.
@@ -23,7 +24,8 @@ function indexHistory(history: readonly ParagraphHistoryEntry[], total: number) 
   return { states, runs, gaps };
 }
 
-export function Hunt({ history, ordinal, at, total, timeOf, onShow, onClose }: {
+export function Hunt({ history, reports = [], ordinal, at, total, timeOf, onShow, onClose }: {
+  reports?: readonly ReportedEvent[];
   history: readonly ParagraphHistoryEntry[]; ordinal: number | null; at: number; total: number;
   timeOf: (index: number) => string | null; onShow: (index: number) => void; onClose: () => void;
 }) {
@@ -41,6 +43,7 @@ export function Hunt({ history, ordinal, at, total, timeOf, onShow, onClose }: {
   const wrong = both && other <= still;
   const broken = both && runs[still] !== runs[other];
   const found = both && !broken && other - still === 1 ? states[other] : undefined;
+  const report = found && firstReport(reports, marks.from, found.index);
   // Once the reader moves on, the result must not describe a different sheet.
   if (found && found.index !== at) setMarks(empty);
   const first = useRef<HTMLButtonElement>(null);
@@ -64,7 +67,7 @@ export function Hunt({ history, ordinal, at, total, timeOf, onShow, onClose }: {
 
   const mark = (same: boolean) => {
     if (missing) return;
-    const next = same ? { still: here, other } : { still, other: here };
+    const next = same ? { from: at, still: here, other } : { ...marks, other: here };
     if (next.still !== null && next.other !== null && next.other > next.still && runs[next.still] === runs[next.other]) {
       const to = next.other - next.still === 1 ? next.other : Math.floor((next.still + next.other) / 2);
       onShow(states[to]!.index);
@@ -81,9 +84,14 @@ export function Hunt({ history, ordinal, at, total, timeOf, onShow, onClose }: {
           event.stopPropagation();
         }
       }}>
-      <div role="status" aria-atomic="true">
+      {/* Keep one live text node for the number and its qualification. The comparison remains available for reading. */}
+      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {found && report !== undefined ? `${narrowingMessages.recorded(found.index)} ${narrowingMessages.reported(report)}` : ""}
+      </span>
+      <div role="status" aria-live={report !== undefined ? "off" : undefined} aria-atomic="true">
         {found ? <>
-          <p><b>{t.found(found.index, timeOf(found.index))}</b></p>
+          <p aria-hidden={report !== undefined}><b>{report === undefined ? t.found(found.index, timeOf(found.index)) : narrowingMessages.recorded(found.index)}</b></p>
+          {report !== undefined && <p aria-hidden="true">{narrowingMessages.reported(report)}</p>}
           <p><b>{t.before}</b> {found.before || t.empty}</p>
           <p><b>{t.after}</b> {found.after || t.empty}</p>
         </> : <p>{question}</p>}

@@ -67,6 +67,33 @@ describe("RubricMarks", () => {
     },
   );
 
+  it("binds an example to the shown submission and stops at a conflict", async () => {
+    const call=client({
+      "teacher.work-rubric-aids.get":()=>ok({rubricVersion:1,criteria:[{criterionId:"k1",passages:[],examples:[]}]}),
+      "teacher.work-rubric-examples-for-submission.put":()=>({ok:false,status:409,code:"conflict"}),
+    });
+    const host=document.body.appendChild(document.createElement("div"));
+    root=createRoot(host);
+    act(()=>root!.render(h(RubricMarks,{documentId:"d1",call,submission:shownFixture({kind:"ready",id:"s1"})})));
+    await settle();
+    const click=async (name:string)=>{
+      act(()=>[...host.querySelectorAll("button")].find(b=>b.textContent===name)!.click());
+      await settle();
+    };
+    await click("Prikaži primjere");
+    const fields=host.querySelectorAll("fieldset textarea");
+    expect(fields).toHaveLength(3);
+    for(const field of fields) act(()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(field,"Primjer");
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await click("Dodaj primjer");
+    expect(call.mock.calls.filter(([id])=>id==="teacher.work-rubric-examples-for-submission.put")).toEqual([
+      ["teacher.work-rubric-examples-for-submission.put",expect.objectContaining({body:expect.objectContaining({expectedSubmissionId:"s1"})})],
+    ]);
+    expect(host.textContent).toContain("Predaja se promijenila");
+  });
+
   it("binds the picker to the submission even if a later attempt has the same revision", async () => {
     const id = "00000000-0000-4000-8000-000000000501" as NodeId;
     const call = client({

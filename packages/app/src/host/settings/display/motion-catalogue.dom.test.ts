@@ -7,11 +7,11 @@ import { useMotion } from "./MotionPicker";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-it("offers 100 different animations and accepts only valid indices", () => {
+it("offers 120 different animations and accepts only valid indices", () => {
   const effects = parts.flatMap(part => groups[part].effects.map(([, ...pose]) =>
     JSON.stringify([groups[part].duration, groups[part].enter, pose])));
-  expect(effects).toHaveLength(100);
-  expect(new Set(effects).size).toBe(100);
+  expect(effects).toHaveLength(120);
+  expect(new Set(effects).size).toBe(120);
   expect(parseMotion({ page: 0, dialog: -1, loading: 8, press: "3", tabs: 2, other: 1 })).toEqual({ page: 0, tabs: 2 });
 });
 
@@ -55,4 +55,12 @@ it("applies click feedback to the page only and respects reduced motion and clea
     else delete html.dataset.animation;
     host.remove();
   }
+});
+
+it("validates tuning and zoom limits", async () => {
+  const { zoomLevel } = await import("./PageZoom");
+  expect([24,25,33,50,67,75,80,85,90,100,110,125,150,175,200,250,300,400,500,501].map(zoomLevel)).toEqual([100,25,33,50,67,75,80,100,90,100,110,125,150,175,200,250,300,400,500,100]);
+  expect(parseMotion({ focus: 1, check: 2, tuning: {
+    focus: { strength: 200, speed: 50 }, check: { strength: 1000, speed: 0 },
+  } })).toEqual({ focus: 1, check: 2, tuning: { focus: { strength: 200, speed: 50 } } });
 });

@@ -1,6 +1,7 @@
 // ED-74: the prototype's tools in the group Pregled (Šavovi, Ponavljanja, Dosljednost, Brojke bez izvora,
 // Doslovni navodi). A paragraph typed in the work shows up in Brojke bez izvora and Dosljednost, and a row
 // jumps back to it. The server is the VIZ "puno" scenario; every person and text is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -24,6 +25,7 @@ test("ED-74: Pregled lists numbers without a source and mixed notation, and a ro
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
 

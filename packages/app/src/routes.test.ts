@@ -282,7 +282,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // The operator's own pages and the live sessions are kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, INSTITUTIONS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, EDITOR_REPAIR, LEGAL_ADDENDUM_PROPOSALS, INFRASTRUCTURE_PERMISSION]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual(["/operater/izlazak-ustanove", OPERATOR_HOME, CONSUMPTION, INSTITUTIONS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, EDITOR_REPAIR, LEGAL_ADDENDUM_PROPOSALS, INFRASTRUCTURE_PERMISSION]);
   });
 });
 
@@ -393,6 +393,7 @@ describe("the pages kept by account, for every kind of account (ARH-B2)", () => 
     "/operater/mjerila-pilota": ["operator"],
     "/operater/potrosnja": ["operator"],
     [INSTITUTIONS]: ["operator"],
+    "/operater/izlazak-ustanove": ["operator"],
     "/operater/dogadaji": ["operator"],
     "/operater/dnevnik-operatera": ["operator"],
     [ALARMS]: ["operator"],

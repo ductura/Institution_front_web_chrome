@@ -1,4 +1,5 @@
 // ED-NOV-11. A real, local two-page PDF, an invented work and the student proof upload.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { openInEditor } from "./fixtures/long-work";
 import { id } from "./fixtures/teacher-submitted";
@@ -40,6 +41,7 @@ function localPdf() {
 test.use({ viewport: { width: 1440, height: 900 } });
 
 test("the student compares wording on demand, privately and only on the current PDF page", async ({ page }) => {
+  await startWithEditorPanel(page);
   const sheet = await openInEditor(page, DOCUMENT);
   await expect(sheet).toContainText("Vrt okuplja susjede.");
   const proofs = `**/sources/${SOURCE.id}/proofs`;

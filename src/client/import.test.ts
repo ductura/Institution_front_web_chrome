@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createApi, responseMatches } from "./api";
-import { confirmImport, countWords, DOCX_REVIEW_ROUTE, fileBase64, importFormatOf, previewImport, reviewDocxImport, type ImportPreview, type ImportText } from "./import";
+import { collectDocxImages, confirmImport, countWords, DOCX_REVIEW_ROUTE, fileBase64, importFormatOf, previewImport, reviewDocxImport, type ImportPreview, type ImportText } from "./import";
 
 // ED-20 (NF2-P19): the import client over the generated contract, with a fake api. Invented ids and text.
 const D = "33333333-3333-4333-8333-333333333333";
@@ -194,4 +194,16 @@ describe("confirmImport", () => {
     expect(await answer(409, "import_manifest_mismatch")).toEqual({ kind: "unavailable" });
     expect(await confirmImport(D, preview, fake({ ok: true, status: 200, body: { importId: "x", eventId: "e" } }).api)).toEqual({ kind: "unavailable" });
   });
+});
+
+it("stores images only on explicit request and never confirms the import",async()=>{
+ const {api,calls}=fake({ok:true,status:200,body:{content:{nodes:[{type:"image"},{type:"orderedItem"},{type:"bulletItem"}]}}});
+ expect(await collectDocxImages(D,file("rad.docx",3),api)).toEqual({images:1,items:2});
+ expect(calls.map(c=>c.id)).toEqual(["work.imports.preview-lists.post"]);
+ expect(calls[0]?.input.body).toEqual({fileBase64:"AAAA",fileName:"rad.docx"});
+});
+it("does not retry a refused attachment request",async()=>{
+ const {api,calls}=fake({ok:false,status:403,code:"forbidden"});
+ await expect(collectDocxImages(D,file("rad.docx"),api)).rejects.toThrow("forbidden");
+ expect(calls).toHaveLength(1);
 });

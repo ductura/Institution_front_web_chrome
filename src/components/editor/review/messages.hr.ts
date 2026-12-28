@@ -66,7 +66,7 @@ export const reviewMessagesHr = {
     long: "Rečenica ima {note} riječi; podijelite je na dvije.",
     colloq: "„{note}” je razgovorni izraz; zamijenite ga neutralnim.",
     absolute: "„{note}” je preoštro; ublažite tvrdnju ili je potkrijepite.",
-    first: "„{note}”: upute često traže treće lice.",
+    first: "Provjerite dopuštaju li upute Vašeg kolegija prvo lice („{note}”).",
     passive: "Najmanje {note} rečenice zaredom u pasivu.",
     short: "Odlomak ima samo {note} riječi.",
     // WEB-LEKTA-SAVJETI: the note is Lekta's own sentence (grammar-hr, submission-lint) or the quantity and its values.

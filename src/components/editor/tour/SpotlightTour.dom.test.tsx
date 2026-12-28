@@ -61,6 +61,30 @@ describe("SpotlightTour", () => {
     expect(card().getAttribute("aria-modal")).toBe("true");
   });
 
+  it("locks the whole background, including later portals, and restores only its own changes", async () => {
+    const help = document.createElement("button");
+    const blocked = document.createElement("section");
+    blocked.setAttribute("inert", "inert");
+    document.body.append(help, blocked);
+    help.focus();
+    mount();
+    expect(help.hasAttribute("inert")).toBe(true);
+    expect(document.querySelector("#a")?.closest("[inert]")).not.toBeNull();
+    expect(card().closest("[inert]")).toBeNull();
+    const later = document.createElement("button");
+    document.body.append(later);
+    await Promise.resolve();
+    expect(later.hasAttribute("inert")).toBe(true);
+    click("Dalje");
+    expect(button("Dalje")).toBe(document.activeElement);
+    expect(help.hasAttribute("inert")).toBe(true);
+    act(() => roots.pop()!.unmount());
+    expect(document.activeElement).toBe(help);
+    expect(help.hasAttribute("inert")).toBe(false);
+    expect(later.hasAttribute("inert")).toBe(false);
+    expect(blocked.getAttribute("inert")).toBe("inert");
+  });
+
   it("goes forward and back, and has no Natrag on the first step", () => {
     mount();
     expect(button("Natrag")).toBeUndefined();

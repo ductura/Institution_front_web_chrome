@@ -155,3 +155,14 @@ export async function confirmImport(documentId: string, preview: ImportPreview, 
     return { kind: "unavailable" };
   }
 }
+
+/** Explicit opt-in only. This endpoint stores attachments, never confirms the import. */
+export async function collectDocxImages(documentId:string, file:File, api:Api=createApi()) {
+  const answer=await api("work.imports.preview-lists.post",{
+    params:{documentId},query:undefined,body:{fileBase64:await fileBase64(file),fileName:file.name.slice(0,1024)}
+  });
+  if(!answer.ok) throw new Error(answer.code);
+  const nodes=answer.body.content.nodes;
+  return {images:nodes.filter(n=>n.type==="image").length,
+    items:nodes.filter(n=>n.type==="orderedItem"||n.type==="bulletItem").length};
+}

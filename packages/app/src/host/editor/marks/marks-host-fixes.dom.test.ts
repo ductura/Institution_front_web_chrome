@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 // Review fixes: the note fields follow the selected mark; advice-only clicks belong to HintsHost.
 import { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
+import { citedThisSession, forgetCited } from "@/components/editor/citations/citation-recent";
+import { marksHr as t } from "./messages.hr";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV5 } from "@/editor";
 import { act, createElement as h } from "react";
@@ -130,6 +133,46 @@ describe("a link opened on the sheet", () => {
     expect(input.value).toBe("Nacrt");
   });
 
+  for (const remove of [true, false]) it("retries a rejected link " + (remove ? "removal" : "edit") + " on the original span", () => {
+    open();
+    const input = remove ? null : draft();
+    let reject = true;
+    act(() => {
+      editor.commands.setTextSelection(1);
+      editor.registerPlugin(new Plugin({ filterTransaction: tr => !reject || !tr.docChanged }));
+    });
+    const before = editor.state;
+    const action = remove ? linkHr.remove : linkHr.keep;
+    press(action);
+    expect(editor.state.doc).toBe(before.doc);
+    expect(editor.state.selection.eq(before.selection)).toBe(true);
+    expect(editor.can().undo()).toBe(false);
+    expect(document.body.textContent).toContain(linkHr.refused);
+    if (input) {
+      expect(input.isConnected).toBe(true);
+      expect(input.value).toBe("Nacrt");
+      act(() => { editor.view.dom.querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
+      expect(document.body.textContent).not.toContain(linkHr.remove);
+    }
+    reject = false;
+    press(action);
+    expect(editor.view.dom.querySelector("a")?.textContent).toBe(remove ? undefined : "Nacrt");
+    act(() => { editor.commands.undo(); });
+    expect(editor.getText()).toBe("Moj izvor ostaje.");
+    expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe(href);
+    expect(editor.can().undo()).toBe(false);
+  });
+
+  it("does not carry a pending link draft into a different work", () => {
+    open();
+    const input = draft();
+    const before = editor.state.doc;
+    act(() => root.render(h<{ workId?: string }>(MarksHost, { workId: "other-work" })));
+    expect(input.isConnected).toBe(false);
+    expect(editor.state.doc).toBe(before);
+    expect(editor.can().undo()).toBe(false);
+  });
+
   it("removes a current link without removing its text", () => {
     open();
     press(linkHr.remove);
@@ -146,5 +189,95 @@ describe("a link opened on the sheet", () => {
     press(linkHr.keep);
     expect(editor.getText()).toBe("Moj Nacrt ostaje.");
     expect(editor.view.dom.querySelector("a")?.textContent).toBe("Nacrt");
+  });
+});
+
+describe("a linked citation opened on the sheet", () => {
+  let root: Root;
+  const a = "11111111-1111-4111-8111-111111111111";
+  const b = "22222222-2222-4222-8222-222222222222";
+  const open = () => {
+    const sources = [a, b].map((id, i) => ({ id, type: "book", title: i ? "Druga knjiga" : "Prva knjiga",
+      authors: [{ family: "Oglednić", given: "Ana" }], issued: { year: 2020 + i } }));
+    editor = new Editor({
+      element: document.body.appendChild(document.createElement("div")), extensions: createEditorExtensionsV5(), enableCoreExtensions: V4_CORE_EXTENSIONS,
+      content: { type: "doc", attrs: { sources }, content: [{ type: "paragraph", attrs: { nodeId: "33333333-3333-4333-8333-333333333333" }, content: [
+        { type: "text", text: "Moj " }, { type: "citation", attrs: { sourceId: a, locator: "5" } }, { type: "text", text: " ostaje." },
+      ] }] },
+    });
+    vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: 5, inside: 5 });
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    act(() => root.render(h(MarksHost)));
+    act(() => { editor.view.nodeDOM(5)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
+    const input = document.querySelector<HTMLInputElement>(`input[placeholder="${t.actions.pageHint}"]`)!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "17");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return input;
+  };
+  afterEach(() => {
+    act(() => root.unmount());
+    editor.destroy();
+    document.body.innerHTML = "";
+    forgetCited();
+  });
+  const save = (input: HTMLInputElement) => act(() => {
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  const choose = () => {
+    const search = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    act(() => { search.closest("details")!.open = true; search.focus(); });
+    expect(document.querySelector('[role="option"]')?.textContent).toContain("Druga knjiga");
+    save(search);
+  };
+
+  it("does not apply the old page or remove a different citation at the same position", () => {
+    const input = open();
+    act(() => editor.view.dispatch(editor.state.tr.setNodeMarkup(5, null, { sourceId: b, locator: "11" })));
+    const other = editor.state.doc;
+    save(input);
+    expect(editor.state.doc === other).toBe(true);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(t.actions.citeStale);
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe("17");
+    act(() => { [...document.querySelectorAll("button")].find(el => el.textContent === t.actions.removeCite)!.click(); });
+    expect(editor.state.doc === other).toBe(true);
+    expect(citedThisSession()).toEqual([]);
+  });
+
+  it("does not resolve a deleted position in a shorter document", () => {
+    const input = open();
+    act(() => { editor.commands.clearContent(); });
+    const empty = editor.state.doc;
+    expect(empty.content.size).toBeLessThan(5);
+    save(input);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(t.actions.citeStale);
+    expect(editor.state.doc === empty).toBe(true);
+    expect(input.value).toBe("17");
+  });
+
+  it("keeps a rejected draft and remembers a replacement only after acceptance", () => {
+    const input = open();
+    let reject = true;
+    const filter = new Plugin({ filterTransaction: tr => !reject || !tr.docChanged });
+    act(() => { editor.registerPlugin(filter); });
+    const before = editor.state.doc;
+    choose();
+    expect(citedThisSession()).toEqual([]);
+    save(input);
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe("17");
+    expect(editor.state.doc).toBe(before);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(t.actions.citeRefused);
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    reject = false;
+    expect(editor.commands.undo()).toBe(false);
+    choose();
+    expect(editor.state.doc.nodeAt(5)?.attrs.sourceId).toBe(b);
+    expect(citedThisSession()).toEqual([b]);
+    act(() => { editor.commands.undo(); });
+    expect(editor.state.doc.toJSON()).toEqual(before.toJSON());
   });
 });

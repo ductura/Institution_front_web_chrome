@@ -180,12 +180,19 @@
 }
 :root[data-editor-look] [data-editor-chrome] button:is([data-tool="history"], [data-tool="zoom-reset"]) > span { font-size: var(--fs-ui); font-weight: 500; color: var(--ink-2); }
 :root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-reset"][data-reading-tool]::before { content: none; }
-/* The sample's phone row (mobile.css 24-26): 36 x 38 px side by side. The 3 px of transparent border keep 44 px to touch. */
+/* Keep the reading icons the same size as the writing icons, including their touch area. */
 @media (max-width: 640px) {
-  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool] { box-sizing: border-box; inline-size: 36px; min-inline-size: 36px; padding: 0; border-block: 3px solid transparent; background-clip: padding-box; }
-  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-tool="focus"] { inline-size: 36px; min-inline-size: 36px; }
-  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="zoom-reset"] { inline-size: auto; }
-  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"] { inline-size: auto; padding-inline: 6px; gap: 4px; }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool] {
+    box-sizing: border-box; inline-size: 44px; min-inline-size: 44px; padding: 0;
+    border: 3px solid transparent; border-inline-width: 4px; background-clip: padding-box;
+  }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="zoom-reset"] { inline-size: auto; border-inline-width: 0; }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"] { inline-size: auto; border-inline-width: 0; padding-inline: 6px; gap: 4px; }
+}
+
+/* Keep Fokus beside Više on a narrow reading row. Pregled rada retains its icon, arrow and accessible name. */
+@media (max-width: 432px) {
+  :root[data-editor-look] [data-student-tools] > button[data-reading-tool][data-tool="history"] > span { display: none; }
 }
 
 :root[data-editor-look] [data-next-step] {

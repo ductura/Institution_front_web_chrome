@@ -1,7 +1,7 @@
 // ED-08 (NF2-P3): when the server's work differs, the notice promises no decision the server cannot make yet; it
 // says to export the text and contact support. Invented assignment, invented server; the conflict is set in this
 // device's journal (meta.state CONFLICT), as a refused commit leaves it.
-import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
 
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
@@ -129,6 +129,48 @@ test.describe("ED-08 Sukob", () => {
     await expect(dialog).toHaveCount(0);
     await expect(notice(page)).toBeVisible();
     expect(commits).toBe(0);
+  });
+
+  test("DORADA-13: keeping both leads the choices but only a deliberate key asks for it", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openConflict(page);
+    const writes: string[] = [];
+    await page.route("**/api/v1/evidence/commit", (route) => {
+      writes.push("commit");
+      return route.fallback();
+    });
+    await page.route("**/checkpoints", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      writes.push("checkpoint");
+      return route.fulfill({ json: { outcome: "no_saved_revision" } });
+    });
+    await page.getByRole("button", { name: "Odluči o razlici" }).click();
+    const dialog = page.getByRole("dialog", { name: "Rad na poslužitelju razlikuje se od teksta na ovom uređaju" });
+    const both = dialog.getByRole("button", { name: "Zadrži obje verzije" });
+    const server = dialog.getByRole("button", { name: "Uzmi verziju s poslužitelja" });
+    const mine = dialog.getByRole("button", { name: "Zadrži tekst s ovog uređaja" });
+    await expect(both).toBeEnabled();
+    await settle(page);
+    await expect(both).not.toBeFocused();
+    await expect(server).not.toBeFocused();
+    await expect(mine).not.toBeFocused();
+    const background = (el: HTMLElement | SVGElement) => getComputedStyle(el).backgroundColor;
+    const accent = await both.evaluate(background);
+    expect(accent).not.toBe("rgba(0, 0, 0, 0)");
+    expect(accent).not.toBe(await server.evaluate(background));
+    expect(accent).not.toBe(await mine.evaluate(background));
+    await server.focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(both).toBeFocused();
+    expect(writes).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByRole("alert")).toContainText("samo član tima na čije se ime rad vodi");
+    await expect(both).toHaveCount(0);
+    for (const remaining of [server, mine]) {
+      await expect(remaining).toBeEnabled();
+      expect(await remaining.evaluate(background)).not.toBe(accent);
+    }
+    expect(writes).toEqual(["checkpoint"]);
   });
 
   for (const width of [390, 1280]) {

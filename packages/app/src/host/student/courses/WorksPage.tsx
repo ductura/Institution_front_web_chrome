@@ -41,7 +41,8 @@ import { WorkTags } from "./WorkTags";
 import { ownColors, useStudyMarks } from "./study-marks";
 import { arrangeWorks, GROUP_MODES, groupWorks, inFilter, inState, recoverWorks, WORK_SORTS, type GroupMode, type Picked, type Work } from "./works-list";
 import { worksText as w } from "./WorksPage.messages.hr";
-import { useLastWorkspace } from "./WorksPage.resume";
+import WorkActions from "../overview/WorkActions";
+import { useRecentWorkspaces, useLastWorkspace } from "./WorksPage.resume";
 import look from "../look/look.module.css";
 import styles from "./WorksPage.module.css";
 
@@ -187,6 +188,8 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
   const flat = groups.flatMap((group) => group.items);
   // Same filters as the list. The state is checked again before the last open work leads, active revisions included.
   const lastId = useLastWorkspace();
+  const [progressOpen, showProgress] = useState(false);
+  const recent = useRecentWorkspaces().flatMap(id => flat.filter(work => work.kind === "work" && work.id === id));
   const last = settled ? flat.find((work) => work.id === lastId && work.kind === "work") : undefined;
   const chosen = flat.find((work) => work.id === picked) ?? (picked === null && narrow ? undefined : settled ? last ?? flat[0] : undefined);
   const missingStates = found.length === 0 && state !== "sve" && matching.some((work) => work.item.state === null);
@@ -233,6 +236,7 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
         figures={!written ? null : <><NumbersStatus read={numbers} />{n === undefined ? null : <NumbersStrip n={n} />}</>}
         tags={<WorkTags workId={chosen.id} workTitle={chosen.item.title} tags={marks.tags[chosen.id] ?? []} />}
         stages={!written || (s === undefined && stages.notice === null && !stages.again && stages.view?.kind !== "unavailable") ? null : <><StagesStatus stages={stages} />{s === undefined ? null : <><h3>{w.stages}</h3><WorkStages work={s} stages={stages} /></>}</>} />
+      {written ? <WorkActions key={chosen.id} id={chosen.id} workId={n?.work.workId} submitted={chosen.kind === "submitted"}/> : null}
     </section>
   );
   const groupModes = GROUP_MODES.filter((one) => one !== "year" || years.length > 1 || mode === "year");
@@ -245,6 +249,28 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
       <div className={`${look.desk} ${styles.side}`}>
         <section className={look.list} aria-labelledby="radovi-popis">
           <h2 id="radovi-popis" className={look.sr}>{w.list}</h2>
+          {settled && recent.length > 1 ? <details>
+            <summary>Nedavno otvoreno</summary>
+            {recent.map(work => <button key={work.id} type="button" className={look.btn} onClick={() => pick(work, "keys")}>{work.item.title}</button>)}
+          </details> : null}
+          {settled && matching.length > 0 && <details onToggle={event=>showProgress(event.currentTarget.open)}>
+            <summary>Napredak po kolegiju</summary>
+            {progressOpen && groupWorks(matching,"course").map(group=>{
+              const tasks = group.items.filter(work=>work.kind!=="notice");
+              const sent = tasks.filter(work=>work.kind==="submitted").length;
+              return <section key={group.items[0]!.id}>
+                <h3>{group.items[0]!.item.courseName}</h3>
+                <p className={look.quiet}>{tasks.some(work=>work.item.state===null)
+                  ? "Stanje predaja nije dostupno." : `Predano ${sent} od ${tasks.length}`}</p>
+                {tasks.filter(work=>work.kind==="work" || work.kind==="submitted").map(work=>
+                  <button type="button" className={look.btn} key={work.id} onClick={()=>{
+                    if (work.kind==="submitted") setCompleted(true);
+                    setState("sve");
+                    pick(work,"keys");
+                  }}>{work.item.title}{work.row.words===undefined ? "" : ", Broj riječi " + wholeNumber(work.row.words)}</button>)}
+              </section>;
+            })}
+          </details>}
           <div className={styles.line}>
           <div className={`${look.tabs} ${styles.tabs}`} role="group" aria-label={w.tabsLabel}>
             {tabs.map(({ key, size }) => <button key={key} type="button" aria-pressed={key === state} onClick={() => change({ state: key })}>{w.tabs[key]}<span>{size}</span></button>)}

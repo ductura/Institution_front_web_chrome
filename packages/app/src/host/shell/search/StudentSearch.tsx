@@ -153,14 +153,21 @@ export function StudentSearch({ searchHandle, navigate, reads, pages, role = "st
     const source = includePeople && people.kind === "ready" ? people.data : status.kind === "ready" ? status.data : undefined;
     const commands = [...(source?.commands ?? [])];
     const routes = new Map(source?.routes);
-    for (const { href, label } of pages ?? []) {
+    const extra = [
+      {href:"/moje-prijave",label:"Moje prijave problema"},
+      {href:"/profil#sigurnost-podaci",label:"Sigurnost i podaci"},
+      {href:"/profil#pomoc-novosti",label:"Pomoć i novosti"},
+    ];
+    if (role==="student") extra.push({href:"/student/moji-materijali",label:"Moji materijali"},{href:"/student/moji-zahtjevi",label:"Moji zahtjevi"});
+    if (role==="admin") extra.push({href:"/ustanova/pravila-ai",label:"Pravila umjetne inteligencije"});
+    for (const { href, label } of [...pages ?? [],...extra]) {
       const id = "page:" + href;
       if (routes.has(id)) continue;
       routes.set(id, href);
       commands.push({ id, label, group: searchText.pages });
     }
     return { commands, routes };
-  }, [status, pages, includePeople, people]);
+  }, [status, pages, includePeople, people, role]);
   const message = status.kind === "unavailable" ? searchText.unavailable
     : status.kind === "loading" ? searchText.loading
     : includePeople && people.kind === "unavailable" ? searchText.peopleUnavailable

@@ -1,6 +1,10 @@
 // The way from a line of "Za razgovor" to its change. Invented filler text only.
 import { expect, it } from "vitest";
 
+import { replayStepsFor } from "@/client/replay";
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { buildRecordV4, type V4RecordedEdit, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { segmentSpans } from "./session-mix";
 import type { ParagraphHistoryEntry, ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
 import { changeFinder } from "./change-at";
 
@@ -63,4 +67,50 @@ it("does not choose between two imports or two assistant transfers", () => {
   const look = find([[0, "import", "more"], [0, "import", "otok"], [0, "ai-transfer", "a"], [0, "ai-transfer", "b"]]);
   expect(look({ kind: "import", ...at(2) })).toBeNull();
   expect(look({ kind: "assistant", ...at(2) })).toBeNull();
+});
+
+const paste = (text: string): V4RecordedEdit => ({ source: "paste", edit: s => s.tr.insertText(text, s.doc.content.size - 1) });
+
+async function verified(events: V4RecordedEdit[]) {
+  const built = await buildRecordV4([events]);
+  const record = { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} };
+  const player = await buildReplayPlayer(record, replayStepsFor(record)!);
+  if (!player.ok) throw new Error(player.reason);
+  const spans = segmentSpans(record.segments);
+  const event = (characters: number) => ({ kind: "paste" as const, ...spans[0]!, characters });
+  return { player, spans, event, segments: record.segments, look: changeFinder(player, spans, record.segments) };
+}
+
+it("distinguishes plain insertions in one minute using the verified steps, not the visible delta", async () => {
+  const { look, event, player, spans, segments } = await verified([
+    { source: "drop", edit: s => s.tr.insertText("otok", 1) },
+    paste("😀abc"), paste("obala"),
+  ]);
+  expect(look(event(4))).toBe(2);
+  expect(look(event(5))).toBe(3);
+  expect(look(event(6))).toBeNull();
+  expect(changeFinder(player, spans)(event(4))).toBeNull();
+  expect(changeFinder(player, spans, [])(event(4))).toBeNull();
+  expect(changeFinder({ ...player, end: "stopped" }, spans, segments)(event(4))).toBeNull();
+});
+
+it("never guesses among equal counts, replacements or events made of several steps", async () => {
+  for (const other of [
+    paste("more"),
+    { source: "paste", edit: s => s.tr.insertText("obala", 1, 3) },
+    { source: "paste", edit: s => s.tr.insertText("a", 1).insertText("b", 2) },
+  ] satisfies V4RecordedEdit[]) {
+    const { look, event } = await verified([paste("otok"), other]);
+    expect(look(event(4))).toBeNull();
+  }
+});
+
+it("maps each of twelve paste rows to the raw change and rejects incomplete or resumed records", async () => {
+  const events = Array.from({ length: 12 }, (_, i) => paste(String.fromCharCode(65 + i).repeat(201 + i)));
+  const { player, event, look, spans, segments } = await verified(events);
+  expect(events.map((_, i) => look(event(201 + i)))).toEqual(events.map((_, i) => i + 1));
+  const resumed = { ...player, entries: [{ entry: "gap", beforeIndex: 1, gap: "resumed" } as const, ...player.entries] };
+  expect(changeFinder(resumed, spans, segments)(event(211))).toBeNull();
+  expect(changeFinder({ ...player, entries: player.entries.slice(1) }, spans, segments)(event(211))).toBeNull();
+  expect(changeFinder(player, [at(2)], segments)({ ...event(211), ...at(2) })).toBeNull();
 });
