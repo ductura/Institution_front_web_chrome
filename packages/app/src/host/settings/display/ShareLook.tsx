@@ -38,6 +38,17 @@ function portable(raw:string) {
   return safe;
 }
 
+export function decodeSharedLook(text:string){
+  const code=text.trim();
+  if(code.startsWith(prefix)&&code.length<=maxCode){
+    try{
+      const payload=code.slice(prefix.length),decoded=atob(payload);
+      if(btoa(decoded)===payload)return portable(decoded);
+    }catch{ /* Keep the input editable. */ }
+  }
+  return undefined;
+}
+
 type Props={exportLook:()=>string;importLook:(raw:string)=>string;full:boolean};
 export function ShareLook({exportLook,importLook,full}:Props) {
   const [code,edit]=useState("");
@@ -74,18 +85,12 @@ export function ShareLook({exportLook,importLook,full}:Props) {
     }
   }
   function receive(){
-    const text=code.trim();
-    if(text.startsWith(prefix) && text.length<=maxCode) {
-      try {
-        const payload=text.slice(prefix.length);
-        const decoded=atob(payload);
-        if(btoa(decoded)===payload) {
-          const result=importLook(portable(decoded));
-          report(result);
-          if(result.startsWith("Dodan je izgled"))edit("");
-          return;
-        }
-      } catch { /* Invalid code, keep it editable. */ }
+    const raw=decodeSharedLook(code);
+    if(raw){
+      const result=importLook(raw);
+      report(result);
+      if(result.startsWith("Dodan je izgled"))edit("");
+      return;
     }
     report("Kod nije valjan. Zalijepi cijeli kod koji počinje s DUCTURA1.");
   }

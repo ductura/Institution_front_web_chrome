@@ -29,7 +29,7 @@ html .appearancePanel .cardCount span {
 html .appearancePanel .cardFields .cardFieldRow {
   display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:6px; min-width:0;
 }
-html .appearancePanel .cardFieldRow > strong {grid-column:1/-1; margin-block:8px 4px}
+html .appearancePanel .cardFieldRow > :is(strong,small) {grid-column:1/-1; margin-block:8px 4px}
 html .appearancePanel .cardFieldRow button {min-width:0;gap:8px;padding-inline:9px}
 html .appearancePanel .cardFieldRow .cardFind {display:grid;place-items:center}
 html .appearancePanel .cardFields button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
@@ -68,3 +68,8 @@ html dialog.cardPreview .cardPreviewBar button:is(:hover,:focus-visible){outline
 @media (prefers-reduced-transparency:reduce) {
   html dialog.cardPreview .cardPreviewHaze {backdrop-filter:none}
 }
+.taskExtraFacts:not(:empty) {
+  display:flex; flex-wrap:wrap; gap:4px 12px; margin-block-start:5px;
+  font-size:var(--fs-sm); line-height:1.55; color:var(--ink-2); overflow-wrap:anywhere;
+}
+.taskExtraFacts [data-card-detail=urgency] {color:var(--page-accent,var(--ink))}

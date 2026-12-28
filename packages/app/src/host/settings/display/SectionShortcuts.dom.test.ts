@@ -83,3 +83,39 @@ it("keeps category order in the expanded view and reserves session controls for 
     expect(host.querySelector("details.motionCatalogue")?.hasAttribute("open")).toBe(true);
   } finally {act(()=>root.unmount());localStorage.clear();}
 });
+
+it("maps letters to available app actions, reports active keys and skips conflicts, edits and dialogs",()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const surface=document.body.appendChild(document.createElement("div"));
+  surface.innerHTML='<div data-shell><button data-rail-art="search">Traži</button><input><dialog></dialog></div>';
+  const search=surface.querySelector("button")!;
+  let count=0;
+  search.onclick=()=>{count++;};
+  function press(target:EventTarget,extra:KeyboardEventInit={}){
+    const event=new KeyboardEvent("keydown",{key:"P",altKey:true,shiftKey:true,cancelable:true,bubbles:true,...extra});
+    act(()=>{target.dispatchEvent(event);});
+    return event.defaultPrevented;
+  }
+  try{
+    act(()=>root.render(h(AppearanceProvider,{children:h("div",{},h(AppearanceButton,{}),h(StudentBackground,{owner:"shortcuts"}))})));
+    act(()=>host.querySelector<HTMLButtonElement>(".appearanceButton")!.click());
+    const select=host.querySelector<HTMLSelectElement>('[aria-label="Prečac za Pretraga"]')!;
+    act(()=>{select.value="P";select.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(host.querySelector<HTMLOptionElement>('[aria-label="Prečac za Pozadina"] option[value="P"]')!.disabled).toBe(true);
+    const detail:unknown[]=[];
+    window.dispatchEvent(new CustomEvent("ductura:list-shortcuts",{detail}));
+    expect(detail).toMatchObject([{items:[{label:"Pretraga",keys:"Alt+Shift+P"}]}]);
+    expect(press(document,{shiftKey:false})).toBe(false);
+    expect(press(document,{repeat:true})).toBe(false);
+    expect(press(document,{isComposing:true})).toBe(false);
+    expect(press(surface.querySelector("input")!)).toBe(false);
+    surface.querySelector("dialog")!.open=true;
+    expect(press(document)).toBe(false);
+    surface.querySelector("dialog")!.open=false;
+    expect(press(document)).toBe(true);
+    search.remove();
+    expect(press(document)).toBe(false);
+    expect(count).toBe(1);
+  }finally{act(()=>root.unmount());host.remove();surface.remove();localStorage.clear();}
+});

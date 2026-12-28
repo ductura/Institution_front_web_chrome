@@ -52,3 +52,60 @@ it("protects pinned blocks, undoes and redoes changes per device and keeps role 
     localStorage.removeItem("boards.desk");
   }
 });
+
+it("arranges seven independent grid cells, resizes, restores, and never hides the task list",()=>{
+  const host=document.createElement("div"),root=createRoot(host);
+  let desk!:ReturnType<typeof useDesk>;
+  function View(){
+    useDeskOwner("interactive",null);
+    desk=useDesk();
+    return h(DeskParts,{header:"Title",timeline:"Dates",tasks:"Tasks",
+      sections:{search:"Search",stats:"Stats",deadlines:"Due",filters:"Filter"}});
+  }
+  const cell=(key:string)=>host.querySelector<HTMLElement>('[data-grid-key="'+key+'"]');
+  const press=(selector:string,key:string)=>act(()=>{host.querySelector(selector)!.dispatchEvent(
+    new KeyboardEvent("keydown",{key,bubbles:true}));});
+  const click=(button:string)=>act(()=>host.querySelector<HTMLButtonElement>(button)!.click());
+  try{
+    act(()=>root.render(h(DeskProvider,{children:h(View)})));
+    act(()=>{desk.reflow({canvas:[{key:"tasks",span:12,hidden:true}]});desk.edit(true);});
+    expect(host.querySelectorAll("[data-grid-key]")).toHaveLength(7);
+    expect(cell("tasks")?.textContent).not.toContain("Sakrij");
+    click('[data-grid-key="header"] .gridHead [aria-pressed]');
+    press('[data-grid-key="tasks"] .grid-move',"ArrowDown");
+    expect(desk.value.canvas?.slice(0,3).map(c=>c.key)).toEqual(["search","header","tasks"]);
+    expect(cell("header")?.querySelector(".grid-width")).toBeNull();
+    press('[data-grid-key="tasks"] .grid-width',"ArrowLeft");
+    press('[data-grid-key="tasks"] .grid-height',"ArrowDown");
+    expect(desk.value.canvas?.[2]).toMatchObject({span:11,height:130});
+    act(()=>desk.undo());
+    expect(desk.value.canvas?.[2]?.height).toBeUndefined();
+    act(()=>desk.redo());
+    expect(desk.value.canvas?.[2]?.height).toBe(130);
+    const grip=cell("tasks")!.querySelector<HTMLButtonElement>(".grid-height")!;
+    grip.setPointerCapture=()=>{};
+    function pointer(type:string,y:number){
+      const event=new MouseEvent(type,{bubbles:true,clientY:y});
+      Object.assign(event,{isPrimary:true,pointerId:1});
+      act(()=>{grip.dispatchEvent(event);});
+    }
+    pointer("pointerdown",0);
+    pointer("pointermove",208);
+    expect(desk.value.canvas?.[2]?.height).toBe(130);
+    expect(cell("tasks")!.querySelector<HTMLElement>(".gridBody")!.style.height).toBe("208px");
+    pointer("pointercancel",208);
+    expect(cell("tasks")!.querySelector<HTMLElement>(".gridBody")!.style.height).toBe("130px");
+    pointer("pointerdown",0);
+    pointer("pointermove",240);
+    pointer("pointerup",240);
+    expect(desk.value.canvas?.[2]?.height).toBe(240);
+    act(()=>desk.undo());
+    expect(desk.value.canvas?.[2]?.height).toBe(130);
+    expect(desk.forDevice("mobile").value.canvas).toBeUndefined();
+    act(()=>Array.from(cell("stats")!.querySelectorAll("button")).find(b=>b.textContent==="Sakrij")!.click());
+    expect(cell("stats")).toBeNull();
+    click(".gridRestore");
+    expect(cell("stats")).toBeTruthy();
+    expect(deskSettings(localStorage.getItem("interactive.desk")).canvas).toEqual(desk.value.canvas);
+  }finally{act(()=>root.unmount());localStorage.removeItem("interactive.desk");}
+});

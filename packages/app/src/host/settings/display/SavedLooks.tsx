@@ -1,10 +1,13 @@
 "use client";
 import {LibraryIcon,LookSwatch} from "./LibraryIcon";
+import {LookGallery} from "./LookGallery";
 import {ShareLook} from "./ShareLook";
 import { useId, useRef, useState } from "react";
 import "./saved-looks.css";
 
 type Props = {
+  storage:string;
+  preview:(raw?:string)=>void;
   exportLook:()=>string;
   importLook:(raw:string)=>string;
   names: string[];
@@ -18,9 +21,9 @@ type Props = {
   light:boolean;
 };
 
-export function SavedLooks({ exportLook, importLook, names, active, choose, rename, copy, remove, previews, syncLabel, light }: Props) {
+export function SavedLooks({ storage, preview, exportLook, importLook, names, active, choose, rename, copy, remove, previews, syncLabel, light }: Props) {
   const [shown, show] = useState(false);
-  const [mode, set] = useState<"list" | "rename" | "copy" | "remove" | "multiple">("list");
+  const [mode, set] = useState<"list" | "gallery" | "rename" | "copy" | "remove" | "multiple">("list");
   const [name, edit] = useState("");
   const id = useId();
   const panel = useRef<HTMLDialogElement>(null);
@@ -32,7 +35,7 @@ export function SavedLooks({ exportLook, importLook, names, active, choose, rena
   const [batch,multi]=useState(false);
   const [before,remember]=useState("");
   const signature=JSON.stringify([active,names,previews]);
-  const stale=mode!=="list" && before!==signature;
+  const stale=mode!=="gallery" && mode!=="list" && before!==signature;
   const all=picked.length===names.length;
   const change=(i:number)=>selectLooks(old=>old.includes(i)?old.filter(n=>n!==i):[...old,i]);
   function begin(many:boolean){
@@ -50,15 +53,17 @@ export function SavedLooks({ exportLook, importLook, names, active, choose, rena
       <span>{title}</span>
       <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
-    <dialog className="lookLibrary" onClose={() => show(false)} ref={panel} aria-labelledby={id} onKeyDown={e => e.stopPropagation()}
-      onCancel={event=>{if(mode!=="list"){event.preventDefault();set(mode==="remove"&&batch&&!stale?"multiple":"list");}}}
+    <dialog className="lookLibrary" onClose={() => {preview();show(false);}} ref={panel} aria-labelledby={id} onKeyDown={e => e.stopPropagation()}
+      onCancel={event=>{if(mode!=="list"){event.preventDefault();preview();set(mode==="remove"&&batch&&!stale?"multiple":"list");}}}
       onClick={e => { if (e.target === panel.current) close(); }}>
       {shown && <div className="savedInner" data-mode={mode}>
-        <header><h3 id={id}>{mode === "list" ? "Moji izgledi" : mode === "rename" ? "Preimenuj izgled" :
+        <header><h3 id={id}>{mode === "gallery" ? "Galerija izgleda" : mode === "list" ? "Moji izgledi" : mode === "rename" ? "Preimenuj izgled" :
           mode === "copy" ? "Novi izgled" : mode==="multiple"?"Odaberi izglede":picked.length===1?"Obrisati izgled?":"Obrisati odabrane izglede?"}</h3>
           <button type="button" onClick={close} aria-label="Zatvori izglede">×</button></header>
         {stale?<><p role="status">Popis izgleda se promijenio. Ponovno odaberi izglede.</p>
           <button type="button" className="saveLook" onClick={()=>set("list")}>Natrag na popis</button></>:
+        mode==="gallery"?<LookGallery storage={storage} light={light} full={names.length>=10} exportLook={exportLook}
+          importLook={importLook} preview={preview} back={()=>{preview();set("list");}}/>:
         mode==="list"||mode==="multiple"?<>
           <div className="libraryMeta"><small>{light?"Svijetla":"Tamna"} tema – {names.length} od 10</small>
             {mode==="list"?<button type="button" className="libraryChoose" onClick={()=>begin(true)}>Odaberi više</button>:
@@ -92,6 +97,8 @@ export function SavedLooks({ exportLook, importLook, names, active, choose, rena
             {names.length>1&&<button className="libraryDelete" type="button" onClick={()=>begin(false)}>Obriši</button>}
           </footer>
           {names.length>=10&&<small>Za novi izgled prvo oslobodi mjesto.</small>}
+          <button type="button" className="openGallery" onClick={()=>{preview();set("gallery");}}>
+            <LibraryIcon name="gallery"/>Galerija izgleda<small>8 stilova</small></button>
           <ShareLook key={active} exportLook={exportLook} importLook={importLook} full={names.length>=10}/>
           <details className="lookFiles"><summary><LibraryIcon name="folder"/>Datoteke izgleda<LibraryIcon name="down"/></summary>
           <small>Spremi kopiju na uređaj ili dodaj izgled iz JSON datoteke.</small>

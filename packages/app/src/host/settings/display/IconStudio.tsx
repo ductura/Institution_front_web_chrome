@@ -4,6 +4,7 @@ import { useLayoutEffect,useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { slots, useDesk,useTrialIcons } from "./DeskSettings";
 import { IconSpotlight } from "./IconSpotlight";
+import { IconArtLayer,useIconArt } from "./IconArt";
 import { IconSelection } from "./IconSelection";
 import { pickIconEvent, control, excluded, identify, paintIcon, targets, type Target } from "./icon-targets";
 
@@ -35,7 +36,9 @@ export function IconStudio(){
   const [target,setTarget]=useState<Target>();
   const registry=useRef(new Map<Element,string>());
   const choices=useRef<typeof value.icons>({});
-  const active=!!owner && (picking || [...Object.keys(value.icons),...Object.keys(trial)].some(k=>!Object.hasOwn(slots,k)));
+  const {styles}=useIconArt(owner);
+  const styled=Object.keys(styles).length>0;
+  const active=!!owner && (styled||picking || [...Object.keys(value.icons),...Object.keys(trial)].some(k=>!Object.hasOwn(slots,k)));
   useEffect(()=>{setPicking(false);setTarget(undefined);},[owner]);
   useEffect(()=>{
     const next={...value.icons,...trial};
@@ -50,12 +53,14 @@ export function IconStudio(){
     function forget(el:Element){
       if(el.hasAttribute("data-custom-icon"))paintIcon(el);
       el.removeAttribute("data-pickable");
+      el.removeAttribute("data-icon-art");
       entries.delete(el);
     }
     function register(el:Element){
       const item=identify(el);
       if(!item){if(entries.has(el))forget(el);return;}
       entries.set(el,item.key);
+      if(styled)el.setAttribute("data-icon-art",item.key);
       if(picking)el.setAttribute("data-pickable","");
       if(el.hasAttribute("data-icon-slot"))return;
       const n=choices.current[item.key];
@@ -87,7 +92,7 @@ export function IconStudio(){
       if(removed)for(const el of entries.keys())if(!el.isConnected||el.closest(excluded))forget(el);
     },["data-tool","aria-label","title","d","points","data-icon-slot","data-action","data-testid","href","viewBox","data-rail-lead","data-start-wizard","x","y","cx","cy","r","rx","ry","x1","x2","y1","y2","height","width","transform"],true);
     return ()=>{observer.disconnect();for(const el of entries.keys())forget(el);};
-  },[active,owner,picking]);
+  },[active,owner,picking,styled]);
   useEffect(()=>{
     if(!owner||target)return;
     const begin=()=>setPicking(true);
@@ -155,9 +160,10 @@ export function IconStudio(){
     return ()=>{delete document.body.dataset.pickingIcon;};
   },[picking,target]);
   if(!owner)return null;
-  if(!target&&!picking)return null;
+  if(!target&&!picking&&!styled)return null;
   return createPortal(<>
+    {styled&&<IconArtLayer styles={styles}/>}
     {target && <Editor target={target} close={()=>{preview();setTarget(undefined);setPicking(true);}}/>}
-    <IconSpotlight target={target} choose={setTarget} finish={()=>setPicking(false)}/>
+    {(target||picking)&&<IconSpotlight target={target} choose={setTarget} finish={()=>setPicking(false)}/>}
   </>,document.body);
 }

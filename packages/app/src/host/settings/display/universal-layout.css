@@ -79,3 +79,5 @@ html [data-appearance-flow=stack][data-arranged-group=stack] {
   display:flex;
   flex-direction:column;
 }
+html .appearancePanel .regionRow[draggable=true] strong{cursor:grab}
+html .appearancePanel .regionRow[draggable=true] strong:active{cursor:grabbing}

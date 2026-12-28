@@ -123,3 +123,24 @@ it("previews a hidden field on real cards, restores on cancel and commits only o
     document.body.innerHTML="";localStorage.clear();
   }
 });
+
+it("offers extra task facts on the task screen and only stores selected field keys",async()=>{
+  const {useAdditionalTaskFields}=await import("./CardFields");
+  const main=document.body.appendChild(document.createElement("main"));
+  main.dataset.taskLayout="right";
+  const host=document.body.appendChild(document.createElement("div")),root=createRoot(host);
+  function Probe(){
+    const settings=useCardFields({storage:"task-test",route:"/student/moji-zadaci",role:"student"});
+    return h("div",{},settings.control,h("output",{},useAdditionalTaskFields().join(" ")));
+  }
+  try{
+    act(()=>root.render(h(Probe)));
+    expect(host.querySelector("output")?.textContent).toBe("");
+    const button=host.querySelector<HTMLButtonElement>('[data-card-option="deadline"]')!;
+    act(()=>button.click());
+    expect(host.querySelector("output")?.textContent).toBe("deadline");
+    expect(JSON.parse(localStorage.getItem("task-test.cardFields")!)).toEqual({added:["deadline"]});
+    act(()=>button.click());
+    expect(localStorage.getItem("task-test.cardFields")).toBeNull();
+  }finally{act(()=>root.unmount());host.remove();main.remove();localStorage.clear();}
+});

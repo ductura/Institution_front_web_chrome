@@ -440,6 +440,42 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
   }
 }
 
+/* Reveal the surface, never stretch text or move the dialog's focus target. */
+@keyframes ductura-center-open {
+  from { clip-path: inset(50% 0 round 20px); }
+  80% { clip-path: inset(0 0 round 20px); }
+  to { clip-path: inset(-60px -60px round 20px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"], [data-focus-session], [data-editor-simple], [data-custom-dialog-motion])
+    :is(dialog:modal, [role="dialog"][aria-modal="true"]:not(dialog,dialog *)):not([data-drawer-side],[data-element-editor],.iconStudio,.appearancePanel,[hidden],[inert],[aria-hidden="true"],[data-sidebar] *,[data-side-shell-nav] *) {
+    animation: ductura-center-open var(--motion-enter, 360ms) var(--motion-ease, ease-out) 55ms backwards;
+  }
+}
+
+/* Use the native disclosure's timing for conditionally mounted regions too.
+   Only clip while unfolding so focus rings and menus stay visible afterwards. */
+@keyframes ductura-unfold {
+  from { block-size: 0; overflow: clip; }
+  to { block-size: auto; overflow: clip; }
+}
+@keyframes ductura-disclose {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"], [data-focus-session])
+    [data-unfold]:not([hidden], [data-sidebar] *, nav *, aside:not(.appearancePanel) *) {
+    animation: ductura-disclose var(--motion-feedback) var(--motion-ease);
+  }
+  @supports (interpolate-size: allow-keywords) {
+    :root:not([data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"], [data-focus-session])
+      [data-unfold]:not([hidden], [data-sidebar] *, nav *, aside:not(.appearancePanel) *) {
+      interpolate-size: allow-keywords;
+      animation-name: ductura-unfold;
+    }
+  }
+}
+
 /* Cards in a plain list (the teacher's courses and the like) come in one after another, 35 ms apart for
    the first eight, lift 2 px under the pointer and sink a little while their link or button is pressed,
    as the task cards do (Daniel 9. 12.). The fill is backwards, so no transform stays behind at rest. */

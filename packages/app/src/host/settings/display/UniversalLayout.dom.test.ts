@@ -42,6 +42,9 @@ it("arranges safe blocks without changing the DOM, editor, navigation, keys or o
     expect(localStorage.getItem(storage+".regions")).not.toMatch(/private|secret|One/);
     click(".regionLayout > .regionControls button");
     expect(first.hasAttribute("data-arranged-width")).toBe(false);
+    click(".regionLayout > .regionControls button:nth-child(2)");
+    expect(first.getAttribute("data-arranged-width")).toBe("70");
+    click(".regionLayout > .regionControls button");
     resize(390);
     expect(first.hasAttribute("data-arranged-position")).toBe(false);
     resize(1220);

@@ -39,3 +39,14 @@ it("ranks related icon actions ahead of general shortcuts", async()=>{
     expect(new Set(choices).size).toBe(choices.length);
   }
 });
+
+it("allows only bounded icon styles and rejects unsafe selector and colour values",async()=>{
+  const {readArt}=await import("./IconArt");
+  const clean=readArt(JSON.stringify({
+    find:{scale:135,edge:"round",weight:2,fill:"line",color:"#c1d0e7",motion:"pulse",name:"private"},
+    clear:{scale:9000,weight:-4,color:"red;display:none",fill:"none",motion:"fast"},
+    "svg-a-b":{motion:"lift"},
+    "done]{}":{scale:100}
+  }));
+  expect(clean).toEqual({find:{scale:135,edge:"round",weight:2,fill:"line",color:"#c1d0e7",motion:"pulse"},"svg-a-b":{motion:"lift"}});
+});

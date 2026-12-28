@@ -171,12 +171,13 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
   const screen=useMemo(()=>identify(route,role),[route,role]);
   const key=storage+".regions",scope=screen.key+"#"+device;
   const [state,set]=useState(()=>({key,store:read(key)}));
-  const [undo,setUndo]=useState<{key:string;scope:string;steps:Layout[]}>({key,scope,steps:[]});
+  const [undo,setUndo]=useState<{key:string;scope:string;steps:Layout[];redo?:Layout[]}>({key,scope,steps:[]});
   const [groups,show]=useState<Group[]>([]);
   const [available,allow]=useState(false);
   const [panel,mount]=useState(false);
   const [temporary,warn]=useState(false);
   const layout=state.key===key?state.store[scope]:undefined;
+  const redo=undo.key===key&&undo.scope===scope?undo.redo??[]:[];
   const steps=undo.key===key&&undo.scope===scope?undo.steps:[];
   useEffect(()=>{
     const reload=()=>{set({key,store:read(key)});setUndo({key,scope:"",steps:[]});warn(false);};
@@ -208,11 +209,12 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
     },["data-appearance-block","data-appearance-group","data-appearance-flow","data-card","data-submitted-text","data-submitted-editor","aria-label","open","class"],true);
     return ()=>{observer.disconnect();cancelAnimationFrame(frame);clear?.();};
   },[scope,enabled,panel,layout,screen.key,route]);
-  function save(next:Layout,reverse=false){
+  function save(next:Layout,action:"back"|"forward"|"edit"="edit"){
     const store={...(state.key===key?state.store:read(key))};
     if(Object.keys(next).length)store[scope]=next;
     else delete store[scope];
-    setUndo({key,scope,steps:reverse?steps.slice(0,-1):[...steps.slice(-19),layout??{}]});
+    setUndo({key,scope,steps:action==="back"?steps.slice(0,-1):[...steps.slice(-19),layout??{}],
+      redo:action==="back"?[...redo.slice(-19),layout??{}]:action==="forward"?redo.slice(0,-1):[]});
     set({key,store});
     try{
       if(Object.keys(store).length)localStorage.setItem(key,JSON.stringify(store));
@@ -240,7 +242,7 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
       </select></label>
     </div>}
     {!groups.length?<p>{available?"Promjene vrijede za ovu vrstu zaslona i uređaja.":"Na ovom zaslonu nema zasebnih odjeljaka za prilagodbu."}</p>:
-      <p>Strelice pomiču susjedne odjeljke. Promjene vrijede za ovu vrstu zaslona i uređaja.</p>}
+      <p>Povuci odjeljak ili ga pomakni strelicama. Promjene vrijede za ovu vrstu zaslona i uređaja.</p>}
     {groups.map(({id,rows,flow})=>{
       const plan=reconcile(rows,layout?.[id]);
       function change(patch:Partial<Plan>){
@@ -260,7 +262,20 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
             if(locked||other===undefined)return;
             change({order:plan.order.map(i=>i===index?other:i===other?index:i)});
           }
-          return <div className="regionRow" key={index} role="group" aria-label={label}>
+          const movable=!!flow&&!locked&&free.length>1;
+          const dragType="application/x-ductura-region";
+          return <div className="regionRow" key={index} role="group" aria-label={label} draggable={movable}
+            onDragStart={e=>{
+              e.dataTransfer.effectAllowed="move";
+              e.dataTransfer.setData(dragType,id+":"+position);
+            }}
+            onDragOver={e=>{if(movable&&e.dataTransfer.types.includes(dragType))e.preventDefault();}}
+            onDrop={e=>{
+              const [group,from]=e.dataTransfer.getData(dragType).split(":");
+              if(!movable||group!==id||!from||!/^\d+$/.test(from)||Number(from)===position)return;
+              e.preventDefault();
+              move(Number(from)-position);
+            }}>
             <strong>{label}</strong>
             <div className="regionControls">
               {flow&&rows.length>1&&<>
@@ -276,8 +291,9 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
         })}
       </div>;
     })}
-    {(layout||steps.length>0)&&<div className="regionControls">
-      <button type="button" disabled={!steps.length} onClick={()=>save(steps.at(-1)!,true)}>Poništi</button>
+    {(layout||steps.length>0||redo.length>0)&&<div className="regionControls">
+      <button type="button" disabled={!steps.length} onClick={()=>save(steps.at(-1)!,"back")}>Poništi</button>
+      <button type="button" disabled={!redo.length} onClick={()=>save(redo.at(-1)!,"forward")}>Ponovi</button>
       <button type="button" disabled={!layout} onClick={()=>save({})}>Vrati raspored</button>
     </div>}
     {temporary&&<p role="status">Promjene vrijede samo dok je stranica otvorena.</p>}

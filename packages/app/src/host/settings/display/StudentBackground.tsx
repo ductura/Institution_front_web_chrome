@@ -337,7 +337,8 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     return ()=>slot?.removeEventListener("request-reset",listener);
   });
   useEffect(()=>ask(undefined),[slot,light]);
-  const saved = <SavedLooks key={String(light)} light={light} syncLabel={sync.label}
+  const saved = <SavedLooks key={String(light)} light={light} syncLabel={sync.label} storage={storage}
+    preview={raw=>compare(raw?version(JSON.stringify({...JSON.parse(raw).look,snapshot:undefined})):undefined)}
     previews={pair.items.map(row=>{
       const i=Math.max(0,presets.findIndex(p=>p[0]===row.background.id));
       return {tone:paletteSample(row.palette)[light?3:2],detail:[light?paleNames[i]:presets[i]?.[1],row.type.face||"Zadani font",row.type.size+" %"].join(" – ")};

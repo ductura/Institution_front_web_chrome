@@ -36,3 +36,6 @@ html .appearancePanel .readingSettings [role=switch] {
     scroll-margin:10px;
   }
 }
+html .appearancePanel .readingAudit {min-width:0;padding:12px;border-radius:14px;background:var(--appearance-wash);line-height:1.45}
+html .appearancePanel .readingAudit summary {cursor:pointer;overflow-wrap:anywhere}
+html .appearancePanel .readingAudit [role=status] {display:grid;gap:6px;padding-top:12px}

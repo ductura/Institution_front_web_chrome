@@ -1,4 +1,5 @@
 "use client";
+import {ReadingAudit} from "./ReadingAudit";
 import {usePreviewArea} from "./PreviewArea";
 import {useEffect} from "react";
 import "./appearance-settings-reading.css";
@@ -45,6 +46,7 @@ export function ReadingSettings({value,change,preview}:{
         <span>{title}<small>{description}</small></span><i aria-hidden="true"/>
       </button>;
     })}
+    <ReadingAudit />
     <small className="readingContrastNote">Pojačani kontrast iz profila ostaje uključen.</small>
     <button className="extraToggle" type="button" disabled={!value} onClick={()=>change()}>Vrati zadanu čitljivost</button>
   </fieldset>;

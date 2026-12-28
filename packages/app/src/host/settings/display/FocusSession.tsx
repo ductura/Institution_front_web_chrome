@@ -8,7 +8,7 @@ const modes={
   review:{label:"Pregled",minutes:20,detail:"Jasniji rokovi, komentari i odabrane stavke."},
 };
 type Mode=keyof typeof modes;
-type Session={mode:Mode;quiet:boolean;total:number;end:number;paused:number};
+type Session={mode:Mode;quiet:boolean;minimal?:boolean;total:number;end:number;paused:number};
 type Props={storage:string;route:string;role?:string|null};
 const minute=60000;
 const remaining=(value:Session)=>value.paused || Math.max(0,value.end-Date.now());
@@ -45,13 +45,14 @@ function Countdown({value,compact}:{value:Session;compact?:boolean}){
 // from a stale snapshot; ending focus reveals the latest preferences, even after navigation.
 export function useFocusSession({storage,route,role}:Props){
   const key=storage+".focus";
-  const preferred:Mode=role==="teacher" || role==="operator" || role==="admin" ? "review" :
+  const preferred:Mode=role==="teacher" || role==="operator" || role==="admin" || role==="institution_admin" ? "review" :
     /\/(pisanje|uredi|editor|radni-prostor|skica)(\/|$)/.test(route) ? "writing" : "reading";
   const [record,setRecord]=useState(()=>({key,value:read(key)}));
   const active=record.key===key?record.value:null;
   const [mode,pick]=useState<Mode>(active?.mode??preferred);
   const [minutes,duration]=useState(active?active.total/minute:modes[preferred].minutes);
   const [quiet,mute]=useState(active?.quiet??false);
+  const [minimal,simplify]=useState(active?.minimal===true);
   const [finished,done]=useState(false);
   const [temporary,warn]=useState(false);
   const running=active!==null && !active.paused;
@@ -62,6 +63,7 @@ export function useFocusSession({storage,route,role}:Props){
     pick(value?.mode??preferred);
     duration(value?value.total/minute:modes[preferred].minutes);
     mute(value?.quiet??false);
+    simplify(value?.minimal===true);
     done(false);
   },[key,record.key,preferred]);
   useEffect(()=>{
@@ -76,6 +78,7 @@ export function useFocusSession({storage,route,role}:Props){
     if(!running)return;
     const root=document.documentElement;
     root.dataset.focusSession=active.mode;
+    if(active.minimal===true)root.dataset.focusMinimal="true";
     if(active.quiet)root.dataset.focusQuiet="true";
     const expire=()=>{
       if(Date.now()>=active.end){
@@ -89,6 +92,7 @@ export function useFocusSession({storage,route,role}:Props){
     return ()=>{
       delete root.dataset.focusSession;
       delete root.dataset.focusQuiet;
+      delete root.dataset.focusMinimal;
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange",expire);
       window.removeEventListener("focus",expire);
@@ -122,9 +126,14 @@ export function useFocusSession({storage,route,role}:Props){
     <small>{modes[mode].detail} Animacije su smanjene dok traje fokus.</small>
     <button className="windowGlass" type="button" role="switch" aria-checked={quiet}
       onClick={()=>{mute(!quiet);if(active)save({...active,quiet:!quiet});}}>
-      Sakrij kratke potvrde<span aria-hidden="true"/>
+      Utišaj manje važne obavijesti<span aria-hidden="true"/>
     </button>
-    {quiet&&<small>Upozorenja, pogreške i poruke ostaju vidljivi.</small>}
+    {quiet&&<small>Poruke, rokovi i upozorenja ostaju vidljivi. Novosti kolegija i upitnika čekaju u obavijestima.</small>}
+    <button className="windowGlass" type="button" role="switch" aria-checked={minimal}
+      onClick={()=>{simplify(!minimal);if(active)save({...active,minimal:!minimal});}}>
+      Sakrij dodatne podatke<span aria-hidden="true"/>
+    </button>
+    {minimal&&<small>Privremeno sakrij pojedinosti kartica i postotke uz poglavlja. Pauza ih odmah vraća.</small>}
     {active?<div className="focusActions">
       <button type="button" onClick={pause}>{running?"Pauziraj":"Nastavi"}</button>
       <button type="button" disabled={active.total>=120*minute} onClick={()=>{
@@ -133,7 +142,7 @@ export function useFocusSession({storage,route,role}:Props){
       }}>+5 min</button>
       <button type="button" onClick={()=>save(null)}>Završi</button>
     </div>:<button className="focusBegin" type="button" onClick={()=>
-      save({mode,quiet,total:minutes*minute,end:Date.now()+minutes*minute,paused:0})}>Pokreni fokus</button>}
+      save({mode,quiet,minimal,total:minutes*minute,end:Date.now()+minutes*minute,paused:0})}>Pokreni fokus</button>}
     {finished&&<small role="status">Vrijeme je isteklo. Fokus je završen.</small>}
     {temporary&&active&&<small role="status">Fokus vrijedi do ponovnog učitavanja stranice.</small>}
   </section>;

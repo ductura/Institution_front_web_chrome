@@ -603,7 +603,7 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
                 {!hiddenFields.includes("students") && <span data-card-detail="students">{count(course.students, t.enrolled)}</span>}
                 {(!hiddenFields.includes("holder") || course.holder === null) && <span data-card-detail="holder">{t.holder}: {course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed)}</span>}
               </>}>
-              <p className={styles.line}>{t.team}: {course.team.length === 0 ? t.noTeam : names(course.team)}</p>
+              {(!hiddenFields.includes("team")||!course.team.length)&&<p className={styles.line} data-card-detail="team">{t.team}: {course.team.length === 0 ? t.noTeam : names(course.team)}</p>}
               <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
               <StudentActions />
               <HandoverTool course={course} year={year} unnamed={unnamed} onSettled={settled} onEnded={ended} />

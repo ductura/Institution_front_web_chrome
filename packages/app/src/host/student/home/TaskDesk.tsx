@@ -1,5 +1,5 @@
 "use client";
-import {useHiddenCardFields} from "../../settings/display/CardFields";
+import {useAdditionalTaskFields,useHiddenCardFields} from "../../settings/display/CardFields";
 
 import { hrCount, searchMatcher } from "@ductura/ui";
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
@@ -13,7 +13,7 @@ import type { Skica, Skice } from "../skica/use-skice";
 import { Arrange } from "./Arrange";
 import { courseSlots, taskMatcher } from "./desk";
 import { hiddenLine, hideDone, inOwnOrder, newIds, ofThisWeek, readOrder, readSeen, weekOnly, withoutDone, writeOrder, writeSeen } from "./desk-extras";
-import { leafDate, todayLine, weekdayOf, wholeNumber } from "./format";
+import { shortDateTime, leafDate, todayLine, weekdayOf, wholeNumber } from "./format";
 import { daysTo, grouped, groupOf, ordered, tabOf, type Tab } from "./groups";
 import { Guide } from "./Guide";
 import { homeText as t } from "./messages.hr";
@@ -61,7 +61,7 @@ function PlanToday({ id, now }: { id: string; now: number }) {
   return step === undefined ? null : <span data-card-detail="today" className={styles.planned}>{m.planToday.replace("{step}", step.text)}</span>;
 }
 
-function End({ row, now, showProgress }: { row: TaskRow; now: number; showProgress: boolean }) {
+function End({ row, now, showProgress, showTime }: { row: TaskRow; now: number; showProgress: boolean; showTime:boolean }) {
   if (row.kind === "predano") return <span className={styles.end}>{m.stamp}</span>;
   const days = daysTo(row.dueAt, now);
   const late = Date.parse(row.dueAt) < now;
@@ -69,9 +69,27 @@ function End({ row, now, showProgress }: { row: TaskRow; now: number; showProgre
   const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "obavijest" ? m.noticeFirst : null;
   return (
     <span data-task-status="" className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
-      {text}{state === null ? (showProgress && <Pips id={row.id} />) : <em>{state}</em>}
+      {late?text:showTime&&text?<span data-card-detail="remaining">{text}</span>:null}{state === null ? (showProgress && <Pips id={row.id} />) : <em>{state}</em>}
     </span>
   );
+}
+
+function MoreFacts({row,now}:{row:TaskRow;now:number}){
+  const show=useAdditionalTaskFields();
+  if(!show.length)return null;
+  const left=daysTo(row.dueAt,now);
+  const due=show.includes("deadline")&&shortDateTime(row.dueAt);
+  const edited=show.includes("edited")&&row.editedAt&&shortDateTime(row.editedAt);
+  const written=row.kind==="rad"||row.kind==="predano";
+  return <span className="taskExtraFacts">
+    {show.includes("instructor")&&row.instructors&&<span data-card-detail="instructor">{row.instructors}</span>}
+    {due&&<span data-card-detail="deadline">Rok {due}</span>}
+    {show.includes("workState")&&<span data-card-detail="workState">{row.unknown?m.unknown:row.revision?m.onRevision:row.kind==="predano"?m.stamp:row.kind==="rad"?"U izradi":row.kind==="obavijest"?m.noticeFirst:m.notStarted}</span>}
+    {edited&&<span data-card-detail="edited">Izmijenjeno {edited}</span>}
+    {show.includes("feedback")&&written&&row.feedback&&<span data-card-detail="feedback">Komentari, {m.comments[row.feedback]}</span>}
+    {show.includes("words")&&row.words!==undefined&&<span data-card-detail="words">{hrCount(row.words,t.wordForms)}</span>}
+    {show.includes("urgency")&&!row.unknown&&row.kind!=="predano"&&left!==null&&<span data-card-detail="urgency">{Date.parse(row.dueAt)<now?"Istekao rok":left<=1?"Visok prioritet":left<=3?"Srednji prioritet":"Redovni prioritet"}</span>}
+  </span>;
 }
 
 function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean }) {
@@ -90,8 +108,8 @@ function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean
   return (
     <>
       <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b>{!hidden.includes("weekday") && <small data-card-detail="weekday">{weekdayOf(row.dueAt)?.short}</small>}</>}</span>
-      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong>{!hidden.includes("course") && <span data-card-detail="course" className={styles.course}>{row.course}</span>}{!hidden.includes("today") && (row.kind === "rad" || row.kind === "zadatak") ? <PlanToday id={row.id} now={now} /> : null}</span>
-      <End row={row} now={now} showProgress={!hidden.includes("progress")} />
+      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong>{!hidden.includes("course") && <span data-card-detail="course" className={styles.course}>{row.course}</span>}{!hidden.includes("today") && (row.kind === "rad" || row.kind === "zadatak") ? <PlanToday id={row.id} now={now} /> : null}<MoreFacts row={row} now={now}/></span>
+      <End row={row} now={now} showProgress={!hidden.includes("progress")} showTime={!hidden.includes("remaining")} />
     </>
   );
 }
@@ -116,7 +134,7 @@ export type DeskProps = {
 
 /** "Moji zadaci": the semester on a line, the list and the chosen task beside it. */
 export function Desk({ rows, now, base, skice, instead, step = null, checking = false, onRetryStates, canStart = true }: DeskProps) {
-  const {value:{side,width,height,grid,sizes},edit}=useDesk();
+  const {value:{side,width,height,grid,sizes,canvas},edit}=useDesk();
   useEffect(()=>()=>edit(false),[edit]);
   useReturnScroll(now !== null && instead === undefined);
   const [tab, setTab] = useReturnState<Tab>("tasks:tab", "open");
@@ -204,21 +222,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;
   const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
-  return (
-    <LookPage plain arrange={(header,tasks)=><DeskParts header={header} timeline={now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
-      <>
-        {hasList ? <Find value={query} onChange={setQuery} label={m.find} /> : null}
-        {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}<ChosenMark slot="create">{ICONS.arrow}</ChosenMark></a> : null}
-      </>
-    )}>
-      <Suspense fallback={null}><Guide /></Suspense>
-      {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
-      {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
-
-      {hasList ? (
-        <div data-task-layout={narrow ? "phone" : side} data-block-width={sizes?.tasks} style={sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk}>
-          <section className={styles.list} aria-labelledby="mz-popis">
-            <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
+  const filters=hasList?<>
             <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>
               {TABS.map((one) => <button key={one} type="button" aria-pressed={one === tab} onClick={() => choose(one)}>{m.tabs[one]}<span>{items[one].length}</span></button>)}
             </div>
@@ -238,6 +242,33 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                 </span>
               </div>
             )}
+  </>:null;
+  const search=hasList?<Find value={query} onChange={setQuery} label={m.find} />:null;
+  const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
+  const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
+    <button type="button" key={one} onClick={()=>choose(one)} aria-pressed={one===tab}><b>{items[one].length}</b>{m.tabs[one]}</button>)}</div>,
+    deadlines:deadlines.length?<div className="deskDeadlines"><h2>Rokovi</h2>{deadlines.map(row=>{
+      const date=leafDate(row.dueAt);
+      return <button type="button" key={row.id} onClick={()=>pick({id:row.id,row},"axis")}>
+        <time dateTime={row.dueAt}>{date&&date.day+". "+date.month+"."}</time><span>{row.title}</span>
+      </button>;
+    })}</div>:null}:undefined;
+  return (
+    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
+      <>
+        {!canvas&&search}
+        {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}<ChosenMark slot="create">{ICONS.arrow}</ChosenMark></a> : null}
+      </>
+    )}>
+      <Suspense fallback={null}><Guide /></Suspense>
+      {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
+      {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
+
+      {hasList ? (
+        <div data-task-layout={narrow ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk}>
+          <section className={styles.list} aria-labelledby="mz-popis">
+            <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
+            {!canvas&&filters}
             {replaced ? null : arrange ? (
               <Arrange rows={open.flatMap((item) => ("row" in item ? [item.row] : []))} order={order} onOrder={keep} />
             ) : hidden !== null ? (

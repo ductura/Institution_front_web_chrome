@@ -2,6 +2,7 @@
 import { cloneElement, isValidElement, useState, type ReactNode } from "react";
 import { slots, type Slot, useDesk,useTrialIcons } from "./DeskSettings";
 import { pickIconEvent,sprite } from "./icon-targets";
+import { ArtTools,useIconArt } from "./IconArt";
 import { suggestions } from "./icon-suggestions";
 import { glyphs, treatments } from "./catalogue-icons";
 
@@ -25,6 +26,7 @@ export function ChosenMark({slot,children}:{slot:Slot;children:ReactNode}) {
 const presets:Record<string,number>={find:40,create:2,sort:49,clear:102,done:0};
 export function IconSelection({target}:{target?:{key:string;label:string}}={}){
   const {owner,value,update,preview}=useDesk();
+  const {save:clearArt}=useIconArt(owner);
   const [favorites,star]=useState(()=>library(owner+".favorites"));
   const [recent,remember]=useState(()=>library(owner+".recent"));
   const home=target?"Slično":"Početna";
@@ -62,6 +64,7 @@ export function IconSelection({target}:{target?:{key:string;label:string}}={}){
     <label>Brzi odabir<select value={slot} onChange={e=>{
       const s=e.target.value as Slot;pick(s);filter("");browse(Math.floor((value.icons[s]??(presets[s]??0)*27)/27));
     }}>{(Object.keys(slots) as (keyof typeof slots)[]).map(k=><option key={k} value={k}>{slots[k]}</option>)}</select></label></>}
+    <ArtTools key={slot} slot={slot} owner={owner} vector={value.icons[slot]===undefined&&(Object.hasOwn(slots,slot)||slot.startsWith("svg-"))}/>
     <input type="search" aria-label="Pretraži katalog ikona" placeholder="Pretraži 173 ikone" value={query} onChange={e=>{filter(e.target.value);}}/>
     <div className="extraRow iconTabs" role="group" aria-label="Zbirke ikona">
       {[home,"Omiljene","Nedavne","Sve"].map(name=><button type="button" key={name}
@@ -86,6 +89,17 @@ export function IconSelection({target}:{target?:{key:string;label:string}}={}){
         onClick={()=>choose(n)}><Mark n={n}/>{label}</button>;
     })}</div>
     <button type="button" onClick={()=>choose()}>Vrati izvornu ikonu</button>
-    {!target && <button type="button" onClick={()=>update({icons:{}})}>Vrati sve ikone</button>}
+    {!target && <>
+      <details className="artTools">
+        <summary>Kompleti za brze radnje</summary>
+        <small>Primijeni isti stil na pet ikona brzog odabira.</small>
+        <div>{[1,2,7,21].map(i=><button type="button" key={i} onClick={()=>{
+          const icons={...value.icons};
+          for(const [id,n] of Object.entries(presets))icons[id]=Math.floor((icons[id]??n*27)/27)*27+i;
+          update({icons});
+        }}>{treatments[i]}</button>)}</div>
+      </details>
+      <button type="button" onClick={()=>{update({icons:{}});clearArt();}}>Vrati sve ikone</button>
+    </>}
   </div>;
 }

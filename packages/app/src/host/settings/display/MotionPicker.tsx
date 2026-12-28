@@ -2,7 +2,7 @@
 import {authored,watchScreen} from "./screen-changes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { targets, previewOnPage, toggles } from "./LiveMotion";
-import { groups, parts, play, reduced, standard, resolveMotion, curves, directions, durationMs, motionStyles, type Tuning, type Motion, type Part } from "./motion-catalogue";
+import { groups, parts, play, reduced, standard, resolveMotion, curves, directions, durationMs, motionStyles, type Tuning, type Point, type Motion, type Part } from "./motion-catalogue";
 
 const page = '[data-shell] > [data-page="true"]';
 const excluded = authored+',.quickAppearance,.appearancePanel,.editor-surface,aside,nav,[data-sidebar],[data-side-shell-nav],[role=navigation],[data-element-editor]';
@@ -17,6 +17,12 @@ const selectors = Object.values(entries).join(",");
 
 export function useMotion(settings: Motion, route: string) {
   const value=useMemo(()=>resolveMotion(settings),[settings]);
+  useEffect(()=>{
+    if(value.dialog===undefined)return;
+    const root=document.documentElement;
+    root.dataset.customDialogMotion="true";
+    return ()=>{delete root.dataset.customDialogMotion;};
+  },[value.dialog]);
   const last = useRef<string | null>(null);
   useEffect(() => {
     const changed = last.current !== route;
@@ -87,6 +93,47 @@ export function useMotion(settings: Motion, route: string) {
       for (const event of events) document.removeEventListener(event, interact, true);
     };
   }, [value, route]);
+}
+
+const pointControls=[
+  ["x","Vodoravno",-48,48," px"],["y","Okomito",-48,48," px"],["scale","Mjerilo",80,120," %"],
+  ["turn","Zakret",-18,18,"°"],["opacity","Vidljivost",10,100," %"],
+] as const;
+function MotionPath({tuning,adjust}:{tuning:Tuning;adjust:(t:Tuning)=>void}){
+  const [selected,select]=useState(0);
+  const path=tuning.path;
+  const index=Math.min(selected,(path?.length??1)-1);
+  const point=path?.[index];
+  if(!path||!point)return <button type="button" className="motionMore" onClick={()=>{
+    select(0);adjust({...tuning,path:[{x:0,y:12,scale:95,turn:0,opacity:70},{x:0,y:-4,scale:102,turn:0,opacity:100}]});
+  }}>Izradi vlastitu putanju</button>;
+  return <div data-unfold="" className="motionAdvanced" role="group" aria-label="Vlastita putanja">
+    <strong>Vlastita putanja</strong>
+    <small>Uredi do četiri točke. Na kraju se element vraća u početni položaj.</small>
+    <div className="extraRow" role="group" aria-label="Točke putanje">
+      {path.map((_,i)=><button type="button" key={i} aria-label={"Točka "+(i+1)} aria-pressed={i===index} onClick={()=>select(i)}>{i+1}</button>)}
+      {path.length<4&&<button type="button" aria-label="Dodaj točku" onClick={()=>{
+        select(path.length);adjust({...tuning,path:[...path,{...point}]});
+      }}>+</button>}
+    </div>
+    <div className="motionTune">
+      {pointControls.map(([field,name,min,max,unit])=><label key={field}>
+        <span>{name}<span aria-hidden="true">{point[field]}{unit}</span></span>
+        <input type="range" min={min} max={max} value={point[field]} aria-valuetext={point[field]+unit}
+          onChange={event=>{
+            const next:Point={...point,[field]:event.currentTarget.valueAsNumber};
+            adjust({...tuning,path:path.map((p,i)=>i===index?next:p)});
+          }}/>
+      </label>)}
+      <button type="button" disabled={path.length===1} onClick={()=>adjust({...tuning,path:path.filter((_,i)=>i!==index)})}>Ukloni točku</button>
+    </div>
+    <button type="button" onClick={()=>adjust(catalogueTuning(tuning))}>Vrati putanju iz kataloga</button>
+  </div>;
+}
+function catalogueTuning(value:Tuning){
+  const next={...value};
+  delete next.path;
+  return next;
 }
 
 export function MotionPicker({ value, change }: { value: Motion; change: (next: Motion) => void }) {
@@ -161,11 +208,12 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
   const sequence = (start:number) => {
     if (cycling) { stop(); cancel.current?.(); return; }
     if (!active) return;
+    if(tuning.path)tune(catalogueTuning(tuning));
     cycle(true);
     function step(n: number) {
       if (n >= group.effects.length || !active?.el.isConnected) { stop(); return; }
       const i = n;
-      preview(i, active, tuning, true,true);
+      preview(i, active, catalogueTuning(tuning), true,true);
       const option = document.querySelectorAll<HTMLElement>(".motionOptions button")[i];
       const row = option?.parentElement;
       if (row && option) {
@@ -246,10 +294,10 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     </div>
 
     <div className="motionOptions" role="group" aria-label="Isprobaj efekt">
-      {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={i === index}
+      {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={!tuning.path && i === index}
         onPointerEnter={e=>{if(e.pointerType==="mouse" && !cycling && active && !reduced()){
-          cancel.current?.();cancel.current=previewOnPage(active.el,part,i,tuning);
-        }}} onClick={() => preview(i,active,tuning,false,true)}>{i === effective[part] && "✓ "}{name}</button>)}
+          cancel.current?.();cancel.current=previewOnPage(active.el,part,i,catalogueTuning(tuning));
+        }}} onClick={() => {const next=catalogueTuning(tuning);tune(next);preview(i,active,next,false,true);}}>{!effective.tuning?.[part]?.path && i === effective[part] && "✓ "}{name}</button>)}
     </div>
     <div className="extraRow" role="group" aria-label="Predlošci animacije">
       {([["Suptilno",55,85],["Prirodno",100,100],["Živahno",145,125]] as const).map(([name,strength,speed])=>
@@ -260,7 +308,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     <button className="motionMore" type="button" aria-expanded={advanced} onClick={()=>more(!advanced)}>
       Prilagodi kretanje <span aria-hidden="true">{advanced?"−":"+"}</span>
     </button>
-    {advanced && <div className="motionAdvanced">
+    {advanced && <div data-unfold="" className="motionAdvanced">
       <div className="motionTune">
         {slider("duration","Trajanje",1600,80," ms")}
         {slider("delay","Odgoda",400,0," ms")}
@@ -272,14 +320,15 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
           </select>
         </label>
         <label>Smjer
-          <select value={tuning.direction??"auto"} onChange={e=>adjust({...tuning,direction:e.target.value as Tuning["direction"]})}>
+          <select disabled={!!tuning.path} value={tuning.direction??"auto"} onChange={e=>adjust({...tuning,direction:e.target.value as Tuning["direction"]})}>
             {Object.entries(directions).map(([key,title])=><option key={key} value={key}>{title}</option>)}
           </select>
         </label>
       </div>
+      <MotionPath tuning={tuning} adjust={adjust}/>
       <div className="motionTune">{slider("elasticity","Elastičnost",100,0)}<button type="button" onClick={()=>adjust(standard)}>Vrati parametre</button></div>
     </div>}
-    <small aria-live="polite">Pregled: {group.effects[index]?.[0]} / Spremljeno: {group.effects[effective[part] ?? -1]?.[0] ?? "Zadano"}</small>
+    <small aria-live="polite">Pregled – {tuning.path?"Vlastita putanja":group.effects[index]?.[0]} / Spremljeno – {effective.tuning?.[part]?.path?"Vlastita putanja":group.effects[effective[part] ?? -1]?.[0] ?? "Zadano"}</small>
     <div className="motionActions">
       <button type="button" onClick={() => { stop(); change({ ...value, [part]: index, tuning:{ ...value.tuning, [part]:tuning } }); }}>Primijeni efekt</button>
       <button type="button" onClick={() => {

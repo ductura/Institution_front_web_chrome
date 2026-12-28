@@ -125,7 +125,7 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
         {action}
         {time ? <Bar share={time.share} near={time.near} text={time.text} /> : null}
       </span> : null}
-      {open && details ? <div className={styles.details} id={detailsId} role="region" aria-label={detailsLabel}>{details}</div> : null}
+      {open && details ? <div data-unfold="" className={styles.details} id={detailsId} role="region" aria-label={detailsLabel}>{details}</div> : null}
       {foot ? <div className={styles.foot}>{foot}</div> : null}
     </Item>
   );

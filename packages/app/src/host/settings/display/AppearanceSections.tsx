@@ -102,7 +102,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
           {!all && <span className="sectionHint">{current ? "Natrag" : hint}</span>}
           {!all && !current && <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>}
         </button>
-        <div className="sectionContents" hidden={!all && !current}>{content}</div>
+        <div data-unfold={!all&&current?"":undefined} className="sectionContents" hidden={!all && !current}>{content}</div>
       </div>];
     })}
   </>;

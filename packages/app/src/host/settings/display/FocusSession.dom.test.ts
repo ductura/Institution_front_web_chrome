@@ -95,3 +95,15 @@ it("keeps the session clock and stop controls available after leaving the editor
   click(".focusIndicator button:last-child");
   expect(host.querySelector(".focusIndicator")).toBeNull();
 });
+it("restores secondary information on pause and on expiry",()=>{
+  render("a","institution_admin");
+  click(".focusSession button[role=switch]+button[role=switch]");
+  click(".focusBegin");
+  expect(html.dataset.focusMinimal).toBe("true");
+  click(".focusActions button:first-child");
+  expect(html.dataset.focusMinimal).toBeUndefined();
+  click(".focusActions button:first-child");
+  expect(html.dataset.focusMinimal).toBe("true");
+  advance(21);
+  expect(html.dataset.focusMinimal).toBeUndefined();
+});

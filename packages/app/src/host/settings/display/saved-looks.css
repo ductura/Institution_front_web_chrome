@@ -104,3 +104,25 @@ html .savedLooks .lookLibrary .nameActions button:last-child {grid-area:1/1;back
 @media(prefers-reduced-motion:no-preference) {
   html:not([data-animation=less],[data-animation=off],[data-display-motion=reduce]) .lookLibrary summary svg:last-child {transition:transform .22s ease}
 }
+html .savedLooks .lookLibrary .savedInner .openGallery {
+  display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:50px;border-radius:16px;background:var(--libraryWash);
+}
+.savedLooks .openGallery svg,.savedLooks .galleryHeart[aria-pressed=true]{color:var(--libraryAccent)}
+.savedLooks .openGallery small {margin-inline-start:auto}
+.savedLooks .galleryTiles {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;
+  max-height:46dvh;overflow:auto;overscroll-behavior:contain;padding:2px;
+}
+.savedLooks .galleryTiles>div {position:relative;min-width:0}
+html .savedLooks .lookLibrary button.galleryDesign {
+  display:grid;gap:3px;text-align:start;padding:9px;width:100%;background:var(--libraryWash);height:100%;
+}
+.savedLooks .galleryDesign svg {max-height:52px;margin-bottom:4px}
+.savedLooks .galleryDesign :is(strong,small){padding-inline-end:36px}
+.savedLooks .galleryDesign[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--libraryAccent)}
+html .savedLooks .lookLibrary button.galleryHeart{position:absolute;bottom:6px;right:4px;display:grid;place-items:center;width:44px}
+html .savedLooks .lookLibrary .galleryCode textarea {
+  width:100%;min-width:0;box-sizing:border-box;font:inherit;resize:vertical;overflow-wrap:anywhere;
+  border:0;border-radius:12px;background:var(--libraryWash);color:inherit;padding:12px;
+}
+html .savedLooks .lookLibrary button.galleryReceived {background:var(--libraryWash)}

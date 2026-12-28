@@ -113,3 +113,51 @@ html .deskHandle[data-resize]+.deskBlock,html .deskHandle[data-resize=header]+:n
 }
 html .deskHandle[data-resize=tasks]~[data-task-layout]{width:max(min(100%,800px),var(--block-preview)) !important}
 html .deskHandle[data-resize]+.deskBlock{display:block}
+.deskGridFrame{container:deskFrame / inline-size;min-width:0}
+.deskGrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:start;grid-auto-flow:row dense;reading-flow:grid-rows}
+.deskGrid>[data-grid-key]{min-width:0;position:relative;overflow-wrap:anywhere}
+.deskGrid[data-editing]>div{border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:18px;padding:12px 16px 16px}
+.deskGrid [data-grid-key][data-drop]{outline:2px solid var(--page-accent,currentColor);background:color-mix(in srgb,currentColor 7%,transparent)}
+.deskGrid .gridBody{min-width:0;max-width:100%;container:deskCell / inline-size}
+.deskGrid .gridBody:empty{display:none}
+.deskGrid:not([data-editing])>div:has(>.gridBody:empty){display:none}
+.gridBody>header,.gridHead,.deskStats,.deskDeadlines button{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gridBody>header{justify-content:space-between}
+.gridHead{padding-bottom:10px;font-size:var(--fs-ui);gap:4px}
+.gridHead strong{margin-inline-end:auto}
+html .deskGridFrame :is(.gridHead button,.gridRestore,.deskStats button,.deskDeadlines button){
+  font:inherit;min-height:44px;min-width:40px;color:inherit;background:color-mix(in srgb,currentColor 6%,transparent);
+  padding:6px 10px;border:none;border-radius:12px;cursor:pointer;white-space:normal
+}
+html .deskGridFrame button:disabled{opacity:.42;cursor:default}
+html .deskGridFrame .gridRestore{margin:0 6px 10px 0}
+html .deskGridFrame .gridGrip{touch-action:none;user-select:none;cursor:grab}
+html .deskGridFrame .gridGrip:active{cursor:grabbing}
+html .deskGridFrame :is(.grid-width,.grid-height){
+  position:absolute;border:none;background:none;display:grid;place-items:center;z-index:1;min-width:0;min-height:0;
+  padding:0;border-radius:10px;color:inherit
+}
+html .deskGridFrame .grid-width{right:-6px;top:calc(50% - 32px);width:28px;height:64px;cursor:ew-resize}
+html .deskGridFrame .grid-height{bottom:-6px;left:calc(50% - 32px);width:64px;height:28px;cursor:ns-resize}
+.deskGridFrame :is(.grid-width,.grid-height)::before{content:"";width:4px;height:36px;border-radius:6px;background:currentColor;opacity:.5}
+.deskGridFrame .grid-height::before{width:36px;height:4px}
+.deskGridFrame :is(.grid-width,.grid-height):is(:hover,:focus-visible)::before{opacity:1;background:var(--page-accent,currentColor)}
+.deskGridFrame button:focus-visible{outline:2px solid var(--page-accent,currentColor);outline-offset:1px}
+.deskStats button{flex:1}
+.deskStats b{font-size:var(--fs-title-sm);display:block}
+.deskDeadlines{display:grid;gap:6px}
+.deskDeadlines h2{font-size:var(--fs-ui)}
+.deskDeadlines button{text-align:start}
+.deskDeadlines button span{flex:1}
+.deskDeadlines time{font-variant-numeric:tabular-nums}
+@container deskFrame (max-width:680px){
+  .deskGrid>[data-grid-key]{grid-column:span 12 !important;width:max(min(100%,290px),var(--cell-width));box-sizing:border-box}
+}
+@container deskCell (max-width:780px){
+  .deskGrid .gridBody [data-task-layout]{grid-template-columns:minmax(0,1fr)!important}
+  .deskGrid .gridBody [data-task-layout]>section{grid-area:auto!important}
+}
+html .deskGridFrame [data-grid-key=filters] .gridBody [role=group]{flex-wrap:wrap}
+html .deskGridFrame [data-grid-key=filters] .gridBody [role=group] button{white-space:normal;overflow-wrap:anywhere}
+html .deskGridFrame .gridBody{overflow-wrap:anywhere;max-inline-size:100%}
+html .deskGridFrame .gridHead button:focus-visible{outline-offset:-3px}
