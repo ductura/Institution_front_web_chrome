@@ -1,0 +1,15 @@
+html .appearancePanel .sectionContents .cardFields { display:grid; min-width:0; gap:10px; }
+.appearancePanel .cardFields small { color:var(--ink-2); line-height:1.55; margin-bottom:4px; }
+html .appearancePanel .cardFields button {
+  min-height:44px; padding:9px 12px; background:var(--appearance-wash); border-radius:var(--shape-radius,12px);
+  white-space:normal; overflow-wrap:anywhere; line-height:1.45;
+}
+html .appearancePanel .cardFields [role=switch] {
+  display:flex; text-align:left; justify-content:space-between; align-items:center; gap:12px;
+}
+.appearancePanel .cardFields button:hover { box-shadow:inset 0 0 0 1px currentColor; }
+.appearancePanel .cardFields i { display:flex; flex:none; width:34px; padding:3px; border:1px solid currentColor; border-radius:20px; box-sizing:border-box; }
+.appearancePanel .cardFields i::before { content:""; width:12px; height:12px; border-radius:50%; background:currentColor; }
+.appearancePanel .cardFields [aria-checked=true] i { justify-content:flex-end; background:var(--ink); color:var(--card); }
+.appearancePanel .cardFields > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr)); gap:8px; margin-top:4px; }
+.appearancePanel .cardFields button:disabled { opacity:.53; cursor:default; }

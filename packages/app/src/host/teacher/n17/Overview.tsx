@@ -1,5 +1,7 @@
 "use client";
+import {useHiddenCardFields} from "../../settings/display/CardFields";
 
+import { DeskParts } from "../../settings/display/DeskSettings";
 import step from "../n04/FirstStep.module.css";
 
 import { useReturnState } from "../../shared/return-state";
@@ -77,7 +79,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
           <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}<LinkArrow /></a>
         </section>
       ) : (
-        <>
+        <DeskParts board="teacher" header={<>
           {/* With "Što danas" above, the description of the table belongs to the table. */}
           {today ? <p className="note">{text.lead}</p> : null}
           <div className={styles.filters} role="group" aria-label={text.filters.label} data-testid="n17-filters">
@@ -103,11 +105,13 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
               ))}
             </details>
           )}
+        </>} timeline={
           <div className={styles.legend}>
             <span>{text.filters.state.submitted}</span>
             <span>{"U pisanju"}</span>
             <span>{text.other}</span>
           </div>
+        } tasks={
           <Grouped items={cards} summary={items => <SubmissionLine cards={items} group={group} />} label="Po kolegiju" scope="teacher-works" by={card=>card.courseName}
             identity={card=>card.courseId??card.courseName}
             search={card => {
@@ -147,7 +151,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
             </section>
           ); })}
           </Grouped>
-        </>
+        } />
       )} />
   );
 }
@@ -175,6 +179,7 @@ function SubmissionLine({ cards, group }: { cards: readonly N17Card[]; group: st
 
 /** One student of an assignment: the name, then one line of the facts the table had; the work is its one link. */
 function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; assignmentId: string }) {
+  const hiddenFields = useHiddenCardFields();
   const region = useRegion("hr");
   const href = workHref(row);
   const who = row.name ?? text.noName;
@@ -188,8 +193,8 @@ function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; a
         {row.submitted && row.afterDeadline ? <span data-tone="late">{text.columns.afterDeadline}</span> : null}
         {/* The assignment says its deadline above; a student says one only when it was extended for them. */}
         {row.deadlineExtended === true ? <span>{deadlineText(row)}</span> : null}
-        {row.submitted ? <span>{`${text.columns.record}: ${recordText(row)}`}</span> : null}
-        {row.revision === null ? null : <span>{`${text.columns.revision}: ${revisionText(row)}`}</span>}
+        {row.submitted && !hiddenFields.includes("record") ? <span>{`${text.columns.record}: ${recordText(row)}`}</span> : null}
+        {row.revision === null || hiddenFields.includes("revision") ? null : <span>{`${text.columns.revision}: ${revisionText(row)}`}</span>}
       </>}
       action={href === null ? undefined : (
         <TaskCardLink href={appHref(base, href)} tone="secondary" aria-label={text.openFor(who)} aria-describedby={id}>{text.open}</TaskCardLink>

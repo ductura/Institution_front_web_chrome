@@ -4,6 +4,9 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore,us
 import { createPortal } from "react-dom";
 
 import { parseShape, ShapeSettings, usePageShape, type PageShape } from "./PageShape";
+import {useElementStudio} from "./ElementStudio";
+import {useCardFields} from "./CardFields";
+import {useFocusSession} from "./FocusSession";
 import {useScreenLooks} from "./ScreenLooks";
 import {useLookSync} from "./LookSync";
 import {useSectionShortcuts} from "./SectionShortcuts";
@@ -125,6 +128,7 @@ function read(key: string, light: boolean, snapshot?: string | null): Collection
 
 // The editor owns its layout. Only carry the active window material into it.
 export function EditorGlass({ owner }: { owner: string }) {
+  useFocusSession({storage:"ductura.student.background.v1."+owner,route:"editor"});
   useSmartTheme("ductura.student.background.v1."+owner);
   useDeskOwner("ductura.student.background.v1." + owner,null);
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
@@ -208,6 +212,9 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
   const update = (background: Choice) => patch({ background });
   const snapshot={profile,desk:desk.snapshot,zoom:zoom.level};
   const ready=desk.owner===storage+".desk";
+  const elements=useElementStudio({storage,route,role,light});
+  const fields=useCardFields({storage,route,role});
+  const focus=useFocusSession({storage,route,role});
   const screens=useScreenLooks({storage:storage+(light?".light":""),route,role,
     names:pair.items.map(v=>v.name),active:pair.selected,choose:activate,ready});
   const sync=useLookSync({storage,account,ready:ready&&!temporary,
@@ -396,11 +403,11 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker compact={!slot} previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
-  return <><LiveSurface current={comparison??current} light={light} handle={surface}/>
+  return <>{elements.layers}<LiveSurface current={comparison??current} light={light} handle={surface}/>
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
     {slot ? createPortal(<>{saved}
     <AppearanceSections shortcuts={shortcuts} storage={storage} sections={[
-      ["Raspored", "Moji zadaci", "M3 4h18v16H3zM3 10h18M12 10v10", <LayoutSettings />],
+      ["Raspored", desk.boardTitle, "M3 4h18v16H3zM3 10h18M12 10v10", <LayoutSettings />],
       ["Ikone", "173 × 27", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],
       ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],
       ["Tipografija", type.face || "Zadano", "M4 19 10 5l6 14M6 14h8m3-4h5m-2.5 0v9", typography],
@@ -451,6 +458,9 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
           }}/>],
       ["Izgled po zaslonu",screens.hint,"M3 4h18v13H3zM12 17v4M8 21h8M7 8h4v5H7z",screens.control],
       ["Sinkronizacija",sync.hint,"M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6",sync.control],
+      ["Uredi element",elements.hint,"M4 3l15 9-7 1-3 7zM13 14l6 7",elements.control],
+      ["Sadržaj kartica",fields.hint,"M3 5h18v14H3zM7 10h10M7 14h6",fields.control],
+      ["Fokus",focus.hint,"M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",focus.control],
     ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
   </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />}</>;

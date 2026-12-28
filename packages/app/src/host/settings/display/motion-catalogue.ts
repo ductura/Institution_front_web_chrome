@@ -148,7 +148,7 @@ export function parseMotion(raw: unknown): Motion {
   return clean;
 }
 
-export const reduced = () => document.documentElement.matches('[data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]')
+export const reduced = () => document.documentElement.matches('[data-focus-session],[data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]')
   || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 function isSequence(recipe:Recipe|Sequence):recipe is Sequence {

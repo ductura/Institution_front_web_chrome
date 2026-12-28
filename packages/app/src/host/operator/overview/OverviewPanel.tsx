@@ -1,4 +1,5 @@
 "use client";
+import {useHiddenCardFields} from "../../settings/display/CardFields";
 
 import { Card, StatTile } from "@ductura/ui";
 import { useEffect, useState } from "react";
@@ -13,7 +14,7 @@ import { overviewMessages as t } from "./messages.hr";
 import pageStyles from "../operator-page.module.css";
 import styles from "./overview.module.css";
 import { readOverview, type Overview } from "./read";
-import { eventsTile, healthTile, loadTile, sessionsTile, tileOf } from "./view";
+import { eventsTile, healthTile, loadTile, sessionsTile, tileOf, type Tile } from "./view";
 
 type State = { kind: "loading" } | { kind: "ready"; overview: Overview };
 
@@ -27,6 +28,10 @@ type State = { kind: "loading" } | { kind: "ready"; overview: Overview };
  */
 export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
   const { base, role, accounts = [] } = useHost();
+  const hiddenFields = useHiddenCardFields();
+  // Only ready tiles can hide a secondary detail. Denials and unavailable states always keep their explanation.
+  const optional = (tile: Tile, field: "institutions" | "latest" | "memory") =>
+    hiddenFields.includes(field) ? { ...tile, detail: undefined } : tile;
   const scope = scopeOf(role, accounts);
   const [state, setState] = useState<State>({ kind: "loading" });
   useEffect(() => {
@@ -43,9 +48,9 @@ export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
       {state.kind === "loading" ? <Card title={t.title} level={2} busy /> : (
         <section className={pageStyles.tiles} aria-label={t.title}>
           <StatTile title={t.health.title} level={2} {...tileOf(state.overview.health, healthTile)} link={to(SYSTEM_HEALTH, t.health.open)} />
-          <StatTile title={t.sessions.title} level={2} {...tileOf(state.overview.sessions, (data) => sessionsTile(data, scope))} link={to(LIVE_SESSIONS, t.sessions.open)} />
-          <StatTile title={t.events.title} level={2} {...tileOf(state.overview.events, eventsTile)} link={to(SYSTEM_EVENTS, t.events.open)} />
-          <StatTile title={t.load.title} level={2} {...tileOf(state.overview.load, loadTile)} link={to(INFRASTRUCTURE, t.load.open)} />
+          <StatTile title={t.sessions.title} level={2} {...tileOf(state.overview.sessions, (data) => optional(sessionsTile(data, scope), "institutions"))} link={to(LIVE_SESSIONS, t.sessions.open)} />
+          <StatTile title={t.events.title} level={2} {...tileOf(state.overview.events, data => optional(eventsTile(data), "latest"))} link={to(SYSTEM_EVENTS, t.events.open)} />
+          <StatTile title={t.load.title} level={2} {...tileOf(state.overview.load, data => optional(loadTile(data), "memory"))} link={to(INFRASTRUCTURE, t.load.open)} />
         </section>
       )}
       <nav className={styles.more} aria-label={t.links}>

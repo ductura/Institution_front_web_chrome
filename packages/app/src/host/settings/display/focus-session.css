@@ -1,0 +1,55 @@
+html .appearancePanel .focusSession {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px; line-height:1.45;
+}
+html .appearancePanel .focusSession :is(.focusChoices,.focusActions) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,76px),1fr)); gap:6px;
+}
+html .appearancePanel .focusSession button {
+  min-height:44px; padding:6px; border-radius:var(--shape-radius,12px); background:var(--appearance-wash);
+  text-align:center; white-space:normal; overflow-wrap:anywhere; min-width:0;
+}
+html .appearancePanel .focusSession button:is(:hover,[aria-pressed=true]) {
+  background:var(--appearance-active); box-shadow:inset 0 0 0 1px var(--panel-accent,currentColor);
+}
+html .appearancePanel .focusSession .windowGlass { text-align:left; gap:8px; padding-inline:10px; }
+html .appearancePanel .focusSession .windowGlass span { flex:none; }
+html .appearancePanel .focusSession .focusBegin { color:var(--card); background:var(--ink); }
+html .appearancePanel .focusSession label,html .appearancePanel .focusClock {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 10px; padding:10px 12px 0; height:auto;
+  align-items:baseline; background:var(--appearance-wash); border:0; border-radius:var(--shape-radius,12px);
+}
+html .appearancePanel .focusSession :is(input,progress) {
+  grid-column:1/-1; width:100%; min-width:0; height:44px; margin:0; accent-color:var(--panel-accent,currentColor);
+}
+html .appearancePanel .focusSession progress { height:6px; margin-block:12px; }
+html .appearancePanel .focusSession :is(label,.focusClock) span { color:var(--panel-accent); font-variant-numeric:tabular-nums; }
+html .appearancePanel .focusSession [role=timer] { font-size:var(--fs-title-sm); }
+@media screen {
+  html[data-focus-session][data-page-appearance] [data-shell][data-ready]:has(> main[data-page])::before {
+    --student-background:var(--ground); --student-light:1;
+  }
+  html[data-focus-session] [data-shell] > main[data-page] :is(button,a,summary,[data-appearance-card],li[data-kind]) {
+    transition-duration:0s !important; animation-duration:.01ms !important; animation-iteration-count:1 !important;
+  }
+  html[data-focus-session=reading] main[data-page] :is(article,section) > p:not(.editor-surface *,[contenteditable] *,[data-sheet] *) {
+    max-inline-size:68ch; line-height:1.7;
+  }
+  html[data-focus-session=reading] main[data-page] [data-task-layout] li[data-kind] > button strong {
+    line-height:1.55; text-wrap:pretty;
+  }
+  html[data-focus-session=writing] main[data-page] [data-task-layout] li:is([data-kind=rad],[data-kind=skica]) > button {
+    box-shadow:inset 3px 0 var(--page-accent,var(--ink));
+  }
+  html[data-focus-session=writing] main[data-page] :is(textarea,input[type=text],input[type=search],[contenteditable=true]):focus {
+    caret-color:var(--ink); outline:2px solid var(--ink); outline-offset:3px;
+  }
+  html[data-focus-session=review] main[data-page] :is([data-task-status],[data-thread-number][data-active=true],time) {
+    text-decoration:underline; text-underline-offset:.2em;
+  }
+  html[data-focus-session=review] main[data-page] :is([aria-selected=true],[data-comment-card]) {
+    outline:1px solid currentColor; outline-offset:2px;
+  }
+  html[data-focus-session][data-focus-quiet] section > [role=status][aria-live=polite] > [data-tone=neutral]:not(:focus-within) {
+    display:none;
+  }
+}

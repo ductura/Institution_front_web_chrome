@@ -1,4 +1,5 @@
 "use client";
+import {useHiddenCardFields} from "../../settings/display/CardFields";
 
 import { useEffect, useRef, useState } from "react";
 import { Dialog, hrCount, RowAction, Select } from "@ductura/ui";
@@ -222,11 +223,12 @@ export function TeacherDashboard({ courses, now }: Courses & { now: number }) {
 function CourseRow({ course, now }: { course: TeacherCourse; now: number }) {
   const { base } = useHost();
   const due = nextDeadline(course, now);
+  const hiddenFields = useHiddenCardFields();
   const node = useRef<HTMLElement>(null);
   const view = useCourseProgress(course, node);
   const submitted = view?.kind === "ready" ? view.measures[0] : null;
   return <a className={ui.course} href={appHref(base, coursePagePath(course.id))}>
-    <span>{course.name}<small>{view?.kind === "ready" ? hrCount(view.students, [t.students.one, t.students.few, t.students.many]) : course.academicYear}</small></span>
+    <span>{course.name}{!hiddenFields.includes(view?.kind === "ready" ? "enrollment" : "year") && <small>{view?.kind === "ready" ? hrCount(view.students, [t.students.one, t.students.few, t.students.many]) : course.academicYear}</small>}</span>
     <small className={ui.meter} ref={node}>
       {view?.kind === "ready" && submitted?.shown ?
         <><ProgressBar view={view} />

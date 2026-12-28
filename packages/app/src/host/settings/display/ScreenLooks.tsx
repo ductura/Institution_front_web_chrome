@@ -10,7 +10,7 @@ type Props={storage:string;route:string;role?:string|null;names:string[];active:
 
 // Persist only a role, a registered path pattern and look positions. No input URL, slug, ID or user-entered name.
 const pages=PAGES.filter(page=>!page.public);
-function identify(route:string,role:Props["role"]){
+export function identify(route:string,role:Props["role"]){
   const path=(route.split(/[?#]/,1)[0]||"/student/moji-zadaci").replace(/^\/aplikacija(?=\/)/,"").replace(/^\/fakultet\/[^/]+(?=\/)/,"").replace(/\/$/,"");
   const page=pages.find(p=>p.path===path)??pages.find(p=>pathMatches(p.path,path));
   const space=role && Object.hasOwn(roles,role)?role as Role:page?.roles[0]??"operator";
