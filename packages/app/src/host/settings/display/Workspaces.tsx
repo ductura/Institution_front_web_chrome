@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import "./workspaces.css";
+import "./appearance-workspaces.css";
 
 const presets = {
   write: ["Pisanje", "Focus, Lora i prored 1,5 za dulje pisanje.", "M5 19h4L20 8l-4-4L5 15zM13 7l4 4M4 22h16"],
