@@ -56,7 +56,8 @@ export function applyLink(editor: Editor, typed: string, range?: { from: number;
   if (wanted === "") return "noSelection";
   const href = normalizeHref(typed);
   if (wanted === current) return editor.chain().focus().setTextSelection({ from, to }).setLink(href).setTextSelection(to).run() ? "done" : "invalid";
-  const write = (chain: ReturnType<Editor["chain"]>) => chain.insertContentAt({ from, to }, wanted)
+  // A string is parsed as HTML. Keep the label literal so the link ends before the surrounding text.
+  const write = (chain: ReturnType<Editor["chain"]>) => chain.insertContentAt({ from, to }, { type: "text", text: wanted })
     .setTextSelection({ from, to: from + wanted.length }).setLink(href);
   // Dry run first: a chain dispatches what it did even when its last step is refused, so an address the schema
   // would not keep must be found out before the text is touched.

@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+
+import { planCellPaste } from "./cell-paste";
+
+const corner = { row: 0, column: 0 };
+const at = { row: 1, column: 1 };
+const table = { rows: [["A", "B"], ["C", ""]] };
+
+describe("a TSV range in an existing table", () => {
+  it.each(["\r", "\n", "\r\n"])("keeps quoted separators, doubled quotes and empty columns with %j", (end) => {
+    const raw = ['\ufeff"a\tb"\t"c""d"\t', '\t\t', '"e' + end + 'f"\t2\t3', ""].join(end);
+    expect(planCellPaste(table, at, raw)?.rows).toEqual([
+      ["A", "B", "", ""], ["C", "a b", 'c"d', ""], ["", "", "", ""], ["", "e f", "2", "3"],
+    ]);
+  });
+
+  it("keeps spaces inside quotes and trims ordinary fields", () => {
+    expect(planCellPaste(table, corner, '"  A  "\t  B  \n"  "\t""')?.rows).toEqual([["  A  ", "B"], ["  ", ""]]);
+  });
+
+  it("only requests replacement when an occupied cell changes, including clearing it", () => {
+    expect(planCellPaste(table, corner, "A\tB")?.replace).toBe(false);
+    expect(planCellPaste(table, at, "A\tB")?.replace).toBe(false);
+    expect(planCellPaste(table, corner, "A\t")?.replace).toBe(true);
+    expect(planCellPaste(table, corner, "X\tB")?.replace).toBe(true);
+    expect(table.rows).toEqual([["A", "B"], ["C", ""]]);
+  });
+
+  it("grows around other merges, fills and v5 dimensions without resetting the existing values", () => {
+    const attrs = {
+      ...table, merges: [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }],
+      rows: [["A", ""], ["C", ""]], cellFills: [{ row: 1, column: 0, color: "#ffff00" }],
+      columnWidths: [80, 120], columnAligns: ["right", "left"], rowHeights: [0, 18], widthPercent: 80,
+    };
+    expect(planCellPaste(attrs, at, "1\t2\n3\t4")?.attrs).toEqual({
+      ...attrs, rows: [["A", "", ""], ["C", "1", "2"], ["", "3", "4"]],
+      columnWidths: [80, 120, 100], columnAligns: ["right", "left", "left"], rowHeights: [0, 18, 0],
+    });
+    expect(planCellPaste(attrs, corner, "1\t2")).toBeNull();
+    expect(planCellPaste({ ...attrs, widthPercent: 20 }, at, "1\t2\t3")).toBeNull();
+  });
+
+  it.each(['"one\ttwo"', 'a\t"b', 'a\t"b"x', "a\tb\nc", "a\tb\nc\td\te", "a\tb\u200b"])(
+    "refuses a malformed or non-rectangular grid as a whole: %j", (raw) => {
+      expect(planCellPaste(table, at, raw)).toBeNull();
+    },
+  );
+
+  it("limits the resulting rectangle and counts Unicode code points in every field", () => {
+    const raw = Array<string>(999).fill("a\tb").join("\n");
+    expect(planCellPaste(table, at, raw)?.rows).toHaveLength(1000);
+    expect(planCellPaste(table, at, raw + "\na\tb")).toBeNull();
+    expect(planCellPaste(table, at, "a\t" + "😀".repeat(1000))).not.toBeNull();
+    expect(planCellPaste(table, at, "a\t" + "😀".repeat(1001))).toBeNull();
+    expect(planCellPaste(table, corner, "\t".repeat(3000))).toBeNull();
+  });
+});

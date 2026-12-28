@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { readStudentNotice, type StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
 import { AI_PURPOSES, type AiPurpose } from "../../../../../../src/components/teacher/assignment-create.ts";
+import { countWords, readingMinutes } from "../ogl-alati/word-count";
 import { assistantRulesHr as t } from "./messages.hr";
 
 export type RulesView =
@@ -38,6 +39,12 @@ export function instructionsOf(read: StudentNoticeRead | null): string | null {
   if (read?.kind !== "available") return null;
   const text = read.view.instructions.trim();
   return text === "" ? null : text;
+}
+
+/** Only the published instructions count. Use the same estimate as the editor's word count. */
+export function instructionTime(text: string | null): string | null {
+  const words = text ? countWords(text) : 0;
+  return words ? t.instructionTime(readingMinutes(words)) : null;
 }
 
 export const noticePath = (assignmentId: string) => `/student/zadatak/${encodeURIComponent(assignmentId)}`;

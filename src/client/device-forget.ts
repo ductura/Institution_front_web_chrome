@@ -89,6 +89,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.reading.v1",
   "ductura.reading.rate.v1",
   "ductura.toolbar.prefs.v1",
+  "ductura.editor.ring-tools.v1",
   "ductura.toolbar.zoom.v1",
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",

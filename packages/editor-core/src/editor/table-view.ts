@@ -23,7 +23,8 @@ import type { DOMOutputSpec, Node as PmNode } from "@tiptap/pm/model";
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
-import { asRangeEmptied, registerTable } from "./cell-source";
+import { planCellPaste } from "./cell-paste";
+import { asCellPaste, asRangeEmptied, registerTable } from "./cell-source";
 import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, createTableEdges, type TableMoveDetail, type TableWidthsDetail } from "./table-edges";
 import { linesTogether, openBorders, type LineAxis } from "./table-lines";
 import { boxOf, createTableRange, type TableRect } from "./table-range";
@@ -195,28 +196,38 @@ export function createTableView(deps: TableViewDeps) {
       selection.addRange(range);
     }
 
+    // A quoted TSV cell may include edge spaces. Merely visiting it must not trim the stored value.
+    function cellText(cell: HTMLElement, stored: string | undefined, raw = cell.textContent ?? ""): string {
+      return raw === stored ? raw : deps.tidy(raw);
+    }
+
     /** Writes the text of one cell into the document; false (old text restored) when the document refuses it. */
-    function commit(cell: HTMLElement, live = false): boolean {
+    function commit(cell: HTMLElement, live = false, paste?: string): boolean {
       const { row, column } = gridOf(cell);
       const current = rows();
       const old = current[row]?.[column];
-      if (old === undefined) return true;
-      const text = deps.tidy(cell.textContent ?? "");
+      if (old === undefined) return paste === undefined;
+      const text = cellText(cell, old, paste);
       if (text === old) { if (!live && (cell.textContent ?? "") !== old) cell.textContent = old; return true; }
       const next = current.map((r) => r.slice());
       next[row]![column] = text;
       const attrs = deps.withRows(node.attrs, next);
       const pos = getPos();
-      if (!attrs || pos === undefined) {
-        // While typing the text stays (the user is still editing); the old text comes back when the cell is left.
+      if (attrs && pos !== undefined) {
+        const tr = view.state.tr.setNodeMarkup(pos, undefined, attrs);
+        view.dispatch(tr);
+        if (view.state.doc !== tr.before && rows()[row]?.[column] === text) {
+          cell.removeAttribute("aria-invalid");
+          return true;
+        }
+      }
+      // A refused paste never reached the cell. Keep its original text, validity and selection.
+      if (paste === undefined) {
         if (!live) cell.textContent = old;
         cell.setAttribute("aria-invalid", "true");
-        dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: { row, column } }));
-        return false;
       }
-      cell.removeAttribute("aria-invalid");
-      view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, attrs));
-      return true;
+      dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: { row, column } }));
+      return false;
     }
 
     /** Every cell of the rectangle loses its text in one change, so one undo brings all of it back. */
@@ -341,7 +352,7 @@ export function createTableView(deps: TableViewDeps) {
         // Text the document has not taken (it refused it) goes first: undo must not reach past it to an older change.
         const { row, column } = gridOf(cell);
         const stored = rows()[row]?.[column] ?? "";
-        if (deps.tidy(cell.textContent ?? "") !== stored) {
+        if (cellText(cell, stored) !== stored) {
           if (letter === "y" || event.shiftKey) return;
           cell.textContent = stored;
           cell.removeAttribute("aria-invalid");
@@ -406,26 +417,73 @@ export function createTableView(deps: TableViewDeps) {
       if (cell) cellsOf(dom).forEach((c) => c.setAttribute("tabindex", c === cell ? "0" : "-1"));
     }
 
-    // A cell takes plain text only: formatting and line breaks of the clipboard are dropped.
+    // A TSV range starts at the active cell. Confirm synchronously so the same clipboard
+    // event can still account for the entire change; never fall back to a partial paste.
+    function pasteRange(cell: HTMLElement, data: DataTransfer, raw: string): void {
+      const at = gridOf(cell);
+      const refuse = () => { dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: at })); };
+      const before = node;
+      const clean = () => {
+        const stored = rows()[at.row]?.[at.column];
+        return !cell.hasAttribute("aria-invalid") && cellText(cell, stored) === stored;
+      };
+      if (!clean()) return refuse();
+      const plan = planCellPaste(before.attrs, at, raw);
+      if (!plan) return refuse();
+      const attrs = deps.withRows(plan.attrs, plan.rows);
+      const next = before.type.create(plan.attrs, null, before.marks);
+      if (!attrs || !next.eq(before.type.create(attrs, null, before.marks))) return refuse();
+      if (before.eq(next)) return;
+      if (plan.replace) {
+        try {
+          if (!cell.ownerDocument.defaultView?.confirm("Neke ćelije već imaju sadržaj. Želite li ga zamijeniti zalijepljenim podacima?")) return;
+        } catch { return refuse(); }
+      }
+      if (view.isDestroyed || !editable() || node !== before || !dom.contains(cell) || !clean()) return;
+      const pos = getPos();
+      if (pos === undefined || view.state.doc.nodeAt(pos) !== before) return refuse();
+      try {
+        if (data.getData("text/plain") !== raw) return refuse();
+      } catch { return refuse(); }
+      const tr = closeHistory(view.state.tr.setNodeMarkup(pos, undefined, attrs));
+      view.dispatch(asCellPaste(tr, data));
+      if (view.isDestroyed) return;
+      // A filter can refuse the paste without throwing. Preserve the active range for a retry.
+      if (view.state.doc === tr.before) return refuse();
+      view.dispatch(closeHistory(view.state.tr));
+      range.clear();
+      if (editable() && node.eq(next)) focusCell(cellAt(at.row, at.column));
+    }
+
+    // Ordinary plain text, including paragraphs without tab separators, stays in one cell.
     function onPaste(event: ClipboardEvent): void {
       const cell = cellFrom(event.target);
       if (!cell || !editable()) return;
       event.preventDefault();
-      const text = deps.tidy(event.clipboardData?.getData("text/plain") ?? "");
+      const data = event.clipboardData;
+      const raw = data?.getData("text/plain") ?? "";
+      if (data && raw.includes("\t")) return pasteRange(cell, data, raw);
+      const text = deps.tidy(raw);
       const selection = cell.ownerDocument.getSelection();
       if (!selection || selection.rangeCount === 0 || text === "") return;
       const range = selection.getRangeAt(0);
-      range.deleteContents();
-      const node = cell.ownerDocument.createTextNode(text);
-      range.insertNode(node);
-      range.setStartAfter(node);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
+      if (!cell.contains(range.commonAncestorContainer)) return;
+      // Prepare the replacement without touching the live DOM. A refused edit must not be retried by focusout.
+      const prefix = range.cloneRange();
+      prefix.collapse(true);
+      prefix.setStart(cell, 0);
+      const start = prefix.toString().length;
+      const current = cell.textContent ?? "";
+      const pasted = current.slice(0, start) + text + current.slice(start + range.toString().length);
       // One undo takes back exactly what was pasted: neither the letters written before it nor those after it.
       view.dispatch(closeHistory(view.state.tr));
-      commit(cell, true);
+      const accepted = commit(cell, true, pasted);
+      if (view.isDestroyed) return;
       view.dispatch(closeHistory(view.state.tr));
+      if (!accepted || !dom.contains(cell) || !editable()) return;
+      // Keep any pending edge spaces until the cell loses focus, just as when typing.
+      cell.textContent = pasted;
+      selection.collapse(cell.firstChild, start + text.length);
     }
 
     // Letters of one cell: written here and not by the browser, so that the host can say which work they come from.

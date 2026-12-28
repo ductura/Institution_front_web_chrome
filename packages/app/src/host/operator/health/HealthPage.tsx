@@ -13,6 +13,7 @@ import { APP_SWITCH_ACCOUNTS, OPERATOR_ACCOUNTS } from "../../../routes";
 import { levelWord } from "../level-words.hr";
 import { overallTile, partCards, partsBar, versionTile, type BoardTile } from "./board";
 import BackupsCard from "./BackupsCard";
+import CertificatePanel from "./CertificatePanel";
 import { FactRows, Toned } from "./Facts";
 import ReleaseCard from "./ReleaseCard";
 import { healthMessages as t } from "./messages.hr";
@@ -127,6 +128,7 @@ export default function HealthPage() {
             <Board data={view.data} />
             <ReleaseCard ownRetry={false} />
             <BackupsCard ownRetry={false} />
+            {accounts.includes("operator") && <CertificatePanel />}
             <div className={styles.actions}>
               <Button tone="secondary" onClick={retry}>{t.board.recheck}</Button>
               {checkedAt && <p className={styles.checked}>{t.board.checkedAt(clock.format(checkedAt))}</p>}

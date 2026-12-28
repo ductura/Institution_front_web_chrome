@@ -18,6 +18,7 @@ export type CheckGo = { readonly kind: "pos"; readonly pos: number } | { readonl
 export type CheckRow = { readonly id: string; readonly severity: "block" | "warn" | "ok" | "info"; readonly title: string; readonly detail: string; readonly go: CheckGo };
 /** What the text in the editor says before the submission: places left for later and the review's advice. */
 export type EditorChecks = {
+  readonly missingAlt?: { count: number; pos: number };
   readonly places: readonly string[];
   /** Where each place is in the text (same order as `places`); absent in older callers. */
   readonly placePos?: readonly number[];
@@ -29,9 +30,18 @@ export type EditorChecks = {
 /** The editor's own checks, read from its document when the dialog opens. */
 export function editorChecksOf(doc: Node, enabledChecks: readonly string[] | null = null): EditorChecks {
   const model = readRehearsal(doc, enabledChecks);
+  // IDE-P7: only works whose images can hold a separate description. A caption does not replace it.
+  let missingAlt: EditorChecks["missingAlt"];
+  doc.descendants((node, pos) => {
+    if (node.type.name === "image" && "alt" in node.attrs && !node.attrs.alt?.trim()) {
+      if (missingAlt) missingAlt.count++;
+      else missingAlt = { count: 1, pos };
+    }
+  });
   const firstAdvice = model.advice.slice(0, 8);
   const posOf = new Map(firstAdvice.map((finding) => [finding.id, finding.pos]));
   return {
+    ...(missingAlt ? { missingAlt } : {}),
     places: model.places.map((place) => place.context),
     placePos: model.places.map((place) => place.from),
     advice: rowsOf(firstAdvice).map(({ id, title, detail }) => ({ id, title, detail: detail ?? "", pos: posOf.get(id) })),
@@ -92,6 +102,10 @@ export function checkRows({ online, work, timing, stageUnavailable, editor, leng
         detail: editor.places[0] ? fill(t.placesDetail, { first: editor.places[0] }) : t.placesDetailNone,
         go: first === undefined ? facts : { kind: "pos", pos: first },
       });
+    }
+    if (editor.missingAlt) {
+      warns.push({ id: "image-alt", severity: "warn", title: t.missingAlt,
+        detail: fill(t.missingAltDetail, { count: editor.missingAlt.count }), go: { kind: "pos", pos: editor.missingAlt.pos } });
     }
     for (const row of editor.advice) {
       warns.push({ id: `advice-${row.id}`, severity: "warn", title: row.title, detail: row.detail, go: row.pos === undefined ? facts : { kind: "pos", pos: row.pos } });

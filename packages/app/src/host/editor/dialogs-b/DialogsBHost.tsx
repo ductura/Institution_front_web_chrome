@@ -20,6 +20,8 @@ import { OglLead, OglRow } from "../ogl-naredbe-b/OglRow";
 import { clock, pageEstimate, readingMinutes } from "./open";
 
 const nf = new Intl.NumberFormat("hr-HR");
+const units = new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 2 });
+const extent = (n: number) => n > 0 && n < 0.01 ? t.stats.fraction : units.format(n);
 
 
 /** Prototype tools.js `stats`: the words in a box with the characters, minutes and pages under it, then a row per chapter. */
@@ -45,6 +47,7 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
     <OglModal title={t.stats.title} onClose={onClose}>
       <OglLead title={t.stats.headline(nf.format(words))}>
         {t.stats.summary(nf.format(characters), readingMinutes(words), pageEstimate(words))}
+        {counted && <><br />{t.stats.units(nf.format(counted.compactChars), extent(counted.cards), extent(counted.authorSheets))}</>}
         {scope === null ? null : <><br />{scope}</>}
         {selectedLabel(selected) === null ? null : <><br />{selectedLabel(selected)}</>}
       </OglLead>

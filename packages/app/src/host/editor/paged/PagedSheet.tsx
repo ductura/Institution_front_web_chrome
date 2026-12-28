@@ -24,7 +24,7 @@ import { withoutCuts } from "./block-measure";
 import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
 import { drawsReckoned, measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
-import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry, setSheetVar } from "./sheet-geometry";
+import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry } from "./sheet-geometry";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
 
@@ -192,15 +192,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       const a4 = mode === "a4" && !reflowsOnPhone(window.innerWidth);
       markSheet(sheet, a4);
       // The title page names the work, so the sheet does not draw its own header under it.
-      if (mode === "a4" && drawsTitlePage) sheet.dataset.cover = "";
+      const hasCover = mode === "a4" && drawsTitlePage;
+      if (hasCover) sheet.dataset.cover = "";
       else delete sheet.dataset.cover;
-      const geometry = setSheetGeometry(sheet, format, a4);
+      const geometry = setSheetGeometry(sheet, format, a4, sheet.clientWidth, hasCover ? dom : undefined);
       if (!geometry) { plain(); return; }
       const { height, margin } = geometry;
       measuredWidth = geometry.width;
-      if (mode === "a4" && drawsTitlePage) {
-        // A phone keeps the size of its text; the title page takes that size and the faculty's typeface.
-        if (!a4) { setSheetVar(sheet, "--pg-font", geometry.font); setSheetVar(sheet, "--pg-fs", getComputedStyle(dom).fontSize); }
+      if (hasCover) {
         setCover({ host, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
       } else setCover(null);
       const paper = sheet.getBoundingClientRect();

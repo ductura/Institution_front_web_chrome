@@ -1,3 +1,4 @@
+import { startWithEditorPanel } from "./open-editor-panel";
 // IDE-V3, IDE-R3, IDE-R13: the rim shows the citations without a source, the bar walks them one by one, and the status
 // bar counts citations, places for review and comments beside the words. All invented.
 import { createHash } from "node:crypto";
@@ -54,6 +55,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) test.describe(
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}.png` });
       }
     };
+    await startWithEditorPanel(page);
     await page.goto(`/aplikacija${work.path}`);
     const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
     await expect(sheet).toBeVisible({ timeout: 20_000 });

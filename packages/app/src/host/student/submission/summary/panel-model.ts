@@ -1,6 +1,7 @@
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
-import { inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
+import { inOrder, stepsNotReceivedLine, stepsNotReceivedOf, zagrebPair } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { countHr } from "../../../../../../../src/lib/i18n/hr.ts";
+import { zagrebOffset } from "../../../../../../../src/lib/i18n/zagreb.ts";
 
 import { atOf, clockOf, dayOf } from "../steps/time";
 import { summaryText as t } from "./messages.hr";
@@ -43,7 +44,10 @@ export function spanText(span: Span): string {
   const from = dayOf(span.from);
   const to = dayOf(span.to);
   if (from === null || to === null) return fill(t.sessions.span, { from: span.from, to: span.to });
-  if (from === to) return fill(t.sessions.span, { from: `${from}, ${hourOf(span.from)}`, to: hourOf(span.to) });
+  if (from === to) {
+    const times = zagrebPair(span.from, span.to, hourOf);
+    return fill(t.sessions.span, { from: `${from}, ${times.from}`, to: times.to });
+  }
   return fill(t.sessions.span, { from: `${from}, ${hourOf(span.from)}`, to: `${to}, ${hourOf(span.to)}` });
 }
 
@@ -57,18 +61,35 @@ export function pasteWhen(span: Span): string {
   return day === null || clock === null ? span.from : fill(t.pastes.when, { day, clock: clock.replace(/^0/, "") });
 }
 
-/** "8 h 05 min", the plain sum of the listed sessions, as the prototype shows it. */
+/** "8 h 05 min", the duration in whole minutes. */
 export function durationText(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return hours === 0 ? `${rest} min` : `${hours} h ${String(rest).padStart(2, "0")} min`;
 }
 
-function minutesOf(spans: readonly Span[]): number {
+function minutesOf(spans: readonly Span[], gaps: ProcessSummaryV1["gaps"]["items"]): number {
+  // Match process-summary details: each session contributes separately, outside the union of observed gaps.
+  // Sweep the endpoints once after sorting, even when the device clocks put sessions out of order.
+  const edges: { at: number; sessions: number; gaps: number }[] = [];
   let total = 0;
   for (const span of spans) {
-    const ms = Date.parse(span.to) - Date.parse(span.from);
-    if (Number.isFinite(ms) && ms > 0) total += ms;
+    const from = Date.parse(span.from), to = Date.parse(span.to);
+    if (!(from < to)) continue;
+    if (gaps.length === 0) total += to - from;
+    else edges.push({ at: from, sessions: 1, gaps: 0 }, { at: to, sessions: -1, gaps: 0 });
+  }
+  for (const gap of gaps) {
+    const from = Date.parse(gap.previousEndedAt), to = Date.parse(gap.nextStartedAt);
+    if (from < to) edges.push({ at: from, sessions: 0, gaps: 1 }, { at: to, sessions: 0, gaps: -1 });
+  }
+  edges.sort((a, b) => a.at - b.at);
+  let previous = 0, active = 0, missing = 0;
+  for (const edge of edges) {
+    if (missing === 0) total += (edge.at - previous) * active;
+    active += edge.sessions;
+    missing += edge.gaps;
+    previous = edge.at;
   }
   return Math.round(total / 60_000);
 }
@@ -97,11 +118,12 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
   const hasGaps = summary.recordState === "has_gaps";
   const first = items.reduce<string | null>((min, s) => (min === null || s.from < min ? s.from : min), null);
   const last = items.reduce<string | null>((max, s) => (max === null || s.to > max ? s.to : max), null);
-  const period: Period = first === null || last === null
-    ? { kind: "none", text: t.period.none }
-    : submitted
-      ? { kind: "rows", rows: [{ label: t.period.first, value: at(first) }, { label: t.period.last, value: at(last) }] }
-      : { kind: "rows", rows: [{ label: t.period.soFar, value: range(first, last) }] };
+  let period: Period;
+  if (first === null || last === null) period = { kind: "none", text: t.period.none };
+  else if (submitted) {
+    const times = zagrebPair(first, last, at);
+    period = { kind: "rows", rows: [{ label: t.period.first, value: times.from }, { label: t.period.last, value: times.to }] };
+  } else period = { kind: "rows", rows: [{ label: t.period.soFar, value: range(first, last) }] };
   return {
     intro: submitted ? undefined : t.beforeSubmit,
     period,
@@ -112,7 +134,7 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
     },
     editing: {
       label: fill(t.editing.label, { n: count(sessions.count, t.editing.forms) }),
-      value: durationText(minutesOf(items)),
+      value: durationText(minutesOf(items, gaps.items)),
     },
     pastes: {
       items: pastes.listed.map((p) => fill(t.pastes.item, { at: pasteWhen(p.at), n: count(p.characters, t.pastes.forms) })),
@@ -120,9 +142,9 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
     },
     gaps: {
       items: gaps.items.map((g) => inOrder(g.previousEndedAt, g.nextStartedAt)
-        ? fill(t.gaps.item, { from: at(g.previousEndedAt), to: at(g.nextStartedAt) })
+        ? fill(t.gaps.item, zagrebPair(g.previousEndedAt, g.nextStartedAt, at))
         : fill(t.gaps.itemBefore, { to: at(g.nextStartedAt) })),
-      declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, at)),
+      declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, at, zagrebOffset)),
       hint: gaps.items.length > 0 && !submitted ? t.gaps.noteHint : undefined,
     },
     record: { state: hasGaps ? t.record.hasGaps : t.record.complete, unchanged: submitted ? t.record.unchanged : undefined },

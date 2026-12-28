@@ -6,7 +6,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ApiResult } from "../../../../../../src/client/api";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../src/client/process-summary";
-import { gapCount } from "../../../../../../src/components/summary/steps-not-received";
+import { gapCount, zagrebPair } from "../../../../../../src/components/summary/steps-not-received";
 import { ORIGIN_KINDS, holdsThreshold, type OriginKind, type ThresholdKind } from "../../shared/provenance/origin";
 import { matchText } from "../../shared/provenance/match-messages.hr";
 import { percentHr } from "../../shared/provenance/origin-model";
@@ -149,11 +149,11 @@ function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: Thresho
 
 const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
-function wall(iso: string): { date: string; time: string } | null {
+function wall(iso: string, padHour = false): { date: string; time: string } | null {
   const ms = zagrebEpochMs(iso);
   if (ms === null) return null;
   const w = zagrebWall(ms);
-  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${w.hour}:${pad2(w.minute)}` };
+  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${padHour ? pad2(w.hour) : w.hour}:${pad2(w.minute)}` };
 }
 
 /** `20. 10. 2026. u 18:05` (prototype form). */
@@ -162,11 +162,19 @@ export function at(iso: string): string {
   return w === null ? iso : `${w.date} u ${w.time}`;
 }
 
+/** The student's declared gap uses a two-digit hour, including after midnight. */
+export function declaredAt(iso: string): string {
+  const w = wall(iso, true);
+  return w === null ? iso : `${w.date} u ${w.time}`;
+}
+
 /** `20. 10. 2026., 18:05 do 19:40`; both dates when the day changes. */
 export function sessionLine(span: Span): string {
   const from = wall(span.from), to = wall(span.to);
   if (from === null || to === null) return `${span.from} – ${span.to}`;
-  return from.date === to.date ? `${from.date}, ${from.time} do ${to.time}` : `${from.date}, ${from.time} do ${to.date}, ${to.time}`;
+  if (from.date !== to.date) return `${from.date}, ${from.time} do ${to.date}, ${to.time}`;
+  const times = zagrebPair(span.from, span.to, (iso) => iso === span.from ? from.time : to.time);
+  return `${from.date}, ${times.from} do ${times.to}`;
 }
 
 /** `22. 10. 2026., odsječak oko 10:35`; a segment spanning minutes is given as its range. */

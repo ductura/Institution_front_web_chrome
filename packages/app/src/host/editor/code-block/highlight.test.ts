@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { CODE_LANGUAGES as SCHEMA_LANGUAGES } from "../../../../../editor-core/src/document/document/schema";
-import { CODE_LANGUAGES, highlightRanges, lineCount, rangesFromHtml, setHighlightEngine } from "./highlight.ts";
+import { CODE_LANGUAGES, highlightRanges, lineCount, rangesFromHtml, loadHighlightEngine, setHighlightEngine } from "./highlight.ts";
 
 afterEach(() => setHighlightEngine(null));
+
+beforeAll(loadHighlightEngine);
 
 describe("highlightRanges", () => {
   it("uses exactly the schema's language list", () => {

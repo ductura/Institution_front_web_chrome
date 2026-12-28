@@ -10,6 +10,7 @@ describe("chart data from a table", () => {
       ["Zadar", "840", "-20", "", ""],
       ["Split", "", "42", "1", "9"],
     ], true)).toEqual({
+      xTitle: "Grad",
       labels: ["Šibenik", "Zadar", "Split"],
       series: [
         { name: "Rezultat", values: [1240.5, 840, 0] },
@@ -33,6 +34,7 @@ describe("chart data from a table", () => {
       ["C", "+2.500,25", "10 pogreška"],
       ["D", "10 pogreška", "1.25,4"],
     ], true)).toEqual({
+      xTitle: "Oznaka", yTitle: "Izmjereno",
       labels: ["A", "B", "C", "D"],
       series: [{ name: "Izmjereno", values: [1250.75, 0, 2500.25, 0] }],
     });
@@ -43,5 +45,25 @@ describe("chart data from a table", () => {
     expect(chartData([["Osoba", "Broj"]], true)).toBeNull();
     expect(chartData([["A", "nema"], ["B", "1e309"]], false)).toBeNull();
     expect(chartData([["A"], ["B"]], false)).toBeNull();
+  });
+});
+
+describe("axis titles from column headers (TEH-43)", () => {
+  it("keeps the original units of the category and the only numeric column", () => {
+    expect(chartData([[" Vrijeme (s) ", "Opis", " Brzina [m/s] "], ["1", "mirno", "2,5"]], true))
+      .toMatchObject({ xTitle: "Vrijeme (s)", yTitle: "Brzina [m/s]" });
+  });
+
+  it("shares only a unit stated in every plotted column", () => {
+    const data = (second: string) => chartData([["Dan", "Ulaz (kg)", second], ["Pon", "2", "3"]], true);
+    expect(data("Izlaz [kg]")?.yTitle).toBe("kg");
+    for (const other of ["Izlaz (g)", "Izlaz (kG)", "Izlaz", ""]) expect(data(other)?.yTitle).toBeUndefined();
+  });
+
+  it("does not mistake annotations for units or invent titles for empty headers", () => {
+    expect(chartData([["", "A (procjena)", "B (procjena)"], ["1", "1", "2"]], true)?.yTitle).toBeUndefined();
+    const empty = chartData([[" ", ""], ["A", "3"]], true);
+    expect(empty?.xTitle).toBeUndefined();
+    expect(empty?.yTitle).toBeUndefined();
   });
 });

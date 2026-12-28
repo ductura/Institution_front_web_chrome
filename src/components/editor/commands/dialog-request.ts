@@ -7,6 +7,8 @@ export const EDITOR_DIALOGS = ["import", "rules", "lekta", "marks", "stats", "ti
 export type EditorDialog = (typeof EDITOR_DIALOGS)[number];
 
 const EVENT = "ductura:editor-dialog";
+/** Emitted after the palette opens, including from the keyboard without a dialog request. */
+export const PALETTE_OPENED = "ductura:palette-opened";
 
 /** Asks the page to open one dialog; false when no host took it. */
 export function requestDialog(name: EditorDialog, target: EventTarget = document): boolean {

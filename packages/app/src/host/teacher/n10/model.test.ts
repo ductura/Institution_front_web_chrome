@@ -67,3 +67,10 @@ describe("N-10 text forms", () => {
 it("says in words that a submission time is hidden", () => {
   expect(versionLines([{ kind: "submission", revision: 2, savedMinute: null }])[0]!.line).toContain(HIDDEN_TIME);
 });
+
+it("marks both clocks across the Zagreb spring and autumn transitions", () => {
+  expect(sessionLine({ from: "2026-03-29T00:55:00Z", to: "2026-03-29T01:06:00Z" }))
+    .toBe("29. 3. 2026., 1:55 (UTC+1) do 3:06 (UTC+2)");
+  expect(sessionLine({ from: "2026-10-25T00:25:00Z", to: "2026-10-25T01:25:00Z" }))
+    .toBe("25. 10. 2026., 2:25 (UTC+2) do 2:25 (UTC+1)");
+});

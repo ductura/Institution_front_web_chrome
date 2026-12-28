@@ -1,13 +1,19 @@
 // R-43. The sheet is a projection. Never modify the verified nodes or the recorded origins.
 import { nodeText, replayBlockWith, replayListWith, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
+import type { ReportedEvent } from "./narrowing";
 import type { TextLineage } from "./text-lineage";
 
 /** A change may span several blocks. Never present a partial removal as the whole change. */
-function uncertain(nodes: readonly DocumentNodeV3[], lineage: TextLineage) {
+function uncertain(nodes: readonly DocumentNodeV3[] | undefined, lineage: TextLineage, reports: readonly ReportedEvent[]) {
+  // A recovery can reintroduce existing text on any step of the reported event.
+  const blocked = new Set<number>();
+  for (const { before, last } of reports) {
+    for (let i = before; i <= last; i++) blocked.add(i);
+  }
+  if (!nodes) return blocked;
   const byId = new Map<string, DocumentNodeV3 | null>();
   for (const node of nodes) byId.set(node.id, byId.has(node.id) ? null : node);
-  const blocked = new Set<number>();
   for (const [id, writers] of lineage.writers) {
     const node = byId.get(id);
     const text = lineage.texts.get(id);
@@ -41,8 +47,8 @@ function copyRich(block: DocumentNodeV4, writers: readonly number[], change: num
   return "children" in block ? { ...block, children: keep(block.children) } : block;
 }
 
-export function withoutChange(nodes: readonly DocumentNodeV3[], lineage: TextLineage, change: number) {
-  if (change <= 0 || lineage.missing === null || uncertain(nodes, lineage).has(change)) return null;
+export function withoutChange(nodes: readonly DocumentNodeV3[], lineage: TextLineage, change: number, reports: readonly ReportedEvent[] = []) {
+  if (change <= 0 || lineage.missing === null || uncertain(nodes, lineage, reports).has(change)) return null;
   let found = false;
   const left: DocumentNodeV3[] = [];
   for (const node of nodes) {
@@ -59,14 +65,14 @@ export function withoutChange(nodes: readonly DocumentNodeV3[], lineage: TextLin
 
 export const LEAST_INSERT = 20;
 
-export function insertsIn(lineage: TextLineage, id: string, nodes?: readonly DocumentNodeV3[]) {
+export function insertsIn(lineage: TextLineage, id: string, nodes?: readonly DocumentNodeV3[], reports: readonly ReportedEvent[] = []) {
   if (lineage.missing === null) return [];
   const writers = lineage.writers.get(id) ?? [], text = lineage.texts.get(id) ?? "";
   if (text.length !== writers.length) return [];
   const own = new Map<number, string>();
   writers.forEach((change, unit) => { if (change !== 0) own.set(change, (own.get(change) ?? "") + text[unit]!); });
-  const blocked = nodes && uncertain(nodes, lineage);
-  return [...own].filter(([change, words]) => !blocked?.has(change) && [...words.trim()].length >= LEAST_INSERT)
+  const blocked = uncertain(nodes, lineage, reports);
+  return [...own].filter(([change, words]) => !blocked.has(change) && [...words.trim()].length >= LEAST_INSERT)
     .map(([change, words]) => ({ change, text: words })).sort((a, b) => a.change - b.change);
 }
 
