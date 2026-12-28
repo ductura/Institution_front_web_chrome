@@ -120,6 +120,7 @@ export const tableHr = {
   chartKind: (table: number) => `Vrsta grafikona (iz Tablice ${table})`,
   chartRefreshBar: "Osvježi kao stupce",
   chartRefreshLine: "Osvježi kao liniju",
+  chartStale: "Podaci tablice su se promijenili. Osvježite grafikon.",
   chartChanged: "Tablica se promijenila. Ponovno odaberite grafikon.",
   chartFailed: "Grafikon nije moguće umetnuti.",
   chartDone: "Grafikon je umetnut ispod tablice kao slika. Ako promijenite brojke, izradite ga ponovno.",
