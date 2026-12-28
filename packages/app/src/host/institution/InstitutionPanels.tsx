@@ -1,4 +1,5 @@
 "use client";
+import {useHiddenCardFields} from "../settings/display/CardFields";
 
 import { focusHit, useRoleTarget } from "../shell/search/role-target";
 import { Grouped } from "../shared/Grouped";
@@ -134,6 +135,7 @@ export function SettingsLinks({ base }: { base: string }) {
 
 /** The counts of the administrator's own institution, each with what it counts. */
 export function OverviewPanel() {
+  const hiddenFields = useHiddenCardFields();
   const t = messagesHr.institutionOverview;
   const [state, retry] = useRead(readOverview);
   if (state.kind === "loading") return <Waiting title={h.loading} />;
@@ -147,11 +149,11 @@ export function OverviewPanel() {
   const order = ["confirmedTeachers", "teacherCandidates", "teachersWithoutAffiliation", "courses", "students"] as const;
   return (
     <Card level={2} title={t.countsLabel}>
-      <p>{t.lead}</p>
+      {!hiddenFields.includes("intro") && <p>{t.lead}</p>}
       <KeyValueList items={order.map((key) => ({
         id: key,
         label: t.counts[key].label,
-        value: <>{number.format(counts[key])} <span>{key === "courses" || key === "students" ? notes[key] : t.counts[key].note}</span></>,
+        value: <>{number.format(counts[key])} {(!hiddenFields.includes("notes") || year === null) && <span>{key === "courses" || key === "students" ? notes[key] : t.counts[key].note}</span>}</>,
       }))} />
     </Card>
   );
@@ -484,6 +486,7 @@ function CourseRow({ course, hidden, meta, children }: CourseRowProps) {
 
 /** The courses of one academic year with their holder, team and groups, read only. Students are counted, never named. */
 export function CoursesPanel({ here }: { here?: string } = {}) {
+  const hiddenFields = useHiddenCardFields();
   const t = messagesHr.institutionCourses;
   const unnamed = messagesHr.teacherRoles.unnamed;
   const [asked, setAsked] = useReturnState<string | null>("admin-courses:year", null);
@@ -597,8 +600,8 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
           {courses.map((course) => (
             <CourseRow key={course.courseId} course={course} hidden={!visible.has(course)}
               meta={<>
-                <span>{count(course.students, t.enrolled)}</span>
-                <span>{t.holder}: {course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed)}</span>
+                {!hiddenFields.includes("students") && <span>{count(course.students, t.enrolled)}</span>}
+                {(!hiddenFields.includes("holder") || course.holder === null) && <span>{t.holder}: {course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed)}</span>}
               </>}>
               <p className={styles.line}>{t.team}: {course.team.length === 0 ? t.noTeam : names(course.team)}</p>
               <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />

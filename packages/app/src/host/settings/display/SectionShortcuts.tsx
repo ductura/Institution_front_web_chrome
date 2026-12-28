@@ -5,7 +5,7 @@ import "./appearance-settings-shortcuts.css";
 type Prefs = {pins:string[]; digits:Record<string,string>};
 const digits = [..."1234567890"];
 const categories = ["Raspored", "Ikone", "Pozadina", "Tipografija", "Boje i akcenti", "Stakleni prozori",
-  "Uvećanje prikaza", "Obavijesti", "Razmaci i oblik", "Pristupačnost", "Moj račun", "Radni prostori", "Pametne teme", "Povijest izgleda", "Izgled po zaslonu", "Sinkronizacija", "Animacije"];
+  "Uvećanje prikaza", "Obavijesti", "Razmaci i oblik", "Pristupačnost", "Moj račun", "Radni prostori", "Pametne teme", "Povijest izgleda", "Izgled po zaslonu", "Sinkronizacija", "Uredi element", "Sadržaj kartica", "Fokus", "Animacije"];
 
 function read(key:string):Prefs {
   const clean:Prefs = {pins:[],digits:{}};

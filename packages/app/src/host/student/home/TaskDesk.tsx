@@ -1,4 +1,5 @@
 "use client";
+import {useHiddenCardFields} from "../../settings/display/CardFields";
 
 import { hrCount, searchMatcher } from "@ductura/ui";
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
@@ -60,7 +61,7 @@ function PlanToday({ id, now }: { id: string; now: number }) {
   return step === undefined ? null : <span className={styles.planned}>{m.planToday.replace("{step}", step.text)}</span>;
 }
 
-function End({ row, now }: { row: TaskRow; now: number }) {
+function End({ row, now, showProgress }: { row: TaskRow; now: number; showProgress: boolean }) {
   if (row.kind === "predano") return <span className={styles.end}>{m.stamp}</span>;
   const days = daysTo(row.dueAt, now);
   const late = Date.parse(row.dueAt) < now;
@@ -68,12 +69,13 @@ function End({ row, now }: { row: TaskRow; now: number }) {
   const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "obavijest" ? m.noticeFirst : null;
   return (
     <span data-task-status="" className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
-      {text}{state === null ? <Pips id={row.id} /> : <em>{state}</em>}
+      {text}{state === null ? (showProgress && <Pips id={row.id} />) : <em>{state}</em>}
     </span>
   );
 }
 
 function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean }) {
+  const hidden = useHiddenCardFields();
   if ("draft" in item) {
     return (
       <>
@@ -87,9 +89,9 @@ function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean
   const date = leafDate(row.dueAt);
   return (
     <>
-      <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b><small>{weekdayOf(row.dueAt)?.short}</small></>}</span>
-      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong><span className={styles.course}>{row.course}</span>{row.kind === "rad" || row.kind === "zadatak" ? <PlanToday id={row.id} now={now} /> : null}</span>
-      <End row={row} now={now} />
+      <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b>{!hidden.includes("weekday") && <small>{weekdayOf(row.dueAt)?.short}</small>}</>}</span>
+      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong>{!hidden.includes("course") && <span className={styles.course}>{row.course}</span>}{!hidden.includes("today") && (row.kind === "rad" || row.kind === "zadatak") ? <PlanToday id={row.id} now={now} /> : null}</span>
+      <End row={row} now={now} showProgress={!hidden.includes("progress")} />
     </>
   );
 }
@@ -114,7 +116,7 @@ export type DeskProps = {
 
 /** "Moji zadaci": the semester on a line, the list and the chosen task beside it. */
 export function Desk({ rows, now, base, skice, instead, step = null, checking = false, onRetryStates, canStart = true }: DeskProps) {
-  const {value:{side,width,height,grid},edit}=useDesk();
+  const {value:{side,width,height,grid,sizes},edit}=useDesk();
   useEffect(()=>()=>edit(false),[edit]);
   useReturnScroll(now !== null && instead === undefined);
   const [tab, setTab] = useReturnState<Tab>("tasks:tab", "open");
@@ -214,7 +216,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
 
       {hasList ? (
-        <div data-task-layout={narrow ? "phone" : side} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk}>
+        <div data-task-layout={narrow ? "phone" : side} data-block-width={sizes?.tasks} style={sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
             <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>

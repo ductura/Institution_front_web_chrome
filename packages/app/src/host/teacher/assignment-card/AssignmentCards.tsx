@@ -1,4 +1,5 @@
 "use client";
+import {useHiddenCardFields} from "../../settings/display/CardFields";
 
 import { NewAnnouncement, TeacherDashboard, UpcomingDeadlines } from "./TeacherDashboard";
 import list from "./CourseList.module.css";
@@ -204,10 +205,10 @@ export function NewCourseLink() {
 
 // Grouped keeps collapsed cards mounted. Mount the team read only while
 // visible so reopening never reuses a previous enrolment count.
-function CourseEnrollment({ courseId }: { courseId: string }) {
+function CourseEnrollment({ courseId, hidden }: { courseId: string; hidden: boolean }) {
   const team = useTeam(courseId);
   const enrolled = team.done ? enrolledText(team.view) : null;
-  return enrolled ? <span>{enrolled}</span> : null;
+  return !hidden && enrolled ? <span>{enrolled}</span> : null;
 }
 
 /**
@@ -216,6 +217,7 @@ function CourseEnrollment({ courseId }: { courseId: string }) {
  */
 export function CourseListCard({ course, expanded = true }: { course: TeacherCourse; expanded?: boolean }) {
   const { base } = useHost();
+  const hiddenFields = useHiddenCardFields();
   const [tasksOpen, setTasksOpen] = useReturnState("teacher-courses:tasks:" + course.id, false);
   const now = Date.now();
   const next = nextDeadline(course, now);
@@ -241,10 +243,10 @@ export function CourseListCard({ course, expanded = true }: { course: TeacherCou
         )}
       </>}
       meta={<>
-        <span>{course.academicYear}</span>
-        {expanded ? <CourseEnrollment courseId={course.id} /> : null}
+        {!hiddenFields.includes("year") && <span>{course.academicYear}</span>}
+        {expanded ? <CourseEnrollment courseId={course.id} hidden={hiddenFields.includes("enrollment")} /> : null}
         <span>{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>
-        {next ? <span>{t.nextLine} {next.title}</span> : null}
+        {next && !hiddenFields.includes("next") ? <span>{t.nextLine} {next.title}</span> : null}
       </>}
       trail={clock === null ? undefined : <><b>{clock.time}</b><span>{clock.day}</span></>}
       actions={<TaskCardLink tone="primary" href={appHref(base, coursePagePath(course.id))} aria-label={`${t.openCourse}: ${course.name}`}>{t.openCourse}</TaskCardLink>} />
