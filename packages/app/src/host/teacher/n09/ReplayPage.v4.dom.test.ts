@@ -278,7 +278,9 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(changes[2]!.textContent).not.toContain(messagesHr.summary.evidenceKind);
   });
 
-  it.each(["teacher", "student"] as const)("%s: names an image linked to a table at its own step, including the step that assigns its id", async (role) => {
+  it.each([
+    ["teacher", "editor"], ["student", "editor"], ["teacher", "unattributed"], ["student", "unattributed"],
+  ] as const)("%s, %s: names an image linked to a table at its own step, including the step that assigns its id", async (role, source) => {
     const tableId = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1";
     const image = {
       nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc2", widthPercent: 60, align: "center", landscape: false,
@@ -289,10 +291,10 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       s => s.tr.insert(s.doc.content.size, s.schema.nodes.table!.create({
         nodeId: tableId, rows: [["A", "B"], ["12", "24"]], header: true, stripes: true, landscape: false,
       })),
-      s => s.tr.insert(s.doc.content.size, s.schema.nodes.image!.create({ ...image, nodeId: null }))
-        .setNodeAttribute(s.doc.content.size, "nodeId", image.nodeId),
+      { source, edit: s => s.tr.insert(s.doc.content.size, s.schema.nodes.image!.create({ ...image, nodeId: null }))
+        .setNodeAttribute(s.doc.content.size, "nodeId", image.nodeId) },
     ], [
-      s => s.tr.setNodeMarkup(s.doc.content.size - 1, undefined, { ...image, attachmentSha256: "1".repeat(64) }),
+      { source, edit: s => s.tr.setNodeMarkup(s.doc.content.size - 1, undefined, { ...image, attachmentSha256: "1".repeat(64) }) },
     ]], { version: 5 });
     serveV4([], record, {}, REVISION_ZERO_V5_JCS);
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
@@ -303,9 +305,11 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     press(m.last);
     expect(row()).toContain("Promijenjena slika");
     expect(spoken()).toContain("Promijenjena slika s vezom na tablicu.");
+    if (source === "unattributed") expect(spoken()).toContain("izvor nije opažen");
     press(m.stepBack);
     expect(row()).toContain("Dodana slika");
     expect(spoken()).toContain("Dodana slika s vezom na tablicu.");
+    if (source === "unattributed") expect(spoken()).toContain("izvor nije opažen");
     press(m.stepBack);
     expect(row()).not.toContain("slika");
     expect(spoken()).not.toContain("vezom na tablicu");
@@ -764,7 +768,8 @@ describe("the recorded table link of an image", () => {
     expect(chartEvent(replace, before, nodes(table, { ...linked, title: "Novo" }))).toBeNull();
     expect(chartEvent(replace, before, nodes(table, { ...linked, chartSource: { ...chartSource, kind: "bar" } }))).toBeNull();
     expect(chartEvent({ ...replace, blockIds: [tableId] }, before, nodes({ ...table, header: false }, linked))).toBeNull();
-    expect(chartEvent({ ...insert, source: "unattributed" }, nodes(table), before)).toBeNull();
+    expect(chartEvent({ ...insert, source: "paste" }, nodes(table), before)).toBeNull();
+    expect(chartEvent({ ...insert, source: "drop" }, nodes(table), before)).toBeNull();
     expect(chartEvent({ ...insert, studio: "continuation" }, nodes(table), before)).toBeNull();
   });
 

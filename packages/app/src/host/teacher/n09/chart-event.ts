@@ -8,7 +8,8 @@ export type ChartEvent = { title: string; detail: string; spoken: string };
 
 /** V5 §2.7. The link names a table. It cannot say who drew the image or that its contents match the table. */
 export function chartEvent(change: ReplayPlayerChange, before: Nodes | null, after: Nodes | null): ChartEvent | null {
-  if (!before || !after || change.source !== "editor" || change.suggestion || change.restore || change.studio
+  if (!before || !after || (change.source !== "editor" && change.source !== "unattributed")
+    || change.suggestion || change.restore || change.studio
     || (change.kind !== "insert" && change.kind !== "replace") || change.blockIds.length !== 1) return null;
   const id = change.blockIds[0];
   const added = change.kind === "insert";
