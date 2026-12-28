@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 
 import { originalType, PageTypePicker, parseType, usePageType, type PageType } from "./PageType";
 import { defaultPalette, PagePalette, parsePalette, usePalette, type Palette } from "./PagePalette";
+import { MotionPicker, useMotion } from "./MotionPicker";
+import { parseMotion, type Motion } from "./motion-catalogue";
 import { SavedLooks } from "./SavedLooks";
 import { QuickAppearance } from "./QuickAppearance";
 
@@ -73,10 +75,10 @@ function observeTheme(changed: () => void) {
   return () => observer.disconnect();
 }
 
-type Variant = { palette: Palette; name: string; background: Choice; type: PageType };
+type Variant = { motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
 function fresh(light: boolean): Collection {
-  return { items: [{ palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
+  return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
 }
 function read(key: string, light: boolean): Collection {
   const fallback = fresh(light);
@@ -85,14 +87,14 @@ function read(key: string, light: boolean): Collection {
     if (!raw) return fallback;
     const saved = JSON.parse(raw);
     // Migrate both the original background and the A/B comparison without writing on load.
-    if (saved?.id) return { items: [{ palette: defaultPalette, name: "A", background: parseBackground(raw), type: originalType }], selected: 0 };
+    if (saved?.id) return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: parseBackground(raw), type: originalType }], selected: 0 };
     const source: unknown[] = Array.isArray(saved?.items) ? saved.items : [saved?.a, saved?.b];
     const items: Variant[] = [];
     for (const entry of source.slice(0, 10)) {
       const row = entry as Partial<Variant> | null;
       if (!row?.background) continue;
       const name = typeof row.name === "string" ? row.name.trim().slice(0, 28) : "";
-      items.push({ palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
+      items.push({ motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
         background: parseBackground(JSON.stringify(row.background)), type: parseType(row.type) });
     }
     const selected = saved.selected === "b" ? 1 : saved.selected;
@@ -100,19 +102,20 @@ function read(key: string, light: boolean): Collection {
   } catch { return fallback; }
 }
 
-export function StudentBackground({ owner }: { owner: string }) {
+export function StudentBackground({ owner, route = "" }: { owner: string; route?: string }) {
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
   const storage = "ductura.student.background.v1." + owner;
-  return <PageAppearance key={storage} storage={storage} light={light} />;
+  return <PageAppearance key={storage} route={route} storage={storage} light={light} />;
 }
 
-function PageAppearance({ storage, light }: { storage: string; light: boolean }) {
+function PageAppearance({ storage, light, route }: { route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
   const [dark, setDark] = useState(() => read(storage, false));
   const [pale, setPale] = useState(() => read(storage + ".light", true));
   const pair = light ? pale : dark;
   const current = pair.items[pair.selected]!;
   const { background: choice, type } = current;
+  useMotion(current.motion, route);
   usePageType(type);
   usePalette(current.palette, light);
   const [temporary, warn] = useState(false);
@@ -211,6 +214,7 @@ function PageAppearance({ storage, light }: { storage: string; light: boolean })
   </fieldset></>;
   const typography = <PageTypePicker value={type} change={next => patch({ type: next })} />;
   return slot ? createPortal(<>{saved}
+    <MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />
     <PagePalette value={current.palette} light={light} change={palette => patch({ palette })} />
     {background}{typography}</>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />;

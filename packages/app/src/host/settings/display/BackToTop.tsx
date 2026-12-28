@@ -28,6 +28,6 @@ export function BackToTop() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }}>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h14M6 13l6-6 6 6M12 7v14"/></svg>
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 11l7-7 7 7M12 4v16"/></svg>
   </button>;
 }

@@ -965,3 +965,84 @@ html[data-theme="light"] .openPalette span { background:var(--page-accent,#76551
   .appearancePanel .toneSample { display:none; }
   .appearancePanel .pagePalette label { padding:2px 0; }
 }
+
+/* Keep the visible controls compact while retaining a 44px touch target. */
+.quickAppearance button:is(.lookToggle,.backTop) {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  padding:0;
+  border:0;
+  box-shadow:none;
+  background:transparent;
+}
+html[data-theme="light"] .quickAppearance button:is(.lookToggle,.backTop) { background:transparent; }
+.quickAppearance button:is(.lookToggle,.backTop)::before {
+  content:"";
+  grid-area:1/1;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  border:1px solid var(--line-ui);
+  background:linear-gradient(#1b1c1ebd,#1b1c1ebd),var(--student-background,#171719);
+  box-shadow:0 2px 9px #0002;
+}
+html[data-theme="light"] .quickAppearance button:is(.lookToggle,.backTop)::before {
+  background:linear-gradient(#ffffffa6,#ffffffa6),var(--student-background,#fff);
+}
+.quickAppearance button:is(.lookToggle,.backTop) svg { grid-area:1/1; position:relative; width:15px; height:15px; }
+.quickAppearance button.backTop { bottom:100%; }
+.appearancePanel .motionCatalogue { margin-top:12px; border-block:1px solid var(--appearance-line); }
+.motionCatalogue summary { display:flex; align-items:center; min-height:46px; gap:8px; cursor:pointer; font-weight:600; }
+.motionCatalogue summary span { font-size:12px; font-weight:400; margin-left:auto; }
+.motionCatalogue summary::after { content:"+"; font-size:18px; }
+.motionCatalogue[open] summary::after { content:"−"; }
+.appearancePanel .motionCatalogue select { max-width:60%; }
+.appearancePanel .motionStage {
+  display:grid;
+  place-items:center;
+  height:102px;
+  background:var(--appearance-wash);
+  border-radius:14px;
+  overflow:hidden;
+}
+.motionStage [data-example] {
+  display:grid;
+  place-items:center;
+  padding:12px 18px;
+  font:500 15px "Ductura UI",sans-serif;
+  background:var(--page-accent,#e3c285);
+  border-radius:10px;
+  color:#141414;
+}
+html[data-theme="light"] .motionStage [data-example] { background:var(--page-accent,#76551e); color:white; }
+.motionStage progress { width:95px; height:7px; accent-color:currentColor; }
+.motionStage [data-example="page"] { font-family:"Ductura Literata",serif; font-size:21px; }
+.motionStage [data-example="tabs"] { border-radius:26px; }
+.motionStage [data-example="dialog"] { padding:21px 30px; }
+.appearancePanel .motionOptions,.appearancePanel .motionActions {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+  margin-bottom:12px;
+}
+.appearancePanel .motionOptions { max-height:190px; overflow:auto; }
+.appearancePanel .motionCatalogue button { min-height:44px; font-size:13px; border-radius:10px; padding:4px; background:var(--appearance-wash); }
+.appearancePanel .motionOptions button[aria-pressed=true] { border:1px solid currentColor; }
+.appearancePanel .motionCatalogue .repeatMotion { width:100%; background:none; }
+.appearancePanel .motionActions { margin-top:10px; }
+.appearancePanel .motionActions button:first-child { background:#e7e7e5; color:#151515; }
+html[data-theme="light"] .appearancePanel .motionActions button:first-child { color:white; background:#242424; }
+.appearancePanel .motionCatalogue small { display:block; }
+@media (min-width:1101px) { .motionCatalogue { scroll-margin-top:106px; } }
+@media (max-width:1100px) {
+  .appearancePanel:has(.motionCatalogue[open]) { height:min(76dvh,610px); }
+  .appearancePanel .motionStage { height:80px; }
+  .appearancePanel .motionOptions { max-height:clamp(92px,20dvh,150px); }
+  .appearancePanel .motionCatalogue .repeatMotion { min-height:44px; }
+}
+@media (max-height:540px) {
+  .appearancePanel:has(.motionCatalogue[open]) { height:95dvh; }
+  .appearancePanel .motionStage { height:65px; }
+}
