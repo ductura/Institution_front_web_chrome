@@ -165,6 +165,10 @@ function openTab() {
   draw(true);
   return {
     key, draw, write: () => update(),
+    type: (text: string) => {
+      editor.state = editor.state.apply(editor.state.tr.insertText(text));
+      update();
+    },
     leave: () => window.dispatchEvent(new Event("pagehide")),
     close: () => { flushSync(() => root.unmount()); dom.remove(); },
   };
@@ -234,6 +238,41 @@ it("a page closed before it sees the other tab's change to the storage writes no
     expect(sessionStorage.length).toBe(0);
   } finally {
     tab.close();
+    sessionStorage.clear();
+    localStorage.clear();
+  }
+});
+
+it("keeps the last input after visibilitychange without a timer, only for the owner who opened the work", () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  sessionStorage.clear();
+  localStorage.clear();
+  claimDevice(ANA);
+  const tab = openTab();
+  const saved = () => JSON.parse(localStorage.getItem(tab.key) ?? "null");
+  try {
+    tab.type("a");
+    tab.type("b");
+    expect(saved()).toEqual({ block: "body", offset: 5 });
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(saved()).toEqual({ block: "body", offset: 6 });
+
+    // A mobile keyboard may commit a final letter after the page is already hidden.
+    tab.type("č");
+    expect(saved()).toEqual({ block: "body", offset: 7 });
+
+    claimDevice(BOR);
+    tab.type("d");
+    expect(sessionStorage.getItem(tab.key)).toBeNull();
+    expect(saved()).toBeNull();
+    claimDevice(ANA);
+    expect(saved()).toEqual({ block: "body", offset: 7 });
+  } finally {
+    tab.close();
+    visibility.mockRestore();
+    vi.useRealTimers();
     sessionStorage.clear();
     localStorage.clear();
   }

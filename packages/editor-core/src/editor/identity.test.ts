@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createTextAnchor, resolveTextAnchor } from "../document/collaboration/anchor";
 import type { NodeId } from "../document/document";
 
+import { rotateBlocks } from "./identity";
 import { asMovedText } from "./moved-text";
 import { tiptapToCanonical, type TiptapDocumentJSON, type TiptapNodeJSON } from "./interop";
 import { createEditorExtensions, ID_CARRYING_TYPES, NODE_ID_ATTRIBUTE } from "./schema";
@@ -656,5 +657,25 @@ describe.each(ID_CARRYING_TYPES)("block identity (%s)", (type) => {
     expect(rewritten.map((entry) => resolveTextAnchor(anchor, entry.id as NodeId, entry.text).status)).toEqual(
       Array.from({ length: 7 }, () => "missing"),
     );
+  });
+});
+
+describe("closed block rotations", () => {
+  it.each(["claim", "wrong spans", "extra step", "duplicate outside"])("still repairs ids with %s", (mode) => {
+    const editor = open({ type: "doc", content: [
+      block("heading", ID_A, "Isti."), block("heading", ID_B, "Isti."),
+      block("paragraph", mode === "duplicate outside" ? ID_A : ID_C, "Kraj."),
+    ] });
+    const { state } = editor;
+    const a = state.doc.child(0), b = state.doc.child(1);
+    const pivot = a.nodeSize, to = pivot + b.nodeSize;
+    const tr = mode === "claim"
+      ? asMovedText(state.tr.replaceWith(0, to, [b, a]), [{ from: pivot, to, at: 0 }, { from: 0, to: pivot, at: b.nodeSize }])
+      : rotateBlocks(state, 0, pivot, to);
+    if (mode === "wrong spans") asMovedText(tr, [{ from: 0, to: pivot, at: 0 }, { from: pivot, to, at: pivot }]);
+    if (mode === "extra step") tr.insertText("!", to + 1);
+    editor.view.dispatch(tr);
+    expectNew(idOfText(editor, "Isti."), 2);
+    editor.destroy();
   });
 });
