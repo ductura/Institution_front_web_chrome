@@ -114,7 +114,7 @@ export type DeskProps = {
 
 /** "Moji zadaci": the semester on a line, the list and the chosen task beside it. */
 export function Desk({ rows, now, base, skice, instead, step = null, checking = false, onRetryStates, canStart = true }: DeskProps) {
-  const {value:{side},edit}=useDesk();
+  const {value:{side,width,height,grid},edit}=useDesk();
   useEffect(()=>()=>edit(false),[edit]);
   useReturnScroll(now !== null && instead === undefined);
   const [tab, setTab] = useReturnState<Tab>("tasks:tab", "open");
@@ -214,7 +214,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
 
       {hasList ? (
-        <div data-task-layout={narrow ? "phone" : side} className={replaced ? undefined : styles.desk}>
+        <div data-task-layout={narrow ? "phone" : side} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
             <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>

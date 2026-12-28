@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore,useRef,useImperativeHandle,type Ref } from "react";
 import { createPortal } from "react-dom";
 
+import { parseShape, ShapeSettings, usePageShape, type PageShape } from "./PageShape";
 import {PreviewRange} from "./PreviewRange";
 import { warmFonts,originalType, PageTypePicker, parseType, usePageType, type PageType } from "./PageType";
 import { defaultPalette, PagePalette, parsePalette, usePalette, type Palette } from "./PagePalette";
@@ -85,7 +86,7 @@ function observeTheme(changed: () => void) {
 }
 
 type Snapshot = {profile:Preferences;desk:ReturnType<typeof deskSettings>;zoom:number};
-type Variant = Glass & {snapshot?:Snapshot; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
+type Variant = Glass & {shape?:PageShape; snapshot?:Snapshot; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
 function fresh(light: boolean): Collection {
   return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
@@ -106,7 +107,7 @@ function read(key: string, light: boolean, snapshot?: string | null): Collection
       const name = typeof row.name === "string" ? row.name.trim().slice(0, 28) : "";
       const snapshot=row.snapshot ? {profile:parseAppearance(JSON.stringify(row.snapshot.profile)),
         desk:deskSettings(JSON.stringify(row.snapshot.desk)),zoom:zoomLevel(row.snapshot.zoom)} : undefined;
-      items.push({ snapshot,...readGlass(row), motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
+      items.push({ snapshot,shape:parseShape(row.shape),...readGlass(row), motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
         background: parseBackground(JSON.stringify(row.background)), type: parseType(row.type) });
     }
     const selected = saved.selected === "b" ? 1 : saved.selected;
@@ -195,6 +196,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     const base=fresh(light).items[0]!;
     const original=deskSettings(null);
     const next:Variant={...base,name:current.name};
+    if(keep.includes("Razmaci i oblik"))next.shape=current.shape;
     if(keep.includes("Pozadina"))next.background=current.background;
     if(keep.includes("Tipografija"))next.type=current.type;
     if(keep.includes("Boje i akcenti"))next.palette=current.palette;
@@ -227,8 +229,8 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
       e.preventDefault();
       const detail=(e as CustomEvent<Request>).detail;
       const bg=current.background;
-      const clean=bg.id==="black" && !bg.mirror && !Object.keys(bg.settings).length &&
-        !current.type.face && !current.type.heading && !current.type.spacing && current.type.size===100 && current.type.weight===400 &&
+      const clean=!current.shape && bg.id==="black" && !bg.mirror && !Object.keys(bg.settings).length &&
+        !current.type.face && !current.type.heading && !current.type.spacing && !current.type.leading && current.type.size===100 && current.type.weight===400 &&
         !current.solid && current.blur===undefined && current.transparency===undefined &&
         current.reflection===undefined && current.saturation===undefined && current.angle===undefined &&
         (!current.notice || current.notice==="Usklađene") && (!current.noticeSize||current.noticeSize===100) &&
@@ -244,6 +246,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   });
   useEffect(()=>ask(undefined),[slot,light]);
   const saved = <SavedLooks key={String(light)} names={pair.items.map(row => row.name)} active={pair.selected}
+    exportLook={()=>JSON.stringify({format:"Ductura Look",version:1,theme:light?"light":"dark",look:{...current,snapshot}},null,2)}
     choose={activate} rename={name => patch({ name })}
     copy={name => {
       if (pair.items.length < 10) save({ items: [...pair.items.map((v,i)=>i===pair.selected?{...v,snapshot}:v), { ...current, name, snapshot }], selected: pair.items.length });
@@ -318,6 +321,8 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
       ["Stakleni prozori", current.solid ? "Isključeno" : (current.transparency ?? (light ? 12 : 18)) + "%", "M4 4h12v12H4zM9 19v1h11V9h-1M7 11l4-4", <WindowGlass trial={stage} key={String(light) + pair.selected} value={current} light={light} change={patch} />],
       ["Uvećanje prikaza", zoom.level + "%", "M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M7 10h6m-3-3v6", zoom.control],
       ["Obavijesti", current.notice ?? "Usklađene", "M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3zM10 20h4", <NoticeSettings value={current} change={patch} preview={notice=>stage(notice ? {notice} : {})} />],
+      ["Razmaci i oblik", current.shape ? "Prilagođeno" : "Zadano", "M4 10V7q0-3 3-3h10q3 0 3 3v3M4 14v3q0 3 3 3h10q3 0 3-3v-3M8 12h8", <ShapeSettings key={String(light)+pair.selected} value={current.shape}
+        preview={shape=>stage(shape ? {shape} : {})} change={shape=>patch({shape})} />],
     ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
   </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />}</>;
@@ -349,6 +354,7 @@ function LiveSurface({current,light,handle}:{current:Variant;light:boolean;handl
   useWindowGlass(live,light);
   usePageType(live.type);
   usePalette(live.palette,light);
+  usePageShape(live.shape);
   const choice=live.background;
   const [id,,gradient,depth,texture]=presets.find(([name])=>name===choice.id)??presets[0];
   const tune=choice.settings[id]??{depth,texture};

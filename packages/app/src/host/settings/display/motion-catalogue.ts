@@ -74,12 +74,60 @@ type Catalogue = Omit<Group,"effects"> & {effects:(Recipe|Sequence)[]};
 export const groups = Object.fromEntries((Object.keys(classic) as Part[]).map(part=>[
   part,{...classic[part],effects:[...classic[part].effects,...sequences[part]]}
 ])) as Record<Part,Catalogue>;
-export type Tuning = { strength: number; speed: number };
+export const curves = {
+  auto:"Zadana", linear:"Ravnomjerno", "ease-in":"Ubrzanje", "ease-out":"Usporavanje", "ease-in-out":"Meki prijelaz",
+};
+export const directions = { auto:"Izvorni", up:"Gore", down:"Dolje", left:"Lijevo", right:"Desno" };
+export type Tuning = {
+  strength:number; speed:number; duration?:number; delay?:number; elasticity?:number;
+  curve?:keyof typeof curves; direction?:keyof typeof directions;
+};
 export const standard: Tuning = { strength: 135, speed: 100 };
-export type Motion = Partial<Record<Part, number>> & { tuning?: Partial<Record<Part, Tuning>> };
 export const parts = Object.keys(groups) as Part[];
+// Presets are defaults only. Keep the saved per-part overrides independent of the selected style.
+const styles = {
+  Minimal: {strength:55,speed:140,curve:"ease-out"},
+  Smooth: {strength:90,speed:95,curve:"ease-in-out"},
+  Elegant: {strength:70,speed:80,curve:"ease-out",delay:30},
+  Fluid: {strength:105,speed:90,curve:"ease-in-out",elasticity:25},
+  Spring: {strength:125,speed:115,curve:"ease-out",elasticity:85},
+  Cinematic: {strength:120,speed:70,curve:"ease-in-out",delay:55},
+} satisfies Record<string,Tuning>;
+type Style = keyof typeof styles;
+export const motionStyles=Object.keys(styles) as Style[];
+const defaults:Record<Part,Record<Style,number>>={
+  // The six columns correspond to the styles above, keyed to avoid order-dependent lookup.
+  page:    {Minimal:10,Smooth:1,Elegant:7,Fluid:20,Spring:23,Cinematic:12},
+  dialog:  {Minimal:8,Smooth:11,Elegant:7,Fluid:21,Spring:19,Cinematic:13},
+  hover:   {Minimal:14,Smooth:0,Elegant:9,Fluid:15,Spring:25,Cinematic:16},
+  press:   {Minimal:0,Smooth:3,Elegant:8,Fluid:12,Spring:10,Cinematic:18},
+  menu:    {Minimal:9,Smooth:0,Elegant:5,Fluid:18,Spring:15,Cinematic:10},
+  content: {Minimal:9,Smooth:1,Elegant:7,Fluid:17,Spring:16,Cinematic:11},
+  tabs:    {Minimal:6,Smooth:4,Elegant:7,Fluid:11,Spring:9,Cinematic:14},
+  status:  {Minimal:7,Smooth:0,Elegant:8,Fluid:14,Spring:11,Cinematic:12},
+  loading: {Minimal:7,Smooth:0,Elegant:6,Fluid:8,Spring:15,Cinematic:11},
+  drop:    {Minimal:6,Smooth:1,Elegant:4,Fluid:7,Spring:2,Cinematic:9},
+  focus:   {Minimal:0,Smooth:1,Elegant:2,Fluid:8,Spring:4,Cinematic:10},
+  expand:  {Minimal:3,Smooth:0,Elegant:5,Fluid:6,Spring:4,Cinematic:8},
+  check:   {Minimal:0,Smooth:2,Elegant:5,Fluid:6,Spring:1,Cinematic:9},
+};
+export type Motion = Partial<Record<Part, number>> & { style?:Style; tuning?: Partial<Record<Part, Tuning>> };
+export function resolveMotion(value:Motion):Motion {
+  const style=value.style;
+  if(!style)return value;
+  const result={...value,tuning:{...value.tuning}};
+  for(const part of parts)if(value[part]===undefined){
+    result[part]=defaults[part][style];
+    result.tuning[part]=styles[style];
+  }
+  return result;
+}
+const bounded=(n:number|undefined,min:number,max:number):n is number=>
+  typeof n==="number" && Number.isInteger(n) && n>=min && n<=max;
 export function parseMotion(raw: unknown): Motion {
   const clean: Motion = {};
+  const style=(raw as Motion|null)?.style;
+  if(style && motionStyles.includes(style))clean.style=style;
   if (raw && typeof raw === "object") for (const part of parts) {
     const index = (raw as Motion)[part];
     if (typeof index === "number" && Number.isInteger(index) && groups[part].effects[index]) {
@@ -87,7 +135,13 @@ export function parseMotion(raw: unknown): Motion {
       const t = (raw as Motion).tuning?.[part];
       if (t && Number.isInteger(t.strength) && t.strength >= 50 && t.strength <= 200 &&
           Number.isInteger(t.speed) && t.speed >= 50 && t.speed <= 150) {
-        (clean.tuning ??= {})[part] = { strength: t.strength, speed: t.speed };
+        const result:Tuning={strength:t.strength,speed:t.speed};
+        if(bounded(t.duration,80,1600))result.duration=t.duration;
+        if(bounded(t.delay,0,400))result.delay=t.delay;
+        if(bounded(t.elasticity,0,100))result.elasticity=t.elasticity;
+        if(typeof t.curve==="string" && Object.hasOwn(curves,t.curve))result.curve=t.curve;
+        if(typeof t.direction==="string" && Object.hasOwn(directions,t.direction))result.direction=t.direction;
+        (clean.tuning ??= {})[part] = result;
       }
     }
   }
@@ -100,27 +154,42 @@ export const reduced = () => document.documentElement.matches('[data-animation="
 function isSequence(recipe:Recipe|Sequence):recipe is Sequence {
   return typeof recipe[1] === "string";
 }
+export function durationMs(part:Part,index:number,tuning:Tuning){
+  const group=groups[part], recipe=group.effects[index];
+  const base=recipe && isSequence(recipe) ? Math.max(420,group.duration,recipe.length*90) : group.duration;
+  return tuning.duration ?? Math.round(base*100/tuning.speed);
+}
+function poses(recipe:Recipe|Sequence,enter:boolean,strength:number):Keyframe[]{
+  if(isSequence(recipe))return trajectoryFrames(recipe,enter,strength);
+  const [,x,y,scale,rotate,opacity]=recipe;
+  const factor=strength/100;
+  const pose={translate:x*factor+"px "+y*factor+"px",scale:String(1+(scale-1)*factor),
+    rotate:rotate*factor+"deg",opacity:Math.max(0,1-(1-opacity)*factor)};
+  return enter?[pose,{}]:[{},pose,{}];
+}
 const running = new WeakMap<Element, Animation>();
 export function play(target: Element, part: Part, index: number, tuning = standard) {
-  const group = groups[part];
-  const recipe = group.effects[index];
+  const group=groups[part],recipe=group.effects[index];
   if (!recipe || !target.animate || reduced()) return;
   running.get(target)?.cancel();
-  if (isSequence(recipe)) {
-    const animation=target.animate(trajectoryFrames(recipe,group.enter,tuning.strength),{
-      duration:Math.round(Math.max(420,group.duration,recipe.length*90)*100/tuning.speed),
-      easing:group.enter?"cubic-bezier(.24,.62,.34,1)":"ease-in-out",
-    });
-    running.set(target,animation);
-    return animation;
+  const keyPoses=poses(recipe,group.enter,tuning.strength);
+  const {direction,curve,elasticity=0,delay=0}=tuning;
+  if(direction && direction!=="auto"){
+    const distance=(group.enter?18:4)*tuning.strength/100;
+    const d=group.enter?-distance:distance;
+    const offset={up:[0,-d],down:[0,d],left:[-d,0],right:[d,0]}[direction];
+    const peak=group.enter?0:1;
+    keyPoses[peak]={...keyPoses[peak],translate:offset.join("px ")+"px"};
   }
-  const [, x, y, scale, rotate, opacity] = recipe;
-  const factor = tuning.strength / 100;
-  const pose = { translate: x * factor + "px " + y * factor + "px", scale: String(1 + (scale - 1) * factor),
-    rotate: rotate * factor + "deg", opacity: Math.max(0, 1 - (1 - opacity) * factor) };
-  const animation = target.animate(group.enter ? [pose, {}] : [{}, pose, {}], {
-    duration: Math.round(group.duration * 100 / tuning.speed), easing: group.enter ? "cubic-bezier(.18,.76,.22,1)" : "ease-in-out",
+  if(elasticity){
+    const bounce=elasticity*(group.enter ? .00055 : .0009);
+    keyPoses.splice(-1,0,{scale:String(1+bounce)},{scale:String(1-bounce*.35)});
+  }
+  const natural=group.enter?(isSequence(recipe)?"cubic-bezier(.24,.62,.34,1)":"cubic-bezier(.18,.76,.22,1)"):"ease-in-out";
+  const animation=target.animate(keyPoses,{
+    duration:durationMs(part,index,tuning),delay,fill:group.enter?"backwards":"none",
+    easing:curve && curve!=="auto"?curve:natural,
   });
-  running.set(target, animation);
+  running.set(target,animation);
   return animation;
 }

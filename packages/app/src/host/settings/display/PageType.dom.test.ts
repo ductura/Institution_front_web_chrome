@@ -27,10 +27,13 @@ it("restores local font pairs and lets a title override follow the profile body"
   const css = document.documentElement.style;
   const render = (value: unknown) => act(() => root.render(h(Preview, parseType(value))));
   try {
-    render({face: "Inter", heading: "Fraunces"});
+    render({face: "Inter", heading: "Fraunces", leading:175});
+    expect(document.documentElement.dataset.typeLeading).toBe("175");
+    expect(parseType({leading:-10})).toEqual(originalType);
     expect(css.getPropertyValue("--page-type-body")).toContain("Inter Variable");
     expect(css.getPropertyValue("--page-type-head")).toContain("Fraunces Variable");
     render({heading: "Lora"});
+    expect(document.documentElement.dataset.typeLeading).toBeUndefined();
     expect(css.getPropertyValue("--page-type-body")).toBe("");
     expect(css.getPropertyValue("--page-type-head")).toContain("Lora Variable");
     render({face: "Manrope", heading: "missing"});
