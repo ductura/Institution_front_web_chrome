@@ -92,7 +92,7 @@ export function applyNewWorkSkeleton(editor: Editor | null, profile: RuleProfile
   const tr = asAppChange(editor.state.tr);
   tr.replaceWith(0, tr.doc.content.size, nodes);
   editor.view.dispatch(tr);
-  return nodes.length;
+  return editor.state.doc.eq(tr.before) ? null : nodes.length;
 }
 
 export type StructureSection = { readonly key: string; readonly title: string; readonly present: boolean; readonly byRules: boolean };
@@ -157,5 +157,5 @@ export function addMissingStructure(editor: Editor | null, profile: RuleProfile 
   const tr = asAppChange(editor.state.tr);
   for (const [at, nodes] of [...inserts].sort((a, b) => b[0] - a[0])) tr.insert(at, nodes);
   editor.view.dispatch(tr);
-  return count;
+  return editor.state.doc.eq(tr.before) ? null : count;
 }

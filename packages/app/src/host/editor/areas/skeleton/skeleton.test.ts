@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // WEB-V21-DRU-KOSTUR: the skeleton adds headings only, at the end, once, and only after confirmation.
 import { Editor } from "@tiptap/core";
-import type { Transaction } from "@tiptap/pm/state";
+import { Plugin, type Transaction } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
@@ -50,6 +50,28 @@ describe("applySkeleton", () => {
     const before = JSON.stringify(e.getJSON());
     expect(applySkeleton(e, [])).toBe(0);
     expect(JSON.stringify(e.getJSON())).toBe(before);
+  });
+  it("reports a refused insertion, then adds identified headings in one undoable retry", () => {
+    const nodeId = "00000000-0000-4000-8000-000000000001";
+    const e = editorWith([{ ...p("Tekst."), attrs: { nodeId } }]);
+    const before = e.state.doc;
+    let blocked = true;
+    e.registerPlugin(new Plugin({ filterTransaction: (tr) => !tr.docChanged || !blocked }));
+    const chosen = ["Uvod", "Zaključak"];
+    expect(applySkeleton(e, chosen)).toBeNull();
+    expect(e.state.doc).toBe(before);
+    expect(e.can().undo()).toBe(false);
+
+    blocked = false;
+    expect(applySkeleton(e, chosen)).toBe(2);
+    expect(heads(e)).toEqual(chosen);
+    expect(e.state.doc.child(0).eq(before.child(0))).toBe(true);
+    const ids = e.state.doc.content.content.map((node) => node.attrs.nodeId);
+    expect(ids[0]).toBe(nodeId);
+    expect(ids.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
+    expect(new Set(ids).size).toBe(3);
+    expect(e.commands.undo()).toBe(true);
+    expect(e.state.doc.eq(before)).toBe(true);
   });
   it("adds only headings at the end", () => {
     const e = editorWith([h("Naslov", 1), p("Tekst.")]);
