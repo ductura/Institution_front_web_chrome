@@ -126,3 +126,33 @@ it.each([
   expect(button(m.read)).toBeUndefined();
   expect(read).not.toHaveBeenCalled();
 });
+
+it.each(["waiting", "scrolled", "left", "closed", "stale"])("only reveals the answer for the reader still waiting at the button: %s", async (mode) => {
+  let finish!: (value: "unused") => void;
+  let current = true;
+  read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const { details, toggle, button } = await mount({ ...teacher, current: () => current });
+  toggle(true);
+  const trigger = button(m.read);
+  const answer = details.querySelector<HTMLElement>("[role=status]")!;
+  const reveal = vi.fn();
+  answer.scrollIntoView = reveal;
+  Object.defineProperty(answer, "getClientRects", { value: () => [new DOMRect(16, 772, 328, 41)] });
+  vi.stubGlobal("scrollY", 0);
+  act(() => { trigger.focus(); trigger.click(); });
+  expect(reveal).not.toHaveBeenCalled();
+  if (mode === "scrolled") vi.stubGlobal("scrollY", 120);
+  if (mode === "left") button(m.first).focus();
+  if (mode === "closed") toggle(false);
+  if (mode === "stale") current = false;
+  const focused = document.activeElement;
+  await act(async () => finish("unused"));
+  expect(document.activeElement).toBe(focused);
+  if (mode === "waiting") {
+    expect(reveal).toHaveBeenCalledExactlyOnceWith({ block: "nearest", behavior: "instant" });
+    act(() => trigger.click());
+    expect(reveal).toHaveBeenCalledTimes(1);
+  } else {
+    expect(reveal).not.toHaveBeenCalled();
+  }
+});

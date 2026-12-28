@@ -2,6 +2,7 @@
 // ED-POB-94: a click on the caption or the source of a table, a picture or a listing opens its fields; saving is one undo
 // step that touches only what changed, and a work that cannot be written in opens nothing.
 import { Editor, type JSONContent } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -124,10 +125,48 @@ describe("CaptionHost", () => {
     askForCaption(editor.view.dom, { pos });
   });
 
+  it("writes the image description in place, cancels and undoes without changing the caption", async () => {
+    await render(5);
+    const canvas = editor.view.dom.querySelector("figure canvas")!;
+    const before = attrs("image");
+    await click("[data-image-alt] button");
+    expect(line()?.getAttribute("aria-label")).toBe("Opis slike za čitač zaslona");
+    await write("Tri gredice");
+    await key("Enter");
+    expect(attrs("image")).toEqual({ ...before, alt: "Tri gredice" });
+    expect(canvas.getAttribute("aria-label")).toBe("Tri gredice");
+    await click("[data-image-alt] button");
+    expect(line()?.textContent).toBe("Tri gredice");
+    await write("Drugi opis");
+    await key("Escape");
+    expect(attrs("image").alt).toBe("Tri gredice");
+    act(() => { editor.commands.undo(); });
+    expect(attrs("image")).toEqual(before);
+    expect(canvas.getAttribute("aria-label")).toBe("Vrt");
+    editor.setEditable(false);
+    await click("[data-image-alt] button");
+    expect(line()).toBeNull();
+  });
+
+  it("retains a refused description in the caption window for retry", async () => {
+    await render(5);
+    let refuse = true;
+    editor.registerPlugin(new Plugin({ filterTransaction: tr => !tr.docChanged || !refuse }));
+    await click("[data-image-alt] button");
+    await write("Tri gredice");
+    await key("Enter");
+    expect(attrs("image").alt).toBeFalsy();
+    expect(inputs()[2]?.value).toBe("Tri gredice");
+    refuse = false;
+    await press("Spremi");
+    expect(attrs("image").alt).toBe("Tri gredice");
+  });
+
   it("offers the picture's description only in a document that can hold it", async () => {
     await render();
     await askImage();
     expect(inputs()).toHaveLength(2);
+    expect(editor.view.dom.querySelector("[data-image-alt]")).toBeNull();
     act(() => root!.unmount()); root = null; editor.destroy(); document.body.replaceChildren();
     await render(5);
     await askImage();

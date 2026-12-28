@@ -78,10 +78,13 @@ export function listItemBackspaceV5(editor: Editor): boolean {
  */
 export function shiftListLevel(editor: Editor, by: 1 | -1): boolean {
   const { state } = editor;
-  const { from, to, $from } = state.selection;
+  const { from, to, $from, $to } = state.selection;
   if (!LIST_ITEMS.includes($from.parent.type.name)) return false;
   const items: { pos: number; node: PmNode }[] = [];
-  state.doc.nodesBetween(from, to, (node, pos) => {
+  // nodesBetween includes the next block's opening token even when no text in it is selected.
+  // A caret at that same position still acts on its own item.
+  const end = from !== to && $to.depth === 1 && $to.parentOffset === 0 ? $to.before(1) : to;
+  state.doc.nodesBetween(from, end, (node, pos) => {
     if (LIST_ITEMS.includes(node.type.name)) items.push({ pos, node });
     return !node.isTextblock;
   });

@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
-import { commentsPort } from "./port";
+import { commentExcerpt } from "./model";
+import { commentOf, commentsPort } from "./port";
 import { ANCHOR, fakeRoute } from "./fake-route.test";
 
 const T1 = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -23,7 +24,41 @@ describe("commentsPort over src/client/comments", () => {
     expect(read.comments[1]!.place.lost).toBe(true);
     // T2 has no anchor: it is a general comment, not a comment whose passage was deleted.
     expect(read.comments.map((c) => c.general)).toEqual([false, true]);
+    expect(read.comments.map(commentExcerpt)).toEqual(["„kućno kompostiranje”", null]);
     expect(route.calls).toEqual([{ action: "list", body: { documentId: "doc-demo-1" } }]);
+  });
+
+  it("keeps a title or node quote without inventing a text range or treating it as general", () => {
+    for (const place of [{ type: "title", quote: "Mlin" }, { type: "node", nodeId: ANCHOR.nodeId, quote: "Tablica 1" },
+      { type: "node", nodeId: ANCHOR.nodeId, quote: "" }, { type: "node", nodeId: ANCHOR.nodeId, quote: "   " }] as const) {
+      const comment = commentOf({ id: T1, number: 1, state: "open", anchor: null, place, revision: 1, comments: [] },
+        { locate: () => { throw new Error("a node has no text anchor"); } });
+      expect(comment.general).toBe(false);
+      expect(comment.subject).toBe(place.type);
+      expect(commentExcerpt(comment)).toBe(place.type === "title" ? "Komentar uz naslov rada „Mlin”"
+        : place.quote.trim() ? "Komentar uz blok rada „Tablica 1”" : "Komentar uz blok rada");
+      expect(comment.place).toEqual({ from: 0, to: 0, quote: place.quote, lost: true });
+    }
+    const invalid = commentOf({ id: T1, number: 1, state: "open", anchor: null, invalidAnchor: true, revision: 1, comments: [] }, {});
+    expect(invalid.general).toBe(false);
+    expect(invalid.subject).toBeUndefined();
+    expect(commentExcerpt(invalid)).toBeNull();
+  });
+
+  it("does not confirm a general write from a newer node comment with the same body", async () => {
+    const route = fakeRoute();
+    const options = { ...route.options, fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+      const answer = await route.fetchImpl(url, init);
+      if (!String(url).endsWith("/list")) return answer;
+      const { comments } = await answer.json() as { comments: Record<string, unknown>[] };
+      const last = comments.at(-1)!;
+      comments.push({ ...last, threadId: "aaaaaaaa-0000-4000-8000-000000000099", commentId: "bbbbbbbb-0000-4000-8000-000000000099",
+        place: { type: "node", nodeId: ANCHOR.nodeId, quote: "" } });
+      return Response.json({ comments });
+    }) as typeof fetch };
+    const result = await commentsPort({ options }).createGeneral!("doc-demo-1", "Jasan prikaz.");
+    expect(result).toMatchObject({ kind: "ok", comment: { general: true, text: "Jasan prikaz." } });
+    expect(route.calls.map((c) => c.action)).toEqual(["create", "list"]);
   });
 
   it("D43: a card gets the kind the route names, and null where it names none", async () => {

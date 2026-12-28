@@ -8,14 +8,17 @@ import type { DocumentNodeV3 } from "@/domain/document";
 import { shorten } from "./display";
 import bar from "./Hunt.module.css";
 import styles from "./SentenceTrail.module.css";
+import type { ReportedEvent } from "./narrowing";
 import type { TextLineage } from "./text-lineage";
 import { insertsIn } from "./without";
 import { withoutMessages as t } from "./without.messages.hr";
 
 /** Nothing at all when no insertion in the paragraph is long enough to be left out. */
-export function WithoutChoice({ lineage, nodes, id, onPick }: { nodes?: readonly DocumentNodeV3[]; lineage: TextLineage; id: string; onPick: (change: number) => void }) {
+export function WithoutChoice({ lineage, nodes, id, reports, onPick }: {
+  nodes?: readonly DocumentNodeV3[]; lineage: TextLineage; id: string; reports: readonly ReportedEvent[]; onPick: (change: number) => void;
+}) {
   const [open, setOpen] = useState(false);
-  const inserts = useMemo(() => insertsIn(lineage, id, nodes), [lineage, id, nodes]);
+  const inserts = useMemo(() => insertsIn(lineage, id, nodes, reports), [lineage, id, nodes, reports]);
   if (inserts.length === 0) return null;
   return (
     <div className={styles.trail} data-without="">

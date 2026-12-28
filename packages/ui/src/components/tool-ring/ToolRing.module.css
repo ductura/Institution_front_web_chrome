@@ -25,8 +25,10 @@
 .plate { fill: var(--ring-paper); filter: drop-shadow(0 2px 5px #0000003d); }
 .petal { fill: none; stroke: var(--ring-dot); stroke-width: 3; stroke-linecap: round; }
 .core { fill: var(--ring-core); }
+.plus { fill: none; stroke: var(--ring-dot); stroke-width: 2.4; stroke-linecap: round; }
 .wave { fill: none; stroke: var(--ring-dot); stroke-width: 1.5; opacity: 0; }
 @media (hover: hover) {
+  .dot[data-gap-insertion]:hover svg { transform: scale(1.14); }
   .dot:hover svg { transform: rotate(calc(360deg / var(--n))) scale(1.14); }
   .dot:hover .petal { transform: scale(1.1); }
   .dot:hover .core { transform: scale(1.25); }

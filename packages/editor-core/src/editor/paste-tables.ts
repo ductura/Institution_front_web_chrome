@@ -1,4 +1,5 @@
 import { MAX_TABLE_CELLS } from "../document/document/schema";
+import { missingPicture } from "./word-paste";
 
 /** Accepts the fields of a table block when the document would (`validBlockAtom("table", …)` of extensions-v4). */
 export type ValidTable = (fields: Record<string, unknown>) => boolean;
@@ -7,9 +8,20 @@ const OUTER_TABLE = "table:not(table table)";
 
 const squash = (text: string | null | undefined): string => (text ?? "").replace(/\s+/gu, " ").trim();
 
+// ED-POB-92: a standalone table can bypass wordPaste. Replace images with text in the
+// inert clipboard tree or a copy of a cell, without ever consulting the image source.
+function markPictures(images: NodeListOf<HTMLImageElement>): boolean {
+  for (const image of images) {
+    const label = squash(image.getAttribute("alt") || image.getAttribute("aria-label"));
+    image.replaceWith(missingPicture(label));
+  }
+  return images.length > 0;
+}
+
 /** The text of a cell on one line: a line break or the end of a block in it parts two words, also with no space in the HTML. */
 function cellText(cell: HTMLTableCellElement): string {
   const read = cell.cloneNode(true) as HTMLTableCellElement;
+  markPictures(read.querySelectorAll("img"));
   read.querySelectorAll("br, p, div, li, td, th, h1, h2, h3, h4, h5, h6").forEach((el) => el.after(" "));
   return squash(read.textContent);
 }
@@ -89,6 +101,8 @@ export function pastedTables(html: string, valid: ValidTable): string {
   if (root.querySelector("[data-atom]")) return html;
   let changed = false;
   for (const table of root.querySelectorAll<HTMLTableElement>(OUTER_TABLE)) {
+    // Keep the marker in the plain-text fallback too, e.g. when it takes the cell over its limit.
+    if (markPictures(table.querySelectorAll<HTMLImageElement>("td img, th img"))) changed = true;
     const rows = rowsOfTable(table);
     if (!rows) continue;
     const title = squash(table.caption?.textContent);

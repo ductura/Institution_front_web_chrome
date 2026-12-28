@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { PickWindow, type PickDetail, type PickItem } from "@ductura/ui";
 import type { Editor } from "@tiptap/react";
 
+import { painterFor } from "../../../../packages/app/src/host/editor/toolbar/use-carry-look";
 import { captionPlacesOf } from "../../../../packages/app/src/host/editor/page-format/caption-places";
 import { pushRecent, readRecent, saveRecent, toolSections, type ToolCommand } from "./all-tools-logic";
 import { sentenceTools } from "./sentence-tools";
@@ -45,6 +47,42 @@ const Glyph = ({ id }: { id: string }) => (
 /** SVI-ALATI (Daniel 25 Dec 2026): "Svi alati" on the shared PickWindow; what it lists is in all-tools-logic.ts. */
 export function AllToolsDialog(props: Props) {
   return props.open ? <OpenTools {...props} /> : null;
+}
+
+// PickWindow closes on the first click. Keep the same option under the mouse for the second
+// click, only for the student format painter. Keyboard and touch keep their immediate action.
+function usePainterClick(editor: Editor | null, enabled: boolean) {
+  const click = useRef<MouseEvent | null>(null);
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = () => {
+    if (pending.current !== null) clearTimeout(pending.current);
+    pending.current = null;
+    click.current = null;
+  };
+  useLayoutEffect(() => {
+    if (!editor || !enabled) return;
+    const capture = (event: MouseEvent) => {
+      if (event.detail !== 2) cancel();
+      click.current = event;
+    };
+    document.addEventListener("click", capture, true);
+    document.addEventListener("keydown", cancel, true);
+    return () => {
+      cancel();
+      document.removeEventListener("click", capture, true);
+      document.removeEventListener("keydown", cancel, true);
+    };
+  }, [editor, enabled]);
+  return (run: (keep: boolean) => void) => {
+    const event = click.current;
+    if (!event?.eventPhase || !event.detail || ("pointerType" in event && event.pointerType !== "mouse")
+        || !(event.target instanceof Element) || !event.target.closest('[role="option"]')) return false;
+    const twice = event.detail === 2 && pending.current !== null;
+    cancel();
+    if (twice) run(true);
+    else pending.current = setTimeout(() => { cancel(); run(false); }, 350);
+    return true;
+  };
 }
 
 function OpenTools({ open, editor = null, commands, onRun, onClose }: Props) {
@@ -98,7 +136,17 @@ function OpenTools({ open, editor = null, commands, onRun, onClose }: Props) {
     if (key === "footnote" && noteFits) return { form: <NoteField text={note} invalid={noteText === null} events={field.events} onText={setNote} />, aside: t.noteAt, about: undefined, wanting: !noteText };
     return null;
   };
+  const painterClick = usePainterClick(editor, listed.some((item) => item.id === "bar:look" && !item.disabled));
   const beforeRun = (id: string) => {
+    if (id === "bar:look" && editor && origin && painterFor(editor) && painterClick((keep) => {
+      const paint = painterFor(editor);
+      if (!paint || editor.isDestroyed || !editor.isEditable || editor.state.doc !== origin.doc ||
+          !editor.state.selection.eq(origin.selection)) return;
+      // Finish the dialog’s focus restoration before the painter returns focus to the sheet.
+      flushSync(onClose);
+      saveRecent(pushRecent(recent, id));
+      paint(keep);
+    })) return false;
     if (!formOf(id)) return true;
     if (editor && origin && !editor.isDestroyed && editor.isEditable &&
         editor.state.doc === origin.doc && editor.state.selection.eq(origin.selection)) {

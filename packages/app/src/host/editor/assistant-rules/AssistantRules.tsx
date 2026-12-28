@@ -6,14 +6,14 @@
 // ED-12 (NF2-P12, dio a): "Izjava o korištenju alata" opens the declaration's dialog in place, so the
 // student keeps their place in the text; filling it in stays on its page ("Uredi izjavu").
 import { Dialog } from "@ductura/ui";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { OglEntry, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
 import DeclarationDialog from "../../student/submission/declaration/DeclarationDialog";
 import { assistantRulesHr as t } from "./messages.hr";
-import { declarationPath, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";
+import { declarationPath, instructionTime, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";
 import styles from "./AssistantRules.module.css";
 
 export function AssistantRulesView({ view, noticeHref, declarationHref, onDeclaration }: {
@@ -82,5 +82,12 @@ export function AssistantRules({ assignmentId, base }: { assignmentId: string; b
 /** ED-09: the instructions of the assignment in "Prvi redak", as the teacher wrote them; nothing while they cannot be read. */
 export function NoticeInstructions({ assignmentId }: { assignmentId: string }) {
   const text = instructionsOf(useAssignmentNotice(assignmentId));
-  return text === null ? null : <p className={styles.instructions}>{text}</p>;
+  const estimate = useMemo(() => instructionTime(text), [text]);
+  if (text === null) return null;
+  return (
+    <>
+      {estimate && <small data-instruction-time="">{estimate}</small>}
+      <p className={styles.instructions} style={{ overflowWrap: "anywhere" }}>{text}</p>
+    </>
+  );
 }

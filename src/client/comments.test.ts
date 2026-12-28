@@ -52,6 +52,7 @@ describe("threadsFromList", () => {
   it("keeps a thread whose stored anchor is out of shape, without a place", () => {
     const threads = threadsFromList({ comments: [row(T1, 1, { anchor: { ...anchor, extra: 1 } })] })!;
     expect(threads[0]!.anchor).toBeNull();
+    expect(threads[0]!.invalidAnchor).toBe(true);
   });
 
   it("keeps a body with markup as plain text", () => {
@@ -130,6 +131,7 @@ describe("comments with a place (API 1.429.0)", () => {
     "shows a thread on %s with its replies, without a text anchor", async (_name, place) => {
       const outcome = await list([full(T1, 1, { anchor: null, place }), full(T1, 2), full(T2, 1)]);
       if (outcome.kind !== "ok") throw new Error(outcome.kind);
+      expect(outcome.threads[0]!.place).toEqual(place);
       expect(outcome.threads.map((t) => [t.number, t.id, t.anchor, t.comments.map((c) => c.body)])).toEqual([
         [1, T1, null, ["Tekst 1", "Tekst 2"]],
         [2, T2, anchor, ["Tekst 1"]],
@@ -139,7 +141,19 @@ describe("comments with a place (API 1.429.0)", () => {
   it("shows a thread on a place whose first comment was deleted", async () => {
     const deletedWindow = "2026-10-18T11:20:00.000Z";
     const outcome = await list([full(T1, 1, { anchor: null, place: title, body: null, deletedWindow }), full(T1, 2)]);
-    expect(outcome).toMatchObject({ kind: "ok", threads: [{ anchor: null, comments: [{ body: null }, { body: "Tekst 2" }] }] });
+    expect(outcome).toMatchObject({ kind: "ok", threads: [{ anchor: null, place: title, comments: [{ body: null }, { body: "Tekst 2" }] }] });
+  });
+
+  it("refuses ambiguous or malformed places even when reading the rows directly", () => {
+    const placed = (place: unknown) => full(T1, 1, { anchor: null, place });
+    for (const bad of [{ ...title, quote: "" }, { ...node, nodeId: "broken" }, { ...node, quote: "🌊".repeat(501) },
+      { ...title, extra: true }, { ...node, quote: "\ud800" }]) {
+      expect(threadsFromList({ comments: [placed(bad)] })).toBeNull();
+    }
+    const limit = { ...title, quote: "🌊".repeat(500) };
+    expect(threadsFromList({ comments: [placed(limit)] })?.[0]?.place).toEqual(limit);
+    expect(threadsFromList({ comments: [full(T1, 1, { place: title })] })).toBeNull();
+    expect(threadsFromList({ comments: [placed(node), full(T1, 2, { place: title })] })).toBeNull();
   });
 
   it("reads the list of an older server, which sends no place", async () => {

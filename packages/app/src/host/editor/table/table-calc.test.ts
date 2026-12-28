@@ -22,6 +22,21 @@ describe("the order of the rows", () => {
     expect(sorted(["3. 2. 2026.", "14. 1. 2026.", "1. 12. 2025."])).toEqual(["1. 12. 2025.", "14. 1. 2026.", "3. 2. 2026."]);
     expect(sorted(["Skupina 10", "Skupina 2"])).toEqual(["Skupina 2", "Skupina 10"]);
   });
+  it.each(["29. 2. 2024.", "29.02.2000", "28. 2. 1900", "30. 4. 2026.", "31.12.2025"])(
+    "orders a valid month end %s chronologically, keeping equal dates stable both ways", (last) => {
+      const first = "1. 1. 2027.", same = "01.01.2027";
+      expect(sorted([first, "", last, same])).toEqual([last, first, same, ""]);
+      expect(sorted([last, first, "", same], true)).toEqual([first, same, last, ""]);
+    },
+  );
+  it.each(["0. 1. 2026.", "1. 0. 2026.", "29. 2. 1900.", "29.02.2025", "30. 2. 2024.", "31. 4. 2026.", "31.6.2026", "31.9.2026", "31.11.2026"])(
+    "uses text order for the whole column when %s is not a date", (invalid) => {
+      const earlier = "28. 2. 2026.", later = "1. 3. 2026.";
+      const result = sorted([earlier, invalid, later]);
+      expect(result).toContain(invalid);
+      expect(result.filter((cell) => cell !== invalid)).toEqual([later, earlier]);
+    },
+  );
   it("moves whole rows with their colours, keeps equal rows as they stood, and leaves the heading and the totals", () => {
     const before = table([["Grad", "Broj"], ["B", "2"], ["A", "1"], ["C", "1"], ["Ukupno", "4"]], { cellFills: [{ row: 1, column: 0, color: "#F2F2F2" }] });
     const done = sortByColumn(before, { row: 1, column: 1 }, one(1, 1), false)!;
