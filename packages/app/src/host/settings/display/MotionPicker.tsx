@@ -151,21 +151,21 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     };
   }, [opened, part]);
   const active = items[which] ?? items[0];
-  const preview = (i: number, target = active, settings = tuning, series = false) => {
+  const preview = (i: number, target = active, settings = tuning, series = false, requested=false) => {
     if (!series) stop();
     cancel.current?.();
     setTrial(i);
 
-    if (!reduced() && target?.el.isConnected) cancel.current = previewOnPage(target.el, part, i, settings);
+    if ((requested||!reduced()) && target?.el.isConnected) cancel.current = previewOnPage(target.el, part, i, settings,requested);
   };
   const sequence = (start:number) => {
     if (cycling) { stop(); cancel.current?.(); return; }
-    if (!active || reduced()) {  return; }
+    if (!active) return;
     cycle(true);
     function step(n: number) {
-      if (n >= group.effects.length || reduced() || !active?.el.isConnected) { stop(); return; }
+      if (n >= group.effects.length || !active?.el.isConnected) { stop(); return; }
       const i = n;
-      preview(i, active, tuning, true);
+      preview(i, active, tuning, true,true);
       const option = document.querySelectorAll<HTMLElement>(".motionOptions button")[i];
       const row = option?.parentElement;
       if (row && option) {
@@ -209,7 +209,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
   }}>
     <summary>Animacije <span>{opened ? "Zatvori" : parts.reduce((sum,key) => sum + groups[key].effects.length, 0) + " efekata"}</span></summary>
     {opened && <div className="motionBody">
-    {reduced() && <p role="status">{document.documentElement.dataset.focusSession?"Za pregled animacija završi sesiju fokusa.":document.documentElement.dataset.look==="Focus"?"Stil Focus smanjuje kretanje. Za pregled odaberi drugi stil izgleda.":"Animacije su ograničene u postavkama kretanja aplikacije ili uređaja."}</p>}
+    {reduced() && <p role="status">Kretanje je ograničeno. Ručni pregled pokreće animacije samo ovdje, bez promjene tvojih postavki.</p>}
     <label>Dio sučelja
       <select value={part} onChange={e => {
         const next = e.target.value as Part;
@@ -238,7 +238,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
       <small>{value.style?"Ručni odabiri imaju prednost pred stilom.":"Custom koristi samo ručno odabrane efekte."}</small>
     </div>
     <div className="motionPlay">
-    <button className="repeatMotion" type="button" disabled={!active} onClick={() => preview(index)}>
+    <button className="repeatMotion" type="button" disabled={!active} onClick={() => preview(index,active,tuning,false,true)}>
       <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6Z"/></svg>
       Ponovi na stranici
     </button>
@@ -249,7 +249,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
       {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={i === index}
         onPointerEnter={e=>{if(e.pointerType==="mouse" && !cycling && active && !reduced()){
           cancel.current?.();cancel.current=previewOnPage(active.el,part,i,tuning);
-        }}} onClick={() => preview(i)}>{i === effective[part] && "✓ "}{name}</button>)}
+        }}} onClick={() => preview(i,active,tuning,false,true)}>{i === effective[part] && "✓ "}{name}</button>)}
     </div>
     <div className="extraRow" role="group" aria-label="Predlošci animacije">
       {([["Suptilno",55,85],["Prirodno",100,100],["Živahno",145,125]] as const).map(([name,strength,speed])=>

@@ -186,3 +186,40 @@ it("filters by kind, highlights every matching element and compares edits withou
     expect(localStorage.getItem("studio-test.elements")).toBeNull();
   }finally{act(()=>root.unmount());vi.restoreAllMocks();Object.assign(HTMLDialogElement.prototype,{showModal,close});localStorage.removeItem("studio-test.elements");document.body.innerHTML="";}
 });
+
+it("applies one edit to two selected controls and restores their note",()=>{
+  document.body.innerHTML='<main><button>Privatni opis</button><button>Privatni opis</button></main><footer></footer>';
+  const root=createRoot(document.querySelector("footer")!);
+  function Probe(){
+    const studio=useElementStudio({storage:"studio-test",route:"/student/moji-zadaci",role:"student",light:false});
+    return h("div",{},studio.layers,studio.control);
+  }
+  const click=(selector:string)=>act(()=>document.querySelector<HTMLButtonElement>(selector)!.click());
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(()=>new DOMRect(30,40,120,40));
+  const {showModal,close}=HTMLDialogElement.prototype;
+  Object.assign(HTMLDialogElement.prototype,{showModal(this:HTMLDialogElement){this.open=true;},close(this:HTMLDialogElement){this.open=false;}});
+  try{
+    act(()=>root.render(h(Probe)));
+    click(".elementEntry button");
+    click(".studioMulti");
+    click(".elementListToggle");
+    click(".elementChoice");
+    click(".elementChoice:last-child");
+    click(".studioEdit");
+    click(".elementPresets button");
+    click(".studioNote");
+    const area=document.querySelector("textarea")!;
+    act(()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(area,"Uskladi gumbe");
+      area.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    click(".elementDone");
+    expect(Object.keys(JSON.parse(localStorage.getItem("studio-test.elements")!))).toHaveLength(2);
+    expect(document.querySelectorAll("main [data-personal-element]")).toHaveLength(2);
+    click(".studioNotes");
+    expect(document.querySelector(".studioJournal p")?.textContent).toBe("Uskladi gumbe");
+    click(".studioJournal article button");
+    expect(document.querySelectorAll(".elementPointer")).toHaveLength(2);
+    expect(document.querySelector("textarea")?.value).toBe("Uskladi gumbe");
+  }finally{act(()=>root.unmount());vi.restoreAllMocks();Object.assign(HTMLDialogElement.prototype,{showModal,close});localStorage.clear();document.body.innerHTML="";}
+});

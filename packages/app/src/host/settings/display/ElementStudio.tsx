@@ -1,4 +1,5 @@
 "use client";
+import {useElementNotes,usePanelPosition} from "./ElementTools";
 import {watchScreen} from "./screen-changes";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
@@ -191,10 +192,19 @@ function LiveRules({rules,screen}:{rules:Rules;screen:string}){
 
 type Spot=Target&{x:number;y:number;w:number;h:number};
 const sliders={size:"Tekst",radius:"Zaobljenost",pad:"Unutarnji razmak",gap:"Vanjski razmak",opacity:"Podloga",blur:"Zamućenje",shadow:"Sjena"};
-function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(rules:Rules)=>void;exit:()=>void}){
+function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:string;initial:Rules;save:(rules:Rules)=>void;exit:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const [spots,show]=useState<Spot[]>([]);
   const [target,pick]=useState<Spot>();
+  const sheet=useRef<HTMLElement>(null);
+  const [many,multiple]=useState(false);
+  const [selected,select]=useState<string[]>([]);
+  const [journal,browse]=useState(false);
+  const view=target?.id??(journal?"notes":"pick");
+  const grip=usePanelPosition(sheet,view);
+  const [writing,compose]=useState(false);
+  const [draft,edit]=useState("");
+  const {notes,write,failed}=useElementNotes(notebook);
   const [scope,choose]=useState(0);
   const [rules,update]=useState(initial);
   const [dirty,mark]=useState(false);
@@ -214,7 +224,7 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
     return ()=>layer.close();
   },[]);
   useLayoutEffect(()=>{
-    dialog.current?.querySelector<HTMLElement>(target?".elementSheet select":".elementSheet .elementListToggle")?.focus({preventScroll:true});
+    dialog.current?.querySelector<HTMLElement>(target?selected.length>1?".elementSheet .studioNote":".elementSheet select":".elementSheet .elementListToggle")?.focus({preventScroll:true});
   },[target]);
   useLayoutEffect(()=>{
     let frame=0;
@@ -232,7 +242,7 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
         for(const el of tracked)if(!observed.has(el)){observer?.observe(el);observed.add(el);}
       }
       for(const item of catalogue){
-        if(target&&item.el!==target.el&&scope===0)continue;
+        if(target&&scope===0&&!selected.includes(item.id))continue;
         const rect=item.el.getBoundingClientRect();
         const x=Math.max(rect.left,4),y=Math.max(rect.top,4);
         const w=Math.min(rect.right,innerWidth-4)-x,h=Math.min(rect.bottom,innerHeight-4)-y;
@@ -251,7 +261,10 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
         }
         visible.push({...item,x,y,w,h});
       }
-      if(target&&!visible.some(item=>item.el===target.el&&item.id===target.id)){
+      const available=selected.filter(id=>visible.some(item=>item.id===id));
+      if(available.length!==selected.length)select(available);
+      if(target&&(available.length!==selected.length||!visible.some(item=>item.el===target.el&&item.id===target.id))){
+        select([]);compose(false);
         pick(undefined);original(false);fold(false);mark(false);update(saved.current);message(true);
       }
       visible.sort((a,b)=>b.w*b.h-a.w*a.h);
@@ -269,19 +282,37 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
     const scroll=(event:Event)=>{if(!(event.target instanceof Element && dialog.current?.contains(event.target)))schedule();};
     window.addEventListener("scroll",scroll,true);
     return ()=>{connected=false;changes.disconnect();observer?.disconnect();window.clearTimeout(after);cancelAnimationFrame(frame);window.removeEventListener("resize",schedule);window.removeEventListener("scroll",scroll,true);};
-  },[target,scope,screen]);
-  const start=(item:Spot)=>{
-    message(false);inspect("");fold(false);original(false);choose(0);pick(item);position(item.y+item.h/2>innerHeight/2);expand(false);search("");filterBy("");
+  },[target,scope,screen,selected]);
+  const begin=(item:Spot,ids:string[])=>{
+    select(ids);message(false);inspect("");fold(false);original(false);choose(0);pick(item);
+    position(item.y+item.h/2>innerHeight/2);expand(false);search("");filterBy("");browse(false);compose(false);
+    edit(notes.find(n=>n.ids.join(".")===[...ids].sort().join("."))?.text??"");
   };
-  const cancel=()=>{if(target){pick(undefined);original(false);fold(false);mark(false);update(initial);}else exit();};
-  const ids=target?[screen+"."+target.kind+"."+target.id,screen+"."+target.kind,target.kind]:[];
-  const id=ids[scope]??"";
-  const current=rules[id]??{};
+  const start=(item:Spot)=>{
+    if(!many){begin(item,[item.id]);return;}
+    select(prev=>prev.includes(item.id)?prev.filter(id=>id!==item.id):[...prev,item.id]);
+    inspect("");
+  };
+  const reset=()=>{pick(undefined);original(false);fold(false);mark(false);select([]);compose(false);multiple(false);choose(0);};
+  const cancel=()=>{
+    if(target){reset();update(initial);}
+    else if(journal)browse(false);
+    else if(many){multiple(false);select([]);}
+    else exit();
+  };
+  const group=selected.length>1;
+  const picked=spots.filter(s=>selected.includes(s.id));
+  const applied=scope&&target?[scope===1?screen+"."+target.kind:target.kind]:
+    picked.map(item=>screen+"."+item.kind+"."+item.id);
+  const current=rules[applied[0]??""]??{};
   function change(patch:Style|null){
     const next={...rules};
-    if(patch)next[id]={...current,...patch};else delete next[id];
+    for(const id of applied){
+      if(patch)next[id]={...rules[id],...patch};else delete next[id];
+    }
     original(false);update(next);mark(true);
   }
+  const note=notes.find(n=>n.ids.join(".")===[...selected].sort().join("."));
   const active=spots.find(s=>s.id===(target?.id??(list?inspected:"")));
   const types=useMemo(()=>Array.from(new Set(spots.map(s=>s.kind))),[spots]);
   const choices=useMemo(()=>{
@@ -289,10 +320,11 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
     return spots.filter(s=>(!filter||s.kind===filter)&&(kinds[s.kind]+" "+s.name).toLocaleLowerCase("hr").includes(text));
   },[spots,query,filter]);
   const highlights=useMemo(()=>{
+    if((many||group)&&picked.length&&!scope)return picked;
     if(target&&scope)return spots.filter(item=>item.kind===target.kind);
     if(active)return [active];
     return list?choices:spots;
-  },[active,spots,list,choices,scope,target]);
+  },[active,spots,list,choices,scope,target,selected,many]);
   const mask=useMemo(()=>{
     const nested=new Set<Element>();
     for(const spot of highlights)for(let el=spot.el.parentElement;el;el=el.parentElement)nested.add(el);
@@ -306,15 +338,40 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
     onCancel={e=>{e.preventDefault();cancel();}}>
     <LiveRules rules={compare?initial:rules} screen={screen}/>
     {mask!=="none"&&<div className="elementHaze" data-muted={!!active} style={{clipPath:mask}}/>}
-    {!target&&(list?choices:spots).map(s=><button type="button" className="elementSpot" key={s.id} tabIndex={-1} style={{left:s.x,insetBlockStart:s.y,width:s.w,height:s.h}}
-        aria-label={kinds[s.kind]+", "+s.name} onClick={()=>start(s)}/>)}
-    {(active?highlights:[]).map(s=><div key={s.id} className="elementPointer" style={{left:s.x,insetBlockStart:s.y,width:s.w,height:s.h}}/>)}
-    <section className={"elementSheet "+corner+(topSide?" above":"")} key={target?.id??"pick"} data-mini={mini}>
-      <header><strong>{target?kinds[target.kind]:"Odaberi element"}</strong>
+    {!target&&!journal&&(list?choices:spots).map(s=><button type="button" className="elementSpot" key={s.id} tabIndex={-1} style={{left:s.x,insetBlockStart:s.y,width:s.w,height:s.h}}
+        aria-pressed={many?selected.includes(s.id):undefined} aria-label={kinds[s.kind]+", "+s.name} onClick={()=>start(s)}/>)}
+    {(active||picked.length?highlights:[]).map(s=><div key={s.id} className="elementPointer" style={{left:s.x,insetBlockStart:s.y,width:s.w,height:s.h}}/>)}
+    <section ref={sheet} className={"elementSheet "+corner+(topSide?" above":"")} key={view} data-mini={mini}>
+      <header>{grip}<strong>{journal?"Bilješke":target?group?"Odabir ("+selected.length+")":kinds[target.kind]:many?"Odabrano ("+selected.length+")":"Odaberi element"}</strong>
         {target&&<button type="button" className="elementFold" aria-expanded={!mini} aria-label={mini?"Proširi uređivanje":"Sažmi uređivanje"} onClick={()=>fold(!mini)}>{mini?"＋":"−"}</button>}
-        <button type="button" onClick={cancel}>{target?"Odustani":"Natrag"}</button>
-        {target&&<button className="elementDone" type="button" onClick={()=>{if(dirty)save(rules);original(false);fold(false);pick(undefined);mark(false);}}>Gotovo</button>}</header>
-      {!target?<>{lost&&<small role="status">Element više nije vidljiv. Odaberi drugi.</small>}
+        <button type="button" onClick={cancel}>{target||many?"Odustani":"Natrag"}</button>
+        {target&&<button className="elementDone" type="button" onClick={()=>{if(draft.trim()&&draft.trim()!==note?.text&&!write(selected,draft))return;if(dirty)save(rules);reset();}}>Gotovo</button>}</header>
+      {journal?<div className="studioJournal">
+        <small>Na ovom zaslonu, samo na ovom uređaju</small>
+        {!notes.length&&<p>Odaberi jedan ili više elemenata pa klikni „Dodaj bilješku”.</p>}
+        {notes.map(n=>{
+          const matches=spots.filter(s=>n.ids.includes(s.id));
+          const complete=matches.length===n.ids.length;
+          return <article key={n.ids.join(".")}>
+            <small>{complete?matches.map(s=>s.name).join(", "):"Neki elementi trenutačno nisu vidljivi"}</small>
+            <p>{n.text}</p>
+            <button type="button" disabled={!complete} onClick={()=>{begin(matches[0]!,n.ids);compose(true);}}>Prikaži i uredi</button>
+            <button type="button" onClick={()=>write(n.ids,"")}>Izbriši</button>
+          </article>;
+        })}
+        {failed&&<small role="alert">Spremanje nije uspjelo.</small>}
+      </div>:!target?<>{lost&&<small role="status">Element više nije vidljiv. Odaberi drugi.</small>}
+        <div className="studioModes">
+          <button type="button" className="studioMulti" aria-pressed={many} onClick={()=>{multiple(!many);select([]);}}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16H3V5a2 2 0 0 1 2-2h11v2m-5 9 2 2 5-5"/></svg>
+            {many?"Pojedinačno":"Odaberi više"}
+          </button>
+          {many?<button type="button" className="studioEdit" disabled={!picked.length} onClick={()=>begin(picked[0]!,selected)}>Uredi ({picked.length})</button>:
+          <button type="button" className="studioNotes" onClick={()=>{browse(true);expand(false);inspect("");}}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 5q0-2 2-2h12q2 0 2 2v10l-6 6H6q-2 0-2-2zM14 21v-6h6M8 8h8M8 12h5"/></svg>
+            Bilješke{notes.length?" ("+notes.length+")":""}</button>}
+        </div>
+        {many&&<small className="studioHint">Klikni elemente na stranici ili ih označi na popisu.</small>}
         <button type="button" aria-live="polite" className="elementListToggle" onClick={()=>{expand(!list);inspect("");}} aria-expanded={list}>Popis elemenata ({spots.length})</button>
         {list&&<>
           <input type="search" aria-label="Pretraži elemente" placeholder="Pretraži elemente" value={query} onChange={e=>search(e.currentTarget.value)}/>
@@ -323,17 +380,24 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
             {types.map(kind=><option key={kind} value={kind}>{kinds[kind]}</option>)}
           </select></label>
           <small role="status">{choices.length?"Pronađeno elemenata ("+choices.length+")":"Nema dostupnih elemenata."}</small>
-          {choices.map((s,i)=><button key={s.id} className="elementChoice" type="button"
+          {choices.map((s,i)=><button key={s.id} aria-pressed={many?selected.includes(s.id):undefined} className="elementChoice" type="button"
             onPointerEnter={()=>inspect(s.id)} onPointerLeave={()=>inspect("")} onFocus={()=>inspect(s.id)} onBlur={()=>inspect("")} onClick={()=>start(s)}>
             <small>{kinds[s.kind]} ({i+1})</small>{s.name}
           </button>)}
         </>}</>:<>
-        <div className="elementSource"><small>{target.name}</small>
+        <div className="elementSource"><small>{group?picked.map(s=>s.name).join(", "):target.name}</small>
           <button type="button" aria-pressed={compare} disabled={!dirty} onClick={()=>original(!compare)}>{compare?"Prikaži izmjene":"Usporedi"}</button>
         </div>
-        <label>Primijeni na<select value={scope} onChange={e=>choose(Number(e.target.value))}>
+        <button type="button" className="studioNote" aria-expanded={writing} onClick={()=>compose(!writing)}>{note?"Uredi bilješku":draft?"Bilješka u pripremi":"Dodaj bilješku"}</button>
+        {writing&&<div className="studioDraft">
+          <textarea maxLength={600} rows={3} value={draft} aria-label="Bilješka uz odabir" placeholder="Što želiš promijeniti?" onChange={e=>edit(e.currentTarget.value)}/>
+          <small>Samo na ovom uređaju. Bilješka se ne dijeli s izgledom.</small>
+          <button type="button" disabled={!draft.trim()&&!note} onClick={()=>{if(write(selected,draft))compose(false);}}>{!draft.trim()&&note?"Izbriši bilješku":"Spremi bilješku"}</button>
+          {failed&&<small role="alert">Spremanje nije uspjelo.</small>}
+        </div>}
+        {group?<small>Promijenit će se samo svojstva koja urediš na odabranim elementima.</small>:<label>Primijeni na<select value={scope} onChange={e=>choose(Number(e.target.value))}>
           <option value="0">Ovaj element</option><option value="1">Iste na zaslonu</option><option value="2">Iste u aplikaciji</option>
-        </select></label>
+        </select></label>}
         {scope>0&&<small role="status">Označeno na zaslonu ({highlights.length})</small>}
         <div className="elementPresets" role="group" aria-label="Brzi stilovi">
           <button type="button" onClick={()=>change({radius:8,pad:5,shadow:0,blur:0})}>Zbijeno</button>
@@ -351,7 +415,7 @@ function Picker({screen,initial,save,exit}:{screen:string;initial:Rules;save:(ru
             <input type="range" min={min} max={max} value={v} onChange={e=>change({[k]:Number(e.target.value),...(k==="opacity"?{paper:current.paper??"#242424"}:{})})}/></label>;
         })}
         <label>Prelazak mišem<select value={current.effect??0} onChange={e=>change({effect:Number(e.target.value)})}>{motion.map((f,i)=><option key={f} value={i}>{f}</option>)}</select></label>
-        <button type="button" disabled={!rules[id]} onClick={()=>change(null)}>Vrati izvorni stil</button>
+        <button type="button" disabled={!applied.some(id=>rules[id])} onClick={()=>change(null)}>Vrati izvorni stil</button>
 
       </>}
     </section>
@@ -379,7 +443,7 @@ export function useElementStudio({storage,route,role,light}:{storage:string;rout
   const count=Object.keys(rules).length;
   return {hint:count?String(count)+" stilova":"Na zaslonu",layers:<>
     {!picking&&<LiveRules rules={rules} screen={screen}/>}
-    {picking&&<Picker key={screen+"."+key(route)} initial={rules} screen={screen} save={save} exit={()=>{start(false);window.dispatchEvent(new Event("ductura:appearance"));}}/>}
+    {picking&&<Picker notebook={storage+".elementNotes."+screen} key={owner+screen+"."+key(route)} initial={rules} screen={screen} save={save} exit={()=>{start(false);window.dispatchEvent(new Event("ductura:appearance"));}}/>}
   </>,control:<div className="accountDisplay elementEntry">
     <p>Popis se osvježava dok se zaslon mijenja. Stil se sprema na ovom uređaju za aktivnu temu.</p>
     <button type="button" onClick={e=>{e.currentTarget.closest(".appearancePanel")?.querySelector<HTMLButtonElement>(".close")?.click();start(true);}}>Odaberi element na zaslonu</button>

@@ -1747,3 +1747,6 @@ html .appearancePanel .motionStyle small { line-height:1.45; opacity:.82; }
   width:min(42vw,240px);height:12px;margin-left:max(-21vw,-120px);pointer-events:none;
   accent-color:var(--page-accent,var(--ink));border-radius:8px;
 }
+.motionVeil {position:fixed;inset:0 auto auto 0;z-index:29;pointer-events:none;background:#06080c4a;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.motionVeil i {position:absolute;box-sizing:border-box;border:2px solid var(--page-accent,var(--ink));border-radius:8px}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.motionVeil{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}}
