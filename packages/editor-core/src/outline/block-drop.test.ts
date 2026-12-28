@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { Editor } from "@tiptap/core";
 import { Schema } from "@tiptap/pm/model";
-import { AllSelection, EditorState, NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
+import { AllSelection, EditorState, NodeSelection, Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
 import { movedTextOf } from "../editor/moved-text";
@@ -80,10 +80,12 @@ describe("planning a block drop", () => {
 });
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-function work() {
+function work(imageLast = false) {
+  const nodes = [...doc.children];
+  if (imageLast) nodes[4] = doc.child(2);
   const editor = new Editor({
     element: null, extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS,
-    content: { type: "doc", content: doc.children.map((node, i) => ({
+    content: { type: "doc", content: nodes.map((node, i) => ({
       ...node.toJSON(), attrs: { nodeId: id(i + 1), ...(node.isAtom && { widthPercent: 50, align: "center", landscape: false }) },
     })) },
   });
@@ -195,4 +197,37 @@ describe("a text selection through a trailing image", () => {
       expect(editor.state.selection.eq(before.selection)).toBe(true);
       editor.destroy();
     });
+});
+
+describe("dragging through an image without a following text position", () => {
+  it.each([[5, 9], [9, 5]])("keeps %i to %i through redo and another drop without including a neighbouring image", (anchor, head) => {
+    for (const imageLast of [false, true]) {
+      const editor = work(imageLast);
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, anchor, head)));
+      const before = editor.state;
+      const target = imageLast ? 13 : 16;
+      const at = target - 5;
+      expect(dropBlocksInEditor(editor, beginBlockDrag(before, 3)!, target)).toBe(true);
+      const after = editor.state;
+      expect(after.selection).toMatchObject({ from: at + 2, to: target });
+      expect(after.selection.anchor > after.selection.head).toBe(anchor > head);
+      expect(Selection.fromJSON(after.doc, after.selection.toJSON()).eq(after.selection)).toBe(true);
+      // A new block inserted just outside the range must not become selected.
+      const inserted = after.tr.insert(target, after.schema.nodes.paragraph.create());
+      expect(inserted.selection.eq(after.selection)).toBe(true);
+      expect(after.selection.getBookmark().map(inserted.mapping).resolve(inserted.doc).eq(after.selection)).toBe(true);
+      expect(editor.commands.undo()).toBe(true);
+      expect(editor.state.doc.eq(before.doc)).toBe(true);
+      expect(editor.state.selection.eq(before.selection)).toBe(true);
+      expect(editor.commands.redo()).toBe(true);
+      expect(editor.state.doc.eq(after.doc)).toBe(true);
+      expect(editor.state.selection.eq(after.selection)).toBe(true);
+      const again = beginBlockDrag(editor.state, at)!;
+      expect(again).toMatchObject({ from: at, to: target });
+      expect(dropBlocksInEditor(editor, again, 3)).toBe(true);
+      expect(editor.state.doc.eq(before.doc)).toBe(true);
+      expect(editor.state.selection.eq(before.selection)).toBe(true);
+      editor.destroy();
+    }
+  });
 });
