@@ -2,7 +2,7 @@
 import {useRef,useState} from "react";
 import {Button, Dialog} from "@ductura/ui";
 
-const sections=["Stil sučelja","Raspored","Ikone","Pozadina","Tipografija","Boje i akcenti","Stakleni prozori","Uvećanje","Obavijesti","Animacije","Razmaci i oblik"] as const;
+const sections=["Stil sučelja","Raspored","Ikone","Pozadina","Tipografija","Boje i akcenti","Stakleni prozori","Uvećanje","Obavijesti","Animacije","Razmaci i oblik","Pristupačnost"] as const;
 const marks=[
   "M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4",
   "M3 4h18v16H3zM3 10h18M12 10v10",
@@ -14,7 +14,8 @@ const marks=[
   "M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M7 10h6m-3-3v6",
   "M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3zM10 20h4",
   "M4 5l8 7-8 7zM13 5l8 7-8 7",
-  "M4 10V7q0-3 3-3h10q3 0 3 3v3M4 14v3q0 3 3 3h10q3 0 3-3v-3M8 12h8"
+  "M4 10V7q0-3 3-3h10q3 0 3 3v3M4 14v3q0 3 3 3h10q3 0 3-3v-3M8 12h8",
+  "M12 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4M4 8l8 2 8-2M12 10v4m-5 7 5-7 5 7"
 ];
 export type Keep = (typeof sections)[number];
 export type Request = {unchanged:()=>void;skip:boolean; disable:()=>void};

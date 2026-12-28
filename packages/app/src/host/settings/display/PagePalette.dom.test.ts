@@ -92,7 +92,7 @@ it("can keep a category, save a named copy and opt out of reset prompts", () => 
       input.dispatchEvent(new Event("input",{bubbles:true}));
     });
     click(".keepHeading button");
-    expect(host.querySelectorAll(".keepOptions input:checked")).toHaveLength(11);
+    expect(host.querySelectorAll(".keepOptions input:checked")).toHaveLength(12);
     click(".keepHeading button");
     expect(host.querySelectorAll(".keepOptions input:checked")).toHaveLength(0);
     click(".keepOptions label:nth-child(6) input");
