@@ -2,8 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 
 // Keep the thumb native. Only the live surface needs to follow a drag.
-export function PreviewRange({value,min,max,step=1,unit="",preview,commit}:{
-  value:number;min:number;max:number;step?:number;unit?:string;
+export function PreviewRange({value,min,max,step=1,unit="",readout=false,preview,commit}:{
+  value:number;min:number;max:number;step?:number;unit?:string;readout?:boolean;
   preview:(n:number)=>void;commit:(n:number)=>void;
 }){
   const dragging=useRef(false);
@@ -29,7 +29,7 @@ export function PreviewRange({value,min,max,step=1,unit="",preview,commit}:{
       window.removeEventListener("pointercancel",release);
     };
   },[]);
-  return <input type="range" min={min} max={max} step={step} value={draft??value}
+  return <><input type="range" min={min} max={max} step={step} value={draft??value}
     aria-valuetext={(draft??value)+unit} onPointerDown={()=>{dragging.current=true;}} onBlur={finish}
     onChange={event=>{
       const n=event.target.valueAsNumber;
@@ -37,5 +37,5 @@ export function PreviewRange({value,min,max,step=1,unit="",preview,commit}:{
       pending.current=n;
       setDraft(n);
       preview(n);
-    }}/>;
+    }}/>{readout && <span aria-hidden="true" className="quickValue">{draft??value}{unit}</span>}</>;
 }

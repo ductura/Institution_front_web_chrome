@@ -93,6 +93,11 @@ it("shares quick controls with settings, isolates themes and restores legacy cho
     })));
     click(".lookToggle");
     expect(preset().value).toBe("onyx");
+    expect(host.querySelectorAll(".quickSwatches button")).toHaveLength(6);
+    click(".quickSwatches button:nth-child(2)");
+    expect(preset().value).toBe("graphite");
+    expect(host.querySelector(".quickSwatches [aria-pressed=true]")?.getAttribute("aria-label")).toBe("Grafit");
+    act(()=>{preset().value="onyx";preset().dispatchEvent(new Event("change",{bubbles:true}));});
     click(".lookTabs button:last-child");
     click(".fontSamples button:nth-child(3)");
     expect(face()).toContain("Manrope");

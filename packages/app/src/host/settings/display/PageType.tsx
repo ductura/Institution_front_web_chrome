@@ -93,9 +93,22 @@ export function usePageType({ face, size, weight, spacing, leading, heading }: P
   }, [face, size, weight, spacing, leading, heading]);
 }
 
-export function PageTypePicker({ value, change, previewType, preview=()=>{} }: { previewType:(type:PageType)=>void;preview?:(id?:string)=>void; value: PageType; change: (next: PageType) => void }) {
+export function PageTypePicker({ compact=false, value, change, previewType, preview=()=>{} }: { compact?:boolean; previewType:(type:PageType)=>void;preview?:(id?:string)=>void; value: PageType; change: (next: PageType) => void }) {
   const [group, setGroup] = useState(() => Math.max(0, Math.floor(fonts.findIndex(([name]) => name === value.face) / 6)));
   const options = fonts.map(([name]) => [name, name] as const);
+  const more=<>
+    <small>Razmak slova</small>
+    <div className="extraRow" role="group" aria-label="Razmak slova">{["Zadano","Šire","Najšire"].map((name,i)=>
+      <button key={name} type="button" aria-pressed={(value.spacing??0)===i*3} onClick={()=>change({...value,spacing:i*3})}>{name}</button>)}</div>
+    <small>Razmak redaka</small>
+    <div className="extraRow" role="group" aria-label="Razmak redaka">
+      {[0,150,175].map(leading=><button type="button" key={leading} aria-pressed={(value.leading??0)===leading}
+        onPointerEnter={e=>{if(e.pointerType==="mouse")previewType({...value,leading});}}
+        onPointerLeave={()=>preview()} onClick={()=>change({...value,leading})}>
+        {leading===0?"Zadano":leading===150?"1,5":"1,75"}</button>)}
+    </div>
+    <button type="button" onClick={() => change(originalType)}>Vrati tipografiju</button>
+  </>;
   return <fieldset className="pageType">
     <legend>Tipografija</legend>
     <div className="fontGroups" role="group" aria-label="Skupina fontova">
@@ -121,16 +134,8 @@ export function PageTypePicker({ value, change, previewType, preview=()=>{} }: {
     <label>Debljina teksta
       <PreviewRange min={350} max={600} step={5} value={value.weight} preview={weight=>previewType({...value,weight})} commit={weight=>change({...value,weight})}/>
     </label>
-    <small>Razmak slova</small>
-    <div className="extraRow" role="group" aria-label="Razmak slova">{["Zadano","Šire","Najšire"].map((name,i)=>
-      <button key={name} type="button" aria-pressed={(value.spacing??0)===i*3} onClick={()=>change({...value,spacing:i*3})}>{name}</button>)}</div>
-    <small>Razmak redaka</small>
-    <div className="extraRow" role="group" aria-label="Razmak redaka">
-      {[0,150,175].map(leading=><button type="button" key={leading} aria-pressed={(value.leading??0)===leading}
-        onPointerEnter={e=>{if(e.pointerType==="mouse")previewType({...value,leading});}}
-        onPointerLeave={()=>preview()} onClick={()=>change({...value,leading})}>
-        {leading===0?"Zadano":leading===150?"1,5":"1,75"}</button>)}
-    </div>
-    <button type="button" onClick={() => change(originalType)}>Vrati tipografiju</button>
+    {compact?<details className="quickMore">
+      <summary>Dodatne opcije</summary>{more}
+    </details>:more}
   </fieldset>;
 }

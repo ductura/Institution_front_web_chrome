@@ -283,11 +283,18 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
 
   const slider = (field: keyof Tune, label: string) => (
     <label>{label}
-      <PreviewRange min={0} max={100} value={tune[field]} unit=" %"
+      <PreviewRange readout={!slot} min={0} max={100} value={tune[field]} unit=" %"
         preview={n=>stage({background:{...choice,settings:{...choice.settings,[id]:{...tune,[field]:n}}}})}
         commit={n=>update({...choice,settings:{...choice.settings,[id]:{...tune,[field]:n}}})}/>
     </label>
   );
+  const backgroundTools = <>
+    <button type="button" className="extraToggle" disabled={!tune.depth} aria-pressed={!!choice.mirror} onClick={()=>update({...choice,mirror:!choice.mirror})}>Zrcali smjer prijelaza</button>
+    <div>
+      <button type="button" onClick={() => update({ ...choice, id: "black", settings: { ...choice.settings, black: { depth: 0, texture: 0 } } })}>{light ? "Čista bijela" : "Čista crna"}</button>
+      <button type="button" onClick={() => update({ ...choice, mirror:false, color: id === "custom" ? (light ? white : initial).color : choice.color, settings: { ...choice.settings, [id]: { depth, texture } } })}>Vrati podlogu</button>
+    </div>
+  </>;
   const background = <>
     <small className="contrastNote">Pojačani kontrast ima prednost pred pozadinom.</small>
     <fieldset className="studentBackground">
@@ -295,20 +302,30 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     <LiveSelect title="Podloga" value={current.background.id} preview={testBackground}
       options={presets.map(([value,name],i)=>[value,light ? paleNames[i]! : name] as const)}
       choose={id=>update({...current.background,id})} />
+    {!slot && <div className="quickSwatches" role="group" aria-label="Brzi odabir podloge">
+      {[0,1,5,2,4,3].map(i=>{
+        const [key,name,gradient]=presets[i]!;
+        const label=light?paleNames[i]!:name;
+        const sample=key==="black"?(light?"#fff":"#000"):light?gradient.replace(/#[0-9a-f]{6}/g,paleStop):gradient;
+        return <button type="button" key={key} aria-label={label} title={label} aria-pressed={id===key}
+          onPointerEnter={e=>{if(e.pointerType==="mouse")testBackground(key);}} onPointerLeave={()=>testBackground()}
+          onClick={()=>update({...choice,id:key})}>
+          <span style={{background:sample}}>{id===key && <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m3 8 3 3 7-7"/></svg>}</span>
+        </button>;
+      })}
+    </div>}
     {id === "custom" && <>
       <label>Boja<input type="color" value={choice.color} onChange={e => update({ ...choice, color: e.target.value })} /></label>
       <small>Boja se prilagođava temi radi čitljivosti.</small>
     </>}
     {slider("depth", "Prijelaz")}
     {slider("texture", "Tekstura")}
-    <button type="button" className="extraToggle" disabled={!tune.depth} aria-pressed={!!choice.mirror} onClick={()=>update({...choice,mirror:!choice.mirror})}>Zrcali smjer prijelaza</button>
-    <div>
-      <button type="button" onClick={() => update({ ...choice, id: "black", settings: { ...choice.settings, black: { depth: 0, texture: 0 } } })}>{light ? "Čista bijela" : "Čista crna"}</button>
-      <button type="button" onClick={() => update({ ...choice, mirror:false, color: id === "custom" ? (light ? white : initial).color : choice.color, settings: { ...choice.settings, [id]: { depth, texture } } })}>Vrati podlogu</button>
-    </div>
+    {slot ? backgroundTools : <details className="quickMore">
+      <summary>Dodatne opcije</summary>{backgroundTools}
+    </details>}
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
-  const typography = <PageTypePicker previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
+  const typography = <PageTypePicker compact={!slot} previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
   return <><LiveSurface current={current} light={light} handle={surface}/>
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
     {slot ? createPortal(<>{saved}
