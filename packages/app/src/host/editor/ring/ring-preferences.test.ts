@@ -59,3 +59,23 @@ it("retains in-memory choices if storage is blocked", () => {
   vi.stubGlobal("localStorage", { getItem: () => "{}", setItem: () => { throw new Error("quota"); } });
   expect(savePreferences("text", ["bold"], current)).toEqual({ ...current, text: ["bold"] });
 });
+
+it("keeps five choices plus All per place, resolving cell shortcuts only from the current removal menu", () => {
+  const fullLine = { ...line, items: [...line.items, item("formula"), item("list")] };
+  const cellWith = (...ids: string[]) => ({ ...cell, items: [item("row-add"), item("column-add"), { ...item("remove"), items: ids.map(item) }] });
+  const fullCell = cellWith("row-remove", "column-remove", "table-remove");
+  const prefs = cleanPreferences({
+    text: ["heading", "bold", "italic", "list", "mark"],
+    line: ["table", "image", "list", "formula", "heading"],
+    cell: ["column-remove", "row-remove", "column-add", "row-add", "remove"],
+  });
+  const ids = (tools: RingTools) => firstRing(tools, prefs).map(x => x.id);
+  expect(ids(text)).toEqual(["heading", "bold", "italic", "list", "mark", ALL]);
+  expect(ids(fullLine)).toEqual(["table", "image", "list", "formula", "heading", ALL]);
+  expect(ids(fullCell)).toEqual(["column-remove", "row-remove", "column-add", "row-add", "remove", ALL]);
+  expect(firstRing(fullCell, {}).map(x => x.id)).toEqual(["row-add", "column-add", "remove", ALL]);
+  expect(ids(cellWith("column-remove", "table-remove"))).not.toContain("row-remove");
+  expect(ids(cellWith("row-remove", "table-remove"))).not.toContain("column-remove");
+  expect(ids(fullCell)).not.toContain("table-remove");
+  expect(firstRing(fullCell, prefs).at(-1)?.items?.map(x => x.id)).toEqual(["row-add", "column-add", "remove", CUSTOMISE]);
+});
