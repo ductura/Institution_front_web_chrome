@@ -1,5 +1,7 @@
 import type { ReplayCitationChange } from "./replay-citations";
-import type { ArrivalMark, RestoreMark, SuggestionMark } from "../replay-marks";
+import type { FootnoteText } from "./replay-footnotes";
+import type { ReplayCellChange } from "./replay-tables";
+import type { ArrivalMark, RestoreMark, StepsNotReceivedMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -58,6 +60,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
   pasteExternal?: EvidencePasteExternalV4;
   /** Verified source membership changes only. A removed id can enter again at a later index. */
   sourceChanges?: ReplaySourceChanges;
+  /** As the timeline's change: steps that only write the sources in another order are one change to a reader. */
+  sourceOrder?: "start" | "continuation";
   /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
   citationChanges?: readonly ReplayCitationChange[];
   /** R-61: as the timeline's change. */
@@ -72,6 +76,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
    * other device stay before it in the record.
    */
   resolution?: { conflictBaseRevision: number };
+  /** OPORAVAK-SLANJA: only on the first change of a segment whose client said that steps before it were not received. */
+  stepsNotReceived?: true;
 };
 
 export type ReplayPlayerEntry =
@@ -89,6 +95,10 @@ export type ParagraphHistoryEntry =
       after: string | null;
       removed: string;
       inserted: string;
+      /** The text of the paragraph's footnotes the change took out and put in; never part of the texts above (`editText`). */
+      footnotes?: FootnoteText;
+      /** The cells whose text the change touched, when the block is a table; read by `editText` like the footnotes. */
+      cells?: readonly ReplayCellChange[];
     })
   | { entry: "gap"; gap: ReplayGap; beforeIndex: number };
 
@@ -121,6 +131,7 @@ export type ReplayRecord = {
   resumeDocuments: Readonly<Record<string, string>>;
   /** KR-V4-RESOLUTION: the pages' marks per segment hash; none from an older server. */
   resolutions?: Readonly<Record<string, ReplayResolution>>;
+  stepsNotReceived?: Readonly<Record<string, StepsNotReceivedMark>>;
 };
 
 type Gap = { gap: ReplayGap; beforeIndex: number };
@@ -176,10 +187,12 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
 
   // KR-V4-RESOLUTION: a mark before a change past the last one (a segment with no step) names no change.
   const resolvedAt = new Map<number, number>();
+  const notReceivedBefore = new Set<number>();
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
+    if (marker.kind === "stepsNotReceived") notReceivedBefore.add(marker.beforeIndex);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, sourceOrder, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -189,6 +202,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       ...(citationChanges && { citationChanges }),
       ...(pasteExternal && { pasteExternal }),
       ...(sourceChanges && { sourceChanges }),
+      ...(sourceOrder && { sourceOrder }),
       ...(evidenceKind && { evidenceKind }),
       blockIds: [...blockIds],
       segment,
@@ -197,6 +211,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       ...(suggestion && { suggestion }),
       ...(arrival && { arrival }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
+      ...(notReceivedBefore.has(index) && { stepsNotReceived: true as const }),
     };
   });
   const entries = interleave<ReplayPlayerEntry>(
@@ -211,10 +226,13 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
     interleave<ParagraphHistoryEntry>(
       timeline.blockHistory(blockId).map(({ index, before, after, removed, inserted }) => {
         const change = kindAt.get(index) as ReplayPlayerChange;
+        const atoms = timeline.changes[index - 1]?.footnoteChanges?.find((row) => row.blockId === blockId);
         return {
           index,
           item: {
             entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted,
+            ...(atoms && (atoms.removed !== "" || atoms.inserted !== "") && { footnotes: { removed: atoms.removed, inserted: atoms.inserted } }),
+            ...(atoms?.cells && { cells: atoms.cells }),
             ...(change.studio && { studio: change.studio }),
             ...(change.restore && { restore: change.restore }),
             ...(change.suggestion && { suggestion: change.suggestion }),

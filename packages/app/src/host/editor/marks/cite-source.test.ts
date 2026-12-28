@@ -121,7 +121,8 @@ describe("citeInner", () => {
   it.each([
     ["(Alfa, 2020)", "", "Alfa, 2020"],
     ["(Alfa, 2020", "", "Alfa, 2020"],
-    ["; Beta, 1973)", "", "Beta, 1973"],
+    ["(Alfa, 2020; ", "", "Alfa, 2020"],
+    ["Beta, 1973)", "", "Beta, 1973"],
     ["(Bell, 1973, cit. prema Alfa, 2020)", "Bell, 1973", "Alfa, 2020"],
   ])("reads %s as the citation's own label", (label, via, inner) => {
     expect(citeInner(label, via)).toBe(inner);

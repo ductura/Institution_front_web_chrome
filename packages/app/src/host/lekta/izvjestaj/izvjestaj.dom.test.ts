@@ -82,9 +82,14 @@ describe("Lektin izvještaj o radu", () => {
     expect(button("Preuzmi kao PDF")).toBeUndefined();
     await choose([await docx(WORK)]);
     await makeReport();
+    // Findings fold by severity, each with its count, and "Sve provjere" folds below them.
+    const folds = () => [...host!.querySelectorAll("details")];
+    expect(folds().length).toBeGreaterThan(1);
+    expect(folds().slice(0, -1).every((d) => /\d+$/.test(d.querySelector("summary")!.textContent!))).toBe(true);
+    expect(folds().every((d) => d.open)).toBe(false);
     await act(async () => { button("Preuzmi kao PDF")!.click(); });
     expect(print).toHaveBeenCalledTimes(1);
-    expect(host!.querySelector("details")!.open).toBe(true);
+    expect(folds().every((d) => d.open)).toBe(true);
     expect([sent, stored]).toEqual([0, 0]);
   }, 30_000);
   it("comes back with the faculty study used last (STE-LEK-1)", async () => {

@@ -1,17 +1,17 @@
 /* The practices and the new entry on the left, the journal of the chosen practice on paper on the right. */
 .jumps { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; }
-.jumps a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font-size: 14px; text-underline-offset: 4px; }
+.jumps a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font-size: var(--fs-ui); text-underline-offset: 4px; }
 @media (min-width: 1100px) { .jumps { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .jumps:focus-within { position: static; width: auto; height: auto; clip-path: none; } }
 .target { min-width: 0; scroll-margin-block-start: 5rem; overflow-wrap: anywhere; }
 .target:focus { outline: 0; }
-.head { font: 500 19px/1.25 var(--head); letter-spacing: -.01em; }
+.head { font: 500 var(--fs-title-sm)/1.25 var(--head); letter-spacing: -.01em; }
 .left { display: grid; align-content: start; gap: 24px; min-width: 0; }
-.told { padding: 2px 10px 8px; color: var(--ink-3); font-size: 13.5px; }
+.told { padding: 2px 10px 8px; color: var(--ink-3); font-size: var(--fs-ui); }
 
 .placement { --row-h: 76px; position: relative; }
 .placement[data-open] { box-shadow: inset 2px 0 0 var(--accent); }
 .placement > span > span { display: block; }
-.placement .unsaved { color: var(--accent); font-size: 13px; font-weight: 600; }
+.placement .unsaved { color: var(--accent); font-size: var(--fs-ui); font-weight: 600; }
 .open::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
 .open:focus-visible { outline: 0; }
 .open:focus-visible::after { outline: 2px solid var(--focus-ring); }
@@ -31,18 +31,18 @@
 .sheet > header b { display: block; font: 500 32px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em; }
 .sheet > header span { color: var(--ink-3); font-size: 13px; }
 .sheet > section > p { margin-top: 14px; }
-.none { color: var(--ink-3); font: 15px/1.6 var(--serif); }
+.none { color: var(--ink-3); font: var(--fs-md)/1.6 var(--serif); }
 /* One day: the date in the margin, what was done, and the hours in their own column. */
 .day { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr); border-bottom: 1px solid var(--line); }
 .day::before { content: ""; position: absolute; left: 62px; top: 0; bottom: 0; width: 1px; background: #c9837c; opacity: .5; }
 .sheet .day h3 { padding: 14px 0 0; letter-spacing: 0; }
-.day h3 b { display: block; font: 500 24px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em; }
-.day h3 small { color: var(--ink-3); font: 500 13px/1.6 var(--ff-ui); }
+.day h3 b { display: block; font: 500 var(--fs-display-sm)/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em; }
+.day h3 small { color: var(--ink-3); font: 500 var(--fs-ui)/1.6 var(--ff-ui); }
 .day li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 18px; padding: 14px 0 6px 18px; }
-.text { margin: 0; white-space: pre-wrap; font: 15.5px/1.6 var(--serif); }
-.hours { font: 500 17px/1.45 var(--serif); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.text { margin: 0; white-space: pre-wrap; font: var(--fs-md)/1.6 var(--serif); }
+.hours { font: 500 var(--fs-title-sm)/1.45 var(--serif); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .day li[data-corrected] :is(.text, .hours) { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1px; }
-.marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-height: 34px; color: var(--ink-3); font-size: 13px; }
+.marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-height: 34px; color: var(--ink-3); font-size: var(--fs-ui); }
 .marks [data-signed] { display: inline-flex; align-items: center; gap: 5px; color: #355b81; font-weight: 600; }
 .marks svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .marks button { margin-left: auto; }
@@ -53,8 +53,8 @@
 .signoff { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 26px; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .sheet .stamp { padding: 9px 16px; border: 2px solid #355b81; border-radius: 6px; color: #355b81; font-size: 13px; line-height: 1.45; text-align: center; transform: rotate(-2.5deg); }
 .stamp :is(b, span, time) { display: block; }
-.stamp b { font-size: 14.5px; }
-.comment { margin: 2px 0 6px; font: italic 15.5px/1.55 var(--serif); }
+.stamp b { font-size: var(--fs-ui); }
+.comment { margin: 2px 0 6px; font: italic var(--fs-md)/1.55 var(--serif); }
 @container (max-width: 480px) {
   .signoff { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .sheet > header { padding-bottom: 12px; }

@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ContentsMenuSlot } from "./contents-menu";
 import { EditorPanelLayout } from "./EditorPanelLayout";
+import { setSplitOpen, splitIsOpen } from "../split/split-open";
 
 // The outline is independent of panel visibility. Keep the real right panel so
 // these checks also catch a hidden group's contents being unmounted.
@@ -15,6 +16,7 @@ import { requestPanel } from "./open-panel";
 import { requestPanelSettings } from "./panel-settings-request";
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type LayoutPreferences } from "./preferences";
 import { onRevealSection, requestRevealSection } from "./reveal-section";
+import { readVisibility, sideChoices, writeVisibility } from "./side-visibility";
 import { requestStructureRail } from "./structure-rail";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,14 +44,14 @@ function DraftReply() {
   return <textarea aria-label="Ogledni odgovor" value={draft} onChange={(event) => setDraft(event.currentTarget.value)} />;
 }
 
-function mount(headerNote?: ReactNode, student = false) {
+function mount(headerNote?: ReactNode, student = false, split?: ReactNode) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   roots.push(root);
   act(() => root.render(<EditorPanelLayout header={<span>Ogledni kolegij</span>} headerNote={headerNote} tools={<span>Ogledni alati</span>} status={null}
     title="Ogledni seminar" toolsInHeader={student} leftSections={student ? { workTitle: "Ogledni seminar" } : undefined}
-    rightSections={{ comments: <DraftReply /> }}>
+    rightSections={{ comments: <DraftReply /> }} split={split}>
     <p>Ogledni tekst.</p>
   </EditorPanelLayout>));
 }
@@ -330,6 +332,95 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("the second view of the work takes the panel's place, and asking for the panel closes the view (ED-POB-71)", () => {
+    width = 1440;
+    mount(undefined, false, <p data-second="">Drugi dio</p>);
+    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!;
+    reply.value = "Ogledni neposlani odgovor";
+    act(() => setSplitOpen(true));
+    expect(panel()).toBeNull();
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("false");
+    // Between the text and the panel, in the order the person reads and tabs.
+    expect(document.querySelector("main")!.nextElementSibling!.querySelector("[data-second]")).not.toBeNull();
+    act(() => setSplitOpen(false));
+    expect(panel()).not.toBeNull();
+    for (const ask of [() => act(() => panelToggle().click()), () => press({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true })]) {
+      act(() => setSplitOpen(true));
+      ask();
+      expect(splitIsOpen()).toBe(false);
+      expect(panel()).not.toBeNull();
+    }
+    expect(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!.value).toBe("Ogledni neposlani odgovor");
+  });
+
+  describe("the structure beside the second view", () => {
+    const kept = () => localStorage.getItem("ductura.editor.sides.v1");
+    const key = () => press({ key: "\\", code: "Backslash", ctrlKey: true });
+    const drawn = () => [rail() !== null, toggle().getAttribute("aria-expanded")];
+    const start = (at = 1440) => { width = at; mount(undefined, false, <p data-second="">Drugi dio</p>); };
+    afterEach(() => act(() => setSplitOpen(false)));
+
+    it("steps aside on opening and comes back on closing, without changing the kept choice", () => {
+      start();
+      act(() => setSplitOpen(true));
+      expect(drawn()).toEqual([false, "false"]);
+      expect(panel()).toBeNull();
+      expect(kept()).toBeNull();
+      act(() => setSplitOpen(false));
+      expect(drawn()).toEqual([true, "true"]);
+      expect(panel()).not.toBeNull();
+      expect(kept()).toBeNull();
+    });
+
+    it("stays hidden after closing when it was hidden before", () => {
+      start();
+      act(() => toggle().click());
+      act(() => setSplitOpen(true));
+      act(() => setSplitOpen(false));
+      expect(drawn()).toEqual([false, "false"]);
+    });
+
+    it.each([["the button", () => act(() => toggle().click())], ["the key", key]])("follows the person's own choice made with %s", (_name, ask) => {
+      start();
+      act(() => setSplitOpen(true));
+      ask();
+      expect(drawn()).toEqual([true, "true"]);
+      expect(splitIsOpen()).toBe(true);
+      ask();
+      expect(drawn()).toEqual([false, "false"]);
+      act(() => setSplitOpen(false));
+      expect(drawn()).toEqual([false, "false"]);
+      // Opened while the second view is there, it stays; the next opening makes it step aside again.
+      act(() => setSplitOpen(true));
+      ask();
+      act(() => setSplitOpen(false));
+      expect(drawn()).toEqual([true, "true"]);
+      act(() => setSplitOpen(true));
+      expect(drawn()).toEqual([false, "false"]);
+      expect(JSON.parse(kept()!)).toEqual({ rail: true });
+      expect(readVisibility()).toEqual({ rail: true, panel: true });
+    });
+
+    it("gives the focus to its button when it goes away with the focus in it", () => {
+      start();
+      for (const hide of [() => act(() => setSplitOpen(true)), key]) {
+        const inside = rail()!.querySelector<HTMLElement>("nav")!;
+        inside.tabIndex = 0;
+        inside.focus();
+        hide();
+        expect(rail()).toBeNull();
+        expect(document.activeElement).toBe(toggle());
+        act(() => setSplitOpen(false));
+      }
+    });
+
+    it("stays where it is while the second view is a drawer", () => {
+      start(1120);
+      act(() => setSplitOpen(true));
+      expect(drawn()).toEqual([true, "true"]);
+    });
+  });
+
   it("on a narrow screen the right button opens the panel's drawer", () => {
     width = 1000;
     mount();
@@ -339,6 +430,62 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
   });
 });
 
+
+describe("ED-STUD-LIST-VELICINA: initial A4 panel", () => {
+  const panel = () => document.querySelector<HTMLElement>('aside[aria-label="Bočni panel"]')!;
+  const togglePanel = () => document.querySelector<HTMLButtonElement>('[data-side-toggle="right"]')!;
+  async function measure(pages: string, room: number) {
+    const stage = document.querySelector<HTMLElement>("[data-work-scroll]")!;
+    stage.style.padding = "0 20px";
+    Object.defineProperties(stage, { clientWidth: { value: room + 40 }, offsetWidth: { value: room + 40 } });
+    stage.getBoundingClientRect = () => new DOMRect(0, 0, room + 40, 900);
+    await act(async () => { stage.querySelector("article")!.dataset.pages = pages; });
+  }
+
+  it.each([["a4", 793, true], ["a4", 794, false], ["paper", 700, false]] as const)(
+    "starts %s with %i px of space, without saving a choice", async (pages, room, hidden) => {
+      width = 1250;
+      mount(undefined, true);
+      await measure(pages, room);
+      expect(panel().hidden).toBe(hidden);
+      expect(sideChoices().panel).toBeUndefined();
+      expect(togglePanel().getAttribute("aria-expanded")).toBe(String(!hidden));
+    },
+  );
+
+  it("keeps a reply mounted and remembers only a deliberate panel toggle", async () => {
+    width = 1250;
+    mount(undefined, true);
+    await measure("a4", 700);
+    act(() => requestStructureRail());
+    expect(sideChoices().panel).toBeUndefined();
+    act(() => togglePanel().click());
+    expect(sideChoices().panel).toBe(true);
+    const reply = panel().querySelector("textarea")!;
+    reply.value = "Nedovršen odgovor";
+    act(() => togglePanel().click());
+    expect(sideChoices().panel).toBe(false);
+    act(() => togglePanel().click());
+    expect(panel().querySelector("textarea")).toBe(reply);
+    expect(reply.value).toBe("Nedovršen odgovor");
+  });
+
+  it.each([true, false])("honours a stored choice of %s", async (shown) => {
+    width = 1250;
+    writeVisibility({ rail: true, panel: shown });
+    mount(undefined, true);
+    await measure("a4", shown ? 700 : 900);
+    expect(panel().hidden).toBe(!shown);
+  });
+
+  it("does not interrupt a reply when pagination arrives late", async () => {
+    width = 1250;
+    mount(undefined, true);
+    panel().querySelector("textarea")!.focus();
+    await measure("a4", 700);
+    expect(panel().hidden).toBe(false);
+  });
+});
 
 describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
   it.each([921, 1050])("keeps the work panel beside the manuscript at %i px", (at) => {

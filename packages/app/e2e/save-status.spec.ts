@@ -3,8 +3,9 @@
 // when the network returns, "Veza je vraćena." stays until nothing waits and
 // never says the server. Invented assignment, invented server.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Locator } from "@playwright/test";
 
+import { allTools } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, installDefaultRoutes, test, type Page } from "./fixtures/test";
 
@@ -147,7 +148,12 @@ for (const width of [390, 1280]) {
       if (width === 390) {
         // The mobile header mirrors the full save message in the cloud's accessible name.
         await expect(bar(page)).toBeHidden();
+        const offline = page.getByRole("status").filter({ hasText: messagesHr.network.offlineSaving });
+        await expect(offline).toHaveCount(1);
+        await expect(offline).toHaveText(/^Bez mreže\. Tekst se i dalje sprema na ovom uređaju\. Slanje na poslužitelj nastavlja se kad se mreža vrati\. Čeka slanje: \d+ izmjen[a-z]+\.$/);
         await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/);
+        const dismiss = dock.getByRole("button", { name: "Spusti tipkovnicu" });
+        if (await dismiss.isVisible()) await dismiss.tap();
         await expect(dock.locator("button[data-dock]")).toHaveText(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
       }
       const visible = width === 390 ? [header, cloud, page.locator("[data-above-sheet]"), dock] : [bar(page)];
@@ -163,3 +169,102 @@ for (const width of [390, 1280]) {
     });
   }
 }
+
+for (const width of [390, 1280]) {
+  test(`network back: ${width} px, a refused commit stops the sending notice`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await typeOffline(page, context);
+    const commit = page.waitForRequest("**/api/v1/evidence/commit");
+    let rejectCommit!: () => void;
+    const refusal = new Promise<void>((resolve) => { rejectCommit = resolve; });
+    await page.route("**/api/v1/evidence/commit", async (route) => {
+      await refusal;
+      await route.fulfill({ status: 422, json: { status: "invalid" } });
+    });
+    await context.setOffline(false);
+    await commit;
+    await expect(page.getByText(/Veza je vraćena\. Šalje se \d+ izmjen/)).toBeVisible();
+    rejectCommit();
+    await expect(chip(page)).toHaveAttribute("data-tone", "err", { timeout: 15_000 });
+    await expect(notice(page, "Veza je vraćena.")).toHaveCount(0);
+    await expect(page.locator(".ProseMirror").first()).toContainText("Ogledna druga rečenica.");
+  });
+}
+
+// ED-STUD-MOB-RED-STANJA: the phone replaces the footer with a cloud and the tools menu.
+test.describe("400 px while typing", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 400, height: 844 } });
+
+  const draft = "Ogledni zapis na telefonu.";
+  async function writing(page: Page, offline: boolean) {
+    const editor = await openEditor(page);
+    if (offline) await page.context().setOffline(true);
+    await skipGuide(page);
+    await editor.tap();
+    await expect(editor).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(draft);
+    await expect(editor).toContainText(draft);
+    // As in phase13-mobile: a keyboard shortens the visual viewport, not the layout.
+    await page.evaluate(() => {
+      const view = window.visualViewport!;
+      Object.defineProperty(view, "height", { configurable: true, value: 438 });
+      view.dispatchEvent(new Event("resize"));
+    });
+    await expect(page.locator('[data-writing-viewport="normal"]')).toBeVisible();
+    await expect(bar(page)).toBeHidden();
+    return editor;
+  }
+
+  // Check before Playwright can scroll the control into view. Record geometry only, even on failure.
+  async function tapControl(button: Locator, name: string, editor?: Locator) {
+    const measure = () => button.evaluateAll((elements) => {
+      const el = elements[0];
+      if (!el || elements.length !== 1) return { count: elements.length };
+      const box = el.getBoundingClientRect();
+      const { offsetTop, offsetLeft, width, height } = visualViewport!;
+      return {
+        x: box.x, y: box.y, width: box.width, height: box.height, visibleHeight: height,
+        inside: box.width > 0 && box.height > 0 && box.top >= offsetTop && box.left >= offsetLeft &&
+          box.bottom <= offsetTop + height + 1 && box.right <= offsetLeft + width + 1,
+        hit: el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+      };
+    });
+    try {
+      // Unlike the always-visible buttons, the entry is in a scrollable menu.
+      if (!editor) await button.evaluate((item) => item.scrollIntoView({ block: "center" }));
+      await expect.poll(measure).toMatchObject({ inside: true, hit: true });
+      if (editor) await expect(editor).toBeFocused();
+      await expect(button).toBeEnabled();
+    } finally {
+      await test.info().attach(name, { contentType: "application/json", body: JSON.stringify(await measure()) });
+    }
+    await button.tap();
+  }
+
+  test("the cloud opens the local save details offline", async ({ page }) => {
+    const editor = await writing(page, true);
+    const cloud = page.locator("header[data-one-bar] button[data-cloud]");
+    await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
+    await tapControl(cloud, "save-cloud", editor);
+    const dialog = page.getByRole("dialog", { name: "Spremanje", exact: true });
+    await expect(dialog).toContainText("Bez mreže");
+    await expect(dialog).toContainText("na ovom uređaju");
+    await dialog.getByRole("button", { name: "Zatvori", exact: true }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(editor).toContainText(draft);
+  });
+
+  test("the typing dock leads to the recording notice by touch", async ({ page }) => {
+    const editor = await writing(page, false);
+    const dock = page.locator('[data-student-dock=""]');
+    await tapControl(dock.getByRole("button", { name: "Svi alati", exact: true }), "writing-tools", editor);
+    const palette = allTools(page);
+    await palette.dialog.getByRole("tab", { name: "Prikaz", exact: true }).tap();
+    await palette.list.getByRole("option", { name: "Prikaz", exact: true }).tap();
+    await palette.dialog.locator("[data-pick-run]").tap();
+    await tapControl(page.getByRole("menuitem", { name: "Što se bilježi", exact: true }), "recording-menu");
+    await expect(page.getByRole("dialog", { name: "Što se bilježi", exact: true })).toBeVisible();
+    await expect(editor).toContainText(draft);
+  });
+});

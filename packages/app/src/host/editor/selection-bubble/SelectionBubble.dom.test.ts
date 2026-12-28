@@ -10,6 +10,7 @@ import { createEditorExtensionsV3 } from "@/editor";
 
 import { MAX_STASH, storageKey } from "../left/left-model";
 import { QUIET_SELECTION } from "./bubble-model";
+import { selectionBubbleHr as t } from "./messages.hr";
 import { SelectionBubble } from "./SelectionBubbleHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -149,6 +150,14 @@ describe("SelectionBubble", () => {
       expect(editor!.state.selection.eq(before.selection)).toBe(true);
       expect(localStorage.getItem(key)).toBe(saved);
     } finally { write.mockRestore(); }
+  });
+
+  it("EF-192: says what a button does in its tip, only where the name does not", async () => {
+    await mount();
+    await select();
+    expect(button(t.actions.stash).title).toBe(t.help.stash);
+    expect(button(t.actions.comment).title).toBe(t.help.comment);
+    expect(button(t.actions.bold).title).toBe("");
   });
 
   it("stashes the selection on this device and takes it out of the text", async () => {

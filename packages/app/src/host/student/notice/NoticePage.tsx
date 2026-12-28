@@ -60,7 +60,7 @@ function AssignmentNotice({ assignmentId }: { assignmentId: string }) {
     if (viewId) router.push(nextPath(base, editorPath(viewId)));
   }, [router, base, viewId]);
 
-  const backLink = { href: appHref(base, "/student/moji-kolegiji"), label: t.student.backToAssignments };
+  const backLink = { href: appHref(base, "/student/moji-kolegiji"), label: t.student.backToAssignments, inBar: true } as const;
   // G4: a 401 goes straight to AAI@EduHr and back (returnTo), as on /rad; until then it shows loading, no sign-in card.
   if (notice === null || notice.kind !== "available") {
     return (

@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { LocalDocumentSaver } from "@/lib/journal/local-document-saver";
-import { LocalDocumentProvider, useLocalEditor } from "./LocalDocument";
+import { CURRENT_KEY } from "@/client/session-marks";
+import { LocalDocumentProvider, useLocalEditor, useLocalKeptCopies } from "./LocalDocument";
 
 /** False when the browser would ask before closing the page. */
 const leaves = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
@@ -40,8 +41,12 @@ it("does not ask before closing a sheet that holds only the template's skeleton,
   }
 });
 
-it("proposes the last input delivered after the phone hides the sheet, before timers can run", async () => {
-  const scope = "a".repeat(64);
+it.each([
+  { scopeKey: "a", first: "hidden microtask", writes: 2 },
+  { scopeKey: "e", first: "pagehide while visible", writes: 1 },
+  { scopeKey: "f", first: "pagehide before the hidden microtask", writes: 2 },
+])("saves the last letter once before timers can run: $first", async ({ scopeKey, first, writes }) => {
+  const scope = scopeKey.repeat(64);
   const id = "11111111-1111-4111-8111-111111111111";
   const root = createRoot(document.createElement("div"));
   const propose = vi.spyOn(LocalDocumentSaver.prototype, "propose");
@@ -63,23 +68,36 @@ it("proposes the last input delivered after the phone hides the sheet, before ti
     expect(leaves()).toBe(true); // nothing typed yet
     editor!.commands.insertContent("Moj");
     expect(propose).not.toHaveBeenCalled();
-    visibility.mockReturnValue("hidden");
-    document.dispatchEvent(new Event("visibilitychange"));
-    expect(propose).toHaveBeenCalledTimes(1);
+    const hide = () => {
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    if (first !== "pagehide while visible") {
+      hide();
+      expect(propose).toHaveBeenCalledTimes(1);
+    }
     editor!.commands.insertContent(" ra");
     editor!.commands.insertContent("d");
-    await Promise.resolve();
-    expect(propose).toHaveBeenCalledTimes(2);
-    expect(propose.mock.calls[1]?.[0].nodes[0]).toMatchObject({ children: [{ text: "Moj rad" }] });
-    // The write is only on its way: the browser asks before it closes the page.
+    expect(propose).toHaveBeenCalledTimes(writes - 1);
+    if (first === "hidden microtask") await Promise.resolve();
+    else window.dispatchEvent(new Event("pagehide"));
+    // Check before beforeunload or visibilitychange can rescue a missed pagehide.
+    expect(propose).toHaveBeenCalledTimes(writes);
+    expect(propose.mock.calls.map(([candidate]) => candidate.nodes[0])).toMatchObject(
+      (writes === 1 ? ["Moj rad"] : ["Moj", "Moj rad"]).map(text => ({ children: [{ text }] })),
+    );
     expect(leaves()).toBe(false);
+    hide();
     window.dispatchEvent(new Event("pagehide"));
-    expect(propose).toHaveBeenCalledTimes(2);
-    await propose.mock.results[1]?.value;
+    await Promise.resolve();
+    expect(propose).toHaveBeenCalledTimes(writes);
+    await propose.mock.results.at(-1)?.value;
     expect(leaves()).toBe(true);
     const reopened = new AtomicDexieJournal(scope);
     try {
-      const { snapshot } = await reopened.read(id);
+      const { snapshot, pending } = await reopened.read(id);
+      expect(pending.at(-1)?.tx.document).toEqual(snapshot?.document);
+      expect(pending.map(row => row.tx.document)).toEqual(propose.mock.calls.map(([candidate]) => candidate));
       expect(snapshot?.document.nodes[0]).toMatchObject({ children: [{ text: "Moj rad" }] });
     } finally {
       reopened.close();
@@ -88,6 +106,40 @@ it("proposes the last input delivered after the phone hides the sheet, before ti
     root.unmount();
     Reflect.deleteProperty(navigator, "locks");
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("retires the device reader when another session takes over and changes it for a new journal of the same work", async () => {
+  const root = createRoot(document.createElement("div"));
+  vi.stubGlobal("crypto", webcrypto);
+  Object.defineProperty(navigator, "locks", { configurable: true, value: {
+    request: async (_key: string, _opts: unknown, run: (lock: object) => Promise<void>) => run({}),
+  } });
+  let read: ReturnType<typeof useLocalKeptCopies> = null;
+  function Probe() {
+    read = useLocalKeptCopies();
+    return null;
+  }
+  const render = (person: string, at: number) => {
+    root.render(<LocalDocumentProvider scope={person.repeat(64)} session={{ tag: person.repeat(32), at }} documentId="33333333-3333-4333-8333-333333333333">
+      <Probe />
+    </LocalDocumentProvider>);
+  };
+  try {
+    render("c", 1);
+    await vi.waitFor(() => expect(read).toBeTypeOf("function"));
+    const first = read;
+    localStorage.setItem(CURRENT_KEY, JSON.stringify({ tag: "d".repeat(32), at: 2 }));
+    window.dispatchEvent(new Event("storage"));
+    await vi.waitFor(() => expect(read).toBeNull());
+    render("d", 2);
+    await vi.waitFor(() => expect(read).toBeTypeOf("function"));
+    expect(read).not.toBe(first);
+  } finally {
+    root.unmount();
+    localStorage.removeItem(CURRENT_KEY);
+    Reflect.deleteProperty(navigator, "locks");
     vi.unstubAllGlobals();
   }
 });

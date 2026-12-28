@@ -31,6 +31,10 @@ describe("facultyRulesOf", () => {
     const read = await readFormatRules("a-1", async () => ({ ok: true, body: { ...BODY, facultyRules: FACULTY } }));
     expect(read).toMatchObject({ kind: "ready", faculty: { rules: [{ status: "unverified" }] } });
   });
+  it("reads the lines of a table, and takes a value it does not know as none", () => {
+    for (const tableLines of ["grid", "three"]) expect(facultyRulesOf({ ...BODY, facultyRules: { ...FACULTY, tableLines } })).toEqual({ ...FACULTY, tableLines });
+    for (const tableLines of [null, "", "two", 3]) expect(facultyRulesOf({ ...BODY, facultyRules: { ...FACULTY, tableLines } })).toEqual(FACULTY);
+  });
   it("is null when absent or not the contract's shape, without failing the base rules", async () => {
     for (const bad of [undefined, null, {}, { ...FACULTY, profileId: "Loš ID" }, { ...FACULTY, packageVersion: "1" }, { ...FACULTY, rules: "x" }, { ...FACULTY, rules: [{ ...FACULTY.rules[0], status: "maybe" }] }, { ...FACULTY, rules: [{ ...FACULTY.rules[0], label: "" }] }]) {
       expect(facultyRulesOf({ ...BODY, facultyRules: bad })).toBeNull();

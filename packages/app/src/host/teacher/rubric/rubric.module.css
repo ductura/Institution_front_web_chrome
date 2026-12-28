@@ -1,5 +1,5 @@
 /* The rubric's actions are text: no frame; the gold arrow only where the action adds or brings something. */
-.action { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding: 0; border: 0; background: none; font: 550 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); cursor: pointer; justify-self: start; }
+.action { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding: 0; border: 0; background: none; font: 500 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); cursor: pointer; justify-self: start; }
 .action:hover:enabled { text-decoration: underline; text-underline-offset: 3px; }
 .action:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .action:disabled { color: var(--ink-2); cursor: default; }

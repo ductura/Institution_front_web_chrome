@@ -60,7 +60,7 @@ test("teacher: new announcement for a group, preview, send; the list shows it on
   await expect(page.getByRole("heading", { level: 3, name: "Raniji naslov" })).toBeVisible();
   expect(await axe(page)).toEqual([]);
 
-  await page.getByRole("button", { name: "Nova objava" }).click();
+  await page.getByRole("link", { name: "Nova objava" }).click();
   await expect(page.getByRole("combobox", { name: "Kome se šalje" }).locator("option")).toHaveText(["Cijeli kolegij", "Grupa A", "Grupa B"]);
   await page.getByRole("combobox", { name: "Kome se šalje" }).selectOption({ label: "Grupa B" });
   await page.getByRole("button", { name: "Pregled" }).click();
@@ -78,6 +78,7 @@ test("teacher: new announcement for a group, preview, send; the list shows it on
   await expect(page.getByRole("heading", { level: 3, name: "Promjena termina" })).toBeVisible();
   await expect(page.getByTestId("objava")).toHaveCount(2);
   await expect(page.getByTestId("objava-obrazac")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Nova objava" })).toBeFocused();
   expect(await axe(page)).toEqual([]);
 });
 
@@ -85,7 +86,7 @@ test("teacher: a refused post is said and not shown as sent; the text stays for 
   const server = await teacher(page);
   server.postStatus = 403;
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`);
-  await page.getByRole("button", { name: "Nova objava" }).click();
+  await page.getByRole("link", { name: "Nova objava" }).click();
   await page.getByLabel("Naslov", { exact: true }).fill("Naslov");
   await page.getByLabel("Tekst objave", { exact: true }).fill("Tekst");
   await page.getByRole("button", { name: "Pregled" }).click();
@@ -125,7 +126,7 @@ for (const [width, height] of [[390, 800], [1280, 900]] as const) {
     await page.setViewportSize({ width, height });
     await teacher(page);
     await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`);
-    await page.getByRole("button", { name: "Nova objava" }).click();
+    await page.getByRole("link", { name: "Nova objava" }).click();
     expect(await axe(page)).toEqual([]);
     await page.getByLabel("Naslov", { exact: true }).fill("Naslov");
     await page.getByLabel("Tekst objave", { exact: true }).fill("Tekst");

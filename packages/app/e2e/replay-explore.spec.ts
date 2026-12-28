@@ -81,6 +81,8 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path);
+    // A phone opens the chart by weeks; the columns checked below are sessions.
+    await page.locator("[data-made]").getByText("Sesije", { exact: true }).click();
     const player = page.locator("[data-rp-window]");
     const tracks = page.locator("[data-session-panel]");
     await tracks.getByRole("button", { name: "Pusti sesiju ovdje" }).tap();
@@ -192,7 +194,7 @@ test("a gap in the record stands between the changes it separates", async ({ pag
   const rows = page.locator("[data-explore]").getByRole("list", { name: "Prije i poslije ovog trenutka" }).getByRole("listitem");
   await expect(rows.filter({ hasText: "Praznina u zapisu nakon promjene 1" })).toHaveCount(1);
   const texts = await rows.allTextContents();
-  const gap = texts.indexOf("Praznina u zapisu nakon promjene 1");
+  const gap = texts.indexOf("Praznina u zapisu nakon promjene 1. Uzrok nepoznat.");
   expect(texts[gap - 1]).toBe("Odabrani trenutak, 1");
   expect(texts[gap + 1]).toContain("NASTAVAK");
 });

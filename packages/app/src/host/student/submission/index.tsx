@@ -39,6 +39,8 @@ import AfterSubmission from "./history/AfterSubmission";
 import DeclarationCorrection from "./declaration/DeclarationCorrection";
 import RevisionNotice from "./revision/RevisionNotice";
 import SubmitStep from "./submit/SubmitStep";
+import SheetSubmit from "./sheet/SheetSubmit";
+import { pageKindOf } from "../../editor/sheet/kind-port";
 import SlidesSubmit from "../../slides/submit/SlidesSubmit";
 import { workKindOf } from "../../slides/editor/work-kind";
 import { extendedDueOf, submitStageOf, workTypeOf } from "./submit/model";
@@ -53,7 +55,7 @@ type Step = "" | "izjava" | "pregled" | "slanje" | "potvrda";
 
 /** What the checked assignment allows a step to show. */
 type Checked =
-  | { readonly kind: "ready"; readonly course: string; readonly title: string; readonly workState: string; readonly stage: Stage; readonly dueAt: string; readonly extendedDueAt: string | null; readonly slides: boolean; readonly kindLabel?: string }
+  | { readonly kind: "ready"; readonly course: string; readonly title: string; readonly workState: string; readonly stage: Stage; readonly dueAt: string; readonly extendedDueAt: string | null; readonly slides: boolean; readonly sheet: boolean; readonly kindLabel?: string }
   | { readonly kind: "unavailable" };
 
 type Shown<T> = { kind: "loading" } | { kind: "notFound" } | { kind: "denied" } | { kind: "ready"; value: T };
@@ -98,7 +100,7 @@ function useChecked<T>(raw: string, step: Step, then: (checked: Checked, assignm
       if (read.kind === "notFound") return setShown({ kind: "notFound" });
       setName(read.kind === "ready" ? read.title : null);
       const checked: Checked = read.kind === "ready"
-        ? { kind: "ready", course: read.course, title: read.title, workState: read.workState, stage: stageOf(read.workState, read.dueAt, Date.now()), dueAt: read.dueAt, extendedDueAt: extendedDueOf(assignments.ok ? assignments.body : null, assignmentId), slides: workKindOf(assignments, assignmentId) === "slides", kindLabel: workTypeLabel(workTypeOf(assignments.ok ? assignments.body : null, assignmentId) ?? undefined) ?? undefined }
+        ? { kind: "ready", course: read.course, title: read.title, workState: read.workState, stage: stageOf(read.workState, read.dueAt, Date.now()), dueAt: read.dueAt, extendedDueAt: extendedDueOf(assignments.ok ? assignments.body : null, assignmentId), slides: workKindOf(assignments, assignmentId) === "slides", sheet: pageKindOf(assignments, assignmentId) === "spreadsheet", kindLabel: workTypeLabel(workTypeOf(assignments.ok ? assignments.body : null, assignmentId) ?? undefined) ?? undefined }
         : { kind: "unavailable" };
       const value = await then(checked, assignmentId);
       if (live && value !== null) setShown({ kind: "ready", value });
@@ -250,13 +252,15 @@ export function SubmitStepPage({ assignmentId }: { assignmentId: string }) {
         <StepsShell step="submit" work={checked} workHref={workHref} label={stepsText.panelLabel}
           receiptHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload}
           revision={<RevisionNotice workHref={workHref} assignmentId={id} resubmitHref={null} />}>
-          {/* WEB-V13-PREDAJA: a slides work is submitted by its own step; every other work by the text step. */}
-          {checked.kind === "ready" && checked.slides
+          {checked.kind === "ready" && checked.sheet
+            ? <SheetSubmit key={id} assignmentId={id} title={checked.title} dueAt={checked.dueAt}
+                timing={timing} refreshTiming={() => timingFor(checked, id)} onReload={shown.reload} />
+            : checked.kind === "ready" && checked.slides
             ? <SlidesSubmit assignmentId={id} title={checked.title} dueAt={checked.dueAt}
                 stage={submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, Date.now())} timing={timing} />
             : <SubmitStep assignmentId={id} title={checked.kind === "ready" ? checked.title : ""} dueAt={checked.kind === "ready" ? checked.dueAt : null}
                 stage={checked.kind === "ready" ? submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, Date.now()) : { kind: "unavailable" }}
-                timing={timing} kind={checked.kind === "ready" ? checked.kindLabel : undefined} />}
+                timing={timing} refreshTiming={() => timingFor(checked, id)} kind={checked.kind === "ready" ? checked.kindLabel : undefined} />}
         </StepsShell>
       )}
     </Shown>

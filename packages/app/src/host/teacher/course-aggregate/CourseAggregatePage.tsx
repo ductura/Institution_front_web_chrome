@@ -6,7 +6,6 @@ import step from "../n04/FirstStep.module.css";
 import { coursePagePath } from "../assignment-card/model";
 import { rosterPath } from "../n04/model";
 import { courseStudentsMessages } from "../n04/messages.hr";
-import styles from "./course-aggregate.module.css";
 
 import { useHost } from "../../context";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
@@ -46,7 +45,7 @@ export default function CourseAggregatePage({ courseId, client, readAssignment, 
   return (
     <TeacherPage align="start" title={title} lead={text.lead} loading={text.loading} read={read} retry={() => setAttempt((n) => n + 1)}
       unavailable={text.unavailable} retryLabel={text.retry}
-      actions={() => <a className={styles.back} href={appHref(base, rosterPath(courseId))}><span aria-hidden="true">←</span> {courseStudentsMessages.link}</a>}
+      back={{ href: appHref(base, rosterPath(courseId)), label: courseStudentsMessages.link }}
       ready={(course) => course.assignments.length === 0 ? (
         <section className={step.start} aria-labelledby="course-first-assignment">
           <h2 id="course-first-assignment">{text.empty}</h2>

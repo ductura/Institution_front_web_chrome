@@ -11,18 +11,20 @@ import { editorShortcutsOn } from "../commands/shortcut-settings";
 /** The event the palette sends to the panel layout of this page. */
 export const STRUCTURE_RAIL_EVENT = "ductura:structure-rail";
 
-type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">;
+type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">
+  & Partial<Pick<KeyboardEvent, "getModifierState">>;
 
 /**
  * Whether a key shows or hides the structure. A key someone else took, an IME
  * composition, a held key and any key while a modal dialog is open stay with
- * their owner. On a Croatian keyboard "\" is AltGr+Q, which the browser reports
- * with Alt held, so a typed "\" counts with Alt too; the key where an English
- * keyboard has "\" ("Ž" on a Croatian one) counts without Alt.
+ * their owner. NAR-6: AltGr+Q types a backslash on Croatian Windows keyboards.
+ * Leave Ctrl+Alt to typing and accept Ctrl or Cmd with the physical Ž key.
  */
 export function togglesRail(event: Key, modalOpen: boolean): boolean {
   if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen || !editorShortcutsOn()) return false;
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey) return false;
+  if (event.key === "Dead" || event.getModifierState?.("AltGraph")) return false;
+  if (event.ctrlKey && event.altKey) return false;
   return event.key === "\\" || (!event.altKey && event.code === "Backslash");
 }
 

@@ -17,6 +17,27 @@
   margin: 0 0 0.6em;
 }
 
+/* The title of a list opens its settings; it still reads as the title. */
+.settings {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* The settings button belongs to the interactive sheet only. */
+@media screen and (any-pointer: coarse) {
+  .settings { min-block-size: max(44px, calc(45px / var(--sheet-fit, 1) / var(--editor-scale, 1))); }
+}
+
+.settings:hover { text-decoration: underline; text-underline-offset: 0.18em; }
+
+.settings:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+
 .list + .title, .line + .title { margin-top: 1.2em; }
 
 .list {

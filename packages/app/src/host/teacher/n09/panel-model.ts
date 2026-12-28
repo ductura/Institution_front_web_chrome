@@ -3,6 +3,7 @@
  * of the session pieces, bookmarks are a sorted set. Nothing here knows a time (the record has none, D-24, D-56) and nothing
  * invents a name: a group is named by its kind, its paragraph and its change numbers.
  */
+import { editText, type FootnoteText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { annotationLabel } from "@/components/replay/replay-view";
 
@@ -25,19 +26,26 @@ export type ChangeGroup = {
   /** What the group took out and what it put in, in change order. */
   removed: string;
   inserted: string;
+  /** The part of both that is the text of footnotes; such a change is an entry of its own. */
+  footnotes?: FootnoteText;
 };
 
-type Text = { removed: string; inserted: string };
+type Text = { removed: string; inserted: string; footnotes?: FootnoteText };
 
-/** What each change took out and put in, summed over the paragraphs it touched. */
+/** What each change took out and put in, summed over the paragraphs it touched and their footnotes. */
 export function changeTexts(histories: Histories): Map<number, Text> {
   const out = new Map<number, Text>();
   for (const history of histories.values()) {
     for (const e of history) {
       if (e.entry !== "change") continue;
-      const at = out.get(e.index) ?? { removed: "", inserted: "" };
-      at.removed += e.removed;
-      at.inserted += e.inserted;
+      const at: Text = out.get(e.index) ?? { removed: "", inserted: "" };
+      const text = editText(e);
+      at.removed += text.removed;
+      at.inserted += text.inserted;
+      if (e.footnotes) {
+        const { removed = "", inserted = "" } = at.footnotes ?? {};
+        at.footnotes = { removed: removed + e.footnotes.removed, inserted: inserted + e.footnotes.inserted };
+      }
       out.set(e.index, at);
     }
   }
@@ -92,12 +100,12 @@ export function groupChanges(
     const sameParagraph = c.blockIds.length === 1 && previous?.blockIds.length === 1 && before?.blockId === blockId;
     previous = c;
     if (adjacent && (studioPart || (sameParagraph && annotation === null && before.annotation === undefined
-      && mergeable(kind) && before.kind === kind))) {
+      && mergeable(kind) && before.kind === kind && !text?.footnotes && !before.footnotes))) {
       before.last = c.index;
       before.removed += text?.removed ?? "";
       before.inserted += text?.inserted ?? "";
     } else {
-      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), ...(untyped && { untyped }), removed: text?.removed ?? "", inserted: text?.inserted ?? "" });
+      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), ...(untyped && { untyped }), removed: text?.removed ?? "", inserted: text?.inserted ?? "", ...(text?.footnotes && { footnotes: text.footnotes }) });
     }
   }
   return groups;

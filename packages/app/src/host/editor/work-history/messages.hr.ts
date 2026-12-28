@@ -1,5 +1,5 @@
 // ED-16 (NF2-P14): texts of "Povijest i usporedba", as in the prototype (docs/prototip/editor/nf2.js, nf2hist).
-const formatDay = new Intl.DateTimeFormat("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" });
+import { historyDay } from "../../shared/document-history/day";
 
 export const workHistoryHr = {
   open: "Povijest",
@@ -22,11 +22,20 @@ export const workHistoryHr = {
   nothingSaved: "Rad još nema verziju koju bi se moglo označiti kao točku. Pokušajte ponovno za trenutak.",
   saveFailed: "Točka nije dodana. Tekst na ovom uređaju je netaknut.",
   listTitle: "Poslane verzije",
-  more: "Prikazane su samo najnovije verzije kad ih je više od stranice.",
+  more: "Postoje starije verzije koje još nisu učitane.",
+  /** The comparison of submissions, which has no way to load older ones. */
+  onlyNewest: "Prikazane su samo najnovije verzije kad ih je više od stranice.",
+  loadOlder: "Učitaj starije verzije",
+  olderFailed: "Starije verzije nisu učitane. Pokušajte ponovno.",
+  allLoaded: "Učitane su sve verzije.",
+  dayFilter: "Dan spremanja ili predaje",
+  allDays: "Svi učitani dani",
+  emptyDay: "Toga dana nema poslanih verzija.",
   compareVersions: "Usporedi verzije",
   replay: "Reprodukcija",
-  replayVersion: "Otvori verziju u reprodukciji",
+  replayVersion: "Reprodukcija",
   showText: "Tekst verzije",
+  showChanges: "Promjene",
   copiesTitle: "Kopije rada",
   copyLabel: "Naziv kopije",
   copyPlaceholder: "Primjerice, prije prerade uvoda",
@@ -44,18 +53,46 @@ export const workHistoryHr = {
   manualCopyLocked: "Predan rad se više ne mijenja, pa se nova kopija ne sprema.",
   manualCopyUnconfirmed: "Kopija nije napravljena jer najnovije izmjene još nisu na poslužitelju. Tekst na ovom uređaju je netaknut.",
   manualCopyFailed: "Kopija nije napravljena. Tekst na ovom uređaju je netaknut.",
+  // OPORAVAK-SLANJA: the texts of this device that are not in the work.
+  deviceTitle: "Tekst s ovog uređaja",
+  deviceRow: "Kopija teksta s ovog uređaja",
+  deviceSmall: (day: string) => `Zamijenjena verzijom s poslužitelja ${day}`,
+  deviceKeptSmall: (day: string) => `Tekst koji ste zadržali ${day}. Ovaj uređaj nema potvrdu da je ušao u predani rad.`,
+  deviceElsewhere: "Kopije teksta s ovog uređaja možete otvoriti u kartici u kojoj je rad već otvoren.",
+  deviceInfo: "Kopija se čuva samo u ovom pregledniku na ovom uređaju i nije dio rada.",
+  // A kept text of a submitted work: the device knows only that it has no receipt for it.
+  deviceKeptInfo: "Kopije se čuvaju samo u ovom pregledniku na ovom uređaju.",
+  deviceKeptHelp: "Ovaj uređaj nema potvrdu da je ovaj tekst ušao u predani rad. Što Vam treba, stavite u međuspremnik.",
+  deviceFailed: "Kopije teksta s ovog uređaja trenutačno nije moguće pročitati. Zatvorite prozor i otvorite ga ponovno.",
+  deviceHelp: "Ovaj tekst nije dio rada. Što Vam treba, stavite u međuspremnik i zalijepite u rad. Bilježi se kao i svako drugo lijepljenje.",
+  deviceCopy: "Stavi u međuspremnik",
+  deviceCopied: "Tekst je u međuspremniku.",
+  deviceNotCopied: "Stavljanje u međuspremnik nije uspjelo. Označite tekst i prenesite ga sami.",
+  deviceUnreadable: "Tekst ove kopije ne može se ovdje prikazati.",
+  versionTitle: (name: string, day: string) => `${name}, ${day}`,
   readOnly: (name: string) => `${name}, samo za čitanje`,
   back: "Natrag na popis",
-  compareCurrent: "Usporedi sa sadašnjim",
   compareCurrentTitle: (name: string) => `Usporedba s točkom „${name}”`,
   compareCurrentLoading: "Učitavam usporedbu…",
   compareCurrentFailed: "Usporedba se nije učitala. Tekst na ovom uređaju je netaknut.",
   compareCurrentNoChanges: "Nema razlike između ove verzije i sadašnjeg teksta.",
+  compareCurrentOnlyShape: "Riječi su iste. Razlikuju se samo raspored ili oblikovanje.",
+  added: "Dodano",
+  removed: "Uklonjeno",
+  changed: "Promijenjeno",
+  previousChange: "Prethodna promjena",
+  nextChange: "Sljedeća promjena",
+  changePlace: (n: number, of: number) => `${n} od ${of}`,
+  /** Counts with a table, an image or a formula among them, which are no paragraphs. */
+  parts: (n: number): string => {
+    const ten = n % 10, teen = n % 100 >= 11 && n % 100 <= 14;
+    return `${n} ${ten === 1 && !teen ? "dio" : ten >= 2 && ten <= 4 && !teen ? "dijela" : "dijelova"}`;
+  },
   loadingText: "Učitavam tekst verzije…",
   textFailed: "Tekst ove verzije nije se učitao.",
   unreadable: "Tekst ove verzije ne može se ovdje prikazati.",
   blank: "Ova verzija nema teksta.",
   submission: (n: number) => `Predaja ${n}`,
   checkpoint: (revision: number) => `Verzija ${revision}`,
-  day: (minute: string) => formatDay.format(new Date(minute)),
+  day: historyDay,
 } as const;

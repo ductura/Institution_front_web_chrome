@@ -1,0 +1,83 @@
+html .quickAppearance .lookPopover {
+  width:min(348px,calc(100vw - 24px));
+  padding:14px 16px 16px;
+  --quick-fill:color-mix(in srgb,currentColor 7%,transparent);
+  --quick-edge:color-mix(in srgb,currentColor 13%,transparent);
+  --quick-ink:var(--page-accent,var(--accent));
+}
+.lookPopover .quickTitle { display:flex; gap:9px; align-items:center; min-width:0; }
+.lookPopover .quickTitle strong { font-family:var(--ff-display); font-weight:600; font-size:var(--fs-title-sm); line-height:1.2; }
+.lookPopover .quickTitle .savedLooks { min-width:0; }
+html .quickAppearance .quickTitle .lookName {
+  display:flex; align-items:center; justify-content:center; gap:7px; padding:0 10px;
+  background:var(--quick-fill); border:1px solid var(--quick-edge); color:inherit;
+  min-width:48px; max-width:clamp(62px,24vw,110px); min-height:38px; border-radius:14px;
+}
+html .quickAppearance .lookPopover .lookTabs {
+  padding:4px; background:var(--quick-fill); gap:3px; margin:14px 0 7px; border-radius:15px;
+}
+html .quickAppearance .lookPopover .lookTabs button {
+  display:flex; justify-content:center; align-items:center; gap:7px; padding:0 4px; min-height:40px;
+  font-weight:500; color:inherit; border:1px solid transparent;
+}
+html .quickAppearance .lookPopover .lookTabs button[aria-pressed=true] {
+  border-color:var(--quick-edge); background:color-mix(in srgb,currentColor 11%,transparent);
+  box-shadow:0 2px 6px #0001;
+}
+.lookTabs button span { font-family:var(--ff-display); font-weight:600; font-size:var(--fs-md); }
+html .quickAppearance .lookPopover .quickBody fieldset { border:0; padding:0; margin:0; min-width:0; }
+html .quickAppearance .lookPopover .quickBody label { border:0; font-size:var(--fs-ui); }
+html .quickAppearance .lookPopover .quickBody select {
+  max-width:64%; min-width:0; border:1px solid var(--quick-edge); border-radius:12px;
+  color:inherit; background:var(--quick-fill); padding:0 10px; height:40px;
+}
+html .quickAppearance .lookPopover option { background:var(--surface-ui); color:var(--ink-ui); }
+html .quickAppearance .quickBody .quickSwatches {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:5px; margin:5px 0 9px;
+}
+html .quickAppearance .quickSwatches button {
+  display:grid; place-items:center; padding:3px; border:1px solid transparent; min-width:0; min-height:46px;
+}
+.quickSwatches button span {
+  width:100%; height:36px; border-radius:9px; border:1px solid var(--quick-edge); box-sizing:border-box;
+  display:grid; place-items:center; color:var(--ink);
+}
+html .quickAppearance .quickSwatches button:hover { border-color:var(--quick-edge); }
+html .quickAppearance .quickSwatches button[aria-pressed=true] { border-color:var(--quick-ink); }
+html .quickAppearance .lookPopover .studentBackground label:has(.quickValue) {
+  grid-template-columns: minmax(62px,auto) minmax(0,1fr) 46px; gap:12px; min-height:42px;
+}
+.quickValue { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; color:var(--quick-ink); }
+.quickMore { border-top:1px solid var(--quick-edge); margin-top:6px; }
+.quickMore summary { display:flex; align-items:center; justify-content:space-between; min-height:44px; cursor:pointer; font-size:var(--fs-ui); }
+.quickMore summary::-webkit-details-marker { display:none; }
+.quickMore summary::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 8px 4px; }
+.quickMore[open] summary::after { transform:rotate(225deg); margin-bottom:-3px; }
+.quickMore > div { display:flex; justify-content:space-between; }
+html .quickAppearance .quickMore button { padding:0 8px; color:inherit; font-size:var(--fs-ui); }
+.quickMore button:disabled { opacity:.5; }
+html .quickAppearance .quickMore button[aria-pressed=true] { background:var(--quick-fill); }
+html .quickAppearance .lookPopover button.openPalette {
+  display:flex; gap:10px; min-height:46px; border-radius:13px;
+  margin-top:6px; padding:0 13px; color:inherit; border:1px solid var(--quick-edge);
+  background:var(--quick-fill); font-weight:500;
+}
+.lookPopover .openPalette svg:first-child { color:var(--quick-ink); }
+.lookPopover .openPalette svg:last-child { margin-left:auto; }
+html .quickAppearance .lookPopover button.openPalette:hover { background:var(--quick-edge); }
+@media(max-width:350px) {
+  html .quickAppearance .lookPopover { padding:12px; }
+  html .quickAppearance .quickBody .quickSwatches { gap:1px; }
+}
+
+html .quickAppearance .lookPopover .quickBody .liveSelect label { position:relative; }
+html .quickAppearance .lookPopover .quickBody .liveSelect select { appearance:none; padding-right:30px; text-overflow:ellipsis; }
+.quickBody .liveSelect label::after {
+  content:""; position:absolute; right:14px; width:6px; height:6px; border:solid currentColor;
+  border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); pointer-events:none;
+}
+.quickBody .quickMore > small { display:block; margin:9px 0 7px; }
+.quickBody .quickMore .extraRow { gap:5px; }
+.quickBody .quickMore .extraRow button { flex:1; }
+html .quickAppearance .lookPopover .quickMore .extraRow button { padding:0 4px; background:var(--quick-fill); }
+html .quickAppearance .lookPopover .quickMore .extraRow button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--quick-ink); }

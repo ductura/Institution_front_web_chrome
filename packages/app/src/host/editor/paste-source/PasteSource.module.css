@@ -1,6 +1,6 @@
 /* ED-76: the "Prepoznat izvor" offer after a paste (prototype features.js openPop "menu", editor.css .banner). */
 .banner { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; }
 .banner b { font-weight: 600; }
-.why { color: var(--ink-2); font-size: 0.855rem; }
+.why { color: var(--ink-2); font-size: var(--fs-ui); }
 .grow { flex: 1; }
 .note { margin: 0; }

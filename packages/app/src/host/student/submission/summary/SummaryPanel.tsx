@@ -1,11 +1,13 @@
 "use client";
 
-// PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's order, the eleven
+// PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary's eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
-import { Button, StepDetails, StepKv, StepLoading, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
+import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, ToastRegion, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
+import { observedGapMeta, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
+import { LoadAlert } from "../../../states/States";
 import { createApi } from "../../../../../../../src/client/api.ts";
 
 import type { EventDisputesPort } from "../../../../../../../src/client/event-disputes.ts";
@@ -14,7 +16,6 @@ import type { NotesRead, SummaryRead } from "../../../../../../../src/components
 import type { NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 
 import { EventDisputeSlot, EventDisputesProvider } from "../../event-dispute/EventDisputes";
-import { leafOf } from "../../home/taskCard";
 import { FlowPart } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
 import { summaryText as t } from "./messages.hr";
@@ -83,8 +84,10 @@ function Extra<T>({ read, fallback, children }: { read: Read<T> | undefined; fal
   return <>{children(read.value)}</>;
 }
 
-const observed = <Tag>{t.observed}</Tag>;
-const declared = <Tag tone="open">{t.declared}</Tag>;
+/* Observed, derived or declared, in plain words. */
+const observed = <span className={styles.kind}>{t.observed}</span>;
+const declared = <span className={styles.kind}>{t.declared}</span>;
+const derived = <span className={styles.kind}>{t.derived}</span>;
 
 /** Section 9: the notes and, before the submission, the PD-4 form (R-36, R-37). */
 function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = false, onNoteOpen = () => undefined }:
@@ -107,19 +110,18 @@ function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = fa
   );
 }
 
-/**
- * Daniel 8. 12.: every dated event and note is a task card, as on the teacher's summary; the slot tells the
- * sections apart, the leaf carries the day. Versions, conversations and the origin map stay plain lines.
- */
-const SLOT = { sessions: 0, pastes: 2, gaps: 4, notes: 5 } as const;
+type EventProps = { section: SummaryEventSection; index: number; marked: boolean; title: string; meta?: ReactNode; action?: ReactNode };
 
-type EventProps = { section: SummaryEventSection; index: number; marked: boolean; slot: number; from: string; title: string; meta?: ReactNode; action?: ReactNode };
-
-/** One event as a card and, when the panel reads marks, its supplements and disputes under it. */
-function Event({ section, index, marked, from, ...card }: EventProps) {
+/** One event as a row and, when the panel reads marks, its supplements and disputes under it. */
+function Event({ section, index, marked, title, meta, action }: EventProps) {
   const id = summaryEventId(section, index);
-  return <TaskCard as="li" marks={{ "data-event": id }} leaf={leafOf(from)} {...card}
-    foot={marked ? <EventDisputeSlot eventId={id} role="student" /> : undefined} />;
+  return (
+    <li data-event={id}>
+      <div className={styles.event}><span>{title}</span>{meta !== undefined && <small>{meta}</small>}</div>
+      {action}
+      {marked && <EventDisputeSlot eventId={id} role="student" />}
+    </li>
+  );
 }
 
 /** WEB-PREDAJA-SAZETO: a section as one line with its state; the details are folded under it. */
@@ -156,34 +158,38 @@ function Figures({ items, note }: { items: readonly { label: string; value: stri
  */
 export default function SummaryPanel(props: SummaryPanelProps) {
   const { summary, kind } = props;
-  if (summary.kind !== "ready") {
-    return (
-      <FlowPart id="sb-sum-h" title={t.title} tag={kind} busy={summary.kind === "loading"}>
-        {summary.kind === "loading" && <StepLoading message={t.loading} />}
-        {summary.kind === "error" && <>
-          <p className="note" role="alert">{t.error}</p>
-          <p><Button tone="secondary" onClick={props.onRetry}>{t.retry}</Button></p>
-        </>}
-        {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
-        {summary.kind !== "loading" && <Notes {...props} />}
-        {summary.kind !== "loading" && <RecordLimits />}
-      </FlowPart>
-    );
-  }
-  return <ReadySummary {...props} summary={summary} />;
+  const retry = () => {
+    // The retry button disappears during loading. Only the receipt made its title a focus target.
+    if (props.submitted) document.getElementById("sb-sum-h")?.focus();
+    props.onRetry();
+  };
+  // ReceiptScreen may already have focused the title while the summary was loading.
+  return (
+    <FlowPart id="sb-sum-h" title={t.title} tag={kind} busy={summary.kind === "loading"}>
+      {summary.kind === "ready" && <ReadySummary {...props} summary={summary} />}
+      {summary.kind === "loading" && <StepLoading message={t.loading} />}
+      {summary.kind === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: retry }} />}
+      {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
+      {(summary.kind === "error" || summary.kind === "unavailable") && <Notes {...props} />}
+      {summary.kind !== "loading" && <div className={styles.limits}><RecordLimits /></div>}
+    </FlowPart>
+  );
 }
 
 // Mount the extra reads only once the summary is ready. A retry unmounts them and cancels stale updates.
 function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead, { kind: "ready" }> }) {
-  const { summary, submitted, confirmed, workHref, kind } = props;
+  const { summary, submitted, confirmed, workHref } = props;
   const notes = <Notes {...props} />;
   const raw = summary.summary;
   const s = panelSections(raw, { submitted });
   const { disputes } = props;
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
+  const trackGaps = [...raw.gaps.items, ...stepsNotReceivedOf(raw).map((step) => ({ ...step, evidenceKind: "declared" as const }))];
+  const gapRows = trackGaps.length;
   const body = (
-    <>
+    <div className={styles.root}>
+      <div className={styles.main}>
       {s.intro && <p className="note">{s.intro}</p>}
       <div className={styles.made}>
       <Figures note={t.editing.note} items={[
@@ -191,7 +197,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         { label: t.sessions.title, value: s.sessions.value },
         { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–" },
       ]} />
-      <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: raw.gaps.items }}
+      <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: trackGaps }}
         replayHref={props.replayHref} />
       </div>
       <div className={styles.parts}>
@@ -203,24 +209,14 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.sessions.title} tag={observed} state={s.sessions.value}>
         <StepKv label={t.sessions.label}>{s.sessions.value}</StepKv>
         <p className="meta">{s.sessions.meta}</p>
-        {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><TaskCardList label={t.sessions.list}>{s.sessions.list.map((line, i) => (
-          <Event key={i} section="sessions" index={i} marked={marked} slot={SLOT.sessions} from={raw.sessions.items[i]?.from ?? ""} title={line} />
-        ))}</TaskCardList></StepDetails>}
+        {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><ul className={styles.events} role="list" aria-label={t.sessions.list}>{s.sessions.list.map((line, i) => (
+          <Event key={i} section="sessions" index={i} marked={marked} title={line} />
+        ))}</ul></StepDetails>}
       </Part>
       <Part title={t.versions.title} tag={observed}>
         <Extra read={extras?.versions} fallback={t.versions.unavailable}>{(v) => v.lines.length === 0 ? <p>{t.versions.none}</p> : (
           <><ul className="facts">{v.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>{v.more && <p className="meta">{t.versions.more}</p>}</>
         )}</Extra>
-      </Part>
-      <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}
-        state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
-        {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
-          <TaskCardList label={t.pastes.title}>{s.pastes.items.map((line, i) => (
-            <Event key={i} section="pastes" index={i} marked={marked} slot={SLOT.pastes} from={raw.pastes.listed[i]?.at.from ?? ""}
-              title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
-          ))}</TaskCardList>
-        )}
-        <p className="meta">{s.pastes.meta}</p>
       </Part>
       <Part title={t.assistant.title} state={extraState(extras?.assistant, (a) => a.enabled ? t.assistant.enabled : t.assistant.disabled)}>
         <Extra read={extras?.assistant} fallback={t.assistant.unavailable}>{(a) => (
@@ -230,13 +226,6 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           </>
         )}</Extra>
         <p className="meta">{t.assistant.meta}</p>
-      </Part>
-      <Part title={t.gaps.title} tag={observed} open={s.gaps.items.length > 0}
-        state={s.gaps.items.length === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
-        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <TaskCardList label={t.gaps.title}>{s.gaps.items.map((line, i) => (
-          <Event key={i} section="gaps" index={i} marked={marked} slot={SLOT.gaps} from={raw.gaps.items[i]?.previousEndedAt ?? ""} title={line} meta={t.gaps.why} />
-        ))}</TaskCardList>}
-        {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
       </Part>
       <Part title={t.declaration.title} state={confirmed || submitted ? t.declaration.confirmed : t.declaration.missing}>
         {confirmed || submitted ? <>
@@ -248,14 +237,13 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
             </>}</Extra>
         </> : undefined}
       </Part>
-      {notes}
-      <Part title={t.record.title} tag={observed} state={s.record.state}>
+      <Part title={t.record.title} tag={derived} state={s.record.state}>
         {s.record.unchanged ? <p className="meta">{s.record.unchanged}</p> : undefined}
       </Part>
       <Part title={t.provenance.title}>
         <Extra read={extras?.provenance} fallback={t.provenance.unavailable}>{(p) => (
           <>
-            <StepSection label={t.provenance.sharesTitle} heading><ul className="facts">{p.shares.map((line, i) => <li key={i}>{line}</li>)}</ul></StepSection>
+            <StepSection label={t.provenance.sharesTitle} heading tag={derived}><ul className="facts">{p.shares.map((line, i) => <li key={i}>{line}</li>)}</ul></StepSection>
             <StepSection label={t.provenance.marksTitle} heading>
               {p.marks.length === 0 ? <p>{t.provenance.none}</p> : <ul className="facts">{p.marks.map((line, i) => <li key={i}>{line}</li>)}</ul>}
             </StepSection>
@@ -266,13 +254,31 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         <a href={workHref}>{t.provenance.link}<LinkArrow /></a>
       </Part>
       </div>
-    </>
+      </div>
+      <div className={styles.aside}>
+      <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}
+        state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
+        {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
+          <ul className={styles.events} role="list" aria-label={t.pastes.title}>{s.pastes.items.map((line, i) => (
+            <Event key={i} section="pastes" index={i} marked={marked} title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
+          ))}</ul>
+        )}
+        <p className="meta">{s.pastes.meta}</p>
+      </Part>
+      <Part title={t.gaps.title} tag={s.gaps.declared.length === 0 ? observed : s.gaps.items.length === 0 ? declared : undefined} open={gapRows > 0}
+        state={gapRows === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(gapRows))}>
+        {gapRows === 0 ? <p>{t.gaps.none}</p> : <ul className={styles.events} role="list" aria-label={t.gaps.title}>{s.gaps.items.map((line, i) => (
+          <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={observedGapMeta(t.gaps.why, s.gaps.declared.length > 0)} />
+        ))}{s.gaps.declared.map((line, i) => (
+          <Event key={`declared-${i}`} section="gaps" index={s.gaps.items.length + i} marked={false}
+            title={line} meta={stepsNotReceivedMeta()} />
+        ))}</ul>}
+        {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
+      </Part>
+      {notes}
+      </div>
+    </div>
   );
-  return (
-    <FlowPart id="sb-sum-h" title={t.title} tag={kind}>
-      {disputes === undefined ? body
-        : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>}
-      <RecordLimits />
-    </FlowPart>
-  );
+  return disputes === undefined ? body
+    : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>;
 }

@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { nodeText, replayBlocks, replayRichBlock } from "@/components/replay/replay-view";
+import { eventMessages } from "../event.messages.hr";
 import type { Histories } from "../video";
 import type { SessionPanelProps } from "./SessionPanel";
 import { madeMessages as m } from "./messages.hr";
+import { rowEvidence } from "./session-panel";
 
 type Candidate = { index: number; id: string; text: string };
 export function candidates(histories: Histories, first: number, last: number) {
@@ -36,8 +38,8 @@ export function confirmed(items: Candidate[], before: Read, after: Read) {
   return result;
 }
 
-export function RemovedParagraphs({ histories, player, first, last, onOpen }:
-  Pick<SessionPanelProps, "histories" | "player" | "onOpen"> & { first: number; last: number }) {
+export function RemovedParagraphs({ changes, histories, player, first, last, onOpen }:
+  Pick<SessionPanelProps, "changes" | "histories" | "player" | "onOpen"> & { first: number; last: number }) {
   const [open, setOpen] = useState(false);
   const items = useMemo(() => candidates(histories, first, last), [histories, first, last]);
   const rows = useMemo(() => open ? confirmed(items, i => replayBlocks(player.documentBefore(i)), i => replayBlocks(player.documentAt(i))) : [], [open, player, items]);
@@ -46,10 +48,14 @@ export function RemovedParagraphs({ histories, player, first, last, onOpen }:
     <summary>{m.removedParagraphs}</summary>
     {open && (rows.length === 0 ? <p>{m.noParagraphs}</p> : <>
       <p>{m.removalScope}</p>
-      <ol>{rows.map(({ id, index, text }) => <li key={index + "/" + id}>
+      <ol>{rows.map(({ id, index, text }) => {
+        const evidence = rowEvidence(changes, { first: index, last: index });
+        return <li key={index + "/" + id}>
         <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</p>
+        {evidence && <p>{eventMessages.level(evidence)}</p>}
         <button type="button" className="btn secondary" onClick={event => onOpen(event.currentTarget, index)}>{m.openRemoval(index)}</button>
-      </li>)}</ol>
+      </li>;
+      })}</ol>
     </>)}
   </details>;
 }

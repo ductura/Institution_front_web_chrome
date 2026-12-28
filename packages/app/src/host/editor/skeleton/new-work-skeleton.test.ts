@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 // WEB-KOSTUR-RADA: the new-work skeleton has every part of the profile, goes only into an empty work, in one step.
 import { Editor } from "@tiptap/core";
+import { Plugin, type Transaction } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
-
-import type { Transaction } from "@tiptap/pm/state";
 
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { NO_OBSERVATION, sourceOfChange } from "@/editor";
@@ -53,6 +52,40 @@ describe("skeletonParts", () => {
     expect(text.filter((x) => /^Ključne riječi: /u.test(x))).toHaveLength(1);
     expect(text.filter((x) => /^Keywords: /u.test(x))).toHaveLength(1);
     expect(skeletonHeadings(full)).not.toContain("Naslovnica");
+  });
+});
+
+describe("filtered skeleton transactions", () => {
+  it.each(["new", "missing"])("reports a refused %s structure and applies only the retry", (mode) => {
+    const nodeId = "00000000-0000-4000-8000-000000000001";
+    const e = v4([{
+      type: "paragraph", attrs: { nodeId },
+      content: mode === "new" ? [] : [{ type: "text", text: "Postojeći odlomak." }],
+    }]);
+    const before = e.state.doc;
+    let blocked = true;
+    e.registerPlugin(new Plugin({ filterTransaction: (tr) => !tr.docChanged || !blocked }));
+    const apply = () => mode === "new" ? applyNewWorkSkeleton(e, full) : addMissingStructure(e, full, ["literature"]);
+    expect(apply()).toBeNull();
+    expect(e.state.doc).toBe(before);
+    expect(e.can().undo()).toBe(false);
+
+    blocked = false;
+    expect(apply()).toBe(mode === "new" ? skeletonParts(full).length : 1);
+    const doc = e.state.doc;
+    const ids = doc.content.content.map((node) => node.attrs.nodeId);
+    expect(ids.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
+    expect(new Set(ids).size).toBe(doc.childCount);
+    if (mode === "new") {
+      expect(doc.childCount).toBe(skeletonParts(full).length);
+      expect(missingSections(doc, full)).toEqual([]);
+    } else {
+      expect(doc.child(0).eq(before.child(0))).toBe(true);
+      expect(ids[0]).toBe(nodeId);
+      expect(doc.child(1).textContent).toBe("Literatura");
+    }
+    expect(e.commands.undo()).toBe(true);
+    expect(e.state.doc.eq(before)).toBe(true);
   });
 });
 

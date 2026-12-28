@@ -28,7 +28,7 @@ describe("ActionLog", () => {
   it("shows who opened the work and who changed the grade", async () => {
     call.mockResolvedValue({ ok: true, status: 200, body: { entries: [entry(1), entry(2, { action: "grade_changed" })], next: null } });
     await mount();
-    expect(host.textContent).toContain("Otvoren vaš rad");
+    expect(host.textContent).toContain("Otvoren Vaš rad");
     expect(host.textContent).toContain("Ocjena promijenjena");
     expect(host.textContent).toContain("Ana Ogledna (nastavnik)");
     expect([...host.querySelectorAll("button")].some((b) => b.textContent === t.more)).toBe(false);
@@ -45,7 +45,7 @@ describe("ActionLog", () => {
     expect(host.textContent).not.toContain(t.empty);
     call.mockResolvedValueOnce({ ok: true, status: 200, body: { entries: [entry(1)], next: null } });
     await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === t.retry)!.click());
-    expect(host.textContent).toContain("Otvoren vaš rad");
+    expect(host.textContent).toContain("Otvoren Vaš rad");
   });
   it("older entries are loaded by the cursor and appended", async () => {
     call.mockResolvedValueOnce({ ok: true, status: 200, body: { entries: [entry(5)], next: 5 } });
@@ -54,7 +54,7 @@ describe("ActionLog", () => {
     await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === t.more)!.click());
     expect(call.mock.calls[1]![1].query.after).toBe("5");
     expect(host.querySelectorAll("li")).toHaveLength(2);
-    expect(host.textContent).toContain("Pregledane vaše sesije pisanja");
+    expect(host.textContent).toContain("Pregledane Vaše sesije pisanja");
   });
   it("a signed-out answer sends the student to sign in", async () => {
     call.mockResolvedValue({ ok: false, status: 401, code: "unauthorized" });

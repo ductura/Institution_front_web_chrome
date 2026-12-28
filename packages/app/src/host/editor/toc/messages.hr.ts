@@ -21,6 +21,12 @@ export const tocHr = {
   sheetFigure: "Slika",
   sheetListings: "Popis ispisa",
   sheetListing: "Ispis",
+  settings: (list: string) => `Postavke popisa „${list}”`,
+  settingsLabel: "Postavke popisa na listu",
+  depth: "Dubina sadržaja na listu",
+  depthTo: (level: number) => `Do ${level}. razine naslova`,
+  refresh: "Osvježi",
+  hide: "Sakrij popise s lista",
   sheetPrikazUntitled: "bez naslova",
   // ED-OGL-24: the sample's dialog "Sadržaj pri izvozu" (tools.js `toc`).
   exportTitle: "Sadržaj pri izvozu",

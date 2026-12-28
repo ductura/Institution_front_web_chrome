@@ -9,6 +9,8 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(path);
     const panel = page.locator("[data-session-panel]");
     const columns = page.locator("[data-made] button[aria-pressed]");
+    // A phone opens the chart by weeks; this walk is about sessions.
+    await page.locator("[data-made]").getByText("Sesije", { exact: true }).click();
     await expect(columns).toHaveCount(3);
     await panel.getByLabel("Brzina puštanja").selectOption("0.5");
     await panel.getByRole("button", {name:"Pusti sesiju ovdje"}).tap();
@@ -63,6 +65,7 @@ test("the overview compares adjacent sessions and opens an exact search result",
   await expect(controls.getByLabel("Druga verzija")).toHaveValue("2");
   await page.keyboard.press("Escape");
   await expect(compare).toBeFocused();
+  await overview.getByRole("button", { name: "Nađi riječ", exact: true }).click();
   const field = overview.getByRole("searchbox", { name: "Nađi riječ u zapisu" });
   await field.fill("zavrsni");
   await field.press("Enter");
@@ -84,4 +87,47 @@ test("the open timeline lets the pointer reach the legend picker above its edge"
   await page.getByRole("group", { name: "Vrste oznaka" }).getByRole("button", { name: "Lijepljenje" }).click();
   await page.locator('[data-picker="legend"]').getByRole("button").click({ timeout: 5000 });
   await expect(page.getByRole("button", { name: "Otvori promjenu 5 u reprodukciji" })).toBeVisible();
+});
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + ": go back to the previously viewed change", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    const phone = role === "student";
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    await page.goto(path);
+    await page.locator("[data-session-panel] [data-open-paragraph]").first().press("Enter");
+    const player = page.locator("[data-rp-window]");
+    await player.locator("#rp-paragraph").getByRole("button", { name: "Zatvori" }).first().press("Enter");
+    const position = player.getByLabel("Položaj u zapisu");
+    const back = player.getByRole("button", { name: "Natrag na prethodni pogled" });
+    await position.focus();
+    const before = await position.inputValue();
+    await position.press(before === "1" ? "End" : "Home");
+    await expect(position).not.toHaveValue(before);
+    await expect(back).toBeVisible();
+    if (process.env.DUCTURA_SHOTS) await page.screenshot({ path: `${process.env.DUCTURA_SHOTS}/pogled-${phone ? 390 : 1440}.png` });
+    await back.press("Enter");
+    await expect(position).toHaveValue(before);
+  });
+}
+
+// ZEL-REPLAY-PRODUCERS: a press on the timeline landed on the row that was sliding over it.
+test("the rows of the unfolding record never lie over each other", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await annotatedReplay());
+  await page.goto(path);
+  const story = page.locator("details[data-replay-story]");
+  await expect(story).toBeVisible();
+  // Unfold slowly and look on the way, where the row below still lies above the timeline.
+  const onTheWay = await story.evaluate(async (details: HTMLDetailsElement) => {
+    document.documentElement.style.setProperty("--motion-feedback", "3s");
+    details.querySelector("summary")!.click();
+    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
+    return {
+      above: details.nextElementSibling!.getBoundingClientRect().top < details.querySelector("#rp-timeline")!.getBoundingClientRect().top,
+      overflow: getComputedStyle(details, "::details-content").overflowY,
+    };
+  });
+  expect(onTheWay).toEqual({ above: true, overflow: "clip" });
+  // Unfolded, it lets the legend picker out again.
+  await expect.poll(() => story.evaluate((details) => getComputedStyle(details, "::details-content").overflowY)).toBe("visible");
 });

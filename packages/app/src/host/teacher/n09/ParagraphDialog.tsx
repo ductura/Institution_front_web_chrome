@@ -3,17 +3,20 @@
 // "Prati promjene" (REP-5): opened by a click or Enter on a paragraph of the sheet, in the rows of the prototype's dialogs.
 // Replays only that paragraph, lists its changes (a click jumps to one) and goes back to the whole work. Only what the record
 // holds is shown: no time, no invented names. The words are whole (Daniel, 22 Dec 2026).
-import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import { nodeText } from "@/components/replay/replay-view";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
+import { canHunt, type ReportedEvent } from "./narrowing";
 import { FindMoment } from "./FindMoment";
+import { huntMessages } from "./hunt.messages.hr";
+import trailStyles from "./SentenceTrail.module.css";
 import { SentenceTrail } from "./SentenceTrail";
 import { displayMessages as d } from "./display.messages.hr";
 import { kindClass, kindTitle, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { brief } from "./panel-model";
-import { paragraphLinks, type LinkSnapshot } from "./paragraph-links";
+import { useThreads } from "./made/SessionContext";
+import { paragraphComments, paragraphLinks, type LinkSnapshot } from "./paragraph-links";
 import { linkMessages as m } from "./paragraph-links.messages.hr";
 import { ReplayDialog } from "./ReplayDialog";
 
@@ -23,6 +26,9 @@ type Links = LinkSnapshot & { onOpen: (id: string) => void };
 
 function ParagraphLinks({ snapshot }: { snapshot: Links }) {
   const links = paragraphLinks(snapshot);
+  const threads = useThreads();
+  const comments = links && snapshot.revision != null && threads instanceof Map
+    ? paragraphComments(links.node, snapshot.revision, [...threads.values()].flat()) : [];
   const direction = (title: string, places: NonNullable<typeof links>["incoming"]) => places.length > 0 && <>
     <h4 className="pod">{title}</h4>
     <ul className="popis">
@@ -41,18 +47,33 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
       {links.broken > 0 && <p className="nema">{m.broken(links.broken)}</p>}
       {links.unknown > 0 && <p className="nema">{m.unknown(links.unknown)}</p>}
       {links.sameBlock && <p className="nema">{m.sameBlock}</p>}
-      {!links.sameBlock && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
+      {!links.citations.length && !links.notes.length && !comments.length && !links.sameBlock && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
+      {links.citations.length > 0 && <>
+        <h4 className="pod">{m.citations}</h4>
+        {links.citations.map(({ label, title }, i) => <p key={i} className="nema">{label} {title}</p>)}
+      </>}
+      {links.notes.length > 0 && <>
+        <h4 className="pod">{m.notes}</h4>
+        {links.notes.map((note, i) => <p key={i} className="nema">{note}</p>)}
+      </>}
+      {comments.length > 0 && <>
+        <h4 className="pod">{m.comments}</h4>
+        {comments.map(number => <p key={number} className="nema">{m.comment(number)}</p>)}
+      </>}
       {direction(m.outgoing, links.outgoing)}
       {direction(m.incoming, links.incoming)}
     </>}
   </>;
 }
 
-export function ParagraphDialog({ ordinal, links, trail, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose }: {
+export function ParagraphDialog({ ordinal, links, trail, reports = [], without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
+  reports?: readonly ReportedEvent[];
+  huntTotal?: number;
+  onHunt?: () => void;
   links?: Links;
   /** The insertions that can be left out of the picture of the work (R-43). */
   without?: ReactNode;
-  trail?: { history: readonly ParagraphHistoryEntry[]; at: number; text: string };
+  trail?: Omit<ComponentProps<typeof SentenceTrail>, "onJump">;
   ordinal: number | null; changes: readonly ParagraphChange[];
   /** This paragraph is the one already replayed alone, so only the way back is offered. */
   isScoped: boolean;
@@ -75,7 +96,10 @@ export function ParagraphDialog({ ordinal, links, trail, without, changes, isSco
         )}
       </ul>
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
-      {trail && <FindMoment history={trail.history} at={trail.at} onJump={onJump} />}
+      {trail && <FindMoment history={trail.history} reports={reports} at={trail.at} onJump={onJump} />}
+      {trail && onHunt && canHunt(trail.history, huntTotal ?? changes.at(-1)?.index ?? trail.at) && (
+        <div className={trailStyles.trail} data-hunt-open=""><button type="button" onClick={onHunt}>{huntMessages.open}</button></div>
+      )}
       {without}
       {links && <ParagraphLinks snapshot={links} />}
       <h3 className="pod">{d.paragraphChanges}</h3>

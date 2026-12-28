@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { axe, settle } from "./a11y/check";
 import { cssTies } from "./css/pravila";
 import { expect, test, type Page } from "./fixtures/test";
-import { annotatedReplay, interruptedReplay, serveReplay, FIRST_PART, OWN_TEXT, SECOND_PART,
+import { annotatedReplay, interruptedReplay, notReceivedReplay, serveReplay, FIRST_PART, OWN_TEXT, SECOND_PART,
   SESSION_TAG, PASTE_TEXT, PASTE_THRESHOLD, type ReplayRole } from "./fixtures/replay-annotations";
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", locale: "hr-HR", timezoneId: "Europe/Zagreb" });
@@ -374,3 +374,21 @@ test("the list's own controls keep their look over the prototype's reset", async
   await tab(/^Sesije/).click();
   expect(await style(list.getByRole("tabpanel").getByRole("listitem").first().getByRole("button").first(), ["padding-top", "padding-left"])).toEqual(["11px", "4px"]);
 });
+
+for (const role of ["student", "teacher"] as const) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`${role} ${viewport.width}: says at its own change that steps before it were not received`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const { path } = await serveReplay(page, role, await notReceivedReplay());
+      const note = player(page).locator("[data-replay-steps-not-received]");
+      for (const at of [2, 3, 4]) {
+        await page.goto(path + "?promjena=" + at);
+        await expect(player(page).getByText(`Promjena ${at} od 4`, { exact: true }).first()).toBeAttached();
+        await showChanges(page);
+        if (at !== 3) { await expect(note).toHaveCount(0); continue; }
+        await expect(note).toBeVisible();
+        await expect(note).toHaveText("Praznina u zapisuDio koraka pisanja prije promjene 3 nije zaprimljen.Tako je javio preglednik pri slanju. Uzrok nepoznat.");
+      }
+    });
+  }
+}

@@ -1,3 +1,5 @@
+import { startWithEditorPanel } from "./open-editor-panel";
+import { skipGuide } from "./fixtures/guide";
 import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-14 (NF2-P7, P2-10a): "Brzi izvor" looks a DOI or an ISBN up over the server, `sources.lookup.post`.
 // Invented assignment, invented server: only the identifier leaves the browser, the form is filled and the
@@ -52,7 +54,7 @@ async function server(page: Page, replies: Reply[]) {
   }));
   await page.route("**/api/v1/evidence/commit", (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
   // F4-V17-R01: this spec types into an empty work, so the assignment has no template skeleton here.
-  await page.route(`**/api/v1/student/assignments/${ID}/template`, (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
+  await page.route(`**/api/v1/student/assignments/${ID}/template/v2`, (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
   await page.route(`**/api/v1/student/assignments/${ID}/notice`, (route) => route.fulfill({ json: notice }));
   await page.route("**/api/v1/sources/lookup", async (route) => {
     bodies.push(route.request().postDataJSON());
@@ -145,6 +147,66 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await dialog.getByRole("button", { name: "Odustani" }).click();
       await expect(dialog).toHaveCount(0);
     });
+  });
+}
+
+// One page with the DOI in its text; no title, so the DOI is the one thing found.
+function inventedPdf() {
+  const text = `BT /F1 12 Tf 40 700 Td (doi: ${DOI} ) Tj ET`;
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+    `<</Length ${text.length}>>stream\n${text}\nendstream`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((body, index) => {
+    const at = pdf.length;
+    pdf += `${index + 1} 0 obj${body}endobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("")}`;
+  return `${pdf}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
+}
+
+for (const { width, theme } of [{ width: 1440, theme: "light" }, { width: 1440, theme: "dark" }, { width: 390, theme: "light" }, { width: 390, theme: "dark" }] as const) {
+  test(`ED-POB-109: a PDF dropped on the literature becomes a source with the file, ${width} ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const bodies = await server(page, [{ status: 200, json: { source: article } }]);
+    await startWithEditorPanel(page);
+    await page.goto(PATH);
+    await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
+    await setTheme(page, theme);
+    await page.getByRole("tab", { name: "Izvori" }).or(page.getByRole("button", { name: "Izvori", exact: true })).first().click();
+
+    const data = await page.evaluateHandle((bytes) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([bytes], "ogledni-citanje.pdf", { type: "application/pdf" }));
+      return transfer;
+    }, inventedPdf());
+    // A control of the list itself, far from the closed row of the PDF.
+    const list = page.getByRole("button", { name: "Cijeli rad" });
+    await list.dispatchEvent("dragover", { dataTransfer: data });
+    await list.dispatchEvent("drop", { dataTransfer: data });
+    const use = page.getByRole("button", { name: `Preuzmi DOI u obrazac ${DOI}` });
+    await expect(use).toBeInViewport();
+    expect(bodies).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`ispusten-${width}-${theme}.png`) });
+
+    await use.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Novi izvor" });
+    await expect(dialog.getByRole("checkbox", { name: /ogledni-citanje\.pdf/ })).toBeChecked();
+    await dialog.getByRole("button", { name: "Dohvati podatke" }).click();
+    await expect(dialog.getByRole("textbox", { name: "Naslov", exact: true })).toHaveValue(article.title);
+    expect(bodies).toEqual([{ kind: "doi", identifier: DOI }]);
+    await dialog.getByRole("button", { name: "Dodaj izvor", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("Izvor je dodan. PDF je u detaljima izvora", { exact: false })).toBeAttached();
+    await page.screenshot({ path: info.outputPath(`izvor-${width}-${theme}.png`) });
   });
 }
 

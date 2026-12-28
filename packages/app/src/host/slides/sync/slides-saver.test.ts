@@ -1,12 +1,13 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { OpenedWork, OpenOutcome } from "../../../../../../src/client/evidence-ingest.ts";
 import { slidesRevisionZeroDocument } from "../../../../../editor-core/src/slides/model.ts";
 import { slidesSnapshotBytes, slidesSnapshotSha256 } from "../../../../../editor-core/src/slides/json.ts";
-import type { SlideStep } from "../../../../../editor-core/src/slides/steps.ts";
-import type { DrainRunner } from "../../../../../editor-core/src/sync/runner/drain-runner.ts";
-import { journalKit, PROFILE, DOC } from "../../../../../editor-core/src/sync/runner/evidence-test-kit.ts";
+import { slideNodeSha256, type SlideStep } from "../../../../../editor-core/src/slides/steps.ts";
+import { createDrainRunner, type DrainJournal, type DrainRunner } from "../../../../../editor-core/src/sync/runner/drain-runner.ts";
+import { createEvidenceTransport, evidenceVerifierFor } from "../../../../../editor-core/src/sync/runner/evidence-transport.ts";
+import { DOC, DOMAIN, journalKit, json, PROFILE, server, trusted } from "../../../../../editor-core/src/sync/runner/evidence-test-kit.ts";
 import { SlidesSaver, type SlidesSaverDeps } from "./slides-saver.ts";
 
 /** Invented work, invented ids; the journal runs on fake-indexeddb, the network is a stub. */
@@ -155,5 +156,204 @@ describe("review findings of #847", () => {
     await saver.flush();
     expect(saver.snapshot().stopped).toBe(false);
     expect(saver.snapshot().state).toBe("LOCAL_DURABLE");
+  });
+});
+
+describe("OPORAVAK-SLANJA: the oldest change of a presentation was refused for good", () => {
+  async function refusedWork(net: ReturnType<typeof server>) {
+    const scope = kit.nextScope();
+    const zero = await work({ evidenceDomainId: DOMAIN, receiptKeys: [trusted.key] });
+    let remote = zero;
+    const visit = () => {
+      const journal = kit.open(scope);
+      return new SlidesSaver({
+        journal, documentId: DOC, open: async () => ({ status: "opened", work: remote }),
+        createRunner: (opened, verified) => createDrainRunner({
+          journal: {
+            beginSend: journal.beginSend.bind(journal), recordAnswer: journal.recordAnswer.bind(journal),
+            read: (id: string) => journal.readEvidence(id, verified),
+          } as unknown as DrainJournal,
+          transport: createEvidenceTransport(net.fetchImpl, undefined, verified), verifyFor: evidenceVerifierFor(opened),
+        }),
+        network: { online: () => true, onOnline: () => () => {} }, setTimer: () => null, clearTimer: () => {}, saveDebounceMs: 0,
+      });
+    };
+    return { visit, changeRemote: (next: OpenedWork) => { remote = next; } };
+  }
+
+  it.each(["offline", "expired"] as const)("never offers a replacement on a temporary failure (%s)", async mode => {
+    const net = server(0, () => mode === "offline" ? new Error("offline") : json(401, { status: "unauthorized" }));
+    const { visit } = await refusedWork(net);
+    const saver = visit();
+    await saver.load();
+    saver.record([addSlide], withSlide());
+    await saver.flush();
+    await saver.settled();
+    expect(net.calls).toHaveLength(1);
+    expect(saver.snapshot().undelivered).toBeUndefined();
+    expect(await saver.offer()).toBeNull();
+    saver.close();
+  });
+
+  it("does not mistake needs_retry alone for a final refusal", async () => {
+    const { saver } = build(kit.nextScope(), async () => ({ status: "opened", work: await work() }),
+      { step: async () => ({ kind: "needs_retry", state: "ERROR" }) });
+    await saver.load();
+    saver.record([addSlide], withSlide());
+    await saver.flush();
+    await saver.settled();
+    expect(saver.snapshot().refused).toBe(true);
+    expect(await saver.offer()).toBeNull();
+    saver.close();
+  });
+
+  it("reopens a conflict if the remote advances after choosing mine but before resuming", async () => {
+    const net = server(0, () => json(422, { status: "invalid" }));
+    const { visit, changeRemote } = await refusedWork(net);
+    const saver = visit();
+    await saver.load();
+    saver.record([addSlide], withSlide());
+    await saver.flush();
+    await vi.waitFor(() => expect(saver.snapshot().undelivered).toBe(true));
+    expect((await saver.resolve((await saver.offer())!, "mine")).kind).toBe("adopted");
+    changeRemote(await work({ currentRevision: 1, headSegmentHash: "a".repeat(64), lastSequenceTo: 1 }));
+    const next = visit();
+    expect(await next.load()).toMatchObject({ kind: "recovery", document: withSlide() });
+    expect(next.snapshot().state).toBe("CONFLICT");
+    expect(net.calls).toHaveLength(1);
+    next.close();
+  });
+
+  it("does not resend an already matching deck after the student undoes a refused addition", async () => {
+    const net = server(0, () => json(422, { status: "invalid" }));
+    const { visit } = await refusedWork(net);
+    const saver = visit();
+    await saver.load();
+    saver.record([addSlide], withSlide());
+    await saver.flush();
+    await vi.waitFor(() => expect(saver.snapshot().undelivered).toBe(true));
+    saver.record([{ type: "slideRemove", slideId: NEW_SLIDE, removedSha256: await slideNodeSha256(withSlide().slides[1]!) }], ZERO);
+    await saver.flush();
+    const shown = await saver.offer();
+    expect(shown?.mine).toEqual(shown?.server);
+    expect((await saver.resolve(shown!, "mine")).kind).toBe("adopted");
+    const next = visit();
+    expect(await next.load()).toMatchObject({ kind: "ready", document: ZERO });
+    await next.settled();
+    expect(net.calls).toHaveLength(1);
+    expect(next.snapshot().undelivered).toBeUndefined();
+    next.close();
+  });
+
+  it("can resume a stopped recording even when no original slide remains, with blocks and speaker notes", async () => {
+    const net = server(0);
+    const { visit } = await refusedWork(net);
+    const saver = visit();
+    await saver.load();
+    const mine = { ...ZERO, slides: [{ id: NEW_SLIDE, layout: "title" as const, notes: "Bilješke",
+      blocks: [{ id: "55555555-5555-4555-8555-555555555555", slot: "title" as const, type: "heading" as const, text: "Naslov" }] }] };
+    saver.record([{ type: "slideMove", slideId: NEW_SLIDE, toIndex: 0 }], mine);
+    await saver.flush();
+    expect(saver.snapshot()).toMatchObject({ stopped: true, undelivered: true });
+    const choice = await saver.offer();
+    expect((await saver.resolve(choice!, "mine")).kind).toBe("adopted");
+    const next = visit();
+    expect(await next.load()).toMatchObject({ kind: "ready", document: mine });
+    await vi.waitFor(() => expect(next.snapshot().receiptVerified).toBe(true));
+    expect(net.calls[0]!.body).toMatchObject({ stepsNotReceived: true });
+    next.close();
+  });
+
+  it("keeps slides over a final refusal, resumes after a reload and marks only the first new commit", async () => {
+    const net = server(0, () => json(422, { status: "invalid" }));
+    const { visit } = await refusedWork(net);
+    const saver = visit();
+    await saver.load();
+    saver.record([addSlide], withSlide());
+    await saver.flush();
+    await vi.waitFor(() => expect(saver.snapshot().undelivered).toBe(true));
+    const choice = await saver.offer();
+    expect(choice?.mine).toEqual(withSlide());
+    expect(choice?.server).toEqual(ZERO);
+    expect(net.calls).toHaveLength(1);
+    expect((await saver.resolve(choice!, "mine")).kind).toBe("adopted");
+    const next = visit();
+    expect(await next.load()).toMatchObject({ kind: "ready", document: withSlide() });
+    await vi.waitFor(() => expect(next.snapshot().receiptVerified).toBe(true));
+    expect(net.calls[1]!.body).toMatchObject({ stepsNotReceived: true, baseRevision: 0 });
+    expect(net.calls[1]!.body.clientTransactionId).not.toBe(net.calls[0]!.body.clientTransactionId);
+    const changed = withSlide();
+    const notes = "Moje bilješke";
+    changed.slides[0] = { ...ZERO.slides[0]!, notes };
+    next.record([{ type: "notesSet", slideId: ZERO.slides[0]!.id, notes }], changed);
+    await next.flush();
+    await vi.waitFor(() => expect(next.snapshot().receiptVerified).toBe(true));
+    expect(net.calls).toHaveLength(3);
+    expect(net.calls[2]!.body).not.toHaveProperty("stepsNotReceived");
+    next.close();
+  });
+
+  it("requires another look after a local change, then takes the verified server without sending again", async () => {
+    const net = server(0, () => json(422, { status: "invalid" }));
+    const { visit } = await refusedWork(net);
+    const saver = visit();
+    await saver.load();
+    saver.record([addSlide], withSlide());
+    await saver.flush();
+    await vi.waitFor(() => expect(saver.snapshot().undelivered).toBe(true));
+    const choice = await saver.offer();
+    const changed = withSlide();
+    const notes = "Dopuna";
+    changed.slides[0] = { ...ZERO.slides[0]!, notes };
+    saver.record([{ type: "notesSet", slideId: ZERO.slides[0]!.id, notes }], changed);
+    await saver.flush();
+    expect((await saver.resolve(choice!, "server")).kind).not.toBe("adopted");
+    const fresh = await saver.offer();
+    expect(fresh?.mine).toEqual(changed);
+    expect((await saver.resolve(fresh!, "server")).kind).toBe("adopted");
+    const next = visit();
+    expect(await next.load()).toMatchObject({ kind: "ready", document: ZERO });
+    await next.settled();
+    expect(net.calls).toHaveLength(1);
+    next.close();
+  });
+
+  it("never applies a decision to a work submitted after the choice opened", async () => {
+    const net = server(0, () => json(422, { status: "invalid" }));
+    const { visit, changeRemote } = await refusedWork(net);
+    const saver = visit();
+    await saver.load();
+    saver.record([addSlide], withSlide());
+    await saver.flush();
+    await vi.waitFor(() => expect(saver.snapshot().undelivered).toBe(true));
+    const choice = await saver.offer();
+    changeRemote(await work({ submitted: true }));
+    expect((await saver.resolve(choice!, "server")).kind).not.toBe("adopted");
+    expect(saver.currentDocument()).toEqual(withSlide());
+    saver.close();
+  });
+
+  it("keeps the slides on the device, sends once per load and has no way out through the take", async () => {
+    const net = server(0, ...Array.from({ length: 20 }, () => () => json(422, { status: "invalid" })));
+    const { visit } = await refusedWork(net);
+    let saver = visit();
+    await saver.load();
+    saver.record([addSlide], withSlide(), "unattributed", Date.parse("2026-11-26T10:00:00Z"));
+    await saver.flush();
+    await vi.waitFor(() => expect(saver.snapshot().refused).toBe(true));
+    expect(net.calls).toHaveLength(1);
+
+    for (const sent of [2, 3]) {
+      saver.close();
+      saver = visit();
+      const loaded = await saver.load();
+      expect(loaded).toMatchObject({ kind: "ready", document: { slides: withSlide().slides } });
+      // The mark of the refusal is read from the device before the resend, so the send itself is awaited first.
+      await vi.waitFor(() => expect(net.calls).toHaveLength(sent));
+      await vi.waitFor(() => expect(saver.snapshot()).toMatchObject({ state: "ERROR", refused: true }));
+      expect(await saver.adoptServer(true)).toEqual({ kind: "refused", code: "not_in_recovery" });
+    }
+    saver.close();
+    expect(new Set(net.calls.map(({ body }) => body.clientTransactionId)).size).toBe(1);
   });
 });

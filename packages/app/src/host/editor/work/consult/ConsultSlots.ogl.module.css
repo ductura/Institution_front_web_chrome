@@ -7,11 +7,11 @@
 .slot { display: flex; gap: 13px; align-items: flex-start; padding: 13px 6px; border-bottom: 1px solid var(--line); color: var(--sub); font-weight: 500; line-height: 1.38; min-width: 0; }
 .slot > svg { flex: none; margin-top: 2px; }
 .body { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
-.body > b { color: var(--text); font-size: 15.04px; font-weight: 540; }
+.body > b { color: var(--text); font-size: var(--fs-ui); font-weight: 500; }
 .body > small { font-weight: 400; line-height: 1.35; }
-.body > details > summary { cursor: pointer; font-size: 0.83em; font-weight: 400; }
-.body > details > p { margin: 6px 0 0; font-size: 0.83em; font-weight: 400; line-height: 1.35; white-space: pre-wrap; }
+.body > details > summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 400; }
+.body > details > p { margin: 6px 0 0; font-size: var(--fs-sm); font-weight: 400; line-height: 1.35; white-space: pre-wrap; }
 /* The sample's `.flex` gap (9px), wrapping in a narrow window. */
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 9px; }
 .form { margin-top: 9px; }
-.form h4 { margin: 0 0 7px; font-size: 13.92px; font-weight: 550; color: var(--text); }
+.form h4 { margin: 0 0 7px; font-size: var(--fs-ui); font-weight: 600; color: var(--text); }

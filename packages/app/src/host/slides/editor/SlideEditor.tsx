@@ -6,7 +6,7 @@
 // handed to `onSteps`; there is no API here, the journal and sync that keep the
 // steps belong to WEB-V13-DNEVNIK-SINKRONIZACIJA. States: loading, error (never
 // "no data"), ready, and ready read-only for a submitted work.
-import { useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { Button, Card } from "@ductura/ui";
 import { LoadAlert } from "../../states/States";
 import type { SlideLayout, SlideSlot, SlideStep, SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
@@ -25,7 +25,11 @@ export type SlideEditorSource =
   | { kind: "error"; onRetry: () => void }
   | { kind: "ready"; doc: SlidesDocument; readOnly?: boolean };
 
+export type EditorLock = { pause: () => Promise<void>; resume: () => void };
+
 export type SlideEditorProps = {
+  /** Stop accepting edits and wait for every change already queued to reach onSteps. */
+  editorLock?: Ref<EditorLock>;
   source: SlideEditorSource;
   /** Every change, as the steps it is made of, after the editor applied them. */
   onSteps?: (steps: SlideStep[], after: SlidesDocument) => void;
@@ -37,7 +41,7 @@ export type SlideEditorProps = {
 
 const freshId = () => crypto.randomUUID();
 
-export function SlideEditor({ source, onSteps, newId = freshId, unsavedNote = true }: SlideEditorProps) {
+export function SlideEditor({ source, editorLock, onSteps, newId = freshId, unsavedNote = true }: SlideEditorProps) {
   if (source.kind === "loading") return <Card title={t.region} busy />;
   if (source.kind === "error") {
     return (
@@ -48,15 +52,30 @@ export function SlideEditor({ source, onSteps, newId = freshId, unsavedNote = tr
       </Card>
     );
   }
-  return <ReadyEditor doc={source.doc} readOnly={source.readOnly === true} onSteps={onSteps} newId={newId} unsavedNote={unsavedNote} />;
+  return <ReadyEditor editorLock={editorLock} doc={source.doc} readOnly={source.readOnly === true} onSteps={onSteps} newId={newId} unsavedNote={unsavedNote} />;
 }
 
-function ReadyEditor({ doc, readOnly, onSteps, newId, unsavedNote }: { doc: SlidesDocument; readOnly: boolean; onSteps?: SlideEditorProps["onSteps"]; newId: () => string; unsavedNote: boolean }) {
+function ReadyEditor({ doc, editorLock, readOnly, onSteps, newId, unsavedNote }: { editorLock: SlideEditorProps["editorLock"]; doc: SlidesDocument; readOnly: boolean; onSteps?: SlideEditorProps["onSteps"]; newId: () => string; unsavedNote: boolean }) {
   const [state, setState] = useState<EditorState>(() => createEditorState(doc));
   const latest = useRef(state);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const paused = useRef(false);
+  const [locked, setLocked] = useState(false);
+  useImperativeHandle(editorLock, () => ({
+    pause() {
+      // Block new commands synchronously, including shortcuts before React commits inert.
+      paused.current = true;
+      setLocked(true);
+      return queue.current;
+    },
+    resume() {
+      paused.current = false;
+      setLocked(false);
+    },
+  }), []);
   // Changes run one after another against the newest state: hashing is async and typing is fast.
   const run = useCallback((op: (current: EditorState) => Promise<Outcome>) => {
+    if (paused.current) return;
     queue.current = queue.current.then(async () => {
       let out: Outcome;
       try {
@@ -80,7 +99,7 @@ function ReadyEditor({ doc, readOnly, onSteps, newId, unsavedNote }: { doc: Slid
     else if ((key === "z" && event.shiftKey) || key === "y") { event.preventDefault(); run(redo); }
   };
   return (
-    <div className={styles.editor} role="region" aria-label={t.region} onKeyDown={onKeyDown}>
+    <div className={styles.editor} inert={locked} role="region" aria-label={t.region} onKeyDown={onKeyDown}>
       {(readOnly || unsavedNote) && <p>{readOnly ? t.submittedNote : t.notSavedNote}</p>}
       {!readOnly && (
         <div className={styles.row}>

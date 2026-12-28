@@ -14,10 +14,10 @@ import { AgreedCard, type RecordsRead } from "./AgreedCard";
 import { PlanActions } from "./PlanActions";
 import type { PlanCall } from "./plan-actions";
 
-const always = () => true;
-
-export function WorkPlan({ documentId, name, title, base, onSignedOut, plan, records }: {
-  documentId: string; name: string; title: string; base: string; onSignedOut: () => void;
+export function WorkPlan({ documentId, name, title, base, current, onSignedOut, plan, records }: {
+  documentId: string; name: string; title: string; base: string;
+  /** Whether the session this page was opened under still lasts. */
+  current: () => boolean; onSignedOut: () => void;
   plan?: () => PlanCall; records?: RecordsRead;
 }) {
   const [revision, setRevision] = useState(0);
@@ -28,10 +28,10 @@ export function WorkPlan({ documentId, name, title, base, onSignedOut, plan, rec
   return (
     <section aria-label={t.workLabel.replace("{name}", name).replace("{title}", title)} data-testid="mentor-work-plan">
       <h2>{heading}</h2>
-      <StagesCard key={revision} mentor documentId={documentId} current={always} onSessionEnd={onSignedOut} />
+      <StagesCard key={revision} mentor documentId={documentId} current={current} onSessionEnd={onSignedOut} />
       <PlanActions documentId={documentId} onChanged={reread} onSignedOut={onSignedOut} call={plan} />
       <AgreedCard documentId={documentId} base={base} onSignedOut={onSignedOut} read={records} />
-      <WorkMessages role="teacher" documentId={documentId} current={always} onSessionEnd={onSignedOut} />
+      <WorkMessages role="teacher" documentId={documentId} current={current} onSessionEnd={onSignedOut} />
     </section>
   );
 }

@@ -77,6 +77,9 @@ export const workFrameMessages = {
   noneAbove: (threshold: string): string => `Nijedan iznad ${threshold}`,
   inserts: "Umetci",
   insertsEmpty: "Nema umetaka iznad praga.",
+  // R-172 with R-112: the student reads this column too, so the line addresses neither reader.
+  insertsRule: (threshold: string): string =>
+    `Popisuju se umetci dulji od ${threshold} u jednoj radnji. Popis ne kaže odakle je tekst i iz njega ništa ne slijedi samo od sebe.`,
   insertsSmaller: (n: number, threshold: string): string => `Još ${n} ${n === 1 ? "manji" : "manjih"} od ${threshold}, bez popisa.`,
   statusVersion: (n: number): string => `Verzija ${n}`,
   // PRIKAZ-RADA-GRAF: "Kako je rad nastao", the sessions as a timeline.
@@ -89,6 +92,19 @@ export const workFrameMessages = {
   statSessions: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "sesija" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"),
   statDays: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"),
   statSpeed: "riječi/min",
+  // R-172: what the figures are about. The AI rule is the current version's, so the line says so.
+  measuredOn: (title: string, kind: string): string => `Brojke su iz zapisa rada za zadatak „${title}” (${kind.toLowerCase()}).`,
+  aiRule: {
+    prohibited: "Po trenutačnoj verziji zadatka AI pomoć nije dopuštena.",
+    partially_allowed: "Po trenutačnoj verziji zadatka AI pomoć je djelomično dopuštena.",
+    encouraged: "Po trenutačnoj verziji zadatka AI pomoć se potiče uz pravila kolegija.",
+  },
+  speedBasis: "Riječi/min računaju se samo iz sesija bez umetka i bez vraćene verzije.",
+  /** R-172: how the text came in limits what the speed says; the summary does not tell the device or dictation. */
+  inputBasis: "Sažetak ne govori je li tekst tipkan na tipkovnici, mobitelu ili diktiran.",
+  pauseBasis: "Pauza je vrijeme od kraja prethodne sesije do početka ove, a ne vrijeme bez rada.",
+  rhythmBasis: "Ritam je razmak među tipkama u nizovima unosa zabilježenima u ovoj sesiji. Srednji razmak je sredina svih tih razmaka.",
+  speedSessionBasis: "Brzina je broj dodanih riječi podijeljen trajanjem sesije.",
   sessionOf: (i: number, n: number): string => `Sesija ${i} od ${n}`,
   prevSession: "Prethodna sesija",
   nextSession: "Sljedeća sesija",
@@ -119,6 +135,9 @@ export const workFrameMessages = {
   sRestored: "Uključuje vraćenu raniju verziju.",
   totalRestored: "Dodane riječi uključuju i tekst vraćenih verzija.",
   shareTitle: "Udio rada",
+  /** R-27 */
+  shareDerived: "Udjeli su izvedeni iz zapisa.",
+  factsDerived: "Udjeli i trajanja po danima izvedeni su iz zapisa.",
   outline: "Struktura rada",
 } as const;
 

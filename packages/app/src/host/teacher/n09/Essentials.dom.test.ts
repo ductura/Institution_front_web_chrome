@@ -16,6 +16,7 @@ vi.mock("./current-declaration", () => ({ readCurrentDeclaration: vi.fn() }));
 
 const read = vi.mocked(readCurrentDeclaration);
 const teacher: CurrentWork = { target: { role: "teacher", documentId: "ogledni-v4" }, current: () => true };
+const student: CurrentWork = { target: { role: "student", assignmentId: "zadatak", documentId: "ogledni-v4" }, current: () => true };
 let root: Root;
 afterEach(() => {
   act(() => root?.unmount());
@@ -42,6 +43,25 @@ async function mount(work: CurrentWork | undefined, sent = new Map([[2, 1]])) {
   const button = (label: string) => [...details.querySelectorAll("button")].find(b => b.textContent === label)!;
   return { details, toggle, button, onOpen };
 }
+
+it.each([teacher, student])("starts closed and keeps the declaration private until requested for $target.role", async work => {
+  read.mockResolvedValue("unused");
+  const { details, toggle, button } = await mount(work);
+  expect(details.open).toBe(false);
+  expect(details.firstElementChild?.tagName).toBe("SUMMARY");
+  expect(details.firstElementChild?.textContent).toBe("Priča rada");
+  toggle(true);
+  expect(read).not.toHaveBeenCalled();
+  await act(async () => button(m.read).click());
+  expect(read).toHaveBeenCalledExactlyOnceWith(work.target, expect.any(Function));
+  expect(details.querySelector("[role=status]")?.textContent).toBe(m.unused);
+  toggle(false);
+  expect(details.textContent).toBe(m.title);
+  toggle(true);
+  expect(button(m.read).getAttribute("aria-expanded")).toBe("false");
+  expect(details.textContent).not.toContain(m.unused);
+  expect(read).toHaveBeenCalledTimes(1);
+});
 
 it("hands the focused opener and the recorded step to the player without reading a declaration", async () => {
   const { details, toggle, button, onOpen } = await mount(teacher);
@@ -105,4 +125,34 @@ it.each([
   expect(details.textContent).not.toContain(m.declaration);
   expect(button(m.read)).toBeUndefined();
   expect(read).not.toHaveBeenCalled();
+});
+
+it.each(["waiting", "scrolled", "left", "closed", "stale"])("only reveals the answer for the reader still waiting at the button: %s", async (mode) => {
+  let finish!: (value: "unused") => void;
+  let current = true;
+  read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const { details, toggle, button } = await mount({ ...teacher, current: () => current });
+  toggle(true);
+  const trigger = button(m.read);
+  const answer = details.querySelector<HTMLElement>("[role=status]")!;
+  const reveal = vi.fn();
+  answer.scrollIntoView = reveal;
+  Object.defineProperty(answer, "getClientRects", { value: () => [new DOMRect(16, 772, 328, 41)] });
+  vi.stubGlobal("scrollY", 0);
+  act(() => { trigger.focus(); trigger.click(); });
+  expect(reveal).not.toHaveBeenCalled();
+  if (mode === "scrolled") vi.stubGlobal("scrollY", 120);
+  if (mode === "left") button(m.first).focus();
+  if (mode === "closed") toggle(false);
+  if (mode === "stale") current = false;
+  const focused = document.activeElement;
+  await act(async () => finish("unused"));
+  expect(document.activeElement).toBe(focused);
+  if (mode === "waiting") {
+    expect(reveal).toHaveBeenCalledExactlyOnceWith({ block: "nearest", behavior: "instant" });
+    act(() => trigger.click());
+    expect(reveal).toHaveBeenCalledTimes(1);
+  } else {
+    expect(reveal).not.toHaveBeenCalled();
+  }
 });

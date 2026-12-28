@@ -13,15 +13,20 @@ export function offerPrintPreview(): () => void {
 }
 export const printPreviewOffered = () => previewHosts > 0;
 
+export const askedUncited = (event: Event): string | undefined => (event as CustomEvent<UncitedAsk | null>).detail?.uncited;
+
+/** ED-POB-106: the uncited sources one export also lists, as the query `uncited` names them: "all" or ids. */
+export type UncitedAsk = { readonly uncited?: string };
+
 /** Asks the page to open its print preview; true when the page answered. */
-export function askPrintPreview(target: EventTarget = document): boolean {
-  const event = new Event(PRINT_PREVIEW_EVENT, { cancelable: true });
+export function askPrintPreview(target: EventTarget = document, uncited?: string): boolean {
+  const event = new CustomEvent<UncitedAsk>(PRINT_PREVIEW_EVENT, { cancelable: true, detail: { uncited } });
   target.dispatchEvent(event);
   return event.defaultPrevented;
 }
 
-export function askWordDownload(target: EventTarget = document): boolean {
-  const event = new Event(DOWNLOAD_WORD_EVENT, { cancelable: true });
+export function askWordDownload(target: EventTarget = document, uncited?: string): boolean {
+  const event = new CustomEvent<UncitedAsk>(DOWNLOAD_WORD_EVENT, { cancelable: true, detail: { uncited } });
   target.dispatchEvent(event);
   return event.defaultPrevented;
 }

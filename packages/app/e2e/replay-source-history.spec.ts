@@ -18,6 +18,7 @@ for (const role of ["student", "teacher"] as const) {
       await expect(actions).toHaveCount(4);
       await expect(actions.nth(1)).toHaveText("Izvor 1, uklonjen, promjena 2");
       await expect(page.getByRole("listitem").filter({ hasText: V3_SOURCE.title })).toHaveCount(4);
+      await expect(page.getByRole("listitem").filter({ hasText: V3_SOURCE.title }).first()).toContainText("Vrsta dokaza: opaženo.");
       await actions.nth(1).click();
       await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("2");
     });

@@ -3,10 +3,12 @@
 // (work-history-event.ts). The host that mounts the dialog answers; the menu entry needs no props.
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-export const EDITOR_DIALOGS = ["import", "rules", "lekta", "marks", "stats", "timer", "notes", "reading", "palette", "shortcuts", "pageFormat", "chapter", "export", "evidence", "latex", "shape", "findReplace", "oglViews", "panels", "stash", "readAloud", "plan", "variant", "cite"] as const;
+export const EDITOR_DIALOGS = ["import", "rules", "lekta", "marks", "stats", "timer", "notes", "reading", "palette", "shortcuts", "pageFormat", "chapter", "export", "evidence", "latex", "shape", "findReplace", "oglViews", "panels", "stash", "readAloud", "plan", "variant", "cite", "unsourced"] as const;
 export type EditorDialog = (typeof EDITOR_DIALOGS)[number];
 
 const EVENT = "ductura:editor-dialog";
+/** Emitted after the palette opens, including from the keyboard without a dialog request. */
+export const PALETTE_OPENED = "ductura:palette-opened";
 
 /** Asks the page to open one dialog; false when no host took it. */
 export function requestDialog(name: EditorDialog, target: EventTarget = document): boolean {

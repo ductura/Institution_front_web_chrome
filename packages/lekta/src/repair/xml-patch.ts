@@ -25,10 +25,11 @@ import { HEADING_STYLE_NAME_RE, headingStyleLevels, paragraphHeadingLevel } from
 import { isFrontMatterHeading } from '../audits/metrics.ts';
 import { inheritedHeadingAlignments, styleAlignmentResolver, styleFrontResolver } from './fixed-box-guard.ts';
 import { elementTokens } from './ooxml-child-order.ts';
-import { coverParagraphIndices, TITLE_PAGE_MAX_PARAGRAPHS, type FrontParagraph } from '../shared/cover-section.ts';
+import { coverParagraphIndices, coverTitleIndices, isPreliminary, TITLE_PAGE_MAX_PARAGRAPHS, type FrontParagraph } from '../shared/cover-section.ts';
 import { resolveTarget } from './target-constraint.ts';
 import { balancedRanges, readRunProperty } from './run-level.ts';
 import { displayedLatinFont, footnoteRunPattern } from './footnote-run.ts';
+import { findStyleBlock } from './repeated-styles.ts';
 
 export interface PatchResult {
   /** Kratka prva sekcija zadržala je vlastite rubove, čak i kad tijelo već odgovara. */
@@ -645,21 +646,6 @@ function patchNormalParagraphProps(
   return { xml: newXml, applied: true, before: res.before, after: res.after, found: foundAttrs };
 }
 
-// RE-24 (P-B): samozatvarajuci alternativa MORA doci PRIJE uparene u regexu ispod. Bez nje, kad je
-// CILJANI stil samozatvarajuci (`<w:style .../>`, npr. prazan LibreOffice placeholder), lazni
-// `[\s\S]*?<\/w:style>` nastavak "guta" kroz zatvarajuci tag SLJEDECEG (drukcijeg) stila, pa patch
-// zavrsi u pogresnom, susjednom stilu umjesto no-op/kreiranja na ciljanome (H-1 klasa korupcije).
-function findStyleBlock(stylesXml: string, styleId: string) {
-  const escapedId = escapeRegex(styleId);
-  return findBlock(
-    stylesXml,
-    new RegExp(
-      `<w:style\\b[^>]*w:styleId="${escapedId}"[^>]*/>` +
-        `|<w:style\\b[^>]*w:styleId="${escapedId}"[^>]*>[\\s\\S]*?<\\/w:style>`,
-    ),
-  );
-}
-
 /**
  * Razrijesi styleId stila koji je DEFAULT paragraf stil dokumenta: prvo stil tipa paragraph s
  * w:default="1" (ISTI kriterij kao styleData.defaultParagraphStyleId u src/docx/parser.ts, da se
@@ -712,6 +698,9 @@ function isHeadingStyle(stylesXml: string, styleId: string): boolean {
 /** Udio teksta koji dominantni stil tijela mora nositi da bi ga se uopce diralo. */
 const BODY_STYLE_MIN_SHARE = 0.2;
 
+/** Koliki dio teksta mora biti izvan tablica da taj tekst predstavlja tijelo; isti prag ima `analyze-docx.ts`. */
+const MIN_NON_TABLE_SHARE = 0.2;
+
 /**
  * Stil kojim je STVARNO oblikovano tijelo rada, kad to NIJE zadani paragraf stil.
  *
@@ -731,11 +720,16 @@ const BODY_STYLE_MIN_SHARE = 0.2;
  * duljini teksta), a ne s najvise odlomaka: inace bi desetak praznih odlomaka nadglasalo tijelo.
  * Vraca `null` kad tijelo vec koristi zadani stil ili kad nijedan kandidat ne nosi barem
  * `BODY_STYLE_MIN_SHARE` teksta, jer tada nema sto nadjacavati.
+ *
+ * `outsideTables` trazi prored i poravnanje: njih popravak u celijama ne dira, pa se stil trazi samo
+ * izvan tablica. Inace bi u radu s puno tablica stil celije (`TableParagraph`) prosao kao stil tijela:
+ * celije bi dobile prored rada, a pravo tijelo bi ostalo nepopravljeno.
  */
-export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: string): string | null {
+export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: string, outsideTables = false): string | null {
   const defaultId = resolveDefaultParagraphStyleId(stylesXml);
-  const weights = new Map<string, number>();
-  let total = 0;
+  const tables = outsideTables ? balancedRanges(documentXml, 'w:tbl') : [];
+  const everywhere = { total: 0, weights: new Map<string, number>() };
+  const outside = { total: 0, weights: new Map<string, number>() };
 
   // `<w:p\b` namjerno NE hvata `<w:pPr` (iza `p` slijedi `P`, oba su rijec-znakovi pa granice nema).
   const paragraphRe = /<w:p\b[^>]*(?:\/>|>([\s\S]*?)<\/w:p>)/g;
@@ -749,7 +743,9 @@ export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: stri
     while ((t = textRe.exec(inner)) !== null) text += t[1];
     const weight = text.trim().length;
     if (!weight) continue;
-    total += weight;
+    const at = match.index;
+    const scopes = tables.some(([start, end]) => at >= start && at < end) ? [everywhere] : [everywhere, outside];
+    for (const scope of scopes) scope.total += weight;
 
     const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/.exec(inner);
     const styleId = pPr ? /<w:pStyle\b[^>]*w:val="([^"]*)"/.exec(pPr[1])?.[1] ?? null : null;
@@ -757,8 +753,9 @@ export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: stri
     if (!styleId || styleId === defaultId) continue;
     if (NON_BODY_STYLE_RE.test(styleId)) continue;
     if (isHeadingStyle(stylesXml, styleId)) continue;
-    weights.set(styleId, (weights.get(styleId) ?? 0) + weight);
+    for (const scope of scopes) scope.weights.set(styleId, (scope.weights.get(styleId) ?? 0) + weight);
   }
+  const { total, weights } = outside.total >= everywhere.total * MIN_NON_TABLE_SHARE ? outside : everywhere;
 
   if (!total) return null;
   let best: string | null = null;
@@ -1461,9 +1458,33 @@ export function ensureHeadingNumbering(
   return { xml: xml.slice(0, close) + abstract + num + xml.slice(close), applied: true, numId };
 }
 
+/**
+ * Stil naslova smije nositi automatski broj i prijelom stranice. Odlomak koji broj nije imao ne smije ga dobiti:
+ * "Izjava" ili "Sadrzaj" postali bi poglavlje 1, a Uvod 2. Izjava, zahvala i predgovor ostaju i na svojoj stranici.
+ */
+function keepOwnNumbering(paragraphXml: string, original: string, target: HeadingParagraphTarget, styleFlags: ReturnType<typeof styleFrontResolver>): string {
+  if (target.numbered === true || target.removeManualNumbering) return paragraphXml;
+  const own = maskAll(original, ['w:pPrChange']);
+  const before = styleFlags(own.match(/<w:pStyle\b[^>]*w:val="([^"]*)"/)?.[1] ?? null);
+  const after = styleFlags(target.styleId ?? `Heading${target.level}`);
+  const numId = own.match(/<w:numPr\b[^>]*>(?:(?!<\/w:numPr>)[\s\S])*?<w:numId\b[^>]*w:val="([^"]+)"/)?.[1];
+  const text = [...original.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => decodeXmlText(m[1])).join('');
+  const add = (xml: string, tag: string, child: string): string => xml.replace(/<w:pPr>([\s\S]*?)<\/w:pPr>/, (pPr, inner: string) => {
+    // Stari oblik u pracenoj izmjeni (`w:pPrChange`) nije svojstvo ovog odlomka.
+    if (inner.split('<w:pPrChange')[0].includes(`<${tag}`)) return pPr;
+    const at = schemaInsertIndex(inner, tag, CT_PPR_ORDER, ['w:rPr']);
+    return `<w:pPr>${inner.slice(0, at)}${child}${inner.slice(at)}</w:pPr>`;
+  });
+  let xml = paragraphXml;
+  if (after.numbered && !(numId !== undefined ? numId !== '0' : before.numbered)) xml = add(xml, 'w:numPr', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="0"/></w:numPr>');
+  if (after.pageBreakBefore && !before.pageBreakBefore && isPreliminary(text)) xml = add(xml, 'w:pageBreakBefore', '<w:pageBreakBefore w:val="0"/>');
+  return xml;
+}
+
 export function patchHeadingParagraphs(
   documentXml: string,
   targets: HeadingParagraphTarget[],
+  stylesXml = '',
 ): { xml: string; applied: boolean; changed: number; inTextBox: number } {
   if (!targets.length) return { xml: documentXml, applied: false, changed: 0, inTextBox: 0 };
   const ranges = paragraphRanges(documentXml);
@@ -1478,6 +1499,7 @@ export function patchHeadingParagraphs(
    */
   const textBoxes = balancedRanges(documentXml, 'w:txbxContent');
   const insideTextBox = (start: number) => textBoxes.some(([open, close]) => start > open && start < close);
+  const styleFlags = styleFrontResolver(stylesXml);
   let xml = documentXml;
   let changed = 0;
   let inTextBox = 0;
@@ -1493,8 +1515,9 @@ export function patchHeadingParagraphs(
     nested.forEach((box, index) => { block = block.replace(box, `<lekta-okvir-${index}/>`); });
     const result = patchHeadingParagraph(block, target);
     const numbered = addHeadingNumbering(result.xml, target);
-    if (!result.applied && !numbered.applied) continue;
-    const nextXml = numbered.xml.replace(/<lekta-okvir-(\d+)\/>/g, (_m, index: string) => nested[Number(index)]);
+    const kept = keepOwnNumbering(numbered.xml, block, target, styleFlags);
+    if (kept === block) continue;
+    const nextXml = kept.replace(/<lekta-okvir-(\d+)\/>/g, (_m, index: string) => nested[Number(index)]);
     const delta = nextXml.length - original.length;
     xml = xml.slice(0, range.start) + nextXml + xml.slice(range.end);
     if (delta !== 0) {
@@ -1630,6 +1653,13 @@ export function coverIndicesOfXml(documentXml: string, stylesXml: string): Set<n
 }
 const coverOf = (paragraphs: readonly HeadingScan[]): Set<number> =>
   coverParagraphIndices(paragraphs.map((p) => ({ index: p.index, text: p.text, ...p.front })));
+
+/** Pocetci odlomaka u zapisu ciji je tekst naslov rada ili bi to mogao biti. */
+export function coverTitleStarts(documentXml: string, stylesXml: string): Set<number> {
+  const paragraphs = scanHeadingParagraphs(documentXml, stylesXml);
+  const titles = coverTitleIndices(paragraphs.map((p) => ({ index: p.index, text: p.text, ...p.front })));
+  return new Set(paragraphs.filter((p) => titles.has(p.index)).map((p) => p.start));
+}
 
 /** Odlomak bez ugnijezdenih okvira (zamjenske oznake) i funkcija koja ih vraca netaknute. */
 function withoutTextBoxes(xml: string): { block: string; restore: (out: string) => string } {
@@ -1794,7 +1824,7 @@ function noteRunTextWeight(run: string): number {
 /**
  * Dominantna DJELOTVORNA vrijednost teksta fusnota (velicina u half-pointima ili font), tezinom
  * duljine teksta kao analiza (`footnoteSizeMap`). Tekst bez izravne vrijednosti dobiva vrijednost
- * stila SVOG odlomka; odlomak bez `w:pStyle` cita `FootnoteText`, kao i dosadasnje mjerenje.
+ * stila SVOG odlomka; odlomak bez `w:pStyle` (Google Docs) cita zadani stil, kao Word i analiza.
  * `null` kad vrijednost nigdje nije zapisana.
  */
 export function dominantFootnoteRunProperty(
@@ -1807,12 +1837,13 @@ export function dominantFootnoteRunProperty(
     if (!inherited.has(id)) inherited.set(id, styleRunProperty(stylesXml, id, property));
     return inherited.get(id) ?? null;
   };
+  const defaultStyleId = resolveDefaultParagraphStyleId(stylesXml);
   const weights = new Map<string | null, number>();
   for (const p of footnoteContentParagraphs(footnotesXml)) {
     for (const run of p.xml.matchAll(footnoteRunPattern())) {
       const weight = noteRunTextWeight(run[0]);
       if (!weight) continue;
-      const value = readRunProperty(run[0], property) ?? fromStyle(p.styleId ?? 'FootnoteText');
+      const value = readRunProperty(run[0], property) ?? fromStyle(p.styleId ?? defaultStyleId);
       weights.set(value, (weights.get(value) ?? 0) + weight);
     }
   }
@@ -1868,7 +1899,8 @@ export interface ForeignFootnoteResult {
 
 /**
  * Upisi trazene dimenzije IZRAVNO u odlomke fusnota ciji `w:pStyle` nije `FootnoteText` (vidi
- * obrazlozenje iznad). Djelotvorna vrijednost racuna se iz `stylesXml` (pozivatelj salje VEC
+ * obrazlozenje iznad). Odlomak BEZ `w:pStyle` (Google Docs) cita zadani stil dokumenta, ne
+ * `FootnoteText`, pa mu popravljen stil fusnota ne pomaze i ide istim putem. Djelotvorna vrijednost racuna se iz `stylesXml` (pozivatelj salje VEC
  * popravljene stilove), pa drugi prolaz ne nalazi razliku i ne mijenja nista.
  */
 export function patchForeignStyledFootnotes(
@@ -1883,10 +1915,11 @@ export function patchForeignStyledFootnotes(
   let runsTouched = 0;
   const lower = (s: string) => s.trim().toLowerCase();
   const edits: Array<{ start: number; end: number; xml: string }> = [];
+  const defaultStyleId = resolveDefaultParagraphStyleId(stylesXml);
 
   for (const p of footnoteContentParagraphs(footnotesXml)) {
-    if (p.styleId === null || p.styleId === 'FootnoteText' || p.guarded) continue;
-    const styleId = p.styleId;
+    const styleId = p.styleId ?? defaultStyleId;
+    if (styleId === 'FootnoteText' || p.guarded) continue;
     let xml = p.xml;
 
     if (target.lineTwips !== undefined) {
@@ -2233,13 +2266,19 @@ function paragraphOwnsSectPr(documentXml: string, start: number): boolean {
 // prije pozicije). Poziva se nad MASKIRANIM XML-om (bez komentara) pa zakomentiran zatvarac ne
 // kvari balans.
 function isBodyLevelPosition(documentXml: string, pos: number): boolean {
-  const before = documentXml.slice(0, pos);
-  const openMinusClose = (open: RegExp, close: RegExp) =>
-    (before.match(open)?.length ?? 0) - (before.match(close)?.length ?? 0);
-  const tbl = openMinusClose(/<w:tbl\b/g, /<\/w:tbl>/g);
-  const txbx = openMinusClose(/<w:txbxContent\b/g, /<\/w:txbxContent>/g);
-  const sdt = openMinusClose(/<w:sdtContent\b/g, /<\/w:sdtContent>/g);
-  return tbl <= 0 && txbx <= 0 && sdt <= 0;
+  return bodyLevelScanner(documentXml)(pos);
+}
+
+// Isti sud za niz RASTUCIH pozicija u jednom prolazu. Ponovno brojanje od pocetka dokumenta za svaki
+// odlomak raslo je s kvadratom duljine: rad od 5000 odlomaka blokirao je analizu vise od minute.
+function bodyLevelScanner(documentXml: string): (pos: number) => boolean {
+  const tags = /<w:(tbl|txbxContent|sdtContent)\b|<\/w:(tbl|txbxContent|sdtContent)>/g;
+  const depth: Record<string, number> = { tbl: 0, txbxContent: 0, sdtContent: 0 };
+  let next = tags.exec(documentXml);
+  return (pos) => {
+    for (; next && next.index < pos; next = tags.exec(documentXml)) depth[next[1] ?? next[2]] += next[1] ? 1 : -1;
+    return depth.tbl <= 0 && depth.txbxContent <= 0 && depth.sdtContent <= 0;
+  };
 }
 
 // Umetni prijelom sekcije PRIJE zadanog odlomka (1-based redni broj u dokument-poretku, isti
@@ -2557,10 +2596,11 @@ export function findParagraphEndAfterMatch(
     /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>/g,
     (m) => ' '.repeat(m.length),
   );
+  const atBodyLevel = bodyLevelScanner(masked);
   const pOpen = /<w:p(?=[\s/>])/g;
   for (let m = pOpen.exec(masked); m; m = pOpen.exec(masked)) {
     const start = m.index;
-    if (!isBodyLevelPosition(masked, start)) continue;
+    if (!atBodyLevel(start)) continue;
     const endPos = paragraphEndPosition(masked, start);
     if (endPos < 0) continue;
     if (matches(paragraphPlainText(documentXml, start, endPos))) return endPos;
@@ -2585,28 +2625,10 @@ function paragraphPlainText(documentXml: string, start: number, endPos: number):
     .replace(/&apos;/g, "'");
 }
 
-// Umetni prijelom sekcije (marker <w:p><w:pPr>{markerSectPr}</w:pPr></w:p>) NEPOSREDNO PRIJE prvog
-// odlomka NA RAZINI TIJELA ciji tekst zadovoljava matches() (npr. "Uvod"). Kao
-// insertSectionBreakBeforeParagraph, ali sidro se RE-DERIVIRA iz TRENUTNOG documentXml po tekstu,
-// ne iz anal-time indeksa (adversarial K6/K7 HIGH): raniji fixer u istoj bateriji -- npr.
-// empty-paragraph-fixer koji BRISE odlomke -- pomakne anal-time indeks pa bi prijelom pao na krivi
-// odlomak. "prevStart" je PRETHODNI odlomak NA RAZINI TIJELA (preskace ugnjezdene <w:p> iz okvira).
-//
-// applied:false kad: dokument ima <w:sectPrChange> (praceni sectPr); nema odlomka koji zadovoljava
-// matches() na razini tijela; taj odlomak je PRVI na razini tijela (nema prednjeg dijela za rimske
-// listove); sam ciljni odlomak VEC ima sectPr u pPr (idempotencija); ili odlomak neposredno PRIJE
-// njega vec ima sectPr (prijelom vec tocno prije Uvoda).
-export function insertSectionBreakBeforeHeading(
-  documentXml: string,
-  matches: (paragraphText: string) => boolean,
-  markerSectPr: string,
-): { xml: string; applied: boolean } {
-  if (/<w:sectPrChange\b/.test(documentXml)) return { xml: documentXml, applied: false };
-  const heading = locateBodyHeading(documentXml, matches);
-  // Bez ikakvog sadrzaja prije Uvoda, ili kad je prijelom vec na granici: no-op.
-  if (!heading?.hasFrontMatter || heading.ownsSectPr || heading.breakBefore) return { xml: documentXml, applied: false };
-  const marker = `<w:p><w:pPr>${markerSectPr}</w:pPr></w:p>`;
-  return { xml: documentXml.slice(0, heading.start) + marker + documentXml.slice(heading.start), applied: true };
+/** Prijelom sekcije u zadnjem odlomku ispred polozaja, i kad je taj odlomak unutar Wordova sadrzaja (`w:sdt`). */
+function endsWithSectionBreak(before: string): boolean {
+  const last = before.lastIndexOf('</w:sectPr>');
+  return last >= 0 && !/<w:(?:p|tbl|sdt)(?=[\s/>])|<w:t(?=[\s>])|<\/w:pPrChange>/.test(before.slice(last));
 }
 
 /** Prvi odlomak na razini tijela ciji tekst zadovoljava matches(), s podacima o granici prije njega. */
@@ -2618,11 +2640,12 @@ export function locateBodyHeading(
     /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>/g,
     (m) => ' '.repeat(m.length),
   );
+  const atBodyLevel = bodyLevelScanner(masked);
   const pOpen = /<w:p(?=[\s/>])/g;
   let prevStart = -1;
   for (let m = pOpen.exec(masked); m; m = pOpen.exec(masked)) {
     const start = m.index;
-    if (!isBodyLevelPosition(masked, start)) continue;
+    if (!atBodyLevel(start)) continue;
     const endPos = paragraphEndPosition(masked, start);
     if (endPos < 0) continue;
     if (matches(paragraphPlainText(documentXml, start, endPos))) {
@@ -2633,7 +2656,7 @@ export function locateBodyHeading(
         start,
         hasFrontMatter: prevStart >= 0 || /<w:tbl\b/.test(masked.slice(0, start)),
         ownsSectPr: paragraphOwnsSectPr(masked, start),
-        breakBefore: prevStart >= 0 && paragraphOwnsSectPr(masked, prevStart),
+        breakBefore: (prevStart >= 0 && paragraphOwnsSectPr(masked, prevStart)) || endsWithSectionBreak(masked.slice(0, start)),
       };
     }
     prevStart = start;

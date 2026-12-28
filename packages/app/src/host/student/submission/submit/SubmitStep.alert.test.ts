@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../../context", () => ({ useHost: () => hostContext }));
 vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () => true }));
 vi.mock("../../../ProblemReportHelp", () => ({ default: () => h("button", { type: "button" }, "Prijavi problem") }));
-vi.mock("./local-hold", () => ({ deviceHasNewer: async () => false, sendLatestFromDevice: async () => null }));
+vi.mock("./local-hold", () => ({ deviceHasNewer: async () => false, deviceText: async () => ({ kind: "clear" }), sendLatestFromDevice: async () => null }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
   readWork: (...a: unknown[]) => readWork(...a),
@@ -58,13 +58,14 @@ async function mount(stage: SubmitStage = { kind: "open" }, dueAt: string | null
 const alerts = (host: HTMLElement) => [...host.querySelectorAll('[role="alert"]')];
 
 describe("S-08 D3: the work could not be read", () => {
-  it("is a role=alert frame in the error colour; 'Pokušaj ponovno' stays the button, with no extra link", async () => {
+  it("is a role=alert sentence with 'Pokušaj ponovno' in the same row (look A), one button and no extra link", async () => {
     readWork.mockResolvedValue({ kind: "unavailable" });
     const host = await mount();
     const frame = alerts(host).find((a) => a.textContent === t.loadError);
     expect(frame?.tagName).toBe("DIV");
-    expect(frame?.className).toMatch(/alert/);
-    expect([...host.querySelectorAll("button")].filter((b) => b.textContent === t.retry)).toHaveLength(1);
+    const actions = [...host.querySelectorAll("button")].filter((b) => b.textContent === t.retry);
+    expect(actions).toHaveLength(1);
+    expect(actions[0]!.parentElement).toBe(frame!.parentElement);
     expect([...host.querySelectorAll("a")].some((a) => a.textContent === t.retry)).toBe(false);
     // and the retry really reads again
     readWork.mockResolvedValue(READY);

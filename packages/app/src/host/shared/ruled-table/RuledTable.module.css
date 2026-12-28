@@ -1,9 +1,9 @@
 .scroll { container-type: inline-size; position: relative; overflow-x: auto; margin: 16px 0; }
 .scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.45; }
-.table caption { padding-bottom: 8px; font: 600 15.5px/1.4 var(--serif, var(--ff-ui)); text-align: left; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); line-height: 1.45; }
+.table caption { padding-bottom: 8px; font: 600 var(--fs-md)/1.4 var(--serif, var(--ff-ui)); text-align: left; }
 .table :is(th, td) { padding: 8px 10px; border: 1px solid var(--line, var(--rule-2)); text-align: left; vertical-align: top; }
-.table thead th { color: var(--ink-3); font-size: 13px; font-weight: 600; vertical-align: bottom; }
+.table thead th { color: var(--ink-3); font-size: var(--fs-ui); font-weight: 600; vertical-align: bottom; }
 .table tbody th { font-weight: 600; }
 .table [data-numeric] { text-align: right; font-variant-numeric: tabular-nums; }
 .table [data-picked] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -11,7 +11,7 @@
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* In a narrow column the words break, so every column stays in sight. */
 @container (max-width: 420px) {
-  .table { font-size: 12.5px; hyphens: auto; }
+  .table { font-size: var(--fs-sm); hyphens: auto; }
   .table :is(th, td) { padding: 6px; }
-  .table thead th { font-size: 12px; }
+  .table thead th { font-size: var(--fs-sm); }
 }

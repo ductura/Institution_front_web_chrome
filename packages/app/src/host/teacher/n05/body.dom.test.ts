@@ -117,7 +117,7 @@ describe("FastPathBody", () => {
       { kind: "bulletItem", text: "nova lista" },
     ] as const;
     await body([{ ...started, record: { ...started.record!, blocks } }]);
-    const drawn = [...host.querySelectorAll("article > :not(:first-child)")].map((el) => el.outerHTML);
+    const drawn = [...host.querySelectorAll("article > *")].map((el) => el.outerHTML);
     expect(drawn).toEqual([
       "<h3>Uvod</h3>",
       "<ul><li>prva stavka</li><li>druga stavka</li></ul>",
@@ -175,5 +175,14 @@ describe("FastPathPage without works to show", () => {
     await vi.waitFor(() => expect(host.textContent).toContain(fp.pickAssignment));
     expect(read).not.toHaveBeenCalled();
     noName();
+  });
+});
+
+describe("FastPathBody, a record that cannot be read", () => {
+  it("says so for that student and offers no mark", async () => {
+    await body([{ ...started, record: null, recordUnavailable: true }]);
+    expect(host.textContent).toContain(messagesHr.summaryCard.unavailable);
+    expect(host.textContent).not.toContain(t.notStarted);
+    expect(host.querySelector("button[aria-pressed]")).toBeNull();
   });
 });

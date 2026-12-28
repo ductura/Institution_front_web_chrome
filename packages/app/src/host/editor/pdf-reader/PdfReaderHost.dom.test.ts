@@ -3,7 +3,8 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PdfReaderHost } from "./PdfReaderHost";
+import { requestPdfOpen } from "./open-request";
+import { AttachedPdfReader, PdfReaderHost } from "./PdfReaderHost";
 
 const create = vi.fn();
 vi.mock("@/client/source-notebook", () => ({ createSourceNote: (...a: unknown[]) => create(...a) }));
@@ -61,6 +62,93 @@ function select(text: string) {
 }
 const button = (label: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent === label)!;
 const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); await Promise.resolve(); }); };
+
+describe("AttachedPdfReader", () => {
+  const attachment = () => new File(["pdf"], "a.pdf", { type: "application/pdf" });
+  let root: ReturnType<typeof createRoot>;
+  afterEach(async () => { await act(async () => root.unmount()); });
+
+  async function mountAttached(open: () => Promise<typeof pdf>) {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const render = async (file: File, source = SOURCE) => {
+      await act(async () => root.render(createElement(AttachedPdfReader, { file, source, open: open as never })));
+    };
+    const file = attachment();
+    await render(file);
+    const details = host.querySelector("details")!;
+    const toggle = async (expanded: boolean) => {
+      await act(async () => {
+        details.open = expanded;
+        details.dispatchEvent(new Event("toggle", { bubbles: true }));
+      });
+    };
+    return { file, render, toggle, details };
+  }
+
+  it("only opens the attachment on demand and offers reading without notebook actions", async () => {
+    const open = vi.fn(async () => pdf);
+    const { toggle, details } = await mountAttached(open);
+    expect(open).not.toHaveBeenCalled();
+    await toggle(true);
+    expect(host!.textContent).toContain(SOURCE.label);
+    expect(host!.textContent).toContain(runs[0]!.str);
+    expect(host!.querySelector("input[type=file], select")).toBeNull();
+    expect([...host!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["‹", "›", "Zatvori PDF"]);
+    await click(host!.querySelector('[aria-label="Sljedeća stranica"]')!);
+    await act(async () => requestPdfOpen({ file: attachment(), key: "other", page: 3 }));
+    expect(host!.textContent).toContain("Stranica 2 od 3");
+    expect(open).toHaveBeenCalledTimes(1);
+    await click(button("Zatvori PDF"));
+    expect(details.open).toBe(false);
+    expect(pdf.close).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    expect(insertion).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to this attachment's summary when closing from the keyboard", async () => {
+    const { toggle, details } = await mountAttached(async () => pdf);
+    const other = document.createElement("details");
+    other.append(document.createElement("summary"));
+    details.before(other);
+    await toggle(true);
+    const close = button("Zatvori PDF");
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    await click(close);
+    expect(details.open).toBe(false);
+    expect(document.activeElement).toBe(details.querySelector("summary"));
+  });
+
+  it("closes a pending document if the reader collapses while opening", async () => {
+    let finish!: (value: typeof pdf) => void;
+    const { toggle } = await mountAttached(() => new Promise((resolve) => { finish = resolve; }));
+    await toggle(true);
+    await toggle(false);
+    await act(async () => finish(pdf));
+    expect(pdf.close).toHaveBeenCalledTimes(1);
+    expect(pdf.page).not.toHaveBeenCalled();
+  });
+
+  it("resets on a different file of the same name or a change of source", async () => {
+    const open = vi.fn(async () => pdf);
+    const { file, render, toggle, details } = await mountAttached(open);
+    await toggle(true);
+    const replacement = attachment();
+    await render(replacement);
+    expect(details.open).toBe(false);
+    expect(pdf.close).toHaveBeenCalledTimes(1);
+    await toggle(true);
+    await render(replacement, { ...SOURCE, id: "another" });
+    await render(replacement);
+    expect(details.open).toBe(false);
+    await render(file);
+    expect(details.open).toBe(false);
+    expect(pdf.close).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("PdfReaderHost", () => {
   it("says honestly when the work has no notebook", async () => {

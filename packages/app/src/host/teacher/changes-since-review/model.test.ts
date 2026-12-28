@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { fakeChangesPort, FAKE_BLOCKS } from "./fake-port";
-import { changeItems, markWorkReviewed, seenRevision, type ChangeBlock, type ChangesPort } from "./model";
+import { changeItems, markWorkReviewed, otherMoves, seenRevision, type ChangeBlock, type ChangesPort } from "./model";
 import { changesPortFor, markChangesReviewed, readChanges } from "./port";
 
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
@@ -124,6 +124,28 @@ describe("changes since the last review (WEB-1704)", () => {
     ]) {
       expect(await detailPort(seen, () => Response.json(answer({ ...table, ...bad }))).read(ID), JSON.stringify(bad)).toEqual({ kind: "unavailable" });
       expect(seen.splice(0)).toEqual([structuredPath]);
+    }
+  });
+
+  // ED-POB-120. Received only: the card shows such a block as changed, as before.
+  it("reads a move with and without the formatting mark, and refuses any value but true", async () => {
+    const move = { nodeId: ID, state: "changed", from: { position: 0, heading: null }, to: { position: 0, heading: null } };
+    const answer = (mark: object) => ({ ...legacy, fromRevision: 2, toRevision: 5, moves: [{ ...move, ...mark }] });
+    const reads = [
+      (body: object) => readChanges(ID, serverCall(200, body)),
+      (body: object) => detailPort([], () => Response.json(body)).read(ID),
+    ];
+    for (const read of reads) {
+      for (const mark of [{}, { formatting: true }]) {
+        const result = await read(answer(mark));
+        expect(result).toEqual({ kind: "ready", snapshot: answer(mark) });
+        if (result.kind !== "ready") return;
+        const [shown] = otherMoves(result.snapshot, changeItems(result.snapshot));
+        expect(shown).toMatchObject({ state: "changed", ...mark });
+      }
+      for (const formatting of [false, "true", 1, null, {}]) {
+        expect(await read(answer({ formatting })), JSON.stringify(formatting)).toEqual({ kind: "unavailable" });
+      }
     }
   });
 

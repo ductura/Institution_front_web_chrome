@@ -2,6 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { claimDevice, DEVICE_OWNER_KEY } from "@/client/device-forget";
 import { useLastEdit } from "../../editor/writing-view/last-edit";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -275,6 +276,8 @@ it("reopens the edited paragraph from My Works without focusing the mobile keybo
   const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   let editor = open([paragraph("body", "Uvod i cilj")]);
   try {
+    // EditorPage.scope claims the signed-in person’s device before mounting the work.
+    expect(claimDevice("a".repeat(64))).toBe(true);
     await draw(workspace, editor);
     await frame();
     editor.view.focus();
@@ -313,6 +316,8 @@ it("reopens the edited paragraph from My Works without focusing the mobile keybo
     host.remove();
     stage.remove();
     sessionStorage.removeItem(key);
+    localStorage.removeItem(key);
+    localStorage.removeItem(DEVICE_OWNER_KEY);
     history.replaceState(previous, "");
   }
 });

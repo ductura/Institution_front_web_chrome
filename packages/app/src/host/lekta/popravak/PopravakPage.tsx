@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { ICONS } from "../../student/look/Look";
 import look from "../../student/look/look.module.css";
 import { Files, Rules, Run, Sheet, ToolPage, Work, figures, fill } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
@@ -165,7 +166,7 @@ export default function PopravakPage({ title = t.title, toolsHref, door = LEKTA 
             </Sheet>
             <div className={styles.after}>
               <button type="button" className={state.outcome.view.checked?.broken.length ? look.btn : `${look.btn} ${look.main}`}
-                onClick={() => save(file?.name ?? "rad.docx", state.outcome.view.bytes)}>{t.result.download}</button>
+                onClick={() => save(file?.name ?? "rad.docx", state.outcome.view.bytes)}>{t.result.download}{state.outcome.view.checked?.broken.length ? ICONS.arrow : null}</button>
             </div>
           </>
         ) : null}

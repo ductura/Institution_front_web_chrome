@@ -124,7 +124,9 @@ export const assistHr = {
         ? `Mentor čeka doradu${due ? ` do ${due}` : ""}: ${open} ${plural(open, ["otvoreni komentar", "otvorena komentara", "otvorenih komentara"])}${chapter ? `, prvi u ${chapter}` : ""}.`
         : `Mentor čeka doradu${due ? ` do ${due}` : ""}. Komentari su riješeni; pošaljite doradu na pregled.`,
     stageBack: (name: string, note: string) => `Etapa „${name}” je vraćena s napomenom: ${note}`,
-    holes: (n: number, chapter: string) => `${n} ${plural(n, ["mjesto", "mjesta", "mjesta"])} za provjeru, prvo u ${chapter}. Oznake ne zaustavljaju predaju.`,
+    holes: (n: number, chapter: string) => n === 1
+      ? `Otvori poglavlje „${chapter}” s oznakom. Oznaka ne zaustavlja predaju.`
+      : `Otvori poglavlje „${chapter}” s prvom oznakom. Oznake ne zaustavljaju predaju.`,
     over: (n: number) => `Rad je ${n} ${words(n)} iznad granice.`,
     overFarthest: (title: string) => `Najdulje je poglavlje ${title}.`,
     emptyChapter: (title: string) => `Poglavlje ${title} je prazno.`,

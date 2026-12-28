@@ -2,7 +2,7 @@ export const overviewHr = {
   perspective: "Pogled na podatke o procesu",
   student: "Pogled studenta",
   teacher: "Pogled nastavnika",
-  scope: "Ovo je lokalni pregled učitanih podataka. Mijenja se uvod. Komentari, bilješke i dostupne radnje ostaju vezani uz Vaš račun.",
+  scope: "Ovo je lokalni pregled učitanih podataka. Mijenja se samo uvod. Komentari, bilješke i dostupne radnje ostaju vezani uz Vaš račun.",
   summaryCaptions: {
     student: "Pregledajte kako je zabilježen Vaš rad.",
     teacher: "Pregledajte kako je zabilježen rad studenta.",

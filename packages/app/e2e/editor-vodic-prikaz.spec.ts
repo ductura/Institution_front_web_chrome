@@ -51,5 +51,7 @@ test("Prikaz offers 'Vodič' with its hint and starts the tour on its first step
   // Seen once, it stays away by itself, but the menu still opens it.
   await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: /^Vodič/ }).click();
-  await expect(tour(page).getByRole("heading", { name: "Načini rada" })).toBeVisible();
+  // EF-219: it goes on from the step it was closed at.
+  await expect(tour(page).getByRole("heading", { name: "Stanje spremanja" })).toBeVisible();
+  await expect(tour(page)).toContainText(/2 od \d+/u);
 });

@@ -29,6 +29,12 @@ const YEAR = /\b(1[5-9]\d\d|20\d\d)[a-z]?\b/u;
 // worker lives as long as the tab); Lekta's check stays unchanged. The other two compare paragraphs with each other
 // and read the whole text. The cache is written here: the worker takes no imports but Lekta's checks.
 
+function finish<T>(steps: Generator<void, T>): T {
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
 type Placed = { readonly paragraphIndex: number };
 
 /**
@@ -37,8 +43,13 @@ type Placed = { readonly paragraphIndex: number };
  * the work.
  */
 export function byChangedParagraph<H extends Placed>(lint: (paragraphs: string[]) => readonly H[]): (paragraphs: readonly string[]) => H[] {
+  const steps = paragraphSteps(lint);
+  return (paragraphs) => finish(steps(paragraphs));
+}
+
+function paragraphSteps<H extends Placed>(lint: (paragraphs: string[]) => readonly H[]) {
   let kept = new Map<string, readonly H[]>();
-  return (paragraphs) => {
+  return function* (paragraphs: readonly string[]): Generator<void, H[]> {
     const next = new Map<string, readonly H[]>();
     const changed: string[] = [];
     for (const text of paragraphs) {
@@ -47,21 +58,25 @@ export function byChangedParagraph<H extends Placed>(lint: (paragraphs: string[]
       if (!known) changed.push(text);
       next.set(text, known ?? []);
     }
-    // The changed paragraphs go to the check together, so a first run costs what it did before.
-    if (changed.length > 0) {
-      const found = changed.map((): H[] => []);
-      for (const hit of lint(changed)) found[hit.paragraphIndex]?.push(hit);
-      changed.forEach((text, i) => next.set(text, found[i]!));
+    // A cancelled run must not publish the empty entries for batches it never checked.
+    const batchSize = 32;
+    for (let start = 0; start < changed.length; start += batchSize) {
+      if (start > 0) yield;
+      const batch = changed.slice(start, start + batchSize);
+      const found = batch.map((): H[] => []);
+      for (const hit of lint(batch)) found[hit.paragraphIndex]?.push(hit);
+      batch.forEach((text, i) => next.set(text, found[i]!));
     }
     kept = next;
     return paragraphs.flatMap((text, paragraphIndex) => next.get(text)!.map((hit) => ({ ...hit, paragraphIndex })));
   };
 }
 
-const changedGrammar = byChangedParagraph(grammarLint);
+const changedGrammar = paragraphSteps(grammarLint);
 
-function grammar(blocks: readonly AdviceBlock[], text: readonly number[]): AdviceHit[] {
-  return changedGrammar(text.map((i) => blocks[i]!.text))
+function* grammar(blocks: readonly AdviceBlock[], text: readonly number[]): Generator<void, AdviceHit[]> {
+  const hits = yield* changedGrammar(text.map((i) => blocks[i]!.text));
+  return hits
     .map((f) => ({ kind: "lang" as const, block: text[f.paragraphIndex]!, excerpt: f.excerpt, note: f.suggestion }));
 }
 
@@ -96,13 +111,28 @@ function citing(blocks: readonly AdviceBlock[], currentYear: number): AdviceHit[
 
 /** Every piece of advice for the enabled kinds, in block order. Pure; `currentYear` comes from the caller. */
 export function runAdvice(blocks: readonly AdviceBlock[], kinds: ReadonlySet<AdviceKind>, currentYear: number): AdviceHit[] {
-  const start = referencesHeading(blocks);
-  const text = blocks.map((b, i) => ({ b, i })).filter(({ b }) => b.kind !== "heading" && b.text.trim() !== "").map(({ i }) => i);
-  const body = start < 0 ? text : text.filter((i) => i < start);
-  const out = [
-    ...(kinds.has("lang") ? grammar(blocks, body) : []),
-    ...(kinds.has("numcons") ? numbers(blocks, body) : []),
-    ...(kinds.has("cite") ? citing(blocks, currentYear) : []),
-  ];
+  return finish(adviceSteps(blocks, kinds, currentYear));
+}
+
+/** The worker may stop between grammar batches and before either whole-work check. */
+export function* adviceSteps(blocks: readonly AdviceBlock[], kinds: ReadonlySet<AdviceKind>, currentYear: number): Generator<void, AdviceHit[]> {
+  let out: AdviceHit[] = [];
+  if (kinds.has("lang") || kinds.has("numcons")) {
+    const start = referencesHeading(blocks);
+    const body: number[] = [];
+    for (let i = 0; i < (start < 0 ? blocks.length : start); i++) {
+      const block = blocks[i]!;
+      if (block.kind !== "heading" && block.text.trim() !== "") body.push(i);
+    }
+    if (kinds.has("lang")) out = yield* grammar(blocks, body);
+    if (kinds.has("numcons")) {
+      yield;
+      out = out.concat(numbers(blocks, body));
+    }
+  }
+  if (kinds.has("cite")) {
+    yield;
+    out = out.concat(citing(blocks, currentYear));
+  }
   return out.filter((h) => blocks[h.block] !== undefined).sort((a, b) => a.block - b.block);
 }

@@ -25,6 +25,7 @@ import { formatCitation, type CitationStyle } from '../tools/citation';
 import type { BibliographyEnrichmentCandidate } from '../citations/bibliography-enrichment';
 import { canonicalizeLinkForRepair } from '../analysis/link-doi-structure';
 import { submissionMetadataFingerprint } from '../analysis/cross-file-submission-consistency';
+import { CAPTION_LIST_RUNS_AFTER_TOC, type CaptionListOffer } from '../analysis/caption-lists';
 import { entryTemplateSource } from '../analysis/citation-bibliography-sync';
 import { WHITESPACE_ONLY_CATEGORIES } from '../analysis/typography-structure';
 import { mentorRepairSupported } from './mentor-repair-support';
@@ -788,16 +789,17 @@ const TITLE_PAGE_FIELD_LABELS: Record<string, string> = {
   comentor: 'Komentor i titula',
   place: 'Mjesto',
   year: 'Godina',
+  academicYear: 'Akademska godina',
   studentId: 'JMBAG',
 };
 
-const TITLE_PAGE_FIELD_ORDER = ['study', 'author', 'title', 'workType', 'mentor', 'comentor', 'place', 'year', 'studentId'];
+const TITLE_PAGE_FIELD_ORDER = ['study', 'author', 'title', 'workType', 'mentor', 'comentor', 'academicYear', 'place', 'year', 'studentId'];
 
 function titlePageFields(plan: ReturnType<typeof buildTitlePageRepairPlan>, template: TitlePageTemplate): Array<{ key: string; label: string; required: boolean; value: string }> {
   if (!plan) return [];
   const values = plan.values as Record<string, unknown>;
   return TITLE_PAGE_FIELD_ORDER.flatMap((key) => {
-    const role = key === 'workType' ? 'worktype' : key === 'place' || key === 'year' ? 'placeyear' : key;
+    const role = key === 'workType' ? 'worktype' : key === 'place' || key === 'year' ? 'placeyear' : key === 'academicYear' ? 'academicyear' : key;
     const elements = template.elements.filter((element) => element.role === role);
     const required = elements.some((element) => element.required);
     const isRelevant = elements.length > 0 || Boolean(String(values[key] ?? '').trim()) || (key === 'studentId' && template.notes?.match(/jmbag|mati(?:č|c)ni broj/i));
@@ -879,12 +881,36 @@ export function asRecommendation(profile: any, checkId: string, items: Repairabl
   });
 }
 
+/**
+ * Popis tablica, slika ili grafikona koji upute traze, a rad ga nema iako ima natpise. Zasebna stavka, jer
+ * umece naslov popisa: nudi se samo uz propis iz provjerenog profila i samo uz potvrdu korisnika.
+ */
+function captionListRepairableItem(result: any, profile: any): RepairableItem[] {
+  if (profile?.requireListsWhenElements !== true || (profile.statusKey !== undefined && profile.statusKey !== 'verified')) return [];
+  const details = result?.details;
+  if (!CAPTION_LIST_RUNS_AFTER_TOC && details?.sadrzajParagraphIndex >= 1 && details.hasTocField !== true) return [];
+  const ready: CaptionListOffer[] = (details?.elementStructure?.captionLists ?? []).filter((entry: CaptionListOffer) => entry.state === 'ready');
+  if (!ready.length) return [];
+  const titles = ready.map((entry) => entry.title).join(', ');
+  return [{
+    ruleId: 'element-list-repair-assisted',
+    fixerId: 'element-caption-fixer',
+    label: titles,
+    params: { version: 1, elements: [], lists: ready.map((entry) => ({ kind: entry.kind, title: entry.title, placement: 'after-toc' })) },
+    violated: true,
+    requiresConfirmation: true,
+    confirmationText: `Upute traže popis, a rad ga nema. Iza sadržaja umeće se: ${ready.map((entry) => `${entry.title} (${entry.count})`).join(', ')}, s tekstom tvojih natpisa. Brojeve stranica upiše Word pri otvaranju. Tekst i brojevi natpisa ostaju isti.`,
+    matchKeys: ['Popisi slika i tablica'],
+  }];
+}
+
 /** Asistirani popravak natpisa. Pravila se nude samo kad profil ima strukturirano pravilo. */
 export function elementCaptionRepairableItem(result: any, profile: any): RepairableItem[] {
   const ruleEntry = (Array.isArray(profile?.ruleEntries) ? profile.ruleEntries : []).find((entry: any) => entry?.checkId === 'element-caption-rules' && ASSISTED_STATUSES.has(entry?.status) && entry?.sourceId && entry?.sourcePage && entry?.quote);
   const structure = result?.details?.elementStructure;
   const candidates = Array.isArray(structure?.candidates) ? structure.candidates : [];
   if (!Array.isArray(candidates) || candidates.length === 0) return [];
+  const listItems = captionListRepairableItem(result, profile);
   /**
    * RE-59: bez profilnog pravila popravak se i dalje NUDI, ali kao preporuka, ne kao prekrsaj.
    *
@@ -905,6 +931,15 @@ export function elementCaptionRepairableItem(result: any, profile: any): Repaira
     ? { labels: { table: 'Tablica', figure: 'Slika', chart: 'Grafikon' }, captionPosition: { table: 'above', figure: 'below', chart: 'below' } }
     : ruleEntry.value;
   const labels = { table: String(rules.labels.table || 'Tablica'), figure: String(rules.labels.figure || 'Slika'), chart: String(rules.labels.chart || 'Grafikon') };
+  // Popravak broji 1, 2, 3 kroz cijeli rad. Kad autor broji po poglavljima ("Slika 3.1") ili preskace,
+  // novi broj vise ne bi odgovarao uputama u tekstu ("vidi sliku 3.1"), pa se natpisi ne predodabiru.
+  const sameNumbers = new Set((['table', 'figure', 'chart'] as const).filter((kind) => {
+    const captioned = candidates.filter((candidate: any) => candidate.kind === kind && candidate.existingCaption);
+    return captioned.every((candidate: any, i: number) => {
+      const number = candidate.existingCaption.manualNumber;
+      return !number || number === String(i + 1);
+    });
+  }));
   const form: ElementCaptionFormDefinition = {
     candidates: candidates.map((candidate: any) => ({
       id: String(candidate.id),
@@ -916,9 +951,9 @@ export function elementCaptionRepairableItem(result: any, profile: any): Repaira
       position: candidate.existingCaption?.position || rules.captionPosition[candidate.kind] || 'below',
       replaceManualCaption: Boolean(candidate.existingCaption?.manualNumber),
       evidence: Array.isArray(candidate.evidence) ? candidate.evidence.map(String) : [],
-      selected: candidate.confidence === 'high' && Boolean(candidate.existingCaption?.description),
+      selected: candidate.confidence === 'high' && Boolean(candidate.existingCaption?.description) && sameNumbers.has(candidate.kind) && candidate.existingCaption.replaceable !== false,
     })),
-    lists: (['table', 'figure', 'chart'] as const).flatMap((kind) => rules.lists?.[kind] && !structure.lists?.[kind]
+    lists: (['table', 'figure', 'chart'] as const).flatMap((kind) => rules.lists?.[kind] && !structure.lists?.[kind] && !listItems.length
       ? [{ kind, title: `Popis ${kind === 'table' ? labels.table.toLocaleLowerCase('hr') : kind === 'figure' ? labels.figure.toLocaleLowerCase('hr') : labels.chart.toLocaleLowerCase('hr')}`, selected: false, placement: rules.listPlacement || 'after-toc' }]
       : []),
     references: Array.isArray(structure.references) ? structure.references.map((reference: any) => ({ ...reference, selected: false })) : [],
@@ -961,8 +996,8 @@ export function elementCaptionRepairableItem(result: any, profile: any): Repaira
       ? `Pronađeno je ${candidates.length} elemenata. Ovo nije zahtjev fakulteta nego tehnička ispravnost dokumenta: broj u tekstu veže se na tablicu ili sliku umjesto da je prepisan rukom. Ocjena se ne mijenja.`
       : `Pronađeno je ${candidates.length} elemenata. Potvrdi opise i izvore prije umetanja natpisa; popisi i unakrsne upute ostaju zasebni izbor.`,
     elementCaptionForm: form,
-    ...(universal ? {} : { matchKeys: ['Naslovi tablica', 'Naslovi slika i grafikona', 'Izvori ispod slika i tablica', 'Popisi slika i tablica'] }),
-  }];
+    ...(universal ? {} : { matchKeys: ['Naslovi tablica', 'Naslovi slika i grafikona', 'Izvori ispod slika i tablica', ...(listItems.length ? [] : ['Popisi slika i tablica'])] }),
+  }, ...listItems];
 }
 
 /** Vrijednost pravila sinkronizacije citata i literature sa statusom iz `statuses` i izvorom, ili undefined. */
@@ -1307,11 +1342,16 @@ export function sectionSurgeryRepairableItem(result: any, profile: any): Repaira
   const rules = ruleEntry.value || {};
   const twips = (cm: unknown): number | undefined => typeof cm === 'number' && Number.isFinite(cm) ? Math.round(cm / 2.54 * 1440) : undefined;
   // Rad u jednoj sekciji nema zaseban prednji dio: rimski bi brojevi dobio cijeli rad. Numeriranje od Uvoda ondje radi section-insert,
-  // a "drugacija prva stranica" ima smisla samo uz postojece zaglavlje ili podnozje (inace mu zatvara put).
+  // a "drugacija prva stranica" ima smisla samo uz postojece zaglavlje ili podnozje. Kad numeriranje od Uvoda moze
+  // samo postaviti prvu stranicu (`ready`), ono pritom cuva tekst zaglavlja na naslovnici, pa mu se ovdje ne prethodi.
   // Pocetak od 1 dobiva samo sekcija koja pocinje Uvodom: prije je svaka vodoravna stranica u tijelu brojanje vracala na 1.
   const intro = result?.details?.introParagraphIndex;
   const podjela = typeof intro === 'number' ? sectionNumberingTargets(result.details.sections, intro) : null;
-  const mainStart = podjela
+  // Sekcija unutar Wordova sadrzaja (`w:sdt`) ne moze se mijenjati pa je `structure` ne broji, a `details.sections` broji:
+  // redni brojevi se tada razilaze i rimske bi brojeve dobio glavni dio. Isto se ne dira raspored koji je autor vec slozio.
+  const razilazenje = Array.isArray(result?.details?.sections) && structure.sections.length !== result.details.sections.length;
+  const neDirajBrojeve = razilazenje || structure.introNumbering === 'done' || structure.introNumbering === 'blocked';
+  const mainStart = neDirajBrojeve ? -1 : podjela
     ? (podjela.targets.find((t) => t.fmt === 'decimal' && t.start === 1)?.sectionIndex ?? -1)
     : structure.sections.length > 1 ? 1 : -1;
   const imaRub = (candidate: any) => [candidate.headers, candidate.footers].some((rub) => rub?.default || rub?.first || rub?.even);
@@ -1326,7 +1366,7 @@ export function sectionSurgeryRepairableItem(result: any, profile: any): Repaira
       const format = rules.appendices.numbering === 'letters' ? 'upperLetter' : rules.appendices.numbering === 'roman' ? 'upperRoman' : 'decimal';
       add('set-numbering', `Prilozi: ${rules.appendices.numbering} numeriranje`, { numbering: { format, start: Number(rules.appendices.restartAt || 1) } });
     }
-    if (candidate.ordinal === 0 && imaRub(candidate) && (rules.frontMatter?.differentFirstPage || rules.frontMatter?.removePageNumberFromTitlePage || rules.headersFooters?.differentFirstPage)) add('set-title-page', 'Different First Page, naslovnica bez broja', { enabled: true });
+    if (candidate.ordinal === 0 && imaRub(candidate) && !razilazenje && structure.introNumbering !== 'ready' && structure.introNumbering !== 'done' && (rules.frontMatter?.differentFirstPage || rules.frontMatter?.removePageNumberFromTitlePage || rules.headersFooters?.differentFirstPage)) add('set-title-page', 'Different First Page, naslovnica bez broja', { enabled: true });
     if (candidate.ordinal > 0 && rules.mainMatter?.margins) {
       const marginsTwips = Object.fromEntries(Object.entries(rules.mainMatter.margins).flatMap(([key, value]) => { const result = twips(value); return result === undefined ? [] : [[key, result]]; }));
       if (Object.keys(marginsTwips).length) add('set-geometry', 'Primijeni profilne margine ove sekcije', { marginsTwips });
@@ -1566,6 +1606,34 @@ export function footnoteTypographyRepairableItem(checks: AnalyzedCheck[], profil
   ];
 }
 
+/**
+ * Prijedlog: fusnote u fontu rada, kad profil propisuje font rada a font fusnota ne (velicinu smije).
+ *
+ * Izvor (npr. FPZG) trazi da je RAD u Times New Romanu, a fusnote ne spominje, pa ih analiza ne
+ * boduje. Student koji je izravno oblikovao samo tijelo dobiva fusnote u Calibriju. Zato je ovo
+ * prijedlog uz potvrdu, izvan zadanog popravka, i dira samo font.
+ */
+export function footnoteFontSuggestionItem(result: any, profile: any): RepairableItem[] {
+  if ([profile?.footnoteFont].flat().some(Boolean)) return [];
+  const allowed: string[] = (Array.isArray(profile?.font) ? profile.font : []).filter((f: unknown) => typeof f === 'string' && f.trim());
+  const noteFont = String(result?.stats?.dominantFootnoteFont || '').trim();
+  if (!allowed.length || !(Number(result?.stats?.footnotes) > 0) || !noteFont) return [];
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  if (allowed.some((f) => same(f, noteFont))) return [];
+  const body = String(result?.stats?.dominantFont || '');
+  const fontName = allowed.find((f) => same(f, body)) ?? allowed[0];
+  return [{
+    ruleId: 'footnote-font-suggestion',
+    fixerId: 'footnote-typography-fixer',
+    label: 'Fusnote u istom fontu kao rad',
+    params: { fontName, deep: true },
+    violated: true,
+    requiresConfirmation: true,
+    confirmationText: `Fusnote su u fontu ${noteFont}, a rad treba biti u fontu ${fontName}. Upute ne određuju font fusnota, pa je ovo prijedlog. Mijenja se samo font, ne i veličina ni tekst.`,
+    matchKeys: [CHECK_TITLE['footnote-typography']],
+  }];
+}
+
 // GO-LIVE zastavica (K6, BL-07c). Umetanje sekcije prije Uvoda je strukturna izmjena docx-a
 // ciju realnu Word/LibreOffice valjanost golden NE moze dokazati (pokriva samo XML-transform);
 // izlazni gate K6 trazi rucnu Word/LO matricu prije objave. Dok je false, popravak se ne nudi
@@ -1602,20 +1670,20 @@ export function introSectionItem(result: any, profile: any): RepairableItem[] {
   if (profile?.checkPageNumberStartAtIntro !== true && !shema) return [];
   const introIdx = result?.details?.introParagraphIndex;
   if (typeof introIdx !== 'number' || introIdx < 2) return [];
-  // Vlastito zaglavlje, podnozje ili "drukcija prva stranica" fixer ne dira (NO_OP), pa se ni ne nudi.
   const sections = result?.details?.sections;
   if (!Array.isArray(sections) || !sections.length) return [];
-  const rubovi: any[] = result?.details?.sectionStructure?.sections ?? [];
-  if (rubovi.some((s) => s.differentFirstPage || [s.headers, s.footers].some((r) => r?.default || r?.first || r?.even))) return [];
+  // Isti izracun kao fixer: sto on ne moze izvesti bez gubitka autorova teksta, ne nudi se.
+  const stanje = result?.details?.sectionStructure?.introNumbering;
+  if (stanje === 'blocked' || stanje === 'done') return [];
   const bezBrojeva = (result?.checks ?? []).some((check: AnalyzedCheck) => check.title === 'Brojevi stranica' && check.status === 'fail');
-  // Vise sekcija: samo kad brojeva uopce nema. Postojece brojeve uz prijelom na Uvodu ureduje K4 stavka.
-  if (sections.length > 1 && !bezBrojeva) return [];
+  // Postojece brojeve uz prijelom vec na Uvodu ureduje K4 stavka, gdje je profil nudi.
+  if (!bezBrojeva && (stanje === undefined ? sections.length > 1 : pageNumberingRepairableItem(result, profile).length)) return [];
   const checks: AnalyzedCheck[] = result?.checks ?? [];
   const startStatus = checkStatusForDimension(checks, 'page-number-start');
   // violated: numeriranje od Uvoda nije potvrdjeno (status != 'pass' ili check ne postoji).
   const violated = profile.checkPageNumberStartAtIntro === true
     ? startStatus !== 'pass'
-    : bezBrojeva;
+    : bezBrojeva || stanje === 'ready';
   // RE-05: align se IZVODI iz profila (isti pageNumberAlignment kao pageNumberAlignmentRepairableItem),
   // ne hardkodira na 'center'. Prije je popravak umetao CENTRIRAN broj dok su SVI profili koji ovu
   // stavku nude (checkPageNumberStartAtIntro) istodobno trazili broj DESNO: popravak je sam sebi
@@ -1640,6 +1708,29 @@ export function introSectionItem(result: any, profile: any): RepairableItem[] {
         'a naslovnica ostaje bez broja. Provjeri da je to točno mjesto početka Uvoda prije nego nastaviš.',
     },
   ];
+}
+
+/**
+ * Profil boduje brojeve stranica, a raspored (rimski, od Uvoda) ne propisuje: dodaje se samo broj.
+ * Do 2026-12-24 je na takvim profilima provjera "Brojevi stranica" padala bez ikakve ponude.
+ */
+export function pageNumberInsertItem(result: any, profile: any): RepairableItem[] {
+  if (!SECTION_INSERT_LIVE || profile?.requirePageNumbers !== true) return [];
+  const missing = (result?.checks ?? []).some((check: AnalyzedCheck) => check.title === 'Brojevi stranica' && check.status === 'fail');
+  if (!missing || result?.details?.sectionStructure?.pageNumberInsert !== 'ready') return [];
+  if (introSectionRepairableItem(result, profile).length) return [];
+  const align = resolvePageNumberAlign(profile);
+  const gdje = { left: 'lijevo', center: 'u sredinu', right: 'desno' }[align];
+  return [{
+    ruleId: 'page-number-insert',
+    fixerId: 'section-insert-fixer',
+    label: 'Dodaj brojeve stranica',
+    params: { target: { introParagraphIndex: 0, align, continuous: true } },
+    violated: true,
+    matchKeys: ['Brojevi stranica'],
+    requiresConfirmation: true,
+    confirmationText: `Broj stranice dodajemo u podnožje, ${gdje}. Naslovnica ostaje bez broja, a postojeći tekst zaglavlja i podnožja se ne mijenja.`,
+  }];
 }
 
 /**

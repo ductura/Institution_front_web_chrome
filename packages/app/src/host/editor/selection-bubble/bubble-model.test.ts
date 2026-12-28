@@ -35,6 +35,10 @@ describe("bubblePlace", () => {
     expect(bubblePlace({ left: 500, top: 130, width: 100, bottom: 150 }, size, sheet).top).toBe(160);
     expect(bubblePlace({ left: 100, top: 300, width: 100, bottom: 320 }, size, { left: 0, top: 0, width: 600, bottom: 800 }).top).toBe(330);
   });
+  it("goes above on a narrow sheet when there is no room below, so the words stay free", () => {
+    const narrow = { left: 0, top: 100, width: 390, bottom: 780 };
+    expect(bubblePlace({ left: 100, top: 720, width: 40, bottom: 740 }, { width: 370, height: 160 }, narrow).top).toBe(554);
+  });
   it("never leaves the sheet for a column, the tools or the bottom bar", () => {
     expect(bubblePlace({ left: 250, top: 300, width: 10, bottom: 320 }, size, sheet).left).toBe(248);
     expect(bubblePlace({ left: 940, top: 300, width: 10, bottom: 320 }, size, sheet).left).toBe(752);
@@ -46,5 +50,33 @@ describe("bubblePlace", () => {
 describe("selection bubble text", () => {
   it("has no forbidden terms", () => {
     expect(findForbiddenTerms(JSON.stringify(selectionBubbleHr))).toEqual([]);
+  });
+});
+
+describe("bubbleActions by what is selected (ED-POB-01)", () => {
+  const base = { editable: true, text: "označeni tekst", inQuote: false, footnote: true } as const;
+  const general = ["bold", "italic", "cite", "stash", "clipboard", "comment"];
+
+  it("puts the link's own actions first, without opening an address that may not be followed", () => {
+    expect(bubbleActions({ ...base, link: { opens: true } })).toEqual(["openLink", "removeLink", ...general]);
+    expect(bubbleActions({ ...base, link: { opens: false } })).toEqual(["removeLink", ...general]);
+  });
+
+  it("offers what the words of a heading take, never a citation", () => {
+    expect(bubbleActions({ ...base, place: "heading2" })).toEqual(["heading.level3", "bold", "italic", "stash", "clipboard", "comment"]);
+    expect(bubbleActions({ ...base, place: "heading3" })).toEqual(["heading.level2", "bold", "italic", "stash", "clipboard", "comment"]);
+    expect(bubbleActions({ ...base, place: "heading1" })).toEqual(["bold", "italic", "stash", "clipboard", "comment"]);
+  });
+
+  it("offers the way out of a quote and of a list", () => {
+    expect(bubbleActions({ ...base, place: "quote" })).toEqual(["quote.back", ...general]);
+    expect(bubbleActions({ ...base, place: "list" })).toEqual(["list.leave", ...general]);
+  });
+
+  it("stands over a chosen object with its actions only, and never in a locked work", () => {
+    const object = { opens: true, table: false };
+    expect(bubbleActions({ ...base, text: "", object })).toEqual(["openObject", "removeObject"]);
+    expect(bubbleActions({ ...base, text: "", object: { opens: false, table: true } })).toEqual(["tableToText", "removeObject"]);
+    expect(bubbleActions({ ...base, editable: false, object })).toBeNull();
   });
 });

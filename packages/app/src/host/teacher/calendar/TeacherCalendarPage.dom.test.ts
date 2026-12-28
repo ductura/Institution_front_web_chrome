@@ -61,6 +61,7 @@ describe("TeacherCalendarPage in the browser", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
   };
+  const kindSelect = (host: HTMLElement) => [...host.querySelectorAll("label")].find((l) => l.textContent === t.filters.kind)!.control as HTMLSelectElement;
   const titles = (host: HTMLElement) => [...host.querySelectorAll("li a")].map((a) => a.textContent);
 
   it("asks for the week of today and lists the items by day with links", async () => {
@@ -76,7 +77,7 @@ describe("TeacherCalendarPage in the browser", () => {
     const two = [...ITEMS.slice(1), row({ title: "Treći zadatak", courseId: C2, courseName: "Ekologija grada", day: "2026-12-11", at: "2026-12-11T22:59:00.000Z", assignmentId: "00000000-0000-4000-8000-0000000000a2" })];
     const { host } = await mount([{ status: 200, body: { items: two } }]);
     expect(host.textContent).toContain(t.busy.heading);
-    expect(host.textContent).toContain(t.busy.week("7. 12. 2026.", "13. 12. 2026.", "Ekologija grada, Ogledni kolegij"));
+    expect(host.textContent).toContain(t.busy.current("Ekologija grada, Ogledni kolegij"));
     act(() => root?.unmount());
     document.body.innerHTML = "";
     const quiet = await mount([{ status: 200, body: { items: ITEMS } }]);
@@ -101,10 +102,11 @@ describe("TeacherCalendarPage in the browser", () => {
     expect(urls).toHaveLength(2);
   });
 
-  it("synchronizes the weekday overview and strip and clears the choice on filter changes", async () => {
+  it("shows each day's count in the strip and clears the choice on filter changes", async () => {
     const { host, urls } = await mount([{ status: 200, body: { items: ITEMS } }]);
-    const overview = host.querySelectorAll('[aria-labelledby="calendar-summary"] button');
-    await click(overview[3]);
+    const strip = host.querySelectorAll(`[aria-label="${t.chooseDay}"] button`);
+    expect(strip[3]?.querySelector("small")?.textContent).toBe("1");
+    await click(strip[3]);
     expect(titles(host)).toEqual(["Ogledni zadatak"]);
     expect(host.querySelector('button[aria-current="date"]')?.getAttribute("aria-pressed")).toBe("true");
     await pick(host, t.filters.course, C2);
@@ -116,7 +118,7 @@ describe("TeacherCalendarPage in the browser", () => {
     const { host } = await mount([{ status: 200, body: { items: ITEMS } }]);
     await pick(host, t.filters.course, C2);
     expect(titles(host)).toEqual(["Drugi zadatak"]);
-    await pick(host, t.filters.kind, "extension");
+    await pick(host, t.filters.kind, "assignment_due");
     expect(host.textContent).toContain(t.emptyFiltered);
     expect(host.querySelector("li a")).toBeNull();
   });
@@ -141,7 +143,8 @@ describe("TeacherCalendarPage in the browser", () => {
     expect(urls).toHaveLength(4);
     expect(urls.at(-1)).toBe(previous);
     expect(button(t.views.list)?.getAttribute("aria-pressed")).toBe("true");
-    expect([...host.querySelectorAll("select")].map(s => s.value)).toEqual([C2, "consultation"]);
+    expect(host.querySelector("select")!.value).toBe(C2);
+    expect(kindSelect(host).value).toBe("consultation");
     expect(titles(host)).toEqual(["Drugi zadatak"]);
   });
 
@@ -161,7 +164,6 @@ describe("TeacherCalendarPage in the browser", () => {
   it("says an empty period is empty", async () => {
     const { host } = await mount([{ status: 200, body: { items: [] } }]);
     expect(host.textContent).toContain(t.empty);
-    expect(host.querySelector("#calendar-summary")).toBeNull();
     expect(host.querySelectorAll("button time")).toHaveLength(7);
   });
 

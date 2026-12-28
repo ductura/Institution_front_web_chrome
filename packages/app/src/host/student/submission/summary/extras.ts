@@ -4,6 +4,7 @@
 // (student.declaration-third.get) and the provenance map (work.origin-composition-second.get, work.origin-segments.get).
 // Every read fails alone: a failed one says "unavailable" for its section and changes nothing else.
 import { createApi } from "../../../../../../../src/client/api.ts";
+import { inBlockText } from "../../../../../../../src/client/origin-segments.ts";
 import { readOwnVersions } from "../../../../../../../src/client/time-machine.ts";
 import { percentHr } from "../../../../../../../src/lib/i18n/hr";
 
@@ -93,7 +94,8 @@ export async function readProvenance(documentId: string, call: Call): Promise<Re
     if (!composition.ok || !segments.ok) return UNAVAILABLE;
     const shares = composition.body.parts.map((p) => fill(t.provenance.share, { kind: t.provenance.kinds[p.kind], percent: percentHr(p.percent, p.characters) }));
     // `unknownInput`: text entered without a key (the device's dictation, an on-screen keyboard), named apart from a paste.
-    const ranges = segments.body.segments.map((s) => (s.unknownInput === true ? "unknown_input" : s.kind));
+    // The marks of the map, which draws the text of the blocks alone (ED-POB-37): a range of a note is not among them.
+    const ranges = segments.body.segments.filter(inBlockText).map((s) => (s.unknownInput === true ? "unknown_input" : s.kind));
     const marks = (Object.keys(t.provenance.kinds) as (keyof typeof t.provenance.kinds)[]).flatMap((kind) => {
       const n = ranges.filter((range) => range === kind).length;
       return n === 0 ? [] : [fill(t.provenance.mark, { kind: t.provenance.kinds[kind], n })];

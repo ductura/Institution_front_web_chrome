@@ -4,13 +4,15 @@
  * Sitnice and "Riješi redom" of the Pregled card (WEB-1103). Sitnice lists the
  * small writing slips with a fix for each and one for all of them; "Riješi
  * redom" walks the open findings of the review in order. Every change is an
- * editor transaction (see `fixes.ts`); nothing is sent from here.
+ * editor transaction (see `fixes.ts`); the host can require a checkpoint first.
  */
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 
+import type { CommitFix } from "../../../../packages/app/src/host/editor/fix-checkpoint/fix-checkpoint";
+import { fixCheckpointHr } from "../../../../packages/app/src/host/editor/fix-checkpoint/messages.hr";
 import { jumpTo } from "../review";
 import { useChecks } from "../review/use-checks";
 import { ignore, readIgnored, splitIgnored, writeIgnored } from "../review/ignored";
@@ -21,6 +23,7 @@ import { fixFor, stepAfter } from "./steps";
 
 export type TextFixesPanelProps = {
   editor: Editor | null;
+  commitFix?: CommitFix | undefined;
   /** The work; "nije greška" is kept per work, shared with the Pregled card. */
   documentId: string;
   /** Check ids the institution enabled; null when none were read. */
@@ -32,7 +35,7 @@ export type TextFixesPanelProps = {
 const storage = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
 const fill = (text: string, n: number, total?: number) => text.replace("{n}", String(n)).replace("{total}", String(total ?? ""));
 
-export function TextFixesPanel({ editor, documentId, enabledCheckIds, onJump }: TextFixesPanelProps) {
+export function TextFixesPanel({ editor, documentId, enabledCheckIds, onJump, commitFix }: TextFixesPanelProps) {
   const doc = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? e.state.doc : null), equalityFn: (a, b) => a === b });
   const scan = useMemo(() => (doc ? scanFixes(doc) : null), [doc]);
   // It reads the whole text again, so typing goes first.
@@ -46,15 +49,45 @@ export function TextFixesPanel({ editor, documentId, enabledCheckIds, onJump }: 
   const [note, setNote] = useState<string | null>(null);
   // The document right after the last fix made here: "Vrati" undoes it only while the text is still that.
   const [fixed, setFixed] = useState<Editor["state"]["doc"] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    setBusy(false);
+    setFixed(null);
+    setNote(null);
+    return () => { pending.current = null; };
+  }, [editor, documentId, commitFix]);
   if (!editor || editor.isDestroyed || !scan) return null;
 
   // Read at each render and merged at each write: the Pregled card keeps its marks under the same key.
   const open = splitIgnored(findings, readIgnored(storage(), documentId)).open;
-  const run = (outcome: ApplyOutcome, done: string) => {
+  const run = async (outcome: ApplyOutcome, done: string) => {
+    if (pending.current) return;
     if (!outcome.ok) { setNote(outcome.reason === "stale" ? t.stale : t.empty); return; }
-    editor.view.dispatch(outcome.tr);
-    setFixed(editor.state.doc);
-    setNote(done.replace("{n}", String(outcome.count)));
+    const message = done.replace("{n}", String(outcome.count));
+    if (!commitFix) {
+      editor.view.dispatch(outcome.tr);
+      setFixed(editor.state.doc);
+      setNote(message);
+      return;
+    }
+    const token = Symbol();
+    pending.current = token;
+    setBusy(true);
+    setNote(null);
+    const active = () => pending.current === token && !editor.isDestroyed;
+    // The writer temporarily disables editing while it confirms the boundary.
+    const current = () => active() && editor.state.doc === outcome.tr.before;
+    try {
+      const result = await commitFix(outcome.tr, current);
+      if (!active()) return;
+      if (result.applied) setFixed(outcome.tr.doc);
+      setNote(result.message ?? (result.applied ? message : fixCheckpointHr.stopped));
+    } catch {
+      if (active()) setNote(fixCheckpointHr.stopped);
+    } finally {
+      if (pending.current === token) { pending.current = null; setBusy(false); }
+    }
   };
   const undo = () => {
     // A fix is its own history step (closeHistory), so one undo takes back exactly it.
@@ -84,13 +117,13 @@ export function TextFixesPanel({ editor, documentId, enabledCheckIds, onJump }: 
           {scan.fixes.map((fix) => (
             <li key={fix.id}>
               <strong>{t.kind[fix.kind]}</strong> {fix.excerpt}{" "}
-              <Button tone="quiet" onClick={() => run(applyFix(editor.state, scan, fix.id), t.fixedOne)}>{t.fixOne}</Button>
+              <Button tone="quiet" disabled={busy} onClick={() => void run(applyFix(editor.state, scan, fix.id), t.fixedOne)}>{t.fixOne}</Button>
               <BeforeAfter change={fix.change} />
             </li>
           ))}
         </ul>
       )}
-      {scan.fixes.length > 1 && <Button onClick={() => run(applyAllFixes(editor.state, scan), t.fixedAll)}>{fill(t.fixAll, scan.fixes.length)}</Button>}
+      {scan.fixes.length > 1 && <Button disabled={busy} onClick={() => void run(applyAllFixes(editor.state, scan), t.fixedAll)}>{fill(t.fixAll, scan.fixes.length)}</Button>}
       {scan.skippedProvenance > 0 && <p role="status">{fill(t.skipped, scan.skippedProvenance)}</p>}
       {notes.length > 0 && <>
         <h3>{t.notes.title}</h3>
@@ -110,7 +143,7 @@ export function TextFixesPanel({ editor, documentId, enabledCheckIds, onJump }: 
         <div role="group" aria-label={t.step.title}>
           <p role="status">{fill(t.step.position, step.index + 1, step.total)}: {step.finding.excerpt}</p>
           {stepFix ? (
-            <Button onClick={() => { run(applyFix(editor.state, scan, stepFix.id), t.fixedOne); }}>{t.fixOne}</Button>
+            <Button disabled={busy} onClick={() => void run(applyFix(editor.state, scan, stepFix.id), t.fixedOne)}>{t.fixOne}</Button>
           ) : <p>{t.step.noFix}</p>}
           <Button tone="quiet" onClick={() => { writeIgnored(storage(), documentId, ignore(readIgnored(storage(), documentId), step.finding.key)); go(step.finding.id); }}>{t.step.notAnError}</Button>
           <Button tone="quiet" onClick={() => go(step.finding.id)}>{t.step.next}</Button>
@@ -118,7 +151,7 @@ export function TextFixesPanel({ editor, documentId, enabledCheckIds, onJump }: 
         </div>
       )}
       {note && <p role="status">{note}</p>}
-      {fixed !== null && editor.state.doc === fixed && <Button tone="quiet" onClick={undo}>{t.undo}</Button>}
+      {fixed !== null && editor.state.doc === fixed && <Button tone="quiet" disabled={busy} onClick={undo}>{t.undo}</Button>}
     </section>
   );
 }

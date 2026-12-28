@@ -1,6 +1,6 @@
 // PG-2 (WEB-NF5-KARTA): the marked text of one work. Two reads from the contract extract, through createApi, which
 // also holds each answer to the generated schema:
-//   work.origin-segments.get { documentId }            -> 200 { revision, segments: [{ blockId, start, end, kind, segmentRef }] }
+//   work.origin-segments.get { documentId }            -> 200 { revision, segments: [{ blockId, start, end, kind, segmentRef, note? }] }
 //   work.version.get         { documentId, revision }  -> 200 { revision, document } (the revision of those ranges)
 // The ranges are read first, so the text shown is always the revision they belong to. The student and every reader
 // of the work get the same answer (origin-segments-v1); nothing is written.
@@ -13,6 +13,7 @@
 // describe a draft the teacher may not read, so no text is drawn with them and the reader says why ("notSubmitted":
 // the recorded marks are not for a submitted version).
 import { createApi, type ApiOptions } from "@/client/api";
+import { inBlockText } from "@/client/origin-segments";
 
 import { placeRanges, textBlocksOfDocument, type MarkedText, type OriginRange } from "./marked-text";
 
@@ -47,7 +48,9 @@ export function markedTextReader(options?: ApiOptions): TextCall {
     try {
       const ranges = await call("work.origin-segments.get", { params: { documentId }, query: {}, body: undefined });
       if (!ranges.ok) return failed(ranges.status);
-      const { revision, segments } = ranges.body;
+      const { revision } = ranges.body;
+      // ED-POB-37: the map draws the text of the blocks alone, so a range of a note has no place in it.
+      const segments = ranges.body.segments.filter(inBlockText);
       if (revision === null || revision < 1 || segments.length === 0) return { kind: "noRanges" };
       const params = { documentId, revision: String(revision) };
       const version = await call("work.version.get", { params, query: {}, body: undefined });

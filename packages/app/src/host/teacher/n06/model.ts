@@ -1,6 +1,7 @@
 // Pure rules of the N-06 frame (WEB-2150): heading, state line, "Slijed rada", links and banners.
 // A fact the server does not give (task title, due date of an unsubmitted work, time of the last change)
 // is left out or said as unavailable, never invented (B-6). No network call here.
+import { inOrder } from "../../../../../../src/components/summary/steps-not-received";
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { workFrameMessages as text } from "./messages.hr";
 
@@ -89,6 +90,8 @@ export function links(facts: Facts, workPath: string): readonly Link[] {
 
 export function gapsBanner(gaps: readonly ProcessGap[], stamp: Stamp = DEFAULT_STAMP): string | null {
   if (gaps.length === 0) return null;
+  // A reversed pair cannot be part of a range, so the sentence without times is used.
+  if (!gaps.every((g) => inOrder(g.previousEndedAt, g.nextStartedAt))) return text.gapsPlain;
   const from = gaps.map((g) => g.previousEndedAt).sort()[0]!;
   const to = gaps.map((g) => g.nextStartedAt).sort().at(-1)!;
   return text.gaps(stamp.dateTime(from), stamp.dateTime(to));

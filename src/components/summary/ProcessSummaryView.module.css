@@ -12,7 +12,7 @@
   border-radius: var(--radius);
   background: var(--chrome);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -27,13 +27,13 @@
 
 .title {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   font-weight: 600;
 }
 
 .note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -52,7 +52,7 @@
 
 .partTitle {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   font-weight: 600;
 }
 
@@ -73,7 +73,7 @@
 }
 
 .kind {
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .list {
@@ -92,7 +92,7 @@
 @media (max-width: 640px) {
   .note,
   .kind {
-    font-size: 13px;
+    font-size: var(--fs-ui);
   }
 }
 

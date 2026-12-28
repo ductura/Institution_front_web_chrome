@@ -7,9 +7,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 // ED-20 (NF2-P19): the dialog over a fake api and a fake editor. Invented ids and text.
 const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
 const unsent = vi.hoisted(() => ({ value: false }));
-vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => unsent.value, edits: () => 0 }) }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalIsolatedEditIfAny: () => ({ run: async () => ({ kind: "unchanged", before: { revision: 1 } }) }), useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => unsent.value, edits: () => 0 }) }));
 
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
+import { DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
 import { ImportHost } from "./ImportHost";
 
 const D = "33333333-3333-4333-8333-333333333333";
@@ -35,6 +36,17 @@ const DOCX_REVIEW_BODY = {
   omitted: [{ omittedKind: "comment", count: 2 }, { omittedKind: "image", count: 1 }],
 };
 
+// A server without the v5 review.
+const NO_ROUTE = { ok: false, status: 404, code: "not_found" };
+const LISTS_REVIEW_BODY = {
+  ...DOCX_REVIEW_BODY,
+  content: { schemaVersion: 5, sources: [], nodes: [
+    { type: "paragraph", id: "p1", children: [{ type: "text", text: "Važno", marks: ["underline", "imported"] }, { type: "inlineFormula", tex: "x^2" }] },
+    ...[4, 1, 7, 9, 2, 5].map((start, at) => ({ type: "orderedItem", id: `o${at}`, level: at % 2, listStyle: "upperRomanDot", start, children: [{ type: "text", text: "Stavka", marks: ["imported"] }] })),
+  ] },
+  omitted: [{ omittedKind: "image", count: 1 }],
+};
+
 let root: Root;
 let host: HTMLDivElement;
 let inserted: unknown[];
@@ -45,8 +57,24 @@ beforeAll(() => {
 });
 beforeEach(() => {
   inserted = [];
-  const chain = { command: () => chain, focus: () => chain, insertContent: (content: unknown) => { inserted.push(content); return chain; }, run: () => true };
-  editor.value = { isDestroyed: false, isEditable: true, chain: () => chain };
+  // Exercise both the selection-based and explicit end-position import paths.
+  const snapshot = () => ({
+    childCount: 1, firstChild: null, content: { size: 12 },
+    resolve: () => ({ depth: 0 }), forEach: () => {},
+    eq(other: unknown) { return this === other; },
+  });
+  const state = { doc: snapshot(), selection: { to: 0 } };
+  const chain = {
+    command: () => chain,
+    focus: () => chain,
+    insertContent: (content: unknown) => { inserted.push(content); return chain; },
+    insertContentAt: (at: number, content: unknown) => {
+      expect(at).toBe(state.doc.content.size);
+      return chain.insertContent(content);
+    },
+    run: () => { state.doc = snapshot(); return true; },
+  };
+  editor.value = { isDestroyed: false, isEditable: true, state, chain: () => chain };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -61,6 +89,7 @@ function deferredDocxReview() {
   return {
     api: fakeApi({
       "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: NO_ROUTE,
       "work.imports.preview.post": pending,
       "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } },
     }),
@@ -106,8 +135,9 @@ describe("ImportHost", () => {
     await choose("rad.docx");
     const dialog = document.querySelector("dialog")!;
     expect(dialog.textContent).toContain("rad.docx, 3 riječi");
+    expect(dialog.textContent).not.toContain("rekonstrukcija");
     expect(dialog.textContent).toContain("Detaljan pregled DOCX-a trenutačno nije dostupan.");
-    expect(dialog.textContent).not.toContain("Izostavljeno ili preneseno");
+    expect(dialog.textContent).not.toContain("Izostavljeno ili pojednostavljeno");
     expect(dialog.textContent).toContain("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
     expect(inserted).toEqual([]);
     await act(async () => button("Potvrdi uvoz").click());
@@ -120,6 +150,7 @@ describe("ImportHost", () => {
   it("shows DOCX counts accessibly and confirms only the text manifest", async () => {
     const answers: Record<string, unknown> = {
       "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: NO_ROUTE,
       "work.imports.preview.post": { ok: true, status: 200, body: DOCX_REVIEW_BODY },
       "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } },
       "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } },
@@ -131,11 +162,13 @@ describe("ImportHost", () => {
 
     const dialog = document.querySelector("dialog")!;
     expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "Naslovi: 1", "Fusnote: 2", "Tablice: 1", "Odlomci: 1", "Komentari: 2", "Slike i crteži: 1",
+      "Naslovi 1", "Fusnote 2", "Tablice 1", "Odlomci 1", "Komentari 2", "Slike i crteži 1",
     ]);
     expect(dialog.textContent).toContain("Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.");
+    // The v4 review reads as before.
+    expect(dialog.textContent).not.toContain("Uvozom se još ne sprema");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id))
-      .toEqual(["work.imports.post", "work.imports.preview.post"]);
+      .toEqual(["work.imports.post", DOCX_REVIEW_ROUTE, "work.imports.preview.post"]);
     expect(inserted).toEqual([]);
 
     const result = await axe.run(dialog, {
@@ -151,9 +184,76 @@ describe("ImportHost", () => {
     expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Ogledni uvezeni odlomak." }] }]]);
   });
 
+  it("shows underline, formulas and lists of the v5 review and says before the confirmation what is not saved", async () => {
+    const asked: string[] = [];
+    const answers = fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: LISTS_REVIEW_BODY },
+    });
+    const api = (async (id: string, input: never) => { asked.push(id); return answers(id as never, input); }) as unknown as typeof answers;
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    const dialog = document.querySelector("dialog")!;
+    expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+      "Odlomci 1", "Numerirane stavke popisa 6", "Podcrtani dijelovi teksta 1", "Formule 1",
+      "Razine popisa 2", "Posebne oznake popisa I.", "Zadani početni brojevi popisa 4, 1, 7, 9, 2 i još 1", "Slike i crteži 1",
+    ]);
+    expect(dialog.textContent).toContain("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike, fusnote, struktura tablica. To u radu dodajte ručno.");
+    expect(button("Potvrdi uvoz").disabled).toBe(false);
+    expect([...dialog.querySelectorAll("h3")].map((item) => item.textContent)).toEqual([
+      "Pregled uvoza", "Prepoznato u dokumentu", "Izostavljeno ili pojednostavljeno", "Tekst koji ulazi u rad",
+    ]);
+    expect(dialog.querySelector("[role=region][aria-labelledby=uvoz-tekst]")?.textContent).toBe("Ogledni uvezeni odlomak.");
+    expect(asked).not.toContain("work.imports.preview.post");
+    expect(inserted).toEqual([]);
+  });
+
+  it.each([
+    ["one row for every kind of formatting and a row of its own for characters of a symbol font", [{ kind: "color", count: 2 }, { kind: "laterKind", count: 1 }, { kind: "strikethrough", count: 1 }, { kind: "symbol", count: 3 }],
+      ["Slike i crteži 1", "Znakovi iz fonta sa simbolima koji se ne prenose ispravno 3", "Oblik koji se ne prenosi, među ostalim precrtano\u00a0(1), boja teksta\u00a0(2), drugo oblikovanje\u00a0(1)"]],
+    ["hidden text on its own, not as other formatting", [{ kind: "hiddenText", count: 2 }], ["Slike i crteži 1", "Tekst koji se u Wordu ne prikazuje, a u radu postaje vidljiv 2"]],
+    ["no such row when no formatting is left out", [], ["Slike i crteži 1"]],
+    ["no such row from a server that does not say", undefined, ["Slike i crteži 1"]],
+  ])("lists what is left out: %s", async (_name, formattingOmitted, rows) => {
+    act(() => root.render(h(ImportHost, { documentId: D, api: fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: { ...LISTS_REVIEW_BODY, ...(formattingOmitted && { formattingOmitted }) } },
+    }) })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    const list = [...document.querySelectorAll("dialog h3")].find((h3) => h3.textContent === "Izostavljeno ili pojednostavljeno")!.nextElementSibling!;
+    expect([...list.querySelectorAll("li")].map((li) => li.textContent)).toEqual(rows);
+  });
+
+  it.each([
+    ["link", "Oblik koji se ne prenosi, među ostalim odredište poveznice\u00a0(1)"],
+    ["hiddenText", "Tekst koji se u Wordu ne prikazuje, a u radu postaje vidljiv 1"],
+  ])("shows formatting left out of a file with no omitted element: %s", async (kind, row) => {
+    act(() => root.render(h(ImportHost, { documentId: D, api: fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: { ...LISTS_REVIEW_BODY, omitted: [], formattingOmitted: [{ kind, count: 1 }] } },
+    }) })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    expect(document.querySelector("dialog")!.textContent).toContain(row);
+    expect(document.querySelector("dialog")!.textContent).not.toContain("DOCX pregled ne navodi izostavljene elemente.");
+  });
+
+  it("names the possible losses while there is no review to read them from", async () => {
+    const api = fakeApi({ "work.imports.post": { ok: true, status: 201, body: BODY }, [DOCX_REVIEW_ROUTE]: { ok: false, status: 503, code: "unavailable" } });
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    expect(document.querySelector("dialog")!.textContent).toContain("Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.");
+    expect(document.querySelector("dialog")!.textContent).toContain("Detaljan pregled DOCX-a trenutačno nije dostupan.");
+    expect(document.querySelector("dialog")!.textContent).not.toContain("Učitavam detaljan pregled");
+  });
+
   it("handles absent DOCX groups without showing zero counts", async () => {
     const api = fakeApi({
       "work.imports.post": { ok: true, status: 201, body: BODY },
+      [DOCX_REVIEW_ROUTE]: NO_ROUTE,
       "work.imports.preview.post": { ok: true, status: 200, body: {
         ...DOCX_REVIEW_BODY, omitted: [], content: { ...DOCX_REVIEW_BODY.content, nodes: [] },
       } },
@@ -187,10 +287,32 @@ describe("ImportHost", () => {
     act(() => root.render(h(ImportHost, { documentId: D, api: review.api })));
     act(() => { requestDialog("import"); });
     await choose("rad.docx");
-    expect(document.querySelector("dialog")?.textContent).not.toContain("Fusnote: 2");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Fusnote 2");
+    expect(document.querySelector("dialog")?.textContent).toContain("Učitavam detaljan pregled DOCX-a…");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("nije dostupan");
     await review.finish();
-    expect(document.querySelector("dialog")?.textContent).toContain("Fusnote: 2");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Učitavam detaljan pregled");
+    expect(document.querySelector("dialog")?.textContent).toContain("Fusnote 2");
     expect(button("Potvrdi uvoz")?.disabled).toBe(false);
+    expect(inserted).toEqual([]);
+  });
+
+  it("keeps a review that arrives during a confirmation the server then refuses", async () => {
+    let refuse!: (answer: unknown) => void;
+    const review = deferredDocxReview();
+    const api = ((id: string, input: never) => id === "work.imports.confirm.post"
+      ? new Promise((resolve) => { refuse = resolve; }) : review.api(id as never, input)) as unknown as typeof review.api;
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    await act(async () => button("Potvrdi uvoz").click());
+    await settle();
+    await review.finish();
+    await act(async () => { refuse({ ok: false, status: 503, code: "unavailable" }); });
+    await settle();
+    expect(button("Potvrdi uvoz").disabled).toBe(false);
+    expect(document.querySelector("dialog")?.textContent).toContain("Fusnote 2");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Učitavam detaljan pregled");
     expect(inserted).toEqual([]);
   });
 
@@ -201,7 +323,8 @@ describe("ImportHost", () => {
     act(() => { requestDialog("import"); });
     await choose("rad.pdf");
     expect(document.querySelector("dialog")?.textContent).toContain("rad.pdf, 3 riječi");
-    expect(document.querySelector("dialog")?.textContent).not.toContain("DOCX pregled");
+    expect(document.querySelector("[data-import-preview]")?.textContent).toContain("rekonstrukcija");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Prepoznato u dokumentu");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id)).toEqual(["work.imports.post"]);
     expect(inserted).toEqual([]);
   });
@@ -262,7 +385,7 @@ describe("ImportHost", () => {
     expect(inserted).toEqual([]);
     await act(async () => button("Potvrdi uvoz").click());
     // Only the name of the state before it goes out (R-139), nothing of the notebook.
-    expect(calls).toEqual([{ id: "work.checkpoints.post", body: { name: "Prije uvoza" } }]);
+    expect(calls).toEqual([{ id: "work.checkpoints.post", body: { name: "Prije uvoza", expectedRevision: 1 } }]);
     expect(inserted).toHaveLength(1);
     expect(JSON.stringify(inserted[0])).toContain('"imported"');
     expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno blokova: 3, označeno kao uvezeno. Odbačeno izlaza: 1.");
@@ -293,6 +416,16 @@ describe("ImportHost", () => {
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
       expect(calls).toEqual(["work.checkpoints.post", "work.imports.confirm.post"]);
       expect(inserted).toHaveLength(1);
+    });
+
+    it.each(["saved", "already_saved"])("does not confirm an import against a later %s revision", async outcome => {
+      const calls = await preview({ "work.checkpoints.post": { ok: true, status: 200, body: { outcome, revision: 2 } } });
+      await act(async () => button("Potvrdi uvoz").click());
+      await settle();
+      expect(calls).toEqual(["work.checkpoints.post"]);
+      expect(inserted).toEqual([]);
+      expect(document.querySelector("dialog [role=alert]")?.textContent).toContain("Rad se promijenio");
+      expect(button("Potvrdi uvoz").disabled).toBe(false);
     });
 
     it("stops the import when the server refuses it, and the student can try again", async () => {
@@ -337,9 +470,11 @@ describe("ImportHost", () => {
 
     it("keeps the preview without a success notice when insertion returns false", async () => {
       const calls = await preview({});
-      const chain = { command: () => chain, focus: () => chain, insertContent: () => chain, run: () => false };
+      const run = vi.fn(() => false);
+      const chain = { command: () => chain, focus: () => chain, insertContent: () => chain, insertContentAt: () => chain, run };
       editor.value!.chain = () => chain;
       await act(async () => button("Potvrdi uvoz").click());
+      expect(run).toHaveBeenCalledOnce();
       expect(calls.at(-1)).toBe("work.imports.confirm.post");
       expect(host.textContent).not.toContain("Uvezeno 3 riječi");
       expect(document.querySelector("dialog [role=alert]")?.textContent).toContain("nije umetnut");

@@ -78,6 +78,28 @@ describe("document v5 capture and replay", () => {
     expect(sheetSchemaVersion(5)).toBe(5);
   });
 
+  it("replays an indent ending at the next item, its undo and redo with the original ids", async () => {
+    const { built, replayed, final } = await run((editor, state, record) => {
+      threeItems(editor, state, record);
+      const before = state().doc;
+      const ids = before.children.map(node => node.attrs.nodeId);
+      expect(new Set(ids).size).toBe(3);
+      const third = before.child(0).nodeSize + before.child(1).nodeSize + 1;
+      record(state().tr.setSelection(TextSelection.create(before, third, 1)));
+      expect(shiftListLevel(editor, 1)).toBe(true);
+      const after = state().doc;
+      expect(after.children.map(node => node.attrs.level)).toEqual([1, 1, null]);
+      expect(after.children.map(node => node.attrs.nodeId)).toEqual(ids);
+      expect(after.child(2)).toBe(before.child(2));
+      expect(editor.commands.undo()).toBe(true);
+      expect(state().doc.eq(before)).toBe(true);
+      expect(editor.commands.redo()).toBe(true);
+      expect(state().doc.eq(after)).toBe(true);
+    });
+    expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
+    expect(JSON.parse(new TextDecoder().decode(built.document))).toEqual(final.ok && final.doc);
+  });
+
   it("replays a nested list built with Tab and Shift+Tab to the final state", async () => {
     const { built, replayed, final } = await run((editor, state, record) => {
       threeItems(editor, state, record);

@@ -19,6 +19,7 @@ export type PdfResult =
   | { readonly kind: "not-found" }
   | { readonly kind: "forbidden" }
   | { readonly kind: "mismatch" }
+  | { readonly kind: "refused" }
   | { readonly kind: "unavailable" };
 
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -44,14 +45,23 @@ function fromFailure(result: Extract<Raw, { ok: false }>): PdfResult {
   if (result.status === 401) return { kind: "signed-out" };
   if (result.status === 403) return { kind: "forbidden" };
   if (result.status === 404) return { kind: "not-found" };
+  if (result.status === 422) return { kind: "refused" };
   return { kind: "unavailable" };
 }
 
 /** Reads the PDF of one work. Any shape the contract does not give is "unavailable", never a file. */
-export async function readPdf(call: PdfCall, assignmentId: string, documentId: string): Promise<PdfResult> {
+export async function readPdf(
+  call: PdfCall,
+  assignmentId: string,
+  documentId: string,
+  /** ED-POB-106: asks for the PDF with uncited sources instead. */
+  other?: () => Promise<Raw>,
+): Promise<PdfResult> {
   let result: Raw;
   try {
-    result = await call("work.export-pdf.get", { params: { assignmentId, documentId }, query: undefined, body: undefined });
+    result = await (other
+      ? other()
+      : call("work.export-pdf.get", { params: { assignmentId, documentId }, query: undefined, body: undefined }));
   } catch {
     return { kind: "unavailable" };
   }

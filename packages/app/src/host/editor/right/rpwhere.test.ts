@@ -16,6 +16,6 @@ describe(".rpwhere", () => {
   it("is drawn by the editor look as a two-line clamp", () => {
     const rule = css.slice(css.indexOf(".rpwhere, [data-scope-where]"));
     expect(rule).toContain("-webkit-line-clamp: 2");
-    expect(rule).toContain("font-size: 12.5px");
+    expect(rule).toContain("font-size: var(--fs-sm)");
   });
 });

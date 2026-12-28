@@ -6,7 +6,7 @@
 // of the prototype, aria-disabled instead of disabled, and a backdrop click that closes PD-3 (R-30).
 // PIL-K-IZJAVA-VRATA: the declaration is read from the server (student.declaration-third.get), never from this
 // browser; a failed read keeps sending closed, and the server's 409 declaration_required is a warning.
-import { Button, Dialog, StepCheck, StepSpinner } from "@ductura/ui";
+import { Button, Dialog, RowAction, StepCheck, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { RetentionNotice } from "./RetentionNotice";
@@ -35,22 +35,32 @@ import type { SubmitStage } from "./model";
 import { LengthLine } from "../length/LengthNote";
 import type { RequirementsRead } from "../length/use-requirements";
 import { deadlineNow } from "./time-left";
+import type { ConflictOutcome } from "../../../../../../../src/components/editor/conflict-resolution";
+import type { SheetText } from "../../../../../../../src/components/editor/sheet-text";
+import { TextChoice, UnknownText } from "./TextChoice";
 import TimeLeft from "./TimeLeft";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "./use-submit";
 
 /** A click on the backdrop (outside the dialog's box) closes it (R-30), unless a submission is on its way. */
 function useBackdropClose(root: React.RefObject<HTMLDivElement | null>, active: boolean, onClose: () => void) {
+  const pressedInside = useRef(false);
   useEffect(() => {
     const dialog = root.current?.querySelector("dialog");
     if (!active || !dialog) return;
-    const click = (event: MouseEvent) => {
-      if (event.target !== dialog) return;
+    const beside = (event: MouseEvent) => {
+      if (event.target !== dialog) return false;
       const box = dialog.getBoundingClientRect();
-      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-      if (!inside) onClose();
+      return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
     };
+    // A text selection begun in the dialog and let go outside clicks the backdrop too; the press must begin there.
+    const press = (event: MouseEvent) => { pressedInside.current = !beside(event); };
+    const click = (event: MouseEvent) => { if (!pressedInside.current && beside(event)) onClose(); };
+    dialog.addEventListener("pointerdown", press);
     dialog.addEventListener("click", click);
-    return () => dialog.removeEventListener("click", click);
+    return () => {
+      dialog.removeEventListener("pointerdown", press);
+      dialog.removeEventListener("click", click);
+    };
   });
 }
 
@@ -71,6 +81,12 @@ export type SubmitStepProps = {
   readonly sessionMark?: PageMarkRead;
   /** IDE-F3-WEB-PREDAJA-BLOK: the assignment's word range; the server's by default, a recorded one in tests. */
   readonly readRequirements?: RequirementsRead;
+  /** OPORAVAK-SLANJA: puts the text of this device over the version named; without it (this page) the choice opens the work. */
+  readonly takeText?: (revision: number) => Promise<ConflictOutcome>;
+  /** OPORAVAK-SLANJA: whether the device has every word of the open sheet, after one more save; without a sheet (this page) only the device is read. */
+  readonly keepText?: () => Promise<SheetText>;
+  /** Where the deadline stands once the student chose a text. */
+  readonly refreshTiming?: () => Promise<Timing>;
   /** NF-S-PRODULJ-WEB: the calls behind "Zatraži kasnu predaju"; the server's by default, a recorded one in tests. */
   readonly requestPort?: RequestPort;
 };
@@ -91,7 +107,7 @@ function Step(props: SubmitStepProps) {
     href, idPath, here, work, ready, load, gate, readGate, confirmed, attached, dialog, sending, sendingLatest, checking, newer,
     latestButton, next, lateOk, setLateOk, timing, retry, submit, pick, recheck, check, saved, late, closed, canSend, canConfirm,
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
-    requirements, length,
+    requirements, length, unknown, asked, chooseText, openWork,
   } = useSubmit(props);
   const due = deadlineNow(timing, props.dueAt);
   const root = useRef<HTMLDivElement>(null);
@@ -108,11 +124,7 @@ function Step(props: SubmitStepProps) {
       {work.kind === "loading" && <FlowLoading title={t.panelTitle} message={t.loading} current={4} />}
       {work.kind === "unavailable" && (
         <FlowStep title={t.panelTitle} current={4}>
-          {/* S-08 D3: the frame in the error colour; "Učitaj ponovno" stays a button under it, so no extra link. */}
-          <FlowNote>
-            <LoadAlert body={t.loadError} />
-            <FlowFoot><Button tone="secondary" onClick={() => void load()}>{t.retry}</Button></FlowFoot>
-          </FlowNote>
+          <FlowNote><LoadAlert body={t.loadError} retry={{ label: t.retry, onRetry: () => void load() }} /></FlowNote>
         </FlowStep>
       )}
       {/* A failure the student cannot repeat from here is a page of its own (PR-8, PR-9, PR-17). */}
@@ -166,13 +178,13 @@ function Step(props: SubmitStepProps) {
                 {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
               </p>
             )}
-            {!offline && gate.kind === "unavailable" && ready !== null && <p><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></p>}
+            {!offline && gate.kind === "unavailable" && ready !== null && <RowAction onClick={readGate}>{t.declarationRetry}</RowAction>}
             {next?.retry && next.offer === "declaration" && <p><Button tone="ghost" onClick={() => setDeclaring(true)}>{declareLabel ?? t.openDeclaration}</Button></p>}
             {sending && <p role="status" id={WHY_ID}><StepSpinner /> {retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
             <FlowFoot>
               <Button tone="secondary" onClick={goBack}>{t.back}</Button>
               <Button ref={mainSubmit} aria-disabled={!canSend || undefined} aria-describedby={describedBy}
-                onClick={openDialog}>{sending ? t.inProgress : t.submit}</Button>
+                onClick={() => void openDialog()}>{sending ? t.inProgress : t.submit}</Button>
             </FlowFoot>
             {/* What the click means, right under it: when the submission counts and that the text is then locked. */}
             {ready !== null && !offline && !closed && <p className={flow.fine}>{timing.kind === "extended" ? t.noLonger : t.timeNote}</p>}
@@ -184,17 +196,23 @@ function Step(props: SubmitStepProps) {
       )}
       <DeclarationDialog assignmentId={assignmentId} open={declaring} declarationGate={declarationGate} onSignIn={() => goToSignIn(href(here))}
         onClose={() => { setDeclaring(false); readGate(); }} />
-      {newer === null ? (
+      {asked !== null ? (
+        <div data-editor-look="" style={{ display: "contents" }}>
+          {dialog && <TextChoice asked={asked} busy={sending} sendingMine={sendingLatest} onChoose={(choice) => void chooseText(choice)} onBack={closeDialog} onClose={closeDialog} />}
+        </div>
+      ) : newer === null ? (
         // PD-3 (PR-7): the focus on "Predaj rad"; for a late submission on its confirmation, the dialog's first control.
         <Dialog open={dialog} title={t.dialogTitle} onClose={closeDialog} dismissible={!sending} initialFocus={late ? undefined : submitButton}
           actions={(
             <>
               <Button ref={submitButton} busy={sending} aria-disabled={(lateHold && !sending) || !canConfirm || undefined}
                 aria-describedby={lateHold && !sending ? LATE_WHY_ID : undefined}
-                onClick={() => { if (!lateHold && canConfirm) void submit(); }}>{sending ? t.inProgress : t.submit}</Button>
+                onClick={() => { if (!lateHold && canConfirm) void submit(); }}>{sending ? t.inProgress : unknown && ready !== null ? fill(t.device.submitVersion, { n: ready.revision }) : t.submit}</Button>
+              {unknown && <Button tone="secondary" busy={sending} onClick={openWork}>{t.device.openWork}</Button>}
               <Button tone="secondary" busy={sending} onClick={closeDialog}>{t.cancel}</Button>
             </>
           )}>
+          {unknown && ready !== null && <UnknownText revision={ready.revision} />}
           {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
           <p className="note">{dialogSentence(title, gate.kind === "confirmed", gate.kind === "confirmed" && attached !== null && attached !== "loading" ? attached.attached : 0, words)}</p>
           {length !== null && <p className="note" data-word-range={length.kind}><b>{length.title}.</b> {length.text}</p>}

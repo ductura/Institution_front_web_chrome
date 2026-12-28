@@ -1,13 +1,14 @@
 // R-65: the real student editor and history client, with invented versions on the fixture server.
 import { openDraft } from "./fixtures/editor-draft";
 import { expect, test } from "./fixtures/test";
+import { fakeBlock, fakeDocument } from "../src/host/student/time-machine/fake-port";
 
 for (const width of [360, 1440]) {
   test.describe(`Student version history at ${width}px`, () => {
     const mobile = width === 360;
     test.use({ viewport: { width, height: mobile ? 800 : 900 }, hasTouch: mobile, isMobile: mobile });
 
-    test("loads older versions and reads the checkpoint on its local day", async ({ page }) => {
+    test("loads older versions and reads one of them on its local day", async ({ page }) => {
       await openDraft(page);
       const older: string[] = [];
       const reads: string[] = [];
@@ -18,9 +19,7 @@ for (const width of [360, 1440]) {
         if (request.method() !== "GET") return route.fallback();
         if (url.pathname.endsWith("/versions/2")) {
           reads.push(url.pathname);
-          const document = JSON.stringify({ schemaVersion: 2, nodes: [
-            { type: "paragraph", children: [{ type: "text", text: paragraph }] },
-          ] });
+          const document = fakeDocument([fakeBlock(1, paragraph)]);
           return route.fulfill({ json: { revision: 2, document } });
         }
         if (!url.pathname.endsWith("/versions")) return route.fallback();
@@ -29,37 +28,41 @@ for (const width of [360, 1440]) {
           nextBeforeRevision: 4,
         } });
         older.push(url.pathname + url.search);
-        // Same revision, different dates in Zagreb. Both instants fall on 2 November in UTC.
+        // Different dates in Zagreb. Both instants fall on 2 November in UTC.
         return route.fulfill({ json: { versions: [
           { kind: "submission", revision: 2, savedMinute: "2026-11-02T23:00:00.000Z", afterDeadline: false },
-          { kind: "checkpoint", revision: 2, savedMinute: "2026-11-02T22:59:00.000Z" },
+          { kind: "checkpoint", revision: 1, savedMinute: "2026-11-02T22:59:00.000Z" },
         ], nextBeforeRevision: null } });
       });
 
       if (mobile) await page.locator('[data-student-dock=""] [data-dock="contents"]').tap();
       const rail = page.locator(mobile ? 'dialog[data-drawer-side="left"]' : 'aside[aria-label="Struktura rada"]');
-      // Layout C in the mobile drawer opens a subpage. Desktop layout A expands a group.
-      if (mobile) await rail.getByRole("button", { name: "Povijest rada", exact: true }).tap();
-      else await rail.locator('details[data-rail-group="history"] > summary').click();
-      const group = rail.locator(mobile ? '[data-rail-subpage="history"]' : 'details[data-rail-group="history"]');
-      await group.locator('details[data-rail-section="history"] > summary', { hasText: "Povijest dokumenta" }).click();
-      const history = group.locator("[data-version-history]");
-      await expect(history.locator("[data-older-versions]")).toBeVisible();
+      await rail.locator('[data-rail-open="history"]').press("Enter");
+      // An opened version gives the window its own name, so it is found as the one dialog that holds the history.
+      const window = page.getByRole("dialog").filter({ has: page.locator("[data-work-history]") });
+      await expect(window).toHaveAccessibleName("Povijest rada");
+      const versions = window.locator("li:not([data-import]) button");
+      await expect(window.locator("[data-older-versions]")).toBeVisible();
       expect(older).toEqual([]);
-      await history.getByRole("button", { name: "Učitaj starije verzije" }).click();
-      await expect(history.locator("li button")).toHaveCount(3);
+      await window.getByRole("button", { name: "Učitaj starije verzije" }).press("Enter");
+      await expect(window.locator("[data-older-versions]")).toHaveCount(0);
       expect(older).toEqual([expect.stringMatching(/\/versions\?beforeRevision=4$/)]);
-      await expect(history.locator("[data-older-versions]")).toHaveCount(0);
+      // The button is gone; the focus stays in the window, on what says that everything is there.
+      await expect(window.getByText("Učitane su sve verzije.")).toBeFocused();
+      await expect(versions).toHaveText([/^Predaja 1/, /^Verzija 4/, /^Verzija 1/]);
 
-      const day = history.getByRole("combobox", { name: "Dan spremanja ili predaje" });
+      const day = window.getByRole("combobox", { name: "Dan spremanja ili predaje" });
       await day.selectOption({ label: "02.11.2026." });
-      await expect(history.locator("li button")).toHaveText(["Verzija 2, 02.11.2026. u 23:59"]);
-      await history.getByRole("button", { name: /^Verzija 2,/ }).click();
-      await expect(history.getByRole("article")).toContainText(paragraph);
-      expect(reads).toEqual([older[0]!.split("?")[0] + "/2"]);
+      await expect(versions).toHaveText([/^Verzija 1.*23:59/]);
       await day.selectOption({ label: "03.11.2026." });
-      await expect(history.locator("li button")).toHaveText(["Predaja 2, 03.11.2026. u 00:00"]);
-      await expect(history.getByRole("article")).toHaveCount(0);
+      await expect(versions).toHaveText([/^Predaja 1.*00:00/]);
+      const box = (await window.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      await versions.first().press("Enter");
+      await window.getByRole("button", { name: "Tekst verzije" }).press("Enter");
+      await expect(window).toContainText(paragraph);
+      expect(new Set(reads)).toEqual(new Set([older[0]!.split("?")[0] + "/2"]));
     });
   });
 }

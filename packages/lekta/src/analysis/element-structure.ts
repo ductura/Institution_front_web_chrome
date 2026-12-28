@@ -1,5 +1,7 @@
-import { els, first, textOf } from '../utils/helpers.ts';
-import { parseXml } from '../docx/parser.ts';
+import { els, first, textOf, hasDescendant } from '../utils/helpers.ts';
+import { bodyParagraphs, parseXml } from '../docx/parser.ts';
+import { captionOwners, isPlainCaption } from '../repair/caption-owner.ts';
+import { captionBodyFromDom, captionListOffers, withoutCaptionListEntries, type CaptionListOffer } from './caption-lists.ts';
 
 export type ElementKind = 'table' | 'figure' | 'chart';
 export type ElementConfidence = 'high' | 'medium' | 'low';
@@ -18,6 +20,8 @@ export interface ElementCaption {
   manualNumber?: string;
   description: string;
   position: 'above' | 'below';
+  /** Smije li popravak natpis ispisati iznova; vidi `isPlainCaption`. */
+  replaceable: boolean;
 }
 
 export interface ElementSource {
@@ -68,6 +72,8 @@ export interface ElementStructure {
   candidates: ElementCandidate[];
   references: ElementReferenceSuggestion[];
   lists: { table: boolean; figure: boolean; chart: boolean };
+  /** Moze li popravak pouzdano umetnuti popis iz postojecih natpisa; `lists` govori samo postoji li vec. */
+  captionLists?: CaptionListOffer[];
   warnings: string[];
   summary: ElementStructureSummary;
 }
@@ -92,10 +98,6 @@ function bodyChildren(body: Element): Element[] {
   return childElements(body).filter((node) => ['p', 'tbl', 'sectPr'].includes(localName(node)));
 }
 
-function hasDescendant(node: Element, names: string[]): boolean {
-  return els(node, '*').some((candidate) => names.includes(localName(candidate)));
-}
-
 function isTextbox(node: Element): boolean {
   return hasDescendant(node, ['txbxContent', 'textBox']);
 }
@@ -108,8 +110,23 @@ function isInsideExcludedContext(node: Element): boolean {
   return false;
 }
 
+export function elementXml(node: Element): string {
+  // happy-dom za cvor iz xmldoma vraca prazan niz; tada vrijedi vlastiti zapis cvora.
+  const xml = typeof XMLSerializer !== 'undefined' ? new XMLSerializer().serializeToString(node) : '';
+  return xml.startsWith('<') ? xml : node.toString();
+}
+
+/** Samo tekst koji citatelj vidi: bez uputa polja, obrisanog teksta i udvojenog zapisa okvira. */
 function visibleParagraphText(node: Element): string {
-  return textOf(node).replace(/\s+/g, ' ').trim();
+  let text = '';
+  const walk = (current: Element): void => {
+    const name = localName(current);
+    if (name === 't') text += current.textContent ?? '';
+    else if (name === 'tab' || name === 'br' || name === 'cr') text += ' ';
+    else if (name !== 'instrText' && name !== 'delText' && name !== 'Fallback' && name !== 'pPr' && name !== 'rPr') childElements(current).forEach(walk);
+  };
+  walk(node);
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 function captionKind(label: string): ElementKind | null {
@@ -120,7 +137,7 @@ function captionKind(label: string): ElementKind | null {
   return null;
 }
 
-function parseCaption(text: string, expected: ElementKind): Omit<ElementCaption, 'paragraphIndex' | 'position'> | null {
+function parseCaption(text: string, expected: ElementKind): Omit<ElementCaption, 'paragraphIndex' | 'position' | 'replaceable'> | null {
   const match = text.match(/^\s*(Tablica|Tabela|Table|Slika|Figure|Grafikon|Chart)\s*(?:broj\s*)?(\d+(?:\.\d+)*)?\s*[.:)\-]?\s*(.*?)\s*$/iu);
   if (!match || captionKind(match[1]) !== expected) return null;
   const description = match[3].trim();
@@ -153,10 +170,20 @@ export function anchorFingerprintForElement(kind: ElementKind, node: Element): s
   return hash(`${kind}|${canonicalElement(node)}`);
 }
 
+/**
+ * Isjecak nema deklaracije s korijena dokumenta. Word redovito pise `w14:paraId`, `wp14:anchorId`
+ * ili `mc:AlternateContent`; nedeklariran prefiks rusi parser, pa bi otisak iz popravka bio drugi
+ * od otiska iz analize i nijedna tablica ni slika pravog rada ne bi bila pronadjena.
+ */
+function namespacesFor(xml: string): string {
+  const prefixes = new Set([...xml.matchAll(/[<\s/]([A-Za-z_][\w.-]*):[A-Za-z_][\w.-]*(?=[\s=/>])/g)].map((match) => match[1]));
+  return [...prefixes].filter((prefix) => !/^xml/i.test(prefix)).map((prefix) => ` xmlns:${prefix}="urn:${prefix}"`).join('');
+}
+
 /** Isti fingerprint koristi analizator i fixer. Ne ukljucuje susjedne natpise. */
 export function anchorFingerprintForXml(kind: ElementKind, anchorXml: string): string {
   try {
-    const doc = parseXml(`<root xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${anchorXml}</root>`, 'element anchor');
+    const doc = parseXml(`<root${namespacesFor(anchorXml)}>${anchorXml}</root>`, 'element anchor');
     const node = childElements(doc.documentElement)[0];
     return node ? anchorFingerprintForElement(kind, node) : hash(`${kind}|${anchorXml}`);
   } catch {
@@ -179,7 +206,8 @@ const REFERENCE_STEMS: Record<ElementKind, string[]> = {
   chart: ['grafikon(?:a|u|e|om|ima)?', 'charts?'],
 };
 
-function referenceRegex(kind: ElementKind): RegExp {
+/** Isti izraz potvrdjuje uputu i u popravku, na istom rasponu broja. */
+export function referenceRegex(kind: ElementKind): RegExp {
   const labels = REFERENCE_STEMS[kind].join('|');
   // `d` daje tocne indekse skupina, pa se raspon BROJA ne mora pogadjati pretragom po tekstu.
   return new RegExp(`\\b(?:${labels})\\s+(?:broj\\s+)?(\\d+(?:\\.\\d+)*)\\b`, 'gdiu');
@@ -210,16 +238,27 @@ export function analyzeElementStructure(doc: Document, paragraphs: readonly Para
   const allChildren = body ? childElements(body) : [];
   const indexInBody = new Map<Element, number>(allChildren.map((node, index) => [node, index]));
   const children = body ? bodyChildren(body) : [];
-  const allParagraphNodes = els(doc, 'w:p');
+  // `paragraph.index` broji `bodyParagraphs`, bez udvojenog zapisa okvira u `mc:Fallback`.
+  const allParagraphNodes: Element[] = bodyParagraphs(doc);
   const paragraphByNode = new Map<Element, ParagraphLike>();
+  const paragraphByIndex = new Map([...paragraphs].reverse().map((entry) => [entry.index, entry]));
   for (const [index, node] of allParagraphNodes.entries()) {
-    const paragraph = paragraphs.find((entry) => entry.index === index + 1);
+    const paragraph = paragraphByIndex.get(index + 1);
     if (paragraph) paragraphByNode.set(node, paragraph);
   }
   const candidates: ElementCandidate[] = [];
   const counters: Record<ElementKind, number> = { table: 0, figure: 0, chart: 0 };
   let drawingIndex = 0;
   let tableIndex = 0;
+  const owners = captionOwners(children.map((node) => {
+    if (localName(node) === 'tbl') return { element: 'table' as const };
+    if (localName(node) !== 'p' || isTextbox(node)) return {};
+    const drawing = els(node, 'w:drawing').find((entry) => !isTextbox(entry)) || els(node, 'w:pict')[0];
+    const [chart, image] = drawing ? [hasDescendant(drawing, ['chart']), hasDescendant(drawing, ['blip', 'imagedata'])] : [false, false];
+    if (chart !== image) return { element: chart ? 'chart' as const : 'figure' as const };
+    const label = /^(\p{L}+)\s*(?:broj\s*)?[\d.:)\-]/iu.exec(visibleParagraphText(node))?.[1];
+    return { caption: label ? captionKind(label) : null };
+  }));
 
   for (let childIndex = 0; childIndex < children.length; childIndex += 1) {
     const node = children[childIndex];
@@ -262,11 +301,13 @@ export function analyzeElementStructure(doc: Document, paragraphs: readonly Para
     const captionCandidates: Array<{ node: Element; position: 'above' | 'below' }> = [];
     if (aboveNode && localName(aboveNode) === 'p' && !isTextbox(aboveNode)) captionCandidates.push({ node: aboveNode, position: 'above' });
     if (belowNode && localName(belowNode) === 'p' && !isTextbox(belowNode)) captionCandidates.push({ node: belowNode, position: 'below' });
+    const ownCaption = children[owners.get(childIndex) ?? -1];
     const parsedCaption = captionCandidates
+      .filter(({ node: captionNode }) => captionNode === ownCaption)
       .map(({ node: captionNode, position }) => {
         const p = paragraphByNode.get(captionNode);
         const parsed = p ? parseCaption(visibleParagraphText(captionNode), kind as ElementKind) : null;
-        return p && parsed ? { ...parsed, paragraphIndex: p.index, position } : null;
+        return p && parsed ? { ...parsed, paragraphIndex: p.index, position, replaceable: isPlainCaption(elementXml(captionNode)) } : null;
       })
       .find((value): value is ElementCaption => value !== null);
     const existingCaption = parsedCaption;
@@ -290,11 +331,15 @@ export function analyzeElementStructure(doc: Document, paragraphs: readonly Para
   }
 
   const references: ElementReferenceSuggestion[] = [];
+  // Stavka popisa tablica ponavlja natpis; to nije uputa iz recenice.
+  // Koji odlomci dolaze u obzir ne ovisi o elementu, pa se bira jednom, a ne za svaku tablicu iznova.
+  const sentences = withoutCaptionListEntries(paragraphs).filter((paragraph) => {
+    const node = allParagraphNodes[paragraph.index - 1];
+    return !!node && paragraph.text.length > 0 && !isInsideExcludedContext(node) && !isTextbox(node);
+  });
   for (const candidate of candidates) {
     const labels = new Set(KIND_LABELS[candidate.kind].map((label) => label.toLocaleLowerCase('hr')));
-    for (const paragraph of paragraphs) {
-      const node = allParagraphNodes[paragraph.index - 1];
-      if (!node || isTextbox(node) || isInsideExcludedContext(node) || paragraph.text.length === 0) continue;
+    for (const paragraph of sentences) {
       if (candidate.existingCaption?.paragraphIndex === paragraph.index || candidate.source?.paragraphIndex === paragraph.index) continue;
       const matcher = referenceRegex(candidate.kind);
       for (const match of paragraph.text.matchAll(matcher)) {
@@ -339,5 +384,5 @@ export function analyzeElementStructure(doc: Document, paragraphs: readonly Para
     if (counters[kind] > 0 && !listFound(paragraphs as ParagraphLike[], kind)) warnings.push(`Nedostaje prepoznat popis za ${kind === 'table' ? 'tablice' : kind === 'chart' ? 'grafikone' : 'slike'}.`);
   }
   if (summary.manualNumbering > 0) warnings.push('Ručno upisani brojevi natpisa mogu se ukloniti samo nakon potvrde korisnika.');
-  return { candidates, references, lists: { table: listFound(paragraphs as ParagraphLike[], 'table'), figure: listFound(paragraphs as ParagraphLike[], 'figure'), chart: listFound(paragraphs as ParagraphLike[], 'chart') }, warnings, summary };
+  return { candidates, references, lists: { table: listFound(paragraphs as ParagraphLike[], 'table'), figure: listFound(paragraphs as ParagraphLike[], 'figure'), chart: listFound(paragraphs as ParagraphLike[], 'chart') }, ...(body ? { captionLists: captionListOffers(captionBodyFromDom(body)) } : {}), warnings, summary };
 }

@@ -48,7 +48,7 @@ function contrast(a: number[], b: number[]): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
+describe("floating surfaces share dialog glass (VIZ-STAKLO 3/5)", () => {
   const surfaces = [
     ["drawer", ".drawer", null],
     ["toast", ".toast", "var(--radius-card)"],
@@ -56,11 +56,11 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
     ["picker", ".popup", "var(--radius-card)"],
   ] as const;
 
-  it.each(surfaces)("%s fills with glass-raised under the fill, on the glass rim", (key, selector, radius) => {
+  it.each(surfaces)("%s matches the dialog fill, rim and sheen", (key, selector, radius) => {
     const block = decls(css[key], selector);
-    expect(value(block, "background")).toBe("var(--glass-fill), var(--glass-raised)");
-    if (key !== "drawer") expect(value(block, "border")).toBe("1px solid var(--glass-rim)");
-    expect(value(block, "box-shadow")).toContain("var(--glass-sheen)");
+    expect(value(block, "background")).toBe("var(--dialog-fill), var(--dialog-base)");
+    if (key !== "drawer") expect(value(block, "border")).toBe("1px solid var(--dialog-rim)");
+    expect(value(block, "box-shadow")).toContain("var(--dialog-sheen)");
     if (radius) expect(value(block, "border-radius")).toBe(radius);
   });
 
@@ -78,7 +78,7 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
   it("gives a roomy confirmation 28 px inside, 22 px on a phone, and a larger title, outside the editor look only", () => {
     const roomy = ":global(:root:not([data-editor-look])) .roomy";
     expect(value(decls(css.dialog, roomy), "padding")).toBe("28px");
-    expect(value(decls(css.dialog, `${roomy} .title`), "font-size")).toBe("25px");
+    expect(value(decls(css.dialog, `${roomy} .title`), "font-size")).toBe("var(--fs-md)");
     expect(css.dialog).toMatch(/@media \(max-width: 640px\) \{\s+:global\(:root:not\(\[data-editor-look\]\)\) \.roomy \{\s+padding: 22px;/);
   });
 
@@ -98,7 +98,7 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
 
   it("floats the drawer, toast and popover on glass-float", () => {
     for (const [key, selector] of [["drawer", ".drawer"], ["toast", ".toast"], ["popover", ".popover"]] as const) {
-      expect(value(decls(css[key], selector), "box-shadow")).toBe("var(--glass-sheen), var(--glass-float)");
+      expect(value(decls(css[key], selector), "box-shadow")).toBe("var(--dialog-sheen), var(--glass-float)");
     }
   });
 
@@ -114,12 +114,14 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
     for (const [ink, ground] of [["#c9c5bb", "#191a1a"], ["#5c5a54", "#faf9f6"], [value(decls(GLOBALS, ":root"), "--accent"), "#191a1a"], ["#806529", "#faf9f6"]]) expect(contrast(rgb(ink!), rgb(ground!))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("stands on the same near-black ground in the dark editor, whichever window it is", () => {
+  it("keeps the editor rail solid and uses standard glass for floating windows", () => {
     const editor = ':global(:root[data-editor-look]:not([data-theme="light"]))';
-    for (const [key, selector] of [["drawer", ".drawer:not(.inline)"], ["picker", ".popup"], ["toast", ".toast"]] as const) {
-      expect(value(decls(css[key], `${editor} ${selector}`), "background"), key).toBe("var(--menu-ground)");
+    expect(value(decls(css.drawer, `${editor} .drawer:not(.inline)`), "background")).toBe("var(--menu-ground)");
+    for (const source of [css.dialog, css.picker, css.toast, css.popover]) {
+      expect(source).not.toContain("background: var(--menu-ground);");
+      expect(source).toContain("background: var(--dialog-fill), var(--dialog-base);");
+      expect(source).toContain("backdrop-filter: var(--window-filter, var(--glass-blur));");
     }
-    expect(css.dialog.match(/background: var\(--menu-ground\);/gu)).toHaveLength(1);
     const look = read("../../../app/src/host/editor/shell/prototype-look.css");
     expect(value(decls(look, ':root[data-editor-look]:not([data-theme="light"])'), "--raised")).toBe("var(--menu-ground)");
     expect(look).not.toMatch(/--menu-ground:/u);
@@ -129,7 +131,7 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
     for (const [key, selector] of [["dialog", ".dialog"], ["drawer", ".drawer"]] as const) {
       expect(value(decls(css[key], selector), "isolation")).toBe("isolate");
       expect(() => value(decls(css[key], selector), "backdrop-filter")).toThrow();
-      expect(value(decls(css[key], `${selector}::before`), "backdrop-filter")).toBe("var(--glass-blur)");
+      expect(value(decls(css[key], `${selector}::before`), "backdrop-filter")).toBe("var(--window-filter, var(--glass-blur))");
     }
   });
 

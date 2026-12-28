@@ -82,6 +82,7 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
   // Every cancel, save or new opening starts a new generation: a PDF or picture
   // that finishes opening for an older one is closed and never reaches the dialog.
   const genRef = useRef(0);
+  const pageRequest = useRef(0);
   const closePdf = () => {
     genRef.current += 1;
     const pdf = pdfRef.current;
@@ -93,12 +94,15 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
   const showPdfPage = useCallback(async (n: number) => {
     const pdf = pdfRef.current;
     if (pdf === null) return;
+    // A small PDF may finish before React renders pdfLoading. Track the request
+    // synchronously, including repeated requests for the same page.
+    const request = ++pageRequest.current;
+    const current = () => pdfRef.current === pdf && pageRequest.current === request;
     const page = Math.min(pdf.count, Math.max(1, n));
     dispatch({ type: "pdfLoading", page, count: pdf.count });
     try {
       const shown = await pdf.page(page);
-      // A later page asked for meanwhile wins.
-      if (pdfRef.current !== pdf || captureRef.current?.pdf?.page !== page) return;
+      if (!current()) return;
       const quote = captureRef.current?.quote ?? "";
       const selection = quote.trim() === "" ? null : quoteRect(shown.runs, quote, shown.picture);
       dispatch({ type: "picture", picture: shown.picture, runs: shown.runs, pdf: { page, count: pdf.count, loading: false }, selection });
@@ -106,7 +110,7 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
       const scan = shown.runs.map((r) => r.str).join("").trim().length < 20;
       dispatch({ type: "notice", notice: scan ? { kind: "scan" } : judged });
     } catch {
-      if (pdfRef.current === pdf) dispatch({ type: "notice", notice: { kind: "pdfFailed" } });
+      if (current()) dispatch({ type: "notice", notice: { kind: "pdfFailed" } });
     }
   }, [dispatch]);
 

@@ -12,6 +12,8 @@ const include = ["src/**/*.test.{ts,tsx}", "test-fakes/**/*.test.ts", "e2e/refer
 // as before. Every file matches exactly one project.
 const forksOnly = [
   "src/host/editor/image/image-host.test.tsx",
+  // SL-1: the dialog hashes the picture with WebCrypto.
+  "src/host/editor/image/image-space.dom.test.ts",
   "src/host/addresses.test.ts",
   "src/host/institution/thesis-overview/thesis-overview.dom.test.ts",
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",
@@ -38,16 +40,22 @@ const forksOnly = [
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
+  // The recorder and the document check want realm-local plain objects.
+  "src/host/editor/ring/ring-tools.dom.test.ts",
   "src/host/editor/sheet-export/SheetExport.dom.test.ts",
   "src/host/editor/sheet-import/SheetImport.dom.test.ts",
   "src/host/editor/sheet-import/plan.test.ts",
   "src/host/editor/sheet/SheetPage.test.ts",
   "src/host/editor/source-notebook/notebook.test.ts",
+  // The recorder and the document check want realm-local plain objects.
+  "src/host/editor/sources-mention/footnote-citations.test.ts",
   "src/host/editor/sources-mention/mention-model.test.ts",
   "src/host/editor/stem/latex-export-menu.test.ts",
   // The document check wants realm-local plain objects; structuredClone of a table's merges gives foreign ones in a VM context.
   "src/host/editor/table/edit-table.dom.test.ts",
   "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
+  // The sheet's blocks go through the same plain-object document check.
+  "src/host/shared/work-paper/paper-formula-numbers.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",
   "src/host/slides/sync/slides-saver.test.ts",
@@ -57,6 +65,7 @@ const forksOnly = [
   "src/host/teacher/mentorships/work-messages.dom.test.ts",
   "src/host/teacher/n06/SubmissionRounds.dom.test.ts",
   "src/host/teacher/n09/Display.dom.test.ts",
+  "src/host/teacher/n09/PracticeCitations.dom.test.ts",
   "src/host/teacher/n09/ReplayBeginning.dom.test.ts",
   "src/host/teacher/n09/ReplayEdges.dom.test.ts",
   "src/host/teacher/n09/ReplayKeys.dom.test.ts",
@@ -69,11 +78,14 @@ const forksOnly = [
   // Tables, footnotes and formulas go through the same plain-object document check.
   "src/host/teacher/n09/chapter-differences.test.ts",
   "src/host/teacher/n09/golden-records.test.ts",
+  "src/host/teacher/n09/table-moves.test.ts",
   "src/host/teacher/n09/event-facts.test.ts",
   "src/host/teacher/n09/CompareControls.test.ts",
   "src/host/teacher/n09/ReplaySessions.dom.test.ts",
   "src/host/teacher/submissions/SubmittedReplay.dom.test.ts",
   "src/host/teacher/n09/fates.dom.test.ts",
+  // The recorder of a work with sources checks realm-local plain objects.
+  "src/host/teacher/n09/shown-record.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
   "src/host/teacher/review/event-log/blank-line.test.ts",

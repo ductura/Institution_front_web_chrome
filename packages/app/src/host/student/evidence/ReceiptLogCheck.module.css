@@ -11,6 +11,6 @@
 .verdict[data-tone="bad"] { color: var(--error); }
 
 .mark {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1;
 }

@@ -12,7 +12,7 @@ export type WorkPartsDisplay = Pick<WorkParts, typeof DISPLAY_PARTS[number]>;
 type Section = { from: number; body: number; to: number; text: string; empty: boolean };
 type Sections = Partial<Record<WorkTextPart, Section>>;
 
-function frontStart(doc: Node): number {
+export function frontStart(doc: Node): number {
   const first = doc.firstChild;
   return first?.type.name === "heading" && first.attrs.level === 1 ? first.nodeSize : 0;
 }
@@ -79,7 +79,7 @@ export function overwritesWorkPart(original: WorkParts, next: WorkParts): boolea
   });
 }
 
-function insertWorkPartBlocks(tr: Transaction, pos: number, blocks: Node[]): boolean {
+export function insertWorkPartBlocks(tr: Transaction, pos: number, blocks: Node[]): boolean {
   if (pos === 0) {
     tr.insert(pos, blocks);
     return true;

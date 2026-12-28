@@ -64,6 +64,44 @@ export async function readForm(call: Api, id: string): Promise<FormRead> {
   return { kind: "ok", form: r.body };
 }
 
+export type Published = { readonly id: string; readonly courseId: string; readonly title: string; readonly publishedOn: string };
+type Count = { readonly count: number };
+/** Totals of one question. A null is a number the server does not give; it never says why. */
+export type Totals = {
+  readonly id: string; readonly order: number; readonly kind: "single" | "multiple" | "scale" | "number" | "text"; readonly text: string;
+  readonly answerCount: number | null;
+  readonly options: readonly (Count & { readonly code: string; readonly label: string })[] | null;
+  readonly steps: readonly (Count & { readonly value: number })[] | null;
+  readonly mean: number | null;
+};
+export type Results = Published & { readonly responseCount: number; readonly questions: readonly Totals[] };
+export type PublishedRead =
+  | { readonly kind: "ok"; readonly questionnaires: readonly Published[] }
+  | { readonly kind: "signedOut" }
+  | { readonly kind: "unavailable" };
+export type ResultsRead =
+  | { readonly kind: "ok"; readonly results: Results }
+  | { readonly kind: "notFound" }
+  | { readonly kind: "signedOut" }
+  | { readonly kind: "unavailable" };
+
+export async function readPublished(call: Api): Promise<PublishedRead> {
+  const r = await attempt(() => call("student.questionnaire-results.list.get", { params: undefined, query: undefined, body: undefined }));
+  if (r === null) return { kind: "unavailable" };
+  if (!r.ok) return signedOut(r) ? { kind: "signedOut" } : { kind: "unavailable" };
+  return { kind: "ok", questionnaires: r.body.questionnaires };
+}
+
+export async function readResults(call: Api, id: string): Promise<ResultsRead> {
+  const r = await attempt(() => call("student.questionnaire-results.get", { params: { id }, query: undefined, body: undefined }));
+  if (r === null) return { kind: "unavailable" };
+  if (!r.ok) {
+    if (signedOut(r)) return { kind: "signedOut" };
+    return isNotFound(r) ? { kind: "notFound" } : { kind: "unavailable" };
+  }
+  return { kind: "ok", results: r.body };
+}
+
 export async function sendSheet(call: Api, id: string, body: Sheet): Promise<SendOutcome> {
   const r = await attempt(() => call("student.questionnaire-responses.post", { params: { id }, query: undefined, body }));
   if (r === null) return { kind: "unknown" };

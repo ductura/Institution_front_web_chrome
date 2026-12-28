@@ -6,6 +6,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ApiResult } from "../../../../../../src/client/api";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../src/client/process-summary";
+import { gapCount, zagrebPair } from "../../../../../../src/components/summary/steps-not-received";
 import { ORIGIN_KINDS, holdsThreshold, type OriginKind, type ThresholdKind } from "../../shared/provenance/origin";
 import { matchText } from "../../shared/provenance/match-messages.hr";
 import { percentHr } from "../../shared/provenance/origin-model";
@@ -28,7 +29,10 @@ export type ThresholdState = "in_line" | "for_review" | "exceeded";
 export type ThresholdRow = { readonly origin: ThresholdKind; readonly state: ThresholdState; readonly measuredPercent?: number; readonly thresholdPercent?: number };
 /** A row as the contract gives it: the label, and X and Y when the server sends them; it may still name a kind without a threshold. */
 export type ThresholdAnswerRow = Omit<ThresholdRow, "origin"> & { readonly origin: OriginKind };
-export type ThresholdsOutcome = { readonly kind: "ok"; readonly rows: readonly ThresholdRow[] } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
+/** R-155: which rules the comparison follows; absent from a server that does not say it yet. */
+export type RulesBasis = NonNullable<Extract<ApiResult<"work.origin-thresholds-second.get">, { ok: true }>["body"]["rules"]>;
+export type FacultyComparison = { readonly rows: readonly ThresholdRow[]; readonly rules?: RulesBasis };
+export type ThresholdsOutcome = ({ readonly kind: "ok" } & FacultyComparison) | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 /** The student's own notes at the submission (C-5), as teacher.submission-notes.get gives them; read only. */
 export type N10Note = { readonly id: string; readonly text: string; readonly createdAt: string };
@@ -45,7 +49,7 @@ export interface N10Port {
 }
 
 export type N10Read =
-  | { readonly kind: "ready"; readonly summary: ProcessSummaryV1; readonly details: SummaryDetails | null; readonly versions: readonly N10Version[] | null; readonly thresholds?: readonly ThresholdRow[]; readonly notes?: readonly N10Note[] }
+  | { readonly kind: "ready"; readonly summary: ProcessSummaryV1; readonly details: SummaryDetails | null; readonly versions: readonly N10Version[] | null; readonly thresholds?: FacultyComparison; readonly notes?: readonly N10Note[] }
   | { readonly kind: "empty"; readonly notes?: readonly N10Note[] }
   | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" }
@@ -61,7 +65,7 @@ async function safe<T>(read: () => Promise<T>, fallback: T): Promise<T> {
 
 /** A summary with nothing recorded: no session, no paste, no gap. */
 export const isEmpty = (s: ProcessSummaryV1): boolean =>
-  s.sessions.count === 0 && s.pastes.listed.length === 0 && s.pastes.smallerCount === 0 && s.gaps.items.length === 0;
+  s.sessions.count === 0 && s.pastes.listed.length === 0 && s.pastes.smallerCount === 0 && gapCount(s) === 0;
 
 /**
  * The summary is required; the details and the versions only add sections. A details answer for another
@@ -83,7 +87,8 @@ export async function loadSummary(port: N10Port, documentId: string): Promise<N1
     summary: summary.summary,
     details: details.kind === "ok" ? details.details : null,
     versions: versions.kind === "ready" ? versions.versions : null,
-    ...(thresholds.kind === "ok" && thresholds.rows.length > 0 ? { thresholds: thresholds.rows } : {}),
+    ...(thresholds.kind === "ok" && (thresholds.rows.length > 0 || thresholds.rules?.basis === "unknown")
+      ? { thresholds: { rows: thresholds.rows, ...(thresholds.rules && { rules: thresholds.rules }) } } : {}),
     // Absent when the notes could not be read: the screen then says so instead of "no notes".
     ...(notes.kind === "ok" ? { notes: notes.notes } : {}),
   };
@@ -120,6 +125,23 @@ export function measuredLine(row: ThresholdRow): string | null {
   return `${text.rulesMeasured(percentHr(x, 0), percentHr(y, 0))}, ${matchText.notProof}`;
 }
 
+/** R-113: the figures read the same as shown (one decimal), so the label rests on less than a tenth of a percent. */
+export const atEdge = ({ measuredPercent: x, thresholdPercent: y }: ThresholdRow): boolean =>
+  x !== undefined && y !== undefined && percentHr(x, 0) === percentHr(y, 0);
+
+/** R-155: one sentence on the rules the comparison follows; null when the server does not say it. */
+export function rulesLine({ rows, rules }: FacultyComparison): string | null {
+  if (rules === undefined) return null;
+  if (rules.basis === "unknown") return text.rulesUnknown;
+  if (rules.basis === "current") return text.rulesCurrent;
+  const held = rows.length === 0 ? text.rulesNoneAtSubmission : text.rulesAtSubmission;
+  return rules.changedSince ? `${held} ${text.rulesChangedSince}` : held;
+}
+
+/** Without a comparison: what is known of the rules of the submission, else `noneNow` (no rules are set now). */
+export const noComparisonLine = (c: FacultyComparison, noneNow: string): string =>
+  (c.rules === undefined || c.rules.basis === "current" ? noneNow : rulesLine(c) ?? noneNow);
+
 function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: ThresholdAnswerRow): boolean {
   if (x === undefined || y === undefined) return true;
   return (state === "in_line") === (x <= y);
@@ -127,11 +149,11 @@ function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: Thresho
 
 const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
-function wall(iso: string): { date: string; time: string } | null {
+function wall(iso: string, padHour = false): { date: string; time: string } | null {
   const ms = zagrebEpochMs(iso);
   if (ms === null) return null;
   const w = zagrebWall(ms);
-  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${w.hour}:${pad2(w.minute)}` };
+  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${padHour ? pad2(w.hour) : w.hour}:${pad2(w.minute)}` };
 }
 
 /** `20. 10. 2026. u 18:05` (prototype form). */
@@ -140,11 +162,19 @@ export function at(iso: string): string {
   return w === null ? iso : `${w.date} u ${w.time}`;
 }
 
+/** The student's declared gap uses a two-digit hour, including after midnight. */
+export function declaredAt(iso: string): string {
+  const w = wall(iso, true);
+  return w === null ? iso : `${w.date} u ${w.time}`;
+}
+
 /** `20. 10. 2026., 18:05 do 19:40`; both dates when the day changes. */
 export function sessionLine(span: Span): string {
   const from = wall(span.from), to = wall(span.to);
   if (from === null || to === null) return `${span.from} – ${span.to}`;
-  return from.date === to.date ? `${from.date}, ${from.time} do ${to.time}` : `${from.date}, ${from.time} do ${to.date}, ${to.time}`;
+  if (from.date !== to.date) return `${from.date}, ${from.time} do ${to.date}, ${to.time}`;
+  const times = zagrebPair(span.from, span.to, (iso) => iso === span.from ? from.time : to.time);
+  return `${from.date}, ${times.from} do ${times.to}`;
 }
 
 /** `22. 10. 2026., odsječak oko 10:35`; a segment spanning minutes is given as its range. */
@@ -197,7 +227,3 @@ export function versionLines(versions: readonly N10Version[]): readonly VersionL
 /** Transfers from the AI assistant, in the server's order. */
 export const assistantTransfers = (details: SummaryDetails): readonly Span[] =>
   details.keyEvents.filter((e) => e.kind === "ai-transfer").map((e) => e.at);
-
-/** Anchors in the origin map (N-10 br. 18) that "Prikaži mjesto u radu" jumps to. */
-export const pasteAnchor = (index: number): string => `pv-paste-${index + 1}`;
-export const assistantAnchor = (index: number): string => `pv-ai-${index + 1}`;

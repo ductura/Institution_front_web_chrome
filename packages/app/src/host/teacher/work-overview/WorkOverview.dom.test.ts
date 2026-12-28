@@ -61,6 +61,8 @@ it("says nothing of restores when there were none, and shows the speed", async (
   const shown = await draw({ sessionRestores: restores(false) });
   expect(shown).toMatch(/\d+ riječi\/min/);
   expect(shown).toContain(text.speedNote);
+  expect(shown).toContain(text.speedSessionBasis);
+  expect(shown).toContain(text.inputBasis);
   expect(host.querySelector("details:has(summary)")?.textContent).toContain(rhythm.usual);
   expect(shown.split(rhythm.usual)).toHaveLength(2);
   expect(shown).not.toMatch(/vraćen/i);

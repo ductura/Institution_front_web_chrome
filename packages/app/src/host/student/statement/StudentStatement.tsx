@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Select, TextArea, TextField } from "@ductura/ui";
 
+import { LoadAlert } from "../../states/States";
 import type { HumanHelp, HumanHelpKind, StatementPort, StatementRead } from "../../../../../../src/client/statement.ts";
 import DeclaredTools from "./DeclaredTools";
 import { attachFile, helpAfterRead, helpValid, isReadOnly, saveHelp, withKind, writeNotice } from "./model";
@@ -33,12 +34,7 @@ export default function StudentStatement({ port, assignmentId, read, onReload, o
 
   if (read === null) return <p role="status">{text.loading}</p>;
   if (read.kind !== "ready") {
-    return (
-      <div>
-        <p role="alert">{text.unavailable}</p>
-        <Button tone="quiet" onClick={onReload}>{text.retry}</Button>
-      </div>
-    );
+    return <LoadAlert body={text.unavailable} retry={{ label: text.retry, onRetry: onReload }} />;
   }
 
   const locked = isReadOnly(read);

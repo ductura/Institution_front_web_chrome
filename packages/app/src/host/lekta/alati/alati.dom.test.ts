@@ -51,9 +51,18 @@ describe("Lektini alati", () => {
     let fetched = 0;
     globalThis.fetch = (async () => { fetched += 1; return new Response("{}"); }) as typeof fetch;
     await mount();
+    // The field opens on request, takes the focus, and Escape gives it back to the action.
+    const button = (name: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent === name)!;
+    const field = () => host!.querySelector<HTMLInputElement>('input[name="doi"]');
+    expect(field()).toBeNull();
+    await act(async () => { button("Popuni iz DOI-ja").click(); });
+    expect(document.activeElement).toBe(field());
+    await act(async () => { field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(field()).toBeNull();
+    expect(document.activeElement).toBe(button("Popuni iz DOI-ja"));
+    await act(async () => { button("Popuni iz DOI-ja").click(); });
     await type("DOI", "nije doi");
-    const lookup = [...host!.querySelectorAll("button")].find((b) => b.textContent === "Dohvati podatke") as HTMLButtonElement;
-    await act(async () => { lookup.click(); });
+    await act(async () => { button("Dohvati podatke").click(); });
     expect(host!.textContent).toContain("Ovo nije valjan DOI");
     expect(fetched).toBe(0);
   });

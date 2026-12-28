@@ -24,6 +24,7 @@ import { keepStashRange } from "../left/use-left";
 import { pasteClaimOf } from "../../../../../editor-core/src/editor/paste-claim.ts";
 import { readJson, storageKey, writeJson } from "../left/left-model";
 import { afterPaste } from "../paste-offers/after-paste";
+import { nameUndo, trackUndoSteps, withPaste } from "../undo-name/undo-steps";
 import { pasteWhatHr as t } from "./messages.hr";
 import { MIN_PASTE_WORDS, pastedRange, pastedText, quotePasted, removePasted, wordCount, type PastedRange } from "./paste-what";
 import look from "@/components/editor/layout-prefs/PrikazMenu.module.css";
@@ -74,6 +75,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     setSources(null);
     setBusy(false);
     setNote(null);
+    trackUndoSteps(editor);
     const dom = editor.view.dom;
     const onPaste = (event: ClipboardEvent) => {
       const pasted = event.clipboardData?.getData("text/plain") ?? "";
@@ -135,16 +137,17 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   const quote = () => {
     const o = current();
     if (o === null) return;
-    editor.view.dispatch(quotePasted(editor.state, o.range));
+    editor.view.dispatch(withPaste(editor, quotePasted(editor.state, o.range), "quotes"));
     editor.commands.focus();
     finish("quoted");
   };
+  // The text taken out is a step of its own: undone together with the paste, "Poništi" would change nothing in the text.
   const stash = () => {
     const o = current();
     if (o === null) return;
     const result = keepStashRange(editor, workId, o.range, o.text);
     if (result !== "kept") return finish(result === "full" ? "stashFull" : result === "embedded" ? "embedded" : "stashFailed");
-    editor.view.dispatch(removePasted(editor.state, o.range));
+    editor.view.dispatch(nameUndo(removePasted(editor.state, o.range), "stash"));
     editor.commands.focus();
     finish("stashed");
   };
@@ -165,7 +168,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     if (saved?.kind !== "ok") return setNote("failed");
     // The note is saved either way; the text leaves the work only if it is still the pasted one.
     if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== o.doc) return finish("notedKept");
-    editor.view.dispatch(removePasted(editor.state, o.range));
+    editor.view.dispatch(nameUndo(removePasted(editor.state, o.range), "note"));
     editor.commands.focus();
     finish("noted");
   };

@@ -71,6 +71,17 @@ describe("F-154: discardAfterSubmission", () => {
     expect(await journal.readSalvage(A)).toHaveLength(1);
   });
 
+  it("a copy of a text the author kept stays told apart from a replaced one, also when written before `kept` was", async () => {
+    const journal = open(newScope());
+    const document = emptyDocument(() => "aaaaaaaa-0000-4000-8000-000000000002");
+    await raw(journal).salvage.add({ documentId: A, document, localSeq: 1, decidedAt: UTC, keep: { document, revision: 1 } });
+    await raw(journal).salvage.add({ documentId: A, document, localSeq: 3, decidedAt: UTC });
+    await journal.discardAfterSubmission(A);
+    const copies = await journal.readSalvage(A);
+    expect(copies.map(({ kept }) => kept)).toEqual([undefined, true]);
+    expect(copies.every((copy) => !("keep" in copy))).toBe(true);
+  });
+
   it("then sign-out deletes the journal when nothing else is held, and refuses while another work is owed", async () => {
     const alone = newScope();
     const only = open(alone);

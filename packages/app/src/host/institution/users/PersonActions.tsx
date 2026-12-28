@@ -1,4 +1,5 @@
 "use client";
+import { Report, day as expiryDay } from "../reports/Report";
 
 import { Button, Dialog, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { RowAction } from "../RowAction";
 import { personActionMessages as t } from "./messages.hr";
 import { expiryInstant, MAX_REASON, offboardPerson, setRoleExpiry, type Refusal } from "./person-actions";
 
-export type PersonAction = { readonly kind: "expiry" | "leave"; readonly personId: string; readonly name: string };
+export type PersonAction = { readonly kind: "expiry" | "leave"; readonly role?: "teacher" | "admin"; readonly personId: string; readonly name: string };
 
 type Props = {
   readonly asked: PersonAction;
@@ -51,12 +52,13 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
   const unknown = refused === "unknown";
   // undefined while it is read, null when it could not be.
   const [held, setHeld] = useState<PendingTransfer | null | undefined>(undefined);
-  const reading = held === undefined;
+  const reading = asked.role !== "admin" && held === undefined;
   useEffect(() => {
+    if (asked.role === "admin") return;
     let live = true;
     void readTransferPreview(asked.personId).then((read) => { if (live) setHeld(read.kind === "ok" ? read.value : null); });
     return () => { live = false; };
-  }, [asked.personId]);
+  }, [asked.personId, asked.role]);
 
   const run = async (write: () => Promise<{ refused: Refusal } | { line: string; left?: PendingTransfer }>) => {
     if (inFlight.current) return;
@@ -72,7 +74,7 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
   };
 
   const expiry = (expiresAt: string | null) => run(async () => {
-    const { kind } = await setRoleExpiry(asked.personId, "teacher", expiresAt, reason);
+    const { kind } = await setRoleExpiry(asked.personId, asked.role ?? "teacher", expiresAt, reason);
     if (kind === "changed") return { line: expiresAt === null ? t.expiry.removed : t.expiry.setDone };
     return kind === "unchanged" ? { line: t.expiry.unchanged } : { refused: kind };
   });
@@ -82,7 +84,9 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
     inFlight.current = true;
     if (!leaving) return onDone(t.checked);
     const after = await readTransferPreview(asked.personId);
-    onDone(t.checked, (after.kind === "ok" ? after.value : held) ?? undefined, true);
+    const left = after.kind === "ok" ? after.value : held;
+    // Unread both before and after: say that what the person holds is not known.
+    onDone(left ? t.checked : `${t.checked} ${t.duties.unavailable}`, left ?? undefined, true);
   };
 
   const set = () => {
@@ -111,7 +115,7 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
   return (
     <Dialog
       open
-      title={leaving ? t.leave.title : t.expiry.title}
+      title={leaving ? t.leave.title : asked.role === "admin" ? "Rok administratorske uloge" : t.expiry.title}
       dismissible={!working}
       onClose={unknown ? () => void check() : onClose}
       initialFocus={safe}
@@ -127,7 +131,10 @@ export function PersonActionDialog({ asked, onClose, onDone }: Props) {
       )}
     >
       <p>{t.person}: <strong>{asked.name}</strong></p>
-      <Duties held={held} leaving={leaving} />
+      {asked.role !== "admin" && <Duties held={held} leaving={leaving} />}
+      {!leaving && <Report title="Trenutačni rok" operation="institution.role-expiry.get" params={{ userId: asked.personId, role: asked.role ?? "teacher" }}>
+        {data => <p>{data.expiresAt === null ? "Rok nije postavljen." : expiryDay(data.expiresAt)}</p>}
+      </Report>}
       {leaving ? <ul>{t.leave.points.map((point) => <li key={point}>{point}</li>)}</ul> : (
         <TextField type="date" label={t.expiry.day} hint={t.expiry.dayHint} min={today()} value={day} disabled={working}
           error={problem === "day" ? t.expiry.dayInvalid : undefined} onChange={(event) => setDay(event.currentTarget.value)} />

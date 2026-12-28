@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type Rea
 
 import { FOCUSABLE, returnTarget, trappedIndex } from "../dialog-focus";
 import styles from "./Drawer.module.css";
-import { isBackdropClick } from "./drawer-click";
+import { useBackdropPress } from "../backdrop-press";
 
 export type DrawerSide = "left" | "right";
 
@@ -37,6 +37,7 @@ export function Drawer({
   const ref = useRef<HTMLDialogElement>(null);
   const previousFocus = useRef<Element | null>(null);
   const titleId = useId();
+  const backdrop = useBackdropPress();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -74,14 +75,14 @@ export function Drawer({
   // The scrim is the dialog's own backdrop: a click whose target is the dialog itself, not its content.
   // The dialog fills the viewport's height, so its own empty space is told from the scrim by the click's coordinates.
   const onClick = (event: MouseEvent<HTMLDialogElement>) => {
-    if (modal && event.target === event.currentTarget && isBackdropClick(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())) onClose();
+    if (modal && backdrop.closes(event)) onClose();
   };
 
   if (!open) return null;
   const classes = [styles.drawer, side === "left" ? styles.left : styles.right, modal ? "" : styles.inline].filter(Boolean).join(" ");
   return (
     <dialog ref={ref} open={modal ? undefined : true} className={classes} aria-labelledby={titleId} data-drawer-side={side}
-      onCancel={onCancel} onKeyDown={onKeyDown} onClick={onClick}>
+      onCancel={onCancel} onKeyDown={onKeyDown} onPointerDown={backdrop.onPointerDown} onClick={onClick}>
       <div className={styles.header}>
         <h2 id={titleId} className={styles.title}>{title}</h2>
         <button type="button" className={styles.close} aria-label={closeLabel} onClick={onClose}>✕</button>

@@ -47,7 +47,7 @@ describe("/provjera while it is open", () => {
   });
   const scan = (code: VerificationCode) => navigate(fragment(code));
   const answer = (index: number, result: VerificationResult) => act(async () => { asked[index]!.answer(result); });
-  const fields = () => [...host.querySelectorAll("input")].map((input) => input.value);
+  const fields = () => [...host.querySelectorAll<HTMLInputElement>('input:not([type="file"])')].map((input) => input.value);
 
   it("clears a completed check on return to the plain page, but keeps it for the skip link", async () => {
     await open(fragment(FIRST));

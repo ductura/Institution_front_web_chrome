@@ -114,13 +114,23 @@ const remembered = new WeakMap<EditorView, EditorState>();
 function rememberSizes(view: EditorView): void {
   if (remembered.get(view) === view.state) return;
   remembered.set(view, view.state);
-  const kept = view.dom.querySelector(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`) !== null;
+  // Only a real paragraph can wrap around a page end. Hiding the ends in
+  // empty boxes alone would force a layout of the whole chapter for nothing.
+  const elements = controllers.get(view)?.elements;
+  if (!elements) return;
+  let kept = false;
+  for (const [el, { drawn }] of elements) {
+    if (drawn && el.childElementCount && el.querySelector(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`)) {
+      kept = true;
+      break;
+    }
+  }
   const { minHeight } = view.dom.style;
   if (kept) {
     view.dom.style.minHeight = `${view.dom.offsetHeight}px`;
     view.dom.setAttribute(LONG_CHAPTER_READING_ATTRIBUTE, "");
   }
-  for (const [el, { drawn }] of controllers.get(view)?.elements ?? []) if (drawn) rememberSize(drawn(), el as HTMLElement);
+  for (const [el, { drawn }] of elements) if (drawn) rememberSize(drawn(), el as HTMLElement);
   if (kept) {
     view.dom.removeAttribute(LONG_CHAPTER_READING_ATTRIBUTE);
     view.dom.style.minHeight = minHeight;
@@ -151,6 +161,9 @@ const supportsPlaceholders = () => typeof IntersectionObserver !== "undefined";
 export function readSelection(view: EditorView): void {
   if (!view.composing) (view as EditorView & { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
 }
+
+/** Whether a button is held in the text now, as ProseMirror itself keeps it. */
+const pressed = (view: EditorView): boolean => Boolean((view as EditorView & { input?: { mouseDown?: unknown } }).input?.mouseDown);
 
 function dispatchViewport(view: EditorView, viewport: Viewport | null): void {
   const current = longChapterKey.getState(view.state)?.viewport ?? null;
@@ -439,15 +452,33 @@ export const LongChapterWindow = Extension.create<Options>({
           },
         },
         props: {
+          handleDOMEvents: {
+            // A click (or an arrow) moves the browser's caret at once, but the next key can arrive before the editor hears
+            // of it, and Enter then split the paragraph the caret had left. So the caret is read before each key is handled.
+            // A key of an input method (229) is left alone, as ProseMirror itself leaves it. This runs before
+            // `keepArrowedBlock` lets go of a selected block, so a caret that strayed from it is still not believed.
+            keydown(view, event) {
+              if (!event.isComposing && event.keyCode !== 229) readSelection(view);
+              return false;
+            },
+            // A window that closes gives the focus back, and the browser then puts the caret at the start of the work.
+            // ProseMirror puts its own back 20 ms later; whatever read the caret meanwhile believed the browser if the text
+            // had been clicked just before, and the command changed the first paragraph. So it is put back at once.
+            // A press in the text brings its own caret, which is left alone.
+            focus(view) {
+              if (view.editable && !view.composing && !pressed(view)) view.focus();
+              return false;
+            },
+          },
           handleKeyDown(view, event) {
-            // A native selectionchange may arrive after the next key when the
-            // viewport changes. Move the model caret in this event instead.
+            // A native selectionchange may arrive after the next key, in a short work
+            // too, and what is typed then lands at the old caret. Move the model caret
+            // in this event instead.
             if ((event.key !== "Home" && event.key !== "End") || Boolean(event.ctrlKey) === Boolean(event.metaKey) ||
                 event.altKey || event.defaultPrevented ||
                 event.isComposing || view.composing || !view.editable) return false;
             const { state } = view;
-            if (state.doc.childCount < LONG_CHAPTER_MIN_BLOCKS ||
-                !(state.selection instanceof TextSelection)) return false;
+            if (!(state.selection instanceof TextSelection)) return false;
             const target = event.key === "Home" ? Selection.atStart(state.doc) : Selection.atEnd(state.doc);
             if (!(target instanceof TextSelection)) return false;
             const selection = event.shiftKey ? TextSelection.create(state.doc, state.selection.anchor, target.head) : target;

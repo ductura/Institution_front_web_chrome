@@ -9,6 +9,8 @@ import { HostContext, type HostValue } from "../../../context";
 import type { MatchCall } from "../../../shared/provenance/contract";
 import type { MatchRead } from "../../../shared/provenance/match-model";
 import type { ProvenanceCall } from "../../../shared/provenance/read";
+import { n10Messages } from "../../n10/messages.hr";
+import type { FacultyComparison } from "../../n10/model";
 import type { Outcome } from "./model";
 import type { HeaderRead, ReviewReads } from "./read";
 import type { ReviewExtras } from "./extras";
@@ -110,6 +112,22 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     expect(el.textContent).not.toContain("Student A");
   });
 
+  it("R-155: names the rules the submitted work is compared with, or says they are not known", async () => {
+    const row = { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12, thresholdPercent: 10 } as const;
+    const rules = async (value: FacultyComparison) => {
+      const el = await mount(reads({ thresholds: () => ok(value) }));
+      const said = el.querySelector('[data-part="pg-rules"]')!.textContent;
+      act(() => root?.unmount());
+      return said;
+    };
+    expect(await rules({ rows: [row] })).not.toContain(n10Messages.rulesAtSubmission);
+    expect(await rules({ rows: [row], rules: { basis: "submission", changedSince: false } })).toContain(n10Messages.rulesAtSubmission);
+    const unknown = await rules({ rows: [], rules: { basis: "unknown" } });
+    expect(unknown).toContain(n10Messages.rulesUnknown);
+    expect(unknown).not.toContain(t.rulesNone);
+    expect(await rules({ rows: [] })).toContain(t.rulesNone);
+  });
+
   it("never starts the next work’s readers under the previous document's receipt", async () => {
     const requested: string[] = [];
     const given = reads({
@@ -205,6 +223,35 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     expect(window.location.search).toBe("?kartica=izjava");
     expect(el.querySelector('a[data-step="prev"]')?.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/rad-izmisljeni-a/pregled?kartica=izjava");
   });
+
+  it.each(["complete", "reported", "observed", "mixed", "empty", "unavailable"])(
+    "PG-4 labels only a known overall record state as derived (%s)", async (mode) => {
+      const nextStartedAt = "2026-10-19T08:41:00.000Z";
+      const observed = mode === "observed" || mode === "mixed";
+      const reported = mode === "reported" || mode === "mixed";
+      const sessions = mode === "empty" ? [] : [{ from: nextStartedAt, to: nextStartedAt }];
+      const summary: ReviewReads["summary"] = async () => mode === "unavailable" ? { kind: "unavailable" } : {
+        kind: "ok", value: {
+          ...SUMMARY,
+          sessions: { ...SUMMARY.sessions, items: sessions, count: sessions.length },
+          pastes: { ...SUMMARY.pastes, listed: [] },
+          gaps: { evidenceKind: "observed", items: observed ? [{ previousEndedAt: "2026-10-19T08:40:00.000Z", nextStartedAt }] : [] },
+          ...(reported && { stepsNotReceived: { evidenceKind: "declared", items: [{ nextStartedAt }] } }),
+          recordState: observed || reported ? "has_gaps" : "complete",
+        },
+      };
+      const el = await mount(reads({ summary }));
+      const part = el.querySelector('[data-part="pg-record"]')!;
+      if (mode === "empty" || mode === "unavailable") {
+        expect(part.textContent).toContain(mode === "empty" ? t.recordEmpty : t.partError(t.recordHeading));
+        expect(part.textContent).not.toContain(n10Messages.derived);
+        return;
+      }
+      const line = part.querySelector("p")!.textContent;
+      expect(line).toContain(mode === "complete" ? t.recordComplete : t.recordGaps(mode === "mixed" ? 2 : 1));
+      expect(line).toContain(n10Messages.derived);
+    },
+  );
 
   it("PG-4: a part the server does not give has no retry; a failed part says it and recovers", async () => {
     let fail = true;
