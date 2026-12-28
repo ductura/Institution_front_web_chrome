@@ -50,7 +50,7 @@ const documentArb: fc.Arbitrary<JcsJsonValue> = fc
     schemaVersion: 1,
     nodes: blocks.map(([shape, text], i) => ({ ...shape, id: IDS[i], children: [{ type: "text", text, marks: [] }] }) as JcsJsonValue),
   }));
-const schema = server.load(fc.sample(documentArb, { seed: 1, numRuns: 1 })[0]).type.schema;
+const schema = server.load((await fc.sample(documentArb, { seed: 1, numRuns: 1 }))[0]).type.schema;
 
 type Spot = { block: PmNode; start: number; cuts: number[]; splits: number[] };
 /** Per block: where it starts, the positions between characters and those inside a surrogate pair. */
@@ -347,7 +347,7 @@ describe("P6 edit steps v1 replayer fuzz, server and browser driver", () => {
   });
 
   it("N-35: the first replays of a fresh module, started together, build the schema once and agree", async () => {
-    const [initial] = fc.sample(documentArb, { seed: 7, numRuns: 1 });
+    const [initial] = await fc.sample(documentArb, { seed: 7, numRuns: 1 });
     const { steps, after } = capture(server.load(initial), { kind: "delete", block: 0, a: 0, b: 0, text: "" });
     const segment = await segmentOf(server.load(initial), steps, after);
     const expected = await replayEvidenceSegmentsV2(initial, [segment], server);

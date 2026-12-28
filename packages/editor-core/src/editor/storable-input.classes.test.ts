@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
@@ -156,7 +156,7 @@ const unit = fc.constantFrom(NUL, "\u0001", "\u0009", "\u001F", "\uD83D", "\uDE0
 describe("DAN-699 property", () => {
   it("any mix pasted, dropped or typed is held as storableText and the server takes the segment", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.constantFrom<Input>("paste", "drop", "type"), fc.array(unit, { minLength: 1, maxLength: 16 }), async (kind, units) => {
+      fc.property(fc.constantFrom<Input>("paste", "drop", "type"), fc.array(unit, { minLength: 1, maxLength: 16 }), async (kind, units) => {
         const input = units.join("");
         const t = setup();
         try {

@@ -9,7 +9,7 @@
  * `applyFixers`, da gard u tests/gate-mutations.test.ts moze podmetnuti neispravan fixer UNUTAR
  * stvarnog lanca (redoslijed, changelog, vrata integriteta).
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { DOMParser, type Element as XmlElement, type Node as XmlNode } from '@xmldom/xmldom';
 import { applyFixers, type ApplyFixersResult, type FixerId, type FixerRequest } from '../../src/repair/apply-fixers';
 import { checkPackageStructure } from '../../src/repair/package-integrity';
@@ -395,18 +395,32 @@ async function runProperty(
   predicate: (m: DocModel, deep: boolean) => Promise<void>,
   numRuns = RUNS,
 ): Promise<PropertyOutcome> {
-  const details = await fc.check(
-    fc.asyncProperty(docModelArb, fc.boolean(), async (m, deep) => {
-      await predicate(m, deep);
-    }),
-    { numRuns, seed: SEED },
-  );
-  return {
-    failed: details.failed,
-    counterexample: details.counterexample ? details.counterexample[0] : null,
-    numShrinks: details.numShrinks,
-    error: details.failed ? String(details.errorInstance) : null,
-  };
+  let outcome: PropertyOutcome | undefined;
+  try {
+    await fc.assert(
+      fc.property(docModelArb, fc.boolean(), async (m, deep) => {
+        await predicate(m, deep);
+      }),
+      {
+        numRuns,
+        seed: SEED,
+        plugins: [() => ({
+          onAllRunsComplete(details) {
+            outcome = {
+              failed: details.failed,
+              counterexample: details.counterexample ? details.counterexample[0] : null,
+              numShrinks: details.numShrinks,
+              error: details.failed ? String(details.errorInstance) : null,
+            };
+          },
+        })],
+      },
+    );
+  } catch (error) {
+    if (!outcome?.failed) throw error;
+  }
+  if (!outcome) throw new Error('Nedostaje rezultat provjere svojstva.');
+  return outcome;
 }
 
 /** Idempotencija: repair(repair(x)) === repair(x) nad SVIM dijelovima paketa, ukljucujuci skup imena. */

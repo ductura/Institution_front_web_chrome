@@ -5,7 +5,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
@@ -305,7 +305,7 @@ describe("blocks with their own attributes in a v5 work", () => {
   });
 
   it("random drags in random works: no change puts in more than the dragged text", async () => {
-    await fc.assert(fc.asyncProperty(fc.array(anyBlock, { minLength: 2, maxLength: 5 }), spot, spot, spot, async (blocks, from, to, at) => {
+    await fc.assert(fc.property(fc.array(anyBlock, { minLength: 2, maxLength: 5 }), spot, spot, spot, async (blocks, from, to, at) => {
       if (blocks.every(({ type }) => type === "pageBreak")) return;
       const { changes, as } = open(blocks);
       try {
@@ -387,7 +387,7 @@ describe("blocks with their own attributes in a v5 work", () => {
       { weight: 2, arbitrary: fc.constantFrom("heading", "heading:Naslov", "heading:Na{O}") },
       { weight: 3, arbitrary: fc.constantFrom("table:1", "table:1", "table:2", "pageBreak") },
     );
-    await fc.assert(fc.asyncProperty(fc.array(block, { minLength: 2, maxLength: 7 }), spot, spot, spot, async (blocks, from, to, at) => {
+    await fc.assert(fc.property(fc.array(block, { minLength: 2, maxLength: 7 }), spot, spot, spot, async (blocks, from, to, at) => {
       if (blocks.every((kind) => /^(?:table|pageBreak)/u.test(kind))) return;
       const { changes, as } = openWith(blocks);
       try {
@@ -432,7 +432,7 @@ describe("blocks with their own attributes in a v5 work", () => {
   });
 
   it("random edits of random works: every recorded change replays", async () => {
-    await fc.assert(fc.asyncProperty(fc.array(anyBlock, { minLength: 1, maxLength: 5 }), fc.array(step, { minLength: 1, maxLength: 8 }), async (blocks, steps) => {
+    await fc.assert(fc.property(fc.array(anyBlock, { minLength: 1, maxLength: 5 }), fc.array(step, { minLength: 1, maxLength: 8 }), async (blocks, steps) => {
       if (blocks.every(({ type }) => type === "pageBreak")) return;
       const { changes, as } = open(blocks);
       try {

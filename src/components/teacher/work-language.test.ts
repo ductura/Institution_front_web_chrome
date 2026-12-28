@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 
 import { saveAssignmentWorkLanguage, saveWorkLanguageException, workLanguageExceptionHref } from "./work-language";
@@ -71,7 +71,7 @@ describe("DAN-386 assignment work language save (P02c)", () => {
   });
 
   it("reports saved only for exactly the next version (property)", async () => {
-    await fc.assert(fc.asyncProperty(
+    await fc.assert(fc.property(
       fc.integer({ min: 1, max: 2_147_483_646 }), fc.constantFrom("hr" as const, "en" as const), fc.anything(),
       async (seen, language, body) => {
         const result = await saveAssignmentWorkLanguage(ID, seen, language, reply(200, body));
@@ -160,7 +160,7 @@ describe("DAN-386 one work's language exception save (P02d)", () => {
   });
 
   it("reports saved only for the language sent, or any work language after removal (property)", async () => {
-    await fc.assert(fc.asyncProperty(
+    await fc.assert(fc.property(
       fc.constantFrom("hr" as const, "en" as const, null), fc.oneof(
         fc.anything(), fc.record({ language: fc.constantFrom("hr", "en", "de", null) }),
       ),
@@ -196,8 +196,8 @@ describe("DAN-386 the page of one work's language (P02d)", () => {
     expect(workLanguageExceptionHref(a, d)).toBeNull();
   });
 
-  it("always stays one path segment under the work, whatever the document id", () => {
-    fc.assert(fc.property(fc.oneof(fc.constantFrom(".", ".."), fc.string({ minLength: 1, maxLength: 256 })), (d) => {
+  it("always stays one path segment under the work, whatever the document id", async () => {
+    await fc.assert(fc.property(fc.oneof(fc.constantFrom(".", ".."), fc.string({ minLength: 1, maxLength: 256 })), (d) => {
       const href = workLanguageExceptionHref(ID, d);
       if (href === null) return;
       const rest = href.slice(`/nastavnik/zadatak/${ID}/rad/`.length, -"/jezik".length);

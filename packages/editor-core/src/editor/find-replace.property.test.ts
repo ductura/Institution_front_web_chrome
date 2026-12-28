@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { findLiteral } from "../document/text/find-literal";
@@ -56,8 +56,8 @@ const texts = (editor: Editor) => editor.state.doc.content.content.map((b) => b.
 const shape = (editor: Editor) => editor.state.doc.content.content.map((b) => [b.type.name, b.attrs.nodeId]);
 
 describe("find and replace: properties", () => {
-  it("findLiteral with case on is exactly the split of the text by the query", () => {
-    fc.assert(
+  it("findLiteral with case on is exactly the split of the text by the query", async () => {
+    await fc.assert(
       fc.property(word(30), word(3), (text, query) => {
         const found = findLiteral(text, { text: query, matchCase: true });
         expect(found.length).toBe(query === "" ? 0 : text.split(query).length - 1);
@@ -71,8 +71,8 @@ describe("find and replace: properties", () => {
     );
   });
 
-  it("findLiteral with case off finds what case on finds in the lowercased text, in the same places", () => {
-    fc.assert(
+  it("findLiteral with case off finds what case on finds in the lowercased text, in the same places", async () => {
+    await fc.assert(
       fc.property(word(30), word(3), (text, query) => {
         // Every letter of the alphabet keeps its length when lowercased.
         const off = findLiteral(text, { text: query, matchCase: false });
@@ -83,7 +83,7 @@ describe("find and replace: properties", () => {
 
   it("replace all is one change that keeps every block and replays; each block reads as split and join", async () => {
     await fc.assert(
-      fc.asyncProperty(docArb, word(3), word(3), fc.boolean(), async (specs, query, replacement, matchCase) => {
+      fc.property(docArb, word(3), word(3), fc.boolean(), async (specs, query, replacement, matchCase) => {
         const t = editorOf(specs);
         const before = { texts: texts(t.editor), shape: shape(t.editor) };
         const result = searchDocument(t.editor.state.doc, { text: query, matchCase })!;

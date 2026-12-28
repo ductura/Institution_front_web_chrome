@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { deriveChapters } from "../document/document";
@@ -89,12 +89,12 @@ describe("numberedHeadings: input classes", () => {
     editor.destroy();
   });
 
-  it("is the projection of deriveChapters for any sequence of blocks", () => {
+  it("is the projection of deriveChapters for any sequence of blocks", async () => {
     const spec = fc.oneof(
       fc.constant<Spec>({ kind: "p" }),
       fc.constantFrom<Spec>({ kind: "h", level: 1 }, { kind: "h", level: 2 }, { kind: "h", level: 3 }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.tuple(spec, fc.constantFrom("", "Tekst", " Naslov ")), { minLength: 1, maxLength: 12 }), (blocks) => {
         const editor = editorOf(blocks);
         try {

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ActorTransaction, WithActor } from "@/server/db/with-actor";
@@ -216,7 +216,7 @@ describe("/student/nastavi-pisati work context read", () => {
   });
 
   it("gives no work language for any string outside the closed set", async () => {
-    await fc.assert(fc.asyncProperty(
+    await fc.assert(fc.property(
       fc.string().filter((value) => value !== "hr" && value !== "en"),
       async (value) => {
         const read = await readWorkContext(TOKEN, ID, actor([{ ...notice, work_language: value }]).withActor);

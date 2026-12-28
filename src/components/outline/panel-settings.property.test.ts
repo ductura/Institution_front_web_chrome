@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { PANEL_DEFAULTS, parseSettings, readSettings, settingsKey, writeSettings, type PanelSettings } from "./panel-settings";
@@ -18,32 +18,32 @@ const isValid = (s: PanelSettings) => s.layout === "popis" && [1, 2, 3].includes
   && Array.isArray(s.collapsed) && new Set(s.collapsed).size === s.collapsed.length && s.collapsed.length <= 200;
 
 describe("panel settings properties (DAN-979, 979-1)", () => {
-  it("reads back every valid setting exactly as written", () => {
-    fc.assert(fc.property(valid, (s) => {
+  it("reads back every valid setting exactly as written", async () => {
+    await fc.assert(fc.property(valid, (s) => {
       const store = memory();
       expect(writeSettings(store, KEY, s)).toBe(true);
       expect(readSettings(store, KEY)).toEqual(s);
     }));
   });
 
-  it("writes every accepted setting, however its ids are spelled", () => {
-    fc.assert(fc.property(fc.uniqueArray(fc.string({ minLength: 1, maxLength: 64, unit: "binary" }), { maxLength: 200 }), (ids) => {
+  it("writes every accepted setting, however its ids are spelled", async () => {
+    await fc.assert(fc.property(fc.uniqueArray(fc.string({ minLength: 1, maxLength: 64, unit: "binary" }), { maxLength: 200 }), (ids) => {
       const s = parseSettings({ collapsed: ids });
       expect(writeSettings(memory(), KEY, s)).toBe(true);
     }));
   });
 
-  it("reads back any input in its normal form, sparse arrays included", () => {
+  it("reads back any input in its normal form, sparse arrays included", async () => {
     const sparse = fc.record({ collapsed: fc.sparseArray(fc.stringMatching(/^[a-z]{1,3}$/), { maxLength: 5 }) });
-    fc.assert(fc.property(fc.oneof(fc.anything(), sparse), (x) => {
+    await fc.assert(fc.property(fc.oneof(fc.anything(), sparse), (x) => {
       const store = memory();
       writeSettings(store, KEY, x as never);
       expect(readSettings(store, KEY)).toEqual(parseSettings(x));
     }));
   });
 
-  it("gives valid settings for any stored string and never throws", () => {
-    fc.assert(fc.property(fc.oneof(fc.string(), fc.json()), (value) => {
+  it("gives valid settings for any stored string and never throws", async () => {
+    await fc.assert(fc.property(fc.oneof(fc.string(), fc.json()), (value) => {
       const s = readSettings({ getItem: () => value, setItem: () => {} }, KEY);
       expect(isValid(s)).toBe(true);
     }));

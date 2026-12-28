@@ -10,6 +10,8 @@
     "src/config/network.ts",
     "src/integration/katedra-capture.ts",
     "src/repair/link-doi-fixer.test.ts",
+    "src/repair/repair.property.test.ts",
+    "tests/helpers/repair-arbitraries.ts",
     "tests/tool-analytics.test.ts"
   ],
   "izvor": {

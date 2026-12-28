@@ -8,7 +8,7 @@
  *
  * Nadjeni protuprimjer se NE popravlja u fixeru u ovom zadatku: postaje zaseban zadatak s goldenom.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   allParts,
@@ -26,8 +26,8 @@ import {
 } from '../../tests/helpers/repair-arbitraries';
 
 describe('generator: proizvodi ciljanu klasu ulaza', () => {
-  it('svaka klasa ulaza cini znacajan udio uzorka, ali ne cijeli uzorak', () => {
-    const sample = fc.sample(docModelArb, { numRuns: 400, seed: 7 });
+  it('svaka klasa ulaza cini znacajan udio uzorka, ali ne cijeli uzorak', async () => {
+    const sample = await fc.sample(docModelArb, { numRuns: 400, seed: 7 });
     const share = (k: keyof ModelClasses) => sample.filter((m) => classify(m)[k]).length / sample.length;
     const klase = ['field', 'emptyRun', 'multiSection', 'footnote', 'nbsp', 'tab', 'br', 'noBreakHyphen', 'lineOverride', 'emptyPair'] as const;
     for (const k of klase) {
@@ -37,7 +37,7 @@ describe('generator: proizvodi ciljanu klasu ulaza', () => {
   });
 
   it('generirani paketi su valjan OPC (manifest, relacije, shema) po checkPackageStructure', async () => {
-    for (const m of fc.sample(docModelArb, { numRuns: 30, seed: 13 })) {
+    for (const m of await fc.sample(docModelArb, { numRuns: 30, seed: 13 })) {
       expect(await packageIssues(await packModel(m)), JSON.stringify(m)).toEqual([]);
     }
   });
@@ -60,7 +60,7 @@ describe('generator: proizvodi ciljanu klasu ulaza', () => {
 describe('svojstva popravka forme', () => {
   it('svaki fixer recepta primijenjen je na barem KVOTA dokumenata uzorka, u oba moda (deep i obican)', async () => {
     const KVOTA = 8;
-    const sample = fc.sample(docModelArb, { numRuns: 30, seed: 11 });
+    const sample = await fc.sample(docModelArb, { numRuns: 30, seed: 11 });
     for (const deep of [false, true]) {
       const counts = new Map<string, number>();
       for (const m of sample) for (const f of await appliedFixers(m, deep)) counts.set(f, (counts.get(f) ?? 0) + 1);
@@ -71,7 +71,7 @@ describe('svojstva popravka forme', () => {
   }, 120_000);
 
   it('deep put stvarno mijenja runove drugacije od obicnog prolaza', async () => {
-    const sample = fc.sample(docModelArb, { numRuns: 20, seed: 17 });
+    const sample = await fc.sample(docModelArb, { numRuns: 20, seed: 17 });
     let razlika = 0;
     for (const m of sample) {
       const bytes = await packModel(m);
