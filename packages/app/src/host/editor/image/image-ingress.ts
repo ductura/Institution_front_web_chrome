@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import { imageFileSource } from "../../../../../editor-core/src/editor/source";
+import { imageFileSource } from "../../../../../editor-core/src/editor/image-file-source";
 import { checkFile } from "../../../../../../src/components/editor/rich/table-image/attachment";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { imageHostHr as t } from "./messages.hr";

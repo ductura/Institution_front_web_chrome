@@ -12,9 +12,10 @@ import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createEditStepsV1Replayer } from "../document/forensics/replay/edit-steps-v1-replayer";
 
 import { changeOf, EvidenceRecorder, type BuiltSegment, type SegmentContext } from "./capture";
+import { imageFileSource } from "./image-file-source";
 import { tiptapToCanonical } from "./interop";
 import { createEditorExtensions, createEditorExtensionsV4 } from "./schema";
-import { asCitationForm, asDictation, asOrdinaryImport, imageFileSource, changeOrigin, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
+import { asCitationForm, asDictation, asOrdinaryImport, changeOrigin, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
 
 /**
  * F-8 step 3d-1c (Q1, DAN-287; contract #476 issuecomment-6385376486 with
