@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 import type { IsolatedEdit, IsolatedEditContext } from "../../../../../../src/components/editor/isolated-edit";
-import type { CheckpointResult } from "../../../../../../src/client/time-machine";
+import type { CheckpointResult, postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine";
 
 import { commitFixWithPoint } from "./fix-checkpoint";
 import { fixCheckpointHr as t } from "./messages.hr";
@@ -20,7 +20,7 @@ function setup() {
     const value = await operation(context as unknown as IsolatedEditContext);
     return { kind: value ? "confirmed" : "unchanged", before, value };
   });
-  const save = vi.fn(async (): Promise<CheckpointResult> => ({ kind: "saved", revision: 3 }));
+  const save = vi.fn<typeof postTimeMachineCheckpoint>(async (): Promise<CheckpointResult> => ({ kind: "saved", revision: 3 }));
   const commit = commitFixWithPoint(editor as unknown as Editor, "rad", { run } as unknown as IsolatedEdit, save);
   return { editor, transaction, current, save, run, apply, before, context, commit };
 }
@@ -30,9 +30,25 @@ describe("R-139 saving a correction boundary", () => {
     const { commit, transaction, current, save, apply } = setup();
     save.mockResolvedValue({ kind, revision: 3 });
     expect(await commit(transaction, current)).toEqual({ applied: true });
-    expect(save).toHaveBeenCalledWith("rad", "Prije ispravka");
+    expect(save).toHaveBeenCalledExactlyOnceWith("rad", "Prije ispravka", undefined, 3);
     expect(save).toHaveBeenCalledBefore(apply);
     expect(apply).toHaveBeenCalledExactlyOnceWith(transaction);
+  });
+
+  it("never names another tab's newer revision, even when the response would stop the correction", async () => {
+    const { commit, transaction, current, save, apply, before } = setup();
+    before.revision = 8;
+    const latest = 9;
+    const named: number[] = [];
+    save.mockImplementation(async (_id, _name, _api, expected) => {
+      if (expected !== undefined && expected !== latest) return { kind: "unavailable" };
+      named.push(latest);
+      return { kind: "saved", revision: latest };
+    });
+    expect(await commit(transaction, current)).toEqual({ applied: false, message: t.stopped });
+    expect(apply).not.toHaveBeenCalled();
+    expect(named).toEqual([]);
+    expect(save).toHaveBeenCalledExactlyOnceWith("rad", t.name, undefined, 8);
   });
 
   it("tells the held edit when the correction is no longer wanted", async () => {
