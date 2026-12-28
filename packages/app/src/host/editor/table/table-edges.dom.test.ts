@@ -4,7 +4,7 @@ import { Editor } from "@tiptap/core";
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
@@ -30,6 +30,10 @@ async function render(attrs: Record<string, unknown> = {}, editable = true, vers
   document.body.append(element);
   editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(), editable,
     content: { type: "doc", content: [{ type: "table", attrs: { rows: ROWS, header: true, stripes: false, landscape: false, ...attrs } }, { type: "paragraph" }] } });
+  // Synthetic MouseEvents do not register an active hardware pointer in jsdom.
+  for (const target of editor.view.dom.querySelectorAll('[data-atom="table"], [data-table-move]')) {
+    Object.defineProperty(target, "setPointerCapture", { configurable: true, value: vi.fn() });
+  }
   mount = document.createElement("div");
   document.body.append(mount);
   root = createRoot(mount);

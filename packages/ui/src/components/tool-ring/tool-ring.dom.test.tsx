@@ -56,6 +56,8 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
   act(() => root.render(<Page />));
+  // A synthetic pointerdown does not register a hardware pointer in jsdom.
+  Object.defineProperty(dot(), "setPointerCapture", { configurable: true, value: vi.fn() });
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); });
 
@@ -75,6 +77,7 @@ describe("ToolRing (ED-KRUG-01)", () => {
     expect(dot().querySelectorAll("path")).toHaveLength(3);
     get<HTMLElement>("textarea").focus();
     pointer("pointerdown", 400, 230, dot().querySelector("circle")!);
+    expect(dot().setPointerCapture).toHaveBeenCalledWith(0);
     expect(menu()?.getAttribute("aria-label")).toBe("Alati za pisanje");
     expect(dot().dataset.on).toBeUndefined();
     expect(document.activeElement).toBe(get("textarea"));
