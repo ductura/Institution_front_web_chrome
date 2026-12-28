@@ -2,7 +2,8 @@
 
 import {PreviewRange} from "./PreviewRange";
 import { LiveSelect } from "./LiveSelect";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import "./appearance-settings-type.css";
 
 const fonts = [
   ["Ductura", '"Ductura UI", sans-serif', '"Ductura Literata", serif'],
@@ -11,9 +12,23 @@ const fonts = [
   ["DM Sans", '"DM Sans", sans-serif'],
   ["IBM Plex Sans", '"IBM Plex Sans", sans-serif'],
   ["Source Serif 4", '"Source Serif 4", serif'],
-  ["Instrument Sans", '"Ductura UI", sans-serif'],
+  ["Inter", '"Inter Variable", sans-serif'],
+  ["Outfit", '"Outfit Variable", sans-serif'],
+  ["Sora", '"Sora Variable", sans-serif'],
+  ["Montserrat", '"Montserrat Variable", sans-serif'],
+  ["Space Grotesk", '"Space Grotesk Variable", sans-serif'],
+  ["Work Sans", '"Work Sans Variable", sans-serif'],
+  ["Bitter", '"Bitter Variable", serif'],
+  ["Lora", '"Lora Variable", serif'],
+  ["Fraunces", '"Fraunces Variable", serif'],
   ["Literata", '"Ductura Literata", serif'],
   ["Newsreader", '"Ductura UI", sans-serif', '"Ductura Display", serif'],
+  ["OpenDyslexic", '"Ductura Dyslexia", sans-serif'],
+  ["JetBrains Mono", '"Ductura Mono", monospace'],
+  ["Instrument Sans", '"Ductura UI", sans-serif'],
+  ["Nunito", '"Nunito Variable", sans-serif'],
+  ["Raleway", '"Raleway Variable", sans-serif'],
+  ["Rubik", '"Rubik Variable", sans-serif'],
   ["Sustav", "system-ui, sans-serif"],
 ] as const;
 
@@ -24,13 +39,14 @@ export function warmFonts(){
   for(const [,body] of fonts.slice(1,6))void document.fonts.load("400 14px "+body,"Aa Žž").catch(()=>{warmed=false;});
 }
 
-export type PageType = { spacing?:number; face: string; size: number; weight: number };
+export type PageType = { heading?: string; spacing?:number; face: string; size: number; weight: number };
 export const originalType: PageType = { face: "", size: 100, weight: 400 };
 
 export function parseType(value: unknown): PageType {
   if (!value || typeof value !== "object") return originalType;
-  const { face, size, weight, spacing } = value as Partial<PageType>;
+  const { face, size, weight, spacing, heading } = value as Partial<PageType>;
   return {
+    ...(heading && fonts.some(([name]) => name === heading) ? {heading} : {}),
     ...(spacing===3||spacing===6 ? {spacing} : {}),
     face: face && fonts.some(([name]) => face === name) ? face : "",
     size: typeof size === "number" && Number.isInteger(size) && size >= 90 && size <= 130 ? size : 100,
@@ -38,7 +54,7 @@ export function parseType(value: unknown): PageType {
   };
 }
 
-export function usePageType({ face, size, weight, spacing }: PageType) {
+export function usePageType({ face, size, weight, spacing, heading }: PageType) {
   useEffect(() => {
     const root = document.documentElement;
     if(spacing)root.dataset.typeSpacing=String(spacing);
@@ -48,6 +64,11 @@ export function usePageType({ face, size, weight, spacing }: PageType) {
       root.dataset.face = face;
       root.style.setProperty("--page-type-body", font[1]);
       root.style.setProperty("--page-type-head", font[2] ?? font[1]);
+    }
+    const title = fonts.find(([name]) => name === heading);
+    if (title) {
+      root.dataset.pageHeading = heading;
+      root.style.setProperty("--page-type-head", title[2] ?? title[1]);
     }
     if (weight !== 400) {
       root.dataset.pageWeight = "true";
@@ -60,25 +81,37 @@ export function usePageType({ face, size, weight, spacing }: PageType) {
     return () => {
       delete root.dataset.typeSpacing;
       delete root.dataset.pageFace;
+      delete root.dataset.pageHeading;
       if (root.dataset.profileFace) root.dataset.face = root.dataset.profileFace;
       delete root.dataset.pageWeight;
       delete root.dataset.pageSize;
       for (const key of ["body", "head", "weight", "size"]) root.style.removeProperty("--page-type-" + key);
     };
-  }, [face, size, weight, spacing]);
+  }, [face, size, weight, spacing, heading]);
 }
 
 export function PageTypePicker({ value, change, previewType, preview=()=>{} }: { previewType:(type:PageType)=>void;preview?:(id?:string)=>void; value: PageType; change: (next: PageType) => void }) {
+  const [group, setGroup] = useState(() => Math.max(0, Math.floor(fonts.findIndex(([name]) => name === value.face) / 6)));
+  const options = fonts.map(([name]) => [name, name] as const);
   return <fieldset className="pageType">
     <legend>Tipografija</legend>
+    <div className="fontGroups" role="group" aria-label="Skupina fontova">
+      {["Izbor", "Moderni", "Čitanje", "Ostali"].map((label, index) =>
+        <button type="button" key={label} aria-pressed={group === index} onClick={() => setGroup(index)}>{label}</button>)}
+    </div>
     <div className="fontSamples" role="group" aria-label="Uzorci fontova">
-      {fonts.slice(0, 6).map(([name, body, head]) =>
+      {fonts.slice(group * 6, group * 6 + 6).map(([name, body, head]) =>
         <button type="button" key={name} onPointerEnter={e=>{if(e.pointerType==="mouse")preview(name);}} onPointerLeave={()=>preview()} aria-pressed={value.face === name} onClick={() => change({ ...value, face: name })}>
           <span style={{ fontFamily: head ?? body }} aria-hidden="true">Aa Žž</span>{name}
         </button>)}
     </div>
-    <LiveSelect title="Font" value={value.face} preview={preview} choose={face=>change({...value,face})}
-      options={[["","Prema profilu"],...fonts.map(([name])=>[name,name] as const)]} />
+    <LiveSelect title="Font" value={value.face} preview={preview} choose={face=>{
+      setGroup(Math.max(0, Math.floor(fonts.findIndex(([name]) => name === face) / 6)));
+      change({...value,face});
+    }} options={[["","Prema profilu"], ...options]} />
+    <LiveSelect title="Naslovi" value={value.heading ?? ""} options={[["","Uz glavni font"], ...options]}
+      preview={heading => heading === undefined ? preview() : previewType({...value,heading})}
+      choose={heading => change({...value,heading})} />
     <label>Veličina teksta
       <PreviewRange min={90} max={130} value={value.size} unit=" %" preview={size=>previewType({...value,size})} commit={size=>change({...value,size})}/>
     </label>

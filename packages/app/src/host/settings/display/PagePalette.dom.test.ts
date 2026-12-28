@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { AppearanceProvider, AppearanceButton } from "./Appearance";
 import { defaultPalette, parsePalette } from "./PagePalette";
 import { StudentBackground } from "./StudentBackground";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeEach(() => {
+  const proto = HTMLDialogElement.prototype;
+  const { showModal, close } = proto;
+  proto.showModal = function () { this.open = true; };
+  proto.close = function () { this.open = false; };
+  return () => { Object.assign(proto, { showModal, close }); };
+});
 
 it("accepts known tones, hex accents and bounded integer surface tints", () => {
   expect(parsePalette({id:"#01acb0",tint:5})).toEqual({id:"#01acb0",tint:5});
@@ -83,6 +91,10 @@ it("can keep a category, save a named copy and opt out of reset prompts", () => 
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(input,"Proba");
       input.dispatchEvent(new Event("input",{bubbles:true}));
     });
+    click(".keepHeading button");
+    expect(host.querySelectorAll(".keepOptions input:checked")).toHaveLength(10);
+    click(".keepHeading button");
+    expect(host.querySelectorAll(".keepOptions input:checked")).toHaveLength(0);
     click(".keepOptions label:nth-child(6) input");
     click(".resetWindow .savedInner > label:last-of-type input");
     click(".confirmReset");

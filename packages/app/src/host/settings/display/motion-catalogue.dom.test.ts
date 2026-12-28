@@ -7,12 +7,29 @@ import { useMotion } from "./MotionPicker";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-it("offers 120 different animations and accepts only valid indices", () => {
+it("offers 276 different animations and accepts only valid indices", () => {
   const effects = parts.flatMap(part => groups[part].effects.map(([, ...pose]) =>
     JSON.stringify([groups[part].duration, groups[part].enter, pose])));
-  expect(effects).toHaveLength(120);
-  expect(new Set(effects).size).toBe(120);
-  expect(parseMotion({ page: 0, dialog: -1, loading: 8, press: "3", tabs: 2, other: 1 })).toEqual({ page: 0, tabs: 2 });
+  expect(effects).toHaveLength(276);
+  expect(new Set(effects).size).toBe(276);
+  expect(parseMotion({ page: 0, dialog: -1, loading: 20, press: "3", tabs: 2, other: 1 })).toEqual({ page: 0, tabs: 2 });
+});
+
+it("plays twelve distinct new trajectories for each part without relying on speed differences", () => {
+  const button = document.createElement("button");
+  const poses = new Set<string>();
+  const animate = vi.fn((keys:Keyframe[]) => {
+    poses.add(JSON.stringify(keys));
+    return {cancel:vi.fn()};
+  });
+  Object.assign(button,{animate});
+  for (const part of parts) {
+    const count=groups[part].effects.length;
+    expect(parseMotion({[part]:count-1})).toEqual({[part]:count-1});
+    for(let i=count-12;i<count;i++) play(button,part,i);
+  }
+  expect(poses.size).toBe(156);
+  expect(animate).toHaveBeenCalledTimes(156);
 });
 
 it("applies click feedback to the page only and respects reduced motion and cleanup", () => {

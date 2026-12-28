@@ -1192,8 +1192,8 @@ html .appearancePanel > header {
 @media not (prefers-reduced-transparency:reduce) {
   html:root[data-window-glass="glass"]:not(:has(#prijava-kartica, #pocetna-naslov)):not([data-display-contrast="more"],[data-editor-simple],[data-surface="off"]) {
     --dialog-base: color-mix(in srgb, var(--dialog-ground) var(--window-opacity), transparent);
-    --window-filter: blur(var(--window-radius)) saturate(165%);
-    --dialog-fill:linear-gradient(165deg,rgb(255 255 255 / calc(.08 * var(--window-shine))),transparent 58%);
+    --window-filter: blur(var(--window-radius)) saturate(var(--window-saturation,165%));
+    --dialog-fill:linear-gradient(var(--window-angle,165deg),rgb(255 255 255 / calc(.08 * var(--window-shine))),transparent 58%);
     --dialog-sheen:inset 0 1px 0 rgb(255 255 255 / calc(.24 * var(--window-shine)));
   }
 }
@@ -1536,20 +1536,51 @@ html .iconChooser .iconTabs button { padding:4px 6px; font-size:12px; }
 html [data-task-desk]>.deskEdit { cursor:default; flex-wrap:wrap; gap:6px; justify-content:space-between; }
 .deskEdit .backToLayout { background:color-mix(in srgb,var(--page-accent,var(--accent)) 14%,transparent); padding-inline:12px; }
 .deskEdit button:disabled { opacity:.45; }
-html .resetWindow dialog { width:min(402px,calc(100vw - 24px)); max-height:calc(100dvh - 40px); overflow:auto; }
-html .resetWindow .savedInner { display:grid; gap:12px; }
-html .resetWindow .savedInner label,html .appearancePanel .askReset {
-  display:flex; flex-direction:row; align-items:center; justify-content:flex-start; min-height:44px;
-  padding:0; margin:0; gap:10px; font-size:14px; cursor:pointer; border:0;
+html .appearancePanel .askReset {
+  display:flex; align-items:center; min-height:44px; margin:0; gap:10px; cursor:pointer;
 }
-html .resetWindow .savedInner input[type=checkbox],html .appearancePanel .askReset input {
-  flex:none; width:18px; height:18px; margin:0; padding:0; accent-color:var(--panel-accent); appearance:auto;
+html .appearancePanel .askReset input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--panel-accent); }
+.resetWindow { --keep-color:var(--page-accent,var(--accent)); }
+.resetWindow .savedInner { display:grid; min-width:0; gap:8px; font-size:var(--fs-ui); line-height:1.4; }
+.resetWindow .savedInner p,.resetWindow .keepNote { margin:0; color:color-mix(in srgb,var(--ink) 76%,transparent); }
+.resetWindow .keepHeading,.resetWindow label { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.resetWindow .keepHeading { justify-content:space-between; margin-top:4px; }
+.resetWindow .keepHeading button { padding:0; min-height:38px; color:var(--keep-color); font:inherit; border:0; background:none; cursor:pointer; }
+.resetWindow .keepHeading button:hover { text-decoration:underline; }
+.resetWindow .keepOptions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,176px),1fr)); gap:8px; }
+.resetWindow .savedInner label { flex-wrap:nowrap; margin:0; cursor:pointer; min-height:40px; }
+.resetWindow .keepOptions label {
+  position:relative; border:1px solid color-mix(in srgb,currentColor 13%,transparent); border-radius:12px;
+  min-height:46px; padding:7px 32px 7px 12px; box-sizing:border-box; background:color-mix(in srgb,currentColor 3%,transparent);
+  overflow-wrap:anywhere;
 }
-.resetWindow .keepOptions { display:grid; grid-template-columns:repeat(auto-fit,minmax(144px,1fr)); gap:4px 10px; }
-.resetWindow details { padding:4px 10px; background:var(--appearance-wash); border-radius:12px; }
-.resetWindow summary { padding:12px 0; cursor:pointer; }
-html .resetWindow .savedInner :is(button,input[type=text]) { min-height:44px; margin:0; }
-html .resetWindow .savedInner input[type=text] { padding:8px 12px; border:1px solid var(--appearance-line); color:inherit; border-radius:12px; width:100%; box-sizing:border-box; background:var(--appearance-wash); }
+.resetWindow .keepOptions svg { flex:none; opacity:.8; }
+.resetWindow .keepOptions label:hover { background:color-mix(in srgb,currentColor 8%,transparent); }
+.resetWindow .keepOptions label:has(:checked) {
+  border-color:color-mix(in srgb,var(--keep-color) 66%,transparent);
+  background:color-mix(in srgb,var(--keep-color) 13%,transparent);
+}
+.resetWindow .keepOptions label:has(:checked) svg { color:var(--keep-color); opacity:1; }
+.resetWindow .savedInner input[type=checkbox] {
+  flex:none; appearance:none; margin:0; padding:0; border:1px solid color-mix(in srgb,currentColor 35%,transparent);
+  background:transparent; color:inherit; height:17px; width:17px; border-radius:50%; cursor:pointer;
+}
+.resetWindow .keepOptions input { position:absolute; right:10px; }
+.resetWindow .keepOptions label:has(:focus-visible) { outline:2px solid currentColor; outline-offset:2px; }
+.resetWindow .savedInner input:checked { background:var(--keep-color); border-color:var(--keep-color); }
+.resetWindow .keepOptions input:checked::after {
+  content:""; display:block; width:4px; height:8px; border:solid var(--dialog-base,#151515); border-width:0 2px 2px 0;
+  transform:translate(5px,2px) rotate(45deg);
+}
+.resetWindow .keepNote { padding:2px 0 14px; border-bottom:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.resetWindow .savedInner > label { justify-content:space-between; }
+.resetWindow .savedInner > label input[type=checkbox] { order:1; width:36px; height:22px; border-radius:22px; }
+.resetWindow .savedInner > label input::after {
+  content:""; display:block; width:14px; height:14px; border-radius:50%; margin:3px; background:currentColor;
+}
+.resetWindow .savedInner > label input:checked::after { transform:translateX(14px); background:var(--dialog-base,#151515); }
+.resetWindow label:has(:disabled) { opacity:.5; cursor:default; }
+.resetWindow input[type=text] { padding:8px 12px; min-height:44px; border:1px solid var(--dialog-rim); color:inherit; border-radius:12px; width:100%; min-width:0; box-sizing:border-box; background:color-mix(in srgb,currentColor 5%,transparent); }
 .iconSpotlight {
   position:fixed; inset:0; z-index:2147483600; width:100%; height:100%; padding:0; margin:0;
   background:none; border:none; pointer-events:none; overflow:hidden; color:var(--ink);
@@ -1608,6 +1639,8 @@ html .appearancePanel .glassSettings label > span > span { white-space:nowrap; m
 html .appearancePanel .glassSettings label input[type=range] {
   display:block; min-width:0; width:100%; height:44px; margin:0; box-sizing:border-box;
 }
+html .appearancePanel .glassSettings .extraRow { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr)); }
+html .appearancePanel .glassSettings .extraRow button { padding-inline:4px; white-space:normal; overflow-wrap:anywhere; }
 html .appearancePanel .glassSettings > div { gap:8px; flex-wrap:wrap; }
 html .appearancePanel .glassSettings > div button { flex:1 1 112px; }
 html :is(.appearancePanel,.quickAppearance) :is(.pageType,.studentBackground) label:has(input[type=range]),
@@ -1623,11 +1656,46 @@ html :is(.appearancePanel,.quickAppearance) :is(.pageType,.studentBackground,.pa
   html .appearancePanel .motionOptions button { white-space:normal; overflow-wrap:anywhere; min-width:0; min-height:44px; }
 }
 
+@media (forced-colors:none) {
+  html[data-page-palette][data-theme]:not([data-display-contrast="more"],[data-editor-look]) [data-shell] > main[data-page] {
+    --accent-ink:var(--page-accent-ink);
+  }
+}
+html .appearancePanel .sectionContents .pagePalette { grid-template-columns:minmax(0,1fr); }
+html .appearancePanel .sectionContents .pagePalette .tones { grid-template-columns:repeat(6,minmax(0,1fr)); }
+html .appearancePanel .pagePalette .tones button { min-width:0; }
+.appearancePanel .accentVariations { padding:0 12px; background:var(--appearance-wash); border-radius:14px; }
+.appearancePanel .accentVariations summary { cursor:pointer; padding:12px 0; line-height:1.55; }
+.appearancePanel .accentVariations > div { padding:4px 0 8px; }
+.appearancePanel .accentStrip { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+html .appearancePanel .accentStrip button { display:grid; place-items:center; min-width:0; min-height:44px; padding:0; }
+.appearancePanel :is(.accentStrip,.accentContrast) button span {
+  display:block; width:24px; height:24px; border-radius:50%; box-shadow:inset 0 0 0 1px var(--appearance-line);
+}
+.appearancePanel .accentStrip button:hover span { outline:1px solid currentColor; outline-offset:3px; }
+.appearancePanel .accentContrast { display:grid; gap:8px; }
+html .appearancePanel .accentContrast button {
+  display:flex; align-items:center; justify-content:center; gap:10px; min-height:44px;
+  background:var(--appearance-wash); border-radius:12px; color:inherit;
+}
+
 /* Preserve a 44px target even when a narrow panel reserves space for the scrollbar. */
 html .appearancePanel .iconTabs button { min-width:44px; }
 @media (max-width:370px) {
   html .appearancePanel .iconGrid,
+  html .appearancePanel .accentStrip,
   html .appearancePanel .sectionContents .pagePalette .tones {
     grid-template-columns:repeat(4,minmax(0,1fr));
   }
+}
+@media(max-width:440px) {
+  .resetWindow .keepOptions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .resetWindow .keepOptions label { padding:6px 26px 6px 8px; gap:5px; line-height:1.2; }
+  .resetWindow .keepOptions input { right:6px; }
+  .resetWindow .keepHeading { gap:3px; }
+}
+@media(max-width:380px) { .resetWindow .keepOptions svg { display:none; } }
+html .appearancePanel .tryNewMotion {
+  min-height:44px; width:100%; padding:6px; background:var(--appearance-wash);
+  border-radius:12px; color:var(--panel-accent); font-size:var(--fs-ui);
 }
