@@ -98,11 +98,14 @@ export type CheckpointResult =
   | { kind: "saved" | "alreadySaved"; revision: number }
   | { kind: "noSavedRevision" | "signedOut" | "unavailable" };
 
-export async function postTimeMachineCheckpoint(documentId: string, name: string, api = createApi()): Promise<CheckpointResult> {
+export async function postTimeMachineCheckpoint(documentId: string, name: string, api = createApi(), expectedRevision?: number): Promise<CheckpointResult> {
+  if (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)) return { kind: "unavailable" };
   const trimmed = name.trim();
   if (trimmed.length < 1 || trimmed.length > 80) return { kind: "unavailable" };
   try {
-    const result = await api("work.checkpoints.post", { params: { documentId }, query: undefined, body: { name: trimmed } });
+    // A precondition, never a choice of historical revision. Do not retry without it.
+    const request = expectedRevision === undefined ? { name: trimmed } : { name: trimmed, expectedRevision };
+    const result = await api("work.checkpoints.post", { params: { documentId }, query: undefined, body: request });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
     const body = result.body as { outcome?: unknown; revision?: unknown };
     if (body.outcome === "no_saved_revision") return { kind: "noSavedRevision" };

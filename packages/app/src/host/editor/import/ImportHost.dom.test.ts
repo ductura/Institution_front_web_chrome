@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 // ED-20 (NF2-P19): the dialog over a fake api and a fake editor. Invented ids and text.
 const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
 const unsent = vi.hoisted(() => ({ value: false }));
-vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => unsent.value, edits: () => 0 }) }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalIsolatedEditIfAny: () => ({ run: async () => ({ kind: "unchanged", before: { revision: 1 } }) }), useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => unsent.value, edits: () => 0 }) }));
 
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
@@ -385,7 +385,7 @@ describe("ImportHost", () => {
     expect(inserted).toEqual([]);
     await act(async () => button("Potvrdi uvoz").click());
     // Only the name of the state before it goes out (R-139), nothing of the notebook.
-    expect(calls).toEqual([{ id: "work.checkpoints.post", body: { name: "Prije uvoza" } }]);
+    expect(calls).toEqual([{ id: "work.checkpoints.post", body: { name: "Prije uvoza", expectedRevision: 1 } }]);
     expect(inserted).toHaveLength(1);
     expect(JSON.stringify(inserted[0])).toContain('"imported"');
     expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno blokova: 3, označeno kao uvezeno. Odbačeno izlaza: 1.");
@@ -416,6 +416,16 @@ describe("ImportHost", () => {
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
       expect(calls).toEqual(["work.checkpoints.post", "work.imports.confirm.post"]);
       expect(inserted).toHaveLength(1);
+    });
+
+    it.each(["saved", "already_saved"])("does not confirm an import against a later %s revision", async outcome => {
+      const calls = await preview({ "work.checkpoints.post": { ok: true, status: 200, body: { outcome, revision: 2 } } });
+      await act(async () => button("Potvrdi uvoz").click());
+      await settle();
+      expect(calls).toEqual(["work.checkpoints.post"]);
+      expect(inserted).toEqual([]);
+      expect(document.querySelector("dialog [role=alert]")?.textContent).toContain("Rad se promijenio");
+      expect(button("Potvrdi uvoz").disabled).toBe(false);
     });
 
     it("stops the import when the server refuses it, and the student can try again", async () => {

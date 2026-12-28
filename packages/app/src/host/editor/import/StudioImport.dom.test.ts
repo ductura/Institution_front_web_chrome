@@ -8,7 +8,7 @@ const editor = vi.hoisted(() => ({ isDestroyed: false, isEditable: true }));
 const api = vi.hoisted(() => ({
   read: vi.fn(), confirm: vi.fn(), plan: vi.fn(), insert: vi.fn(), capture: vi.fn(),
 }));
-vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor, useLocalIsolatedEditIfAny: () => ({ run: async () => ({ kind: "unchanged", before: { revision: 1 } }) }), useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
 const point = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock("../../../../../../src/client/time-machine.ts", () => ({ postTimeMachineCheckpoint: point.save }));
 vi.mock("./studio-package", () => ({ readStudioFile: api.read }));
@@ -72,7 +72,7 @@ describe("Studio import into the open work", () => {
     expect(api.confirm).not.toHaveBeenCalled();
     expect(api.insert).not.toHaveBeenCalled();
     await click(button("Potvrdi uvoz"));
-    expect(point.save).toHaveBeenLastCalledWith("work", "Prije uvoza", undefined);
+    expect(point.save).toHaveBeenLastCalledWith("work", "Prije uvoza", undefined, 1);
     expect(point.save.mock.invocationCallOrder.at(-1)!).toBeLessThan(api.confirm.mock.invocationCallOrder[0]!);
   });
 

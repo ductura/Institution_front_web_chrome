@@ -23,6 +23,17 @@ describe("time machine client", () => {
     expect((await checkpoint(2)).ok).toBe(true);
     expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ name: "Prije uvoza", expectedRevision: 2 });
   });
+  it("sends the revision precondition with no request key and never retries unconditionally", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ error: "invalid_input" }, { status: 422 }));
+    const api = createApi({ baseUrl, fetchImpl });
+    for (const invalid of [-1, 0, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(await postTimeMachineCheckpoint("d", "Prije uvoza", api, invalid)).toEqual({ kind: "unavailable" });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await postTimeMachineCheckpoint("d", "Prije uvoza", api, 2)).toEqual({ kind: "unavailable" });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ name: "Prije uvoza", expectedRevision: 2 });
+  });
   it("reads versions through the generated client only, and drops everything but kind, revision and minute", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(versionsBody));
     const read = await readTimeMachineVersions("ogledni rad/1", createApi({ baseUrl, fetchImpl }));
