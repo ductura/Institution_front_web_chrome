@@ -69,13 +69,27 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   box.style.maxWidth = "100%";
   // Touch must not place a native caret in the next paragraph. Select on tap
   // only, so a scroll starting on a tall picture never changes the selection.
+  // Clicking the already selected last picture can leave Chrome's native caret in the
+  // first paragraph. ProseMirror skips its usual sync when the selection is unchanged.
+  const plain = (e: MouseEvent) => !e.defaultPrevented && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+  let press: { x: number; y: number; node: PmNode } | undefined;
   let tapping = false;
   picture.addEventListener("pointerdown", (e) => {
     tapping = view.editable && e.pointerType === "touch" && e.isPrimary;
     if (tapping) e.preventDefault();
+    press = view.editable && e.pointerType === "mouse" && e.isPrimary && plain(e)
+      && view.state.doc.lastChild === node && chosen() ? { x: e.clientX, y: e.clientY, node } : undefined;
   });
-  picture.addEventListener("pointercancel", () => { tapping = false; });
-  picture.addEventListener("click", () => {
+  picture.addEventListener("pointercancel", () => { tapping = false; press = undefined; });
+  picture.addEventListener("dragstart", () => { press = undefined; });
+  picture.addEventListener("pointermove", e => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) press = undefined;
+  });
+  picture.addEventListener("click", (e) => {
+    const start = press;
+    press = undefined;
+    if (start?.node === node && e.detail === 1 && plain(e) && view.editable && view.hasFocus()
+      && view.state.doc.lastChild === node && chosen()) view.focus();
     if (!tapping || !view.editable) return;
     tapping = false;
     const at = getPos();
