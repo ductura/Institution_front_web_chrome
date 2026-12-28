@@ -10,7 +10,7 @@ vi.mock("../assistant-rules/assistant-rules", () => ({
   useAssignmentNotice: () => ({ kind: "available", readAt: null, view: { aiPolicy: "allowed", aiPurposes: ["proofreading"] } }),
 }));
 
-import { AssistantChatView } from "./AssistantChat";
+import { AssistantChatView } from "./AssistantChatEntry";
 import type { AssistantPort } from "./assistant-chat";
 import { assistantChatHr as t } from "./messages.hr";
 import { REMOVED } from "./personal-data";
