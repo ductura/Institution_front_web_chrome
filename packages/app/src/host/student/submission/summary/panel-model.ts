@@ -58,18 +58,35 @@ export function pasteWhen(span: Span): string {
   return day === null || clock === null ? span.from : fill(t.pastes.when, { day, clock: clock.replace(/^0/, "") });
 }
 
-/** "8 h 05 min", the plain sum of the listed sessions, as the prototype shows it. */
+/** "8 h 05 min", the duration in whole minutes. */
 export function durationText(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return hours === 0 ? `${rest} min` : `${hours} h ${String(rest).padStart(2, "0")} min`;
 }
 
-function minutesOf(spans: readonly Span[]): number {
+function minutesOf(spans: readonly Span[], gaps: ProcessSummaryV1["gaps"]["items"]): number {
+  // Match process-summary details: each session contributes separately, outside the union of observed gaps.
+  // Sweep the endpoints once after sorting, even when the device clocks put sessions out of order.
+  const edges: { at: number; sessions: number; gaps: number }[] = [];
   let total = 0;
   for (const span of spans) {
-    const ms = Date.parse(span.to) - Date.parse(span.from);
-    if (Number.isFinite(ms) && ms > 0) total += ms;
+    const from = Date.parse(span.from), to = Date.parse(span.to);
+    if (!(from < to)) continue;
+    if (gaps.length === 0) total += to - from;
+    else edges.push({ at: from, sessions: 1, gaps: 0 }, { at: to, sessions: -1, gaps: 0 });
+  }
+  for (const gap of gaps) {
+    const from = Date.parse(gap.previousEndedAt), to = Date.parse(gap.nextStartedAt);
+    if (from < to) edges.push({ at: from, sessions: 0, gaps: 1 }, { at: to, sessions: 0, gaps: -1 });
+  }
+  edges.sort((a, b) => a.at - b.at);
+  let previous = 0, active = 0, missing = 0;
+  for (const edge of edges) {
+    if (missing === 0) total += (edge.at - previous) * active;
+    active += edge.sessions;
+    missing += edge.gaps;
+    previous = edge.at;
   }
   return Math.round(total / 60_000);
 }
@@ -113,7 +130,7 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
     },
     editing: {
       label: fill(t.editing.label, { n: count(sessions.count, t.editing.forms) }),
-      value: durationText(minutesOf(items)),
+      value: durationText(minutesOf(items, gaps.items)),
     },
     pastes: {
       items: pastes.listed.map((p) => fill(t.pastes.item, { at: pasteWhen(p.at), n: count(p.characters, t.pastes.forms) })),

@@ -53,16 +53,37 @@ export const groups = {
   drop: { title: "Premještanje", sample: "Kolegij", duration: 340, enter: false, effects: [
     ["Slijetanje",0,3,.96,0,.9],["Poravnanje",-4,0,1,-1,1],["Doskok",0,-7,1.02,0,1],
     ["Smještanje",0,0,.93,0,1],["Utor",4,1,.98,1,1],["Otpuštanje",0,0,1.035,0,.85],["Mirni povratak",0,1,.99,0,.8]
-  ] }
+  ] },
+  focus: { title: "Ulazak u polje", sample: "Pretraži", duration: 380, enter: false, effects: [
+    ["Fokus",0,-2,1.015,0,1],["Dah",0,0,.98,0,1],["Osmijeh",0,-3,1.01,-.4,1],["Pomak",4,0,1,0,1],
+    ["Odjek",0,1,1.02,0,.9],["Uvučeno",0,2,.985,0,.95],["Plutanje",0,-4,1,0,1],["Signal",-3,0,1.01,0,1]
+  ] },
+  expand: { title: "Otvaranje detalja", sample: "Detalji", duration: 365, enter: false, effects: [
+    ["Rast",0,0,1.05,0,1],["Otklon",5,0,1,0,.95],["Iskorak",0,-5,1.03,0,1],
+    ["Naglasak",0,0,.94,0,.9],["Opruga",0,5,.96,0,1],["Zamah",-3,-2,1.03,-1,1]
+  ] },
+  check: { title: "Kućice i prekidači", sample: "Odabir", duration: 305, enter: false, effects: [
+    ["Pečat",0,0,.84,0,1],["Skok",0,-5,1.12,0,1],["Preklop",4,0,1.05,0,1],
+    ["Otkucaj",0,0,1.15,0,1],["Zaokret",0,0,1.02,-7,1],["Klik",0,2,.93,2,1]
+  ] },
 } satisfies Record<string, Group>;
 export type Part = keyof typeof groups;
-export type Motion = Partial<Record<Part, number>>;
+export type Tuning = { strength: number; speed: number };
+export const standard: Tuning = { strength: 135, speed: 100 };
+export type Motion = Partial<Record<Part, number>> & { tuning?: Partial<Record<Part, Tuning>> };
 export const parts = Object.keys(groups) as Part[];
 export function parseMotion(raw: unknown): Motion {
   const clean: Motion = {};
   if (raw && typeof raw === "object") for (const part of parts) {
     const index = (raw as Motion)[part];
-    if (typeof index === "number" && Number.isInteger(index) && groups[part].effects[index]) clean[part] = index;
+    if (typeof index === "number" && Number.isInteger(index) && groups[part].effects[index]) {
+      clean[part] = index;
+      const t = (raw as Motion).tuning?.[part];
+      if (t && Number.isInteger(t.strength) && t.strength >= 50 && t.strength <= 200 &&
+          Number.isInteger(t.speed) && t.speed >= 50 && t.speed <= 150) {
+        (clean.tuning ??= {})[part] = { strength: t.strength, speed: t.speed };
+      }
+    }
   }
   return clean;
 }
@@ -71,15 +92,17 @@ export const reduced = () => document.documentElement.matches('[data-animation="
   || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 const running = new WeakMap<Element, Animation>();
-export function play(target: Element, part: Part, index: number) {
+export function play(target: Element, part: Part, index: number, tuning = standard) {
   const group = groups[part];
   const recipe = group.effects[index];
   if (!recipe || !target.animate || reduced()) return;
   const [, x, y, scale, rotate, opacity] = recipe;
-  const pose = { translate: x + "px " + y + "px", scale: String(scale), rotate: rotate + "deg", opacity };
+  const factor = tuning.strength / 100;
+  const pose = { translate: x * factor + "px " + y * factor + "px", scale: String(1 + (scale - 1) * factor),
+    rotate: rotate * factor + "deg", opacity: Math.max(0, 1 - (1 - opacity) * factor) };
   running.get(target)?.cancel();
   const animation = target.animate(group.enter ? [pose, {}] : [{}, pose, {}], {
-    duration: group.duration, easing: group.enter ? "cubic-bezier(.18,.76,.22,1)" : "ease-in-out",
+    duration: Math.round(group.duration * 100 / tuning.speed), easing: group.enter ? "cubic-bezier(.18,.76,.22,1)" : "ease-in-out",
   });
   running.set(target, animation);
   return animation;

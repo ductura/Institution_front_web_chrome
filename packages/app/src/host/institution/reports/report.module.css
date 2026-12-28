@@ -1,0 +1,26 @@
+.report, .disclosure {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.report {
+  display: grid;
+  gap: var(--space-3, 12px);
+}
+.disclosure > summary, .report summary {
+  cursor: pointer;
+  padding-block: var(--space-3, 12px);
+}
+.report ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.report li {
+  padding-block: var(--space-3, 12px);
+  display: grid;
+  gap: var(--space-1, 4px);
+}
+.report li + li {
+  border-block-start: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.report p { margin: 0; }

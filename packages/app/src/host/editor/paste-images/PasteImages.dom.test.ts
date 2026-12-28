@@ -4,22 +4,24 @@
 import { webcrypto } from "node:crypto";
 
 import { Editor, type JSONContent } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
+import { isAppChange } from "../../../../../../src/components/editor/origin/origin-tracker";
 import type { UploadResult } from "../../../../../../src/components/editor/rich/table-image/attachment";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
-import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/schema";
-import { revisionZeroDocumentV4 } from "../../../../../editor-core/src/document/document/revision-zero";
+import type { CanonicalDocumentV4, CanonicalDocumentV5 } from "../../../../../editor-core/src/document/document/schema";
+import { revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../../../../../editor-core/src/document/document/revision-zero";
 import { replayEvidenceSegmentsV2 } from "../../../../../editor-core/src/document/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "../../../../../editor-core/src/document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../../../../../editor-core/src/document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { changeOf, EvidenceRecorder } from "../../../../../editor-core/src/editor/capture";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
-import { canonicalToTiptapV4, tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
-import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { imageHostHr } from "../image/messages.hr";
 import { pasteImagesHr as t } from "./messages.hr";
 import { captionTitle } from "./paste-images";
@@ -69,18 +71,18 @@ describe("the pictures of a paste from Word", () => {
   let root: Root | undefined;
   let editor: Editor;
   let recorder: EvidenceRecorder;
-  let initial: CanonicalDocumentV4;
+  let initial: CanonicalDocumentV4 | CanonicalDocumentV5;
   let sent: Blob[];
   let answer: (n: number) => UploadResult | Promise<UploadResult>;
   afterEach(() => { act(() => root?.unmount()); editor?.destroy(); document.body.innerHTML = ""; });
 
-  const mount = async () => {
+  const mount = async (version: 4 | 5 = 4) => {
     const node = (n: number, text: string) => ({ type: "paragraph", id: id(n), children: text ? [{ type: "text", text, marks: [] }] : [] });
-    initial = { ...revisionZeroDocumentV4(), nodes: [node(1, "Uvod."), node(2, ""), node(3, "Iza.")] } as unknown as CanonicalDocumentV4;
-    recorder = new EvidenceRecorder(undefined, 4);
+    initial = { ...(version === 5 ? revisionZeroDocumentV5() : revisionZeroDocumentV4()), nodes: [node(1, "Uvod."), node(2, ""), node(3, "Iza.")] } as unknown as CanonicalDocumentV4 | CanonicalDocumentV5;
+    recorder = new EvidenceRecorder(undefined, version);
     editor = new Editor({
       element: document.body.appendChild(document.createElement("div")), enableCoreExtensions: V4_CORE_EXTENSIONS,
-      extensions: createEditorExtensionsV4(), content: canonicalToTiptapV4(initial) as JSONContent,
+      extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(), content: canonicalToTiptapV4(initial) as JSONContent,
     });
     let clock = 0;
     editor.on("transaction", ({ transaction, appendedTransactions }) => {
@@ -93,7 +95,7 @@ describe("the pictures of a paste from Word", () => {
     answer = (n) => ({ ok: true, value: { attachmentId: id(n), attachmentSha256: String(n).repeat(64) } });
     const upload = async (file: Blob) => { sent.push(file); return answer(sent.length); };
     root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root!.render(h(PasteImages, { editor, upload })); });
+    await act(async () => { root!.render(h(PasteImages, { editor, upload, allowAlt: version === 5 })); });
   };
   const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); });
   const paste = async (html: string, more: Record<string, string> = {}, files: File[] = []) => {
@@ -116,8 +118,8 @@ describe("the pictures of a paste from Word", () => {
   const titles = () => editor.state.doc.content.content.filter((b) => b.type.name === "image").map((b) => b.attrs.title ?? null);
   const replays = async () => {
     const built = (await recorder.takeSegment({ documentId: "rad", sessionId: "s", segmentId: "g", evidenceProfileId: "p", sequenceFrom: 1, predecessorSegmentHash: null }))!;
-    const replay = await replayEvidenceSegmentsV2(initial as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(4));
-    const now = tiptapToCanonicalV4(editor.getJSON());
+    const replay = await replayEvidenceSegmentsV2(initial as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(initial.schemaVersion));
+    const now = initial.schemaVersion === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
     expect([replay.ok, now.ok]).toEqual([true, true]);
     expect(replay.ok && JSON.parse(replay.canonicalDocument)).toEqual(now.ok && now.doc);
   };
@@ -166,6 +168,8 @@ describe("the pictures of a paste from Word", () => {
     await paste(p("Prije") + p(img()) + p("Slika 1. Kretanje cijena") + p(img("Karta")));
     expect(offer()).toContain(t.many(2, "Slika 1. Kretanje cijena"));
     await pick(png());
+    expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.altUnavailable);
+    expect(document.querySelectorAll("dialog input")).toHaveLength(1);
     expect(document.querySelector<HTMLInputElement>("dialog input")!.value).toBe("Kretanje cijena");
     await click(imageHostHr.insertLabel);
     expect(shape()).toEqual(["Uvod.", "Prije", "#1", "[Slika nije umetnuta – Karta]", "Iza."]);
@@ -175,6 +179,45 @@ describe("the pictures of a paste from Word", () => {
     await click(imageHostHr.insertLabel);
     expect(shape()).toEqual(["Uvod.", "Prije", "#1", "#2", "Iza."]);
     expect(offer()).toBeNull();
+    await replays();
+  });
+
+  it("keeps a v5 description and caption through a failed upload, refused insertion, undo and replay", async () => {
+    await mount(5);
+    await paste(p("Prije") + p(img()) + p("Slika 1. Kretanje cijena"));
+    const before = shape();
+    await pick(png());
+    const inputs = document.querySelectorAll<HTMLInputElement>("dialog input");
+    expect(inputs).toHaveLength(2);
+    expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.altHint);
+    const type = async (value: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(inputs[1], value);
+      inputs[1]!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await type("x".repeat(501));
+    expect(button(imageHostHr.insertLabel)?.disabled).toBe(true);
+    await type("  Cijena pada do svibnja.  ");
+    answer = () => ({ ok: false, reason: "send" });
+    await click(imageHostHr.insertLabel);
+    expect(shape()).toEqual(before);
+    const key = new PluginKey();
+    editor.registerPlugin(new Plugin({ key, filterTransaction: (tr) => !tr.docChanged }));
+    answer = () => ({ ok: true, value: { attachmentId: id(2), attachmentSha256: "a".repeat(64) } });
+    await click(t.retry);
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe(t.refused);
+    expect(shape()).toEqual(before);
+    editor.unregisterPlugin(key);
+    const inserted = vi.fn();
+    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) inserted(isAppChange(transaction)); });
+    await click(t.retry);
+    expect(sent).toHaveLength(2);
+    expect(inserted).toHaveBeenCalledExactlyOnceWith(true);
+    const image = () => editor.state.doc.content.content.find((b) => b.type.name === "image")?.attrs;
+    expect(image()).toMatchObject({ title: "Kretanje cijena", alt: "Cijena pada do svibnja.", attachmentId: id(2) });
+    await act(async () => { editor.commands.undo(); });
+    expect(shape()).toEqual(before);
+    await act(async () => { editor.commands.redo(); });
+    expect(image()?.alt).toBe("Cijena pada do svibnja.");
     await replays();
   });
 

@@ -5,9 +5,12 @@ import { createPortal } from "react-dom";
 
 import { originalType, PageTypePicker, parseType, usePageType, type PageType } from "./PageType";
 import { defaultPalette, PagePalette, parsePalette, usePalette, type Palette } from "./PagePalette";
+import { usePageZoom } from "./PageZoom";
 import { MotionPicker, useMotion } from "./MotionPicker";
 import { parseMotion, type Motion } from "./motion-catalogue";
 import { SavedLooks } from "./SavedLooks";
+import { readGlass, useWindowGlass, WindowGlass, type Glass } from "./WindowGlass";
+import { AppearanceSections } from "./AppearanceSections";
 import { QuickAppearance } from "./QuickAppearance";
 
 // The panel lives outside the signed-in subtree. Only a regular signed-in page fills this slot.
@@ -75,15 +78,15 @@ function observeTheme(changed: () => void) {
   return () => observer.disconnect();
 }
 
-type Variant = { motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
+type Variant = Glass & { motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
 function fresh(light: boolean): Collection {
   return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
 }
-function read(key: string, light: boolean): Collection {
+function read(key: string, light: boolean, snapshot?: string | null): Collection {
   const fallback = fresh(light);
   try {
-    const raw = localStorage.getItem(key);
+    const raw = snapshot === undefined ? localStorage.getItem(key) : snapshot;
     if (!raw) return fallback;
     const saved = JSON.parse(raw);
     // Migrate both the original background and the A/B comparison without writing on load.
@@ -94,12 +97,28 @@ function read(key: string, light: boolean): Collection {
       const row = entry as Partial<Variant> | null;
       if (!row?.background) continue;
       const name = typeof row.name === "string" ? row.name.trim().slice(0, 28) : "";
-      items.push({ motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
+      items.push({ ...readGlass(row), motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
         background: parseBackground(JSON.stringify(row.background)), type: parseType(row.type) });
     }
     const selected = saved.selected === "b" ? 1 : saved.selected;
     return items.length ? { items, selected: Number.isInteger(selected) && items[selected] ? selected : 0 } : fallback;
   } catch { return fallback; }
+}
+
+// The editor owns its layout. Only carry the active window material into it.
+export function EditorGlass({ owner }: { owner: string }) {
+  const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
+  const key = "ductura.student.background.v1." + owner + (light ? ".light" : "");
+  const raw = useSyncExternalStore(subscribeGlass, () => {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }, () => null);
+  const pair = read(key, light, raw);
+  useWindowGlass(pair.items[pair.selected]!, light);
+  return null;
+}
+function subscribeGlass(refresh: () => void) {
+  window.addEventListener("storage", refresh);
+  return () => window.removeEventListener("storage", refresh);
 }
 
 export function StudentBackground({ owner, route = "" }: { owner: string; route?: string }) {
@@ -110,11 +129,13 @@ export function StudentBackground({ owner, route = "" }: { owner: string; route?
 
 function PageAppearance({ storage, light, route }: { route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
+  const zoom = usePageZoom(storage, slot);
   const [dark, setDark] = useState(() => read(storage, false));
   const [pale, setPale] = useState(() => read(storage + ".light", true));
   const pair = light ? pale : dark;
   const current = pair.items[pair.selected]!;
   const { background: choice, type } = current;
+  useWindowGlass(current, light);
   useMotion(current.motion, route);
   usePageType(type);
   usePalette(current.palette, light);
@@ -214,8 +235,13 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   </fieldset></>;
   const typography = <PageTypePicker value={type} change={next => patch({ type: next })} />;
   return slot ? createPortal(<>{saved}
-    <MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />
-    <PagePalette value={current.palette} light={light} change={palette => patch({ palette })} />
-    {background}{typography}</>, slot) :
+    <AppearanceSections storage={storage} sections={[
+      ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],
+      ["Tipografija", type.face || "Zadano", "M4 19 10 5l6 14M6 14h8m3-4h5m-2.5 0v9", typography],
+      ["Boje i akcenti", "", "M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 3-12-6-12ZM7 11h.2M10 7h.2M15 8h.2", <PagePalette key={String(light) + pair.selected} value={current.palette} light={light} change={palette => patch({ palette })} />],
+      ["Stakleni prozori", current.solid ? "Isključeno" : (current.transparency ?? (light ? 12 : 18)) + "%", "M4 4h12v12H4zM9 19v1h11V9h-1M7 11l4-4", <WindowGlass key={String(light) + pair.selected} value={current} light={light} change={patch} />],
+      ["Uvećanje prikaza", zoom.level + "%", "M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M7 10h6m-3-3v6", zoom.control],
+    ]} motion={<MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />} />
+  </>, slot) :
     <QuickAppearance background={background} type={typography} saved={saved} />;
 }

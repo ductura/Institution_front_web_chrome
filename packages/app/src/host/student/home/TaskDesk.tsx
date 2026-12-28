@@ -1,5 +1,6 @@
 "use client";
 
+import { ReviewIndex } from "../overview/ReviewIndex";
 import { hrCount, searchMatcher } from "@ductura/ui";
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
@@ -65,7 +66,7 @@ function End({ row, now }: { row: TaskRow; now: number }) {
   const text = days === null ? "" : late ? m.endLate : days === 0 ? m.endToday : days === 1 ? m.endTomorrow : m.endDays.replace("{n}", hrCount(days, t.dayForms));
   const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "obavijest" ? m.noticeFirst : null;
   return (
-    <span className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
+    <span data-task-status="" className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
       {text}{state === null ? <Pips id={row.id} /> : <em>{state}</em>}
     </span>
   );
@@ -206,6 +207,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       </>
     )}>
       <Suspense fallback={null}><Guide /></Suspense>
+      {instead === undefined && rows.length > 0 ? <ReviewIndex base={base} rows={rows}/> : null}
       {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
       {now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />}
@@ -222,8 +224,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               <div className={styles.tools}>
                 {arrange ? <p className={styles.quiet}>{t.desk.arrangeHint}</p> : (
                   <div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
-                    <button type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
-                    <button type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
+                    <button data-motion-toggle="" type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
+                    <button data-motion-toggle="" type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
                   </div>
                 )}
                 <span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkingTools, CriterionTools } from "./CriterionTools";
 import { Button, OptionGroup, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -59,8 +60,10 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
 
   if (read === null) return <p role="status">{t.loading}</p>;
   if (read.kind === "textOnly") {
+    const target = boundOf(submission.target);
     return (
       <section aria-label={t.heading}>
+        {target !== undefined && read.rubricVersion === 0 && <WorkingTools key={target ?? "draft"} bound={target} documentId={documentId} call={call} />}
         <PublishAndAnswer documentId={documentId} call={call} submission={submission} rubric={[]} rubricVersion={read.rubricVersion} marks={[]} onSessionEnd={onSessionEnd} />
       </section>
     );
@@ -138,6 +141,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
                 onChange={(value) => enter(mark, { level: value === NONE ? null : (Number(value) as Level) })} />
               {sameRubric && criterion !== null && <CriterionPassages key={read.currentVersion} passages={passages} criterionId={mark.criterionId} title={title} documentId={documentId} call={call}
                 workHref={submission.href} revision={submission.revision} shown={shown} onSessionEnd={onSessionEnd} />}
+              {sameRubric && criterion !== null && shown !== undefined && <CriterionTools key={JSON.stringify([shown,read.currentVersion])} bound={shown} criterionId={mark.criterionId} version={read.currentVersion} documentId={documentId} call={call} />}
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />
               <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>
