@@ -1,0 +1,16 @@
+html .appearancePanel .screenLooks {
+  display:grid;
+  min-width:0;
+  gap:12px;
+  overflow-wrap:anywhere;
+}
+html .appearancePanel .screenLooks label {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;}
+html .appearancePanel .screenLooks select {width:100%;min-width:0;max-width:100%;text-overflow:ellipsis;}
+html .appearancePanel .screenLooks p {font-size:var(--fs-ui);line-height:1.5;margin:0;}
+html .appearancePanel .screenLooks button {
+  min-height:44px;
+  padding:8px 12px;
+  background:var(--appearance-active);
+  border-radius:12px;
+  white-space:normal;
+}

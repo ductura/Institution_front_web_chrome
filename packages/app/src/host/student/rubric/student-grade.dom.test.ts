@@ -39,6 +39,8 @@ describe("student work grade", () => {
     expect(host.textContent).toContain("Razlog: Dorada.");
     expect(host.querySelectorAll("li")).toHaveLength(1);
     expect(host.textContent).toContain(t.historyHeading);
+    expect(host.querySelector("[data-appearance-element=published-grade]")).toBe(host.querySelector("[role=status]"));
+    expect(host.querySelector("[data-appearance-element=grade-history] li")).not.toBeNull();
   });
   it("404 and 401 show nothing about a grade; an error says so and offers a retry", async () => {
     expect((await mount(client(fail(404)))).textContent).toBe("");

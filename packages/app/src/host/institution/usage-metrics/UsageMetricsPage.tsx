@@ -31,7 +31,7 @@ function Active({ metrics }: { metrics: UsageMetrics }) {
   ];
   return (
     <Card level={2} title={t.activeTitle}>
-      <p>{t.chartNote}</p>
+      <p data-appearance-field="chart-description" data-appearance-label="Objašnjenje grafova aktivnosti">{t.chartNote}</p>
       {ROLES.map((role) => (
         <TimeChart key={role} level={3} title={t.roles[role]} times={times}
           series={[{ id: role, label: t.roles[role], values: seriesOf(metrics, role) }]}
@@ -67,7 +67,7 @@ function Flows({ metrics }: { metrics: UsageMetrics }) {
   const teacher = TEACHER_STEPS.map((step) => ({ step, label: t.teacherSteps[step], ...pick(metrics.flows.teacher, step) }));
   return (
     <Card level={2} title={t.flowsTitle}>
-      <p>{t.flowsLead}</p>
+      <p data-appearance-field="flow-intro" data-appearance-label="Uvod u tijek korištenja">{t.flowsLead}</p>
       <Flow title={t.studentFlow} rows={student} />
       <Flow title={t.teacherFlow} note={t.teacherFlowNote} rows={teacher} />
     </Card>

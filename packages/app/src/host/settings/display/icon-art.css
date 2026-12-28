@@ -1,0 +1,14 @@
+html .iconChooser .artTools {background:var(--appearance-wash);padding:10px 12px;border-radius:14px;min-width:0}
+html .iconChooser .artTools summary {cursor:pointer;padding:4px;line-height:1.55}
+html .iconChooser .artTools :is(label,div) {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block:8px;min-height:44px;height:auto;justify-content:space-between}
+html .iconChooser .artTools :is(select,input) {min-height:38px;min-width:0;font:inherit;color:inherit;max-width:100%;border:0;background:var(--appearance-wash);border-radius:8px}
+html .iconChooser .artTools input[type=range] {width:100%;accent-color:var(--panel-accent);margin:0}
+html .iconChooser .artTools button {min-width:0;min-height:44px;border-radius:12px;padding:8px;background:var(--appearance-wash);flex:1;overflow-wrap:anywhere}
+@keyframes icon-lift {50%{translate:0 -3px}}
+@keyframes icon-twist {35%{rotate:-14deg}70%{rotate:8deg}}
+@keyframes icon-pulse {50%{opacity:.45}}
+html .iconChooser .artTools .artColors {display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:4px}
+html .iconChooser .artTools .artColors button{padding:0;display:grid;place-items:center}
+html .iconChooser .artTools .artColors i {display:block;width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1px var(--appearance-line)}
+html .iconChooser .artTools label:has(input[type=checkbox]){display:grid;grid-template-columns:24px minmax(0,1fr)}
+html .iconChooser .artTools input[type=checkbox]{appearance:auto;width:20px;height:20px;min-height:20px;accent-color:var(--panel-accent);margin:0}

@@ -1,0 +1,80 @@
+html .appearancePanel .focusSession {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px; line-height:1.45;
+}
+html .appearancePanel .focusSession :is(.focusChoices,.focusActions) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,76px),1fr)); gap:6px;
+}
+html .appearancePanel .focusSession button {
+  min-height:44px; padding:6px; border-radius:var(--shape-radius,12px); background:var(--appearance-wash);
+  text-align:center; white-space:normal; overflow-wrap:anywhere; min-width:0;
+}
+html .appearancePanel .focusSession button:is(:hover,[aria-pressed=true]) {
+  background:var(--appearance-active); box-shadow:inset 0 0 0 1px var(--panel-accent,currentColor);
+}
+html .appearancePanel .focusSession .windowGlass { text-align:left; gap:8px; padding-inline:10px; }
+html .appearancePanel .focusSession .windowGlass span { flex:none; }
+html .appearancePanel .focusSession .focusBegin { color:var(--card); background:var(--ink); }
+html .appearancePanel .focusSession label,html .appearancePanel .focusClock {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 10px; padding:10px 12px 0; height:auto;
+  align-items:baseline; background:var(--appearance-wash); border:0; border-radius:var(--shape-radius,12px);
+}
+html .appearancePanel .focusSession :is(input,progress) {
+  grid-column:1/-1; width:100%; min-width:0; height:44px; margin:0; accent-color:var(--panel-accent,currentColor);
+}
+html .appearancePanel .focusSession progress { height:6px; margin-block:12px; }
+html .appearancePanel .focusSession :is(label,.focusClock) span { color:var(--panel-accent); font-variant-numeric:tabular-nums; }
+html .appearancePanel .focusSession [role=timer] { font-size:var(--fs-title-sm); }
+@media screen {
+  html[data-focus-session][data-page-appearance] [data-shell][data-ready]:has(> main[data-page])::before {
+    --student-background:var(--ground); --student-light:1;
+  }
+  html[data-focus-session] [data-shell] > main[data-page] :is(button,a,summary,[data-appearance-card],li[data-kind]) {
+    transition-duration:0s !important; animation-duration:.01ms !important; animation-iteration-count:1 !important;
+  }
+  html[data-focus-session=reading] main[data-page] :is(article,section) > p:not(.editor-surface *,[contenteditable] *,[data-sheet] *) {
+    max-inline-size:68ch; line-height:1.7;
+  }
+  html[data-focus-session=reading] main[data-page] [data-task-layout] li[data-kind] > button strong {
+    line-height:1.55; text-wrap:pretty;
+  }
+  html[data-focus-session=writing] main[data-page] [data-task-layout] li:is([data-kind=rad],[data-kind=skica]) > button {
+    box-shadow:inset 3px 0 var(--page-accent,var(--ink));
+  }
+  html[data-focus-session=writing] main[data-page] :is(textarea,input[type=text],input[type=search],[contenteditable=true]):focus {
+    caret-color:var(--ink); outline:2px solid var(--ink); outline-offset:3px;
+  }
+  html[data-focus-session=review] main[data-page] :is([data-task-status],[data-thread-number][data-active=true],time) {
+    text-decoration:underline; text-underline-offset:.2em;
+  }
+  html[data-focus-session=review] main[data-page] :is([aria-selected=true],[data-comment-card]) {
+    outline:1px solid currentColor; outline-offset:2px;
+  }
+  html[data-focus-session][data-focus-quiet] section > [role=status][aria-live=polite] > [data-tone=neutral]:not(:focus-within) {
+    display:none;
+  }
+}
+.focusIndicator {
+  position:fixed; z-index:90; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
+  display:flex; align-items:center; padding:0 6px 0 14px; gap:5px; background:var(--card); color:var(--ink);
+  border-radius:30px; border:1px solid color-mix(in srgb,currentColor 18%,transparent);
+  box-shadow:0 5px 24px #0002; font-size:var(--fs-sm); font-variant-numeric:tabular-nums;
+}
+.focusIndicator strong {display:flex;align-items:center;gap:7px;}
+.focusIndicator strong::before {content:"";width:6px;height:6px;border-radius:100%;background:var(--page-accent,currentColor);}
+.focusIndicator[data-paused] strong::before {opacity:.4}
+.focusIndicator button {display:grid;place-items:center;min-height:44px;min-width:44px;padding:0 7px;border:0;border-radius:24px;color:inherit;background:transparent;font:inherit;}
+.focusIndicator button:hover {background:color-mix(in srgb,currentColor 9%,transparent);}
+@media print {.focusIndicator {display:none}}
+@media screen {
+  html[data-focus-session=writing] :is(.ProseMirror,[contenteditable=true]):focus {caret-color:var(--ink);outline:2px solid color-mix(in srgb,currentColor 30%,transparent);outline-offset:3px}
+  html[data-focus-session=review] [data-thread-number][data-active=true] {outline:2px solid currentColor;outline-offset:2px}
+  html[data-focus-session=reading] [data-editor-chrome] {filter:saturate(.25)}
+  html[data-focus-session=reading] [data-editor-chrome]:is(:focus-within,:hover) {filter:none}
+}
+
+@media screen {
+  html[data-focus-session][data-focus-minimal] :is([data-row-chip][aria-hidden=true],
+  main [data-card-detail]:is([data-card-detail=course],[data-card-detail=weekday],[data-card-detail=progress],[data-card-detail=words],[data-card-detail=edited],[data-card-detail=year],[data-card-detail=assignmentTotal],[data-card-detail=intro],[data-card-detail=instructor])) {
+    display:none;
+  }
+}

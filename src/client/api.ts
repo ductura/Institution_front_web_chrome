@@ -570,6 +570,15 @@ async function callMigrationRoute<Id extends ApiOperationId>(
   if (route.body !== undefined) {
     try {
       requestBody = canonicalJson(wire.body);
+      if (id === "profile.appearance.put") {
+        const { data } = wire.body as Input<"profile.appearance.put">["body"]; // The closed body schema passed above.
+        const encoder = new TextEncoder();
+        const doc: unknown = JSON.parse(data);
+        if (!doc || typeof doc !== "object" || Array.isArray(doc) || !("version" in doc) || doc.version !== 1 ||
+          encoder.encode(data).length > 524288 || encoder.encode(requestBody).length > 1048576) {
+          return { ok: false, status: 0, code: "client_rejected" };
+        }
+      }
     } catch {
       return { ok: false, status: 0, code: "client_rejected" };
     }

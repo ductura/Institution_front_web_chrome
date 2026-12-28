@@ -44,10 +44,10 @@ export function StudentGrade({ documentId, here, call, session }: { documentId: 
   return (
     <Card level={2} title={t.heading}>
       <p>{t.note}</p>
-      <p role="status"><strong>{line(read.grade)}</strong></p>
-      {read.grade.reason !== null && <p>{t.reasonIs(read.grade.reason)}</p>}
+      <p role="status" data-appearance-element="published-grade"><strong>{line(read.grade)}</strong></p>
+      {read.grade.reason !== null && <p data-appearance-element="grade-reason">{t.reasonIs(read.grade.reason)}</p>}
       {earlier.length > 0 && <><h3>{t.historyHeading}</h3>
-        <ul>{earlier.map((g) => <li key={g.id}><time dateTime={g.publishedAt}>{g.publishedAt.slice(0, 10)}</time>{" "}{line(g)}{g.reason !== null && <p>{t.reasonIs(g.reason)}</p>}</li>)}</ul></>}
+        <ul data-appearance-element="grade-history">{earlier.map((g) => <li key={g.id}><time dateTime={g.publishedAt}>{g.publishedAt.slice(0, 10)}</time>{" "}{line(g)}{g.reason !== null && <p>{t.reasonIs(g.reason)}</p>}</li>)}</ul></>}
     </Card>
   );
 }

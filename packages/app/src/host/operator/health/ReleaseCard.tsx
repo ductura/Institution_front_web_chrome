@@ -39,7 +39,7 @@ export default function ReleaseCard({ ownRetry = true }: { ownRetry?: boolean } 
       <ListRows label={t.table}>
         {view.rows.map((row) => <ListRow key={row.id} name={row.label} meta={row.value} />)}
       </ListRows>
-      <p className={styles.line}>{t.note}</p>
+      <p data-appearance-field="release-note" data-appearance-label="Napomena uz izdanje" className={styles.line}>{t.note}</p>
     </Card>
   );
 }

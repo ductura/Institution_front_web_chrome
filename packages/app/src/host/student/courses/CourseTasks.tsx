@@ -35,7 +35,7 @@ function Panel({ row, task, now, base, returnedAt }: { row: TaskRow; task: Cours
     <>
       <div className={look.top}>
         <div><h2>{row.title}</h2></div>
-        <p className={look.when}>
+        <p className={look.when} data-appearance-element="assignment-deadline">
           <b>{row.kind === "predano" ? home.mz.stamp : due === null ? (row.revision ? null : home.mz.noDue) : due.text.charAt(0).toUpperCase() + due.text.slice(1)}</b>
           {shortDateTime(row.dueAt) === "" ? null : <time dateTime={row.dueAt}>{row.kind === "predano" ? t.due.replace("{when}", shortDate(row.dueAt)) : `${weekdayOf(row.dueAt)?.full}, ${shortDateTime(row.dueAt)}`}</time>}
         </p>
@@ -43,7 +43,7 @@ function Panel({ row, task, now, base, returnedAt }: { row: TaskRow; task: Cours
       </div>
       <TaskSheet row={row} reader={reader} href={href} />
       <div className={look.act}>
-        <div>{row.revision ? <p><b>{home.revisionState}</b></p> : task.workState === "not_started" ? <p><b>{home.mz.notStarted}</b></p> : row.kind === "predano" ? <p><b>{home.mz.received}</b></p> : null}</div>
+        <div data-appearance-element="assignment-progress">{row.revision ? <p><b>{home.revisionState}</b></p> : task.workState === "not_started" ? <p><b>{home.mz.notStarted}</b></p> : row.kind === "predano" ? <p><b>{home.mz.received}</b></p> : null}</div>
         <a className={`${look.btn} ${look.main}`} href={href} aria-label={t.openNamed.replace("{action}", action).replace("{title}", row.title)}>{action}{ICONS.arrow}</a>
       </div>
       {row.revision ? <PreviousSubmission task={task} returnedAt={returnedAt} /> : null}

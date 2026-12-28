@@ -42,3 +42,28 @@ it("finds labelled checkboxes, switches and the week toggle separately from ordi
     expect(targets("check").map(item => item.name)).toEqual(["Samo ovaj tjedan", "Zvuk", "Poruke"]);
   } finally { shell.remove(); }
 });
+
+it("allows a requested preview without enabling automatic motion and removes the veil",async()=>{
+  const {play}=await import("./motion-catalogue");
+  const button=document.createElement("button");
+  document.body.append(button);
+  const root=document.documentElement;
+  const before=root.dataset.animation;
+  root.dataset.animation="off";
+  const animate=vi.fn(()=>({cancel:vi.fn()}));
+  Object.assign(button,{animate});
+  vi.spyOn(button,"getBoundingClientRect").mockReturnValue(new DOMRect(30,90,120,40));
+  try{
+    play(button,"press",0);
+    expect(animate).not.toHaveBeenCalled();
+    const stop=previewOnPage(button,"press",0,undefined,true);
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(document.querySelector(".motionVeil")).not.toBeNull();
+    stop();
+    expect(document.querySelector(".motionVeil")).toBeNull();
+    expect(root.dataset.animation).toBe("off");
+  }finally{
+    if(before===undefined)delete root.dataset.animation;else root.dataset.animation=before;
+    vi.restoreAllMocks();button.remove();
+  }
+});

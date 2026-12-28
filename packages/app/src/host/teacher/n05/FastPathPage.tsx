@@ -212,7 +212,7 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
   const text = (
     <>
     <p className={styles.byline}>{fp.textLabel}, {fullName(student)}</p>
-    <article className={styles.document} aria-label={fp.textLabel}>
+    <article data-submitted-text="" className={styles.document} aria-label={fp.textLabel}>
       {textRuns(record.blocks).map((run, i) => {
         if (run.kind === "heading") return <h3 key={i}>{run.texts[0]}</h3>;
         if (run.kind === "bulletItem") return <ul key={i}>{run.texts.map((s, j) => <li key={j}>{s}</li>)}</ul>;

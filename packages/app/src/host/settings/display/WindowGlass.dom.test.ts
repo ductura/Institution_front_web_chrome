@@ -98,3 +98,11 @@ it("previews a preset without saving until click and restores the theme defaults
     env.IS_REACT_ACT_ENVIRONMENT=previous;
   }
 });
+
+it("round-trips the extra notice presets and rejects unsupported scales",async()=>{
+  const {readGlass}=await import("./WindowGlass");
+  for(const notice of ["Obrubljene","Tonirane","Matirane"] as const){
+    expect(readGlass({notice,noticeSize:125})).toMatchObject({notice,noticeSize:125});
+  }
+  expect(readGlass({noticeSize:900}).noticeSize).toBeUndefined();
+});

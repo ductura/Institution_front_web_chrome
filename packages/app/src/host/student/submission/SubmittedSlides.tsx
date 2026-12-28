@@ -20,7 +20,7 @@ function Block({ block }: { block: SlideBlock }) {
 function SlideView({ slide, index, total }: { slide: Slide; index: number; total: number }) {
   const name = fill(t.slideOf, { n: index + 1, total });
   return (
-    <section aria-label={name}>
+    <section aria-label={name} data-submitted-text="">
       <h2 className={styles.name}>{name}</h2>
       <dl className={styles.parts}>
         <div><dt className={styles.label}>{t.layout}</dt><dd className={styles.value}>{layoutNames[slide.layout]}</dd></div>

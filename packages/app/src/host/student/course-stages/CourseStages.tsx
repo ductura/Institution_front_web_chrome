@@ -78,7 +78,7 @@ function Stage({ item, index, current, busy, onSubmit }: { item: StudentMileston
           {item.state === "revision_requested" && revisionDue !== null ? <p className={css.about}>{`${t.revisionDue} ${revisionDue}`}</p> : null}
         </div>
       ) : null}
-      <div id={panel} className={css.files} hidden={!open}>
+      <div data-unfold="" id={panel} className={css.files} hidden={!open}>
         {opened ? <StageVersions milestoneId={item.id} stage={item.title} level={4} /> : null}
       </div>
     </li>

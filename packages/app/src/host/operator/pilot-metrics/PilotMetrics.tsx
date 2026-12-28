@@ -5,6 +5,7 @@ import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
+import { DeskParts } from "../../settings/display/DeskSettings";
 import { OverviewPanel } from "../overview/OverviewPanel";
 import { useHost } from "../../context";
 import { consumptionMessages } from "./consumption/messages.hr";
@@ -88,9 +89,10 @@ export function PilotMetrics() {
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-nf7="OA-1">
       <PageFrame title={t.title} lede={t.lead}>
-        <OverviewPanel attempt={attempt} />
+        <DeskParts board="operator" header={<OverviewPanel attempt={attempt} />} timeline={<>
         <p><a href={appHref(base, CONSUMPTION)}>{consumptionMessages.link}</a></p>
         <p><a href={appHref(base, INSTITUTIONS)}>{institutionsMessages.link}</a></p>
+        </>} tasks={<>
         {view.kind === "loading" && <Card title={t.overview} level={2} busy />}
         {view.kind === "denied" && (
           <>
@@ -107,6 +109,7 @@ export function PilotMetrics() {
         {view.kind === "ready" && (isEmpty(view.data)
           ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
           : <MetricsView data={view.data} />)}
+        </>} />
       </PageFrame>
     </section>
   );

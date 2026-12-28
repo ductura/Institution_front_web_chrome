@@ -299,6 +299,9 @@ describe("Stranica kolegija", () => {
       ["30", "15", "7. tjedan, 13. 11."], ["20", "nema", "Nije navedeno"],
     ]);
     expect(host.textContent).toContain("Ukupno 50, 50 % za prolaz");
+    expect(host.querySelector("[data-appearance-element=course-points]")?.textContent).toContain("Ukupno 50");
+    expect(host.querySelector("[data-appearance-element=course-grades]")?.textContent).toContain("izvrstan");
+    expect(host.querySelector("[data-appearance-element=assignment-deadline]")).not.toBeNull();
     expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).not.toBeNull();
     const merlin = host.querySelector('a[href="https://merlin.example.invalid/kolegij"]');
     expect(merlin?.textContent).toBe("Merlin (otvara se u novoj kartici)");
