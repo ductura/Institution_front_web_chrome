@@ -13,3 +13,9 @@ html .appearancePanel .cardFields [role=switch] {
 .appearancePanel .cardFields [aria-checked=true] i { justify-content:flex-end; background:var(--ink); color:var(--card); }
 .appearancePanel .cardFields > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr)); gap:8px; margin-top:4px; }
 .appearancePanel .cardFields button:disabled { opacity:.53; cursor:default; }
+:is(main,[role=main],[data-page=true]) [data-appearance-field][data-appearance-label][data-appearance-field-hidden] {
+  display:none !important;
+}
+html .appearancePanel .cardFields [data-card-option^="field:"] {
+  background:var(--appearance-active);
+}

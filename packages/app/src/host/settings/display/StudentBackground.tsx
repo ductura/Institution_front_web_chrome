@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore,us
 import { createPortal } from "react-dom";
 
 import { parseShape, ShapeSettings, usePageShape, type PageShape } from "./PageShape";
+import {useUniversalLayout} from "./UniversalLayout";
+import {useEditorLayout} from "./EditorLayout";
 import {useElementStudio} from "./ElementStudio";
 import {useCardFields} from "./CardFields";
 import {useFocusSession} from "./FocusSession";
@@ -126,9 +128,11 @@ function read(key: string, light: boolean, snapshot?: string | null): Collection
   } catch { return fallback; }
 }
 
-// The editor owns its layout. Only carry the active window material into it.
-export function EditorGlass({ owner }: { owner: string }) {
-  useFocusSession({storage:"ductura.student.background.v1."+owner,route:"editor"});
+// Do not apply page scale or typography to authored content.
+export function EditorGlass({ owner,route="",role }: { owner:string;route?:string;role?:string|null }) {
+  const storage="ductura.student.background.v1."+owner;
+  const slot=useContext(BackgroundSlot);
+  const focus=useFocusSession({storage,route,role});
   useSmartTheme("ductura.student.background.v1."+owner);
   useDeskOwner("ductura.student.background.v1." + owner,null);
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
@@ -138,7 +142,27 @@ export function EditorGlass({ owner }: { owner: string }) {
   }, () => null);
   const pair = read(key, light, raw);
   useWindowGlass(pair.items[pair.selected]!, light);
-  return null;
+  const elements=useElementStudio({storage,route,role,light});
+  const editor=useEditorLayout({storage,route,role});
+  const universal=useUniversalLayout({storage,route,role,enabled:!!route&&!editor.hint});
+  const layout=editor.hint?editor:universal;
+  const shortcuts=useSectionShortcuts(storage);
+  if(!route)return null;
+  return <>{elements.layers}
+    {slot?createPortal(<><span hidden data-standalone-tools=""/>
+      <AppearanceSections storage={storage} shortcuts={shortcuts} motion={null} sections={[
+        ["Raspored",layout.hint,"M3 4h18v16H3zM3 10h18M12 10v10",layout.control],
+        ["Uredi element",elements.hint,"M4 3l15 9-7 1-3 7zM13 14a1 1 0 0 0 1 1l5 6",elements.control],
+        ["Fokus",focus.hint,"M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",focus.control],
+      ]}/>
+    </>,slot):<div className="quickAppearance standaloneAppearance">
+      <button className="lookToggle" type="button" aria-label="Izgled" title="Izgled" onClick={()=>window.dispatchEvent(new Event("ductura:appearance"))}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>
+        </svg>
+      </button>
+    </div>}
+  </>;
 }
 function subscribeGlass(refresh: () => void) {
   window.addEventListener("storage", refresh);
@@ -212,6 +236,7 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
   const update = (background: Choice) => patch({ background });
   const snapshot={profile,desk:desk.snapshot,zoom:zoom.level};
   const ready=desk.owner===storage+".desk";
+  const universal=useUniversalLayout({storage,route,role,enabled:!desk.available});
   const elements=useElementStudio({storage,route,role,light});
   const fields=useCardFields({storage,route,role});
   const focus=useFocusSession({storage,route,role});
@@ -407,7 +432,7 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
     {slot ? createPortal(<>{saved}
     <AppearanceSections shortcuts={shortcuts} storage={storage} sections={[
-      ["Raspored", desk.boardTitle, "M3 4h18v16H3zM3 10h18M12 10v10", <LayoutSettings />],
+      ["Raspored", desk.available?desk.boardTitle:universal.hint, "M3 4h18v16H3zM3 10h18M12 10v10", desk.available?<LayoutSettings />:universal.control],
       ["Ikone", "173 × 27", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],
       ["Pozadina", (light ? paleNames[presets.findIndex(row => row[0] === id)] : presets.find(row => row[0] === id)?.[1]) ?? "", "M4 4h16v16H4zM4 17l5-6 4 4 3-3 4 5M15 8h.1", background],
       ["Tipografija", type.face || "Zadano", "M4 19 10 5l6 14M6 14h8m3-4h5m-2.5 0v9", typography],

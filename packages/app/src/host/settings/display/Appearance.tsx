@@ -216,7 +216,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   const [custom, setCustom] = useState(false);
   useEffect(() => {
     if (!slot) return;
-    const sync = () => setCustom(slot.childElementCount > 0);
+    const sync = () => setCustom(slot.childElementCount > 0 && !slot.querySelector('[data-standalone-tools]'));
     sync();
     const observer = new MutationObserver(sync);
     observer.observe(slot, { childList: true });

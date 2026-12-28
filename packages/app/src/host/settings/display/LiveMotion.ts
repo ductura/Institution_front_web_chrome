@@ -7,9 +7,9 @@ const choices: Record<Part, string[]> = {
   check: [toggles, 'input[type=checkbox],input[type=radio]'],
   page: ["h1"],
   tabs: ['[role=group] button[aria-pressed], [role=tab]', 'button[aria-pressed],button[aria-selected]'],
-  hover: ["a[href],button:not(:disabled)"],
+  hover: ["a[href],button:not(:disabled),[role=button]:not([aria-disabled=true])"],
   press: ["button[aria-expanded],button:not([aria-pressed]),a[href]", "button:not(:disabled)"],
-  content: ["section,article,[role=tabpanel],[data-appearance-card]", "li[data-kind]"],
+  content: ["section,article,[role=tabpanel],[data-appearance-card],[data-appearance-element],[data-appearance-block]", "li[data-kind]"],
   dialog: ['dialog[open],[role=dialog]', '[aria-haspopup=dialog]'],
   menu: ['[role=menu],[role=listbox],details[open]','[aria-haspopup=menu],summary,button[aria-expanded]'],
   status: ['[role=status],[role=alert]', '[data-task-status],time'],
@@ -26,8 +26,8 @@ export function targets(part: Part) {
   for (const selector of choices[part]) {
     const scope = selector.startsWith("dialog") ? document : page;
     for (const el of scope.querySelectorAll<HTMLElement>(selector)) {
-      if (results.length >= 50) break;
-      if (el.closest('.appearancePanel,.quickAppearance,[inert],[hidden],.editor-surface,[contenteditable=true],aside') ||
+      if (results.length >= 250) break;
+      if (el.closest('.appearancePanel,.quickAppearance,[inert],[hidden],[disabled],[aria-hidden=true],[aria-disabled=true],.editor-surface,[contenteditable=true],aside,nav,[data-element-editor]') ||
           results.some(item => item.el === el) || el.offsetWidth < 4 || el.offsetHeight < 2) continue;
       const labelled = document.getElementById(el.getAttribute("aria-labelledby") || "");
       const name = (el.getAttribute("aria-label") || labelled?.textContent || el.getAttribute("title") || el.getAttribute("placeholder") ||

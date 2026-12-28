@@ -1,4 +1,5 @@
 "use client";
+import {watchScreen} from "./screen-changes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { targets, previewOnPage, toggles } from "./LiveMotion";
 import { groups, parts, play, reduced, standard, resolveMotion, curves, directions, durationMs, motionStyles, type Tuning, type Motion, type Part } from "./motion-catalogue";
@@ -10,7 +11,7 @@ const entries = {
   menu: '[role="menu"],[role="listbox"],details[open] > :not(summary)',
   loading: '[role="progressbar"],progress,[aria-busy="true"]',
   status: '[role="status"],[role="alert"]',
-  content: 'article,section,[role="tabpanel"],[data-appearance-card]',
+  content: 'article,section,[role="tabpanel"],[data-appearance-card],[data-appearance-element],[data-appearance-block]',
 };
 const selectors = Object.values(entries).join(",");
 
@@ -116,9 +117,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     function schedule(){
       if(!frame)frame=requestAnimationFrame(()=>{frame=0;update();});
     }
-    const observer = new MutationObserver(schedule);
-    const main = document.querySelector("[data-shell] > [data-page]");
-    if (main) observer.observe(main, {childList:true,subtree:true,attributes:true,attributeFilter:["open","aria-busy","hidden"]});
+    const observer=watchScreen(schedule,["open","aria-busy","aria-label","aria-pressed","aria-expanded","title","placeholder","data-appearance-element","data-appearance-block","class"],true);
     window.addEventListener("resize",schedule);
     return () => {
       observer.disconnect();

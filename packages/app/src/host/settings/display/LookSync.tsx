@@ -4,7 +4,7 @@ import {pagePerson} from "@/client/page-person";
 import {personKey} from "../../shell/pins/pins";
 import {createApi} from "@/client/api";
 
-const extras=[".spaces",".light.spaces",".screens",".light.screens",".shortcuts",".schedule",".cardFields"];
+const extras=[".spaces",".light.spaces",".screens",".light.screens",".shortcuts",".schedule",".cardFields",".regions",".editor-layout"];
 const limit=524288;
 type Bundle={dark:unknown;pale:unknown;snapshot:{desk:unknown;zoom:number;profile:unknown}};
 type Props={storage:string;ready:boolean;account:boolean;capture:()=>Bundle;apply:(data:Bundle)=>void};
@@ -21,7 +21,7 @@ function check(data:string){
   }
   for(const suffix of extras){
     const value=doc.options[suffix];
-    if(value===undefined&&suffix===".cardFields")continue;
+    if(value===undefined&&(suffix===".cardFields"||suffix===".regions"||suffix===".editor-layout"))continue;
     if(value!==null&&(typeof value!=="string"||!JSON.parse(value)))throw Error();
   }
   return doc;

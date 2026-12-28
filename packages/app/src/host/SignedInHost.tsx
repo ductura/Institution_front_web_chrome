@@ -187,8 +187,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
         {bar !== null && !ownsSearch && !ended && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
-        {!ended && owner && (ownMain || ownsSearch) && <EditorGlass owner={owner} />}
-        {!ended && bar !== null && owner && !ownMain && !ownsSearch && <StudentBackground account key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
+        {!ended && owner && (ownMain || ownsSearch) && <EditorGlass key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
+        {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground account key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
         <WithPins>{(pins) => (
         <SideShell
           role={role}
@@ -257,7 +257,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (standalone) {
     return cover(
       <EditorSignOutSlot>
-        {!ended && owner && <EditorGlass owner={owner} />}
+        {!ended && owner && <EditorGlass key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
         <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext></StudentToasts>

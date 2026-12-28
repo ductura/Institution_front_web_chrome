@@ -42,3 +42,12 @@ html .elementSheet .elementDone{background:#e7e7e5;color:#151515;box-shadow:0 0 
 html .elementSheet header{position:sticky;top:-14px;background:inherit;z-index:1;margin:-14px -14px 0;padding:10px 12px;backdrop-filter:blur(20px)}
 html .elementSheet header strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 html .elementSheet header button{padding:6px 9px}
+html .elementSheet .elementChoice{
+  display:grid;gap:2px;text-align:start;overflow-wrap:anywhere;line-height:1.35;
+}
+html .elementSheet .elementChoice small{font-size:var(--fs-sm)}
+html .elementSheet :is(button,input,select):focus-visible{
+  outline:2px solid currentColor;outline-offset:2px;
+}
+html .elementSheet input[type=search]{width:100%;font-size:var(--fs-ui)}
+html .elementSheet input::placeholder{color:inherit;opacity:.72}

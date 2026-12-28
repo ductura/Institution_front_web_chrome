@@ -1,4 +1,5 @@
 "use client";
+import {watchScreen} from "./screen-changes";
 import { useLayoutEffect,useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { slots, useDesk,useTrialIcons } from "./DeskSettings";
@@ -61,7 +62,7 @@ export function IconStudio(){
       if(n!==undefined||el.hasAttribute("data-custom-icon"))paintIcon(el,n);
     }
     document.querySelectorAll(targets).forEach(register);
-    const observer=new MutationObserver(records=>{
+    const observer=watchScreen(records=>{
       const changed=new Set<Element>();
       let removed=false;
       for(const r of records){
@@ -78,8 +79,7 @@ export function IconStudio(){
       }
       changed.forEach(register);
       if(removed)for(const el of entries.keys())if(!el.isConnected||el.closest(excluded))forget(el);
-    });
-    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["data-tool","aria-label","title","d","points"]});
+    },["data-tool","aria-label","title","d","points","data-icon-slot"]);
     return ()=>{observer.disconnect();for(const el of entries.keys())forget(el);};
   },[active,owner,picking]);
   useEffect(()=>{
