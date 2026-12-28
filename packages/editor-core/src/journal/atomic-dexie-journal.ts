@@ -1637,21 +1637,21 @@ export class AtomicDexieJournal {
     return this.whileUsable(() => this.db.transaction(
       "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents, this.db.salvage, ...Object.keys(UNSENT_STORES)],
       async (tx) => {
-        if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
+        if (await rows(tx).control.get("logout")) throw new JournalError("logout_in_progress");
         await deleteUnsentRows(tx, documentId);
-        const own = this.db.salvage.where("documentId").equals(documentId);
-        const late = unreceivedKeep(await own.toArray(), await this.db.meta.get(documentId), await this.db.snapshots.get(documentId));
+        const own = rows(tx).salvage.where("documentId").equals(documentId);
+        const late = unreceivedKeep(await own.toArray(), await rows(tx).meta.get(documentId), await rows(tx).snapshots.get(documentId));
         await own.modify((copy) => {
           if (copy.keep !== undefined && copy.id === late?.id) copy.unreceived = copy.keep.document;
           if (copy.keep !== undefined) copy.kept = true;
           delete copy.keep;
         });
-        await this.db.pending.where("documentId").equals(documentId).delete();
-        await this.db.restoreIntents.where("documentId").equals(documentId).delete();
-        await this.db.works.delete(documentId);
-        await this.db.timings.where("documentId").equals(documentId).delete();
-        await this.db.snapshots.delete(documentId);
-        await this.db.meta.delete(documentId);
+        await rows(tx).pending.where("documentId").equals(documentId).delete();
+        await rows(tx).restoreIntents.where("documentId").equals(documentId).delete();
+        await rows(tx).works.delete(documentId);
+        await rows(tx).timings.where("documentId").equals(documentId).delete();
+        await rows(tx).snapshots.delete(documentId);
+        await rows(tx).meta.delete(documentId);
       },
     ));
   }
