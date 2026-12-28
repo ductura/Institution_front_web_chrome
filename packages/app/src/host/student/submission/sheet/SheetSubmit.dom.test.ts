@@ -249,6 +249,10 @@ it("retains the original paragraph focus for other spreadsheet refusals", async 
   send.mockResolvedValueOnce({ kind: "greska", code: "not_open" });
   await press();
   await press(true);
+  // The committed refusal must already have focus, even before another frame.
+  const outcome = document.getElementById("submission-outcome");
+  expect(outcome?.tagName).toBe("P");
+  expect(document.activeElement).toBe(outcome);
   await new Promise<void>((done) => requestAnimationFrame(() => done()));
   expect(document.activeElement).toBe(document.getElementById("submission-outcome"));
   expect(document.body.textContent).not.toContain("novija verzija tablice");

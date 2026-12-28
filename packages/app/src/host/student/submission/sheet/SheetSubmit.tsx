@@ -73,11 +73,16 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   }, [assignmentId, router, signIn, steps]);
   useEffect(() => { if (gate.kind === "signedOut") goToSignIn(signIn); }, [gate.kind, signIn]);
 
-  // Let the alert speak the entire refusal once. The heading receives focus
-  // after the dialog closes, so a repeated Enter cannot activate Reload.
+  // A frame scheduled with setNext can run before React inserts the outcome.
+  // Focus the committed paragraph, or the heading when the alert speaks the full refusal.
   useEffect(() => {
-    if (!next?.focusHeading) return;
-    const heading = document.getElementById(OUTCOME_ID)?.closest("section")?.querySelector("h1");
+    if (!next) return;
+    const outcome = document.getElementById(OUTCOME_ID);
+    if (!next.focusHeading) {
+      outcome?.focus();
+      return;
+    }
+    const heading = outcome?.closest("section")?.querySelector("h1");
     if (!heading) return;
     heading.tabIndex = -1;
     heading.focus();
@@ -97,7 +102,6 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
         return;
       }
       setNext(line);
-      requestAnimationFrame(() => document.getElementById(OUTCOME_ID)?.focus());
     }
   }
   const state = async () => target ? forTarget(target, await stateOf(assignmentId)) : { kind: "nepoznato" as const };
