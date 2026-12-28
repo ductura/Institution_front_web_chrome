@@ -5,6 +5,9 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { BareEditorProvider } from "@/components/editor/LocalDocument";
+import { createTocStore } from "../../../../../editor-core/src/outline/index.ts";
+import { onlyChapterPlugin, showOnlyChapter } from "../left/only-chapter";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { readReviewDoc } from "../../../../../../src/components/editor/review/model";
@@ -43,6 +46,57 @@ describe("the places left for later", () => {
     const e = open("Sve riješeno.");
     expect(nextHole(e.state.doc, 0)).toBeNull();
     expect(jumpToNextHole(e)).toBe(false);
+  });
+
+  it("shares one scan of an immutable document across counts, clicks and view changes", () => {
+    const { doc } = open("Prvi [?].", "Drugi [izvor].").state;
+    const scan = vi.spyOn(doc, "descendants");
+    try {
+      const [a, b] = holePositions(doc);
+      const scope = { start: b!, end: b! + 7 };
+      expect(holePositions(doc, scope)).toEqual([b]);
+      expect(nextHole(doc, 0, scope)).toEqual({ from: b, to: b! + 7 });
+      expect(nextHole(doc, b! + 7, scope)?.from).toBe(b);
+      expect(nextHole(doc, 0)?.from).toBe(a);
+      expect(scan).toHaveBeenCalledOnce();
+    } finally { scan.mockRestore(); }
+  });
+
+  it("updates the row on a view-only change and keeps the overall checks intact", async () => {
+    const e = open("Jedan", "Ovdje [?].", "Dva", "Drugdje [izvor].", "Tri", "Gotovo.");
+    const tr = e.state.tr;
+    e.state.doc.forEach((_node, pos, i) => {
+      if (i % 2 === 0) tr.setNodeMarkup(pos, e.schema.nodes.heading!, { level: 2 });
+    });
+    e.view.dispatch(tr);
+    e.registerPlugin(onlyChapterPlugin());
+    const { doc } = e.state;
+    const entries = createTocStore(e).getSnapshot().entries;
+    const onOpen = vi.fn(), onNextHole = vi.fn();
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const row = () => host.querySelector<HTMLButtonElement>('[data-provjera-row="praznine"]')!;
+    try {
+      await act(async () => root.render(createElement(BareEditorProvider, { editor: e, children:
+        createElement(ProvjeraHome, { doc: readReviewDoc(doc), pmDoc: doc, wordRange: null, restMs: 0, onOpen, onNextHole }),
+      })));
+      expect(row().textContent).toContain("2 mjesta čekaju dopunu");
+      const overall = () => host.querySelector("[data-provjera-count]")!.getAttribute("data-provjera-count");
+      const before = overall();
+      await act(async () => { showOnlyChapter(e, entries[0]!.key); });
+      expect(row().textContent).toContain("1 od 2 u radu");
+      act(() => row().click());
+      expect(onNextHole).toHaveBeenCalledOnce();
+      await act(async () => { showOnlyChapter(e, entries[2]!.key); });
+      expect(row().textContent).toContain("U ovom poglavlju nema oznaka");
+      expect(overall()).toBe(before);
+      act(() => row().click());
+      expect(onOpen).toHaveBeenCalledWith("provjere");
+      expect(onNextHole).toHaveBeenCalledOnce();
+      await act(async () => { showOnlyChapter(e, null); });
+      expect(row().textContent).toContain("2 mjesta čekaju dopunu");
+      expect(e.state.doc).toBe(doc);
+    } finally { act(() => root.unmount()); }
   });
 
   it("says mjesto for one", () => {

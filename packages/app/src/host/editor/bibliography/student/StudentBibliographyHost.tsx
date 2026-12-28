@@ -1,4 +1,5 @@
 "use client";
+import {SourceRecords} from "../SourceRecords";
 
 import { Button, Dialog, FileInput, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
@@ -15,6 +16,7 @@ import {
 } from "./bibliography-model";
 import styles from "./StudentBibliography.module.css";
 import { footnoteList } from "./footnote-list";
+import { bibliographyText } from "./pasted-list";
 import { PastedList } from "./PastedList";
 import { localReferences, planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, entryOfSource, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
@@ -208,7 +210,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
 
   // WEB-LIT-UVOZ: the file import with a preview, and the export, through the server's list of the assignment.
   const fileIo = assignmentId === undefined ? null
-    : <Fold icon="FileText" title={literatureIoHr.heading}><LiteratureIo assignmentId={assignmentId} editable={editable} /></Fold>;
+    : <Fold icon="FileText" title={literatureIoHr.heading}><SourceRecords key={assignmentId} assignmentId={assignmentId} editable={editable}/><LiteratureIo assignmentId={assignmentId} editable={editable} /></Fold>;
 
   // Stays after the last record is settled, so its message is read.
   const heldList = (hadHeld || held.length > 0) && <Fold icon="TriangleAlert" title={t.heldTitle(held.length)}>
@@ -425,6 +427,14 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   };
   const supported = !editor.isDestroyed && Array.isArray(editor.state.doc.attrs.sources);
 
+  const takeBibliography = () => {
+    if (text || editor.isDestroyed || !editor.isEditable) return;
+    const list = bibliographyText(editor.state.doc, MAX_FILE);
+    if (!list) return setResult(t.chooseBibliography);
+    setText(list);
+    setResult("");
+  };
+
   // The dialog has DOM focus; the editor still holds the student's selection.
   // Read only that range, never the clipboard or an unselected document.
   const takeSelection = () => {
@@ -454,6 +464,10 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
     if (plan.added.length > 0) {
       const all = [...(editor.state.doc.attrs.sources as unknown[]), ...plan.added];
       editor.view.dispatch(editor.state.tr.setDocAttribute("sources", all));
+      // A filter can refuse the entire transaction. Keep the input and any pending rows together for retry.
+      const saved = editor.state.doc.attrs.sources;
+      const savedIds = new Set(Array.isArray(saved) ? saved.map((source) => source.id) : []);
+      if (plan.added.some((source) => !savedIds.has(source.id))) return setResult(t.importRefused);
     }
     const waiting = addHeld(held, plan.held);
     const stored = plan.held.length === 0 || writeHeld(documentId, waiting);
@@ -499,7 +513,10 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
         setResult("");
       }}>{listMode ? t.backToFile : t.plainList}</Button>}
       <p>{listMode ? t.listHelp : t.importIntro}</p>
-      {listMode && !text && <Button tone="quiet" onClick={takeSelection}>{t.takeSelection}</Button>}
+      {listMode && !text && <>
+        <Button tone="quiet" onClick={takeSelection}>{t.takeSelection}</Button>
+        <Button tone="quiet" onClick={takeBibliography}>{t.takeBibliography}</Button>
+      </>}
       {!fileRows && <TextArea label={t.importText} value={text} rows={4} onChange={(e) => {
         reading.current++;
         if (input.current) input.current.value = "";

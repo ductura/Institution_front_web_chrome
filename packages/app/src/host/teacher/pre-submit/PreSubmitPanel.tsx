@@ -67,7 +67,7 @@ export function FallbackPanel({ fallback }: { fallback: Fallback }) {
   const region = useRegion("hr");
   const { title, body } = fallbackText(fallback, region);
   return (
-    <WorkPanel id="po-h" title={title ?? text.fallbackTitle} level={2}>
+    <WorkPanel id="po-h" title={title ?? text.fallbackUnavailableTitle} level={2}>
       <p className="note" role="status">{body}</p>
     </WorkPanel>
   );

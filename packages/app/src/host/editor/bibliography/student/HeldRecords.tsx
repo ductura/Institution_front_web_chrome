@@ -6,7 +6,7 @@ import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { addSourceTransaction, editSourceTransaction, sourceDraftOf } from "../../sources-mention/mention-model";
-import { bibSourceLabel, missingFields, type BibSource } from "./bibliography-model";
+import { bibSources, bibSourceLabel, missingFields, type BibSource } from "./bibliography-model";
 import { compareSources, findTwin, known } from "./duplicates";
 import { toDocumentSource } from "./import-refs";
 import { bibliographyStudentHr as t } from "./messages.hr";
@@ -16,6 +16,18 @@ import styles from "./StudentBibliography.module.css";
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 const SHOWN = 50;
 const today = () => new Date().toISOString().slice(0, 10);
+
+const candidates = (sources: readonly BibSource[]) => sources.map((s) => known(s.raw));
+
+function currentTwin({ record, of, doiMatch }: HeldRecord, pool: ReturnType<typeof candidates>) {
+  // The stored id alone cannot establish identity. Prefer the DOI in the live document.
+  if (!doiMatch) return findTwin(record, pool);
+  return findTwin(record, pool.map((candidate) => {
+    const { raw, doi } = candidate;
+    return !doi && raw.id === of && raw.type === doiMatch.type && raw.title === doiMatch.title && raw.year === doiMatch.year
+      ? known(raw, record) : candidate;
+  }));
+}
 
 /** What the form starts from: everything the file gave, so nothing is typed twice. */
 function draftOf({ record }: HeldRecord): SourceDraft {
@@ -39,7 +51,7 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
     settled.current = false;
     (heading.current ?? empty.current)?.focus();
   }, [held]);
-  const pool = useMemo(() => sources.map((s) => known(s.raw)), [sources]);
+  const pool = useMemo(() => candidates(sources), [sources]);
 
   const settle = (item: HeldRecord, text: string) => {
     const rest = held.filter((other) => other !== item);
@@ -60,8 +72,12 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
     if (!sourceDraftOf(stored(), id)) return setMessage(t.heldFailed);
     settle(item, t.heldAdded(name(item)));
   };
-  const merge = (item: HeldRecord, id: string) => {
-    const now = editor.isDestroyed || !editor.isEditable ? null : sourceDraftOf(stored(), id);
+  const merge = (item: HeldRecord, shown: BibSource["raw"]) => {
+    if (editor.isDestroyed || !editor.isEditable) return setMessage(t.heldFailed);
+    const current = currentTwin(item, candidates(bibSources({ attrs: editor.state.doc.attrs })));
+    if (!current || JSON.stringify(current) !== JSON.stringify(shown)) return setMessage(t.heldFailed);
+    const id = String(current.id);
+    const now = sourceDraftOf(stored(), id);
     if (!now) return setMessage(t.heldFailed);
     const { gains } = compareSources(now, item.record);
     const tr = editSourceTransaction(editor.state, id, { ...now, ...gains } as SourceDraft);
@@ -77,7 +93,7 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
     <ul className={styles.list}>
       {held.slice(0, SHOWN).map((item) => {
         const { record } = item;
-        const twin = sources.find((s) => s.id === item.of)?.raw ?? findTwin(record, pool);
+        const twin = currentTwin(item, pool);
         const { gained, differs } = twin ? compareSources(twin, record) : { gained: [], differs: [] };
         const ready = toDocumentSource(record, "00000000-0000-4000-8000-000000000000", today());
         const missing = missingFields({ ...record, accessed: today() });
@@ -93,7 +109,7 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
           {gained.length > 0 && <small>{t.heldGains(gained.join(", "))}</small>}
           {differs.length > 0 && <small>{t.heldDiffers(differs.join(", "))}</small>}
           {editable && open !== item && <div className={styles.row}>
-            {twin && gained.length > 0 && <button type="button" className={o.soft} aria-label={`${t.heldMerge}: ${label}`} onClick={() => merge(item, String(twin.id))}>{t.heldMerge}</button>}
+            {twin && gained.length > 0 && <button type="button" className={o.soft} aria-label={`${t.heldMerge}: ${label}`} onClick={() => merge(item, twin)}>{t.heldMerge}</button>}
             {ready
               ? <button type="button" className={o.quiet} aria-label={`${twin ? t.heldSeparate : t.heldAdd}: ${label}`} onClick={() => add(item, draftOfReady(ready))}>{twin ? t.heldSeparate : t.heldAdd}</button>
               : <button type="button" className={twin ? o.quiet : o.soft} aria-label={`${t.complete}: ${label}`} onClick={() => { setMessage(""); setOpen(item); }}>{t.complete}</button>}

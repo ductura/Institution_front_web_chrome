@@ -65,6 +65,8 @@ export const marksHr = {
   },
   // ED-45 (P2-17): what the popover of one mark offers (INVENTAR §2.6: holeNext, "Provjereno, ukloni").
   actions: {
+    citeStale: "Rad se promijenio. Unos je sačuvan u ovom prozoru. Prije izmjene ponovno otvorite navod.",
+    citeRefused: "Izmjena navoda nije prihvaćena. Pokušajte ponovno.",
     next: "Sljedeće mjesto ›",
     nextSource: "Sljedeći navod bez izvora ›",
     checked: "Provjereno, ukloni oznaku",

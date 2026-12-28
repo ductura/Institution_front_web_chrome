@@ -1,0 +1,8 @@
+.tools {display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-block:16px}
+.tools select {padding:8px 12px;max-width:100%;background:var(--card);color:var(--ink);font:inherit;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:10px}
+.rows {list-style:none;padding:0;margin:0;overflow-wrap:anywhere}
+.rows li {display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.rows li>div {min-width:0;flex:1 1 16rem}
+.rows strong,.rows small {display:block}
+.rows small {margin-top:4px;color:inherit;opacity:.82}
+.rows li>a {max-width:100%}

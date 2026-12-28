@@ -4,8 +4,9 @@ import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV2 } from "@/editor";
+import { createEditorExtensionsV3 } from "@/editor";
 
+import { offerSlashCommands } from "../../../../packages/app/src/host/editor/slash-commands";
 import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
 import { blockInUse, selectionInUse, trackTextFocus } from "../../../../packages/app/src/host/editor/text-focus";
 import { DEFAULT_SHORTCUT_SETTINGS } from "../../../../packages/app/src/host/shell/shortcuts/shell-shortcuts";
@@ -19,11 +20,14 @@ let editor: Editor;
 let stop: () => void;
 beforeEach(() => {
   document.body.innerHTML = `<div id="sheet"></div><input id="note"><button id="tool">Alat</button><div role="dialog"><input id="search"></div>`;
-  editor = new Editor({ element: document.querySelector<HTMLElement>("#sheet")!, extensions: createEditorExtensionsV2(), content: {
+  editor = new Editor({ element: document.querySelector<HTMLElement>("#sheet")!, extensions: createEditorExtensionsV3(), content: {
     type: "doc", content: [
       { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3" }, content: [{ type: "text", text: "Rijeka raste. Potok stoji." }] },
     ] } });
-  stop = trackTextFocus(editor);
+  // V3 is the first document whose selected text can really become a footnote.
+  const withdraw = offerSlashCommands(editor, { fusnota: () => {} });
+  const untrack = trackTextFocus(editor);
+  stop = () => { untrack(); withdraw(); };
 });
 afterEach(() => { stop(); editor.destroy(); document.body.replaceChildren(); });
 

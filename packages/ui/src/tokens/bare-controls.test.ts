@@ -34,10 +34,9 @@ describe("VIZ-POLIR-5: bare native controls", () => {
     expect(block(":where(fieldset:not([class]) fieldset:not([class])) {")).toMatch(/border:\s*0/);
   });
 
-  it("draws its own select arrow only outside the editor's look, where the browser's arrow stays", () => {
-    const arrow = LAYER.split("}").filter((rule) => /select/.test(rule) && /appearance:\s*none/.test(rule));
-    expect(arrow).toHaveLength(1);
-    expect(arrow[0]).toContain("[data-editor-look] *");
-    expect(arrow[0]).toMatch(/background-image:\s*linear-gradient/);
+  it("leaves every select the browser's own arrow, so no form's ground can paint over it", () => {
+    const rules = LAYER.replace(/\/\*[\s\S]*?\*\//g, "").split("}").filter((rule) => /select(?![\w-])/.test(rule.split("{")[0]!));
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.filter((rule) => /appearance:|background-image:|background:/.test(rule))).toEqual([]);
   });
 });

@@ -3,8 +3,11 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { runChecks } from "./checks";
-import { answerChecksRequest, checksRunner, type ChecksRequest, type ChecksResponse, type ChecksWorker } from "./checks-runner";
+import { answerChecksRequest, checksHandler, checksRunner, type ChecksMessage, type ChecksRequest, type ChecksResponse, type ChecksWorker } from "./checks-runner";
 import { reviewDocOf } from "./model";
+import * as lekta from "../../../../packages/app/src/host/editor/lekta-core/lekta-advice.mjs";
+
+vi.mock("../../../../packages/app/src/host/editor/lekta-core/lekta-advice.mjs", { spy: true });
 
 // PERF-12: the checks worker gives the same findings as the checks here, and any failure of it falls back to here.
 const doc = reviewDocOf([
@@ -25,6 +28,7 @@ function fakeWorker(answer: ((request: ChecksRequest) => ChecksResponse | null) 
       const response = answer(structuredClone(request));
       if (response) setTimeout(() => listeners.message?.forEach((l) => l({ data: structuredClone(response) })), 0);
     },
+    respond: (data: ChecksResponse) => listeners.message?.forEach((l) => l({ data })),
     fire: (type: "error" | "messageerror") => listeners[type]?.forEach((l) => l({ data: undefined as never })),
   };
   return worker;
@@ -111,6 +115,107 @@ describe("checksRunner slots (PERF-12B)", () => {
     answerNext();
     expect(await stale).toEqual(expected);
     expect(await newest).toEqual(expected);
+  });
+
+  it("stops a stale scan mid-document without losing Sitnice or the newest Pregled", async () => {
+    const worker = fakeWorker();
+    // Force a worker turn at every checkpoint, independently of wall time.
+    let clock = 0;
+    const handle = checksHandler(worker.respond, () => (clock += 100));
+    const received: ChecksMessage[] = [];
+    worker.postMessage = (message: ChecksMessage) => {
+      received.push(message);
+      void handle(message);
+    };
+    const runner = checksRunner(() => asWorker(worker));
+    const read = new Set<number>();
+    const long = { ...doc, blocks: Array.from({ length: 256 }, (_, i) => ({
+      ...doc.blocks[1]!,
+      get text() { read.add(i); return "Ogledni odlomak [?]."; },
+    })) };
+    const obsolete = new AbortController();
+    const first = runner.run(long, null, {}, "pregled", obsolete.signal);
+    const other = runner.run(doc, ["hole"], {}, "sitnice");
+    const count = read.size;
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThan(long.blocks.length);
+    obsolete.abort();
+    const skipped = new AbortController();
+    const pending = runner.run(long, null, {}, "pregled", skipped.signal);
+    skipped.abort();
+    const enabled = ["hole", "lang", "numcons", "cite", "str"];
+    const newest = runner.run(doc, enabled, {}, "pregled");
+    expect(await first).toEqual([]);
+    expect(await pending).toEqual([]);
+    expect(await other).toEqual(runChecks(doc, ["hole"], {}));
+    expect(await newest).toEqual(runChecks(doc, enabled, {}));
+    expect(read.size).toBe(count);
+    expect(received.map((m) => "cancel" in m ? `cancel ${m.cancel}` : m.id)).toEqual([1, 2, "cancel 1", 4]);
+    expect(worker.terminate).not.toHaveBeenCalled();
+  });
+
+  it.each(["grammar", "numbers"])("stops advice after the first %s batch, then answers the edited work", async (phase) => {
+    const paragraphs = Array.from({ length: 65 }, (_, i) => ({
+      kind: "paragraph" as const, text: `Primjer ${phase === "grammar" ? i : i + 100} sa autorom.`, id: `p${i}`,
+    }));
+    const enabled = ["lang", "numcons", "cite"];
+    const worker = fakeWorker();
+    vi.mocked(lekta.grammarLint).mockClear();
+    vi.mocked(lekta.analyzeNumericConsistency).mockClear();
+    vi.mocked(lekta.submissionLint).mockClear();
+    // Only the first batch of the chosen phase exceeds the worker's time budget.
+    const reached = phase === "grammar" ? lekta.grammarLint : lekta.analyzeNumericConsistency;
+    const handle = checksHandler(worker.respond, () => vi.mocked(reached).mock.calls.length ? 20 : 0);
+    worker.postMessage = (message: ChecksMessage) => { void handle(message); };
+    const runner = checksRunner(() => asWorker(worker));
+    const obsolete = new AbortController();
+    const first = runner.run(reviewDocOf(paragraphs), enabled, {}, "pregled", obsolete.signal);
+    expect(reached).toHaveBeenCalledTimes(1);
+    obsolete.abort();
+    expect(await first).toEqual([]);
+    if (phase === "grammar") {
+      expect(vi.mocked(lekta.grammarLint).mock.calls[0]![0].length).toBeLessThan(paragraphs.length);
+      expect(lekta.analyzeNumericConsistency).not.toHaveBeenCalled();
+    }
+    expect(lekta.submissionLint).not.toHaveBeenCalled();
+    const edited = reviewDocOf([{ kind: "paragraph", text: "Novi uvod." }, ...paragraphs.slice(1).reverse()]);
+    const findings = await runner.run(edited, enabled, {}, "pregled");
+    expect(lekta.submissionLint).toHaveBeenCalledTimes(1);
+    expect(findings).toEqual(runChecks(edited, enabled, {}));
+    expect(findings.filter((f) => f.kind === "lang").map((f) => f.blockId)).toEqual(edited.blocks.slice(1).map((b) => b.id));
+    expect(worker.terminate).not.toHaveBeenCalled();
+  });
+
+  it("falls back for an unsendable result and releases the slot for the next run", async () => {
+    const worker = fakeWorker();
+    const reply = vi.fn(worker.respond).mockImplementationOnce(() => { throw new DataCloneError(); });
+    const handle = checksHandler(reply, () => 0);
+    worker.postMessage = (message: ChecksMessage) => { void handle(message); };
+    const runner = checksRunner(() => asWorker(worker));
+    expect(await runner.run(doc, null, {}, "pregled")).toEqual(expected);
+    expect(reply).toHaveBeenNthCalledWith(2, { id: 1, failed: true });
+    expect(await runner.run(doc, ["hole"], {}, "pregled")).toEqual(runChecks(doc, ["hole"], {}));
+    expect(reply).toHaveBeenCalledTimes(3);
+    expect(worker.terminate).not.toHaveBeenCalled();
+  });
+
+  it("propagates a broken reply channel to the worker error handler", async () => {
+    const reply = vi.fn(() => { throw new DataCloneError(); });
+    const handle = checksHandler(reply, () => 0);
+    await expect(handle({ id: 7, doc, enabled: null, options: {} })).rejects.toBeInstanceOf(DataCloneError);
+    expect(reply).toHaveBeenNthCalledWith(2, { id: 7, failed: true });
+  });
+
+  it("does not recompute an aborted request on worker failure", async () => {
+    const worker = fakeWorker(() => null);
+    const runner = checksRunner(() => asWorker(worker));
+    const controller = new AbortController();
+    const obsolete = runner.run(null as never, null, {}, "pregled", controller.signal);
+    controller.abort();
+    const live = runner.run(doc, null, {}, "pregled");
+    worker.fire("error");
+    expect(await obsolete).toEqual([]);
+    expect(await live).toEqual(expected);
   });
 
   it("stop answers every waiting and held run here, and the next run starts a new worker", async () => {

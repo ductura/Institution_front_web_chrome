@@ -102,6 +102,14 @@ describe("WEB-2158 Karta podrijetla: view", () => {
     expect(out).not.toContain(t.textUnavailable);
   });
 
+  it("limits the absence of marks to this map for zero or typed-only shares", () => {
+    for (const shares of [parts(), parts({ typed: 100 })]) {
+      const out = html(readOfParts(shares));
+      expect(out).toContain("Na ovoj karti nema oznaka.");
+      expect(out).not.toContain("U ovom radu nema lijepljenja");
+    }
+  });
+
   it("shows loading, an error with retry, not found and signed out without switches", () => {
     expect(html({ kind: "loading" })).toContain('aria-busy="true"');
     const failed = html({ kind: "unavailable" });

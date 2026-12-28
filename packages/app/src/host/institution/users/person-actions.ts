@@ -1,7 +1,7 @@
 // IDN-7: the end of a role on a set day, and a person leaving the institution, over the contract:
 //   institution.role-expiry.post        {expiresAt | null, reason | null} -> {changed}
 //   institution.person-offboarding.post {reason} -> {offboardingId | null, revokedRoles, closedSessions}
-// Neither route has a preview or a read of the dates already set. One attempt per call and never a retry.
+// The separate expiry read is shown in the dialog. One attempt per call and never a retry.
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 import { zagrebInstant } from "@/lib/i18n/zagreb";
 

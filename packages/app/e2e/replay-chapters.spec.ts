@@ -17,9 +17,9 @@ const place = (state: State, n: number) => {
   state.doc.descendants((node, pos) => { if (node.attrs.nodeId === id(n)) at = pos; return at < 0; });
   return { at, node: state.doc.nodeAt(at)! };
 };
-const block = (type: string, n: number, text: string, before?: number): V4Edit => (state) =>
+const block = (type: string, n: number, text: string, before?: number, level = 1): V4Edit => (state) =>
   state.tr.insert(before === undefined ? state.doc.content.size : place(state, before).at,
-    v4Schema.nodes[type]!.create({ nodeId: id(n), ...(type === "heading" && { level: 1 }) }, v4Schema.text(text)));
+    v4Schema.nodes[type]!.create({ nodeId: id(n), ...(type === "heading" && { level }) }, v4Schema.text(text)));
 const more = (n: number, words: number): V4Edit => (state) => { const { at, node } = place(state, n); return state.tr.insertText(" " + filler(words, n + words), at + node.nodeSize - 1); };
 const cut = (n: number, part: number): V4Edit => (state) => { const { at, node } = place(state, n); return state.tr.delete(at + 1 + Math.floor(node.content.size * (1 - part)), at + node.nodeSize - 1); };
 const swap = (n: number, words: number): V4Edit => (state) => { const { at, node } = place(state, n); return state.tr.insertText(filler(words, n + 40), at + node.nodeSize - 1 - Math.min(60, node.content.size), at + node.nodeSize - 1); };
@@ -66,6 +66,70 @@ async function open(page: Page, role: ReplayRole, width = 1440) {
 }
 
 for (const role of ["student", "teacher"] as const) {
+  test(`${role}: the chart and scope menu replay the same introduction including its deleted paragraph`, async ({ page }) => {
+    const built = await buildRecordV4([[
+      block("heading", 10, "Uvod"), block("paragraph", 11, "Prvi nacrt."),
+      revise(11, "Prvi", "Drugi"), revise(11, "Drugi", "Treći"), drop(11), block("heading", 20, "Zaključak"),
+    ]]);
+    const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 9,
+      record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    const made = page.locator("[data-made]");
+    await made.getByRole("button", { name: "Uvod", exact: true }).click();
+    await made.getByRole("button", { name: "Reproduciraj poglavlje" }).click();
+    const replay = page.locator("[data-rp-window]");
+    const scope = replay.locator("[data-rp-scope]");
+    const track = replay.getByLabel("Položaj u zapisu");
+    const draft = replay.getByRole("document").locator(`[data-node-id="${id(11)}"]`);
+    const steps = async () => {
+      await expect(scope).toHaveText("Uvod");
+      await track.press("End");
+      const last = await track.getAttribute("aria-valuetext");
+      await track.press("ArrowLeft");
+      await expect(draft).toContainText("Treći");
+      const before = await track.getAttribute("aria-valuetext");
+      await track.press("ArrowLeft");
+      await expect(draft).toContainText("Drugi");
+      return [last, before, await track.getAttribute("aria-valuetext")];
+    };
+    const chart = await steps();
+    const count = await track.getAttribute("max");
+    for (const name of ["Cijeli rad", "Uvod"]) {
+      await scope.click();
+      await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name, exact: true }).click();
+      await expect(scope).toHaveText(name);
+    }
+    await expect(track).toHaveAttribute("max", count!);
+    expect(await steps()).toEqual(chart);
+  });
+
+  test(`${role}: the subheading retains the draft deleted beneath it`, async ({ page }) => {
+    const built = await buildRecordV4([[
+      block("heading", 10, "Uvod"), block("heading", 11, "Cilj", undefined, 2),
+      block("paragraph", 12, "Prvi nacrt."), revise(12, "Prvi", "Drugi"), drop(12), block("heading", 20, "Zaključak"),
+    ]]);
+    const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 9,
+      record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } });
+    await page.goto(path);
+    const made = page.locator("[data-made]");
+    await made.getByRole("button", { name: "Uvod", exact: true }).click();
+    await made.getByRole("button", { name: "Reproduciraj poglavlje" }).click();
+    const replay = page.locator("[data-rp-window]");
+    const scope = replay.locator("[data-rp-scope]");
+    await scope.click();
+    await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name: "Cilj", exact: true }).click();
+    await expect(scope).toHaveText("Cilj");
+    const track = replay.getByLabel("Položaj u zapisu");
+    const draft = replay.getByRole("document").locator(`[data-node-id="${id(12)}"]`);
+    await track.press("End");
+    await expect(draft).toHaveCount(0);
+    await track.press("ArrowLeft");
+    await expect(draft).toContainText("Drugi nacrt.");
+    await track.press("ArrowLeft");
+    await expect(draft).toContainText("Prvi nacrt.");
+  });
+
   test(`${role}: the chapters stand in the order of the work, under the sessions that worked on them`, async ({ page }) => {
     const made = await open(page, role);
     await setTheme(page, "dark");

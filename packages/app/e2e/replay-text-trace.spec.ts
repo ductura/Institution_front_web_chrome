@@ -8,8 +8,9 @@ import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, type V4Edit } from "../../
 const SHOTS = process.env.TRACE_SHOTS;
 const INSERT = " Zalijepljena bilješka o oglednoj anketi među građanima.";
 
-for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) {
-  test(`${role} finds a change by questions, reads the work without an insertion and replays what stayed, ${width} px`, async ({ page }, info) => {
+// Keep the full keyboard flow in each theme. The twelve axe scans together can exceed a single test's budget.
+for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) for (const theme of ["dark", "light"] as const) {
+  test(`${role} finds a change by questions, reads the work without an insertion and replays what stayed, ${width} px, ${theme}`, async ({ page }, info) => {
     const end = (text: string): V4Edit => (s) => s.tr.insertText(text, s.doc.content.size - 1);
     const b = await buildRecordV4([[
       end("Mediji oblikuju javnu raspravu."), end(" Odbačena misao."),
@@ -22,12 +23,10 @@ for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) {
     await page.goto(path + "?promjena=6");
     const pop = page.locator("[data-rp-window]");
     const check = async (name: string) => {
-      for (const theme of ["dark", "light"] as const) {
-        await setTheme(page, theme);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-        await axe(page, info, `${name}-${width}-${theme}`);
-        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}.png` });
-      }
+      await setTheme(page, theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      await axe(page, info, `${name}-${width}-${theme}`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}.png` });
     };
     const openParagraph = async () => {
       await pop.locator("[data-open-paragraph]").first().focus();
@@ -123,4 +122,30 @@ test("practice follows the real sheet and a before view ends the hunt", async ({
   await pop.getByRole("button", { name: "Prikaži stanje prije ove promjene" }).press("Enter");
   await expect(pop.getByRole("document")).not.toContainText("anketi");
   await expect(pop.locator("[data-hunt]")).toHaveCount(0);
+});
+
+test("End on the focused slider after widening the replay updates the sheet and spoken position", async ({ page }) => {
+  const b = await buildRecordV4([[s => s.tr.insertText("Uvod", 1)], [s => s.tr.delete(1, 5)], [s => s.tr.insertText("Uvod!", 1)]]);
+  const { path } = await serveReplay(page, "student", { workId: V4_DOCUMENT_ID, total: 3,
+    record: { startDocument: V4_START_JCS, segments: b.segments, head: b.head, resumeDocuments: {} } });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(path + "?promjena=3");
+  const pop = page.locator("[data-rp-window]");
+  const sheet = pop.getByRole("document");
+  const scope = pop.locator("[data-rp-scope]");
+  const slider = pop.getByLabel("Položaj u zapisu");
+  await expect(sheet).toContainText("Uvod!");
+  await scope.press("Enter");
+  await pop.getByRole("button", { name: /^Ono što je odbačeno/ }).press("Enter");
+  await expect(slider).toHaveAttribute("max", "1");
+  await expect(sheet).not.toContainText("!");
+  await scope.press("Enter");
+  await pop.getByRole("button", { name: "Cijeli rad", exact: true }).press("Enter");
+  await expect(slider).toHaveAttribute("max", "3");
+  await expect(slider).toHaveValue("1");
+  await slider.press("End");
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue("3");
+  await expect(slider).toHaveAttribute("aria-valuetext", /^Promjena 3 od 3/);
+  await expect(sheet).toContainText("Uvod!");
 });
