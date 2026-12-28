@@ -133,7 +133,8 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     warn(reduced());
     if (!reduced() && target?.el.isConnected) cancel.current = previewOnPage(target.el, part, i, settings);
   };
-  const sequence = () => {
+  const startNew = group.effects.findIndex(recipe=>typeof recipe[1]==="string");
+  const sequence = (start:number) => {
     if (cycling) { stop(); cancel.current?.(); return; }
     if (!active || reduced()) { warn(reduced()); return; }
     cycle(true);
@@ -149,7 +150,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
       }
       timer.current = window.setTimeout(() => step(n + 1), group.duration * 100 / tuning.speed + 950);
     }
-    step(0);
+    step(start);
   };
   const slider = (key: keyof Tuning, caption: string, max: number) =>
     <label>{caption}
@@ -191,8 +192,11 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
       <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6Z"/></svg>
       Ponovi na stranici
     </button>
-    <button className="cycleMotion" type="button" disabled={!active} onClick={sequence}>{cycling ? "Zaustavi " + (index + 1) + "/" + group.effects.length : "Isprobaj sve"}</button>
+    <button className="cycleMotion" type="button" disabled={!active} onClick={()=>sequence(0)}>{cycling ? "Zaustavi " + (index + 1) + "/" + group.effects.length : "Isprobaj sve"}</button>
     </div>
+    <button className="tryNewMotion" type="button" disabled={!active || cycling} onClick={()=>sequence(startNew)}>
+      Isprobaj nove efekte ({group.effects.length-startNew})
+    </button>
     {blocked && <p role="status">Animacije su ograničene u postavkama uređaja, kretanja ili stila Fokus.</p>}
     <div className="motionOptions" role="group" aria-label="Isprobaj efekt">
       {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={i === index}

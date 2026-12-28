@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { AppearanceProvider, AppearanceButton } from "./Appearance";
 import { darkColor, parseBackground, EditorGlass, StudentBackground } from "./StudentBackground";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeEach(() => {
+  const proto = HTMLDialogElement.prototype;
+  const { showModal, close } = proto;
+  proto.showModal = function () { this.open = true; };
+  proto.close = function () { this.open = false; };
+  return () => { Object.assign(proto, { showModal, close }); };
+});
 
 it("accepts only known presets, bounded integers and hex colours", () => {
   expect(parseBackground("broken").id).toBe("black");

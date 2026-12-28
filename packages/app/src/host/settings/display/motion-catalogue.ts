@@ -1,8 +1,9 @@
+import { trajectoryFrames, sequences, type Sequence } from "./motion-sequences";
 // Each recipe describes the first pose for an entrance, or the peak of a feedback pulse.
 // Values are pixels, scale, degrees and opacity. Motion always returns to the real layout.
 type Recipe = [string, number, number, number, number, number];
 type Group = { title: string; sample: string; duration: number; enter: boolean; effects: Recipe[] };
-export const groups = {
+const classic = {
   page: { title: "Stranice", sample: "Moji zadaci", duration: 440, enter: true, effects: [
     ["Iz tame",0,0,1,0,0],["Svitanje",0,9,1,0,0],["Spuštanje",0,-14,1,0,.2],
     ["Slijeva",-24,0,1,0,.1],["Zdesna",24,0,1,0,.1],["U daljini",0,0,.965,0,.15],
@@ -67,7 +68,12 @@ export const groups = {
     ["Otkucaj",0,0,1.15,0,1],["Zaokret",0,0,1.02,-7,1],["Klik",0,2,.93,2,1]
   ] },
 } satisfies Record<string, Group>;
-export type Part = keyof typeof groups;
+export type Part = keyof typeof classic;
+type Catalogue = Omit<Group,"effects"> & {effects:(Recipe|Sequence)[]};
+// Persisted indices always refer to the same effect. Append new trajectories after the original poses.
+export const groups = Object.fromEntries((Object.keys(classic) as Part[]).map(part=>[
+  part,{...classic[part],effects:[...classic[part].effects,...sequences[part]]}
+])) as Record<Part,Catalogue>;
 export type Tuning = { strength: number; speed: number };
 export const standard: Tuning = { strength: 135, speed: 100 };
 export type Motion = Partial<Record<Part, number>> & { tuning?: Partial<Record<Part, Tuning>> };
@@ -91,16 +97,27 @@ export function parseMotion(raw: unknown): Motion {
 export const reduced = () => document.documentElement.matches('[data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]')
   || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
+function isSequence(recipe:Recipe|Sequence):recipe is Sequence {
+  return typeof recipe[1] === "string";
+}
 const running = new WeakMap<Element, Animation>();
 export function play(target: Element, part: Part, index: number, tuning = standard) {
   const group = groups[part];
   const recipe = group.effects[index];
   if (!recipe || !target.animate || reduced()) return;
+  running.get(target)?.cancel();
+  if (isSequence(recipe)) {
+    const animation=target.animate(trajectoryFrames(recipe,group.enter,tuning.strength),{
+      duration:Math.round(Math.max(420,group.duration,recipe.length*90)*100/tuning.speed),
+      easing:group.enter?"cubic-bezier(.24,.62,.34,1)":"ease-in-out",
+    });
+    running.set(target,animation);
+    return animation;
+  }
   const [, x, y, scale, rotate, opacity] = recipe;
   const factor = tuning.strength / 100;
   const pose = { translate: x * factor + "px " + y * factor + "px", scale: String(1 + (scale - 1) * factor),
     rotate: rotate * factor + "deg", opacity: Math.max(0, 1 - (1 - opacity) * factor) };
-  running.get(target)?.cancel();
   const animation = target.animate(group.enter ? [pose, {}] : [{}, pose, {}], {
     duration: Math.round(group.duration * 100 / tuning.speed), easing: group.enter ? "cubic-bezier(.18,.76,.22,1)" : "ease-in-out",
   });
