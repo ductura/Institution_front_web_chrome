@@ -11,7 +11,7 @@ import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../
 import { requestImportText } from "./import-text-request";
 
 let current: Editor | null = null;
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalIsolatedEditIfAny: () => ({ run: async () => ({ kind: "unchanged", before: { revision: 1 } }) }), useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
 const point = vi.hoisted(() => ({ save: vi.fn(async (): Promise<unknown> => ({ kind: "saved", revision: 1 })) }));
 vi.mock("@/client/time-machine", () => ({ postTimeMachineCheckpoint: point.save }));
 const toasts: string[] = [];
@@ -72,6 +72,24 @@ describe("ImportTextHost", () => {
     await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Umetni tekst"))!.click(); });
     expect(current!.getText()).toBe("Moj tekst.");
     expect(document.querySelector("dialog")!.textContent).toContain("Nismo uspjeli sačuvati stanje prije uvoza");
+  });
+
+  it("keeps the original and the pending input when another tab has saved a newer revision", async () => {
+    await render(true);
+    requestImportText();
+    await act(async () => {});
+    const area = document.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Ljetni se plodovi beru ranije.");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { document.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
+    point.save.mockResolvedValueOnce({ kind: "saved", revision: 2 });
+    await act(async () => { [...document.querySelectorAll("button")].find(b => b.textContent?.includes("Umetni tekst"))!.click(); });
+    expect(current!.getText()).toBe("Moj tekst.");
+    expect(document.querySelector("textarea")?.value).toBe("Ljetni se plodovi beru ranije.");
+    expect(document.querySelector("dialog")!.textContent).toContain("Rad se promijenio");
+    expect(toasts).toEqual([]);
   });
 
   it("does not paste or announce success after editing ends while saving the checkpoint", async () => {
