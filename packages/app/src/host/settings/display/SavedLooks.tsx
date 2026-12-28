@@ -2,6 +2,7 @@
 import { useId, useRef, useState } from "react";
 
 type Props = {
+  exportLook:()=>string;
   names: string[];
   active: number;
   choose: (index: number) => void;
@@ -10,7 +11,7 @@ type Props = {
   remove: () => void;
 };
 
-export function SavedLooks({ names, active, choose, rename, copy, remove }: Props) {
+export function SavedLooks({ exportLook, names, active, choose, rename, copy, remove }: Props) {
   const [shown, show] = useState(false);
   const [mode, set] = useState<"list" | "rename" | "copy" | "remove">("list");
   const [name, edit] = useState("");
@@ -46,6 +47,10 @@ export function SavedLooks({ names, active, choose, rename, copy, remove }: Prop
             <button type="button" onClick={() => { edit(title ?? ""); set("rename"); }}>Preimenuj</button>
             {names.length > 1 && <button type="button" onClick={() => set("remove")}>Obriši</button>}
           </footer>
+          <button type="button" className="exportLook" onClick={async ()=>{
+            const {downloadBlob}=await import("../../../../../../src/components/editor/EarlierDraft");
+            downloadBlob(new Blob([exportLook()],{type:"application/json"}),"Ductura-izgled-"+(active+1)+".json");
+          }}>Izvezi aktivni izgled (.json)</button>
         </> : <>
           {mode === "remove" ? <p>Izgled „{title}” bit će trajno obrisan.</p> : <>
             {mode === "copy" && <p>Počni s kopijom izgleda „{title}”.</p>}

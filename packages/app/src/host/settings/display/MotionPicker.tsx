@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { targets, previewOnPage, toggles } from "./LiveMotion";
-import { groups, parts, play, reduced, standard, type Tuning, type Motion, type Part } from "./motion-catalogue";
+import { groups, parts, play, reduced, standard, resolveMotion, curves, directions, durationMs, motionStyles, type Tuning, type Motion, type Part } from "./motion-catalogue";
 
 const page = '[data-shell] > [data-page="true"]';
 const excluded = '.quickAppearance,.appearancePanel,.editor-surface,[contenteditable=true],[data-shell] > aside,[data-shell] > nav';
@@ -14,7 +14,8 @@ const entries = {
 };
 const selectors = Object.values(entries).join(",");
 
-export function useMotion(value: Motion, route: string) {
+export function useMotion(settings: Motion, route: string) {
+  const value=useMemo(()=>resolveMotion(settings),[settings]);
   const last = useRef<string | null>(null);
   useEffect(() => {
     const changed = last.current !== route;
@@ -96,12 +97,14 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
   const cancel = useRef<(() => void) | undefined>(undefined);
   const [opened, open] = useState(false);
   const [custom, tune] = useState<Tuning>();
-  const tuning = custom ?? value.tuning?.[part] ?? standard;
+  const [advanced,more]=useState(false);
+  const effective=useMemo(()=>resolveMotion(value),[value]);
+  const tuning = custom ?? effective.tuning?.[part] ?? standard;
   const [cycling, cycle] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const stop = () => { window.clearTimeout(timer.current); cycle(false); };
   const group = groups[part];
-  const index = trial ?? value[part] ?? 0;
+  const index = trial ?? effective[part] ?? 0;
   useEffect(() => {
     if (!opened) return;
     const update = () => {
@@ -148,19 +151,36 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
         const a = option.getBoundingClientRect(), b = row.getBoundingClientRect();
         row.scrollBy(a.left - b.left + (a.width - b.width) / 2, a.top - b.top + (a.height - b.height) / 2);
       }
-      timer.current = window.setTimeout(() => step(n + 1), group.duration * 100 / tuning.speed + 950);
+      timer.current = window.setTimeout(() => step(n + 1), durationMs(part,i,tuning)+(tuning.delay??0)+950);
     }
     step(start);
   };
-  const slider = (key: keyof Tuning, caption: string, max: number) =>
-    <label>{caption}
-      <input type="range" min="50" max={max} step="5" value={tuning[key]} aria-valuetext={tuning[key] + " %"}
-        onChange={event => {
-          const next = { ...tuning, [key]:event.target.valueAsNumber };
-          tune(next);
-          preview(index, active, next);
+  const adjust=(next:Tuning)=>{
+    tune(next);
+    preview(index,active,next);
+  };
+  const slider = (key:"strength"|"speed"|"duration"|"delay"|"elasticity",caption:string,max:number,min=50,unit=" %")=>{
+    const n=tuning[key] ?? (key==="duration"?durationMs(part,index,tuning):0);
+    return <label><span>{caption} <span aria-hidden="true">{n}{unit}</span></span>
+      <input type="range" min={min} max={max} step={key==="duration"?1:5} value={n} aria-valuetext={n+unit}
+        onChange={event=>{
+          const next={...tuning,[key]:event.target.valueAsNumber};
+          if(key==="speed")delete next.duration;
+          if(key==="duration")next.speed=100;
+          adjust(next);
         }} />
     </label>;
+  };
+  const setStyle=(name:string)=>{
+    const next={...value};
+    const style=motionStyles.find(key=>key===name);
+    if(style)next.style=style;
+    else delete next.style;
+    const applied=resolveMotion(next);
+    tune(undefined);
+    change(next);
+    preview(applied[part]??0,active,applied.tuning?.[part]??standard);
+  };
   return <details className="motionCatalogue" onToggle={event => {
     stop(); open(event.currentTarget.open);
     const panel = event.currentTarget.closest(".appearancePanel");
@@ -187,6 +207,14 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     </label> : <p role="status">Ovaj dio trenutačno nije prikazan. Otvori ga za pregled ili odaberi drugu skupinu.</p>}
     {active && part === "dialog" && active.el.matches("[aria-haspopup=dialog]") &&
       <small>Za pregled otvaranja odaberi efekt pa otvori dijalog na stranici.</small>}
+    <div className="motionStyle">
+      <label>Stil animacija
+        <select value={value.style??"Custom"} onChange={e=>setStyle(e.target.value)}>
+          {["Custom",...motionStyles].map(key=><option key={key}>{key}</option>)}
+        </select>
+      </label>
+      <small>{value.style?"Ručni odabiri imaju prednost pred stilom.":"Custom koristi samo ručno odabrane efekte."}</small>
+    </div>
     <div className="motionPlay">
     <button className="repeatMotion" type="button" disabled={!active} onClick={() => preview(index)}>
       <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6Z"/></svg>
@@ -202,22 +230,47 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
       {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={i === index}
         onPointerEnter={e=>{if(e.pointerType==="mouse" && !cycling && active && !reduced()){
           cancel.current?.();cancel.current=previewOnPage(active.el,part,i,tuning);
-        }}} onClick={() => preview(i)}>{i === value[part] && "✓ "}{name}</button>)}
+        }}} onClick={() => preview(i)}>{i === effective[part] && "✓ "}{name}</button>)}
     </div>
     <div className="extraRow" role="group" aria-label="Predlošci animacije">
       {([["Suptilno",55,85],["Prirodno",100,100],["Živahno",145,125]] as const).map(([name,strength,speed])=>
         <button type="button" key={name} aria-pressed={tuning.strength===strength&&tuning.speed===speed}
-          onClick={()=>{const preset={strength,speed};tune(preset);preview(index,active,preset);}}>{name}</button>)}
+          onClick={()=>{const preset={...tuning,strength,speed};delete preset.duration;tune(preset);preview(index,active,preset);}}>{name}</button>)}
     </div>
     <div className="motionTune">{slider("strength","Intenzitet",200)}{slider("speed","Brzina",150)}</div>
-    <small aria-live="polite">Pregled: {group.effects[index]?.[0]} / Spremljeno: {group.effects[value[part] ?? -1]?.[0] ?? "Zadano"}</small>
+    <button className="motionMore" type="button" aria-expanded={advanced} onClick={()=>more(!advanced)}>
+      Prilagodi kretanje <span aria-hidden="true">{advanced?"−":"+"}</span>
+    </button>
+    {advanced && <div className="motionAdvanced">
+      <div className="motionTune">
+        {slider("duration","Trajanje",1600,80," ms")}
+        {slider("delay","Odgoda",400,0," ms")}
+      </div>
+      <div className="motionTune">
+        <label>Krivulja
+          <select value={tuning.curve??"auto"} onChange={e=>adjust({...tuning,curve:e.target.value as Tuning["curve"]})}>
+            {Object.entries(curves).map(([key,title])=><option key={key} value={key}>{title}</option>)}
+          </select>
+        </label>
+        <label>Smjer
+          <select value={tuning.direction??"auto"} onChange={e=>adjust({...tuning,direction:e.target.value as Tuning["direction"]})}>
+            {Object.entries(directions).map(([key,title])=><option key={key} value={key}>{title}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="motionTune">{slider("elasticity","Elastičnost",100,0)}<button type="button" onClick={()=>adjust(standard)}>Vrati parametre</button></div>
+    </div>}
+    <small aria-live="polite">Pregled: {group.effects[index]?.[0]} / Spremljeno: {group.effects[effective[part] ?? -1]?.[0] ?? "Zadano"}</small>
     <div className="motionActions">
       <button type="button" onClick={() => { stop(); change({ ...value, [part]: index, tuning:{ ...value.tuning, [part]:tuning } }); }}>Primijeni efekt</button>
       <button type="button" onClick={() => {
         stop(); cancel.current?.(); tune(undefined);
-        const next = { ...value, tuning:{ ...value.tuning } };
-        delete next.tuning[part];
+        const next:Motion={...value};
+        const remaining={...value.tuning};
+        delete remaining[part];
         delete next[part];
+        if(Object.keys(remaining).length)next.tuning=remaining;
+        else delete next.tuning;
         change(next);
         setTrial(undefined);
       }}>Vrati zadano</button>
