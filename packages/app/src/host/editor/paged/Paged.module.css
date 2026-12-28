@@ -46,6 +46,8 @@
 .gap > :global(.ductura-page-gap__h) { height: var(--pg-mt); }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
 .gap[data-end] { margin-bottom: calc(-1 * var(--pg-mb)); }
+/* Let the final float sit above the empty paper while keeping that paper clickable beside it. */
+:global(.ProseMirror) + .gap[data-end] { position: static; }
 .gap[data-end] > :global(.ductura-page-gap__g), .gap[data-end] > :global(.ductura-page-gap__h) { display: none; }
 @media print { .gap { display: none !important; } }
 
