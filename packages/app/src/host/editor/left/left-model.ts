@@ -117,7 +117,9 @@ export function withText(map: TextMap, key: string, text: string): TextMap {
 
 export type StashItem = { readonly id: string; readonly text: string; readonly at: string };
 export const MAX_STASH = 50;
+export const MAX_STASH_TEXT = 20_000;
 
+// Only new snippets have a length limit. Earlier versions stored longer text that must survive a read and rewrite.
 /** Reads above the limit of new pieces: the undo of "Vrati" may put one back on a list filled up since. */
 export function parseStash(raw: unknown): StashItem[] {
   if (!Array.isArray(raw)) return [];
