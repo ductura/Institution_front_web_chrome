@@ -13,6 +13,21 @@ const grid = (page: Page) => page.locator("[data-quick-table]");
 const dot = (page: Page) => page.locator("[data-editor-ring] button[data-on]");
 const part = (page: Page, name: string) => page.locator("[data-editor-ring]").getByRole("menuitem", { name, exact: true });
 
+// The SVG label can already have a stable box during its staggered opening delay,
+// while still invisible and inside the hub. Wait for the ring to finish unfolding
+// and verify which wedge is highlighted before clicking the visible word.
+async function clickPart(page: Page, name: string) {
+  const item = part(page, name);
+  await expect(item).toBeVisible();
+  await expect.poll(() => item.evaluate(el =>
+    el.closest('[role="menu"]')!.parentElement!.getAnimations({ subtree: true }).length,
+  )).toBe(0);
+  const word = item.locator("text");
+  await word.hover();
+  await expect(item).toHaveAttribute("data-hot", "true");
+  await word.click();
+}
+
 async function openGrid(page: Page, editor: Locator, keys = false) {
   const lines = editor.locator(":scope > p");
   if (keys) {
@@ -33,9 +48,9 @@ async function openGrid(page: Page, editor: Locator, keys = false) {
   } else {
     await lines.nth(1).click();
     await dot(page).click();
-    await part(page, "Svi alati").locator("text").click();
+    await clickPart(page, "Svi alati");
     await expect(page.getByRole("menu", { name: "Svi alati" })).toBeVisible();
-    await part(page, "Mreža za tablicu").locator("text").click();
+    await clickPart(page, "Mreža za tablicu");
   }
   await expect(grid(page).locator("[data-table-size] button")).toHaveCount(32);
   await expect(grid(page).locator('[aria-pressed="true"]')).toBeFocused();
