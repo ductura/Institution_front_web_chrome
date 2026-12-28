@@ -1,5 +1,5 @@
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
-import { inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
+import { inOrder, stepsNotReceivedLine, stepsNotReceivedOf, zagrebPair } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { countHr } from "../../../../../../../src/lib/i18n/hr.ts";
 import { zagrebOffset } from "../../../../../../../src/lib/i18n/zagreb.ts";
 
@@ -44,7 +44,10 @@ export function spanText(span: Span): string {
   const from = dayOf(span.from);
   const to = dayOf(span.to);
   if (from === null || to === null) return fill(t.sessions.span, { from: span.from, to: span.to });
-  if (from === to) return fill(t.sessions.span, { from: `${from}, ${hourOf(span.from)}`, to: hourOf(span.to) });
+  if (from === to) {
+    const times = zagrebPair(span.from, span.to, hourOf);
+    return fill(t.sessions.span, { from: `${from}, ${times.from}`, to: times.to });
+  }
   return fill(t.sessions.span, { from: `${from}, ${hourOf(span.from)}`, to: `${to}, ${hourOf(span.to)}` });
 }
 
@@ -115,11 +118,12 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
   const hasGaps = summary.recordState === "has_gaps";
   const first = items.reduce<string | null>((min, s) => (min === null || s.from < min ? s.from : min), null);
   const last = items.reduce<string | null>((max, s) => (max === null || s.to > max ? s.to : max), null);
-  const period: Period = first === null || last === null
-    ? { kind: "none", text: t.period.none }
-    : submitted
-      ? { kind: "rows", rows: [{ label: t.period.first, value: at(first) }, { label: t.period.last, value: at(last) }] }
-      : { kind: "rows", rows: [{ label: t.period.soFar, value: range(first, last) }] };
+  let period: Period;
+  if (first === null || last === null) period = { kind: "none", text: t.period.none };
+  else if (submitted) {
+    const times = zagrebPair(first, last, at);
+    period = { kind: "rows", rows: [{ label: t.period.first, value: times.from }, { label: t.period.last, value: times.to }] };
+  } else period = { kind: "rows", rows: [{ label: t.period.soFar, value: range(first, last) }] };
   return {
     intro: submitted ? undefined : t.beforeSubmit,
     period,
@@ -138,7 +142,7 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
     },
     gaps: {
       items: gaps.items.map((g) => inOrder(g.previousEndedAt, g.nextStartedAt)
-        ? fill(t.gaps.item, { from: at(g.previousEndedAt), to: at(g.nextStartedAt) })
+        ? fill(t.gaps.item, zagrebPair(g.previousEndedAt, g.nextStartedAt, at))
         : fill(t.gaps.itemBefore, { to: at(g.nextStartedAt) })),
       declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, at, zagrebOffset)),
       hint: gaps.items.length > 0 && !submitted ? t.gaps.noteHint : undefined,

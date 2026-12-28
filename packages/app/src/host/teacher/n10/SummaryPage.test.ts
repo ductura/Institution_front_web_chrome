@@ -368,3 +368,18 @@ describe("N-10 SummaryPage, steps not received (OS-2)", () => {
     }
   });
 });
+
+it("distinguishes the repeated hour in both periods, session and observed break", async () => {
+  const from = "2026-10-25T00:55:00.000Z", to = "2026-10-25T01:06:00.000Z";
+  const host = await show(fakeN10Port({
+    ...FAKE_SUMMARY, sessions: { ...FAKE_SUMMARY.sessions, count: 1, items: [{ from, to }] },
+    gaps: { evidenceKind: "observed", items: [{ previousEndedAt: from, nextStartedAt: to }] },
+  }));
+  const first = "25. 10. 2026. u 02:55 (UTC+2)", last = "25. 10. 2026. u 02:06 (UTC+1)";
+  expect(host.textContent).toContain(`${first}, ${last}`);
+  const period = [...host.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === "Razdoblje rada");
+  expect(period?.textContent).toContain(first);
+  expect(period?.textContent).toContain(last);
+  expect(host.textContent).toContain("25. 10. 2026., 2:55 (UTC+2) do 2:06 (UTC+1)");
+  expect(host.textContent).toContain(`Od verzije ${first} do verzije ${last}.`);
+});
