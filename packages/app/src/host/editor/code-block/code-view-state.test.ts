@@ -2,9 +2,11 @@
 // The listing decorations are kept in plugin state: plain typing outside a code block only moves them, every other edit rebuilds them.
 import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { codeViewKey, codeViewPlugin, highlightDecorations } from "./code-view";
+
+import { loadHighlightEngine } from "./highlight";
 
 const schema = new Schema({
   nodes: {
@@ -18,6 +20,8 @@ const p = (t: string) => schema.node("paragraph", null, t ? [schema.text(t)] : [
 const code = (t: string) => schema.node("codeBlock", { language: "javascript" }, [schema.text(t)]);
 const stateOf = () => EditorState.create({ doc: schema.node("doc", null, [p("Prvi"), code("let a = 1;"), p("Treći"), code("let b = 2;")]), plugins: [codeViewPlugin(() => undefined)] });
 const shape = (set: ReturnType<typeof highlightDecorations> | undefined) => (set?.find() ?? []).map((d) => [d.from, d.to, JSON.stringify(d.spec)]).sort();
+
+beforeAll(loadHighlightEngine);
 
 describe("code block decorations in plugin state", () => {
   it("equal a fresh pass after typing outside a code block, inside one, and after a split", () => {

@@ -17,6 +17,7 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { useReportGroupCount } from "../../../../../../src/components/editor/layout-prefs/panel-counts";
 import { readIgnored, splitIgnored } from "../../../../../../src/components/editor/review/ignored";
 import { useChecks } from "../../../../../../src/components/editor/review/use-checks";
+import { CheckCountAnnouncement } from "./CheckCountAnnouncement";
 import { requestPregledView } from "./pregled-view";
 import { HIDDEN_VIEW_DELAY_MS, useSettledValue, ViewShownContext } from "./use-settled-value";
 import { summaryLine, uputeHr as t, uputeSummary } from "./upute-model";
@@ -63,6 +64,8 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
   useReportGroupCount("review", summary?.places ?? 0);
 
   return <div data-upute="">
+    <CheckCountAnnouncement key={documentId} editor={editor} doc={doc}
+      summary={ids === null ? null : summary} />
     <h3>{t.task}</h3>
     <div>{task}</div>
     <h3>{t.checks}</h3>

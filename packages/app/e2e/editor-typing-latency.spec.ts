@@ -134,12 +134,46 @@ async function openLongDocument(page: Page, commits: { at: number; length: numbe
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 30_000 });
   await skipGuide(page);
+  // On a slow mobile open the first-visit tour can appear after skipGuide's initial wait.
+  if (page.viewportSize()?.width === 360) {
+    await page.addLocatorHandler(page.getByRole("button", { name: "Preskoči vodič" }),
+      (button) => button.click(), { noWaitAfter: true });
+  }
   await expect.poll(() => editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).count(), { timeout: 30_000 }).toBeGreaterThan(paragraphs / 2);
-  // A placeholder (a paragraph far from the screen, once the window has settled) stands for one paragraph of WORDS_PER_PARAGRAPH words.
-  const words = await editor.evaluate((el, perParagraph) => (el.textContent ?? "").split(/\s+/).filter(Boolean).length + el.querySelectorAll(".long-chapter-placeholder").length * perParagraph, WORDS_PER_PARAGRAPH);
-  expect(words).toBeGreaterThan(paragraphs * WORDS_PER_PARAGRAPH * 0.93);
+  // The DOM joins adjacent paragraphs and contains page numbers and placeholders. Count
+  // the opened document before sampling, without asking the browser to lay out the text.
+  const words = await editor.evaluate((el) => {
+    type Doc = { content: { size: number }; textBetween(from: number, to: number, separator: string): string };
+    const { doc } = (el as unknown as { editor: { state: { doc: Doc } } }).editor.state;
+    return doc.textBetween(0, doc.content.size, " ").split(/\s+/).filter(Boolean).length;
+  });
+  expect(words).toBe(paragraphs * WORDS_PER_PARAGRAPH + 3); // Plus the three words in the heading.
   // Typing in the middle of a long document is the typical case.
-  await editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).nth(Math.floor(paragraphs / 2)).click();
+  const middle = editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).nth(Math.floor(paragraphs / 2));
+  if (page.viewportSize()?.width === 360) {
+    // At 200 pages the paragraph centre is a non-editable page break. Scroll the placeholder
+    // into view first, then click a visible line of the actual text, never the page number.
+    await middle.scrollIntoViewIfNeeded();
+    await expect(middle).toHaveAttribute("data-node-id", nid(Math.floor(paragraphs / 2) + 2));
+    const position = await middle.evaluate((paragraph) => {
+      const box = paragraph.getBoundingClientRect();
+      const range = document.createRange();
+      for (const child of paragraph.childNodes) {
+        if (child.nodeType !== Node.TEXT_NODE) continue;
+        range.selectNodeContents(child);
+        for (const line of range.getClientRects()) {
+          if (!line.width || !line.height) continue;
+          const x = line.left + line.width / 2;
+          const y = line.top + line.height / 2;
+          if (document.elementFromPoint(x, y) === paragraph) return { x: x - box.left, y: y - box.top };
+        }
+      }
+      throw new Error("No visible line of text in the middle paragraph");
+    });
+    await middle.click({ position });
+  } else {
+    await middle.click();
+  }
   await page.keyboard.press("End");
   // Let the open settle (the first journal writes of the session) so that it is not counted.
   await page.waitForTimeout(2500);
@@ -148,8 +182,8 @@ async function openLongDocument(page: Page, commits: { at: number; length: numbe
 }
 
 /** Starts the observers: keystroke -> paint, long tasks, Event Timing of the key events and frame gaps. */
-async function startProbe(page: Page) {
-  await page.evaluate(() => {
+async function startProbe(page: Page, editorKeysOnly = false) {
+  await page.evaluate((editorKeysOnly) => {
     const w = window as unknown as { __perf: Record<string, unknown> };
     const pm = document.querySelector('.ProseMirror[contenteditable="true"]')!;
     const keys: { start: number; paint: number | null }[] = [];
@@ -169,7 +203,10 @@ async function startProbe(page: Page) {
       requestAnimationFrame(() => channel.port2.postMessage(0));
     });
     mo.observe(pm, { childList: true, characterData: true, subtree: true });
-    window.addEventListener("keydown", (e) => { if (e.key.length === 1) keys.push({ start: e.timeStamp, paint: null }); }, true);
+    window.addEventListener("keydown", (e) => {
+      if (editorKeysOnly && (!(e.target instanceof Node) || !pm.contains(e.target))) return;
+      if (e.key.length === 1) keys.push({ start: e.timeStamp, paint: null });
+    }, true);
     try {
       new PerformanceObserver((list) => {
         for (const e of list.getEntries()) longTasks.push({ start: e.startTime, duration: e.duration });
@@ -194,7 +231,7 @@ async function startProbe(page: Page) {
       if (records.some((r) => [...r.addedNodes, ...r.removedNodes].some(isGap))) perf.pageDraws += 1;
     }).observe(pm.parentElement!, { childList: true, subtree: true });
     w.__perf = perf;
-  });
+  }, editorKeysOnly);
 }
 
 const readProbe = (page: Page) => page.evaluate(() => (window as unknown as { __perf: unknown }).__perf) as Promise<Probe>;
@@ -211,18 +248,36 @@ async function report(testInfo: TestInfo, file: string, result: Record<string, u
 }
 
 /** Opens a document of `paragraphs`, types into its middle in bursts with pauses and reports what it measured to `file`. */
-async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number, file: string) {
+async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number, file: string, mobile?: { cpuSlowdown: number; bursts: number; chars: number }) {
   const commits: { at: number; length: number }[] = [];
-  const { words } = await openLongDocument(page, commits, paragraphs);
-  await startProbe(page);
+  const { editor, words } = await openLongDocument(page, commits, paragraphs);
+  let target: { index: number; offset: number; text: string } | undefined;
+  if (mobile) {
+    await expect(editor).toBeFocused();
+    // End moves to the end of a visual line on a narrow phone. Record the actual insertion
+    // offset in the intended paragraph before starting the probe, independently of line wraps.
+    target = await editor.evaluate((el) => {
+      type Point = { index(depth: number): number; parentOffset: number; parent: { textContent: string } };
+      const { selection } = (el as unknown as { editor: { state: { selection: { empty: boolean; $from: Point } } } }).editor.state;
+      if (!selection.empty) throw new Error("Expected a caret before typing");
+      const at = selection.$from;
+      return { index: at.index(0), offset: at.parentOffset, text: at.parent.textContent };
+    });
+    expect(target.index).toBe(1 + Math.floor(paragraphs / 2)); // The first node is the heading.
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setCPUThrottlingRate", { rate: mobile.cpuSlowdown });
+  }
+  await startProbe(page, Boolean(mobile));
 
   // Realistic typing: bursts of characters with a pause after each, so that the 400 ms debounce flush lands in the pauses.
-  const perBurst = Math.ceil(CHARS / BURSTS);
+  const bursts = mobile?.bursts ?? BURSTS;
+  const perBurst = Math.ceil((mobile?.chars ?? CHARS) / bursts);
   // ASCII only: for characters without a key definition (š, č, ž) Playwright sends insertText and no keydown, which would not be measured.
   const sample = "Invented sentence about compost and soil moisture that is typed slowly. ";
+  const burstText = (b: number) => sample.repeat(4).slice(b * 3, b * 3 + perBurst);
   let typed = 0;
-  for (let b = 0; b < BURSTS; b++) {
-    const text = sample.repeat(4).slice(b * 3, b * 3 + perBurst);
+  for (let b = 0; b < bursts; b++) {
+    const text = burstText(b);
     await page.evaluate(() => { ((window as unknown as { __perf: Probe }).__perf.bursts).push({ start: performance.now(), end: 0 }); });
     await page.keyboard.type(text, { delay: KEY_DELAY_MS });
     typed += text.length;
@@ -233,6 +288,16 @@ async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number
   await page.waitForTimeout(500);
 
   const perf = await readProbe(page);
+  if (target) {
+    // Read the document model after the final sample. Keydown alone cannot prove text was inserted.
+    const actual = await editor.evaluate((el, index) => {
+      type Doc = { child(index: number): { textContent: string } };
+      return (el as unknown as { editor: { state: { doc: Doc } } }).editor.state.doc.child(index).textContent;
+    }, target.index);
+    const inserted = Array.from({ length: bursts }, (_, b) => burstText(b)).join("");
+    expect(actual).toBe(target.text.slice(0, target.offset) + inserted + target.text.slice(target.offset));
+    expect(perf.keys).toHaveLength(typed);
+  }
   const inTyping = (t: number) => perf.bursts.some((b) => t >= b.start - 50 && t <= b.end + 50);
   const paint = perf.keys.filter((k) => k.paint !== null).map((k) => k.paint! - k.start);
   const typingTasks = perf.longTasks.filter((t) => inTyping(t.start)).map((t) => t.duration);
@@ -244,7 +309,8 @@ async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number
   const result = {
     measuredAt: new Date().toISOString(),
     document: { words, paragraphs },
-    typing: { characters: typed, keyDelayMs: KEY_DELAY_MS, bursts: BURSTS, pauseMs: PAUSE_MS },
+    ...(mobile && { emulation: { viewport: page.viewportSize(), cpuSlowdown: mobile.cpuSlowdown } }),
+    typing: { characters: typed, keyDelayMs: KEY_DELAY_MS, bursts, pauseMs: PAUSE_MS },
     keystrokeToPaintMs: stats(paint),
     eventTimingThresholdMs: 16,
     eventTimingSlowEventsDurationMs: stats(keyEvents.map((e) => e.duration)),
@@ -303,6 +369,22 @@ test(`benchmark: typing on a work of ${pages} pages`, async ({ page }, testInfo)
   expect(result.pageDraws).toBeLessThanOrEqual(LIMIT_PAGE_DRAWS);
 });
 }
+
+// EF-59/85: emulate a small phone with a slow CPU during typing only. Two short bursts keep
+// the exclusive run bounded. Collect a baseline separately from the desktop latency gates.
+// From packages/app: MOBILE_TYPING=1 pnpm exec playwright test editor-typing-latency.spec.ts --workers=1 -g "mobile typing benchmark.*300 pages"
+if (process.env.MOBILE_TYPING === "1") test.describe("mobile typing benchmark", () => {
+  test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
+  for (const pages of [100, 200, 300]) {
+    test(`typing on a work of ${pages} pages with 4x CPU slowdown`, async ({ page }, testInfo) => {
+      test.setTimeout(420_000);
+      const { typed, paint } = await typeAndMeasure(page, testInfo, pages * PARAGRAPHS_PER_PAGE,
+        `typing-mobile-${pages}.json`, { cpuSlowdown: 4, bursts: 2, chars: 40 });
+      expect(typed).toBe(40);
+      expect(paint.length).toBeGreaterThan(typed * 0.9);
+    });
+  }
+});
 
 test("a large paste into a document of about 15 000 words stays within the long-task limit", async ({ page }, testInfo) => {
   test.setTimeout(180_000);

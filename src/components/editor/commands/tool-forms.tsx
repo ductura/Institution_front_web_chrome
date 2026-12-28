@@ -35,7 +35,11 @@ export const sizeText = ({ rows, columns }: TableSize) => `${rows} ${t.rows[form
 const STEPS: Readonly<Record<string, readonly [number, number]>> = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
 
 /** The size of a table on a small grid: a press or the arrows choose the last cell, the gold button inserts. */
-export function TableGrid({ size, onSize }: { size: TableSize; onSize: (size: TableSize) => void }) {
+export function TableGrid({ size, onSize, onPick }: {
+  size: TableSize; onSize: (size: TableSize) => void;
+  /** In the toolbar's quick grid a click or Enter inserts immediately. Arrows still only move. */
+  onPick?: (size: TableSize) => void;
+}) {
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = STEPS[event.key];
     if (!step) return;
@@ -51,7 +55,13 @@ export function TableGrid({ size, onSize }: { size: TableSize; onSize: (size: Ta
         const cell = { rows: Math.floor(at / GRID.columns) + 1, columns: (at % GRID.columns) + 1 };
         const last = cell.rows === size.rows && cell.columns === size.columns;
         return <button key={at} type="button" tabIndex={last ? 0 : -1} aria-label={sizeText(cell)} aria-pressed={last}
-          data-in={cell.rows <= size.rows && cell.columns <= size.columns ? "" : undefined} onClick={() => onSize(cell)} />;
+          data-in={cell.rows <= size.rows && cell.columns <= size.columns ? "" : undefined}
+          onPointerMove={onPick ? event => {
+            if (last || event.pointerType !== "mouse") return;
+            onSize(cell);
+            event.currentTarget.focus({ preventScroll: true });
+          } : undefined}
+          onClick={() => (onPick ?? onSize)(cell)} />;
       })}
     </div>
   );

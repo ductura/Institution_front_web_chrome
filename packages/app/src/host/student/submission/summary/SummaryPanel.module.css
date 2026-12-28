@@ -25,7 +25,7 @@
 .event{display:grid;gap:2px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .event>span{font:600 var(--fs-ui)/1.45 var(--ff-ui);color:var(--ink)}
 .event>small{font-size:var(--fs-sm);line-height:1.45;color:var(--ink-3)}
-.kind{font-size:var(--fs-sm);color:var(--ink-3)}
+.kind{flex:none;white-space:nowrap;font-size:var(--fs-sm);color:var(--ink-3)}
 /* The supplements and disputes under an event are rows too: the name in small text, the sentence under it (the list
    and its tag are @ductura/ui's EventDispute, changed here only). */
 .events ul[aria-label]>li{padding:0;background:none;border:0;border-radius:0}

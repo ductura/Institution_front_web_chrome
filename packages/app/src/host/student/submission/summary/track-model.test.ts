@@ -9,6 +9,13 @@ describe("trackLayout", () => {
     expect(trackLayout({ sessions: [], pastes: [], gaps: [] })).toEqual({ sessions: [], pastes: [], gaps: [], kinds: [] });
   });
 
+  it("puts a declared gap at the known minute without inventing a start", () => {
+    const nextStartedAt = at(1, 10, 30);
+    const track = trackLayout({ sessions: [{ from: at(1, 10), to: at(1, 11) }], pastes: [], gaps: [{ nextStartedAt }] });
+    expect(track.gaps).toEqual([{ left: 50, kind: "declared" }]);
+    expect(track.kinds).toEqual(["session", "declared"]);
+  });
+
   it("fills the track with the sessions and folds the days between them into a gutter", () => {
     const track = trackLayout({ sessions: [{ from: at(1, 10), to: at(1, 11) }, { from: at(5, 10), to: at(5, 11) }], pastes: [], gaps: [] });
     const [first, second] = track.sessions;

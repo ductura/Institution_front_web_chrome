@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import type { DocumentNodeV3 } from "@/domain/document";
-import { chapterRows, mainChapters } from "./chapter-tracks";
+import { chapterPlayback, chapterRows, mainChapters, type ChapterInput } from "./chapter-tracks";
 import type { LookKind } from "./kinds";
 import { chaptersOf } from "./portions";
 import { lineageOf } from "./text-lineage";
@@ -19,7 +19,7 @@ function rowsOf(steps: readonly (readonly Step[])[], final: DocumentNodeV3[], be
     { entry: "change", index: i + 1, kind: was === now ? "format" : "insert", source: "editor", before: was, after: now, removed: "", inserted: "" } as ParagraphHistoryEntry])));
   const half = Math.ceil(steps.length / 2);
   const read: number[] = [];
-  const rows = chapterRows({
+  const input: ChapterInput = {
     nodes: final, changes: steps.map((step, i) => ({ index: i + 1, blockIds: step.map(([id]) => id) })),
     kinds: new Map(steps.map((_, i) => [i + 1, kinds[i + 1] ?? "type"])),
     spans: [
@@ -28,8 +28,8 @@ function rowsOf(steps: readonly (readonly Step[])[], final: DocumentNodeV3[], be
     ],
     histories, lineage: lineageOf(histories, steps.length), blocksBefore: (index) => { read.push(index); return before[index] ?? null; },
     blocksAt: (index) => after[index] ?? null,
-  });
-  return { rows, read };
+  };
+  return { rows: chapterRows(input), read, input };
 }
 
 const UVOD = heading("h1", "Uvod"), KRAJ = heading("h2", "Zaključak");
@@ -50,6 +50,67 @@ describe("the chapters of a work", () => {
     expect(rows[1]!.stretches).toEqual([{ kind: "type", first: 1, last: 1 }, { kind: "replace", first: 2, last: 2 }, { kind: "type", first: 4, last: 4 }]);
     // Nothing was deleted, so no earlier state of the work is read.
     expect(read).toEqual([]);
+  });
+
+  it("replays the same deleted paragraph from the grid and the menu, without the untouched neighbour", () => {
+    const final = nodes(UVOD, paragraph("a", "Uvodni tekst"), KRAJ, paragraph("b", "Kraj"));
+    const was = nodes(UVOD, paragraph("a", "Uvodni tekst"), paragraph("x", "Nacrt"), KRAJ, paragraph("b", "Kraj"));
+    const { rows, input, read } = rowsOf([[["a", "", "Uvodni tekst"]], [["b", "", "Kraj"]], [["x", "", "Nacrt"], ["b", "Kraj", "Kraj"]],
+      [["x", "Nacrt", ""]]], final, { 4: was });
+    expect(rows.map(row => row.steps)).toEqual([[1, 3, 4], [2]]);
+    const chapters = chaptersOf(final);
+    const playback = chapterPlayback(input, chapters);
+    expect(read).toEqual([4]); // The grid alone has read the state before deletion.
+    expect(chapters.map(playback)).toEqual(rows.map(row => row.steps));
+    expect(read).toEqual([4, 4]); // One additional lookup for the entire menu.
+  });
+
+  it("keeps the narrower scope of a subheading and the full scope of a title outside the grid", () => {
+    const final = nodes(heading("title", "Rad"), heading("h1", "Uvod", 2), paragraph("a", "A"),
+      heading("s", "Cilj", 3), paragraph("x", "X"), heading("h2", "Kraj", 2), paragraph("b", "B"));
+    const { input, read } = rowsOf([[["a", "", "A"]], [["x", "", "X"]], [["b", "", "B"]]], final);
+    const chapters = chaptersOf(final);
+    expect(chapters.map(chapterPlayback(input, chapters))).toEqual([[1, 2, 3], [1, 2], [2], [3]]);
+    expect(read).toEqual([]);
+  });
+
+  it("keeps a deleted draft under its own subheading and title without adding an untouched neighbour", () => {
+    const title = heading("t", "Rad"), intro = heading("u", "Uvod", 2), end = heading("k", "Kraj", 2);
+    const goal = heading("s", "Cilj", 3), other = heading("o", "Cilj", 3), next = paragraph("b", "B");
+    const final = nodes(title, intro, goal, other, next, end);
+    const was = nodes(title, intro, goal, paragraph("x", "Nacrt"), other, next, end);
+    const { input, rows, read } = rowsOf([[["b", "", "B"]], [["x", "", "Nacrt"], ["b", "B", "B"]], [["x", "Nacrt", ""]]], final, { 3: was });
+    const chapters = chaptersOf(final);
+    const play = chapterPlayback(input, chapters);
+    expect(read).toEqual([3]); // No menu lookup until the first selection.
+    expect(play(chapters[2]!)).toEqual([2, 3]);
+    expect(chapters.map(play)).toEqual([[1, 2, 3], rows[0]!.steps, [2, 3], [1], []]);
+    expect(read).toEqual([3, 3]);
+  });
+
+  it("does not put a missing paragraph under a subheading without a verified earlier state", () => {
+    const final = nodes(UVOD, heading("s", "Cilj", 2), paragraph("a", "A"), KRAJ);
+    const { input } = rowsOf([[["x", "Nacrt", ""], ["a", "A", "A"]]], final);
+    const chapters = chaptersOf(final);
+    expect(chapters.map(chapterPlayback(input, chapters))).toEqual([[], [], []]);
+  });
+
+  it("keeps a deleted draft in the first chapter when a second chapter was added later", () => {
+    const title = heading("t", "Rad"), intro = heading("u", "Uvod", 2), end = heading("k", "Kraj", 2);
+    const final = nodes(title, intro, end), was = nodes(title, intro, paragraph("x", "Nacrt"));
+    const { rows, input } = rowsOf([[["x", "", "Nacrt"]], [["x", "Nacrt", ""]], [["k", "", "Kraj"]]], final, { 2: was });
+    expect(rows.map(row => [row.label, row.steps])).toEqual([["Uvod", [1, 2]], ["Kraj", [3]]]);
+    const chapters = chaptersOf(final);
+    expect(chapters.map(chapterPlayback(input, chapters))).toEqual([[1, 2, 3], [1, 2], [3]]);
+  });
+
+  it("does not give a removed chapter to the title when only one chapter remains", () => {
+    const title = heading("t", "Rad"), intro = heading("u", "Uvod", 2), end = heading("k", "Kraj", 2);
+    const final = nodes(title, intro), was = nodes(title, intro, end, paragraph("x", "Nacrt"));
+    const { rows, input } = rowsOf([[["x", "", "Nacrt"]], [["x", "Nacrt", ""], ["k", "Kraj", ""]]], final, { 2: was });
+    expect(rows.map(row => [row.kind, row.steps])).toEqual([["chapter", []], ["gone", [1, 2]]]);
+    const chapters = chaptersOf(final);
+    expect(chapters.map(chapterPlayback(input, chapters))).toEqual([[], []]);
   });
 
   it("are not touched by a new paragraph next door, but by a change of formatting alone they are", () => {

@@ -2131,6 +2131,7 @@ const en = {
       none: "No gaps in the record.",
       before: "before {to}",
       stepsNotReceived: {
+        at: "Some earlier writing steps did not reach the server: {at}.",
         between: "Some earlier writing steps did not reach the server: between {from} and {to}.",
         before: "Some earlier writing steps did not reach the server: before {to}.",
         note: "The browser reported this when sending. The cause is not known.",

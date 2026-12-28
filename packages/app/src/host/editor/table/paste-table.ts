@@ -1,6 +1,7 @@
 // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block, as in the prototype (acad.js paste hook).
 // Pure parsing lives here; the host attaches it to the editor's paste event.
 import { onlyTable, rowsOfTable, tableRows } from "../../../../../editor-core/src/editor/paste-tables";
+import { parseCsv } from "../sheet-import/csv";
 
 const plural = (n: number, one: string, few: string, many: string): string => {
   const last = n % 10;
@@ -21,9 +22,28 @@ export function parsePastedTable(html: string, text: string, parse: (html: strin
     const table = body && onlyTable(body);
     return table ? rowsOfTable(table) : null;
   }
-  const lines = text.replace(/\r/g, "").split("\n").filter((line) => line.length > 0);
-  if (lines.length < 2 || !lines.every((line) => line.includes("\t"))) return null;
-  return tableRows(lines.map((line) => line.split("\t").map((cell) => cell.trim())));
+  if (!text.includes("\t") || !closedFields(text)) return null;
+  const rows = parseCsv(text, "\t").rows.filter((row) => row.length !== 1 || row[0] !== "");
+  if (rows.length < 2 || rows.some((row) => row.length < 2)) return null;
+  // Excel lets a quoted cell span lines. The editor's cells are single-line, as in the HTML path.
+  return tableRows(rows.map((row) => row.map((cell) => cell.replace(/\r\n?|\n|\t/g, " ").trim())));
+}
+
+// The file importer tolerates an unfinished quoted field. Leave such a paste intact for the editor.
+function closedFields(text: string): boolean {
+  let quoted = false;
+  const start = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  for (let i = start; i < text.length; i++) {
+    if (text[i] !== '"') continue;
+    if (!quoted) {
+      if (i === start || /[\t\r\n]/.test(text[i - 1]!)) quoted = true;
+    } else if (text[i + 1] === '"') i++;
+    else {
+      if (i + 1 < text.length && !/[\t\r\n]/.test(text[i + 1]!)) return false;
+      quoted = false;
+    }
+  }
+  return !quoted;
 }
 
 /** The HTML of the clipboard as a document that stands outside the page: nothing in it is loaded or run. */

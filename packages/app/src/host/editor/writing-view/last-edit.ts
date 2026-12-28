@@ -111,35 +111,48 @@ function followPlace(editor: Editor, stage: HTMLElement, placeOf: () => number |
 export function useLastEdit(editor: Editor | null, documentId: string | undefined, writable: boolean) {
   const last = useRef<Place | null>(null);
   const started = useRef<Editor | null>(null);
-  const opened = useRef<{ editor: Editor; owner: string | null } | null>(null);
+  const opened = useRef<{ editor: Editor; owner: string | null; lost: boolean } | null>(null);
+  const canResume = useRef<(() => boolean) | null>(null);
   useEffect(() => {
     if (!editor || editor.isDestroyed || !writable || !documentId) return;
     const key = "ductura.editor.edit-place." + documentId;
     // Read once per opened work: this effect may run again after the person has signed out elsewhere.
-    if (opened.current?.editor !== editor) opened.current = { editor, owner: deviceOwner() };
-    const { owner } = opened.current;
+    if (opened.current?.editor !== editor) opened.current = { editor, owner: deviceOwner(), lost: false };
+    const opening = opened.current;
+    const { owner } = opening;
     /** False once the device is no longer this person's; the tab then forgets the place too. */
     const stillOwn = () => {
+      if (opening.lost) return false;
       if (deviceOwner() === owner) return true;
+      opening.lost = true;
       last.current = null;
       try { window.sessionStorage.removeItem(key); } catch { /* nothing kept there */ }
       return false;
     };
+    // A missing or unreadable owner cannot establish whose saved place this is.
+    const mayRestore = () => owner !== null && /^[0-9a-f]{64}$/.test(owner) && stillOwn();
+    canResume.current = mayRestore;
     forgetWithOwner(key, owner);
     let waiting: ReturnType<typeof setTimeout> | undefined;
-    const toDevice = () => {
+    let devicePlace: string | null = null;
+    const toDevice = (closing = false) => {
       clearTimeout(waiting);
       waiting = undefined;
-      if (!stillOwn() || owner === null) return;
+      if (!mayRestore()) return;
       try {
         const kept = window.sessionStorage.getItem(key);
-        if (kept) window.localStorage.setItem(key, kept);
+        if (!kept || kept !== JSON.stringify(last.current)) return;
+        // A sign-out can remove this key before its owner mark disappears. When leaving
+        // only advance our own existing copy, never recreate it or overwrite another tab.
+        if (closing && (!devicePlace || window.localStorage.getItem(key) !== devicePlace)) return;
+        window.localStorage.setItem(key, kept);
+        devicePlace = kept;
       } catch { /* this tab only */ }
     };
-    const onLeave = () => { if (waiting !== undefined) toDevice(); };
+    const onLeave = () => { if (waiting !== undefined) toDevice(true); };
     const onHide = () => { if (document.visibilityState === "hidden") onLeave(); };
     const remember = () => {
-      if (!editor.isEditable || !stillOwn()) return;
+      if (!editor.isEditable || !mayRestore()) return;
       // Table cells own the DOM focus. The editor selection can still point at an earlier paragraph.
       const root = editor.view.dom;
       const active = root.ownerDocument.activeElement;
@@ -157,19 +170,22 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       } catch { /* memory only */ }
       clearTimeout(waiting);
       waiting = undefined;
-      if (moved) toDevice();
+      // The final keyboard update can follow visibilitychange, when timers may already be suspended.
+      if (moved || (next && document.visibilityState === "hidden")) toDevice();
       else if (next) waiting = setTimeout(toDevice, DEVICE_MS);
     };
     try {
-      last.current = stillOwn()
-        ? parsePlace(window.sessionStorage.getItem(key)) ?? parsePlace(window.localStorage.getItem(key)) : null;
+      if (mayRestore()) {
+        devicePlace = window.localStorage.getItem(key);
+        last.current = parsePlace(window.sessionStorage.getItem(key)) ?? parsePlace(devicePlace);
+      }
     } catch { last.current = null; }
     const initial = editor.state;
     const auto = started.current !== editor && last.current && !location.hash && !location.search;
     let unfollow = () => {};
     const frame = requestAnimationFrame(() => {
       started.current = editor;
-      if (!auto || editor.isDestroyed || !editor.isEditable || editor.isFocused || editor.view.composing) return;
+      if (!auto || !mayRestore() || editor.isDestroyed || !editor.isEditable || editor.isFocused || editor.view.composing) return;
       const state = editor.state;
       if (state.doc !== initial.doc || !state.selection.eq(initial.selection) ||
           !untouched(state) || document.querySelector("dialog[open]")) return;
@@ -181,25 +197,31 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
         editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos))
           .setMeta("addToHistory", false));
         // A blurred ProseMirror does not scroll to its selection.
-        unfollow = followPlace(editor, stage, () => locateEdit(editor.state.doc, last.current));
+        unfollow = followPlace(editor, stage, () => mayRestore() ? locateEdit(editor.state.doc, last.current) : null);
       }
     });
+    const checkOwner = () => { if (!stillOwn()) unfollow(); };
+    window.addEventListener("storage", checkOwner);
+    window.addEventListener("pageshow", checkOwner);
     editor.on("update", remember);
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", onLeave);
     return () => {
+      canResume.current = null;
+      window.removeEventListener("storage", checkOwner);
+      window.removeEventListener("pageshow", checkOwner);
       cancelAnimationFrame(frame);
       unfollow();
       editor.off("update", remember);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", onLeave);
-      clearTimeout(waiting);
+      onLeave();
       last.current = null;
     };
   }, [editor, documentId, writable]);
 
   return () => {
-    if (!editor || editor.isDestroyed || !editor.isEditable || !documentId) return false;
+    if (!editor || editor.isDestroyed || !editor.isEditable || !documentId || !canResume.current?.()) return false;
     const pos = locateEdit(editor.state.doc, last.current);
     if (pos === null) return false;
     return editor.chain().focus().setTextSelection(pos).scrollIntoView().run();

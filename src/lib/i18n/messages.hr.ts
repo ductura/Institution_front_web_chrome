@@ -2290,6 +2290,7 @@ export const hr = {
       none: "Nema praznina u zapisu.",
       before: "prije {to}",
       stepsNotReceived: {
+        at: "Dio ranijih koraka nije stigao na poslužitelj: {at}.",
         between: "Dio ranijih koraka nije stigao na poslužitelj: između {from} i {to}.",
         before: "Dio ranijih koraka nije stigao na poslužitelj: prije {to}.",
         note: "Tako je javio preglednik pri slanju. Uzrok nepoznat.",

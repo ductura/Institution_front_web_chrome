@@ -1,3 +1,4 @@
+import { startWithEditorPanel } from "./open-editor-panel";
 import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-10 (NF2-P10, ASIST-1..9): the Asistent card asks, records and shows the conversation.
 // Invented assignment, invented server: the request route answers as the contract says and the
@@ -95,6 +96,7 @@ async function openEntry(page: Page) {
 
 async function openChat(page: Page, notice: unknown = noticeBody(), replies: Reply[] = [], pick: string | null = "formatting") {
   const state = await server(page, notice, replies);
+  await startWithEditorPanel(page);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);

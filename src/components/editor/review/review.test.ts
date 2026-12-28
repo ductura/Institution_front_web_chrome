@@ -86,7 +86,9 @@ describe("the checks", () => {
     expect(only("colloq", [p("To je super ideja.", "a")])).toHaveLength(1);
     expect(only("colloq", [p("Superiorna analiza.", "a")])).toHaveLength(0);
     expect(only("absolute", [p("To je uvijek tako.", "a")])).toHaveLength(1);
-    expect(only("first", [p("Mislim da je tako.", "a")])).toHaveLength(1);
+    const first = only("first", [p("Mislim da je tako.", "a")]);
+    expect(first).toHaveLength(1);
+    expect(detailOf(first[0]!)).toBe("Provjerite dopuštaju li upute Vašeg kolegija prvo lice („Mislim”).");
   });
 
   it("finds three passives in a row", () => {
@@ -360,6 +362,20 @@ describe("WEB-LEKTA-SAVJETI: Lekta's advice stays in Pregled", () => {
     schema.node("paragraph", { nodeId: "p2" }, [schema.text("Kasnije je 16 okvira od čelika postavljeno na stup visine 2,5 m, a prihod je 40% veći. Više na https://primjer.hr/vrt u tekstu.")]),
   ]);
   const ADVICE = ["lang", "numcons", "cite"];
+
+  it("does not prepare advice blocks for checks that do not use them", () => {
+    const model = readReviewDoc(doc);
+    let reads = 0;
+    const observed = { ...model, blocks: model.blocks.map((block) => ({
+      ...block, get level() { reads++; return block.level; },
+    })) };
+    for (const enabled of [null, [], ["hole"]]) {
+      expect(runChecks(observed, enabled)).toEqual(runChecks(model, enabled));
+    }
+    expect(reads).toBe(0);
+    runChecks(observed, ["cite"]);
+    expect(reads).toBeGreaterThan(0);
+  });
 
   it("Pregled's list finds all three kinds in this text", () => {
     const kinds = new Set(runChecks(readReviewDoc(doc), withAdvice(["num"])).map((f) => f.kind));
