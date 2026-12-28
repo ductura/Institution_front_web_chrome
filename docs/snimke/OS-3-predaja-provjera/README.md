@@ -35,19 +35,19 @@ Chromium, visina 900 CSS px. Dimenzije su prikazane u CSS pikselima. Gumb je zad
 
 ## Odbijanje zbog novije verzije
 
-Nakon odbijanja fokus se premješta na objašnjenje, a upozorenje „Rad nije predan.” ostaje zasebno. Mjere u ovoj tablici odnose se na objašnjenje.
+Nakon odbijanja fokus se premješta na naslov „Predaja nije prihvaćena”. Ispod njega je jedna obavijest s razlogom i uputom. Ponovljeni Enter na naslovu ne aktivira gumb. Tab vodi do „Učitaj ponovno”. U svijetloj temi fokus je tijekom provjera ostao na gumbu predaje, a u tamnoj je pomaknut na „Natrag”. Mjere se odnose na odlomak s razlogom odbijanja.
 
 | Širina | Tema | Objašnjenje prije → poslije | Snimke |
 |---|---|---|---|
-| 1440 | svijetla | 418.5 × 21.6 → 504.6 × 21.6 | [prije](prije/ishod-1440-light.png) [poslije](poslije/ishod-1440-light.png) |
-| 1250 | svijetla | 418.5 × 21.6 → 504.6 × 21.6 | [prije](prije/ishod-1250-light.png) [poslije](poslije/ishod-1250-light.png) |
-| 1050 | svijetla | 418.5 × 21.6 → 504.6 × 21.6 | [prije](prije/ishod-1050-light.png) [poslije](poslije/ishod-1050-light.png) |
+| 1440 | svijetla | 418.5 × 21.6 → 600.0 × 43.2 | [prije](prije/ishod-1440-light.png) [poslije](poslije/ishod-1440-light.png) |
+| 1250 | svijetla | 418.5 × 21.6 → 600.0 × 43.2 | [prije](prije/ishod-1250-light.png) [poslije](poslije/ishod-1250-light.png) |
+| 1050 | svijetla | 418.5 × 21.6 → 600.0 × 43.2 | [prije](prije/ishod-1050-light.png) [poslije](poslije/ishod-1050-light.png) |
 | 400 | svijetla | 368.0 × 43.2 → 368.0 × 43.2 | [prije](prije/ishod-400-light.png) [poslije](poslije/ishod-400-light.png) |
 | 390 | svijetla | 358.0 × 43.2 → 358.0 × 43.2 | [prije](prije/ishod-390-light.png) [poslije](poslije/ishod-390-light.png) |
 | 360 | svijetla | 328.0 × 43.2 → 328.0 × 43.2 | [prije](prije/ishod-360-light.png) [poslije](poslije/ishod-360-light.png) |
-| 1440 | tamna | 418.5 × 21.6 → 504.6 × 21.6 | [prije](prije/ishod-1440-dark.png) [poslije](poslije/ishod-1440-dark.png) |
-| 1250 | tamna | 418.5 × 21.6 → 504.6 × 21.6 | [prije](prije/ishod-1250-dark.png) [poslije](poslije/ishod-1250-dark.png) |
-| 1050 | tamna | 418.5 × 21.6 → 504.6 × 21.6 | [prije](prije/ishod-1050-dark.png) [poslije](poslije/ishod-1050-dark.png) |
+| 1440 | tamna | 418.5 × 21.6 → 600.0 × 43.2 | [prije](prije/ishod-1440-dark.png) [poslije](poslije/ishod-1440-dark.png) |
+| 1250 | tamna | 418.5 × 21.6 → 600.0 × 43.2 | [prije](prije/ishod-1250-dark.png) [poslije](poslije/ishod-1250-dark.png) |
+| 1050 | tamna | 418.5 × 21.6 → 600.0 × 43.2 | [prije](prije/ishod-1050-dark.png) [poslije](poslije/ishod-1050-dark.png) |
 | 400 | tamna | 368.0 × 43.2 → 368.0 × 43.2 | [prije](prije/ishod-400-dark.png) [poslije](poslije/ishod-400-dark.png) |
 | 390 | tamna | 358.0 × 43.2 → 358.0 × 43.2 | [prije](prije/ishod-390-dark.png) [poslije](poslije/ishod-390-dark.png) |
 | 360 | tamna | 328.0 × 43.2 → 328.0 × 43.2 | [prije](prije/ishod-360-dark.png) [poslije](poslije/ishod-360-dark.png) |
