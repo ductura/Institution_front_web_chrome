@@ -52,6 +52,7 @@ describe("Što je novo, stanja", () => {
     await mount(() => Response.json(body));
     expect(host!.querySelectorAll(`ul[aria-label="${t.table}"] > li`)).toHaveLength(3);
     expect(host!.textContent).toContain("v1.154.0");
+    expect(host!.querySelector('[data-appearance-field="release-note"]')?.textContent).toBe(t.note);
     expect(host!.textContent).toContain("3114d67");
     expect(host!.textContent).not.toContain("3114d6703c71aabbccdd");
     await audit();

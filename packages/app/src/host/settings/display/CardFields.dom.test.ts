@@ -48,3 +48,40 @@ it("previews optional details, stores only role and field keys and follows cross
     expect(hidden()).toBe("");
   }finally{act(()=>root.unmount());localStorage.clear();}
 });
+
+it("discovers opted-in metadata, never titles, actions or alerts, and restores rerendered fields by role",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const screen=document.body.appendChild(document.createElement("main"));
+  screen.tabIndex=-1;
+  const root=createRoot(host);
+  const storage="ductura.student.background.v1.discovery";
+  function Probe({role}:{role:string}){
+    return useCardFields({storage,route:"/student/private-route",role}).control;
+  }
+  const render=(role:string)=>act(()=>root.render(h(Probe,{role})));
+  const tag=(slug:string)=>'data-appearance-field="'+slug+'" data-appearance-label="Dodatni podatak"';
+  const selector="[data-appearance-field-hidden]";
+  const button=()=>host.querySelector<HTMLButtonElement>('[data-card-option="field:access-explanation"]')!;
+  const settle=()=>act(async()=>{await Promise.resolve();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));});
+  try {
+    screen.innerHTML=`<article><h2><span ${tag("work-caption")}>Naslov</span></h2>
+      <span ${tag("item-123")}>Identifikator</span><span ${tag("title")}>Naslov</span>
+      <div ${tag("work-info")}><button>Radnja</button></div><div role="alert"><small ${tag("note")}>Poruka</small></div>
+      <small ${tag("access-explanation")}>Prvi podatak</small><small ${tag("access-explanation")}>Drugi podatak</small></article>`;
+    render("student");
+    expect(host.querySelectorAll("[data-card-option]")).toHaveLength(5);
+    act(()=>button().click());
+    expect(screen.querySelectorAll(selector)).toHaveLength(2);
+    expect(JSON.parse(localStorage.getItem(storage+".cardFields")!)).toEqual({student:["field:access-explanation"]});
+    render("teacher");
+    expect(screen.querySelectorAll(selector)).toHaveLength(0);
+    render("student");
+    screen.innerHTML=`<small ${tag("access-explanation")}>Treći podatak</small>`;
+    await settle();
+    expect(screen.querySelector(selector)?.textContent).toBe("Treći podatak");
+    screen.firstElementChild!.setAttribute("role","alert");
+    await settle();
+    expect(screen.querySelector(selector)).toBeNull();
+    expect(button()).toBeNull();
+  }finally{act(()=>root.unmount());host.remove();screen.remove();localStorage.clear();}
+});

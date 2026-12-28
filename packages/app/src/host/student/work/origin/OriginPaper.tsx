@@ -19,7 +19,7 @@ export function OriginPaper({ state }: { state: TextState }) {
     <section aria-labelledby="tekst-s-oznakama" className={styles.text}>
       <h2 id="tekst-s-oznakama" className={sheet.head}>{t.heading}</h2>
       <p className={look.quiet}>{t.revision(text.revision)}{text.marks.length === 0 && ` ${t.noMarksInText}`}</p>
-      <div className={`${sheet.sheet} ${styles.paper}`} role="region" aria-labelledby="tekst-s-oznakama" tabIndex={0}>
+      <div data-submitted-text="" className={`${sheet.sheet} ${styles.paper}`} role="region" aria-labelledby="tekst-s-oznakama" tabIndex={0}>
         {text.blocks.map((block) => {
           const Block = block.heading ? "h3" : "p";
           return (

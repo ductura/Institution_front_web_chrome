@@ -55,7 +55,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       <button type="button" aria-pressed={!all} onClick={() => layout(false)}>Po kategorijama</button>
       <button type="button" aria-pressed={all} onClick={() => layout(true)}>Sve zajedno</button>
     </div>
-    <SectionShortcuts shortcuts={shortcuts} titles={[...sections.map(([title])=>title),"Animacije"]} />
+    <SectionShortcuts shortcuts={shortcuts} titles={[...sections.map(([title])=>title),...(motion?["Animacije"]:[])]} />
     {sections.map(([title,hint,icon,content]) => {
       const current = title === active;
       return <div key={title} className="settingsPart" tabIndex={all?-1:undefined} data-current={current || undefined} data-inline={all || undefined}>

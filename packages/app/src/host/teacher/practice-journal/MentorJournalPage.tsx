@@ -139,7 +139,7 @@ function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; 
                   <p>{p.organisationName}</p>
                   <p className={placementStyles.period}>{t.period.replace("{from}", region.date(p.startsOn)).replace("{to}", region.date(p.endsOn))}</p>
                 </div>
-                <div className={placementStyles.summary}>
+                <div data-appearance-element="placement-summary" className={placementStyles.summary}>
                   <span className={placementStyles.status}>
                     <span>{t.state[placementState(p, today)]}</span>
                     <span className={placementStyles.count}>{countText(p.entryCount, t.entryCount)}</span>
@@ -244,7 +244,7 @@ function PlacementJournal({ placement, call, here, onChanged, today }: { placeme
       <Card level={2} title={t.entriesTitle}>
         {entries.length === 0 ? <p>{t.noEntries}</p> : (
           <>
-            <div className={placementStyles.totals}>
+            <div data-appearance-element="placement-totals" className={placementStyles.totals}>
               <strong>{countText(entries.length, t.entryCount)}, {t.hours.replace("{h}", hours.toLocaleString("hr-HR"))}</strong>
               <span className={styles.current}>{t.pendingSummary.replace("{n}", String(waiting.length))}</span>
             </div>

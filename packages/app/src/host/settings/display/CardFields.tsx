@@ -1,5 +1,6 @@
 "use client";
 import {useEffect, useState, useSyncExternalStore} from "react";
+import {watchScreen} from "./screen-changes";
 import "./card-fields.css";
 
 const groups = {
@@ -26,7 +27,8 @@ const groups = {
   },
 } as const;
 type Space=keyof typeof groups;
-type Field={ [R in Space]:keyof typeof groups[R]["fields"] }[Space];
+type Extra=`field:${string}`;
+type Field=Extra|{ [R in Space]:keyof typeof groups[R]["fields"] }[Space];
 type Preferences=Partial<Record<Space,Field[]>>;
 type Props={storage:string;route:string;role?:string|null};
 function spaceFor({role,route}:Props):Space {
@@ -38,6 +40,54 @@ function spaceFor({role,route}:Props):Space {
   return /\/nastavnik(\/|$)/.test(path)?"teacher":"student";
 }
 
+// Only static, explicitly tagged metadata is eligible. Never infer a key from text, ids or URLs.
+const forbidden="h1,h2,h3,h4,h5,h6,header,summary,label,button,a,input,select,textarea,details,form,[onclick],[contenteditable],[aria-live],[role=heading],[role=button],[role=link],[role=alert],[role=alertdialog],[role=status],[data-title],[data-action]";
+const excluded="aside,nav,dialog,[role=dialog],[role=navigation],[data-sidebar],[data-side-shell-nav],.appearancePanel,.quickAppearance,.ProseMirror,[data-submitted-text],[data-work-scroll],[data-editor-chrome]";
+function validSlug(slug:string){
+  return slug.length<=44 && /^[a-z]+(?:-[a-z]+)*$/.test(slug) &&
+    !/(^|-)(id|uuid|title|heading|action|actions|alert|warning|error|status|button|link|name|email|password|token|key|naslov|radnja|upozorenje)(-|$)/.test(slug);
+}
+function extra(value:unknown):value is Extra {
+  return typeof value==="string"&&value.startsWith("field:")&&validSlug(value.slice(6));
+}
+type Detail={id:Extra;label:string;el:HTMLElement};
+function discover():Detail[]{
+  const rows:Detail[]=[];
+  const labels=new Map<string,string>();
+  for (const el of document.querySelectorAll<HTMLElement>("[data-appearance-field][data-appearance-label]")){
+    const slug=el.dataset.appearanceField??"";
+    const label=el.dataset.appearanceLabel?.trim()??"";
+    if(!validSlug(slug)||!label||label.length>60||!el.matches("span,p,small,time,dd,div,em")||
+      !el.closest("main,[role=main],[data-page=true]")||el.closest(excluded+","+forbidden)||
+      el.hasAttribute("tabindex")||el.querySelector(forbidden+",[data-appearance-field],[tabindex]")||el.onclick) continue;
+    if(!labels.has(slug)&&labels.size>=32)continue;
+    labels.set(slug,labels.has(slug)&&labels.get(slug)!==label?"":label);
+    rows.push({id:`field:${slug}`,label,el});
+  }
+  return rows.filter(row=>labels.get(row.id.slice(6))===row.label);
+}
+function useDetails(hidden:readonly Field[],route:string,space:Space){
+  const [rows,setRows]=useState<Detail[]>([]);
+  useEffect(()=>{
+    let frame=0;
+    function scan(){
+      frame=0;
+      const next=discover();
+      setRows(old=>old.length===next.length&&old.every((row,i)=>row.el===next[i]?.el&&row.id===next[i]?.id&&row.label===next[i]?.label)?old:next);
+    }
+    function refresh(){if(!frame)frame=requestAnimationFrame(scan);}
+    const subscription=watchScreen(refresh,["data-appearance-field","data-appearance-label","aria-live","tabindex","onclick","data-title","data-action"]);
+    scan();
+    return ()=>{subscription.disconnect();if(frame)cancelAnimationFrame(frame);};
+  },[route,space]);
+  useEffect(()=>{
+    const marked=rows.filter(({id})=>hidden.includes(id));
+    for (const {el} of marked)el.setAttribute("data-appearance-field-hidden","");
+    return ()=>{for(const {el} of marked)el.removeAttribute("data-appearance-field-hidden");};
+  },[rows,hidden]);
+  return Array.from(new Map(rows.map(({id,label})=>[id,label])));
+}
+
 function read(key:string):Preferences {
   const clean:Preferences={};
   try {
@@ -46,6 +96,7 @@ function read(key:string):Preferences {
       const row=raw?.[space];
       if(!Array.isArray(row))continue;
       const hidden=(Object.keys(groups[space].fields) as Field[]).filter(field=>row.includes(field));
+      hidden.push(...new Set(row.filter(extra).slice(0,128)));
       if(hidden.length)clean[space]=hidden;
     }
   } catch { /* Default to showing all details. */ }
@@ -81,8 +132,11 @@ export function useCardFields(props:Props){
   const [trial,preview]=useState<Field[]>();
   const [temporary,warn]=useState(false);
   const group=groups[space];
-  const fields=Object.entries(group.fields) as [Field,string][];
+
   const hidden=saved.key===key ? saved.data[space]??empty : empty;
+  const extras=useDetails(trial??hidden,props.route,space);
+  const fields=[...Object.entries(group.fields),...extras] as [Field,string][];
+  const count=fields.filter(([id])=>hidden.includes(id)).length;
   useEffect(()=>{
     const refresh=()=>{set({key,data:read(key)});preview(undefined);warn(false);};
     const sync=(event:StorageEvent)=>{if(event.key===key || event.key===null)refresh();};
@@ -105,7 +159,7 @@ export function useCardFields(props:Props){
       warn(false);
     }catch{warn(true);}
   }
-  const hint=(fields.length-hidden.length)+" / "+fields.length;
+  const hint=(fields.length-count)+" / "+fields.length;
   const control=<fieldset className="cardFields">
     <legend>Sadržaj kartica</legend>
     <PreviewCleanup clear={preview}/>
@@ -121,8 +175,8 @@ export function useCardFields(props:Props){
       </button>;
     })}
     <div>
-      <button type="button" disabled={hidden.length===fields.length} onClick={()=>save(fields.map(([id])=>id))}>Samo osnovno</button>
-      <button type="button" disabled={!hidden.length} onClick={()=>save([])}>Prikaži sve</button>
+      <button type="button" disabled={count===fields.length} onClick={()=>save([...new Set([...hidden,...fields.map(([id])=>id)])])}>Samo osnovno</button>
+      <button type="button" disabled={!count} onClick={()=>save(hidden.filter(id=>!fields.some(([field])=>field===id)))}>Prikaži sve</button>
     </div>
     {temporary && <small role="status">Promjena vrijedi samo na otvorenoj stranici.</small>}
   </fieldset>;

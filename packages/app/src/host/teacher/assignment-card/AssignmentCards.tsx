@@ -446,8 +446,8 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
             {([["tasks", t.tasks], ["students", "Studenti"], ["settings", "Postavke"]] as const).map(([key, title]) =>
               <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{title}</button>)}
           </div>
-          <div className={styles.columns}>
-            <section className={styles.assignments} hidden={section !== "tasks"}>
+          <div className={styles.columns} data-appearance-group={"course-"+section} data-appearance-flow="stack">
+            <section data-appearance-block="tasks" data-appearance-element="course-tasks" className={styles.assignments} hidden={section !== "tasks"}>
               <div className={styles.between}>
                 <h2>{t.tasks} <span>{course.assignments.length}</span></h2>
                 {role === "holder" && <a className={styles.add} href={link(newAssignmentHref(course.id))}>{t.addTask}</a>}
@@ -456,7 +456,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
                 {hasTasks ? (tasks ?? <CardTasks course={course} />) : <p>{t.noTasks}</p>}
               </RequestCountContext.Provider>
             </section>
-            <section hidden={settings}>
+            <section data-appearance-block={students?"students":"submissions"} data-appearance-element={students?"course-students":"course-submissions"} hidden={settings}>
               {students ? <>
                 <div className={styles.between}>
                   <h2>Studenti{team.view?.role === "holder" && <> <span>{team.view.students.length}</span></>}</h2>
@@ -469,7 +469,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
               </> : !settings && <SubmissionsPanel key={course.id} course={course} team={team.view} requests={requestCount}
                 onRequests={() => setPick("extension")} />}
             </section>
-            {students && <section>
+            {students && <section data-appearance-block="groups" data-appearance-element="course-groups">
               <div className={styles.between}><h2>Grupe {team.view && <span>{team.view.groups.length}</span>}</h2>
                 {teamPanel && <button className="btn secondary small" type="button" onClick={() => {
                   const toggle = teamRoot.current?.querySelector<HTMLButtonElement>("button[aria-expanded]");
@@ -487,11 +487,11 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
                     </a>;
                 })}
             </section>}
-            <section className={styles.settings} hidden={!settings}>
+            <section data-appearance-block="rules" data-appearance-element="course-rules" className={styles.settings} hidden={!settings}>
               <div className={styles.between}><h2>Pravila kolegija</h2></div>
               {setting}
             </section>
-            <section className={styles.access} hidden={!students && !settings && !expanded}>
+            <section data-appearance-block="access" data-appearance-element="course-access" className={styles.access} hidden={!students && !settings && !expanded}>
               {settings && <div className={styles.between}><h2>Pristup</h2></div>}
               <a className={styles.entry} href={link("/nastavnik/kolegiji-i-kodovi")}>
                 <span>{t.codeField}<small>{role === "collaborator" ? t.codeHolderIssues : codeStateText(codeState ?? { kind: "unknown" })}</small></span>

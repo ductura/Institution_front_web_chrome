@@ -80,7 +80,7 @@ export function TransferPanel({ fromId, fromName, initial, candidates }: {
     <PlainSection title={t.title}>
       <p>{fill(t.lead, { name: fromName })}</p>
       {pending.mentorships.length > 0 && (
-        <section className={styles.duties} aria-label={t.mentorships}>
+        <section data-appearance-element="transfer-mentorships" data-appearance-block="transfer-mentorships" className={styles.duties} aria-label={t.mentorships}>
           <h3>{t.mentorships}</h3>
           <ul>{pending.mentorships.map((m) => (
             <li key={m.mentorshipId}>{fill(t.mentorshipLine, { type: t.workTypes[m.workType], date: dateOf(m.startedAt) })}</li>
@@ -88,13 +88,13 @@ export function TransferPanel({ fromId, fromName, initial, candidates }: {
         </section>
       )}
       {pending.committees.length > 0 && (
-        <section className={styles.duties} aria-label={t.committees}>
+        <section data-appearance-element="transfer-committees" data-appearance-block="transfer-committees" className={styles.duties} aria-label={t.committees}>
           <h3>{t.committees}</h3>
           <ul>{pending.committees.map((c) => <li key={`${c.documentId}:${c.role}`}>{t.committeeLine[c.role]}</li>)}</ul>
         </section>
       )}
       {pending.courses.length > 0 && (
-        <section className={styles.duties} aria-label={t.courses}>
+        <section data-appearance-element="transfer-courses" data-appearance-block="transfer-courses" className={styles.duties} aria-label={t.courses}>
           <h3>{t.courses}</h3>
           <ul>{pending.courses.map((c) => (
             <li key={c.courseId}>{fill(t.courseLine, { name: c.name, year: c.academicYear.replace("/", ". / "), role: c.holder ? t.holderRole : t.teamRole })}</li>

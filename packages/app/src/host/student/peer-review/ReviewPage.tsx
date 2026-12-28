@@ -133,7 +133,7 @@ function ReviewWork({ assignmentId, taskId, call = defaultCall }: Props) {
       {waiting && <p role="status">{work.moderation === "awaiting" ? m.submitted : m.approved}</p>}
       {returned && !work.reviewId && <p role="alert" className={sheet.error}>{m.conflict}</p>}
       <div className={styles.review}>
-        <article className={sheet.sheet} aria-labelledby="recenzija-rad">
+        <article className={sheet.sheet} aria-labelledby="recenzija-rad" data-submitted-text="">
           <h2 id="recenzija-rad" className={look.sr}>{t.work.textTitle}</h2>
           <div className={styles.work} data-testid="anonymous-work">
             {work.document.blocks.length === 0 && <p>{t.work.emptyDocument}</p>}

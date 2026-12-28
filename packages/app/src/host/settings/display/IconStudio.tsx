@@ -1,4 +1,5 @@
 "use client";
+import {watchScreen} from "./screen-changes";
 import { useLayoutEffect,useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { slots, useDesk,useTrialIcons } from "./DeskSettings";
@@ -61,16 +62,22 @@ export function IconStudio(){
       if(n!==undefined||el.hasAttribute("data-custom-icon"))paintIcon(el,n);
     }
     document.querySelectorAll(targets).forEach(register);
-    const observer=new MutationObserver(records=>{
+    const observer=watchScreen(records=>{
       const changed=new Set<Element>();
       let removed=false;
       for(const r of records){
         if(r.removedNodes.length)removed=true;
-        if(!(r.target instanceof Element)||r.target.closest(excluded))continue;
-        const svg=r.target.closest("svg");
+        const node=r.target instanceof Element?r.target:r.target.parentElement;
+        if(!node)continue;
+        if(r.type==="attributes") {
+          if(entries.has(node))changed.add(node);
+          node.querySelectorAll(targets).forEach(el=>changed.add(el));
+        }
+        if(node.closest(excluded))continue;
+        if(r.type!=="attributes")node.closest(control)?.querySelectorAll(targets).forEach(el=>changed.add(el));
+        const svg=node.closest("svg");
         if(svg) changed.add(svg);
-        if(r.target.matches(targets))changed.add(r.target);
-        if(r.type==="attributes")r.target.querySelectorAll(targets).forEach(el=>changed.add(el));
+        if(node.matches(targets))changed.add(node);
         for(const node of r.addedNodes)if(node instanceof Element){
           if(node.matches(targets))changed.add(node);
           node.querySelectorAll(targets).forEach(el=>changed.add(el));
@@ -78,8 +85,7 @@ export function IconStudio(){
       }
       changed.forEach(register);
       if(removed)for(const el of entries.keys())if(!el.isConnected||el.closest(excluded))forget(el);
-    });
-    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["data-tool","aria-label","title","d","points"]});
+    },["data-tool","aria-label","title","d","points","data-icon-slot","data-action","data-testid","href","viewBox","data-rail-lead","data-start-wizard","x","y","cx","cy","r","rx","ry","x1","x2","y1","y2","height","width","transform"],true);
     return ()=>{observer.disconnect();for(const el of entries.keys())forget(el);};
   },[active,owner,picking]);
   useEffect(()=>{
