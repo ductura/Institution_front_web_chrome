@@ -51,6 +51,7 @@ function ghost(tag: string, html = ""): HTMLElement {
 const PICTURE = '<svg viewBox="0 0 600 230"><path fill="#dfe6dc" d="M0 0h600v230H0z"/><circle cx="470" cy="62" r="30" fill="#f3d98b"/><path fill="#9db394" d="M0 170 150 80l120 80 110-60 220 110v20H0z"/><path fill="#6f8a68" d="M0 200q150-50 300-10t300-10v50H0z"/></svg>';
 const row = (cell: string) => `<tr>${`<${cell}></${cell}>`.repeat(NEW_TABLE.columns)}</tr>`;
 const GHOSTS: Readonly<Record<string, () => HTMLElement>> = {
+  "table-grid": () => ghost("div", t.chooseTableSize),
   table: () => {
     const dom = ghost("div", `<table><caption>${t.newTable}</caption><tbody>${row("th")}${row("td").repeat(NEW_TABLE.rows - 1)}</tbody></table>`);
     dom.dataset.atom = "table"; // The sheet's own look of a table (table-sheet.css).

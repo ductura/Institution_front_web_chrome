@@ -77,7 +77,7 @@ export function Popover({ open, anchor, getAnchorRect, label, children, onClose,
   if (!open) return null;
   const style = floating ? { left: position?.x ?? 0, insetBlockStart: position?.y ?? 0, visibility: position ? undefined : ("hidden" as const) } : undefined;
   return (
-    <div ref={ref} role="dialog" aria-label={label} className={floating ? styles.popover : `${styles.popover} ${styles.inline}`}
+    <div ref={ref} data-window={floating ? "popover" : undefined} role="dialog" aria-label={label} className={floating ? styles.popover : `${styles.popover} ${styles.inline}`}
       style={style}>
       {children}
     </div>

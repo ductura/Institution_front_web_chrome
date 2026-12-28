@@ -197,33 +197,37 @@ export function createTableView(deps: TableViewDeps) {
     }
 
     // A quoted TSV cell may include edge spaces. Merely visiting it must not trim the stored value.
-    function cellText(cell: HTMLElement, stored: string | undefined): string {
-      const raw = cell.textContent ?? "";
+    function cellText(cell: HTMLElement, stored: string | undefined, raw = cell.textContent ?? ""): string {
       return raw === stored ? raw : deps.tidy(raw);
     }
 
     /** Writes the text of one cell into the document; false (old text restored) when the document refuses it. */
-    function commit(cell: HTMLElement, live = false): boolean {
+    function commit(cell: HTMLElement, live = false, paste?: string): boolean {
       const { row, column } = gridOf(cell);
       const current = rows();
       const old = current[row]?.[column];
-      if (old === undefined) return true;
-      const text = cellText(cell, old);
+      if (old === undefined) return paste === undefined;
+      const text = cellText(cell, old, paste);
       if (text === old) { if (!live && (cell.textContent ?? "") !== old) cell.textContent = old; return true; }
       const next = current.map((r) => r.slice());
       next[row]![column] = text;
       const attrs = deps.withRows(node.attrs, next);
       const pos = getPos();
-      if (!attrs || pos === undefined) {
-        // While typing the text stays (the user is still editing); the old text comes back when the cell is left.
+      if (attrs && pos !== undefined) {
+        const tr = view.state.tr.setNodeMarkup(pos, undefined, attrs);
+        view.dispatch(tr);
+        if (view.state.doc !== tr.before && rows()[row]?.[column] === text) {
+          cell.removeAttribute("aria-invalid");
+          return true;
+        }
+      }
+      // A refused paste never reached the cell. Keep its original text, validity and selection.
+      if (paste === undefined) {
         if (!live) cell.textContent = old;
         cell.setAttribute("aria-invalid", "true");
-        dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: { row, column } }));
-        return false;
       }
-      cell.removeAttribute("aria-invalid");
-      view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, attrs));
-      return true;
+      dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: { row, column } }));
+      return false;
     }
 
     /** Every cell of the rectangle loses its text in one change, so one undo brings all of it back. */
@@ -463,17 +467,23 @@ export function createTableView(deps: TableViewDeps) {
       const selection = cell.ownerDocument.getSelection();
       if (!selection || selection.rangeCount === 0 || text === "") return;
       const range = selection.getRangeAt(0);
-      range.deleteContents();
-      const node = cell.ownerDocument.createTextNode(text);
-      range.insertNode(node);
-      range.setStartAfter(node);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
+      if (!cell.contains(range.commonAncestorContainer)) return;
+      // Prepare the replacement without touching the live DOM. A refused edit must not be retried by focusout.
+      const prefix = range.cloneRange();
+      prefix.collapse(true);
+      prefix.setStart(cell, 0);
+      const start = prefix.toString().length;
+      const current = cell.textContent ?? "";
+      const pasted = current.slice(0, start) + text + current.slice(start + range.toString().length);
       // One undo takes back exactly what was pasted: neither the letters written before it nor those after it.
       view.dispatch(closeHistory(view.state.tr));
-      commit(cell, true);
+      const accepted = commit(cell, true, pasted);
+      if (view.isDestroyed) return;
       view.dispatch(closeHistory(view.state.tr));
+      if (!accepted || !dom.contains(cell) || !editable()) return;
+      // Keep any pending edge spaces until the cell loses focus, just as when typing.
+      cell.textContent = pasted;
+      selection.collapse(cell.firstChild, start + text.length);
     }
 
     // Letters of one cell: written here and not by the browser, so that the host can say which work they come from.

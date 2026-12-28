@@ -367,6 +367,8 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
           </div>
         </div>
         </>}
+        <details className="extraAppearance" open={!custom || undefined}>
+        <summary>Dodatne postavke</summary>
         {select("Animacije", "motion", [
           ["normal", "Standardne"],
           ["less", "Smanjene"],
@@ -377,6 +379,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
           ["less", "Smanjena"],
           ["off", "Isključena"],
         ])}
+        </details>
         <p>Postavke vrijede za sve uloge. Osobni izgledi čuvaju se u ovom pregledniku do odjave.</p>
         <button className="reset" onClick={() => reset()}>
           Vrati zadani izgled

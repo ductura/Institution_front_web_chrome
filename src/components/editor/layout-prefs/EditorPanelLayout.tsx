@@ -19,7 +19,7 @@ import { ContentsMenuSlot, studentSidesHr } from "./contents-menu";
 import { StudentMasthead } from "./StudentMasthead";
 import { ReadingSlot, ReviewSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
-  BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings, STORAGE_KEY,
+  BREAKPOINTS, SHEET_TRUE_WIDTH, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings, STORAGE_KEY,
 } from "../layout/layout-settings";
 import shell from "../layout/Layout.module.css";
 import styles from "../SidePanels.module.css";
@@ -32,7 +32,7 @@ import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-ch
 import { DEFAULT_PREFERENCES, RIGHT_GROUPS, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
-import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
+import { DEFAULT_VISIBILITY, sideChoices, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
 import { onSplitChange, setSplitOpen, splitRoomChanges, splitIsOpen, useSplitOpen } from "../split/split-open";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
 import { DOCK_GROUPS, LandscapeKeyboardButton, StudentDock, type DockPart } from "./StudentDock";
@@ -92,6 +92,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
   // ED-PANEL-PREKIDAC: the wide-window columns, kept by the browser (side-visibility.ts).
+  const paper = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const panelChosen = useRef(false);
   const [sides, setSides] = useState<ShownSides>(DEFAULT_VISIBILITY);
   // The second view and the panel take turns, so the sheet between the columns is never squeezed. The kept choice stays.
   const splitOpen = useSplitOpen() && split != null;
@@ -100,7 +103,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const panelVisible = sides.panel && !splitOpen;
   const changeSides = (change: (old: ShownSides) => Partial<ShownSides>) => setSides((old) => {
     const next = { ...old, ...change(old) };
-    writeVisibility({ rail: next.rail, panel: next.panel });
+    writeVisibility({ rail: next.rail, ...(panelChosen.current ? { panel: next.panel } : {}) });
     return next;
   });
   // Each opening starts without the structure; only the person's own click on it is kept, never the opening itself.
@@ -111,6 +114,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   };
   const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) => {
     // Behind the second view the panel is hidden, so every request for it is a request to open it.
+    panelChosen.current = true;
     if (splitIsOpen()) { setSplitOpen(false); changeSides(() => ({ panel: true })); return; }
     changeSides((old) => ({ panel: typeof value === "function" ? value(old.panel) : value }));
   };
@@ -142,7 +146,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   useEffect(() => {
     setPrefs(readPreferences());
     setSizes(loadSettings());
-    setSides(readVisibility());
+    const choices = sideChoices();
+    panelChosen.current = choices.panel !== undefined;
+    setSides({ ...DEFAULT_VISIBILITY, ...choices });
     // ED-39: a width chosen in the shell's "Raspored" menu shows at once, and in the dialog.
     const onPanels = () => setPanelsTick((n) => n + 1);
     window.addEventListener(PANELS_CHANGED, onPanels);
@@ -387,6 +393,36 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const editor = useWorkspaceEditor();
   // The sample's names and places hold for the student's own work; the teacher's live view keeps its pair as it was.
   const own = student && rightSections?.mentorTab !== false;
+  // ED-STUD-LIST-VELICINA: decide once, when pagination first identifies the sheet.
+  // Never close the column on resize or after a person starts using it. Keep it mounted for drafts.
+  useEffect(() => {
+    const article = paper.current;
+    const stage = article?.closest<HTMLElement>("[data-work-scroll]");
+    if (!own || readOnly || panelChosen.current || !article || !stage || workPanelQuery.snapshot()) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const stop = () => {
+      observer.disconnect();
+      panel.removeEventListener("pointerdown", stop);
+      panel.removeEventListener("focusin", stop);
+    };
+    const decide = () => {
+      if (!article.dataset.pages) return;
+      stop();
+      if (article.dataset.pages !== "a4" || panelChosen.current || panel.hidden || panel.contains(document.activeElement)
+          || workPanelQuery.snapshot() || !stage.offsetWidth) return;
+      const style = getComputedStyle(stage);
+      const inner = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const available = inner * stage.getBoundingClientRect().width / stage.offsetWidth;
+      if (available > 0 && available < SHEET_TRUE_WIDTH) setSides((old) => ({ ...old, panel: false }));
+    };
+    const observer = new MutationObserver(decide);
+    panel.addEventListener("pointerdown", stop);
+    panel.addEventListener("focusin", stop);
+    observer.observe(article, { attributes: true, attributeFilter: ["data-pages"] });
+    decide();
+    return stop;
+  }, [own, readOnly]);
   const leftName = !own ? w.structureLabel : phone ? studentSidesHr.menu : studentSidesHr.contents;
   const rightName = own ? studentSidesHr.tools : w.panelTabs;
   const contentsMenu = own && narrowRail && !phone
@@ -427,7 +463,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     rail={!narrowRail && railVisible && <aside ref={railRef} className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     split={split}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
-    panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
+    panel={!narrowPanel && <aside ref={panelRef} className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
       aria-label={w.panelTabs} hidden={!panelVisible}>{right}</aside>}
     controls={<>
     {/* ED-OGL-15: the work layout keeps its tool row in focus mode, and the row's own button leaves it (sample
@@ -457,7 +493,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       allowed={allowed} teacher={sections?.mentorTab === false} value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />
     </>}>
-    <article className={`sheet ${sheet.sheet}${student ? ` ${manuscript.paper}` : ""}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
+    <article ref={paper} className={`sheet ${sheet.sheet}${student ? ` ${manuscript.paper}` : ""}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
       {/* PagedSheet reads the direct h1 and supplies its own cover. The continuous screen header
           stays outside the editable document and print/export, including its session-only author. */}
       {student ? <>

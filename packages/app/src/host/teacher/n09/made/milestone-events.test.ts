@@ -4,7 +4,7 @@ import { milestones } from "./milestone-events";
 
 const step = (index: number, suggested = false): ReplayPlayerEntry => ({
   entry: "change", change: {
-    index, kind: "insert", source: "editor", blockIds: ["a"], segment: 0, evidenceKind: "observed",
+    index, kind: "insert", source: "editor", blockIds: ["a"], segment: index - 1, evidenceKind: "observed",
     ...(suggested && { suggestion: { beforeRevision: 1, authorRole: "teacher" as const } }),
   },
 });
@@ -43,4 +43,25 @@ it("keeps the first text's own evidence apart from the adjacent step and a simul
     { kind: "text", index: 2, evidence: "imported" }, upload, { kind: "submission", index: 2 },
   ]);
   expect(milestones([{ entry: "gap", gap: "resumed", beforeIndex: 2 }, imported], text, new Map(), [], true)).toEqual([upload]);
+  const reportedImport: ReplayPlayerEntry = { entry: "change", change: { ...imported.change, segment: 1, stepsNotReceived: true } };
+  expect(milestones([step(1), reportedImport, step(3, true)], text, new Map([[2, 1]]), [first], true)).toEqual([
+    upload, { kind: "first", index: 2 }, { kind: "suggestion", index: 3, evidence: "observed" },
+  ]);
+});
+
+const reported: ReplayPlayerEntry = { entry: "change", change: {
+  index: 2, kind: "insert", source: "editor", blockIds: ["a"], segment: 1,
+  evidenceKind: "observed", stepsNotReceived: true,
+} };
+
+it("does not claim a first text on a reported change", () => {
+  expect(milestones([step(1), reported], text, new Map(), [], true)).toEqual([]);
+});
+
+it("keeps the first text only if it was already known before a reported break", () => {
+  const later = new Map([[2, { inserted: " " }], [3, { inserted: "Nastavak." }]]);
+  expect(milestones([step(1), reported, step(3)], later, new Map(), [], true)).toEqual([]);
+  const earlier = new Map([[1, { inserted: "Početak." }]]);
+  expect(milestones([step(1), reported], earlier, new Map(), [], true))
+    .toEqual([{ kind: "text", index: 1, evidence: "observed" }]);
 });

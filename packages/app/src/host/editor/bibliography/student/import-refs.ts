@@ -325,7 +325,16 @@ export function planImport(text: string, existing: readonly Record<string, unkno
     if (twin) {
       skippedDuplicates += 1;
       const { gained, differs } = compareSources(twin, record);
-      if (gained.length + differs.length > 0) held.push({ n: i + 1, record, of: String(twin.id) });
+      if (gained.length + differs.length > 0) {
+        const item: HeldRecord = { n: i + 1, record, of: String(twin.id) };
+        const { type, title, year } = twin;
+        const doi = known(record).doi;
+        if (doi && !known(twin).doi && pool.some((candidate) => candidate.raw === twin && candidate.doi === doi)
+          && typeof type === "string" && typeof title === "string" && typeof year === "number") {
+          item.doiMatch = { type, title, year };
+        }
+        held.push(item);
+      }
       continue;
     }
     const source = existing.length + added.length >= MAX_DOCUMENT_SOURCES ? null : toDocumentSource(record, newId(), accessed);

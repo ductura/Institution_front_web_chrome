@@ -235,11 +235,23 @@ for (const [side, label] of [["left", "Lijevo"], ["right", "Desno"]] as const) {
     })).toBe(true);
     await picture.click();
     await expect(figure.locator("[data-image-resize]")).toBeVisible();
-    const paper = await editor.boundingBox();
-    const box = await picture.boundingBox();
-    const y = box!.y + box!.height / 2;
-    expect((await end.boundingBox())!.y).toBeLessThan(y);
-    await page.mouse.click(side === "left" ? paper!.x + paper!.width - 20 : paper!.x + 20, y);
+    // Pagination replaces the end filler as the picture settles. Read all three boxes
+    // in the same layout, retrying only while a box is absent.
+    let geometry: { left: number; right: number; y: number; endY: number } | null = null;
+    await expect.poll(async () => {
+      geometry = await editor.evaluate(el => {
+        const paper = el.getBoundingClientRect();
+        const box = el.querySelector("figure[data-image] canvas")?.getBoundingClientRect();
+        const filler = el.nextElementSibling;
+        const tail = filler?.matches("[data-end]") ? filler.getBoundingClientRect() : null;
+        if (!paper.width || !paper.height || !box?.width || !box.height || !tail?.width || !tail.height) return null;
+        return { left: paper.left, right: paper.right, y: box.top + box.height / 2, endY: tail.top };
+      });
+      return geometry;
+    }).not.toBeNull();
+    const { left, right, y, endY } = geometry!;
+    expect(endY).toBeLessThan(y);
+    await page.mouse.click(side === "left" ? right - 20 : left + 20, y);
     await page.keyboard.type(" Kraj");
     await expect(editor.locator("p").last()).toHaveText("Poslije slike. Kraj");
   });
