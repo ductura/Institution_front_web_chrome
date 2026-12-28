@@ -8,5 +8,5 @@ export function rankAndFilter(all:Suggestion[],currentChapterId?:string):{sugges
   ||((b.chapterId===currentChapterId?1:0)-(a.chapterId===currentChapterId?1:0))
   ||(b.specificity-a.specificity)||compareText(a.ruleId,b.ruleId));
  const inChapter=currentChapterId?dedup.filter(s=>s.chapterId===currentChapterId||s.chapterId===null):dedup;
- const top=(inChapter.length?inChapter:dedup).slice(0,3);
- return{suggestions:top,hiddenCount:dedup.length-top.length}}
+ const chosen=(inChapter.length?inChapter:dedup).slice(0,3);
+ return{suggestions:chosen,hiddenCount:dedup.length-chosen.length}}
