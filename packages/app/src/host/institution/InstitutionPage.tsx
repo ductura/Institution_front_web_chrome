@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskParts } from "../settings/display/DeskSettings";
 import { PageFrame } from "@ductura/ui";
 
 import { appHref } from "@/components/index";
@@ -21,9 +22,8 @@ export default function InstitutionPage({ view }: { view: keyof typeof t }) {
   return (
     <section className="page" data-role={role ?? undefined}>
       <PageFrame title={page.label} align={view === "users" || view === "courses" ? "start" : "center"}>
-        {view === "overview" && <OverviewPanel />}
-        {view === "overview" && <PendingSection base={base} />}
-        {view === "overview" && <SettingsLinks base={base} />}
+        {view === "overview" && <DeskParts board="admin" header={<OverviewPanel />}
+          timeline={<PendingSection base={base} />} tasks={<SettingsLinks base={base} />} />}
         {view === "users" && <UsersPanel />}
         {view === "users" && <PeopleReports />}
         {view === "users" && <AppointmentsPanel />}

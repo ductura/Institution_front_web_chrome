@@ -194,7 +194,7 @@ export function CalmRow({ title, meta, lead, trail, actions, details, className,
       </span>
       {trail === undefined ? null : <span className={styles.trail}>{trail}</span>}
       {actions === undefined ? null : <span className={styles.actions}>{actions}</span>}
-      {details === undefined ? null : <div className={styles.details}>{details}</div>}
+      {details === undefined ? null : <div data-unfold="" className={styles.details}>{details}</div>}
     </li>
   );
 }
@@ -231,7 +231,7 @@ export function Highlight({ label, icon, title, meta, aside, actions, details, i
       </span>
       {aside === undefined ? null : <span className={styles.aside}>{aside}</span>}
       {actions === undefined ? null : <span className={styles.actions}>{actions}</span>}
-      {details === undefined ? null : <div className={styles.details}>{details}</div>}
+      {details === undefined ? null : <div data-unfold="" className={styles.details}>{details}</div>}
     </section>
   );
 }

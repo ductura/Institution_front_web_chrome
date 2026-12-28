@@ -59,10 +59,10 @@ const actions = [
 type Action = (typeof actions)[number][0];
 
 /** Read each collection on first use. Closing a panel must not discard a note or an unfinished plan. */
-function Collection({ label, children }: { label: string; children: ReactNode }) {
+function Collection({ block, label, children }: { block: "dates" | "rounds" | "plan" | "notes"; label: string; children: ReactNode }) {
   const [visited, setVisited] = useState(false);
   return (
-    <details className={styles.collection} onToggle={(event) => { if (event.currentTarget.open) setVisited(true); }}>
+    <details data-appearance-block={block} data-appearance-element={"mentor-"+block} className={styles.collection} onToggle={(event) => { if (event.currentTarget.open) setVisited(true); }}>
       <summary>{label}</summary>
       {visited && <div className={styles.collectionBody}>{children}</div>}
     </details>
@@ -179,18 +179,18 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
               )}
             </section>
           ) : <MyStudents works={value.works} call={overview} base={base} fallback={<WorksList works={value.works} base={base} />} />}
-          {people.length > 0 && <div className={styles.collections}>
-            <Collection label="Rokovi i termini">
+          {people.length > 0 && <div className={styles.collections} data-appearance-group="mentor-collections">
+            <Collection block="dates" label="Rokovi i termini">
               {people.map((m) => (
                 <KeyDates key={m.mentorshipId} mentorshipId={m.mentorshipId} port={datesPort} title={keyDatesMessages.forStudent(m.name)} />
               ))}
             </Collection>
-            {rounds.length > 0 && <Collection label="Pregled runde">
+            {rounds.length > 0 && <Collection block="rounds" label="Pregled runde">
               {rounds.map((w) => (
                 <RoundReview key={w.documentId} work={{ documentId: w.documentId, name: w.name, href: appHref(base, w.path) }} />
               ))}
             </Collection>}
-            {started.length > 0 && <Collection label="Etape, dogovori i poruke">
+            {started.length > 0 && <Collection block="plan" label="Etape, dogovori i poruke">
               {started.map((work) => (
                 <Fragment key={work.documentId}>
                   <WorkPlan documentId={work.documentId} name={studentName(work)} title={work.title} base={base}
@@ -199,7 +199,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
                 </Fragment>
               ))}
             </Collection>}
-            <Collection label="Radne bilješke">
+            <Collection block="notes" label="Radne bilješke">
               {people.map((m) => (
                 <MentorNotes key={m.mentorshipId} mentorshipId={m.mentorshipId} name={m.name} call={notes} onSignedOut={signedOut} />
               ))}

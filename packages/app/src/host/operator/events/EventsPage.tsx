@@ -26,12 +26,12 @@ function EventsView({ page, prefix, onPrefix, onOlder, moreFailed }: {
   const partial = page.next !== null;
   return (
     <>
-      <section aria-label={t.summary} className={styles.tiles}>
+      <section data-appearance-element="event-summary" data-appearance-block="event-summary" aria-label={t.summary} className={styles.tiles}>
         <StatTile title={t.loaded} value={count(summary.total)} detail={partial ? t.loadedPart : t.loadedAll} />
         {summary.common && <StatTile title={t.common} value={summary.common.kind} detail={t.commonCount.replace("{count}", count(summary.common.count))} />}
         {summary.latest && <StatTile title={t.latest} value={clock.format(new Date(summary.latest.at))} detail={summary.latest.kind} />}
       </section>
-      <div className={styles.chart}>
+      <div data-appearance-element="event-chart" data-appearance-block="event-chart" className={styles.chart}>
         <BarChart level={2} title={t.perHour} format={count} labels={chartLabels} names="ends" wide bars={eventsPerHour(rows, new Date())} />
         {partial && <p className={styles.note}>{t.partNote}</p>}
       </div>
@@ -43,7 +43,7 @@ function EventsView({ page, prefix, onPrefix, onOlder, moreFailed }: {
               <li key={row.seq}>
                 <time dateTime={row.at}>{date.format(new Date(row.at))}</time>
                 <span className={styles.kind}>{row.kind}</span>
-                <span className={styles.account}>{t.account}: {row.accountKind ?? t.noAccount}</span>
+                <span data-appearance-field="event-account" data-appearance-label="Vrsta računa uz događaj" className={styles.account}>{t.account}: {row.accountKind ?? t.noAccount}</span>
               </li>
             ))}
           </ol>

@@ -1,4 +1,5 @@
 "use client";
+import {useHiddenCardFields} from "../../settings/display/CardFields";
 
 import { useEffect, useRef, useState } from "react";
 import { Dialog, hrCount, RowAction, Select } from "@ductura/ui";
@@ -68,7 +69,7 @@ function Week({ today }: { today: string }) {
   }, [first, attempt]);
   const month = new Intl.DateTimeFormat("hr-HR", { month: "long", timeZone: "UTC" }).format(new Date(day));
   const entries = read?.kind === "ready" ? groupByDay(read.items).find(group => group.day === day)?.items ?? [] : null;
-  return <DashboardSection className={ui.week} label="Ovaj tjedan"
+  return <DashboardSection block="week" className={ui.week} label="Ovaj tjedan"
     title={month.charAt(0).toUpperCase() + month.slice(1)}
     action={<a href={fullDay}>Kalendar <span aria-hidden="true">→</span></a>}>
     <div className={ui.days}>{days.map(d =>
@@ -96,7 +97,7 @@ export function UpcomingDeadlines({ courses, now }: Courses & { now: number }) {
   const due = courses.flatMap(course => course.assignments.map(task => ({
     course, task, at: Date.parse(task.dueAt),
   }))).filter(item => item.at >= now).sort((a, b) => a.at - b.at);
-  return <section aria-label="Najbliži rokovi">
+  return <section data-appearance-block="deadlines" aria-label="Najbliži rokovi">
     <details className={ui.due}>
       <summary className={ui.row}><b>{digits(due.length)}</b><span>Predstojeći rokovi
         <small>{due[0] ? due[0].task.title + ", " + relativeDateTime(due[0].task.dueAt, now) : "Nema novih rokova"}</small></span>
@@ -180,7 +181,7 @@ function Priorities({ courses }: Courses) {
     <b>01</b><span>Dnevnik za potpis<small>{p.organisationName}</small></span><i aria-hidden="true">→</i></a>;
   const rows = review?.rows ?? [];
   const remaining = Math.max(0, rows.length - 1) + Math.max(0, waiting.length - 1);
-  return <DashboardSection label="Na redu" title="Na redu" action={<small>Danas</small>}>
+  return <DashboardSection block="priorities" label="Na redu" title="Na redu" action={<small>Danas</small>}>
     {rows[0] && work(rows[0])}
     {requests?.length ? <a className={ui.row} href={inbox}><b>{digits(requests.length)}</b>
       <span>{requests.length === 1 ? "Zahtjev za mentorstvo" : "Zahtjevi za mentorstvo"}<small>{requests[0]?.studentName || "Pregled zahtjeva studenata"}</small></span><i aria-hidden="true">→</i></a> : null}
@@ -206,9 +207,9 @@ function Priorities({ courses }: Courses) {
 }
 
 export function TeacherDashboard({ courses, now }: Courses & { now: number }) {
-  return <div className={ui.layout}>
+  return <div className={ui.layout} data-appearance-group="teacher-dashboard" data-appearance-flow="stack">
     <Priorities courses={courses} />
-    {courses.length > 0 && <DashboardSection className={ui.catalogue} label="Kolegiji"
+    {courses.length > 0 && <DashboardSection block="catalogue" className={ui.catalogue} label="Kolegiji"
       title={<>Kolegiji <b>{courses.length}</b></>}
       action={<div className={ui.legend}><span>Predano</span><span>U pisanju</span><span>Nije započelo</span></div>}>
       {courses.map(course => <CourseRow key={course.id} course={course} now={now} />)}
@@ -222,11 +223,12 @@ export function TeacherDashboard({ courses, now }: Courses & { now: number }) {
 function CourseRow({ course, now }: { course: TeacherCourse; now: number }) {
   const { base } = useHost();
   const due = nextDeadline(course, now);
+  const hiddenFields = useHiddenCardFields();
   const node = useRef<HTMLElement>(null);
   const view = useCourseProgress(course, node);
   const submitted = view?.kind === "ready" ? view.measures[0] : null;
   return <a className={ui.course} href={appHref(base, coursePagePath(course.id))}>
-    <span>{course.name}<small>{view?.kind === "ready" ? hrCount(view.students, [t.students.one, t.students.few, t.students.many]) : course.academicYear}</small></span>
+    <span>{course.name}{!hiddenFields.includes(view?.kind === "ready" ? "enrollment" : "year") && <small data-card-detail={view?.kind === "ready" ? "enrollment" : "year"}>{view?.kind === "ready" ? hrCount(view.students, [t.students.one, t.students.few, t.students.many]) : course.academicYear}</small>}</span>
     <small className={ui.meter} ref={node}>
       {view?.kind === "ready" && submitted?.shown ?
         <><ProgressBar view={view} />

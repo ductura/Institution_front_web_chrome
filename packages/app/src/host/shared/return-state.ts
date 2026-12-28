@@ -113,13 +113,20 @@ function place(anchor: Anchor): { el: HTMLElement; same: boolean } | null {
  * POKRET-M07: a list that marks its rows brings back the row that was left at the same height in the window, even
  * after the width changed; a row that is gone gives way to its nearest neighbour or its group, and focus returns
  * only to the row's own link, never to a control that is not there. */
-export function useReturnScroll(ready = true) {
+export function ShellReturnScroll(){
+  useReturnScroll(true,true);
+  return null;
+}
+export function useReturnScroll(ready = true, fallback=false) {
   const visits = useContext(ReturnContext);
   useLayoutEffect(() => {
-    if (!visits || !ready) return;
+    if (!visits) return;
     const key = entry(true);
     if (!key) return;
     const values = visit(visits, key);
+    // Route-specific restorers own their entry, even while their data is loading.
+    if(!fallback)values.set("pageRestoresScroll",true);
+    if(!ready||fallback&&values.has("pageRestoresScroll"))return;
     const saved = values.get("scrollY");
     const anchor = values.get("anchor") as Anchor | undefined;
     let restoring = (typeof saved === "number" && saved > 0) || anchor !== undefined;
@@ -150,14 +157,14 @@ export function useReturnScroll(ready = true) {
       return typeof saved === "number" && saved > 0 ? saved : null;
     };
     const restore = () => {
-      if (!restoring || entry() !== key) return;
+      if (!restoring || entry() !== key || fallback&&values.has("pageRestoresScroll")) return;
       const y = target();
       if (y === null) return stop();
       window.scrollTo({ top: y, behavior: "instant" });
       if (Math.abs(window.scrollY - y) < 1) stop();
     };
     const remember = (event?: Event) => {
-      if (restoring || entry() !== key) return;
+      if (restoring || entry() !== key || fallback&&values.has("pageRestoresScroll")) return;
       values.set("scrollY", window.scrollY);
       if (event?.type !== "click") return;
       const left = anchorOf(event);
@@ -183,5 +190,5 @@ export function useReturnScroll(ready = true) {
       window.removeEventListener("scroll", remember);
       window.removeEventListener("click", remember, true);
     };
-  }, [ready, visits]);
+  }, [ready, visits, fallback]);
 }

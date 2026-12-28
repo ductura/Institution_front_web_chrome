@@ -21,7 +21,14 @@ it("pins and opens sections across panel visits without intercepting text entry,
   try {
     render("one");
     click(".appearanceButton");
-    click(".sectionShortcuts div:nth-of-type(3) button");
+    const scroll=host.querySelector<HTMLElement>(".appearancePanel > .inner")!;
+    scroll.scrollTop=742;
+    click('[data-section="Pametne teme"]');
+    expect(scroll.scrollTop).toBe(0);
+    scroll.scrollTop=41;
+    click('[data-section="Pametne teme"]');
+    expect(scroll.scrollTop).toBe(742);
+    click('.sectionShortcuts div:has([aria-label="Prečac za Pozadina"]) button');
     expect(host.querySelector(".pinnedSections button")!.textContent).toBe("Pozadina");
     const select=host.querySelector<HTMLSelectElement>('[aria-label="Prečac za Pozadina"]')!;
     act(()=>{select.value="3";select.dispatchEvent(new Event("change",{bubbles:true}));});
@@ -63,4 +70,84 @@ it("pins and opens sections across panel visits without intercepting text entry,
       expect(host.querySelector(".settingsPart[data-current] .sectionLink")!.textContent).toContain(name);
     });
   } finally { act(()=>root.unmount());host.remove();localStorage.clear(); }
+});
+
+it("keeps category order in the expanded view and reserves session controls for editors",()=>{
+  const host=document.createElement("div");
+  const root=createRoot(host);
+  const click=(q:string)=>act(()=>host.querySelector<HTMLButtonElement>(q)!.click());
+  try {
+    act(()=>root.render(h(AppearanceProvider,{children:h("div",{},h(AppearanceButton,{}),h(StudentBackground,{owner:"groups"}))})));
+    click(".appearanceButton");
+    const names=()=>Array.from(host.querySelectorAll<HTMLElement>(".sectionLink,.motionCatalogue,.appearanceCategory"),el=>
+      el.dataset.section??(el.matches(".motionCatalogue")?"Animacije":el.textContent));
+    const first=names();
+    expect(first).not.toContain("Fokus");
+    expect(first.slice(0,7)).toEqual(["Vizualni stil","Pozadina","Boje i akcenti","Tipografija","Ikone","Stakleni prozori","Animacije"]);
+    expect(first.slice(-3)).toEqual(["Račun i podaci","Moj račun","Sinkronizacija"]);
+    click(".settingsLayout button:last-child");
+    expect(names()).toEqual(first);
+    expect(host.querySelector("details.motionCatalogue")?.hasAttribute("open")).toBe(true);
+  } finally {act(()=>root.unmount());localStorage.clear();}
+});
+
+it("maps letters to available app actions, reports active keys and skips conflicts, edits and dialogs",()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const surface=document.body.appendChild(document.createElement("div"));
+  surface.innerHTML='<div data-shell><button data-rail-art="search">Traži</button><input><dialog></dialog></div>';
+  const search=surface.querySelector("button")!;
+  let count=0;
+  search.onclick=()=>{count++;};
+  function press(target:EventTarget,extra:KeyboardEventInit={}){
+    const event=new KeyboardEvent("keydown",{key:"P",altKey:true,shiftKey:true,cancelable:true,bubbles:true,...extra});
+    act(()=>{target.dispatchEvent(event);});
+    return event.defaultPrevented;
+  }
+  try{
+    act(()=>root.render(h(AppearanceProvider,{children:h("div",{},h(AppearanceButton,{}),h(StudentBackground,{owner:"shortcuts"}))})));
+    act(()=>host.querySelector<HTMLButtonElement>(".appearanceButton")!.click());
+    const select=host.querySelector<HTMLSelectElement>('[aria-label="Prečac za Pretraga"]')!;
+    act(()=>{select.value="P";select.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(host.querySelector<HTMLOptionElement>('[aria-label="Prečac za Pozadina"] option[value="P"]')!.disabled).toBe(true);
+    const detail:unknown[]=[];
+    window.dispatchEvent(new CustomEvent("ductura:list-shortcuts",{detail}));
+    expect(detail).toMatchObject([{items:[{label:"Pretraga",keys:"Alt+Shift+P"}]}]);
+    expect(press(document,{shiftKey:false})).toBe(false);
+    expect(press(document,{repeat:true})).toBe(false);
+    expect(press(document,{isComposing:true})).toBe(false);
+    expect(press(surface.querySelector("input")!)).toBe(false);
+    surface.querySelector("dialog")!.open=true;
+    expect(press(document)).toBe(false);
+    surface.querySelector("dialog")!.open=false;
+    expect(press(document)).toBe(true);
+    search.remove();
+    expect(press(document)).toBe(false);
+    expect(count).toBe(1);
+  }finally{act(()=>root.unmount());host.remove();surface.remove();localStorage.clear();}
+});
+
+it("waits for saved layout before comparing and keeps help optional across visits",()=>{
+  const host=document.createElement("div");
+  document.body.append(host);
+  const root=createRoot(host);
+  const click=(q:string)=>act(()=>host.querySelector<HTMLElement>(q)!.click());
+  const compare=()=>host.querySelector<HTMLButtonElement>(".changeTools button:last-child")!;
+  try{
+    localStorage.setItem("ductura.student.background.v1.compare.desk",JSON.stringify({icons:{search:42}}));
+    act(()=>root.render(h(AppearanceProvider,{children:h("div",{},h(AppearanceButton,{}),h(StudentBackground,{owner:"compare"}))})));
+    click(".appearanceButton");
+    expect(compare().disabled).toBe(true);
+    expect(host.querySelector(".explainSetting")).toBeNull();
+    click(".hintSwitch input");
+    expect(host.querySelector(".explainSetting")).toBeTruthy();
+    click(".appearancePanel .close");
+    click(".appearanceButton");
+    expect(host.querySelector<HTMLInputElement>(".hintSwitch input")!.checked).toBe(true);
+    click(".hintSwitch input");
+    expect(compare().disabled).toBe(true);
+    click(".modes button:nth-child(3)");
+    expect(compare().disabled).toBe(false);
+    expect(compare().title).toContain("→");
+  }finally{act(()=>root.unmount());host.remove();localStorage.clear();}
 });

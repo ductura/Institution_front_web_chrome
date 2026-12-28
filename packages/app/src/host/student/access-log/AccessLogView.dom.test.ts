@@ -25,6 +25,7 @@ describe("access log filter and explanations", () => {
 
     await show([entry(1, "teacher", "Prvi"), entry(2, "mentor", "Drugi"), entry(3, "seminar_teacher", "Treci")], "a");
     expect(host.querySelectorAll("li small")).toHaveLength(3);
+    expect(host.querySelectorAll('li small[data-appearance-field="access-explanation"][data-appearance-label]')).toHaveLength(3);
     expect(host.querySelector("li small")?.textContent).toBe(a.explanations.replay);
     await press(a.filterTeacher);
     expect(host.textContent).toContain("Prvi");

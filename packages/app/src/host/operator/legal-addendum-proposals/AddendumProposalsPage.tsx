@@ -110,8 +110,8 @@ function Proposals() {
       {failure !== null && failure !== "signedOut" && (
         <div role="alert" className={styles.note}>{t.stale} <RowAction onClick={again}>{t.retry}</RowAction></div>
       )}
-      <section aria-busy={working || undefined}>
-        <h2 className={styles.heading}>{t.list}</h2>
+      <section data-appearance-element="legal-proposals" data-appearance-block="legal-proposals" aria-busy={working || undefined}>
+        <h2 data-appearance-element="proposal-list" className={styles.heading}>{t.list}</h2>
         {waiting.proposals.length + waiting.unreadable.length === 0 ? <p className={styles.empty}>{t.empty}</p> : (
           <CalmRows label={t.list}>
             {waiting.proposals.map((row) => (

@@ -1,0 +1,28 @@
+html .appearancePanel .editorLayout {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:10px; line-height:1.45;
+}
+html .appearancePanel .editorLayout .editorChoices {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr)); gap:6px;
+}
+html .appearancePanel .editorLayout .editorGroup {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px 44px; align-items:center;
+  gap:6px; padding-block:3px; overflow-wrap:anywhere;
+}
+html .appearancePanel .editorLayout button {
+  min-height:44px; min-width:0; padding:6px; border-radius:var(--shape-radius,12px);
+  background:var(--appearance-wash); white-space:normal; overflow-wrap:anywhere; text-align:center;
+}
+html .appearancePanel .editorLayout .editorGroup button { font-size:var(--fs-title-sm); }
+html .appearancePanel .editorLayout button:is(:hover,[aria-pressed=true]):not(:disabled,[aria-disabled=true]) {
+  background:var(--appearance-active); box-shadow:inset 0 0 0 1px var(--panel-accent,currentColor);
+}
+html .appearancePanel .editorLayout button:is(:disabled,[aria-disabled=true]) { opacity:.45; cursor:default; }
+
+html[data-editor-icons-student=small] [data-student-tools] [data-toolbar-group]:is([data-toolbar-group=history],[data-toolbar-group=text],[data-toolbar-group=blocks]) [data-toolbar-action] > svg,
+html[data-editor-icons-mentor=small] [data-teacher-live] [data-student-tools][role=group] button:not([data-tool=focus]) > svg {
+  width:16px; height:16px;
+}
+html[data-editor-icons-student=large] [data-student-tools] [data-toolbar-group]:is([data-toolbar-group=history],[data-toolbar-group=text],[data-toolbar-group=blocks]) [data-toolbar-action] > svg,
+html[data-editor-icons-mentor=large] [data-teacher-live] [data-student-tools][role=group] button:not([data-tool=focus]) > svg {
+  width:20px; height:20px;
+}

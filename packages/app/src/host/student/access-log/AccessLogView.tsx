@@ -51,7 +51,7 @@ function Row({ row }: { row: AccessLogRow }) {
         {readerLabel(row)}
         <div className={styles.what}>
           <span>{a.surfaces[row.surface]}</span>
-          <small>{a.explanations[row.surface]}</small>
+          <small data-appearance-field="access-explanation" data-appearance-label="Objašnjenje pristupa radu">{a.explanations[row.surface]}</small>
         </div>
       </div>
       <time dateTime={new Date(row.at).toISOString()}>{`${row.from}–${row.to}`}</time>

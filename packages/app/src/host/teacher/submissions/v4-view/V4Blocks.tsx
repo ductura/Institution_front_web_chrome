@@ -49,7 +49,7 @@ export default function V4Blocks({ document, marks = [], style }: {
   const references = referencesOf(document, style);
   return (
     <ReferencesContext.Provider value={references}>
-      <article data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
+      <article data-submitted-text="" data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
           : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node.type)} marks={byBlock} />)}

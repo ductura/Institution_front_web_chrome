@@ -15,11 +15,11 @@ export default function GuidePage() {
       <PageFrame title={t.title} lede={t.lead}>
         <Card title={t.privacyTitle} level={2}><p>{t.privacy}</p></Card>
         {guideGroups().map((group) => (
-          <section key={group.id} aria-labelledby={`guide-${group.id}`}>
+          <section key={group.id} data-appearance-element={"guide-"+group.id} data-appearance-block={"guide-"+group.id} aria-labelledby={`guide-${group.id}`}>
             <h2 id={`guide-${group.id}`}>{group.title}</h2>
             {group.sections.map((section) => (
               <Card key={section.id} title={section.title} level={3}>
-                <p>{section.intro}</p>
+                <p data-appearance-field={group.id === "pages" ? "guide-description" : undefined} data-appearance-label={group.id === "pages" ? "Opisi stranica u uputama" : undefined}>{section.intro}</p>
                 <ul>{section.steps.map((step) => <li key={step}>{step}</li>)}</ul>
               </Card>
             ))}

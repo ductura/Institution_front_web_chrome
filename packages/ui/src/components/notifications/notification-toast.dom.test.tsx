@@ -107,6 +107,22 @@ describe("which lines show a card", () => {
     expect(card()).toBeNull();
   });
 
+  it("defers optional focus notifications without dropping messages or showing deferred toasts later", () => {
+    read([]);
+    document.documentElement.dataset.focusQuiet="true";
+    const news=entry("a",{kind:"course"});
+    try {
+      read([news]);
+      expect(card()).toBeNull();
+      read([news,entry("b",{kind:"message"})]);
+      expect(card()?.textContent).toBe("Komentar b");
+    } finally { delete document.documentElement.dataset.focusQuiet; }
+    wait(5000);
+    wait(150);
+    read([news,entry("b",{kind:"message"})]);
+    expect(card()).toBeNull();
+  });
+
   it("stays silent in focused writing", () => {
     const page = document.body.appendChild(document.createElement("div"));
     page.dataset.tool = "focus";

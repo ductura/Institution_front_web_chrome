@@ -37,7 +37,7 @@ export function ComparisonReader({ rows, from, to, paper }: {
         <button type="button" aria-label="Sljedeća izmjena" disabled={index === changes.length - 1} onClick={() => setIndex(index + 1)}>›</button>
       </div>}
     </div>}
-    <article className={paper}>
+    <article data-submitted-text="" className={paper}>
       {single && current ? <div className={styles.pair}>
         <Passage row={current} side="removed" revision={from} />
         <Passage row={current} side="added" revision={to} />

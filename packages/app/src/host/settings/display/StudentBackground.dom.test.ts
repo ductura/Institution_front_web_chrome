@@ -113,6 +113,12 @@ it("shares quick controls with settings, isolates themes and restores legacy cho
     click(".lookName");
     expect(host.querySelectorAll(".lookList button")).toHaveLength(2);
     click(".lookList button:first-child");
+    expect(modal.open).toBe(true);
+    click(".lookList button:last-child");
+    expect(face()).toContain("Geist");
+    expect(modal.open).toBe(true);
+    click(".lookList button:first-child");
+    expect(modal.open).toBe(true);
     expect(face()).toContain("Manrope");
     await switchTo("light");
     expect(face()).toBe("");
@@ -168,4 +174,112 @@ it("carries only the selected window material into the editor and resets it per 
     else html.dataset.theme = theme;
   }
   expect(html.dataset.windowGlass).toBeUndefined();
+});
+
+it("confirms batch deletion, keeps a surviving active look and restores one default after selecting all",()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const key="ductura.student.background.v1.library";
+  const collection=()=>JSON.parse(localStorage.getItem(key)!);
+  const click=(selector:string)=>act(()=>host.querySelector<HTMLElement>(selector)!.click());
+  const reset=()=>{
+    click(".lookName");click(".libraryChoose");
+    expect(host.querySelector<HTMLButtonElement>(".libraryActions .libraryDelete")!.disabled).toBe(true);
+  };
+  const theme=document.documentElement.dataset.theme;
+  try{
+    document.documentElement.dataset.theme="dark";
+    localStorage.setItem(key,JSON.stringify({selected:2,items:["A","B","C","D"].map(name=>({name,background:{id:"onyx"}}))}));
+    const light=JSON.stringify({selected:0,items:[{name:"Svijetli",background:{id:"silk"}}]});
+    localStorage.setItem(key+".light",light);
+    act(()=>root.render(h(AppearanceProvider,{children:h(StudentBackground,{owner:"library"})})));
+    click(".lookToggle");
+    reset();
+    click('[aria-label="Odaberi izgled A"]');
+    click('[aria-label="Odaberi izgled D"]');
+    click(".libraryActions .libraryDelete");
+    expect(collection().items).toHaveLength(4);
+    click(".savedInner .nameActions button:last-child");
+    expect(host.querySelectorAll(".lookList :checked")).toHaveLength(2);
+    click(".libraryActions .libraryDelete");
+    click(".saveLook.libraryDelete");
+    expect(collection()).toMatchObject({selected:1,items:[{name:"B"},{name:"C"}]});
+    reset();
+    click(".libraryAll");
+    expect(host.querySelectorAll(".lookList :checked")).toHaveLength(2);
+    click(".libraryAll");
+    expect(host.querySelectorAll(".lookList :checked")).toHaveLength(0);
+    click(".libraryAll");
+    click(".libraryActions .libraryDelete");
+    expect(host.textContent).toContain("zadani izgled A");
+    click(".saveLook.libraryDelete");
+    expect(collection()).toMatchObject({selected:0,items:[{name:"A",background:{id:"black"}}]});
+    expect(localStorage.getItem(key+".light")).toBe(light);
+  }finally{
+    act(()=>root.unmount());host.remove();localStorage.clear();
+    if(theme===undefined)delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;
+  }
+});
+
+it("previews eight styles and shared codes without overwriting the active look",()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const key="ductura.student.background.v1.gallery-test";
+  const click=(selector:string)=>act(()=>host.querySelector<HTMLElement>(selector)!.click());
+  const html=document.documentElement;
+  const theme=html.dataset.theme;
+  try{
+    html.dataset.theme="dark";
+    act(()=>root.render(h(AppearanceProvider,{children:h(StudentBackground,{owner:"gallery-test"})})));
+    click(".lookToggle");click(".lookName");click(".openGallery");
+    expect(host.querySelectorAll(".galleryDesign")).toHaveLength(8);
+    const original=localStorage.getItem(key);
+    click(".galleryHeart");click(".galleryDesign");
+    expect(localStorage.getItem(key+".gallery")).toEqual('["Midnight"]');
+    expect(html.dataset.pageFace).toBe("Geist");
+    expect(localStorage.getItem(key)).toBe(original);
+    click(".libraryActions .saveLook");
+    const updated=localStorage.getItem(key)!;
+    expect(JSON.parse(updated)).toMatchObject({selected:0,items:[{name:"A"},{name:"Midnight",background:{id:"night"}}]});
+    click(".galleryReceived");
+    const code=host.querySelector(".galleryCode textarea")!;
+    act(()=>{
+      const sample={format:"Ductura Look",version:1,theme:"dark",look:{background:{id:"silk"},type:{face:"Manrope"},snapshot:{profile:{},desk:{},zoom:300}}};
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(code,"DUCTURA1."+btoa(JSON.stringify(sample)));
+      code.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    click(".libraryActions button");
+    expect(html.dataset.pageFace).toBe("Manrope");
+    expect(localStorage.getItem(key)).toBe(updated);
+    click(".libraryActions .saveLook");
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({selected:0,items:[{name:"A"},{name:"Midnight"},{name:"Podijeljeni izgled"}]});
+  }finally{
+    act(()=>root.unmount());host.remove();localStorage.clear();
+    if(theme===undefined)delete html.dataset.theme;else html.dataset.theme=theme;
+  }
+});
+
+it("hides the editor appearance shortcut while an overlay is active and restores it afterwards", async () => {
+  const host = document.createElement("div");
+  const dialog = document.createElement("div");
+  const root = createRoot(host);
+  document.body.append(host);
+  try {
+    await act(async () => root.render(h(EditorGlass, { owner: "editing", role: "student", route: "/student/radni-prostor/a" })));
+    const shortcut = host.querySelector<HTMLElement>(".standaloneAppearance")!;
+    expect(shortcut.hidden).toBe(false);
+    dialog.setAttribute("role", "dialog");
+    await act(async () => { document.body.append(dialog); });
+    expect(shortcut.hidden).toBe(true);
+    await act(async () => { dialog.hidden = true; });
+    expect(shortcut.hidden).toBe(false);
+    await act(async () => { dialog.hidden = false; });
+    expect(shortcut.hidden).toBe(true);
+    await act(async () => { dialog.remove(); });
+    expect(shortcut.hidden).toBe(false);
+  } finally {
+    act(() => root.unmount());
+    dialog.remove();
+    host.remove();
+  }
 });

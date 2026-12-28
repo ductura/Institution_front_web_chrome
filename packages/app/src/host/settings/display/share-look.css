@@ -1,0 +1,23 @@
+.savedLooks .shareLook { margin:8px 0 12px; padding:0 12px; border-radius:14px; background:var(--appearance-wash); }
+.savedLooks .shareLook summary { cursor:pointer; padding:12px 0; line-height:1.55; }
+.savedLooks .shareLook > div { display:flex; flex-wrap:wrap; gap:8px; margin-block:12px; }
+.savedLooks .savedInner .shareLook button {
+  background:var(--edge); flex:1 1 98px; white-space:normal; overflow-wrap:anywhere; padding:8px;
+}
+.savedLooks .savedInner .shareLook :is(.shareFile,.acceptCode) { flex-basis:100%; width:100%; }
+.savedLooks .savedInner .shareLook button:hover { box-shadow:inset 0 0 0 1px currentColor; }
+.savedLooks .shareLook button:disabled { opacity:.5; cursor:default; }
+.savedLooks .shareLook small { display:block; line-height:1.5; }
+.savedLooks .shareLook[open] { padding-bottom:12px; }
+.savedLooks .shareLook small[role=status] { margin-top:12px; }
+.savedLooks .shareLook textarea {
+  display:block; box-sizing:border-box; width:100%; min-width:0; height:68px; resize:vertical;
+  border:1px solid var(--dialog-rim); background:var(--edge); border-radius:10px; font:inherit;
+  color:inherit; padding:8px; overflow-wrap:anywhere;
+}
+.savedLooks .shareLook .codeActions[hidden] { display:none; }
+.savedLooks .shareLook .codeActions :is(small,textarea,label) { width:100%; min-width:0; margin:0; flex-basis:100%; }
+.savedLooks .shareLook .codeTabs { padding:3px; margin:0 0 12px; background:var(--libraryWash); border-radius:14px; }
+html .savedLooks .shareLook .codeTabs button { background:transparent; }
+html .savedLooks .shareLook .codeTabs button[aria-pressed=true] { background:var(--sheet-ink); color:var(--sheet); }
+.savedLooks .shareLook .codeActions { margin:0; }

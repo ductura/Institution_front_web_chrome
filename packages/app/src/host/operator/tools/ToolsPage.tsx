@@ -30,12 +30,13 @@ type SectionProps = {
  */
 function ToolSection({ tool, runs, truncated, stamp, result, onAsk }: SectionProps) {
   const text = t.tools[tool.tool];
+  const marker = "tool-" + tool.tool.replaceAll("_", "-");
   const rows = runs.map((run) => trailRow(run, stamp));
   const last = rows[0];
   const id = useId();
   return (
-    <section className={styles.tool} aria-labelledby={id} data-e2="tool-section">
-      <h2 id={id} className={styles.heading}>{text.name}</h2>
+    <section className={styles.tool} aria-labelledby={id} data-e2="tool-section" data-appearance-block={marker} data-appearance-element={marker}>
+      <h2 data-appearance-element={marker + "-heading"} id={id} className={styles.heading}>{text.name}</h2>
       <p className={styles.what}>{text.what}</p>
       <ListRows label={`${text.name}: ${t.toolRows}`}>
         {!tool.available ? <ListRow name={t.kinds[tool.kind]} status={<span className={styles.word}>{t.notRunnable}</span>} />

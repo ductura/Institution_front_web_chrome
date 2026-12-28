@@ -4,6 +4,7 @@
 // "Više" and the customise dialog, the context button, the quick bar on a phone and the text size. The shell hands
 // in the editor's state and commands; nothing here reads or writes the document.
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useToolbarGroupOrder } from "../../settings/display/EditorLayout";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
@@ -397,7 +398,8 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
       if (!requestDialog("palette")) setOwnTools(true);
     },
   }] };
-  const drawn = [...arranged.groups, moreGroup];
+  const orderTools = useToolbarGroupOrder("student");
+  const drawn = [...orderTools(arranged.groups), moreGroup];
 
   const lookup = useCallback((label: string) => {
     const all = [...groups.flatMap((g) => g.actions), ...moreGroup.actions];

@@ -734,7 +734,7 @@ html[data-theme="light"] .quickAppearance {
   --on-picked-ui: #fff;
   color-scheme: light;
 }
-body:has(dialog[open]:not(.savedLooks dialog,.iconStudio), [role="dialog"]:not([hidden],[inert],[data-open="false"],[aria-hidden="true"]), aside[data-open="true"], [data-shell] aside [role="group"][data-open="true"]) .quickAppearance,
+body:has(dialog[open]:not(.savedLooks dialog,.iconStudio), [role="dialog"]:not([hidden],[inert],[data-open="false"],[aria-hidden="true"]), aside[data-open="true"], [data-shell] aside [role="group"][data-open="true"]) .quickAppearance:not(.standaloneAppearance),
 html[data-appearance-open] .quickAppearance { display: none; }
 .quickAppearance :is(.lookToggle,.lookPopover) {
   border: 1px solid var(--line-ui);
@@ -1286,7 +1286,7 @@ html .appearancePanel input[type=range], html .quickAppearance .lookPopover inpu
 .sectionHint { margin-left:auto; opacity:.72; font-size:.87em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sectionHint:empty { width:16px; height:16px; border-radius:50%; background:var(--panel-accent); }
 .settingsPart:last-of-type .sectionHint:empty { background:none; }
-.settingsPart,.extraAppearance { border-bottom:1px solid var(--appearance-line); }
+.settingsPart,.extraAppearance { border-bottom:0; }
 .appearancePanel .sectionLink:not(:disabled):hover,.appearancePanel .motionCatalogue:not([open]) summary:hover,.extraAppearance summary:hover { background:var(--appearance-wash); }
 .sectionContents[hidden] { display:none; }
 .appearancePanel:has(.settingsPart[data-current]) .inner > :not(.studentBackgroundSlot),
@@ -1307,7 +1307,7 @@ html .appearancePanel input[type=range], html .quickAppearance .lookPopover inpu
 .extraAppearance[open] summary::after { content:"−"; }
 .extraAppearance summary::-webkit-details-marker { display:none; }
 .appearancePanel .inner > p { font-size:12px; line-height:1.55; margin:18px 0 4px; }
-.appearancePanel .motionCatalogue:not([open]) summary::before { content:""; width:20px; height:20px; background:var(--panel-accent); clip-path:polygon(15% 12%,85% 50%,15% 88%,15% 12%,24% 28%,24% 72%,67% 50%,24% 28%); }
+.appearancePanel .motionCatalogue summary > svg { flex:none; color:var(--panel-accent); }
 @media(max-width:370px) {
   .appearancePanel .sectionLink { gap:7px; }
   .appearancePanel .sectionContents .glassSettings label { flex-wrap:wrap; }
@@ -1447,7 +1447,21 @@ html[data-notice="Istaknute"]:not([data-display-contrast=more],[data-editor-simp
   --notice-edge:inset 3px 0 var(--window-color,var(--accent));
 }
 .noticeSettings { display:grid; gap:16px; }
-.noticeSettings > div:first-child { display:flex; flex-wrap:wrap; gap:6px; }
+.noticeSettings [role=group] { display:flex; flex-wrap:wrap; gap:6px; }
+.appearancePanel .noticeSettings [aria-label="Stil obavijesti"] { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr)); }
+html[data-notice="Obrubljene"] {--notice-edge:inset 0 0 0 2px var(--window-color,var(--ink))}
+html[data-notice="Tonirane"]:not([data-display-contrast=more],[data-surface=off]) {
+  --notice-fill:linear-gradient(115deg,color-mix(in srgb,var(--window-color,var(--ink)) 14%,transparent),transparent);
+  --notice-base:var(--dialog-ground);
+}
+html[data-notice="Matirane"]:not([data-display-contrast=more],[data-surface=off]) {
+  --notice-fill:linear-gradient(transparent,transparent);--notice-base:var(--card);--notice-edge:inset 0 -3px var(--window-color,var(--ink));
+}
+.appearancePanel .noticeSettings {gap:10px}
+.appearancePanel .noticeSettings .noticeSample {line-height:1.55;min-height:5em;align-content:center;overflow-wrap:anywhere}
+.appearancePanel .noticeSettings .noticeExamples button {font-size:var(--fs-sm);padding:0 6px}
+.appearancePanel .noticeSettings .extraRow button {padding:0 5px}
+.appearancePanel .noticeSettings > small {margin-top:8px}
 .appearancePanel .noticeSettings button { min-height:44px; padding:0 10px; flex:auto; border-radius:12px; }
 .appearancePanel .noticeSettings button:is(:hover,[aria-pressed=true]) { background:var(--appearance-active); }
 .appearancePanel .noticeSettings button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--panel-accent); }
@@ -1695,10 +1709,6 @@ html .appearancePanel .iconTabs button { min-width:44px; }
   .resetWindow .keepHeading { gap:3px; }
 }
 @media(max-width:380px) { .resetWindow .keepOptions svg { display:none; } }
-html .appearancePanel .tryNewMotion {
-  min-height:44px; width:100%; padding:6px; background:var(--appearance-wash);
-  border-radius:12px; color:var(--panel-accent); font-size:var(--fs-ui);
-}
 
 html .appearancePanel .motionCatalogue .motionMore {
   display:flex; align-items:center; justify-content:space-between; width:100%;
@@ -1714,3 +1724,104 @@ html .appearancePanel .motionStyle { margin-bottom:6px; }
 html .appearancePanel .motionStyle small { line-height:1.45; opacity:.82; }
 .resetWindow .keepOptions label:last-child:nth-child(odd) { grid-column:1/-1; }
 .savedLooks .savedInner .exportLook { width:100%; margin-top:6px; background:var(--appearance-wash); }
+.appearancePanel .studentBackgroundSlot > .appearanceCategory {
+  text-align:center; margin:24px 4px 8px; color:var(--panel-accent,var(--ink));
+  font:600 var(--fs-sm)/1.6 var(--ff-ui,sans-serif); letter-spacing:.045em;
+}
+.appearancePanel .studentBackgroundSlot:has(.settingsLayout[data-all]) > .appearanceCategory {margin-block:28px 14px;font-size:var(--fs-ui)}
+.appearancePanel .sectionLink,.appearancePanel .motionCatalogue summary {border-radius:12px}
+.appearancePanel .studentBackgroundSlot :is(.settingsPart,.motionCatalogue,.extraAppearance) {border-block:0}
+.appearancePanel .studentBackgroundSlot .sectionLink {min-height:50px}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-animation=less],[data-animation=off],[data-display-motion=reduce],[data-focus-session]) [data-shell] > [data-page=true] {
+    transition:padding-inline-end 360ms cubic-bezier(.22,.75,.22,1),padding-bottom 360ms cubic-bezier(.22,.75,.22,1);
+  }
+  html:not([data-animation=less],[data-animation=off],[data-display-motion=reduce],[data-focus-session]) .appearancePanel {
+    animation:appearanceEnter 360ms cubic-bezier(.22,.75,.22,1);
+  }
+}
+@keyframes appearanceEnter {from{opacity:0;translate:var(--panel-start,32px 0)}to{opacity:1;translate:0 0}}
+@media(max-width:1100px){.appearancePanel{--panel-start:0 22px}}
+[data-page] > .motionLoadingSample {
+  position:fixed;z-index:20;top:clamp(74px,14dvh,140px);left:var(--sample-x);
+  width:min(42vw,240px);height:12px;margin-left:max(-21vw,-120px);pointer-events:none;
+  accent-color:var(--page-accent,var(--ink));border-radius:8px;
+}
+.motionVeil {position:fixed;inset:0 auto auto 0;z-index:29;pointer-events:none;background:#06080c4a;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.motionVeil i {position:absolute;box-sizing:border-box;border:2px solid var(--page-accent,var(--ink));border-radius:8px}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.motionVeil{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}}
+html .appearancePanel .appearanceFinder{display:grid;gap:6px;margin-block:12px;min-width:0}
+html .appearancePanel .appearanceFinder input{width:100%;min-width:0;box-sizing:border-box;border:0;border-radius:14px;background:var(--appearance-wash);color:inherit;font:inherit;padding:12px 14px;min-height:44px}
+html .appearancePanel .appearanceFinder>div{display:grid;max-height:34dvh;overflow:auto;background:var(--appearance-wash);border-radius:14px;padding:6px}
+html .appearancePanel .appearanceFinder button{display:block;text-align:left;min-height:44px;padding-inline:12px;border-radius:10px}
+html .appearancePanel .appearanceFinder button:hover{background:var(--appearance-active)}
+html .appearancePanel .changeTools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+html .appearancePanel .changeTools button{min-height:40px;padding:8px;flex:1;background:var(--appearance-wash);border-radius:12px;color:inherit}
+html .appearancePanel .changeTools button:disabled{opacity:.42}
+html .appearancePanel .changeTools button:enabled:hover{background:var(--appearance-active)}
+html[data-comparing] :is(.appearancePanel,.quickAppearance){display:none!important}
+html[data-comparing] [data-page=true]{transition:none!important}
+html[data-comparing] dialog.changeSplit[open]{
+ --split:50%;position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;
+ border:0;background:transparent!important;backdrop-filter:none!important;padding:0;box-shadow:none!important;border-radius:0;margin:0;
+ overflow:hidden;animation:none!important;transform:none!important;user-select:none;isolation:isolate
+}
+html dialog.changeSplit::backdrop{background:transparent!important;backdrop-filter:none!important}
+.changeSplit iframe,.changeSplit .splitSurface{position:absolute;inset:0;width:100%;height:100%;border:0}
+.changeSplit iframe{pointer-events:none;clip-path:inset(0 0 0 var(--split))}
+.changeSplit .splitSurface{touch-action:none;cursor:ew-resize;outline:none}
+.splitSurface:before{content:"";position:absolute;left:var(--split);background:white;top:0;bottom:0;width:2px;box-shadow:0 0 6px #0007}
+.splitGrip,.splitHint,.splitBar{position:absolute;left:clamp(28px,var(--split),100% - 28px);top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;pointer-events:none}
+.splitGrip{background:#f9f9fb;color:#18191b;border-radius:50%;width:48px;height:48px;box-shadow:0 4px 20px #0005}
+.splitSurface:focus-visible .splitGrip{outline:2px solid white;outline-offset:4px}
+.changeSplit .splitHint,.changeSplit .splitBar{background:#1b1c20ee;color:white;border:1px solid #ffffff24;box-shadow:0 6px 24px #0002;border-radius:30px;font:500 14px/1.3 var(--ff-display,sans-serif);white-space:nowrap}
+.changeSplit .splitHint{left:50%;top:calc(50% + 59px);padding:8px 14px}
+.splitSurface:active~.splitHint{opacity:0}
+.changeSplit .splitBar{top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:4px 4px 4px 15px;gap:14px;pointer-events:auto}
+.splitBar span+span{box-shadow:inset 1px 0 #ffffff40;padding-left:14px}
+html .changeSplit .splitBar button{background:#fafafa;color:#151618;font:inherit;border:0;min-height:38px;cursor:pointer;border-radius:24px;padding:0 16px}
+.changeSplit[data-moved] .splitHint{display:none}
+.changeSplit .splitBar{max-width:calc(100% - 24px);box-sizing:border-box}
+.changeSplit .splitBar span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.changeSplit .splitBar button{flex:none}
+html .appearancePanel header .close{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:30px;background:var(--ink-ui);color:var(--surface-ui);font-weight:600;padding:0 13px;border:0}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :where(input[type=checkbox],[role=switch],[aria-pressed]) {
+    transition:background-color .19s ease,color .19s ease,border-color .19s ease,box-shadow .19s ease,scale .14s ease;
+  }
+  html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :where(input[type=checkbox],[role=switch],[aria-pressed]):active{scale:.95}
+}
+
+/* Only the content owns a scrollbar. The header never overlays controls. */
+html:root .appearancePanel{
+  overflow:hidden;display:flex;flex-direction:column;scroll-padding:0;
+  --bar-base:#202124;--bar-ink:#f6f7fa;
+}
+html:root[data-theme=light] .appearancePanel{--bar-base:#f3f5f8;--bar-ink:#202126}
+html:root .appearancePanel>header,html:root[data-window-glass] .appearancePanel>header{
+  flex:none;position:relative;inset:auto;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:14px 18px;background:linear-gradient(112deg,color-mix(in srgb,var(--panel-accent,#9cacc6) 10%,var(--bar-base)),var(--bar-base) 85%);
+  color:var(--bar-ink);backdrop-filter:none;border:0;border-radius:0;
+}
+html:root .appearancePanel>header small{font-size:11px;letter-spacing:.09em;text-transform:uppercase;opacity:.72}
+html:root .appearancePanel>header h2{font-size:23px;margin-top:1px}
+html:root .appearancePanel>header button.close{
+  background:var(--bar-ink);color:var(--bar-base);border-radius:12px;min-height:44px;padding-inline:14px;cursor:pointer;box-shadow:0 2px 6px #0001
+}
+html:root .appearancePanel>header button.close:hover{filter:brightness(.88)}
+html:root .appearancePanel>.inner{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:12px;margin:6px 3px 12px 0;padding-top:10px;scrollbar-width:thin;scrollbar-color:transparent transparent}
+html:root .appearancePanel>.inner:is(:hover,:focus-within){scrollbar-color:color-mix(in srgb,currentColor 22%,transparent) transparent}
+@media(forced-colors:active){html:root .appearancePanel>.inner{scrollbar-color:auto}}
+
+/* Leave the editor's bottom controls and navigation available. */
+.quickAppearance.standaloneAppearance {
+  bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+/* Keep touch targets usable in the expanded settings panel in either orientation. */
+@media (max-width: 800px), (pointer: coarse) {
+  html body .appearancePanel :is(button, select) {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}
