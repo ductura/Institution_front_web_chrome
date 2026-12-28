@@ -12,6 +12,20 @@ import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQu
 import SuggestQuestions from "./SuggestQuestions";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
 
+function questionCell({ questionText, closing }: InterviewQuestion) {
+  if (!closing) return questionText;
+  return (
+    <div className={stack.stack}>
+      <div>{questionText}</div>
+      <div>
+        <strong>{text.closed(momentHr(closing.closedAt))}</strong>{" "}
+        {closing.systemError ? text.closedSystemError : text.closedNoSystemError}
+      </div>
+      <div>{text.closedReason(closing.reason)}</div>
+    </div>
+  );
+}
+
 type Fault = "unavailable" | "notFound" | "signedOut";
 /** Where a message stands: under the invitation, under the questions or in the appointment card. */
 type Scope = "invite" | "question" | "appointment";
@@ -158,8 +172,8 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             columns={[
               { id: "paragraph", header: text.colParagraph, rowHeader: true, cell: (q) => paragraphLabel(q.paragraphRef) },
               { id: "how", header: text.colHow, cell: (q) => (q.mine ? text.howTeacher : text.howOther) },
-              { id: "question", header: text.colQuestion, cell: (q) => q.questionText },
-              { id: "remove", header: text.colRemove, cell: (q) => (q.mine
+              { id: "question", header: text.colQuestion, cell: questionCell },
+              { id: "remove", header: text.colAction, cell: (q) => (q.mine && !q.closing
                 ? <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button> : null) },
             ]}
           />

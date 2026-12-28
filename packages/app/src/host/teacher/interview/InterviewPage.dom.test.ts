@@ -4,7 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { fakeTeacherPort } from "./fake-port";
+import { FAKE_PREPARATION, fakeTeacherPort } from "./fake-port";
 import InterviewPage from "./InterviewPage";
 import { interviewMessages as text } from "./messages.hr";
 import type { InterviewTeacherPort } from "./port";
@@ -34,6 +34,29 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
   };
   const button = (host: HTMLElement, label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
   const click = async (el: Element | undefined) => { await act(async () => { el?.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); };
+
+  it.each([true, false])("shows the recorded closing in its own row without offering removal (system error %s)", async (systemError) => {
+    const question = FAKE_PREPARATION.questions[0]!;
+    const closing = { closedAt: "2026-12-29T10:00:00.000Z", systemError, reason: "Razlog uz prvo pitanje." };
+    const port = fakeTeacherPort({ ...FAKE_PREPARATION, invitedAt: "2026-11-25T10:00:00.000Z", questions: [
+      { ...question, closing },
+      { ...question, id: ID, questionText: "Drugo pitanje?" },
+      { ...question, id: "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a62", mine: false, questionText: "Tuđe pitanje?" },
+    ] });
+    const host = await mount(port);
+    const [closed, open, other] = host.querySelectorAll("tbody tr");
+    expect(closed?.querySelector("td:last-child")?.getAttribute("data-label")).not.toBe(text.remove);
+    expect(closed?.querySelector("button")).toBeNull();
+    expect(closed?.textContent).toContain(question.questionText);
+    expect(closed?.textContent).toContain("Pitanje zatvoreno");
+    expect(closed?.textContent).toContain("29. prosinca 2026. u 11:00");
+    expect(closed?.textContent).toContain(systemError ? "Uzrok je greška sustava." : "Uzrok nije greška sustava.");
+    expect(closed?.textContent).toContain(closing.reason);
+    expect(open?.textContent).not.toContain(closing.reason);
+    expect(open?.querySelector("button")?.textContent).toBe(text.remove);
+    expect(other?.querySelector("button")).toBeNull();
+    expect(port.calls).toEqual([]);
+  });
 
   it("asks before sending the invitation and sends only after the confirmation", async () => {
     const port = fakeTeacherPort();
