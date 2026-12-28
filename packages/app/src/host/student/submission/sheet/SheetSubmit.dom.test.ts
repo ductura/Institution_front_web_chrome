@@ -72,7 +72,8 @@ it("announces the local check before consent and submission only after consent",
   const trigger = button()!;
   trigger.focus();
   await act(async () => { trigger.click(); trigger.click(); });
-  expect(trigger.textContent).toBe("Provjeravam tablicu…");
+  expect(trigger.textContent).toBe("Predaj rad");
+  expect(document.querySelector("[role=status]")?.textContent).toBe("Provjeravam tablicu…");
   expect(trigger.getAttribute("aria-disabled")).toBe("true");
   expect(document.body.textContent).not.toContain("Predaja u tijeku");
   expect(document.activeElement).toBe(trigger);
@@ -93,7 +94,7 @@ it("announces the local check before consent and submission only after consent",
   const confirm = button(true)!;
   await act(async () => { confirm.click(); confirm.click(); });
   expect(send).toHaveBeenCalledTimes(1);
-  expect(confirm.textContent).toBe("Predaja u tijeku…");
+  expect(confirm.textContent).toBe("Predaj rad");
   expect(document.querySelector("dialog [role=status]")?.textContent).toContain("Predaja u tijeku…");
   await act(async () => { finish(); });
 });
@@ -174,7 +175,7 @@ it("keeps the confirmed dialog locked during revalidation without announcing a t
   const dialog = document.querySelector("dialog")!;
   const confirm = button(true)!;
   await act(async () => { confirm.click(); confirm.click(); });
-  expect(confirm.textContent).toBe("Provjeravam tablicu…");
+  expect(confirm.textContent).toBe("Predaj rad");
   expect(dialog.querySelector("[role=status]")?.textContent).toContain("Provjeravam tablicu…");
   expect(document.body.textContent).not.toContain("Predaja u tijeku");
   await act(async () => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); confirm.click(); });
@@ -199,4 +200,39 @@ it.each(["lock", "session", "submission"])("distinguishes a failure in %s after 
     expect(document.body.textContent).not.toContain("Rad je možda predan.");
     expect(document.body.textContent).toContain("Nije moguće provjeriti");
   }
+});
+
+it.each([false, true])("announces one check even with focus on Back (dialog: %s)", async (inside) => {
+  await mount();
+  if (inside) await press();
+  const submit = button(inside)!;
+  const back = submit.parentElement!.querySelectorAll("button");
+  const other = [...back].find((item) => item !== submit)!;
+  const area = submit.closest(inside ? "dialog" : "section")!;
+  const status = area.querySelector("[role=status]");
+  let finish!: () => void;
+  lock.mockReturnValueOnce(new Promise((resolve) => { finish = () => resolve("busy"); }));
+  other.focus();
+  await act(async () => { submit.click(); });
+  expect(document.activeElement).toBe(other);
+  expect(submit.textContent).toBe("Predaj rad");
+  expect(status?.textContent).toContain("Provjeravam tablicu…");
+  expect(status?.closest('[aria-busy="true"]')).toBeNull();
+  expect(area.textContent?.match(/Provjeravam tablicu/g)).toHaveLength(1);
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => { finish(); });
+});
+
+it("names the spreadsheet once on stale_revision and offers a reload", async () => {
+  await mount();
+  send.mockResolvedValueOnce({ kind: "greska", code: "stale_revision", currentRevision: 4 });
+  await press();
+  await press(true);
+  expect(document.body.textContent).toContain("novija verzija tablice");
+  expect(document.body.textContent).not.toContain("verzija teksta");
+  expect(document.querySelector("[role=alert]")?.textContent).toBe("Rad nije predan.");
+  expect(document.getElementById("submission-outcome")?.textContent).toContain("novija verzija tablice");
+  expect(document.body.textContent).toContain("Učitaj ponovno");
+  expect(button()).toBeUndefined();
+  expect(send).toHaveBeenCalledTimes(1);
 });
