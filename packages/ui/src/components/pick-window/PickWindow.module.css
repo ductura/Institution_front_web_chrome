@@ -82,6 +82,12 @@
   .tabs button { min-height: 44px; padding: 0; font-size: var(--fs-ui); }
   .item { min-height: 48px; font-size: var(--fs-ui); }
   .item kbd { display: none; }
+  /* A narrow desktop window still has the same shortcuts as a wide one. */
+  @media (pointer: fine) {
+    :global(:root[data-editor-look]) .item kbd {
+      display: block; max-inline-size: 45%; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+    }
+  }
   .side { padding: 14px 20px calc(26px + env(safe-area-inset-bottom)); }
   .detail { margin: -14px -20px 0; padding: 14px 20px 0; }
   .sheet { height: min(290px, 36dvh); }
