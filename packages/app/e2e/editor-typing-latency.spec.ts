@@ -144,7 +144,31 @@ async function openLongDocument(page: Page, commits: { at: number; length: numbe
   const words = await editor.evaluate((el, perParagraph) => (el.textContent ?? "").split(/\s+/).filter(Boolean).length + el.querySelectorAll(".long-chapter-placeholder").length * perParagraph, WORDS_PER_PARAGRAPH);
   expect(words).toBeGreaterThan(paragraphs * WORDS_PER_PARAGRAPH * 0.93);
   // Typing in the middle of a long document is the typical case.
-  await editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).nth(Math.floor(paragraphs / 2)).click();
+  const middle = editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).nth(Math.floor(paragraphs / 2));
+  if (page.viewportSize()?.width === 360) {
+    // At 200 pages the paragraph centre is a non-editable page break. Scroll the placeholder
+    // into view first, then click a visible line of the actual text, never the page number.
+    await middle.scrollIntoViewIfNeeded();
+    await expect(middle).toHaveAttribute("data-node-id", nid(Math.floor(paragraphs / 2) + 2));
+    const position = await middle.evaluate((paragraph) => {
+      const box = paragraph.getBoundingClientRect();
+      const range = document.createRange();
+      for (const child of paragraph.childNodes) {
+        if (child.nodeType !== Node.TEXT_NODE) continue;
+        range.selectNodeContents(child);
+        for (const line of range.getClientRects()) {
+          if (!line.width || !line.height) continue;
+          const x = line.left + line.width / 2;
+          const y = line.top + line.height / 2;
+          if (document.elementFromPoint(x, y) === paragraph) return { x: x - box.left, y: y - box.top };
+        }
+      }
+      throw new Error("No visible line of text in the middle paragraph");
+    });
+    await middle.click({ position });
+  } else {
+    await middle.click();
+  }
   await page.keyboard.press("End");
   // Let the open settle (the first journal writes of the session) so that it is not counted.
   await page.waitForTimeout(2500);
