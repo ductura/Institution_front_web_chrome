@@ -36,6 +36,15 @@ describe("model", () => {
     expect(labels({})).toEqual(["Zalijepljeno, podrijetlo nepoznato, odlomak 1, znakovi 1 do 9"]);
   });
 
+  it("ED-POB-37: offers no range of a note, as the target would name the paragraph's own words", () => {
+    const other = "00000000-0000-4000-8000-0000000000c9";
+    const out = candidatesOf(3, [
+      { blockId: other, start: 0, end: 9, kind: "pasted_unknown", note: 0 },
+      { blockId: BLOCK, start: 0, end: 9, kind: "pasted_known" },
+    ], []);
+    expect(out.map((c) => c.label)).toEqual(["Zalijepljeno, podrijetlo poznato, odlomak 1, znakovi 1 do 9"]);
+  });
+
   it("names the actor by role when the provider gave no name, and keeps the restoration on the row of its exclusion", () => {
     const rows = exclusionRows([ACTIVE, RESTORED], labelMap([]));
     expect(rows).toHaveLength(2);
