@@ -180,3 +180,52 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
     print.mockRestore();
   }
 });
+
+it("opens the last recorded state of a dated day separately from the beginning of a grouped row", () => {
+  const change = (first: number, last: number): StoryDay["rows"][number] => ({
+    row: "change", id: `c${first}`, first, last, kind: "replace", annotation: null, evidence: null, place: null, removed: "", inserted: "Lišće",
+  });
+  vi.mocked(storyOf).mockReturnValue([
+    { date: "31. 12. 2026.", changes: 6, kinds: [], rows: [
+      change(1, 3), { row: "gap", id: "d4", text: "Prijava prije 4.", note: null, declaredFor: ["c4"] },
+      change(4, 6), { row: "gap", id: "g1", text: "Prekid.", note: null },
+    ] },
+    { date: "1. 1. 2027.", changes: 1, kinds: [], rows: [change(7, 7)] },
+    { date: null, changes: 2, kinds: [], rows: [change(8, 9)] },
+    { date: "3. 1. 2027.", changes: 0, kinds: [], rows: [{ row: "gap", id: "g2", text: "Prekid.", note: null }] },
+  ]);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const jump = vi.fn();
+  const player = {} as Parameters<typeof storyOf>[0];
+  const open = (d: HTMLDetailsElement) => act(() => { d.open = true; d.dispatchEvent(new Event("toggle")); });
+  const button = (text: string) => Array.from(host.querySelectorAll("button")).find(b => b.textContent === text)!;
+  const label = "Otvori rad nakon posljednje zabilježene promjene za ";
+  try {
+    act(() => root.render(h(Story, { player, sessions: [], onOpen: jump })));
+    open(host.querySelector("details")!);
+    for (const day of host.querySelectorAll<HTMLDetailsElement>("details details")) open(day);
+    for (const prose of [false, true]) {
+      if (prose) act(() => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+      const row = button(prose ? t.changes(4, 6) : t.range(4, 6));
+      act(() => row.click());
+      expect(jump).toHaveBeenLastCalledWith(row, 4);
+      for (const [date, last] of [["31. 12. 2026.", 6], ["1. 1. 2027.", 7]] as const) {
+        const end = button(label + date);
+        expect(end).toBeDefined();
+        act(() => end.click());
+        expect(jump).toHaveBeenLastCalledWith(end, last);
+      }
+      expect(host.textContent!.split(label)).toHaveLength(3);
+      expect(host.textContent).toContain("Prijava prije 4.");
+    }
+    act(() => button(t.printPart).click());
+    expect(host.querySelector("details details button")).toBeNull();
+    act(() => button(t.cancel).click());
+    act(() => root.render(h(Story, { player, sessions: [] })));
+    expect(host.querySelector("details details button")).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});

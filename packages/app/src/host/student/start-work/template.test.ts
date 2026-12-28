@@ -8,9 +8,10 @@ const labels: Record<TitleField, string> = { title: "Naslov", author: "Autor", m
 const body = { version: 2, titlePage: ["title", "author"], sections: [{ title: "Uvod", hint: "Predstavite temu." }, { title: "Zaključak", hint: "" }], citationStyle: "fpzg" };
 
 describe("parseTemplate", () => {
+  it.each(["apa","chicago","ieee","vancouver","fusnote"])("keeps %s",citationStyle=>expect(parseTemplate({...body,citationStyle})?.citationStyle).toBe(citationStyle));
   it("accepts the contract's shape", () => expect(parseTemplate(body)?.version).toBe(2));
   it.each([
-    ["wrong style", { ...body, citationStyle: "apa" }],
+    ["wrong style", { ...body, citationStyle: "unknown" }],
     ["unknown title field", { ...body, titlePage: ["title", "oib"] }],
     ["empty section title", { ...body, sections: [{ title: " ", hint: "" }] }],
     ["version 0", { ...body, version: 0 }],

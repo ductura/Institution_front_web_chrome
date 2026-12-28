@@ -8,6 +8,7 @@ import { useHost } from "../context";
 import ConfigPage from "./institution-config/ConfigPage";
 import RulesPage from "./institution-config/RulesPage";
 import PendingSection from "./pending/PendingSection";
+import { PeopleReports } from "./reports/People";
 import { AppointmentsPanel } from "./appointments/AppointmentsPanel";
 import { SubstitutionRequests } from "./mentor-transfer/SubstitutionRequests";
 import { CoursesPanel, OverviewPanel, SettingsLinks, UsersPanel } from "./InstitutionPanels";
@@ -24,6 +25,7 @@ export default function InstitutionPage({ view }: { view: keyof typeof t }) {
         {view === "overview" && <PendingSection base={base} />}
         {view === "overview" && <SettingsLinks base={base} />}
         {view === "users" && <UsersPanel />}
+        {view === "users" && <PeopleReports />}
         {view === "users" && <AppointmentsPanel />}
         {view === "users" && <SubstitutionRequests />}
         {view === "rules" && <RulesPage />}

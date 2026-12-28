@@ -87,3 +87,48 @@ it("labels neighbouring changes independently and does not infer a label from th
     act(() => root.unmount());
   }
 });
+
+it("lists each marked segment once, outside filters, and selects its first shown change (R-132)", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const histories: Histories = new Map();
+  const stamp = { recorded: "2026-10-12T08:03:00.000Z", received: "2026-10-12T08:08:00.000Z", late: true };
+  const changes = [0, 1, 1, 2, 3, 4, 5, 6, 7].map((segment, i) => ({
+    index: i + 1, kind: "insert" as const, source: "editor" as const, blockIds: [String(i)], segment,
+    ...(segment === 3 ? {} : { arrival: { ...stamp, late: segment !== 0 } }),
+  }));
+  const props = {
+    histories, gaps: [], spans: [], initial: 1, cursor: null, searchIndex: buildSearchIndex(histories, changes.length),
+    bookmarks: { items: [], has: () => false, add: vi.fn(), remove: vi.fn(), toggle: vi.fn() },
+    work: { nodes: [], sources: [] }, onSelection: vi.fn(), onClose: vi.fn(), onOpen: vi.fn(),
+  };
+  const list = () => [...host.querySelectorAll("summary")].find(s => s.textContent === "Naknadno primljeni odsječci")?.parentElement;
+  try {
+    act(() => root.render(h(Explore, { ...props, changes: [changes[0]!, changes[4]!] })));
+    expect(list()).toBeUndefined();
+    act(() => root.render(h(Explore, { ...props, changes })));
+    const panel = list()!;
+    expect(panel).toBeDefined();
+    act(() => panel.querySelector("summary")!.click());
+    const rows = () => [...panel.querySelectorAll("li")];
+    expect(rows()).toHaveLength(5);
+    expect(rows()[0]!.textContent).toContain("Prikaži promjenu 2 iz odsječka 2");
+    expect(rows()[0]!.textContent).toContain("Zabilježeni kraj odsječka: 12. listopada 2026. u 10:03. Primitak na poslužitelju: 12. listopada 2026. u 10:08.");
+    expect(panel.textContent).not.toContain("iz odsječka 4");
+    const page = (label: string) => [...panel.querySelectorAll("button")].find(b => b.textContent === label)!;
+    act(() => page("Sljedeći odsječci").click());
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]!.textContent).toContain("Prikaži promjenu 9 iz odsječka 8");
+    act(() => page("Prethodni odsječci").click());
+    const marked = host.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+    act(() => marked.click());
+    expect(list()).toBe(panel);
+    act(() => rows()[0]!.querySelector("button")!.click());
+    expect(props.onSelection).toHaveBeenLastCalledWith(2);
+    expect(marked.getAttribute("aria-pressed")).toBe("true");
+    expect(host.textContent).toContain("Promjena 2 je izvan odabranih filtara.");
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});

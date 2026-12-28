@@ -13,14 +13,14 @@ import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from ".
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
-import { declaredGapMinute, gapCount, inOrder, observedGapMeta, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
+import { declaredGapMinute, gapCount, inOrder, observedGapMeta, stepsNotReceivedLine, stepsNotReceivedMeta, stepsNotReceivedOf, zagrebPair } from "../../../../../../src/components/summary/steps-not-received";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { zagrebOffset } from "../../../../../../src/lib/i18n/zagreb";
 import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantTransfers, at, atEdge, characters, charactersGenitive, declaredAt, duration, loadSummary, measuredLine, minutesGenitive,
+  assistantTransfers, at, atEdge, characters, charactersGenitive, declaredAt, duration, isEmpty, loadSummary, measuredLine, minutesGenitive,
   period, rulesLine, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type FacultyComparison,
   type ThresholdState,
 } from "./model";
@@ -152,9 +152,13 @@ function Sections({ read, replayHref, record, overview }: {
   const { sessions, pastes, gaps } = summary;
   const hasGaps = gapCount(summary) > 0;
   const steps = stepsNotReceivedOf(summary);
-  const gapLine = (g: (typeof gaps.items)[number]) =>
-    inOrder(g.previousEndedAt, g.nextStartedAt) ? text.gap(at(g.previousEndedAt), at(g.nextStartedAt)) : text.gapBefore(at(g.nextStartedAt));
+  const gapLine = (g: (typeof gaps.items)[number]) => {
+    if (!inOrder(g.previousEndedAt, g.nextStartedAt)) return text.gapBefore(at(g.nextStartedAt));
+    const pair = zagrebPair(g.previousEndedAt, g.nextStartedAt, at, declaredAt);
+    return text.gap(pair.from, pair.to);
+  };
   const span = period(sessions.items);
+  const bounds = span && zagrebPair(span.from, span.to, at, declaredAt);
   const versionList = versions === null ? null : versionLines(versions);
   const transfers = details === null ? null : assistantTransfers(details);
   const savedAt = new Map(versions?.map((v) => [v.revision, v.savedMinute]));
@@ -163,10 +167,10 @@ function Sections({ read, replayHref, record, overview }: {
     <>
       <RecordState read={read} />
       <Section title={text.periodTitle}>
-        {span === null ? <Unavailable /> : (
+        {span === null || bounds === null ? <Unavailable /> : (
           <>
-            <Kv label={text.periodFirst}>{at(span.from)} <Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} /></Kv>
-            <Kv label={text.periodLast}>{at(span.to)} <Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} /></Kv>
+            <Kv label={text.periodFirst}>{bounds.from} <Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} /></Kv>
+            <Kv label={text.periodLast}>{bounds.to} <Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} /></Kv>
           </>
         )}
       </Section>
@@ -251,8 +255,14 @@ function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
   );
 }
 
-function Row({ name, value, children }: { name: string; value: ReactNode; children?: ReactNode }) {
-  return <div className={local.row}><b>{name}</b><span>{value}</span>{children}</div>;
+function Row({ name, value, basis, children }: {
+  name: string; value: ReactNode; basis: "observed" | "derived" | null; children?: ReactNode;
+}) {
+  return <div className={local.row}>
+    <b>{name}</b>
+    <span>{value}{basis && <> <Tag>{text[basis]}</Tag></>}</span>
+    {children}
+  </div>;
 }
 
 /** The rows of "O zapisu" the student reads too, from the same answers; `replayHref`, when given, adds the links. */
@@ -263,17 +273,22 @@ export function RecordRows({ summary, notes, replayHref, from, gapsId = GAPS }: 
 }) {
   const gaps = gapCount(summary);
   const span = period(summary.sessions.items);
+  const bounds = span && zagrebPair(span.from, span.to, at, declaredAt);
   const integrity = gaps === 0 ? text.noGaps : text.gapCount(gaps);
   return (
     <>
-      <Row name={text.integrity} value={replayHref === undefined ? integrity : <Explained to={gapsId}>{integrity}</Explained>}>
-        <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged}</p>
-      </Row>
-      <Row name={text.firstAndLast} value={span === null ? text.unavailable : `${at(span.from)}, ${at(span.to)}`}><p>{text.zagrebTime}{span !== null && replayHref !== undefined && <>
+      {isEmpty(summary) ? <Row name={text.integrity} value={text.empty} basis={null} /> : (
+        <Row name={text.integrity} basis="derived" value={replayHref === undefined ? integrity : <Explained to={gapsId}>{integrity}</Explained>}>
+          <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged}</p>
+        </Row>
+      )}
+      <Row name={text.firstAndLast} basis={bounds && "observed"}
+        value={bounds === null ? text.unavailable : `${bounds.from}, ${bounds.to}`}><p>{text.zagrebTime}{span !== null && replayHref !== undefined && <>
         {" "}<Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} label={text.findFirstSession} from={from} />
         {" "}<Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} label={text.findLastSession} from={from} />
       </>}</p></Row>
-      <Row name={text.notesTitle} value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length} />
+      <Row name={text.notesTitle} basis={notes === undefined ? null : "derived"}
+        value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length} />
     </>
   );
 }

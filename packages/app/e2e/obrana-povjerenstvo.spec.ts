@@ -26,11 +26,18 @@ for (const width of [1440, 360]) {
     });
     await startWithEditorPanel(page);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
-    const skip = page.getByRole("button", { name: "Preskoči vodič" });
-    await skip.waitFor({ state: "visible", timeout: 3000 }).then(() => skip.click(), () => undefined);
+    // The pinned panel can appear before the sheet. The first-visit tour starts only once the sheet is editable.
+    await page.locator('.ProseMirror[contenteditable="true"]').first().waitFor();
+    const tour = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
+    await tour.getByRole("button", { name: "Preskoči vodič" }).click();
+    await expect(tour).toHaveCount(0);
     if (width === 360) await page.locator('[data-student-dock=""] [data-dock="mentor"]').press("Enter");
     await page.getByRole("tab", { name: /^Pomoćnik/ }).press("Enter");
-    await page.locator("[data-entry=defense]").press("Enter");
+    const defense = page.locator("[data-entry=defense]");
+    await expect(defense).toBeVisible();
+    await defense.focus();
+    await expect(defense).toBeFocused();
+    await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Priprema za obranu" });
     const members = dialog.getByRole("group", { name: "Tko pita" });
     await expect(members.getByRole("button", { name: "Po poglavljima" })).toHaveAttribute("aria-pressed", "true");

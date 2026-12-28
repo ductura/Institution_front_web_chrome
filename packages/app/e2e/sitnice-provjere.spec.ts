@@ -28,7 +28,7 @@ async function student(page: Page) {
     const request = route.request();
     expect(request.method()).toBe("POST");
     expect(new URL(request.url()).pathname).toBe(`/api/v1/works/${work.documentId}/checkpoints`);
-    expect(request.postDataJSON()).toEqual({ name: "Prije ispravka" });
+    expect(request.postDataJSON()).toEqual({ name: "Prije ispravka", expectedRevision: revision });
     expect(revision).toBeGreaterThan(points.at(-1) ?? work.currentRevision);
     points.push(revision);
     return route.fulfill({ json: { outcome: "saved", revision } });

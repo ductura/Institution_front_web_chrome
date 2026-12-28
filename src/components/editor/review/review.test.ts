@@ -86,7 +86,9 @@ describe("the checks", () => {
     expect(only("colloq", [p("To je super ideja.", "a")])).toHaveLength(1);
     expect(only("colloq", [p("Superiorna analiza.", "a")])).toHaveLength(0);
     expect(only("absolute", [p("To je uvijek tako.", "a")])).toHaveLength(1);
-    expect(only("first", [p("Mislim da je tako.", "a")])).toHaveLength(1);
+    const first = only("first", [p("Mislim da je tako.", "a")]);
+    expect(first).toHaveLength(1);
+    expect(detailOf(first[0]!)).toBe("Provjerite dopuštaju li upute Vašeg kolegija prvo lice („Mislim”).");
   });
 
   it("finds three passives in a row", () => {

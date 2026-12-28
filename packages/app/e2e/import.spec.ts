@@ -53,6 +53,7 @@ async function openEditor(page: Page, answers: Answers) {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (req.method() === "POST" && path.endsWith("/checkpoints")) {
+      expect(req.postDataJSON()).toEqual({ name: "Prije uvoza", expectedRevision: 1 });
       asked.push(`point ${(req.postDataJSON() as { name: string }).name}`);
       return route.fulfill(answers.point ?? { status: 200, json: { outcome: "saved", revision: 1 } });
     }

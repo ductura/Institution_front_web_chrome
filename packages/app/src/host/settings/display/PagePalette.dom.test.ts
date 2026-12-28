@@ -1,14 +1,25 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { AppearanceProvider, AppearanceButton } from "./Appearance";
 import { defaultPalette, parsePalette } from "./PagePalette";
 import { StudentBackground } from "./StudentBackground";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-it("accepts only predefined colours and bounded integer surface tints", () => {
+beforeEach(() => {
+  const proto = HTMLDialogElement.prototype;
+  const { showModal, close } = proto;
+  proto.showModal = function () { this.open = true; };
+  proto.close = function () { this.open = false; };
+  return () => { Object.assign(proto, { showModal, close }); };
+});
+
+it("accepts known tones, hex accents and bounded integer surface tints", () => {
+  expect(parsePalette({id:"#01acb0",tint:5})).toEqual({id:"#01acb0",tint:5});
+  expect(parsePalette({id:"tone-11-29",tint:20}).id).toBe("tone-11-29");
+  expect(parsePalette({id:"tone-12-30",tint:20})).toEqual(defaultPalette);
   expect(parsePalette(null)).toEqual(defaultPalette);
   expect(parsePalette({ id: "red", tint: 80 })).toEqual(defaultPalette);
   expect(parsePalette({ id: "blue", tint: 101 })).toEqual({ id: "blue", tint: 0 });
@@ -28,7 +39,7 @@ it("keeps the active palette with its theme and owner and clears it when leaving
   try {
     render("student.one");
     click(".appearanceButton");
-    expect(host.querySelectorAll(".tones button")).toHaveLength(8);
+    expect(host.querySelectorAll(".tones button")).toHaveLength(30);
     click(".tones button:nth-child(3)");
     expect(html.dataset.pagePalette).toBe("blue");
     await act(async () => click(".themes button:first-child"));
@@ -49,6 +60,8 @@ it("keeps the active palette with its theme and owner and clears it when leaving
     expect(html.dataset.pagePalette).toBeUndefined();
     click(".tones button:nth-child(5)");
     click(".reset");
+    expect(html.dataset.pagePalette).toBe("purple");
+    click(".confirmReset");
     expect(html.dataset.pagePalette).toBeUndefined();
   } finally {
     act(() => root.unmount());
@@ -58,4 +71,47 @@ it("keeps the active palette with its theme and owner and clears it when leaving
     else delete html.dataset.theme;
   }
   expect(html.style.getPropertyValue("--page-accent")).toBe("");
+});
+
+it("can keep a category, save a named copy and opt out of reset prompts", () => {
+  const host=document.createElement("div");
+  document.body.append(host);
+  const root=createRoot(host);
+  const click=(q:string)=>act(()=>host.querySelector<HTMLElement>(q)!.click());
+  const html=document.documentElement;
+  try {
+    act(()=>root.render(h(AppearanceProvider,{children:h("div",{},h(AppearanceButton,{}),h(StudentBackground,{owner:"copy"}))})));
+    click(".appearanceButton");
+    click(".tones button:nth-child(3)");
+    click(".pageZoom .extraRow button:nth-child(4)");
+    click(".reset");
+    click(".resetWindow .savedInner > label input");
+    const input=host.querySelector<HTMLInputElement>(".resetWindow input[type=text]")!;
+    act(()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(input,"Proba");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    click(".keepHeading button");
+    expect(host.querySelectorAll(".keepOptions input:checked")).toHaveLength(12);
+    click(".keepHeading button");
+    expect(host.querySelectorAll(".keepOptions input:checked")).toHaveLength(0);
+    click(".keepOptions label:nth-child(6) input");
+    click(".resetWindow .savedInner > label:last-of-type input");
+    click(".confirmReset");
+    const saved=JSON.parse(localStorage.getItem("ductura.student.background.v1.copy")!);
+    expect(saved.items[1]).toMatchObject({name:"Proba",palette:{id:"blue"},snapshot:{zoom:125}});
+    expect(html.dataset.pagePalette).toBe("blue");
+    expect(host.querySelector(".pageZoom output")!.textContent).toBe("100%");
+    click(".reset");
+    expect(host.querySelector(".resetWindow")).toBeNull();
+    expect(html.dataset.pagePalette).toBeUndefined();
+    click(".askReset input");
+    click(".tones button:nth-child(3)");
+    click(".reset");
+    expect(host.querySelector(".resetWindow")).not.toBeNull();
+  } finally {
+    act(()=>root.unmount());
+    host.remove();
+    localStorage.clear();
+  }
 });

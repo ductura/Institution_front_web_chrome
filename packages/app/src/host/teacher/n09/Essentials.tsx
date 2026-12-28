@@ -15,13 +15,27 @@ type Read = Awaited<ReturnType<typeof readCurrentDeclaration>>;
 function Declaration({ target, current }: CurrentWork) {
   const [status, setStatus] = useState<Read | "loading" | null>(null);
   const live = useRef(false);
+  const answerRef = useRef<HTMLParagraphElement>(null);
+  const request = useRef<{ button: HTMLButtonElement; y: number } | null>(null);
   useLayoutEffect(() => {
     live.current = true;
     return () => { live.current = false; };
   }, []);
-  const toggle = async () => {
+  // Reveal the answer only for a reader still waiting at the button. A late
+  // response must not follow someone who has tabbed away or scrolled on.
+  useLayoutEffect(() => {
+    if (!status || status === "loading") return;
+    const from = request.current;
+    request.current = null;
+    const answer = answerRef.current;
+    if (from && document.activeElement === from.button && window.scrollY === from.y && answer?.getClientRects().length) {
+      answer.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  }, [status]);
+  const toggle = async (button: HTMLButtonElement) => {
     if (status === "loading" || !current()) return;
     if (status && status !== "unavailable") { setStatus(null); return; }
+    request.current = { button, y: window.scrollY };
     setStatus("loading");
     const active = () => live.current && current();
     const answer = await readCurrentDeclaration(target, active).catch(() => "unavailable" as const);
@@ -30,10 +44,10 @@ function Declaration({ target, current }: CurrentWork) {
   return <>
     <p>{m.declaration}</p>
     <button type="button" className="btn secondary" aria-disabled={status === "loading"}
-      aria-expanded={status !== null} onClick={toggle}>
+      aria-expanded={status !== null} onClick={event => toggle(event.currentTarget)}>
       {status === "unavailable" ? m.retry : status === null || status === "loading" ? m.read : m.hide}
     </button>
-    <p role="status">{status && m[status]}</p>
+    <p ref={answerRef} role="status">{status && m[status]}</p>
   </>;
 }
 

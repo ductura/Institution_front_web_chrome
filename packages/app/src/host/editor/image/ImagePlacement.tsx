@@ -9,7 +9,7 @@ import { CropDialog } from "../../../../../../src/components/editor/rich/table-i
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { copyPicture } from "../../../../../../src/components/editor/rich/table-image/picture-copy";
 import { normalizeCrop } from "../../../../../../src/components/editor/rich/table-image/image-ops";
-import type { ImageCrop } from "../../../../../editor-core/src/document/document/schema";
+import type { ChartSource, ImageCrop } from "../../../../../editor-core/src/document/document/schema";
 import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar";
 import { askForCaption } from "../caption/caption-edit";
@@ -17,8 +17,11 @@ import { captionHr } from "../caption/messages.hr";
 import { startCropOnSheet, type SheetCrop } from "./crop-on-sheet";
 import { IMAGE_ACTION_EVENT, type ImageAction } from "./image-action-event";
 import { imageHostHr as t } from "./messages.hr";
+import { chartLink } from "../table/chart-link";
 import { tableHr } from "../table/messages.hr";
-import { chartSourceTable, useTableChart } from "../table/useTableChart";
+import { tableInUse } from "../table/table-edit";
+import { requestToolbarAction } from "../toolbar/palette-request";
+import { chartSourceTable, linkedChartTable, useTableChart } from "../table/useTableChart";
 import type { DragAlign } from "./resize-width";
 import styles from "./ImagePlacement.module.css";
 import { placementHr } from "./placement.hr";
@@ -111,15 +114,50 @@ function Placement({ editor, selection, close, v5 }: { v5: boolean; editor: Edit
   </Dialog>;
 }
 
+// Compare only the selected v5 chart. The saved hash covers the header flag and rows, not
+// the visible table number or caption. A failed comparison says nothing about freshness.
+type ChartRows = readonly (readonly string[])[];
+function ChartStatus({ source, rows, header }: { source: ChartSource; rows: ChartRows; header: boolean }) {
+  const [checked, setChecked] = useState<{ rows: ChartRows; header: boolean; hash: string }>();
+  const { tableId, kind } = source;
+  useEffect(() => {
+    let live = true;
+    void chartLink(kind, tableId, header, rows).then(({ tableSha256 }) => {
+      if (live) setChecked({ rows, header, hash: tableSha256 });
+    }).catch(() => { /* Keep manual refresh available even without Web Crypto. */ });
+    return () => { live = false; };
+  }, [kind, tableId, header, rows]);
+  const stale = checked?.rows === rows && checked.header === header && checked.hash !== source.tableSha256;
+  return <span role="status">{stale ? tableHr.chartStale : null}</span>;
+}
+
 /** A picture drawn from a table offers its kind where it was clicked; each choice draws it anew from that table. */
 function ChartChoice({ editor, selection, workId, version }: { editor: Editor; selection: NodeSelection; workId: string; version: number | undefined }) {
   const makeChart = useTableChart(editor, workId, version);
-  const table = chartSourceTable(editor.state.doc, selection.node.attrs.source);
+  const { doc } = editor.state;
+  const linked = version === 5 ? linkedChartTable(doc, selection.node.attrs.chartSource) : null;
+  const table = version === 5 ? linked : chartSourceTable(doc, selection.node.attrs.source);
   if (!table) return null;
+  const data = linked && doc.nodeAt(linked.at)?.attrs;
+  const active = () => current(editor) === selection && editor.state.doc === doc;
+  const edit = () => {
+    if (!linked || !active()) return;
+    const grid = editor.view.nodeDOM(linked.at);
+    if (!(grid instanceof HTMLElement) || grid.closest('[aria-hidden="true"]')) return;
+    const cell = grid.querySelector<HTMLElement>('[data-row="0"][data-col="0"]');
+    if (!cell) return;
+    // The existing dialog acts on the last focused cell. Never let a stale cell answer for this picture.
+    cell.focus();
+    if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== doc || cell.ownerDocument.activeElement !== cell) return;
+    const used = tableInUse(editor);
+    if (used?.grid === grid && used.target.attrs.nodeId === linked.id) requestToolbarAction("editTable");
+  };
   return <span role="group" aria-label={tableHr.chartKind(table.number)}>
+    {data && <ChartStatus source={selection.node.attrs.chartSource} rows={data.rows} header={data.header === true} />}
     {(["bar", "line"] as const).map((kind) => <Button key={kind} tone="quiet" onPointerDown={(e) => e.preventDefault()}
-      onClick={() => void makeChart(kind, table.id, { node: selection.node, at: selection.from })}>
+      onClick={() => { if (active()) void makeChart(kind, table.id, { node: selection.node, at: selection.from }); }}>
       {kind === "bar" ? tableHr.chartRefreshBar : tableHr.chartRefreshLine}</Button>)}
+    {linked && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={edit}>{tableHr.editMenu}</Button>}
   </span>;
 }
 

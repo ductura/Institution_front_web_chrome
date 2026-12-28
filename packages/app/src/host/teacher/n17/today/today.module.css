@@ -32,3 +32,4 @@ div:has(> .today) > header { position: absolute; inline-size: 1px; block-size: 1
   .main { border-inline-end: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding-inline-end: var(--space-6); }
 }
 .count { margin-inline-start: 6px; color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.workFilters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:var(--space-3); }

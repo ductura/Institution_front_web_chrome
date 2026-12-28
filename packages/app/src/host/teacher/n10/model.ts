@@ -6,7 +6,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ApiResult } from "../../../../../../src/client/api";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../src/client/process-summary";
-import { gapCount } from "../../../../../../src/components/summary/steps-not-received";
+import { gapCount, zagrebPair } from "../../../../../../src/components/summary/steps-not-received";
 import { ORIGIN_KINDS, holdsThreshold, type OriginKind, type ThresholdKind } from "../../shared/provenance/origin";
 import { matchText } from "../../shared/provenance/match-messages.hr";
 import { percentHr } from "../../shared/provenance/origin-model";
@@ -172,7 +172,9 @@ export function declaredAt(iso: string): string {
 export function sessionLine(span: Span): string {
   const from = wall(span.from), to = wall(span.to);
   if (from === null || to === null) return `${span.from} – ${span.to}`;
-  return from.date === to.date ? `${from.date}, ${from.time} do ${to.time}` : `${from.date}, ${from.time} do ${to.date}, ${to.time}`;
+  if (from.date !== to.date) return `${from.date}, ${from.time} do ${to.date}, ${to.time}`;
+  const times = zagrebPair(span.from, span.to, (iso) => iso === span.from ? from.time : to.time);
+  return `${from.date}, ${times.from} do ${times.to}`;
 }
 
 /** `22. 10. 2026., odsječak oko 10:35`; a segment spanning minutes is given as its range. */

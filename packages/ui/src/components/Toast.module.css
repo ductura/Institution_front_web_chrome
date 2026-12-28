@@ -54,14 +54,14 @@
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-2h) var(--space-3h);
-  border: 1px solid var(--glass-rim);
+  border: 1px solid var(--dialog-rim);
   border-radius: var(--radius-card);
   /* Glass (25 Nov 2026, prototype.css): the page under the toast is blurred. */
-  background: var(--glass-fill), var(--glass-raised);
+  background: var(--dialog-fill), var(--dialog-base);
   color: var(--ink);
-  box-shadow: var(--glass-sheen), var(--glass-float);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--dialog-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
   max-width: calc(100vw - 32px);
 }
 
@@ -141,10 +141,8 @@
   }
 }
 
-/* CRNI-DIJALOZI: over the dark editor every window is opaque and near black, never grey glass. */
-:global(:root[data-editor-look]:not([data-theme="light"])) .toast {
-  background: var(--menu-ground);
-  box-shadow: var(--menu-shadow);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+.region:not(.inline) .toast {
+  background: var(--notice-fill, var(--dialog-fill)), var(--notice-base, var(--dialog-base));
+  box-shadow: var(--notice-edge, inset 0 0 transparent), inset 0 0 0 1px var(--dialog-rim), var(--dialog-sheen), var(--glass-float);
 }
+.region:not(.inline) .text { font-size:var(--fs-notice); }

@@ -1,4 +1,5 @@
 // ED-POB-148: only the confirmed slice reaches a work. All names and text are invented.
+import type { Response } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -62,6 +63,12 @@ async function preview(page: Page) {
 }
 
 test("a local code range can be cancelled, then imported once with its line numbers and without the file name", async ({ page }) => {
+  // IDE-B6: the language picker and preview do not need the syntax highlighter.
+  const scripts: Response[] = [];
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (response.ok() && url.origin === new URL(page.url()).origin && /\.m?js$/i.test(url.pathname)) scripts.push(response);
+  });
   const { editor, points, saved } = await open(page);
   await editor.locator("p").first().click();
   const before = await editor.textContent();
@@ -75,14 +82,24 @@ test("a local code range can be cancelled, then imported once with its line numb
 
   const dialog = await preview(page);
   await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await dialog.getByRole("combobox").selectOption("javascript");
+  const beforeImport = scripts.length;
   await dialog.getByRole("button", { name: "Dodaj na kraj rada" }).click();
   await expect(dialog).toHaveCount(0, { timeout: 20_000 });
-  expect(points).toEqual([{ name: "Prije uvoza" }]);
+  expect(points).toEqual([{ name: "Prije uvoza", expectedRevision: 1 }]);
   const block = editor.locator("[data-code-block]");
   await expect(block).toHaveCount(1);
   expect(await block.locator("code").textContent()).toBe(chosen);
   await expect(block.locator("[data-code-title]")).toContainText("retci 2–3");
   await expect.poll(() => saved.at(-1), { timeout: 15_000 }).toContain("primjer++");
+  await expect(block.locator("code .hljs-keyword").first()).toHaveText("let");
+  let loaded = false;
+  for (const [index, response] of scripts.entries()) {
+    if (!(await response.body()).includes("highlight.js/wiki/security")) continue;
+    expect(index).toBeGreaterThanOrEqual(beforeImport);
+    loaded = true;
+  }
+  expect(loaded).toBe(true);
   const document = saved.at(-1)!;
   expect(document).not.toContain(file.name);
   expect(document).not.toContain("izostavljeno");
@@ -140,6 +157,6 @@ test("importing code after a final table preserves its stored ID, cells and form
   expect(nodes.at(-1)).toMatchObject({
     type: "codeBlock", children: [{ type: "text", text: chosen, marks: ["imported"] }],
   });
-  expect(points).toEqual([{ name: "Prije uvoza" }]);
+  expect(points).toEqual([{ name: "Prije uvoza", expectedRevision: 1 }]);
   await expect(grid).toContainText("Drugi Grad");
 });

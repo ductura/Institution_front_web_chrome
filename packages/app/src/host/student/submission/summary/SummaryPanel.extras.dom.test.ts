@@ -74,6 +74,30 @@ describe("process summary extras in the panel (F4-PRE-R04)", () => {
     expect(host.textContent).toContain("Vrsta dokaza: izjavljeno.");
   });
 
+  it("explains why the share and the number of marked ranges measure different things", async () => {
+    const kinds = ["typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown", "unknown_input"];
+    const parts = kinds.map((kind) => ({ kind, percent: 0, characters: 0, changes: 0 }));
+    const range = { blockId: "00000000-0000-4000-8000-0000000000b1", segmentRef: null };
+    const segments = [
+      { ...range, start: 0, end: 287, kind: "pasted_unknown" },
+      { ...range, start: 287, end: 292, kind: "typed" },
+      { ...range, start: 292, end: 298, kind: "pasted_unknown" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).endsWith("/origin-composition/v2")) return json({ parts, basis: { characters: 0, changes: 0 } });
+      if (String(url).includes("/origin-segments")) return json({ revision: 2, segments, lektaEdits: [] });
+      return json({});
+    }));
+    const host = document.createElement("div");
+    root = createRoot(host);
+    await act(async () => root?.render(h(SummaryPanel, base)));
+    const lines = [...host.querySelectorAll("li")].map((item) => item.textContent);
+    expect(lines).toContain("Zalijepljeno, izvor nepoznat: 0 %");
+    expect(lines).toContain("Zalijepljeno, izvor nepoznat: 2");
+    expect(host.textContent).toContain("prema broju znakova u svim zabilježenim promjenama rada");
+    expect(host.textContent).toContain("Broj oznaka pokazuje koliko je dijelova teksta označeno");
+  });
+
   it("mounts the extra reads only for a ready summary, including after a retry", async () => {
     const fetch = vi.fn(async () => json({}));
     vi.stubGlobal("fetch", fetch);
