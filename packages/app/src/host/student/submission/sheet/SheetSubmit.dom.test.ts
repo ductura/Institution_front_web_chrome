@@ -223,16 +223,33 @@ it.each([false, true])("announces one check even with focus on Back (dialog: %s)
   await act(async () => { finish(); });
 });
 
-it("names the spreadsheet once on stale_revision and offers a reload", async () => {
+it("focuses the outcome heading and announces the entire spreadsheet refusal once", async () => {
   await mount();
   send.mockResolvedValueOnce({ kind: "greska", code: "stale_revision", currentRevision: 4 });
   await press();
   await press(true);
   expect(document.body.textContent).toContain("novija verzija tablice");
   expect(document.body.textContent).not.toContain("verzija teksta");
-  expect(document.querySelector("[role=alert]")?.textContent).toBe("Rad nije predan.");
-  expect(document.getElementById("submission-outcome")?.textContent).toContain("novija verzija tablice");
+  await new Promise<void>((done) => requestAnimationFrame(() => done()));
+  const heading = document.querySelector("h1");
+  expect(heading?.textContent).toBe("Predaja nije prihvaćena");
+  expect(heading?.getAttribute("tabindex")).toBe("-1");
+  expect(document.activeElement).toBe(heading);
+  expect(document.querySelectorAll("[role=alert]")).toHaveLength(1);
+  const alert = document.querySelector("[role=alert]");
+  expect(alert?.textContent).toBe("Rad nije predan. Na poslužitelju je novija verzija tablice. Učitajte je ponovno i provjerite prije predaje.");
+  expect(document.getElementById("submission-outcome")).toBe(alert);
   expect(document.body.textContent).toContain("Učitaj ponovno");
   expect(button()).toBeUndefined();
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("retains the original paragraph focus for other spreadsheet refusals", async () => {
+  await mount();
+  send.mockResolvedValueOnce({ kind: "greska", code: "not_open" });
+  await press();
+  await press(true);
+  await new Promise<void>((done) => requestAnimationFrame(() => done()));
+  expect(document.activeElement).toBe(document.getElementById("submission-outcome"));
+  expect(document.body.textContent).not.toContain("novija verzija tablice");
 });

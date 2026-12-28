@@ -8,7 +8,7 @@ export const sheetSubmit = {
   busy: "Tablica je otvorena u drugoj kartici. Spremite izmjene i zatvorite tu karticu prije predaje.",
   unverified: "Nije moguće provjeriti sve uvjete za predaju tablice. Pokušajte ponovno.",
   unknown: "Nije moguće provjeriti ima li na ovom uređaju nepotvrđenih izmjena tablice.",
-  stale: "Na poslužitelju je novija verzija tablice. Učitajte je ponovno i provjerite prije predaje.",
+  stale: "Rad nije predan. Na poslužitelju je novija verzija tablice. Učitajte je ponovno i provjerite prije predaje.",
   changed: "Stanje rada se promijenilo. Prije predaje ponovno provjerite verziju tablice i izjavu.",
   offline: "Nema veze s poslužiteljem. Predaja traži vezu.",
   version: "Verzija tablice",

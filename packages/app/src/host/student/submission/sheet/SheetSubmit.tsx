@@ -49,7 +49,7 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   const [phase, setPhase] = useState<"review" | "sending" | null>(null);
   const working = phase !== null;
   const reviewing = phase === "review" && !dialog;
-  const [next, setNext] = useState<Line | null>(null);
+  const [next, setNext] = useState<(Line & { readonly focusHeading?: boolean }) | null>(null);
   const [checking, setChecking] = useState(false);
   const live = useRef(false);
   const busy = useRef(false);
@@ -73,6 +73,16 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   }, [assignmentId, router, signIn, steps]);
   useEffect(() => { if (gate.kind === "signedOut") goToSignIn(signIn); }, [gate.kind, signIn]);
 
+  // Let the alert speak the entire refusal once. The heading receives focus
+  // after the dialog closes, so a repeated Enter cannot activate Reload.
+  useEffect(() => {
+    if (!next?.focusHeading) return;
+    const heading = document.getElementById(OUTCOME_ID)?.closest("section")?.querySelector("h1");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [next]);
+
   async function follow(answer: Answer) {
     const status = answer.kind === "nedovrseno" ? await stateOf(assignmentId) : null;
     if (!live.current) return;
@@ -82,8 +92,11 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
     else if (line.go === "notice") router.push(routerPath(appHref(base, "/student/zadatak/" + assignmentId)));
     else if (line.go === "signIn") goToSignIn(signIn);
     else if (line.go === null) {
-      setNext(answer.kind === "greska" && answer.code === "stale_revision"
-        ? { ...line, text: [s.stale, t.notSubmitted], alertAt: 1 } : line);
+      if (answer.kind === "greska" && answer.code === "stale_revision") {
+        setNext({ ...line, text: [s.stale], alertAt: 0, focusHeading: true });
+        return;
+      }
+      setNext(line);
       requestAnimationFrame(() => document.getElementById(OUTCOME_ID)?.focus());
     }
   }
