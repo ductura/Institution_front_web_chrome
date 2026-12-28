@@ -53,15 +53,18 @@ export function QuickAppearance({ background, type, saved }: Props) {
         <div className="quickTitle"><strong>Izgled</strong>{saved}</div>
         {locked === null ? <ThemeSwitch compact /> : <span>Tema ustanove</span>}
       </div>
+      <button type="button" className="quickGuide" aria-label="Vodič kroz izgled" onClick={()=>{toggle(false);launchGuide();}}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>
+        </svg>
+        <span>Vodič kroz izgled<small>Upoznaj postavke korak po korak</small></span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </button>
       <div className="lookTabs" role="group" aria-label="Dio izgleda">
         <button type="button" aria-pressed={!text} onClick={() => showText(false)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m3 16 6-6 5 5 3-3 4 4"/><circle cx="16" cy="8" r="1"/></svg>Pozadina</button>
         <button type="button" aria-pressed={text} onClick={() => showText(true)}><span aria-hidden="true">Aa</span>Tipografija</button>
       </div>
       <div className="quickBody" key={String(text)}>{text ? type : background}</div>
-      <button type="button" className="quickGuide" onClick={()=>{toggle(false);launchGuide();}}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2m0 2v1"/></svg>
-        Vodič kroz izgled
-      </button>
       <button className="openPalette" type="button" onClick={() => {
         window.dispatchEvent(new Event("ductura:appearance"));
         requestAnimationFrame(() => {

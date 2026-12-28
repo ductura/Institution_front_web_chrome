@@ -59,6 +59,25 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
   const [host,mount]=useState<HTMLElement>();
   const list=topics(titles,full);
   const title=list[index]??"";
+  const progressKey=full?"ductura.guide.page":"ductura.guide.editor";
+  const [last,remember]=useState(()=>{
+    try{return sessionStorage.getItem(progressKey)??"";}catch{return "";}
+  });
+  useEffect(()=>{
+    if(!title)return;
+    remember(title);
+    try{sessionStorage.setItem(progressKey,title);}catch{ /* The tour works without storage. */ }
+  },[title,progressKey]);
+  useEffect(()=>{
+    const panel=button.current?.closest(".appearancePanel");
+    function explain(event:Event){
+      const topic=(event as CustomEvent<string>).detail;
+      const i=list.indexOf(topic);
+      if(i>=0)go(i);
+    }
+    panel?.addEventListener("ductura:explain",explain);
+    return ()=>panel?.removeEventListener("ductura:explain",explain);
+  },[titles,all]);
   const name=title==="Bilješke"?"Uredi element":["Predlošci rasporeda","Vodilice i veličina"].includes(title)?"Raspored":title;
   function go(i:number){
     const t=list[i]??"";
@@ -105,6 +124,7 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
   function finish(){go(-1);requestAnimationFrame(()=>button.current?.focus());}
   return <>
     <button type="button" className="guideStart" ref={button} hidden={!!title} onClick={()=>go(0)}>Vodič kroz izgled <span aria-hidden="true">→</span></button>
+    {!title&&list.indexOf(last)>0&&<button type="button" className="resumeGuide" onClick={()=>go(list.indexOf(last))}>Nastavi vodič · {last}</button>}
     {title&&host&&createPortal(<section className="guideCard" aria-label="Vodič kroz izgled">
       <div><strong>Vodič · {index+1} / {list.length}</strong><button type="button" onClick={finish} aria-label="Zatvori vodič">×</button></div>
       <select aria-label="Odaberi temu vodiča" value={index} onChange={e=>go(Number(e.target.value))}>
@@ -112,7 +132,12 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
       </select>
       <p aria-live="polite">{notes[title]??"Isprobaj dostupne opcije ispod."}</p>
       <div><button type="button" disabled={!index} onClick={()=>go(index-1)}>Natrag</button>
-        <button type="button" onClick={()=>index===list.length-1?finish():go(index+1)}>{index===list.length-1?"Završi":"Dalje →"}</button></div>
+        <button type="button" onClick={()=>{
+          if(index<list.length-1){go(index+1);return;}
+          remember("");
+          try{sessionStorage.removeItem(progressKey);}catch{ /* Optional. */ }
+          finish();
+        }}>{index===list.length-1?"Završi":"Dalje →"}</button></div>
     </section>,host)}
   </>;
 }

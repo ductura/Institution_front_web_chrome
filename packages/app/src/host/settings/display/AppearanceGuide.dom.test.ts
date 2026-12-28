@@ -29,3 +29,19 @@ it.each([true,false])("walks through visible settings without applying changes, 
   expect(topics(["Fokus"],false)).not.toContain("Moji izgledi");
  }finally{act(()=>root.unmount());panel.remove();}
 });
+it("opens the requested topic and resumes it after closing",()=>{
+ const panel=document.createElement("aside");
+ panel.className="appearancePanel";
+ document.body.append(panel);
+ const root=createRoot(panel);
+ try{
+   act(()=>root.render(h(AppearanceGuide,{titles,full:true,all:false,pick:vi.fn()})));
+   act(()=>{panel.dispatchEvent(new CustomEvent("ductura:explain",{detail:"Tipografija"}));});
+   expect(panel.querySelector(".guideCard p")?.textContent).toContain("font");
+   act(()=>panel.querySelector<HTMLButtonElement>('[aria-label="Zatvori vodič"]')!.click());
+   const resume=panel.querySelector<HTMLButtonElement>(".resumeGuide")!;
+   expect(resume.textContent).toContain("Tipografija");
+   act(()=>resume.click());
+   expect(panel.querySelector("select")?.selectedOptions[0]?.textContent).toBe("Tipografija");
+ }finally{act(()=>root.unmount());panel.remove();sessionStorage.clear();}
+});

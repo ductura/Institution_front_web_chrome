@@ -13,3 +13,16 @@
 .appearancePanel .guideCard button:disabled{opacity:.42;cursor:default}
 .appearancePanel .guideCard button:enabled:hover,.appearancePanel .guideCard>div:last-child button:last-child{background:color-mix(in srgb,currentColor 10%,transparent)}
 .appearancePanel [data-guided]{outline:1px solid var(--panel-accent,currentColor);outline-offset:2px;border-radius:12px}
+html .quickAppearance .lookPopover button.quickGuide {
+  box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;
+  padding:11px 13px;margin:12px 0 0;text-align:left;line-height:1.28;
+  background:color-mix(in srgb,var(--quick-ink,currentColor) 12%,transparent);
+  color:inherit;border:1px solid color-mix(in srgb,var(--quick-ink,currentColor) 32%,transparent);
+  border-radius:15px;font-size:var(--fs-ui);font-weight:600;white-space:normal
+}
+html .quickAppearance .lookPopover button.quickGuide svg{color:var(--quick-ink)}
+html .quickAppearance .lookPopover button.quickGuide small{display:block;font:inherit;font-weight:400;font-size:.88em;margin-top:3px;opacity:.82}
+html .quickAppearance .lookPopover button.quickGuide:is(:hover,:focus-visible){background:color-mix(in srgb,var(--quick-ink,currentColor) 20%,transparent)}
+.appearancePanel button:is(.resumeGuide,.explainSetting){display:block;color:var(--panel-accent);background:transparent;font:inherit;font-size:.9em;min-height:34px;padding:4px 8px;cursor:pointer;margin:0 auto 8px;border:0}
+.appearancePanel button:is(.resumeGuide,.explainSetting):hover{text-decoration:underline}
+.appearancePanel:has(.guideCard) button.explainSetting{display:none}
