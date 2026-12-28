@@ -57,7 +57,9 @@ it.each(["paragraph", "table", "heading", "missing", "duplicate"])("checks both 
   }));
   const button = host.querySelector('[data-moment="return"]');
   if (type === "paragraph") {
-    expect(button?.textContent).toContain("Ponovna izmjena odlomka");
+    expect(button?.querySelector("strong")?.textContent).toBe("Ponovna izmjena odlomka (izvedeno)");
+    expect(button?.querySelector("strong span")?.getAttribute("aria-hidden")).toBe("true");
+    expect(button?.getAttribute("aria-description")).toBe("Izvedeno iz redoslijeda izmjena dvaju odlomaka.");
     expect(button?.textContent).toContain("Promjena 3");
   } else expect(button).toBeNull();
   expect(reads).toEqual([0, 3]);

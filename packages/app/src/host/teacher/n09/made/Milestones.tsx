@@ -57,12 +57,13 @@ export function Milestones({ player, spans, texts, sent, submissions, onOpen }: 
       {items.map(({ kind, index, evidence }) => {
         const [icon, label] = labels[kind];
         const span = sessionAt(spans, index);
-        const level = evidence && eventMessages.level(evidence);
+        const level = kind === "return" ? "Izvedeno iz redoslijeda izmjena dvaju odlomaka." : evidence && eventMessages.level(evidence);
+        const mark = kind === "return" ? "izvedeno" : evidence && messagesHr.summary.evidenceKinds[evidence];
         return (
           <li key={kind}>
             <button type="button" data-moment={kind} aria-description={level} onClick={(event) => onOpen(event.currentTarget, index)}>
               {kind === "import" ? <EventIcon kind="import" /> : <KindIcon name={icon} />}
-              <strong>{label}{evidence && <span aria-hidden="true" title={level}> ({messagesHr.summary.evidenceKinds[evidence]})</span>}</strong>
+              <strong>{label}{mark && <span aria-hidden="true" title={level}> ({mark})</span>}</strong>
               <span title={span ? sessionDate(span.startedAt) : undefined}>{span ? `${sessionDay(span.startedAt)}, ${madeMessages.session(span.number).toLowerCase()}` : `Promjena ${index}`}</span>
               <em aria-hidden="true">Otvori<LinkArrow /></em>
             </button>
