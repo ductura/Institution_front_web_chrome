@@ -203,3 +203,50 @@ it.each([true, false])("keeps focus in the panel when deleting the last snippet 
   expect(host.contains(document.activeElement)).toBe(true);
   if (editable) expect(document.activeElement).toBe(host.querySelector("button"));
 });
+
+it("ED-POB-84: sets aside two complete paragraphs and restores both, including literal text and undo", async () => {
+  const lines = ["Ogledni mlin melje samo kad potok nabuja.", "Oznaka <b>brašno</b> stoji doslovno."];
+  const { editor, host, click } = await mount(lines.map(line => para(text(line))), 1, 3 + lines.join("").length, []);
+  // The keyboard selection in vrati-odlozeno.spec.ts starts at the end and extends to the beginning.
+  await act(async () => { editor.commands.setTextSelection({ from: editor.state.doc.content.size - 1, to: 1 }); });
+  await click();
+  expect(editor.state.doc.textContent).toBe("");
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([expect.objectContaining({ text: lines.join("\n") })]);
+  await act(async () => { host.querySelector<HTMLButtonElement>("li button")!.click(); });
+  const restored = () => editor.state.doc.content.content.map(node => node.textContent);
+  expect(restored()).toEqual(lines);
+  expect(host.querySelectorAll("li")).toHaveLength(0);
+  await act(async () => { editor.commands.undo(); });
+  expect(editor.state.doc.textContent).toBe("");
+  expect(host.querySelectorAll("li")).toHaveLength(1);
+  await act(async () => { editor.commands.redo(); });
+  expect(restored()).toEqual(lines);
+  expect(host.querySelectorAll("li")).toHaveLength(0);
+});
+
+it("keeps an empty paragraph between two plain ones", async () => {
+  const { editor } = await mount([para(text("A")), para(), para(text("B"))], 1, 7);
+  expect(readStashRange(editor.state.doc, 1, 7)).toEqual({ kind: "ready", text: "A\n\nB" });
+});
+
+it.each([
+  { name: "heading", middle: { type: "heading", content: [text("B")] } },
+  { name: "source", middle: para({ ...text("B"), marks: [{ type: "paste", attrs: { sourceId: "linked" } }] }) },
+  { name: "bold", middle: para({ ...text("B"), marks: [{ type: "bold" }] }) },
+])("does not flatten a $name between plain paragraphs", async ({ middle }) => {
+  const { editor, click } = await mount([para(text("A")), middle, para(text("C"))], 1, 8);
+  const before = editor.getJSON();
+  await click();
+  expect(editor.getJSON()).toEqual(before);
+  expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
+});
+
+it("counts a paragraph separator once at the storage limit and leaves partial blocks untouched", async () => {
+  const part = "a".repeat(MAX_STASH_TEXT - 2);
+  const { editor } = await mount([para(text(part)), para(text("b")), para(text("c"))], 1, 2);
+  const doc = editor.state.doc;
+  expect(readStashRange(doc, 1, MAX_STASH_TEXT + 2)).toEqual({ kind: "ready", text: part + "\nb" });
+  expect(readStashRange(doc, 1, doc.content.size - 1)).toEqual({ kind: "tooLong" });
+  expect(readStashRange(doc, 2, MAX_STASH_TEXT + 2)).toEqual({ kind: "complex" });
+  expect(readStashRange(doc, 1, MAX_STASH_TEXT + 1)).toEqual({ kind: "complex" });
+});
