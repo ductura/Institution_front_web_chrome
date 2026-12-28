@@ -509,7 +509,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     setDialog("parts");
   }, []);
   // ED-127: the selection the link goes on, kept while its dialog has the focus.
-  const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
+  const [linkAt, setLinkAt] = useState<{ doc: Editor["state"]["doc"]; from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   // FAK-21: pages with the title page are the default and what pages come back to.
@@ -717,7 +717,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (onLink) on.commands.extendMarkRange("link");
     const { from, to } = on.state.selection;
     // ED-OGL-4: with nothing selected the dialog asks for the link's text too (the sample's "Tekst").
-    setLinkAt({ from, to, href: (on.getAttributes("link").href as string | undefined) ?? "", text: from === to ? "" : linkTextOf(on, { from, to }), onLink });
+    setLinkAt({ doc: on.state.doc, from, to, href: (on.getAttributes("link").href as string | undefined) ?? "", text: from === to ? "" : linkTextOf(on, { from, to }), onLink });
   }, []);
   useEffect(() => {
     if (!writeOk || !editor || !linkAvailable(editor)) return;
@@ -1124,12 +1124,21 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         </div>
       </Dialog>
       {linkAt && editor && <LinkDialog initial={linkAt.href} initialText={linkAt.text} onClose={() => setLinkAt(null)}
-        onRemove={linkAt.onLink ? () => { setLinkAt(null); if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); } : undefined}
+        onRemove={linkAt.onLink ? () => {
+          if (!writeOk || !live(editor) || editor.state.doc !== linkAt.doc) return "stale";
+          if (!removeLinkAt(editor, linkAt) || editor.state.doc === linkAt.doc) return "refused";
+          setLinkAt(null);
+          toast(linkHr.removed);
+          return true;
+        } : undefined}
         onSave={(href, text) => {
+          if (!writeOk || !live(editor) || editor.state.doc !== linkAt.doc) return "stale";
           const done = applyLink(editor, href, linkAt, text);
           if (done === "invalid") return false;
+          // A command may run even when a transaction filter refuses its changes.
+          if (done !== "done" || editor.state.doc === linkAt.doc) return "refused";
           setLinkAt(null);
-          if (done === "done") toast(linkHr.done); else toast(linkHr[done], "error");
+          toast(linkHr.done);
           return true;
         }} />}
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}

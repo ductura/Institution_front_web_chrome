@@ -1,6 +1,8 @@
 // ED-POB-96: a footnote, a citation, a link and a cross-reference change in the small window beside their place, never in
 // a dialog over the page; on a phone the fields open as a sheet, above the keyboard. Every value is invented.
 import { createHash } from "node:crypto";
+import type { Editor } from "@tiptap/core";
+import type { Plugin } from "@tiptap/pm/state";
 import type { Locator } from "@playwright/test";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -31,8 +33,10 @@ const document = {
   ],
 };
 
-async function openWork(page: Page) {
-  const jcs = canonicalizeJcs(document);
+async function openWork(page: Page, secondLink = false) {
+  const jcs = canonicalizeJcs(secondLink ? { ...document, nodes: [...document.nodes, {
+    type: "paragraph", id: id(14), children: [plain("Još "), { type: "text", text: "druga", marks: [{ href: "https://druga.invalid/", type: "link" }] }],
+  }] } : document);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -168,6 +172,78 @@ test.describe("on a computer", () => {
     await window.getByRole("button", { name: "Spremi" }).click();
     await expect(link).toHaveText("stranicu o vrtu");
     await expect(link).toHaveAttribute("href", "https://drugi.invalid/vrt");
+  });
+
+  async function toolbarLink(page: Page) {
+    const editor = await openWork(page, true);
+    const links = editor.locator("a[href]");
+    await editor.locator("h2").first().click();
+    await expect(editor).toBeFocused();
+    await editor.evaluate(el => {
+      const { editor } = el as unknown as { editor: Editor };
+      editor.view.focus();
+      editor.commands.setTextSelection(editor.view.posAtDOM(el.querySelector("a[href]")!, 0) + 2);
+    });
+    await editor.press("Control+Shift+K");
+    const dialog = page.getByRole("dialog", { name: "Poveznica", exact: true });
+    const address = dialog.locator('input[type="url"]');
+    await expect(address).toHaveValue("https://primjer.invalid/");
+    return { editor, links, dialog, address };
+  }
+
+  test("toolbar link refuses a stale draft when the same range now belongs to another address", async ({ page }) => {
+    const { editor, links, dialog, address } = await toolbarLink(page);
+    await address.fill("nacrt.invalid");
+    await editor.evaluate(el => {
+      const { editor } = el as unknown as { editor: Editor };
+      const link = el.querySelector("a[href]")!;
+      const from = editor.view.posAtDOM(link, 0);
+      const mark = editor.schema.marks.link!.create({ href: "https://nova.invalid/" });
+      editor.view.dispatch(editor.state.tr.addMark(from, from + link.textContent!.length, mark));
+    });
+    await expect(links.first()).toHaveAttribute("href", "https://nova.invalid/");
+    await dialog.getByRole("button", { name: "Umetni" }).click();
+    await expect(links.first()).toHaveAttribute("href", "https://nova.invalid/");
+    await expect(address).toHaveValue("nacrt.invalid");
+    await expect(dialog).toContainText("Rad se promijenio");
+    await dialog.getByRole("button", { name: "Ukloni poveznicu" }).click();
+    await expect(links).toHaveCount(2);
+    await expect(address).toHaveValue("nacrt.invalid");
+  });
+
+  for (const remove of [true, false]) test("toolbar link retries a refused " + (remove ? "removal" : "edit") + " on the original span", async ({ page }) => {
+    const { editor, links, dialog, address } = await toolbarLink(page);
+    if (!remove) await address.fill("nacrt.invalid");
+    await editor.evaluate(el => {
+      const { editor } = el as unknown as { editor: Editor };
+      // Move the selection onto the other link without changing the work.
+      editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+      const Filter = editor.state.plugins[0]!.constructor as typeof Plugin;
+      let refused = false;
+      editor.registerPlugin(new Filter({ filterTransaction(tr) {
+        if (!tr.docChanged || refused) return true;
+        refused = true;
+        return false;
+      } }));
+    });
+    const action = dialog.getByRole("button", { name: remove ? "Ukloni poveznicu" : "Umetni" });
+    await action.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(address).toHaveValue(remove ? "https://primjer.invalid/" : "nacrt.invalid");
+    await expect(links.first()).toHaveAttribute("href", "https://primjer.invalid/");
+    await action.click();
+    await expect(dialog).toHaveCount(0);
+    if (remove) {
+      await expect(links).toHaveCount(1);
+      await expect(editor).toContainText("poveznicu za kraj.");
+    } else await expect(links.first()).toHaveAttribute("href", "https://nacrt.invalid");
+    await expect(links.last()).toHaveAttribute("href", "https://druga.invalid/");
+    await editor.locator("h2").first().click();
+    await page.keyboard.press("Control+z");
+    await expect(links).toHaveCount(2);
+    await expect(links.first()).toHaveAttribute("href", "https://primjer.invalid/");
+    await expect(links.last()).toHaveAttribute("href", "https://druga.invalid/");
   });
 
   test("the cross-reference is pointed to another chapter where it stands", async ({ page }) => {
