@@ -1,6 +1,7 @@
 // ED-POB-84: a source dragged from the panel onto the sheet is cited where it is dropped, with the record, the undo and the
 // refusals of "Umetni navod". The drag is the browser's own, made with the real mouse. Every text and source is invented.
 // Pictures for docs/snimke/ED-POB-84 are taken with SNIMKE=1.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { createHash } from "node:crypto";
 
 import type { Locator } from "@playwright/test";
@@ -34,6 +35,7 @@ type Written = { source: string; steps: unknown };
 /** The student's work in the editor with "Izvori" open, and every event the client sends for the record. */
 async function openWork(page: Page) {
   const written: Written[] = [];
+  await startWithEditorPanel(page);
   const sheet = await openInEditor(page, DOCUMENT);
   const { schemaVersion: _, ...answer } = JSON.parse(String(generatedDefaults().operation("POST", "/api/v1/evidence/open")!.answer!.body));
   await signedCommits(page, { ...answer, documentId: "5b0c2f1e-7a3d-4c9b-8e2f-1a6d4b9c0e11", currentRevision: 1, headSegmentHash: "1".repeat(64),

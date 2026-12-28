@@ -13,7 +13,7 @@
 import type { ReviewBlock, ReviewDoc } from "./model";
 // PERF-12: not from ./model, which imports the editor; the checks also run in a worker.
 import { CITATION_MARK, wordCount } from "./words";
-import { runAdvice, type AdviceKind } from "../../../../packages/app/src/host/editor/lekta-core/advice";
+import { adviceSteps, type AdviceBlock, type AdviceKind } from "../../../../packages/app/src/host/editor/lekta-core/advice";
 
 // ED-CIJELI D60: claim, term, abbr and trans are the prototype's review2 kinds that were missing.
 export const CHECK_IDS = ["hole", "num", "claim", "long", "colloq", "absolute", "first", "passive", "term", "abbr", "trans", "short", "fix", "ref", "str",
@@ -323,10 +323,20 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
  * (no list yet or none readable) runs every check this build has.
  */
 export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions = {}): Finding[] {
+  const steps = checkSteps(doc, enabled, options);
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+/** The worker can pause between batches. Synchronous readers, including submission, drain the same steps. */
+export function* checkSteps(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions): Generator<void, Finding[]> {
   const kinds = new Set<CheckId>(enabled === null ? CHECK_IDS.filter((id) => !isAdvice(id)) : knownCheckIds(enabled));
   const raw: { kind: CheckId; block: number; hit: Hit }[] = [];
-  doc.blocks.forEach((block, index) => {
-    if (block.text === "") return;
+  for (let index = 0; index < doc.blocks.length; index++) {
+    if (index > 0 && index % 16 === 0) yield;
+    const block = doc.blocks[index]!;
+    if (block.text === "") continue;
     for (const kind of CHECK_IDS) {
       const check = BLOCK_CHECKS[kind];
       if (!check || !kinds.has(kind)) continue;
@@ -334,12 +344,21 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, opt
       if (block.kind === "heading") continue;
       for (const hit of check(block)) raw.push({ kind, block: index, hit });
     }
-  });
+  }
+  yield;
   raw.push(...documentChecks(doc, kinds));
   if (kinds.has("str")) raw.push(...structureChecks(doc, options));
-  const adviceBlocks = doc.blocks.map((b) => ({ kind: b.kind, text: b.text.replaceAll(CITATION_MARK, " "), level: b.level }));
-  for (const h of runAdvice(adviceBlocks, new Set<AdviceKind>(ADVICE_IDS.filter((k) => kinds.has(k))), options.currentYear ?? new Date().getFullYear())) {
-    raw.push({ kind: h.kind, block: h.block, hit: { excerpt: h.excerpt, note: h.note } });
+  yield;
+  const advice = new Set<AdviceKind>(ADVICE_IDS.filter((k) => kinds.has(k)));
+  if (advice.size > 0) {
+    const adviceBlocks: AdviceBlock[] = [];
+    for (const b of doc.blocks) {
+      adviceBlocks.push({ kind: b.kind, text: b.text.replaceAll(CITATION_MARK, " "), level: b.level });
+      if (adviceBlocks.length % 16 === 0) yield;
+    }
+    const hits = yield* adviceSteps(adviceBlocks, advice, options.currentYear ?? new Date().getFullYear());
+    for (const h of hits) raw.push({ kind: h.kind, block: h.block, hit: { excerpt: h.excerpt, note: h.note } });
+    yield;
   }
   raw.sort((a, b) => a.block - b.block || CHECK_IDS.indexOf(a.kind) - CHECK_IDS.indexOf(b.kind));
 

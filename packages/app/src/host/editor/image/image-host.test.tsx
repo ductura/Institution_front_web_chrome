@@ -2,10 +2,13 @@
 // F4-PM2-R05: Slika u studentskom editoru. Samo v4 rad nudi odabir slike; uspješan prijenos umeće čvor s id-em priloga,
 // odbijanje i mrežna greška javljaju poruku u role="alert" i ne mijenjaju dokument, a slika se prikazuje kroz readAttachment.
 import { Editor, type JSONContent } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
+import { StepMap } from "@tiptap/pm/transform";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { sha256Hex } from "../../../../../../src/components/editor/rich/table-image/attachment";
@@ -54,13 +57,25 @@ async function render(version: 3 | 4 | 5, api: ImageApi, assignmentId: string | 
   editor = new Editor(version >= 4
     ? { element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(), content }
     : { element, extensions: createEditorExtensionsV3(), content });
+  const listeners = vi.spyOn(editor.view.dom, "addEventListener");
   let latest!: ImageHostApi;
   const Harness = () => { latest = useImageHost(editor, version, assignmentId, () => api); return createElement("div", null, latest.ui); };
   mount = document.createElement("div");
   document.body.append(mount);
   root = createRoot(mount);
   await act(async () => { root!.render(createElement(Harness)); });
-  return { api: () => latest, element };
+  const paste = async (files: File[], data: Record<string, string> = {}, trusted = true) => {
+    const listener = listeners.mock.calls.find(([type, , capture]) => type === "paste" && capture === true)![1] as EventListener;
+    const preventDefault = vi.fn();
+    await act(async () => listener({ type: "paste", target: editor!.view.dom, isTrusted: trusted, preventDefault,
+      stopImmediatePropagation: vi.fn(), clipboardData: { files, getData: (type: string) => data[type] ?? "" } } as unknown as Event));
+    return preventDefault;
+  };
+  const switchWork = async () => {
+    assignmentId = ATT;
+    await act(async () => root!.render(createElement(Harness)));
+  };
+  return { api: () => latest, element, paste, switchWork };
 }
 /** Waits until no upload is running: the picked file's hash is counted off the test's own turn. */
 const settled = () => vi.waitFor(async () => {
@@ -87,6 +102,17 @@ const insertFromDialog = async () => {
   await settled();
 };
 const pickAndInsert = async (file: File) => { await pick(file); await insertFromDialog(); };
+function refuseDocumentEdits() {
+  const refused = vi.fn();
+  editor!.registerPlugin(new Plugin({
+    filterTransaction(tr) {
+      if (!tr.docChanged) return true;
+      refused();
+      return false;
+    },
+  }));
+  return refused;
+}
 const png = () => new File([BYTES], "a.png", { type: "image/png" });
 const message = () => document.querySelector("[data-image-message]")!;
 const imageNodes = () => (editor!.getJSON().content ?? []).filter((n) => n.type === "image");
@@ -119,7 +145,8 @@ describe("useImageHost", () => {
     await render(4, api);
     await pick(png());
     expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.dialogTitle);
-    expect(dialogInputs()).toHaveLength(1); // only the caption: the server refuses `alt` on an image
+    expect(dialogInputs()).toHaveLength(1); // only the caption in v4
+    expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.altUnavailable);
     expect(calls).toHaveLength(0);
     await insertFromDialog();
     expect(calls[0]).toMatchObject({ id: "work.attachments.post", input: { params: { assignmentId: ASSIGNMENT } } });
@@ -129,13 +156,14 @@ describe("useImageHost", () => {
     expect(message().getAttribute("role")).toBe("status");
   });
 
-  it("a v5 work gets the caption from the dialog and no alternative text, which the server refuses; cancelling uploads nothing", async () => {
+  it("a v5 work accepts a caption without a description and cancellation uploads nothing", async () => {
     const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
     await render(5, api);
     await pick(png());
-    expect(dialogInputs()).toHaveLength(1);
-    // The document takes 500 characters: the field stops there, so an uploaded picture is not refused afterwards.
-    expect(dialogInputs().map((input) => input.maxLength)).toEqual([500]);
+    expect(dialogInputs()).toHaveLength(2);
+    expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.altHint);
+    expect(document.querySelector("dialog")?.textContent).not.toContain(imageHostHr.altUnavailable);
+    expect(dialogInputs()[0]!.maxLength).toBe(500);
     const cancel = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent === imageHostHr.cancel)!;
     await act(async () => { cancel.click(); });
     expect(calls).toHaveLength(0);
@@ -144,6 +172,75 @@ describe("useImageHost", () => {
     await typeInto(dialogInputs()[0]!, "Kompost, vlastita fotografija");
     await insertFromDialog();
     expect(imageNodes()[0]!.attrs).toMatchObject({ attachmentId: ATT, title: "Kompost, vlastita fotografija", alt: null });
+  });
+
+  it("uses the v5 character rules before uploading and counts astral characters once", async () => {
+    const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
+    await render(5, api);
+    await pick(png());
+    for (const invalid of ["a\u200bb", "a".repeat(501)]) {
+      await typeInto(dialogInputs()[1]!, invalid);
+      await insertFromDialog();
+      expect(calls).toHaveLength(0);
+      expect(dialogInputs()[1]!.getAttribute("aria-invalid")).toBe("true");
+    }
+    const alt = "a".repeat(499) + "🌳";
+    await typeInto(dialogInputs()[1]!, alt);
+    await insertFromDialog();
+    expect(imageNodes()[0]!.attrs?.alt).toBe(alt);
+  });
+
+  it("reports a refused v5 insertion after uploading the file and keeps the original document", async () => {
+    const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
+    await render(5, api, ASSIGNMENT, { type: "doc", content: [
+      { type: "paragraph", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } },
+    ] });
+    const before = editor!.state.doc;
+    const refused = refuseDocumentEdits();
+    await pick(png());
+    await typeInto(dialogInputs()[1]!, "Ogledni vrt");
+    await insertFromDialog();
+    expect(calls.filter((c) => c.id === "work.attachments.post")).toHaveLength(1);
+    expect(refused).toHaveBeenCalledOnce();
+    expect(editor!.state.doc).toBe(before);
+    expect(imageNodes()).toHaveLength(0);
+    expect(message().getAttribute("role")).toBe("alert");
+    expect(message().textContent).toBe(imageHostHr.insertRefused);
+  });
+
+  it("does not dispatch a partial insertion when the new image cannot be located", async () => {
+    const { api } = fakeApi({ post: await stored(), get: await readable() });
+    await render(5, api, ASSIGNMENT, { type: "doc", content: [
+      { type: "paragraph", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } },
+    ] });
+    const before = editor!.getJSON();
+    await pick(png());
+    await typeInto(dialogInputs()[1]!, "Vrt");
+    vi.spyOn(StepMap.prototype, "forEach").mockImplementation(() => {});
+    await insertFromDialog();
+    expect(editor!.getJSON()).toEqual(before);
+    expect(message().getAttribute("role")).toBe("alert");
+    expect(message().textContent).toBe(imageHostHr.altRefused);
+  });
+
+  it.each(["start", "middle", "end"])("keeps the v5 description on insertion at paragraph %s and one undo removes both", async (where) => {
+    const { api } = fakeApi({ post: await stored(), get: await readable() });
+    const view = await render(5, api, ASSIGNMENT, { type: "doc", content: [
+      { type: "image", attrs: { widthPercent: 100, align: "center", landscape: false, attachmentId: ATT, attachmentSha256: await sha256Hex(BYTES), alt: "Prva slika" } },
+      { type: "paragraph", content: [{ type: "text", text: "Ogledni odlomak." }] },
+    ] });
+    await act(async () => { editor!.commands.setTextSelection(where === "end" ? editor!.state.doc.content.size - 1 : where === "start" ? 2 : 5); });
+    await pick(png());
+    await typeInto(dialogInputs()[0]!, "Vrt");
+    await typeInto(dialogInputs()[1]!, "  Tri gredice uz zid  ");
+    await insertFromDialog();
+    expect(imageNodes().map((n) => n.attrs?.alt)).toEqual(["Prva slika", "Tri gredice uz zid"]);
+    expect(view.element.querySelector('[aria-label="Tri gredice uz zid"]')).not.toBeNull();
+    const saved = tiptapToCanonicalV5(editor!.getJSON());
+    if (!saved.ok) throw new Error(JSON.stringify(saved.errors));
+    expect(saved.doc.nodes.filter((n) => n.type === "image")[1]).toMatchObject({ title: "Vrt", alt: "Tri gredice uz zid" });
+    await act(async () => { editor!.commands.undo(); });
+    expect(imageNodes().map((n) => n.attrs?.alt)).toEqual(["Prva slika"]);
   });
 
   it("draws the picked picture on a canvas in the dialog, never through an object URL, and hides one it cannot read", async () => {
@@ -487,6 +584,21 @@ describe("ImagePlacement", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reports a refused replacement and keeps the old attachment, crop and caption", async () => {
+    try {
+      const { calls } = await cuttable();
+      const before = editor!.state.doc;
+      const refused = refuseDocumentEdits();
+      await press(imageHostHr.replace);
+      await pick(png());
+      expect(calls.filter((c) => c.id === "work.attachments.post")).toHaveLength(1);
+      expect(refused).toHaveBeenCalledOnce();
+      expect(editor!.state.doc).toBe(before);
+      expect(message().getAttribute("role")).toBe("alert");
+      expect(message().textContent).toBe(imageHostHr.changed);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("replaces the file of a picture, keeping its caption and width, in one undoable step", async () => {
     const { calls } = await cuttable();
     const before = imageNodes()[0]!.attrs;
@@ -502,5 +614,79 @@ describe("ImagePlacement", () => {
     act(() => { editor!.commands.undo(); });
     expect(imageNodes()[0]!.attrs).toEqual(before);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("direct picture ingress", () => {
+  it("leaves ordinary text, Word and synthetic events alone and refuses unsupported, oversized and multiple files", async () => {
+    const { api, calls } = fakeApi({});
+    const { paste } = await render(4, api);
+    expect(await paste([], { "text/plain": "Tekst" })).not.toHaveBeenCalled();
+    expect(await paste([png()], { "text/html": "<p class=MsoNormal>Tekst</p>" })).not.toHaveBeenCalled();
+    expect(await paste([png()], {}, false)).not.toHaveBeenCalled();
+    expect(await paste([new File([BYTES], "a.gif", { type: "image/gif" })])).toHaveBeenCalled();
+    expect(message().textContent).toBe(tableImageMessages.failed.type);
+    const big = png();
+    Object.defineProperty(big, "size", { value: 12 * 1024 * 1024 + 1 });
+    await paste([big]);
+    expect(message().textContent).toBe(tableImageMessages.failed.tooLarge);
+    await paste([png(), png()]);
+    expect(message().textContent).toBe(imageHostHr.oneImage);
+    expect(dialogInputs()).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("keeps the selected words and restores the original selection on undo", async () => {
+    const { api } = fakeApi({ post: await stored(), get: await readable() });
+    const { paste } = await render(5, api, ASSIGNMENT, { type: "doc", content: [
+      { type: "paragraph", attrs: { nodeId: ASSIGNMENT }, content: [{ type: "text", text: "Prije poslije" }] },
+    ] });
+    editor!.commands.setTextSelection({ from: 1, to: 6 });
+    const before = editor!.state;
+    await paste([png()]);
+    expect(editor!.state.doc.toJSON()).toEqual(before.doc.toJSON());
+    expect(editor!.state.selection.toJSON()).toEqual(before.selection.toJSON());
+    await insertFromDialog();
+    expect(message().textContent).toBe(imageHostHr.uploaded);
+    expect(imageNodes()).toHaveLength(1);
+    expect(editor!.state.doc.textContent).toBe(before.doc.textContent);
+    await act(async () => { editor!.commands.undo(); });
+    expect(editor!.state.doc.eq(before.doc)).toBe(true);
+    expect(editor!.state.selection.eq(before.selection)).toBe(true);
+  });
+
+  it("rejects a changed selection before upload and leaves no undo entry after a refused transaction", async () => {
+    const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
+    const { paste } = await render(4, api, ASSIGNMENT, { type: "doc", content: [
+      { type: "paragraph", content: [{ type: "text", text: "Tekst" }] },
+    ] });
+    await paste([png()]);
+    await act(async () => { editor!.commands.setTextSelection(3); });
+    await insertFromDialog();
+    expect(calls).toHaveLength(0);
+    expect(message().textContent).toBe(imageHostHr.changed);
+    const refused = refuseDocumentEdits();
+    await paste([png()]);
+    await insertFromDialog();
+    expect(refused).toHaveBeenCalled();
+    expect(message().textContent).toBe(imageHostHr.insertRefused);
+    expect(editor!.can().undo()).toBe(false);
+    expect(imageNodes()).toHaveLength(0);
+  });
+
+  it("ignores an upload which returns after switching work", async () => {
+    let finish!: (answer: unknown) => void;
+    const upload = new Promise(resolve => { finish = resolve; });
+    const { api, calls } = fakeApi({ post: upload });
+    const { paste, switchWork } = await render(4, api);
+    await paste([png()]);
+    const button = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find(b => b.textContent === imageHostHr.insertLabel)!;
+    await act(async () => button.click());
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    await switchWork();
+    await act(async () => finish(await stored()));
+    expect(imageNodes()).toHaveLength(0);
+    expect(editor!.can().undo()).toBe(false);
+    expect(message().textContent).toBe("");
   });
 });

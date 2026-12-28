@@ -97,3 +97,33 @@ it("pairs changed standalone formulas by unique id across the whole work, never 
   }
   expect(compare([a, heading], [heading, x])[1]?.formulas[0]?.sameChapter).toBe(false);
 });
+
+it("shows both LaTeX values for the sole changed formula in an otherwise identical paragraph", () => {
+  const expression = (tex: string) => rich({ type: "paragraph", id: ID.text, children: [text("Izraz u retku glasi: "), { type: "inlineFormula", tex }] });
+  const a = expression("x^{2}"), b = expression("x^{3}");
+  expect(compare(a, b)[0]).toMatchObject({
+    added: 0, removed: 0, formula: true,
+    formulas: [{ id: ID.text, first: "x^{2}", second: "x^{3}", sameChapter: true }],
+  });
+  expect(compare(b, a)[0]?.formulas).toEqual([{ id: ID.text, first: "x^{3}", second: "x^{2}", sameChapter: true }]);
+});
+
+it("does not infer an inline pair when the paragraph, position, surrounding content or kind differs", () => {
+  const inline = (tex: string) => ({ type: "inlineFormula", tex });
+  const paragraph = (...children: object[]) => rich({ type: "paragraph", id: ID.text, children });
+  const a = paragraph(text("Za "), inline("x"), text(" vrijedi."));
+  const b = paragraph(text("Za "), inline("y"), text(" vrijedi."));
+  const other = rich({ type: "paragraph", id: ID.table, children: [text("Za "), inline("y"), text(" vrijedi.")] });
+  const standalone = rich({ type: "formula", id: ID.text, tex: "y" });
+  const two = (tex: string) => paragraph(inline("a"), text(" i "), inline(tex));
+  for (const [first, second] of [
+    [a, [block("h", "Kraj", "heading"), ...b]],
+    [a, a], [a, other], [a, standalone], [standalone, a], [two("x"), two("y")], [a, two("y")],
+    [a, paragraph(inline("y"), text("Za "), text(" vrijedi."))],
+    [a, paragraph(text("Za "), inline("y"), text(" ne vrijedi."))],
+    [a, paragraph({ ...text("Za "), marks: ["bold"] }, inline("y"), text(" vrijedi."))],
+    [[...a, block(ID.text, "Još")], b], [a, [...b, block(ID.text, "Još")]],
+  ] as const) {
+    expect(compare([...first], [...second]).flatMap(c => c.formulas)).toEqual([]);
+  }
+});

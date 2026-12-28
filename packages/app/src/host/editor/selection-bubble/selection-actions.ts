@@ -117,10 +117,14 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
       case "duplicateBlock":
         if (!duplicateBlocksInEditor(editor)) toast(t.failed, "error");
         return;
-      case "removeBlock":
-        if (removeBlocksInEditor(editor)) toast(t.blockRemoved);
-        else toast(t.failed, "error");
+      case "removeBlock": {
+        const before = editor.state.doc;
+        if (!removeBlocksInEditor(editor) || editor.state.doc === before) return toast(t.failed, "error");
+        // Uredi returns focus to its button. Otherwise Ctrl+Z can undo native typing in a surviving cell.
+        editor.view.focus();
+        toast(t.blockRemoved);
         return;
+      }
       case "convert":
         askToConvert(editor);
         return;

@@ -1,5 +1,6 @@
 // The same exchange as INT-04, with both workspaces already open in isolated
 // browser contexts. Only the institution's responses are shared between them.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { editorPanelLayoutsHr } from "../../../src/lib/i18n/messages.hr";
 import { commentsHr as studentText } from "../src/host/editor/comments/messages.hr";
 import { teacherCommentsMessages as teacherText } from "../src/host/teacher/comments/messages.hr";
@@ -124,6 +125,7 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     await student.addLocatorHandler(guide, async () => {
       await guide.getByRole("button", { name: "Preskoči vodič", exact: true }).click();
     }, { times: 1 });
+    await startWithEditorPanel(student);
     await student.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await expect(student.locator(".ProseMirror").first()).toContainText(quote);
     if (mobile) await student.locator('[data-student-dock=""] [data-dock="mentor"]').click();

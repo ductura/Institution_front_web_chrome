@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useImperativeHandle, type Ref, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Button, Notice } from "@ductura/ui";
 
 import { computeSheet, countFilledCells, formatCellRef, type SheetDocument } from "../../../../../editor-core/src/sheet/index.ts";
@@ -24,6 +24,8 @@ export type SheetGridProps = {
   onChange: (next: SheetDocument) => boolean | void;
   /** Reads the latest accepted document even before React has rendered it. */
   getWorkingDocument?: () => SheetDocument;
+  /** Apply a pending cell or formula before comparing copies. An invalid draft stays in the grid. */
+  finishEdit?: Ref<() => boolean>;
   onRetry?: () => void;
   readOnly?: boolean;
   /** Ids of new sheets; the page may supply its own (default: random). */
@@ -36,7 +38,7 @@ type Edit = { ref: string; draft: string; source: "cell" | "bar" };
 const randomSheetId = () => `sheet-${Math.random().toString(36).slice(2, 10)}`;
 const keyOf = (p: Position) => `${p.row}:${p.column}`;
 
-export function SheetGrid({ state, document: doc, onChange, getWorkingDocument, onRetry, readOnly = false, newSheetId = randomSheetId }: SheetGridProps) {
+export function SheetGrid({ state, document: doc, onChange, getWorkingDocument, finishEdit, onRetry, readOnly = false, newSheetId = randomSheetId }: SheetGridProps) {
   if (state === "loading") return <p role="status" aria-busy="true" data-sheet-state="loading">{t.loading}</p>;
   if (state === "error" || doc === null) {
     return (
@@ -46,13 +48,14 @@ export function SheetGrid({ state, document: doc, onChange, getWorkingDocument, 
       </div>
     );
   }
-  return <Grid doc={doc} onChange={onChange} getWorkingDocument={getWorkingDocument} readOnly={readOnly} newSheetId={newSheetId} />;
+  return <Grid doc={doc} finishEdit={finishEdit} onChange={onChange} getWorkingDocument={getWorkingDocument} readOnly={readOnly} newSheetId={newSheetId} />;
 }
 
-function Grid({ doc, onChange, getWorkingDocument = () => doc, readOnly, newSheetId }: {
+function Grid({ doc, onChange, finishEdit, getWorkingDocument = () => doc, readOnly, newSheetId }: {
   doc: SheetDocument;
   onChange: SheetGridProps["onChange"];
   getWorkingDocument?: SheetGridProps["getWorkingDocument"];
+  finishEdit: SheetGridProps["finishEdit"];
   readOnly: boolean;
   newSheetId: () => string;
 }) {
@@ -112,6 +115,8 @@ function Grid({ doc, onChange, getWorkingDocument = () => doc, readOnly, newShee
     if (step) setSelection(stepAfterCommit(sel, step.key, step.shift, active));
     return true;
   };
+
+  useImperativeHandle(finishEdit, () => () => !readOnly && commit());
 
   const cancel = () => {
     live.current = null;

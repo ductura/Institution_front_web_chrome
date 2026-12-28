@@ -3,6 +3,7 @@
 // IDE-R13: citations, places left for review and open comments beside the words of the status bar. Read once typing
 // pauses; a button opens the panel that lists what it counts. Nothing here changes the text.
 import type { Editor } from "@tiptap/core";
+import { memo } from "react";
 
 import packageStyles from "../../../../../../src/components/editor/PackageBar.module.css";
 import { reviewPlaces } from "../../../../../../src/components/editor/citations/review-places.ts";
@@ -14,13 +15,23 @@ import { statusHostHr } from "./messages.hr.ts";
 
 export type BarCounts = { readonly cites: number; readonly holes: number; readonly comments: number };
 
-export function barCounts(editor: Editor): BarCounts {
+// Cursor and highlight transactions reuse the immutable document. Comments can change independently.
+type Doc = Editor["state"]["doc"];
+const citations = new WeakMap<Doc, number>();
+function citationCount(doc: Doc): number {
+  const cached = citations.get(doc);
+  if (cached !== undefined) return cached;
   let cites = 0;
-  editor.state.doc.descendants((node) => {
+  doc.descendants((node) => {
     if (node.type.name === "citation") cites += 1;
     return true;
   });
-  return { cites, holes: reviewPlaces(editor.state.doc).length, comments: commentHighlightKey.getState(editor.state)?.find().length ?? 0 };
+  citations.set(doc, cites);
+  return cites;
+}
+
+export function barCounts({ state }: Editor): BarCounts {
+  return { cites: citationCount(state.doc), holes: reviewPlaces(state.doc).length, comments: commentHighlightKey.getState(state)?.find().length ?? 0 };
 }
 
 const t = statusHostHr.counts;
@@ -31,7 +42,12 @@ const ITEMS: readonly { key: keyof BarCounts; panel: PanelGroup; icon: readonly 
   { key: "comments", panel: "comments", icon: ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"] },
 ];
 
-export function StatusCounts({ editor }: { editor: Editor | null }) {
+export const StatusCounts = memo(function StatusCounts({ editor }: { editor: Editor | null }) {
+  // Start with a fresh read on editor replacement, before the next effect or transaction.
+  return editor && !editor.isDestroyed ? <LiveCounts key={editor.instanceId} editor={editor} /> : null;
+});
+
+function LiveCounts({ editor }: { editor: Editor }) {
   const counts = useEditorRead<BarCounts | null>(editor, barCounts, null);
   if (!counts) return null;
   return <>{ITEMS.map(({ key, panel, icon }) => {

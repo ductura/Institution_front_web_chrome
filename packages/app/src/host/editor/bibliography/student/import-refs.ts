@@ -261,7 +261,8 @@ export function parseRis(text: string): RefRecord[] {
     });
     f = null;
   };
-  for (const line of text.split(/\r?\n/)) {
+  // Match the format detector even when a UTF-8 BOM precedes the first record.
+  for (const line of text.trimStart().split(/\r\n?|\n/u)) {
     const m = /^([A-Z][A-Z0-9])\s{1,2}-\s?(.*)$/.exec(line);
     if (!m) continue;
     if (m[1] === "TY") { close(); f = {}; }
@@ -324,7 +325,16 @@ export function planImport(text: string, existing: readonly Record<string, unkno
     if (twin) {
       skippedDuplicates += 1;
       const { gained, differs } = compareSources(twin, record);
-      if (gained.length + differs.length > 0) held.push({ n: i + 1, record, of: String(twin.id) });
+      if (gained.length + differs.length > 0) {
+        const item: HeldRecord = { n: i + 1, record, of: String(twin.id) };
+        const { type, title, year } = twin;
+        const doi = known(record).doi;
+        if (doi && !known(twin).doi && pool.some((candidate) => candidate.raw === twin && candidate.doi === doi)
+          && typeof type === "string" && typeof title === "string" && typeof year === "number") {
+          item.doiMatch = { type, title, year };
+        }
+        held.push(item);
+      }
       continue;
     }
     const source = existing.length + added.length >= MAX_DOCUMENT_SOURCES ? null : toDocumentSource(record, newId(), accessed);

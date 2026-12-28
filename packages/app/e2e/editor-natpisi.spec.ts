@@ -1,5 +1,5 @@
 // ED-POB-94: the caption and the source of a table, a picture and a listing are written where they stand, on the sheet
-// itself; what is not drawn (a description, the mentions) is in a small window. Every value is invented.
+// itself; the picture description is offered only for the selected picture. Every value is invented.
 import { createHash } from "node:crypto";
 import type { Locator } from "@playwright/test";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
@@ -7,6 +7,7 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
+import { openClipboardWork } from "./fixtures/clipboard-work";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -175,6 +176,64 @@ test.describe("on a computer", () => {
     await page.keyboard.type("vlastiti crtež");
     await page.keyboard.press("Enter");
     await expect(source).toHaveText("Izvor: vlastiti crtež");
+  });
+
+  test("a selected v5 picture exposes its description by keyboard and click, never on paper", async ({ page }) => {
+    const attachmentId = id(80);
+    const imageBase64 = await page.evaluate(() => {
+      const canvas = window.document.createElement("canvas");
+      canvas.width = 200;
+      canvas.height = 100;
+      canvas.getContext("2d")!.fillRect(0, 0, 200, 100);
+      return canvas.toDataURL().split(",")[1]!;
+    });
+    const bytes = Buffer.from(imageBase64, "base64");
+    const attachmentSha256 = createHash("sha256").update(bytes).digest("hex");
+    await page.route(`**/api/v1/work-attachments/${attachmentId}`, route => route.fulfill({ json: {
+      attachmentId, attachmentSha256, imageBase64, mediaType: "image/png", byteSize: bytes.length, pixelWidth: 200, pixelHeight: 100,
+    } }));
+    const image = { type: "image", id: id(15), widthPercent: 60, align: "left", wrap: true, landscape: false,
+      title: "Vrt", source: "Izrada autora", attachmentId, attachmentSha256 };
+    const { editor, stored } = await openClipboardWork(page, page.context(), [
+      { type: "paragraph", id: id(12), children: [plain("Prije slike.")] }, image,
+      { type: "paragraph", id: id(17), children: [plain("Poslije slike.")] },
+      { type: "heading", id: id(18), level: 2, children: [plain("Zaključak")] },
+      { type: "paragraph", id: id(19), children: [plain("Kraj.")] },
+    ]);
+    const figure = editor.locator("figure[data-image]");
+    const picture = figure.locator("canvas");
+    const name = "Opis slike za čitač zaslona";
+    const edit = figure.getByRole("button", { name });
+    const field = figure.getByRole("textbox", { name });
+    await expect(edit).toBeHidden();
+    await picture.click();
+    await expect(edit).toBeVisible();
+    await page.emulateMedia({ media: "print" });
+    await expect(edit).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    await page.keyboard.press("Tab");
+    await expect(figure.getByRole("slider")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(edit).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(field).toBeFocused();
+    await page.keyboard.insertText("Tri gredice");
+    await page.keyboard.press("Enter");
+    await expect(picture).toHaveAccessibleName("Tri gredice");
+    await expect.poll(() => JSON.parse(stored()).nodes.find((n: { id: string }) => n.id === image.id), { timeout: 15_000 })
+      .toMatchObject({ ...image, alt: "Tri gredice" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(figure).toHaveCSS("float", "none");
+    await picture.click();
+    await edit.click();
+    await expect(field).toHaveText("Tri gredice");
+    await page.keyboard.insertText(" u vrtu");
+    await page.keyboard.press("Escape");
+    await expect(picture).toHaveAccessibleName("Tri gredice");
+    await page.keyboard.press("Control+z");
+    await expect(picture).toHaveAccessibleName("Vrt");
+    await expect(figure).toHaveAttribute("data-wrap", "left");
+    await expect(figure.locator("small")).toContainText("Izrada autora");
   });
 
   test("a picture's missing source is written where it will stand, in a field without a frame", async ({ page }) => {

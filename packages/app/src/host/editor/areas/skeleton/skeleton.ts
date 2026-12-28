@@ -89,5 +89,6 @@ export function applySkeleton(editor: Editor | null, chosen: readonly string[]):
     if (before.length > 0) tr.insert(lit, before.map(node));
   }
   editor.view.dispatch(tr);
-  return add.length;
+  // Dispatch may be filtered. Accepted headings also receive IDs in an appended transaction.
+  return editor.state.doc.eq(tr.before) ? null : add.length;
 }

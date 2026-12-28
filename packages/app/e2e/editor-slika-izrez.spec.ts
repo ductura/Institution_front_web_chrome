@@ -1,10 +1,12 @@
 // NOVO-1: "Izreži" on a picture of the work. The sheet shows only the kept part, the change is one step that Ctrl+Z
 // takes back, and the commit carries the crop. The manuscript and the picture are invented in this test.
+import type { Editor } from "@tiptap/core";
+import type { Plugin } from "@tiptap/pm/state";
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
-import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { settle } from "./a11y/check";
@@ -42,7 +44,7 @@ for (const node of manuscript.nodes) {
   if (node.type === "image") { node.attachmentSha256 = imageHash; delete node.crop; }
 }
 const image = manuscript.nodes.find((node) => node.type === "image")!;
-const jcs = canonicalizeJcs(manuscript);
+
 
 /** The picture in the document of a commit (base64 of its canonical JSON). */
 function savedImage(body: string | undefined): unknown {
@@ -53,7 +55,22 @@ function savedImage(body: string | undefined): unknown {
 }
 
 /** Opens the invented work with its picture; what the page commits goes to `commits`. */
-async function openPicture(page: Page, commits: string[] = []) {
+async function openPicture(page: Page, commits: string[] = [], wrapTest?: 4 | 5 | "left" | "right") {
+  const version = typeof wrapTest === "string" ? 5 : wrapTest ?? 4;
+  const draft = structuredClone(manuscript);
+  if (typeof wrapTest === "number") {
+    // Put the existing paragraph after the image, without duplicating any block ids.
+    const paragraph = draft.nodes.find((node) => node.type === "paragraph")!;
+    draft.nodes.splice(draft.nodes.indexOf(paragraph), 1);
+    draft.nodes.splice(draft.nodes.findIndex((node) => node.type === "image") + 1, 0, paragraph);
+  }
+  // The short final paragraph ends before the float, leaving the page filler beside the picture.
+  const nodes = typeof wrapTest === "string" ? [
+    { type: "paragraph", id: "cccccccc-1111-4444-8111-111111111111", children: [{ type: "text", text: "Prije slike.", marks: [] }] },
+    { ...image, align: wrapTest, widthPercent: 60, wrap: true },
+    { type: "paragraph", id: "cccccccc-2222-4444-8222-222222222222", children: [{ type: "text", text: "Poslije slike.", marks: [] }] },
+  ] : draft.nodes;
+  const jcs = canonicalizeJcs({ ...draft, nodes, schemaVersion: version });
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -69,7 +86,7 @@ async function openPicture(page: Page, commits: string[] = []) {
     const result = JSON.parse(response.body ?? "{}");
     delete result.schemaVersion;
     return route.fulfill({ json: {
-      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      ...result, workKind: "text", workSchemaVersion: version, revisionZeroHash: version === 5 ? REVISION_ZERO_V5_SHA256 : REVISION_ZERO_V4_SHA256,
       documentHash: createHash("sha256").update(jcs).digest("hex"),
       document: Buffer.from(jcs).toString("base64"),
     } });
@@ -200,3 +217,138 @@ for (const [kind, width] of [["mouse", 1440], ["touch", 390], ["touch", 768]] as
     });
   });
 }
+
+for (const [side, label] of [["left", "Lijevo"], ["right", "Desno"]] as const) {
+  test(`last wrapped picture on the ${side} stays clickable beside the empty paper`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await openPicture(page, [], side);
+    const figure = editor.locator("figure[data-image]");
+    const picture = figure.locator("canvas");
+    await expect(figure).toHaveCSS("float", side);
+    const end = page.locator(".editor-surface .ProseMirror + [data-end]");
+    await expect(end).toBeVisible();
+    await expect(picture).toBeVisible();
+    await picture.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect.poll(() => picture.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el;
+    })).toBe(true);
+    await picture.click();
+    await expect(figure.locator("[data-image-resize]")).toBeVisible();
+    // Pagination replaces the end filler as the picture settles. Read all three boxes
+    // in the same layout, retrying only while a box is absent.
+    let geometry: { left: number; right: number; y: number; endY: number } | null = null;
+    await expect.poll(async () => {
+      geometry = await editor.evaluate(el => {
+        const paper = el.getBoundingClientRect();
+        const box = el.querySelector("figure[data-image] canvas")?.getBoundingClientRect();
+        const filler = el.nextElementSibling;
+        const tail = filler?.matches("[data-end]") ? filler.getBoundingClientRect() : null;
+        if (!paper.width || !paper.height || !box?.width || !box.height || !tail?.width || !tail.height) return null;
+        return { left: paper.left, right: paper.right, y: box.top + box.height / 2, endY: tail.top };
+      });
+      return geometry;
+    }).not.toBeNull();
+    const { left, right, y, endY } = geometry!;
+    expect(endY).toBeLessThan(y);
+    await page.mouse.click(side === "left" ? right - 20 : left + 20, y);
+    await page.keyboard.type(" Kraj");
+    await expect(editor.locator("p").last()).toHaveText("Poslije slike. Kraj");
+  });
+
+  test(`v5 keeps text beside a picture on the ${side} and below it on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const commits: string[] = [];
+    const editor = await openPicture(page, commits, 5);
+    const figure = editor.locator("figure[data-image]");
+    const picture = figure.locator("canvas");
+    await picture.click();
+    await page.getByRole("button", { name: "Položaj slike", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Položaj slike" });
+    await dialog.getByRole("checkbox", { name: "Tekst uz sliku" }).check();
+    const apply = dialog.getByRole("button", { name: "Primijeni raspored" });
+    await expect(apply).toBeDisabled();
+    await dialog.getByRole("button", { name: label, exact: true }).click();
+    await apply.click();
+    await expect(figure).toHaveCSS("float", side);
+    const firstLine = () => figure.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.nextElementSibling!);
+      const line = range.getClientRects()[0]!;
+      const box = el.getBoundingClientRect();
+      if (line.top >= box.bottom) return "below";
+      return line.left >= box.right ? "left" : line.right <= box.left ? "right" : "overlap";
+    });
+    await expect.poll(firstLine).toBe(side);
+    await expect.poll(() => savedImage(commits.at(-1)), { timeout: 15_000 })
+      .toMatchObject({ align: side, widthPercent: 60, wrap: true });
+    await page.setViewportSize({ width: 400, height: 844 });
+    await expect(figure).toHaveCSS("float", "none");
+    await expect.poll(firstLine).toBe("below");
+    await expect.poll(() => figure.evaluate(el => Math.abs(el.clientWidth - el.nextElementSibling!.clientWidth))).toBeLessThanOrEqual(1);
+    await picture.click();
+    const handle = figure.locator("[data-image-resize]");
+    await expect(handle).toHaveAttribute("aria-valuenow", "60");
+    await expect(handle).toHaveAttribute("aria-valuemax", "70");
+    await handle.press("End");
+    await expect(handle).toHaveAttribute("aria-valuenow", "70");
+    await picture.click();
+    await page.keyboard.press("Control+z");
+    await expect(handle).toHaveAttribute("aria-valuenow", "60");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(figure).toHaveCSS("float", side);
+    await picture.click();
+    await page.keyboard.press("Control+z");
+    await expect(figure).not.toHaveAttribute("data-wrap");
+    await expect(figure).toHaveCSS("float", "none");
+  });
+}
+
+test("v4 still offers a preview only and never adds a wrap field", async ({ page }) => {
+  const commits: string[] = [];
+  const editor = await openPicture(page, commits, 4);
+  await editor.locator("[data-image] canvas").click();
+  await page.getByRole("button", { name: "Položaj slike", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Položaj slike" });
+  await dialog.getByRole("checkbox", { name: "Pregled teksta uz sliku" }).check();
+  await expect(dialog.getByRole("button", { name: "Primijeni položaj i širinu" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Lijevo", exact: true }).click();
+  await expect(dialog.getByText(/Omatanje je samo za pregled/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Primijeni položaj i širinu" }).click();
+  await expect.poll(() => savedImage(commits.at(-1)), { timeout: 15_000 }).toMatchObject({ align: "left" });
+  expect(savedImage(commits.at(-1))).not.toHaveProperty("wrap");
+});
+
+test("a refused v5 wrap leaves the layout dialog open and the picture unchanged", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const commits: string[] = [];
+  const editor = await openPicture(page, commits, 5);
+  // Use the page's ProseMirror instance. A second copy could generate an already registered plugin key.
+  const filter = await editor.evaluateHandle((dom) => {
+    const instance = (dom as HTMLElement & { editor: Editor }).editor;
+    const Filter = instance.state.plugins[0]!.constructor as typeof Plugin;
+    const stats = { refused: 0 };
+    instance.registerPlugin(new Filter({
+      filterTransaction(tr) {
+        if (!tr.docChanged) return true;
+        stats.refused += 1;
+        return false;
+      },
+    }));
+    return stats;
+  });
+  const figure = editor.locator("figure[data-image]");
+  await figure.locator("canvas").click();
+  await page.getByRole("button", { name: "Položaj slike", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Položaj slike" });
+  await dialog.getByRole("checkbox", { name: "Tekst uz sliku" }).check();
+  await dialog.getByRole("button", { name: "Lijevo", exact: true }).click();
+  const apply = dialog.getByRole("button", { name: "Primijeni raspored" });
+  await apply.click();
+  expect(await filter.evaluate((stats) => stats.refused)).toBe(1);
+  await filter.dispose();
+  await expect(dialog).toContainText("Odabir se promijenio. Ponovno odaberite sliku.");
+  await expect(apply).toBeDisabled();
+  await expect(figure).toHaveCSS("float", "none");
+  expect(commits).toEqual([]);
+});

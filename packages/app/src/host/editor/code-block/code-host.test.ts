@@ -60,6 +60,8 @@ describe("useCodeBlockHost", () => {
     expect(api().availability.enabled).toBe(true);
     await act(async () => { api().open(); });
     await choose("select", "javascript", HTMLSelectElement.prototype);
+    // A standalone editor has no verified work for the pre-import checkpoint.
+    expect(button("Iz datoteke")).toBeUndefined();
     await choose("input", "Zbroj", HTMLInputElement.prototype);
     await act(async () => { button("Spremi")!.click(); });
     expect(JSON.stringify(editor!.getJSON())).toContain('"language":"javascript"');
@@ -71,7 +73,7 @@ describe("useCodeBlockHost", () => {
     expect(block.querySelector("pre code")!.textContent).toBe("let a = 1;\nlet b = 2;");
     expect(block.querySelector("[aria-hidden='true']")!.textContent).toBe("12");
     expect(Array.from(block.querySelectorAll("[aria-hidden='true'] > div")).map((n) => n.textContent)).toEqual(["1", "2"]);
-    expect(block.querySelector("pre code [class*='hljs-'], pre code .hljs-keyword")).not.toBeNull();
+    await vi.waitFor(() => expect(block.querySelector("pre code [class*='hljs-'], pre code .hljs-keyword")).not.toBeNull());
   });
   it("KOD-JEZICI-WEB: offers C++, MATLAB, Verilog and VHDL in the dialog and saves the chosen one, coloured", async () => {
     const { api, element } = await render(4);

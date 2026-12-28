@@ -4,6 +4,8 @@ import { CHART_COLORS } from "./table-fills.ts";
 
 export type ChartKind = "bar" | "line";
 export type ChartData = {
+  xTitle?: string;
+  yTitle?: string;
   labels: string[];
   series: { name: string; values: number[] }[];
 };
@@ -15,19 +17,38 @@ function numberOf(cell: string | undefined): number | null {
   return parseDecimalText(text.replace(/[. \u00a0\u202f]/gu, "").replace(",", ".").replace(/^\+/u, ""));
 }
 
+// TEH-43: a single numeric axis takes the full heading, including its unit.
+// With multiple series use only a common explicit unit. Descriptive notes in
+// parentheses and any unrecognised units stay in the individual legend entries.
+function valueTitle(headings: string[]): string | undefined {
+  if (headings.length === 1) return headings[0] || undefined;
+  const units = headings.map((name) => {
+    const suffix = /(?:\(([^()]+)\)|\[([^\[\]]+)\])$/u.exec(name);
+    return (suffix?.[1] ?? suffix?.[2])?.trim();
+  });
+  const unit = units[0];
+  if (!unit || !units.every((u) => u === unit)) return undefined;
+  return /^(?:%|‰|€|EUR|°[CF]|[kMGTcmnµμ]?(?:g|m|s|L|l|A|V|W|Hz|Pa|J|N|K|mol|h|min)(?:[²³])?(?:\/(?:s|h|m|kg|L|l)[²³]?)?)$/u.test(unit) ? unit : undefined;
+}
+
 export function chartData(rows: readonly (readonly string[])[], header: boolean): ChartData | null {
   const first = rows[0];
   const body = header ? rows.slice(1) : rows;
   if (!first || body.length === 0) return null;
+  const headings: string[] = [];
   const series: ChartData["series"] = [];
   for (let column = 1; column < first.length; column += 1) {
     const values = body.map((row) => numberOf(row[column]));
     const numeric = values.filter((value) => value !== null).length;
     if (numeric < Math.ceil(body.length / 2)) continue;
+    if (header) headings.push((first[column] ?? "").trim());
     const name = header ? first[column] || t.chartSeries(column) : t.chartColumn(column + 1);
     series.push({ name, values: values.map((value) => value ?? 0) });
   }
-  return series.length ? { labels: body.map((row) => row[0] ?? ""), series } : null;
+  if (!series.length) return null;
+  const xTitle = header ? first[0]?.trim() : undefined;
+  const yTitle = valueTitle(headings);
+  return { labels: body.map((row) => row[0] ?? ""), series, ...(xTitle && { xTitle }), ...(yTitle && { yTitle }) };
 }
 
 const WIDTH = 1200;
@@ -35,10 +56,9 @@ const HEIGHT = 700;
 const LEFT = 90;
 const RIGHT = WIDTH - 30;
 const TOP = 40;
-const BOTTOM = HEIGHT - 110;
 const color = (index: number) => CHART_COLORS[index % CHART_COLORS.length]!;
 
-function axis(values: number[]) {
+function axis(values: number[], bottom: number) {
   const minimum = Math.min(0, ...values);
   const maximum = Math.max(0, ...values);
   const largest = Math.max(maximum, -minimum);
@@ -53,17 +73,18 @@ function axis(values: number[]) {
   const low = Math.floor(min / step);
   const high = Math.ceil(max / step) || 1;
   return {
-    low, high,
-    y: (value: number) => BOTTOM - (value / factor / step - low) * (BOTTOM - TOP) / (high - low),
+    low, high, bottom,
+    y: (value: number) => bottom - (value / factor / step - low) * (bottom - TOP) / (high - low),
     tick: (index: number) => {
       const value = index * step * factor;
       return { label: (factor === 1 ? String(Math.round(value * 1000) / 1000) : value.toExponential(2)).replace(".", ","),
-        y: BOTTOM - (index - low) * (BOTTOM - TOP) / (high - low) };
+        y: bottom - (index - low) * (bottom - TOP) / (high - low) };
     },
   };
 }
 
 function drawAxes(ctx: CanvasRenderingContext2D, scale: ReturnType<typeof axis>) {
+  const { bottom } = scale;
   ctx.textAlign = "right";
   ctx.strokeStyle = "#d9d9d9";
   for (let index = scale.low; index <= scale.high; index += 1) {
@@ -78,18 +99,19 @@ function drawAxes(ctx: CanvasRenderingContext2D, scale: ReturnType<typeof axis>)
   ctx.strokeStyle = "#333";
   ctx.beginPath();
   ctx.moveTo(LEFT + 0.5, TOP);
-  ctx.lineTo(LEFT + 0.5, BOTTOM);
-  ctx.lineTo(RIGHT, BOTTOM + 0.5);
+  ctx.lineTo(LEFT + 0.5, bottom);
+  ctx.lineTo(RIGHT, bottom + 0.5);
   ctx.stroke();
 }
 
 function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: ChartKind, scale: ReturnType<typeof axis>) {
+  const { bottom } = scale;
   const groupWidth = (RIGHT - LEFT) / data.labels.length;
   const barWidth = Math.min(90, groupWidth * 0.8 / data.series.length);
   const x = (index: number) => LEFT + groupWidth * (index + 0.5);
   ctx.textAlign = "center";
   data.labels.forEach((value, index) => {
-    ctx.fillText(value.length > 16 ? `${value.slice(0, 15)}…` : value, x(index), BOTTOM + 26);
+    ctx.fillText(value.length > 16 ? `${value.slice(0, 15)}…` : value, x(index), bottom + 26);
   });
   data.series.forEach(({ values }, series) => {
     ctx.fillStyle = color(series);
@@ -143,7 +165,16 @@ export async function chartPng(document: Document, data: ChartData, kind: ChartK
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#333";
   ctx.lineWidth = 1;
-  const scale = axis(data.series.flatMap((series) => series.values));
+  const bottom = HEIGHT - (data.xTitle ? 140 : 110);
+  const scale = axis(data.series.flatMap((series) => series.values), bottom);
+  if (data.yTitle) {
+    ctx.textAlign = "left";
+    ctx.fillText(data.yTitle, LEFT, 18, RIGHT - LEFT);
+  }
+  if (data.xTitle) {
+    ctx.textAlign = "center";
+    ctx.fillText(data.xTitle, (LEFT + RIGHT) / 2, bottom + 60, RIGHT - LEFT);
+  }
   drawAxes(ctx, scale);
   drawSeries(ctx, data, kind, scale);
   drawLegend(ctx, data);

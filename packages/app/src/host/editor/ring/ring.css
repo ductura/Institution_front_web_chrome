@@ -1,6 +1,7 @@
 /* ED-KRUG-01: the text the ring works on, drawn over the sheet and never in it (CSS Custom Highlight API). The shade
-   is the prototype's #e6e1d6 on its paper, as a tint, so it also stands on a dark sheet. */
-::highlight(ductura-ring-text) { background-color: color-mix(in srgb, #8f7a4c 22%, transparent); }
+   is the prototype's #e6e1d6 on its paper, as a tint. Dark paper needs a lighter shade even when the ring itself is dark. */
+::highlight(ductura-ring-text) { background-color: color-mix(in srgb, var(--ring-shade, #8f7a4c) 22%, transparent); }
+[data-sheet-theme="dark"] ::highlight(ductura-ring-text) { background-color: var(--ring-shade-dark, #7f6a3d); }
 /* A highlight's own currentcolor is the page's, not the sheet's, so the ink comes as a variable (ring-preview.ts). */
 ::highlight(ductura-ring-rest) { color: color-mix(in srgb, var(--ring-ink, currentcolor) 30%, transparent); }
 /* A number is not in the text, so no highlight reaches it. */
@@ -13,7 +14,7 @@
 .ProseMirror .ring-no-number::before { content: none !important; }
 /* ED-KRUG-02: the cell the open ring works on; until then one cell shows only the caret (ED-OKVIR-I-RUCICA).
    A cell's lines are its background, so the shade lies over it. */
-.ProseMirror[data-ring-open] [data-atom="table"] [data-ring-cell] { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, #8f7a4c 22%, transparent); }
+.ProseMirror[data-ring-open] [data-atom="table"] [data-ring-cell] { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--ring-shade, #8f7a4c) 22%, transparent); }
 .ProseMirror div.ring-ghost[data-atom="table"]:has([data-row]) { margin: 8pt 0; }
 /* The bar of the table lies over the ring on a narrow screen; it waits until the ring closes. */
 body:has(.ProseMirror[data-ring-open]) [data-table-bar] { visibility: hidden; }

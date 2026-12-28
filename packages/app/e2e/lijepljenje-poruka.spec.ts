@@ -96,11 +96,14 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
     // Opened again on this device, the work does not say it a second time.
     await page.reload();
     await expect(sheet).toBeVisible({ timeout: 20_000 });
-    await skipGuide(page);
+    // The guide was dismissed on the first visit. A second skip would wait five seconds for it to return.
+    const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
+    await expect(guide).toHaveCount(0);
     await sheet.click();
     await page.keyboard.press("Control+End");
     await pasteText(" kraj");
     await expect(sheet).toContainText("kraj");
+    await expect(guide).toHaveCount(0);
     await expect(offers).toBeHidden();
   });
 }

@@ -56,9 +56,38 @@ export function matchInScope(doc: ProseMirrorNode, scope: FindScope, from: numbe
     if (!quotes) {
       // One placeholder per atom position keeps the offsets equal to ProseMirror's.
       const text = block.textBetween(0, block.content.size, "", (leaf) => "￼".repeat(leaf.nodeSize));
-      quotes = Array.from(text.matchAll(/„[^„”]*/gu), (part) => ({ from: part.index + 1, to: part.index + part[0].length }));
+      // Only complete pairs delimit a quotation. A missing closing mark must never
+      // let a scoped replacement reach the rest of the paragraph.
+      quotes = quotationRanges(text);
       quotesByBlock.set(block, quotes);
     }
     return quotes.some((quote) => position.parentOffset >= quote.from && position.parentOffset + match.to - match.from <= quote.to);
   };
+}
+
+/** A double mark can close one pair or open the next. A space inside the closing
+ * mark must not turn it into the start of a quotation over the intervening prose. */
+function quotationRanges(text: string): { from: number; to: number }[] {
+  const ranges: { from: number; to: number }[] = [];
+  const closes: Record<string, string> = { "„": "“”", "“": "”", "«": "»", "»": "«", '"': '"' };
+  let start = -1;
+  for (const mark of text.matchAll(/[„“”«»"]/gu)) {
+    const at = mark.index;
+    const before = text[at - 1] ?? "";
+    const after = text[at + 1] ?? "";
+    // In « text », the comma belongs to the surrounding sentence. Keep an
+    // opening parenthesis or an ellipsis introducing words inside the quote.
+    const trailing = /\p{Pe}/u.test(after) ||
+      (/[,;:!?.…]/u.test(after) && !/[\p{L}\p{N}.]/u.test(text[at + 2] ?? ""));
+    const opens = !trailing && Boolean(closes[mark[0]]) && !/[\p{L}\p{N}]/u.test(before);
+    const ends = start >= 0 && closes[text[start]!]!.includes(mark[0]);
+    const openingContext = opens && /[\s\p{Ps}\p{Pi}\p{Pd}:]/u.test(before) && /\S/u.test(after);
+    if (ends && !openingContext && !/[\p{L}\p{N}]/u.test(after)) {
+      if (at > start + 1) ranges.push({ from: start + 1, to: at });
+      start = -1;
+    } else {
+      start = opens ? at : -1;
+    }
+  }
+  return ranges;
 }
