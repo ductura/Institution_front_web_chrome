@@ -1,6 +1,6 @@
 // ED-133: the page gaps on the sheet, as widgets between blocks; the document itself never changes.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
@@ -103,6 +103,21 @@ export function pagedPlugin(): Plugin<Drawn> {
       },
     },
     props: {
+      handleDOMEvents: {
+        mousedown(view, event) {
+          if (!view.editable || view.composing || event.button !== 0 || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
+          const gap = event.target instanceof Element && event.target.closest(`.${GAP_CLASS}[data-inline]`);
+          if (!gap || !view.dom.contains(gap)) return false;
+          // The browser may put the caret in the heading for a non-editable page foot.
+          // The widget already knows the exact break. Leave touch scrolling and selection gestures alone.
+          const pos = view.posAtDOM(gap, 0);
+          if (pos < 0 || !view.state.doc.resolve(pos).parent.inlineContent) return false;
+          event.preventDefault();
+          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+          view.focus();
+          return true;
+        },
+      },
       decorations(state: EditorState) {
         const drawn = PAGED_KEY.getState(state);
         if (!drawn?.breaks.length) return null;
