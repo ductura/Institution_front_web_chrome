@@ -38,8 +38,8 @@ export const markLabel = (mark: RailMark): string => {
 
 type Preview = { x: number; head: string; removed: string; inserted: string; list: string[] };
 
-export function Rail({ steps, place, n, total, held, spans, histories, changes = [], percent, session, onSeek }: {
-  steps: readonly number[]; place: number; n: number; total: number; held: boolean;
+export function Rail({ steps, place, n, total, held, baseline = held ? n : null, spans, histories, changes = [], percent, session, onSeek }: {
+  steps: readonly number[]; place: number; n: number; total: number; held: boolean; baseline?: number | null;
   spans: readonly SessionSpan[]; histories: Histories; percent: number; session: number | null;
   changes?: readonly ReplayPlayerChange[];
   onSeek: (to: number | null) => void;
@@ -67,12 +67,20 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
     return () => watch.disconnect();
   }, [steps.length]);
 
+  // The baseline is a state the selection starts from, not a change made in it.
+  useEffect(() => {
+    setPreview(null);
+    setOpened(null);
+    setLegend(null);
+  }, [steps, baseline]);
+
   const railMarks = useMemo(() => railMarksOf(histories, changes), [histories, changes]);
   const last = Math.max(1, steps.length - 1);
   const points = useMemo<Point[]>(() => railMarks.flatMap((mark) => {
+    if (mark.index === baseline) return [];
     const at = markPercent(steps, mark.index);
     return at === null ? [] : [{ at: at / 100, index: mark.index, mark }];
-  }), [railMarks, steps]);
+  }), [railMarks, steps, baseline]);
   const size = coarse || width <= 900 ? 44 : 34;
   const packs = useMemo<Pack<Point>[]>(() => packMarks(points, width, size + 4), [points, width, size]);
 
@@ -81,6 +89,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
   const wordLengths = useMemo(() => {
     const lengths = new Map<number, number[]>();
     const selected = new Set(steps);
+    if (baseline !== null) selected.delete(baseline);
     for (const history of histories.values()) for (const e of history) {
       if (e.entry !== "change" || !selected.has(e.index)) continue;
       const words = lengths.get(e.index) ?? [];
@@ -89,7 +98,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
       lengths.set(e.index, words);
     }
     return lengths;
-  }, [steps, histories]);
+  }, [steps, histories, baseline]);
 
   const track = useMemo(() => {
     const papers: { a: number; length: number }[] = [];
@@ -130,16 +139,22 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
   const previewAt = (index: number, pack: Pack<Point> | null = null) => {
     const j = clamp(Math.round(index), 0, steps.length - 1);
     const change = steps[j];
+    if (change === undefined) return;
     const out: Preview = { x: pack?.x ?? (j * width) / last, head: r.previewStart, removed: "", inserted: "", list: [] };
     if (pack !== null && pack.entries.length > 1) {
       out.head = r.previewNear(pack.entries.length);
       out.list = pack.entries.map((e) => markLabel(e.mark));
-    } else if (change !== undefined && !held) {
+    } else if (change > 0 && change === baseline) {
+      out.head = r.previewBaseline;
+    } else if (change > 0) {
       out.head = r.previewChange(change);
       Object.assign(out, excerptOf(histories, change));
-      const mark = railMarks.find((entry) => entry.index === change);
-      const annotation = mark === undefined ? null : annotationLabel(mark);
-      if (annotation !== null && out.removed === "" && out.inserted === "") out.list = [annotation];
+      if (out.removed === "" && out.inserted === "") {
+        const mark = railMarks.find((entry) => entry.index === change);
+        const annotation = mark === undefined ? null : annotationLabel(mark);
+        const kind = changes.find((entry) => entry.index === change)?.kind;
+        out.list = [annotation ?? (kind === "format" ? r.previewFormat : r.previewNoText)];
+      }
     }
     setPreview(out);
   };
@@ -341,8 +356,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
               <small>{preview.head}</small>
               <div className={styles.tipline}>
                 {preview.list.length > 0 ? preview.list.map((line, i) => <span key={i} className={styles.tipRow}>{line}</span>)
-                  : preview.removed === "" && preview.inserted === "" ? r.previewStart
-                    : <>{preview.removed !== "" && <del>{preview.removed}</del>}{preview.removed !== "" && preview.inserted !== "" ? " " : ""}{preview.inserted !== "" && <mark>{preview.inserted}</mark>}</>}
+                  : <>{preview.removed !== "" && <del>{preview.removed}</del>}{preview.removed !== "" && preview.inserted !== "" ? " " : ""}{preview.inserted !== "" && <mark>{preview.inserted}</mark>}</>}
               </div>
             </div>
           )}

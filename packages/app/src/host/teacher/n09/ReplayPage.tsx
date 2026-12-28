@@ -1180,7 +1180,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     jumpFromPanel(to);
   };
   const rail = (
-    <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}
+    <Rail steps={steps} place={place} n={n} total={player.total} held={held} baseline={portion?.baseline} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}
       session={hereSession?.number ?? null} onSeek={seekOnPage} />
   );
   const placeOf = (id: string) => pm.place(chapterOf?.(id) ?? null, ordinalIn(finalNodes, id));
