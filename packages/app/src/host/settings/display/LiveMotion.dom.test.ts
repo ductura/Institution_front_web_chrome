@@ -29,3 +29,16 @@ it("previews only the chosen page filter without activating it or animating navi
     expect(cancel).toHaveBeenCalled();
   } finally { shell.remove(); }
 });
+
+it("finds labelled checkboxes, switches and the week toggle separately from ordinary tabs", () => {
+  const shell = document.createElement("div");
+  shell.setAttribute("data-shell", "");
+  shell.innerHTML = '<main data-page="true"><button aria-pressed="true">Predano</button><button data-motion-toggle aria-pressed="false">Samo ovaj tjedan</button><span role="switch" aria-checked="false">Zvuk</span><label><input type="checkbox">Poruke</label></main>';
+  document.body.append(shell);
+  try {
+    for (const el of shell.querySelectorAll("button,span,input")) {
+      Object.defineProperties(el, { offsetWidth:{value:40},offsetHeight:{value:44} });
+    }
+    expect(targets("check").map(item => item.name)).toEqual(["Samo ovaj tjedan", "Zvuk", "Poruke"]);
+  } finally { shell.remove(); }
+});

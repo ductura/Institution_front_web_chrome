@@ -54,12 +54,12 @@
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-2h) var(--space-3h);
-  border: 1px solid var(--glass-rim);
+  border: 1px solid var(--dialog-rim);
   border-radius: var(--radius-card);
   /* Glass (25 Nov 2026, prototype.css): the page under the toast is blurred. */
-  background: var(--glass-fill), var(--glass-raised);
+  background: var(--dialog-fill), var(--dialog-base);
   color: var(--ink);
-  box-shadow: var(--glass-sheen), var(--glass-float);
+  box-shadow: var(--dialog-sheen), var(--glass-float);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   max-width: calc(100vw - 32px);

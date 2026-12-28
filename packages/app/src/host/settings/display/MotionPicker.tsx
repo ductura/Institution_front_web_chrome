@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { targets, previewOnPage } from "./LiveMotion";
+import { targets, previewOnPage, toggles } from "./LiveMotion";
 import { groups, parts, play, reduced, standard, type Tuning, type Motion, type Part } from "./motion-catalogue";
 
 const page = '[data-shell] > [data-page="true"]';
@@ -41,13 +41,13 @@ export function useMotion(value: Motion, route: string) {
         run(e.target.closest('[draggable=true],[role=listitem],li,[data-drop-target]'), "drop");
         return;
       }
-      const el = e.target.closest('button,a[href],[role=button],[role=tab],summary');
+      const el = e.target.closest('button,a[href],[role=button],[role=tab],summary,' + toggles);
       if (!el) return;
       if (e.type === "pointerover" && "pointerType" in e && e instanceof MouseEvent) {
         if (e.pointerType === "touch" || (e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) return;
         run(el, "hover");
       } else {
-        if (value.check !== undefined && el.matches('[role=checkbox],[role=switch]')) return run(el, "check");
+        if (value.check !== undefined && el.matches(toggles)) return run(el, "check");
         if (value.expand !== undefined && el.matches('[aria-expanded],summary')) return run(el, "expand");
         run(el, value.tabs !== undefined && el.matches('[role=tab],[aria-pressed],[aria-selected]') ? "tabs" : "press");
       }

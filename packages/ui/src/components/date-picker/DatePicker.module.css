@@ -9,8 +9,8 @@
 .error { margin: 0; font-size: var(--fs-sm); }
 /* Glass (25 Nov 2026, prototype.css). */
 .popup {
-  padding: 8px; background: var(--glass-fill), var(--glass-raised); border: 1px solid var(--glass-rim); border-radius: var(--radius-card);
-  box-shadow: var(--glass-sheen); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); width: max-content; max-width: 100%;
+  padding: 8px; background: var(--dialog-fill), var(--dialog-base); border: 1px solid var(--dialog-rim); border-radius: var(--radius-card);
+  box-shadow: var(--dialog-sheen); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); width: max-content; max-width: 100%;
   overflow: hidden; animation: popup-grow 0.21s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* Daniel 17. 12.: the calendar unfolds in the page and pushes what follows down. */

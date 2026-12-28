@@ -222,8 +222,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               <div className={styles.tools}>
                 {arrange ? <p className={styles.quiet}>{t.desk.arrangeHint}</p> : (
                   <div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
-                    <button type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
-                    <button type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
+                    <button data-motion-toggle="" type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
+                    <button data-motion-toggle="" type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
                   </div>
                 )}
                 <span>
