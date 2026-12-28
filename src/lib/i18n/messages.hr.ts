@@ -2266,6 +2266,14 @@ export const hr = {
         "Praznina u zapisu je razdoblje između dvaju dijelova zapisa koje je poslužitelj primio, za koje izmjene nisu stigle na poslužitelj. Ne govori ništa o tome kako je rad pisan.",
       item: "Praznina u zapisu",
       none: "Nema praznina u zapisu.",
+      derived: "izvedeno",
+      before: "prije {to}",
+      stepsNotReceived: {
+        at: "Dio ranijih koraka nije stigao na poslužitelj {at}.",
+        between: "Dio ranijih koraka nije stigao na poslužitelj između {from} i {to}.",
+        before: "Dio ranijih koraka nije stigao na poslužitelj prije {to}.",
+        note: "Tako je javio preglednik pri slanju. Uzrok nepoznat.",
+      },
     },
     // Forms after a number: nominative, and genitive after "od".
     units: {

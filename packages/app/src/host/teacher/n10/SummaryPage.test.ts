@@ -160,3 +160,18 @@ describe("N-10 SummaryPage", () => {
     expect([...host.querySelectorAll("section a")].map((b) => b.textContent)).toEqual(["Prikaži mjesto u radu"]);
   });
 });
+
+it.each([false, true])("shows the browser statement separately from observations (mixed %s)", async (mixed) => {
+  const nextStartedAt = "2026-10-20T08:41:00.000Z";
+  const gap = { previousEndedAt: "2026-10-20T12:05:00.000Z", nextStartedAt };
+  const host = await show(fakeN10Port({
+    ...FAKE_EMPTY, recordState: "has_gaps", gaps: { evidenceKind: "observed", items: mixed ? [gap] : [] },
+    stepsNotReceived: { evidenceKind: "declared", items: [{ nextStartedAt }] },
+  }));
+  expect(host.textContent).toContain("Zapis ima praznine");
+  expect(host.textContent).not.toContain("Zapis nema praznina");
+  expect(host.textContent).toContain("prije 20. 10. 2026. u 10:41");
+  expect(host.textContent).toContain("Vrsta dokaza: izjavljeno.");
+  expect(host.textContent?.includes("Vrsta dokaza: opaženo.")).toBe(mixed);
+  expect(host.textContent).not.toContain("14:05 do");
+});

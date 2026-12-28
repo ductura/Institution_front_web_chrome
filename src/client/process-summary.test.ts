@@ -66,7 +66,6 @@ describe("the summary shown", () => {
     ["a time that is not a whole minute", (s) => { s.sessions.items[0]!.from = "2026-10-19T08:00:30.000Z"; }],
     ["a time in another zone", (s) => { s.sessions.items[0]!.from = "2026-10-19T10:00:00.000+02:00"; }],
     ["a span that ends before it starts", (s) => { s.sessions.items[1] = { from: "2026-10-19T12:20:00.000Z", to: "2026-10-19T12:05:00.000Z" }; }],
-    ["a gap that ends before it starts", (s) => { s.gaps.items[0] = { previousEndedAt: "2026-10-19T12:05:00.000Z", nextStartedAt: "2026-10-19T08:41:00.000Z" }; }],
     ["a listed paste at or under P-02", (s) => { s.pastes.listed[0]!.characters = 200; }],
     ["a paste with an observed origin", (s) => { Object.assign(s.pastes.listed[0]!, { origin: "web" }); }],
     ["a fraction", (s) => { s.pastes.smallerCount = 1.5; }],
@@ -130,5 +129,31 @@ describe("fetchProcessSummary", () => {
   it("answers a network failure as unavailable", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => { throw new TypeError("offline"); });
     expect(await read(() => true, fetcher)).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("summary across contract versions", () => {
+  const nextStartedAt = "2026-10-19T08:41:00.000Z";
+  const declared = { evidenceKind: "declared", items: [{ nextStartedAt }] };
+  const only = { ...summary(), gaps: { evidenceKind: "observed", items: [] }, stepsNotReceived: declared };
+
+  it("counts a browser report independently of observed gaps", async () => {
+    expect(await send(only)).toEqual({ kind: "ok", summary: only });
+    expect(await send({ ...only, recordState: "complete" })).toEqual({ kind: "unavailable" });
+    expect((await send({ ...summary(), stepsNotReceived: declared })).kind).toBe("ok");
+  });
+
+  it.each([
+    { ...declared, evidenceKind: "observed" }, { ...declared, items: [{}] },
+    { ...declared, items: [{ nextStartedAt, cause: "unknown" }] },
+    { ...declared, items: [{ nextStartedAt: "2026-10-19T08:41:01.000Z" }] },
+  ])("rejects malformed reports even with an observed gap %j", async (stepsNotReceived) => {
+    expect(await send({ ...summary(), stepsNotReceived })).toEqual({ kind: "unavailable" });
+  });
+
+  it("accepts independent clocks between sessions without reversing a session", async () => {
+    const value = summary();
+    value.gaps.items[0] = { previousEndedAt: "2026-10-19T12:05:00.000Z", nextStartedAt };
+    expect((await send(value)).kind).toBe("ok");
   });
 });

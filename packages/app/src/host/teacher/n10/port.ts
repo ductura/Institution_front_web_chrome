@@ -28,8 +28,13 @@ export async function readOriginThresholds(documentId: string, current: () => bo
   try {
     const result = await createApi(options)("work.origin-thresholds-second.get", { params: { documentId }, query: undefined, body: undefined });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "notFound" : "unavailable" };
-    const rows = result.status === 200 ? thresholdRows(result.body.comparison) : null;
-    return rows === null ? { kind: "unavailable" } : { kind: "ok", rows };
+    if (result.status !== 200) return { kind: "unavailable" };
+    const { comparison, rules } = result.body;
+    if (rules?.basis === "unknown" && comparison.length > 0) return { kind: "unavailable" };
+    const rows = thresholdRows(comparison);
+    if (rows === null) return { kind: "unavailable" };
+    // Empty after filtering retired kinds does not mean the institution had no thresholds.
+    return { kind: "ok", rows, ...(rules && { rules, emptyComparison: comparison.length === 0 }) };
   } catch {
     return { kind: "unavailable" };
   }

@@ -8,8 +8,8 @@
  *
  * createApi already holds a 200 to the contract's closed schema. On top of
  * that a summary is shown only when it agrees with itself: the counts match
- * their lists, every span and every gap runs forward, a listed paste is above the threshold
- * and the record state is the one its gap list says. Anything else is
+ * their lists, each session and paste runs forward, a listed paste is above the threshold
+ * and the record state is consistent with observations and browser reports. Anything else is
  * `unavailable` and never reaches the screen.
  */
 
@@ -26,12 +26,12 @@ const forward = (span: { from: string; to: string }) => span.from <= span.to;
 
 /** True when a summary that matches the schema also agrees with itself. */
 export function summaryAgrees(summary: ProcessSummaryV1): boolean {
-  const { sessions, pastes, gaps, recordState } = summary;
+  const { sessions, pastes, gaps, recordState, stepsNotReceived } = summary;
   return sessions.count === sessions.items.length
     && sessions.items.every(forward)
     && pastes.listed.every((paste) => forward(paste.at) && paste.characters > pastes.listedAboveCharacters)
-    && gaps.items.every((gap) => gap.previousEndedAt <= gap.nextStartedAt)
-    && recordState === (gaps.items.length === 0 ? "complete" : "has_gaps");
+    // Distinct devices can disagree about the order of the two ends of a break.
+    && recordState === (gaps.items.length || stepsNotReceived?.items.length ? "has_gaps" : "complete");
 }
 
 /**

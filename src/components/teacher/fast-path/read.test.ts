@@ -97,3 +97,18 @@ describe("refresh", () => {
     stop();
   });
 });
+
+it("checks a browser-only break in the embedded summary before showing the roster", async () => {
+  const record = started.record!;
+  const summary = {
+    ...record.summary, recordState: "has_gaps",
+    stepsNotReceived: { evidenceKind: "declared", items: [{ nextStartedAt: "2026-11-18T09:30:00.000Z" }] },
+  };
+  const read = (value: unknown) => readFastPath(assignmentId, {
+    baseUrl, fetchImpl: answer({ kind: "ok", students: [pending, { ...started, record: { ...record, summary: value } }] }),
+  });
+  expect(await read(summary)).toMatchObject({ kind: "ok", students: [pending, { record: { summary } }] });
+  expect(await read({ ...summary, recordState: "complete" })).toEqual({ kind: "unavailable" });
+  expect(await read({ ...summary, stepsNotReceived: { ...summary.stepsNotReceived, evidenceKind: "observed" } }))
+    .toEqual({ kind: "unavailable" });
+});

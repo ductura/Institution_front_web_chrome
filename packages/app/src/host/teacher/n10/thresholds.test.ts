@@ -207,3 +207,35 @@ describe("faculty rules: view", () => {
     }
   });
 });
+
+describe("threshold basis from the response", () => {
+  it.each([
+    [{ basis: "unknown" }, "Pravila u trenutku predaje nisu poznata"],
+    [{ basis: "submission", changedSince: true }, "U trenutku predaje fakultet nije imao"],
+    [{ basis: "current" }, "Trenutačno nema pragova"],
+  ] as const)("distinguishes an empty comparison for %j", async (rules, phrase) => {
+    const answer = await reader(Response.json({ comparison: [], rules })).read();
+    const section = rulesSection(await show(withRules(answer)));
+    expect(section?.textContent).toContain(phrase);
+    expect(section?.textContent).not.toContain(text.rulesNotice);
+    expect(section?.querySelector("li")).toBeNull();
+    if (rules.basis === "submission") expect(section?.textContent).toContain("poslije promijenio");
+  });
+
+  it("does not mistake filtered rows for no thresholds or allow rows with unknown rules", async () => {
+    const comparison = [{ origin: "typed", state: "in_line", measuredPercent: 2, thresholdPercent: 5 }];
+    expect(await reader(Response.json({ comparison, rules: { basis: "unknown" } })).read()).toEqual({ kind: "unavailable" });
+    const answer = await reader(Response.json({ comparison, rules: { basis: "submission", changedSince: false } })).read();
+    expect(answer.kind).toBe("ok");
+    expect((await show(withRules(answer))).textContent).not.toContain("nije imao pravila");
+  });
+
+  it("retains the comparison and original basis after rules change", async () => {
+    const comparison = [{ origin: "assistant_match", state: "in_line", measuredPercent: 2, thresholdPercent: 5 }];
+    const answer = await reader(Response.json({ comparison, rules: { basis: "submission", changedSince: true } })).read();
+    const section = rulesSection(await show(withRules(answer)));
+    expect(section?.textContent).toContain("Vrijede pravila iz trenutka predaje.");
+    expect(section?.textContent).toContain("poslije promijenio");
+    expect(section?.textContent).toContain(text.rulesInLine);
+  });
+});

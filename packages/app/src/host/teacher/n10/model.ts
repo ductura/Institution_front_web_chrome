@@ -28,7 +28,8 @@ export type ThresholdState = "in_line" | "for_review" | "exceeded";
 export type ThresholdRow = { readonly origin: ThresholdKind; readonly state: ThresholdState; readonly measuredPercent?: number; readonly thresholdPercent?: number };
 /** A row as the contract gives it: the label, and X and Y when the server sends them; it may still name a kind without a threshold. */
 export type ThresholdAnswerRow = Omit<ThresholdRow, "origin"> & { readonly origin: OriginKind };
-export type ThresholdsOutcome = { readonly kind: "ok"; readonly rows: readonly ThresholdRow[] } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
+type Rules = Extract<ApiResult<"work.origin-thresholds-second.get">, { ok: true }>["body"]["rules"];
+export type ThresholdsOutcome = { readonly kind: "ok"; readonly rows: readonly ThresholdRow[]; readonly rules?: Rules; readonly emptyComparison?: boolean } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 /** The student's own notes at the submission (C-5), as teacher.submission-notes.get gives them; read only. */
 export type N10Note = { readonly id: string; readonly text: string; readonly createdAt: string };
@@ -45,8 +46,8 @@ export interface N10Port {
 }
 
 export type N10Read =
-  | { readonly kind: "ready"; readonly summary: ProcessSummaryV1; readonly details: SummaryDetails | null; readonly versions: readonly N10Version[] | null; readonly thresholds?: readonly ThresholdRow[]; readonly notes?: readonly N10Note[] }
-  | { readonly kind: "empty"; readonly notes?: readonly N10Note[] }
+  | { readonly kind: "ready"; readonly summary: ProcessSummaryV1; readonly details: SummaryDetails | null; readonly versions: readonly N10Version[] | null; readonly thresholds?: readonly ThresholdRow[]; readonly rulesLine?: string; readonly notes?: readonly N10Note[] }
+  | { readonly kind: "empty"; readonly rulesLine?: string; readonly notes?: readonly N10Note[] }
   | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" }
   | { readonly kind: "unavailable" };
@@ -61,7 +62,7 @@ async function safe<T>(read: () => Promise<T>, fallback: T): Promise<T> {
 
 /** A summary with nothing recorded: no session, no paste, no gap. */
 export const isEmpty = (s: ProcessSummaryV1): boolean =>
-  s.sessions.count === 0 && s.pastes.listed.length === 0 && s.pastes.smallerCount === 0 && s.gaps.items.length === 0;
+  s.sessions.count === 0 && s.pastes.listed.length === 0 && s.pastes.smallerCount === 0 && s.recordState === "complete";
 
 /**
  * The summary is required; the details and the versions only add sections. A details answer for another
@@ -76,17 +77,28 @@ export async function loadSummary(port: N10Port, documentId: string): Promise<N1
     safe(async () => (port.notes === undefined ? NO_NOTES : port.notes(documentId)), NO_NOTES),
   ]);
   if (summary.kind !== "ok") return { kind: summary.kind };
+  const basis = thresholds.kind === "ok" ? rulesLine(thresholds) : undefined;
+  const notice = basis ? { rulesLine: basis } : {};
   // Notes are written independently of recorded events, so an empty record keeps the notes that were read.
-  if (isEmpty(summary.summary)) return notes.kind === "ok" ? { kind: "empty", notes: notes.notes } : { kind: "empty" };
+  if (isEmpty(summary.summary)) return { kind: "empty", ...notice, ...(notes.kind === "ok" && { notes: notes.notes }) };
   return {
     kind: "ready",
     summary: summary.summary,
+    ...notice,
     details: details.kind === "ok" ? details.details : null,
     versions: versions.kind === "ready" ? versions.versions : null,
     ...(thresholds.kind === "ok" && thresholds.rows.length > 0 ? { thresholds: thresholds.rows } : {}),
     // Absent when the notes could not be read: the screen then says so instead of "no notes".
     ...(notes.kind === "ok" ? { notes: notes.notes } : {}),
   };
+}
+
+function rulesLine({ rules, emptyComparison }: Extract<ThresholdsOutcome, { kind: "ok" }>): string | undefined {
+  if (!rules) return undefined;
+  if (rules.basis === "unknown") return text.rulesUnknown;
+  if (rules.basis === "current") return emptyComparison ? text.rulesNoneCurrent : text.rulesCurrent;
+  const line = emptyComparison ? text.rulesNoneAtSubmission : text.rulesAtSubmission;
+  return rules.changedSince ? `${line} ${text.rulesChangedSince}` : line;
 }
 
 const NO_THRESHOLDS: ThresholdsOutcome = { kind: "ok", rows: [] };
@@ -127,16 +139,22 @@ function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: Thresho
 
 const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
-function wall(iso: string): { date: string; time: string } | null {
+function wall(iso: string, padHour = false): { date: string; time: string } | null {
   const ms = zagrebEpochMs(iso);
   if (ms === null) return null;
   const w = zagrebWall(ms);
-  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${w.hour}:${pad2(w.minute)}` };
+  return { date: `${w.day}. ${w.month}. ${w.year}.`, time: `${padHour ? pad2(w.hour) : w.hour}:${pad2(w.minute)}` };
 }
 
 /** `20. 10. 2026. u 18:05` (prototype form). */
 export function at(iso: string): string {
   const w = wall(iso);
+  return w === null ? iso : `${w.date} u ${w.time}`;
+}
+
+/** Same two-digit hour as the student sees for browser reports. */
+export function declaredAt(iso: string): string {
+  const w = wall(iso, true);
   return w === null ? iso : `${w.date} u ${w.time}`;
 }
 

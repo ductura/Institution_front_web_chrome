@@ -24,6 +24,29 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 describe("process summary extras in the panel (F4-PRE-R04)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+  it.each([false, true])("distinguishes browser reports and observed gaps (mixed %s)", async (mixed) => {
+    const nextStartedAt = "2026-10-20T08:41:00.000Z";
+    const gap = { previousEndedAt: "2026-10-20T12:05:00.000Z", nextStartedAt };
+    const summary: ProcessSummaryV1 = {
+      ...SUMMARY, recordState: "has_gaps", gaps: { evidenceKind: "observed", items: mixed ? [gap] : [] },
+      sessions: { ...SUMMARY.sessions, count: 1, items: [{ from: nextStartedAt, to: nextStartedAt }] },
+      stepsNotReceived: { evidenceKind: "declared", items: [gap] },
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => json({})));
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(SummaryPanel, { ...base, summary: { kind: "ready", summary } })); });
+    expect(host.textContent).toContain("Zapis ima praznine");
+    expect(host.textContent).not.toContain("Zapis nema praznina");
+    expect(host.textContent).toContain("izvedeno");
+    expect(host.textContent).toContain("prije 20. 10. 2026. u 10:41");
+    expect(host.textContent).toContain("Vrsta dokaza: izjavljeno.");
+    expect(host.textContent?.includes("Vrsta dokaza: opaženo.")).toBe(mixed);
+    expect(host.textContent).not.toContain("14:05 do");
+    if (!mixed) expect(host.querySelector('[data-kind="gap"]')).toBeNull();
+  });
+
 
   it("mounts the extra reads only for a ready summary, including after a retry", async () => {
     const fetch = vi.fn(async () => json({}));

@@ -5,6 +5,11 @@
 import { Button, StepDetails, StepKv, StepLoading, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import {
+  beforeText, declaredGapMinute, inOrder, observedGapMeta, stepsNotReceivedLine, stepsNotReceivedMeta,
+} from "../../../../../../../src/components/summary/steps-not-received";
+import { zagrebOffset } from "../../../../../../../src/lib/i18n/zagreb";
+import { messagesHr } from "../../../../../../../src/lib/i18n/messages.hr";
 import { createApi } from "../../../../../../../src/client/api.ts";
 
 import type { EventDisputesPort } from "../../../../../../../src/client/event-disputes.ts";
@@ -176,6 +181,8 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
   const { summary, submitted, confirmed, workHref, kind } = props;
   const notes = <Notes {...props} />;
   const raw = summary.summary;
+  const reports = raw.stepsNotReceived?.items ?? [];
+  const hasGaps = raw.recordState === "has_gaps";
   const s = panelSections(raw, { submitted });
   const { disputes } = props;
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
@@ -229,11 +236,21 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         )}</Extra>
         <p className="meta">{t.assistant.meta}</p>
       </Part>
-      <Part title={t.gaps.title} tag={observed} open={s.gaps.items.length > 0}
-        state={s.gaps.items.length === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
-        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <TaskCardList label={t.gaps.title}>{s.gaps.items.map((line, i) => (
-          <Event key={i} section="gaps" index={i} marked={marked} slot={SLOT.gaps} from={raw.gaps.items[i]?.previousEndedAt ?? ""} title={line} meta={t.gaps.why} />
-        ))}</TaskCardList>}
+      <Part title={t.gaps.title} tag={reports.length ? undefined : observed} open={hasGaps}
+        state={reports.length ? undefined : !hasGaps ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
+        {!hasGaps ? <p>{t.gaps.none}</p> : (
+          <TaskCardList label={t.gaps.title}>
+            {raw.gaps.items.map((g, i) => (
+              <Event key={i} section="gaps" index={i} marked={marked} slot={SLOT.gaps} from={declaredGapMinute(g)}
+                title={inOrder(g.previousEndedAt, g.nextStartedAt) ? s.gaps.items[i]! : beforeText(at(g.nextStartedAt))}
+                meta={observedGapMeta(t.gaps.why, reports.length > 0)} />
+            ))}
+            {reports.map((step, i) => (
+              <TaskCard key={`report-${i}`} as="li" slot={SLOT.gaps} leaf={leafOf(declaredGapMinute(step))}
+                title={stepsNotReceivedLine(step, at, zagrebOffset)} meta={stepsNotReceivedMeta()} />
+            ))}
+          </TaskCardList>
+        )}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
       </Part>
       <Part title={t.declaration.title} state={confirmed || submitted ? t.declaration.confirmed : t.declaration.missing}>
@@ -247,7 +264,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         </> : undefined}
       </Part>
       {notes}
-      <Part title={t.record.title} tag={observed} state={s.record.state}>
+      <Part title={t.record.title} tag={<Tag>{messagesHr.summary.gaps.derived}</Tag>} state={s.record.state}>
         {s.record.unchanged ? <p className="meta">{s.record.unchanged}</p> : undefined}
       </Part>
       <Part title={t.provenance.title}>

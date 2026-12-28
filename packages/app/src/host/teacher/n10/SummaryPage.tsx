@@ -3,13 +3,17 @@
 import { Button, Details, Highlight, Tag, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
+import {
+  beforeText, declaredGapMinute, inOrder, observedGapMeta, stepsNotReceivedLine, stepsNotReceivedMeta,
+} from "../../../../../../src/components/summary/steps-not-received";
+import { zagrebOffset } from "../../../../../../src/lib/i18n/zagreb";
 import { replayLink } from "../../shared/replay-entry/entry";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantAnchor, assistantTransfers, at, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive, pasteAnchor,
+  assistantAnchor, assistantTransfers, at, declaredAt, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive, pasteAnchor,
   period, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type ThresholdRow,
   type ThresholdState,
 } from "./model";
@@ -79,14 +83,20 @@ const KIND_LABEL: Record<ThresholdKind, string> = {
 const STATE_LABEL: Record<ThresholdState, string> = { in_line: text.rulesInLine, for_review: text.rulesForReview, exceeded: text.rulesExceeded };
 
 /** P-1 rule 12: one of three labels per kind, in the order of the closed list, no ranking; X and Y beside it when sent (NF-NAS-6B). */
-function FacultyRules({ rows }: { rows: readonly ThresholdRow[] }) {
+function FacultyRules({ rows = [], basis }: { rows?: readonly ThresholdRow[]; basis?: string }) {
+  if (!basis && rows.length === 0) return null;
   return (
     <Section title={text.rulesTitle} observed={false}>
-      <p className="note">{text.rulesNotice}</p>
-      <TaskCardList label={text.rulesTitle}>{rows.map((row) => (
-        <TaskCard key={row.origin} as="li" marks={{ "data-origin": row.origin }} title={KIND_LABEL[row.origin]}
-          meta={measuredLine(row) ?? undefined} action={<Tag>{STATE_LABEL[row.state]}</Tag>} />
-      ))}</TaskCardList>
+      {basis && <p>{basis}</p>}
+      {rows.length > 0 && (
+        <>
+          <p className="note">{text.rulesNotice}</p>
+          <TaskCardList label={text.rulesTitle}>{rows.map((row) => (
+            <TaskCard key={row.origin} as="li" marks={{ "data-origin": row.origin }} title={KIND_LABEL[row.origin]}
+              meta={measuredLine(row) ?? undefined} action={<Tag>{STATE_LABEL[row.state]}</Tag>} />
+          ))}</TaskCardList>
+        </>
+      )}
     </Section>
   );
 }
@@ -94,7 +104,8 @@ function FacultyRules({ rows }: { rows: readonly ThresholdRow[] }) {
 function Sections({ read, anchors, replayHref }: { replayHref: string | null; read: Extract<N10Read, { kind: "ready" }>; anchors: ReadonlySet<string> }) {
   const { summary, details, versions } = read;
   const { sessions, pastes, gaps } = summary;
-  const hasGaps = gaps.items.length > 0;
+  const reports = summary.stepsNotReceived?.items ?? [];
+  const hasGaps = summary.recordState === "has_gaps";
   const span = period(sessions.items);
   const versionList = versions === null ? null : versionLines(versions);
   const transfers = details === null ? null : assistantTransfers(details);
@@ -147,16 +158,24 @@ function Sections({ read, anchors, replayHref }: { replayHref: string | null; re
         )}
         <p className="meta">{text.assistantNote}</p>
       </Section>
-      <Section title={text.gapsTitle}>
+      <Section title={text.gapsTitle} observed={reports.length === 0}>
         {hasGaps ? (
-          <TaskCardList label={text.gapsTitle}>{gaps.items.map((g, i) => (
-            <TaskCard key={i} as="li" slot={SLOT.gaps} leaf={leafOf(g.previousEndedAt)} title={text.gap(at(g.previousEndedAt), at(g.nextStartedAt))} meta={text.gapWhy} />
-          ))}</TaskCardList>
+          <TaskCardList label={text.gapsTitle}>
+            {gaps.items.map((g, i) => (
+              <TaskCard key={i} as="li" slot={SLOT.gaps} leaf={leafOf(declaredGapMinute(g))}
+                title={inOrder(g.previousEndedAt, g.nextStartedAt) ? text.gap(at(g.previousEndedAt), at(g.nextStartedAt)) : beforeText(declaredAt(g.nextStartedAt))}
+                meta={observedGapMeta(text.gapWhy, reports.length > 0)} />
+            ))}
+            {reports.map((step, i) => (
+              <TaskCard key={`report-${i}`} as="li" slot={SLOT.gaps} leaf={leafOf(declaredGapMinute(step))}
+                title={stepsNotReceivedLine(step, declaredAt, zagrebOffset)} meta={stepsNotReceivedMeta()} />
+            ))}
+          </TaskCardList>
         )
           : <p>{text.gapsNone}</p>}
       </Section>
       <NotesSection notes={read.notes} />
-      {read.thresholds === undefined ? null : <FacultyRules rows={read.thresholds} />}
+      <FacultyRules rows={read.thresholds} basis={read.rulesLine} />
     </>
   );
 }
@@ -169,7 +188,7 @@ function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
   const { summary } = read;
   return (
     <div className={local.state} data-record-state={summary.recordState}>
-      <Highlight label={text.stateTitle} title={summary.gaps.items.length > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
+      <Highlight label={text.stateTitle} title={summary.recordState === "has_gaps" ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
     </div>
   );
 }
@@ -223,6 +242,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
     body = (
       <WorkPanel id="pg-h" title={text.title}>
         <p className="note">{text.empty}</p>
+        <FacultyRules basis={read.rulesLine} />
         {read.notes === undefined || read.notes.length === 0 ? null : <NotesSection notes={read.notes} />}
       </WorkPanel>
     );
