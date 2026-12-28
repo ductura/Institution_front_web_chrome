@@ -27,5 +27,6 @@ export const compareMessages = {
   onlyFirst: "Ovo poglavlje postoji samo u prvoj verziji.",
   onlySecond: "Ovo poglavlje postoji samo u drugoj verziji.",
   explanation: "Uspoređuje se tekst kakav je bio na kraju sesije. Što je u međuvremenu dodano pa obrisano, ovdje se ne vidi.",
-  gap: "Između ove dvije verzije je praznina u zapisu.",
+  gap: "Između ove dvije verzije je praznina u zapisu. Rezultat je izveden usporedbom dviju verzija. Nije poznato što se događalo tijekom praznine.",
+  recorded: (level: string) => `Vrsta dokaza odnosi se samo na zabilježene promjene. ${level}`,
 };

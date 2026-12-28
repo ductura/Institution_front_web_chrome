@@ -52,3 +52,28 @@ it("says how the changes between the two are known, or where to read it when the
   expect(status(same, same, false, false, false, null)).toContain(compareMessages.levels);
   expect(status(same, same)).not.toContain("Vrsta dokaza");
 });
+
+it("distinguishes a difference across a gap from the evidence for the recorded changes", () => {
+  const observed = "Vrsta dokaza: opaženo.";
+  const scope = "Vrsta dokaza odnosi se samo na zabilježene promjene.";
+  const across = status([paragraph("A")], [paragraph("ABC")], false, false, true, observed);
+  expect(across).toContain("Dodano znakova: 2.");
+  expect(across).toContain("Rezultat je izveden usporedbom dviju verzija.");
+  expect(across).toContain("Nije poznato što se događalo tijekom praznine.");
+  expect(across).toContain(`${scope} ${observed}`);
+  const direct = status([paragraph("A")], [paragraph("ABC")], false, false, false, observed);
+  expect(direct).not.toContain("Rezultat je izveden");
+  expect(direct).not.toContain(scope);
+  expect(direct).toContain(`<p>${observed}</p>`);
+});
+
+it("keeps uncertainty when endpoints agree or a checkpoint has no intervening recorded change", () => {
+  const same = [paragraph("Opis")];
+  const both = status(same, same, false, true, true, null);
+  expect(both).toContain("Nema razlike.");
+  expect(both).toContain("Nije poznato što se događalo tijekom praznine.");
+  expect(both).toContain(compareMessages.levels);
+  const checkpoint = status([paragraph("A")], [paragraph("AB")], false, false, true);
+  expect(checkpoint).toContain("Rezultat je izveden usporedbom dviju verzija.");
+  expect(checkpoint).not.toContain("Vrsta dokaza");
+});
