@@ -43,7 +43,7 @@ export function useLookHistory(key:string,raw:string,ready:boolean){
   return state.key===key?state:{key,entries:[],temporary:false};
 }
 
-const date=new Intl.DateTimeFormat("hr-HR",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const date=new Intl.DateTimeFormat("hr-HR",{timeZone:"Europe/Zagreb",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
 export function LookHistory({history,names,details,compare,restore}:{
   history:ReturnType<typeof useLookHistory>;names:string[];
   details:(raw:string)=>string; compare:(raw?:string)=>void;restore:(raw:string)=>void;

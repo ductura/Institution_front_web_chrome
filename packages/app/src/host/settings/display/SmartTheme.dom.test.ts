@@ -31,7 +31,7 @@ function time(index:number,value:string){
 }
 beforeEach(()=>{
   vi.useFakeTimers();
-  vi.setSystemTime(new Date(2026,1,1,18,59,59));
+  vi.setSystemTime(new Date("2026-02-01T18:59:59+01:00"));
   lock.value=null;
   localStorage.clear();
   root=createRoot(host);
@@ -41,7 +41,7 @@ afterEach(()=>{
   vi.useRealTimers();
   localStorage.clear();
 });
-it("respects local start times and manual overrides across remounts until the next boundary",()=>{
+it("respects Zagreb start times and manual overrides across remounts until the next boundary",()=>{
   render();
   expect(shown()).toBe("dark Manrope");
   click("[role=switch]");
@@ -84,5 +84,22 @@ it("keeps the schedule owner-specific and defers to the institution lock",()=>{
   expect(shown()).toBe("light Manrope");
   click("#manual");
   click(".extraToggle");
+  expect(shown()).toBe("light Manrope");
+});
+
+it("starts a skipped Zagreb minute at the spring clock change",()=>{
+  vi.setSystemTime(new Date("2026-03-29T00:59:59Z"));
+  localStorage.setItem("a.schedule",JSON.stringify({enabled:true,light:"02:30",dark:"19:00"}));
+  render();
+  expect(shown()).toBe("dark Manrope");
+  advance(1000);
+  expect(shown()).toBe("light Manrope");
+});
+it("does not undo a change during the repeated Zagreb hour",()=>{
+  vi.setSystemTime(new Date("2026-10-25T00:59:59Z"));
+  localStorage.setItem("a.schedule",JSON.stringify({enabled:true,light:"02:30",dark:"19:00"}));
+  render();
+  expect(shown()).toBe("light Manrope");
+  advance(1000);
   expect(shown()).toBe("light Manrope");
 });
