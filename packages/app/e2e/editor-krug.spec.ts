@@ -810,6 +810,62 @@ test.describe("a cell of a table", () => {
     await expect(editor.locator("strong")).toHaveCount(0);
   });
 
+  for (const theme of ["light", "dark"] as const) test(`five optional cell favourites survive reload and reset in ${theme}`, async ({ page }) => {
+    await openWork(page, ...FIELDS);
+    const settings = page.getByRole("dialog", { name: "Krug za ćeliju" });
+    const keys = async (...names: string[]) => { for (const name of names) await page.keyboard.press(name); };
+    const open = async () => {
+      await enter(page);
+      await centre(page);
+      await dot(page).focus();
+      await keys("Enter");
+      await expect(part(page, "Novi redak")).toBeFocused();
+    };
+    const customise = async () => {
+      await keys("ArrowLeft");
+      await expect(part(page, "Svi alati")).toBeFocused();
+      await keys("Enter");
+      await expect(ring(page)).toHaveAttribute("aria-label", "Svi alati");
+      await expect(part(page, "Novi redak")).toBeFocused();
+      await keys("ArrowLeft");
+      await expect(part(page, "Prilagodi")).toBeFocused();
+      await keys("Enter");
+      await expect(settings).toBeVisible();
+    };
+    await setTheme(page, theme);
+    await open();
+    await customise();
+    const slot = (n: number) => settings.getByRole("combobox", { name: `Mjesto ${n}` });
+    await expect(settings.getByRole("combobox")).toHaveCount(5);
+    await slot(4).selectOption({ label: "Ukloni redak" });
+    await slot(5).selectOption({ label: "Ukloni stupac" });
+    await settings.getByRole("button", { name: "Spremi" }).click();
+    await expect(settings).toBeHidden();
+    expect(await grid(page)).toEqual(ROWS);
+    await page.reload();
+    await skipGuide(page);
+    await setTheme(page, theme);
+    await open();
+    const labels = () => ring(page).locator("[role^=menuitem]").evaluateAll(all => all.map(one => one.getAttribute("aria-label")));
+    expect(await labels()).toEqual(["Novi redak", "Novi stupac", "Ukloni", "Ukloni redak", "Ukloni stupac", "Svi alati"]);
+    await keys("ArrowLeft", "ArrowLeft");
+    await expect(part(page, "Ukloni stupac")).toBeFocused();
+    expect(await grid(page)).toEqual(ROWS);
+    await keys("Enter");
+    await expect.poll(() => grid(page)).toEqual([["Gredica"], ["Uz potok"]]);
+    await keys("Control+z");
+    await expect.poll(() => grid(page)).toEqual(ROWS);
+    await open();
+    await customise();
+    await expect(slot(4)).toHaveValue("row-remove");
+    await settings.getByRole("button", { name: "Vrati zadano" }).click();
+    await expect(settings).toBeHidden();
+    await open();
+    expect(await labels()).toEqual(["Novi redak", "Novi stupac", "Ukloni", "Svi alati"]);
+    await keys("Escape");
+    expect(await grid(page)).toEqual(ROWS);
+  });
+
   test("Ukloni opens the second ring: the row, the column, the table, each one step back", async ({ page }) => {
     const editor = await openWork(page, ...FIELDS);
     const text = await texts(page);
