@@ -137,6 +137,15 @@ export async function dismissGuide(page: Page) {
   await skip.waitFor({ state: 'visible', timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
 
+/** Pagination may close the desktop panel to fit A4. Wait for that decision before reading the toggle. */
+export async function openStudentPanel(page: Page) {
+  const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
+  await expect(page.locator('article[data-sheet-theme]').filter({ has: editor })).toHaveAttribute('data-pages', /.+/);
+  const toggle = page.locator('button[data-side-toggle="right"]');
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 /**
  * The seed's assignment as the home page links it: to the work, also once it
  * is submitted (E-6, read only); the receipt is reached from the work.
