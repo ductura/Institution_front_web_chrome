@@ -25,9 +25,9 @@
 :global(article[data-pages]) .gap[data-inline] { display: inline-block; vertical-align: top; text-align: start; line-height: normal; }
 /* Without size while the pages are measured (block-measure.ts `withoutCuts`) or the paragraphs' heights remembered
    (long-chapter-window.ts). Not `display: none`: a page can end before a space, and there the line may break only at the gap. */
-:global(article[data-pages][data-measuring]) .gap[data-inline],
+:global(article[data-pages][data-measuring] :not(.long-chapter-placeholder)) > .gap[data-inline],
 :global(article[data-pages] [data-long-chapter-reading]) .gap[data-inline] { width: 0; height: 0; margin: 0; padding: 0 !important; border: 0; overflow: hidden; }
-:global(article[data-pages][data-measuring]) .gap[data-inline] > span,
+:global(article[data-pages][data-measuring] :not(.long-chapter-placeholder)) > .gap[data-inline] > span,
 :global(article[data-pages] [data-long-chapter-reading]) .gap[data-inline] > span { display: none; }
 .gap > span { display: block; }
 .gap > :global(.ductura-page-gap__f) {
@@ -46,6 +46,8 @@
 .gap > :global(.ductura-page-gap__h) { height: var(--pg-mt); }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
 .gap[data-end] { margin-bottom: calc(-1 * var(--pg-mb)); }
+/* Let the final float sit above the empty paper while keeping that paper clickable beside it. */
+:global(.ProseMirror) + .gap[data-end] { position: static; }
 .gap[data-end] > :global(.ductura-page-gap__g), .gap[data-end] > :global(.ductura-page-gap__h) { display: none; }
 @media print { .gap { display: none !important; } }
 

@@ -6,7 +6,7 @@
 // here reads or writes the document.
 // ED-OGL-7: the sample's `settings()` (tools.js:22), same markup: a `.grid2` of selects, the size range, the density select, the
 // checks, a note and the `.flex.wrap` soft buttons. Our own controls (reading mode, speed) follow the sample's in the same field form.
-import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { FocusModeState, toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
 import { BREAKPOINTS, PAGE_ZOOMS } from "@/components/editor/layout/layout-settings";
@@ -85,10 +85,10 @@ export type ReadingViewControls = {
 };
 
 /** The sample's `select(id, name, options, value)`: a `.field` around a native select. */
-function Pick({ name, value, options, onChange }: { name: string; value: string; options: readonly { readonly value: string; readonly label: string }[]; onChange: (value: string) => void }) {
+function Pick({ name, value, options, onChange, describedBy }: { name: string; describedBy?: string | undefined; value: string; options: readonly { readonly value: string; readonly label: string }[]; onChange: (value: string) => void }) {
   return (
     <OglField name={name}>
-      <select value={value} onChange={(e) => onChange(e.currentTarget.value)}>
+      <select aria-describedby={describedBy} value={value} onChange={(e) => onChange(e.currentTarget.value)}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </OglField>
@@ -110,11 +110,13 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const [panelsOpen, setPanelsOpen] = useState(false);
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
   useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter, simple, pageZoom)) setResetDone(false); }, [prefs, rate, typewriter, simple, pageZoom]);
+  const spacingHelpId = useId();
   const groups = readingModeGroups();
   /** Another window takes over: this one closes first, so two never stand on top of each other. */
   const leaveFor = (next: () => void) => { onClose(); setTimeout(next, 0); };
   const modeField = (group: (typeof groups)[number]): ReactNode => (
     <Pick key={group.field} name={group.field === "lineHeight" ? t.lineHeight : group.label} value={prefs[group.field]} options={group.options}
+      describedBy={group.field === "letterSpacing" ? spacingHelpId : undefined}
       onChange={(value) => emitStep(group.field, value, (field, step) => store.set(field, step))} />
   );
   return (
@@ -165,7 +167,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
             <Pick name={t.rate.label} value={String(rate)} options={RATE_OPTIONS}
               onChange={(value) => { const step = chosenRate(value); if (step !== null) setReadAloudRate(step); }} />
           </div>
-          <OglNote>{t.own}</OglNote>
+          <OglNote><span><span id={spacingHelpId}>{t.letterSpacingHelp}</span> {t.own}</span></OglNote>
           <div className={`${oglStyles.flex} ${oglStyles.wrap}`}>
             {view !== undefined ? <OglButton kind="soft" icon="LayoutGrid" onClick={() => leaveFor(() => { requestToolbar("customise"); })}>{t.customise}</OglButton> : null}
             <OglButton kind="soft" icon="PanelRight" onClick={() => setPanelsOpen(true)}>{oglAlatiHr.panels.menuEntry}</OglButton>

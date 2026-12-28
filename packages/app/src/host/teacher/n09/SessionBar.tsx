@@ -6,6 +6,8 @@
 // the record has no time of a single change.
 import { Fragment, useMemo, type CSSProperties } from "react";
 
+import { zagrebWall } from "@/lib/i18n/zagreb";
+
 import { kindClass, kindTitle, LOOK_KINDS, type LookKind } from "./kinds";
 import { sessionAt, sessionDate, sessionDay, type SessionSpan } from "./model";
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
@@ -80,7 +82,7 @@ export function SessionBar({ steps, kinds, spans, n, total, held, session, alone
   const shown = steps.slice(from, to);
   const drawn = useMemo(() => (to - from > APART ? strips(steps, kinds, from, to) : null), [steps, kinds, from, to]);
   // The year is said only when the sessions do not share it; the slider's own words always have the whole date.
-  const oneYear = new Set(spans.map((s) => new Date(s.startedAt).getUTCFullYear())).size <= 1;
+  const oneYear = new Set(spans.map((s) => zagrebWall(Date.parse(s.startedAt)).year)).size <= 1;
   const day = (span: SessionSpan) => (oneYear ? sessionDay(span.startedAt) : sessionDate(span.startedAt));
   const crowded = runs.length > CROWDED;
   const marks = new Set([...bookmarks, ...sent.keys()]);

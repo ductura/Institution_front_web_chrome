@@ -4,22 +4,35 @@ import type { Node } from "@tiptap/pm/model";
 const HOLE = /\[(?:\?|izvor)\]/giu;
 
 /** Document positions of every unresolved hole, in reading order. */
-export const holePositions = (doc: Node): number[] => holeRanges(doc).map((hole) => hole.from);
+export const holePositions = (doc: Node, within: HoleScope = null): number[] =>
+  inScope(doc, within).map((hole) => hole.from);
 
 type Hole = { readonly from: number; readonly to: number };
 
-function holeRanges(doc: Node): Hole[] {
+type HoleScope = { readonly start: number; readonly end: number } | null;
+
+// ProseMirror documents are immutable. Reuse the scan for the count, clicks and view-only transactions.
+const scans = new WeakMap<Node, readonly Hole[]>();
+function holeRanges(doc: Node): readonly Hole[] {
+  const cached = scans.get(doc);
+  if (cached) return cached;
   const out: Hole[] = [];
   doc.descendants((node, pos) => {
     if (!node.isText || !node.text) return;
     for (const m of node.text.matchAll(HOLE)) out.push({ from: pos + m.index, to: pos + m.index + m[0].length });
   });
+  scans.set(doc, out);
   return out;
 }
 
-/** The first hole after `after`, else the first of the work, so pressing again goes round all of them; null when there is none. */
-export function nextHole(doc: Node, after: number): Hole | null {
-  const holes = holeRanges(doc);
+function inScope(doc: Node, within: HoleScope): readonly Hole[] {
+  const all = holeRanges(doc);
+  return within === null ? all : all.filter((hole) => hole.from >= within.start && hole.to <= within.end);
+}
+
+/** The first hole after `after`, else the first in the same scope, so pressing again goes round all of them; null when there is none. */
+export function nextHole(doc: Node, after: number, within: HoleScope = null): Hole | null {
+  const holes = inScope(doc, within);
   return holes.find((hole) => hole.from >= after) ?? holes[0] ?? null;
 }
 

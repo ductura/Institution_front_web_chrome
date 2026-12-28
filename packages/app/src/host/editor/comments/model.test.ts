@@ -2,12 +2,37 @@ import { describe, expect, it } from "vitest";
 
 import { FAKE_COMMENTS, fakeCommentsPort } from "./fake-port";
 import {
-  abilities, applyFilters, byRound, countsFor, groupWalkList, isNew, openForPrint, printText, repeated, safely, showFilters, statusOf, turnOf,
+  abilities, applyFilters, byRound, countsFor, groupWalkList, isNew, lastSubmissionAt, openForPrint, printText, repeated, safely, showFilters, statusOf, turnOf,
   usableSelection, withComment, type Comment,
 } from "./model";
 
 const [must, question, praise] = FAKE_COMMENTS as [Comment, Comment, Comment];
 const W = "w1";
+
+describe("feedback since submission", () => {
+  const first = { kind: "submission", documentId: W, submissionId: "s1", id: "e1", attempt: 1, revision: 1,
+    at: "2026-02-01T10:00:00.000Z", afterDeadline: false } as const;
+  const second = { ...first, submissionId: "s2", id: "e2", attempt: 2, revision: 2, at: "2026-02-02T10:00:00.000Z" };
+  it("uses only the latest standing submission of this work, regardless of order", () => {
+    expect(lastSubmissionAt([second, first], W)).toBe(Date.parse(second.at));
+    expect(lastSubmissionAt([first, { ...second, documentId: "w2" }], W)).toBe(Date.parse(first.at));
+    expect(lastSubmissionAt([first, second, { ...second, kind: "withdrawal", id: "e3", receipt: null }], W)).toBe(Date.parse(first.at));
+  });
+  it("never substitutes a missing receipt, a different document or an invalid date", () => {
+    const { documentId: _id, ...pending } = second;
+    expect(lastSubmissionAt([first, pending], W)).toBeNull();
+    expect(lastSubmissionAt([second], "w2")).toBeNull();
+    expect(lastSubmissionAt([{ ...first, at: "2026-02-31T10:00:00.000Z" }], W)).toBeNull();
+    expect(lastSubmissionAt([], W)).toBeNull();
+  });
+  it("compares only the other side's posts strictly after submission, independently of the visit", () => {
+    const reply = { ...must, replies: [{ id: "r", role: "teacher" as const, text: "Dopuna", ts: 2100 }] };
+    const list = [reply, question, praise];
+    expect(applyFilters(list, "student", 5000, "submission", null, null, 2000)).toEqual([reply]);
+    expect(applyFilters(list, "student", 5000, "new", null, null, 2000)).toEqual([]);
+    expect(applyFilters(list, "student", 0, "submission", null, null, null)).toEqual([]);
+  });
+});
 
 describe("whose move it is", () => {
   it("is the student's after a mentor comment, the mentor's after a student reply, nobody's for praise", () => {

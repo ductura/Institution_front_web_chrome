@@ -1,5 +1,6 @@
 // The layouts A, B and C of the work's right panel: the settings open from the Mentor tab's own menu, the choice is
 // kept and found again after a reload. Every value is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe } from "./a11y/check";
 import { openDraft } from "./fixtures/editor-draft";
 import { skipGuide } from "./fixtures/guide";
@@ -48,6 +49,7 @@ test.describe("the right panel's layouts", () => {
 
   for (const layout of ["b", "c", "a"] as const) {
     test(`layout ${layout.toUpperCase()} is chosen in the panel's settings and stays after a reload`, async ({ page }, info) => {
+      await startWithEditorPanel(page);
       await openDraft(page);
       // The tabs are the default: for them start from another layout, so the choice is a change too.
       if (layout === "a") await pick(page, "b");
@@ -62,6 +64,7 @@ test.describe("the right panel's layouts", () => {
   }
 
   test("the settings stay open after a choice, until Gotovo, and the focus comes back to a button", async ({ page }) => {
+    await startWithEditorPanel(page);
     await openDraft(page);
     const dialog = await openSettings(page);
     const layout = dialog.getByLabel("Raspored", { exact: true });

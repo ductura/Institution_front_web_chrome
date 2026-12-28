@@ -3,13 +3,12 @@
 // WEB-2121 (parity E§2.5 review2, mentor2/3): the Pregled card, the round notice,
 // "Pošalji doradu", "Vrati na doradu" and the version comparison of the work
 // page (ED-RAD-POPIS: rows of the ogledni rad, the comparison one row that opens the shared dialog), composed from the built components. Reads only through src/client.
-import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { fetchTextCheckConfig } from "../../../../../../../src/client/text-check-config.ts";
 import { listRevisionRequests } from "../../../../../../../src/client/revision-requests.ts";
-import { ReviewPanel } from "../../../../../../../src/components/editor/review/ReviewPanel.tsx";
 import SendRevisionDialog from "../../../../../../../src/components/editor/revision/SendRevisionDialog.tsx";
 import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
@@ -23,6 +22,10 @@ import styles from "./Review.module.css";
 import { WorkRow } from "./WorkRow";
 import { reviewHostHr as t } from "./messages.hr";
 
+// The work page also imports revision actions from here before the checks are opened.
+const ReviewPanel = lazy(() => import("../../../../../../../src/components/editor/review/ReviewPanel.tsx")
+  .then((module) => ({ default: module.ReviewPanel })));
+
 type Editor = ComponentProps<typeof ReviewPanel>["editor"];
 
 /** The Pregled card: the checks the institution enabled for this assignment, or none read. */
@@ -35,7 +38,11 @@ export function ReviewCardHost({ editor, assignmentId, documentId }: { editor: E
     }).catch(() => { if (live) setIds(null); });
     return () => { live = false; };
   }, [assignmentId]);
-  return <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={ids ?? null} loading={ids === undefined} />;
+  return (
+    <Suspense fallback={<p role="status">{t.configLoading}</p>}>
+      <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={ids ?? null} loading={ids === undefined} />
+    </Suspense>
+  );
 }
 
 /** One read of the revision requests: the round and who is to act. */

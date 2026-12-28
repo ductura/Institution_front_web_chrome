@@ -20,6 +20,8 @@ export const editorSubmitText = {
   extent: "Opseg",
   extentInRange: "{words} riječi, unutar zadanog opsega.",
   extentOnly: "{words} riječi. Zadatak ne propisuje opseg.",
+  missingAlt: "Slike bez opisa za čitač zaslona",
+  missingAltDetail: "Broj slika bez opisa: {count}. U prozoru „Naslov i izvor” opišite što je važno na slici kako bi je razumjele i osobe koje je ne vide.",
   placesTitle: "Mjesta za dopunu",
   placesNone: "Nema oznaka za dopunu.",
   confirmSubmit: "Potvrdi predaju",

@@ -113,9 +113,9 @@ describe("ImportTextHost", () => {
     await render(true);
     expect(requestImportText()).toBe(true);
     await act(async () => {});
+    const run = vi.fn(() => false);
     vi.spyOn(current!, "chain").mockImplementation((() => {
-      const chain: Record<string, unknown> = {};
-      chain.focus = () => chain; chain.insertContent = () => chain; chain.run = () => false;
+      const chain = { focus: () => chain, insertContent: () => chain, insertContentAt: () => chain, command: () => chain, run };
       return chain;
     }) as never);
     const area = document.querySelector("textarea")!;
@@ -124,6 +124,7 @@ describe("ImportTextHost", () => {
     await act(async () => { document.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
     const submit = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Umetni tekst"))!;
     await act(async () => { submit.click(); });
+    expect(run).toHaveBeenCalledOnce();
     expect(document.querySelector("textarea")).not.toBeNull();
     expect(document.querySelector("[role=alert]")!.textContent).toContain("nije umetnut");
     expect(toasts).toEqual([]);

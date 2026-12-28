@@ -18,7 +18,7 @@
 .session:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; opacity: 1; }
 .paste, .gap { position: absolute; top: -3px; bottom: -3px; width: 0; pointer-events: none; }
 .paste { border-left: 3px solid var(--paste); transform: translateX(-1.5px); border-radius: 2px; }
-.gap { border-left: 2px dashed var(--ink-3); transform: translateX(-1px); }
+.gap { border-left: 2px dashed var(--ink-3); transform: translateX(-1px); background: var(--ground); outline: 1px solid var(--ground); }
 .caption { margin: 0; min-height: 1.4em; font: 400 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font: 400 var(--fs-sm)/1.4 var(--ff-ui); color: var(--ink-2); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
@@ -27,7 +27,12 @@
 /* The legend's sample takes the track's two first hues. */
 :global(:root[data-theme="light"]) .legend li[data-kind="session"]::before { background: linear-gradient(90deg, #4f7d67 0 50%, #7163bd 50%); }
 .legend li[data-kind="paste"]::before { width: 0; height: 12px; border-left: 3px solid var(--paste-ink, #d19a2a); border-radius: 2px; }
-.legend li[data-kind="gap"]::before { width: 0; height: 12px; border-left: 2px dashed var(--ink-3); }
+.legend li[data-kind="gap"]::before, .legend li[data-kind="declared"]::before { width: 0; height: 12px; border-left: 2px dashed var(--ink-3); }
+.gap[data-kind="declared"], .legend li[data-kind="declared"]::before { border-left-style: dotted; }
+/* Leave room for a paste and both gap kinds even when they share a minute. */
+.marks:has(.paste) .gap { top: 25%; }
+.marks:has([data-kind="declared"]) .gap[data-kind="gap"] { bottom: 50%; }
+.marks:has([data-kind="gap"]) .gap[data-kind="declared"] { top: 50%; }
 .replay { justify-self: start; }
 @media (prefers-reduced-motion: reduce) { .session { transition: none; } .session:hover, .session[data-shown] { transform: none; } }
 @media print {

@@ -14,7 +14,9 @@ export type LineBox = { readonly top: number; readonly left: number; readonly bo
  * The sheet keeps its height meanwhile: a shorter one would scroll the reader up.
  */
 export function withoutCuts<T>(sheet: HTMLElement, read: () => T): T {
-  if (!sheet.querySelector(`.${GAP_CLASS}[data-inline]`)) return read();
+  // A placeholder has no text to rewrap. Its gap is a direct child and blockBox
+  // already subtracts that height. Keep this selector in sync with Paged.module.css.
+  if (!sheet.querySelector(`:not(.long-chapter-placeholder) > .${GAP_CLASS}[data-inline]`)) return read();
   const { minHeight } = sheet.style;
   sheet.style.minHeight = `${Math.ceil(sheet.getBoundingClientRect().height / (cssZoomOf(sheet) || 1))}px`;
   sheet.dataset.measuring = "";
