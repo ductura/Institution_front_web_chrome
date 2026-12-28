@@ -1096,3 +1096,8 @@
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
 }
+
+.panel, .settingsBox {
+  background: var(--notice-fill, var(--dialog-fill)), var(--notice-base, var(--dialog-base));
+  box-shadow: var(--notice-edge, inset 0 0 transparent), inset 0 0 0 1px var(--dialog-rim), var(--dialog-sheen), var(--glass-float);
+}

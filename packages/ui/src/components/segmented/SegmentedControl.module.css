@@ -19,3 +19,9 @@
 .seg[data-slide="on"] > .pad { transition: transform 300ms cubic-bezier(.65, 0, .35, 1), height 300ms cubic-bezier(.65, 0, .35, 1), width 300ms cubic-bezier(.65, 0, .35, 1); }
 .seg[data-slide] > button[aria-pressed="true"] { background: transparent; transition: color 200ms cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .seg[data-slide="on"] > .pad { transition: none; } }
+:global([data-theme-switch]) .seg[data-slide="on"] > .pad {
+  transition: transform var(--theme-slide,300ms ease), width var(--theme-slide,300ms ease), height var(--theme-slide,300ms ease);
+}
+@media (prefers-reduced-motion:reduce) {
+  :global([data-theme-switch]) .seg[data-slide="on"] > .pad { transition:none; }
+}

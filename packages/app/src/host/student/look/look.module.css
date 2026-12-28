@@ -216,3 +216,9 @@ a.go:hover{text-decoration:underline}
 :global(html[data-enlarged]) .seg { flex-wrap:wrap; }
 :global(html[data-enlarged]) .tabs button,
 :global(html[data-enlarged]) .seg button { flex:none; max-width:100%; overflow-wrap:anywhere; }
+.desk[data-task-layout="left"]>.panel{grid-row:1;grid-column:1}
+.desk[data-task-layout="left"]>.list{grid-row:1;grid-column:2}
+.desk[data-task-layout="left"]>.panel::before{left:auto;right:calc(var(--gap)/-2)}
+.desk[data-task-layout="below"]{grid-template-columns:minmax(0,1fr);gap:24px}
+.desk[data-task-layout="below"]>.panel::before{display:none}
+.mz[data-task-desk]>header:not(:first-child){margin-block:24px}
