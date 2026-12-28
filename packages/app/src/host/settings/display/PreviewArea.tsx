@@ -45,11 +45,11 @@ export function usePreviewArea(){
         const b=node.getBoundingClientRect();
         const l=Math.max(b.left-6,x+4),t=Math.max(b.top-6,y+4),r=Math.min(b.right+6,right-4),d=Math.min(b.bottom+6,bottom-4);
         if(r-l<22||d-t<18||getComputedStyle(node).visibility!=="visible")continue;
-        Object.assign(veil!.style,{left:x+"px",top:y+"px",width:right-x+"px",height:bottom-y+"px",
+        Object.assign(veil!.style,{left:x+"px",insetBlockStart:y+"px",width:right-x+"px",height:bottom-y+"px",
           clipPath:"polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,"+
             [ [l,t],[l,d],[r,d],[r,t],[l,t] ].map(([a,b])=>(a!-x)+"px "+(b!-y)+"px").join(",")+")"});
         const ring=veil!.firstElementChild as HTMLElement;
-        Object.assign(ring.style,{left:l-x-2+"px",top:t-y-2+"px",width:r-l+4+"px",height:d-t+4+"px"});
+        Object.assign(ring.style,{left:l-x-2+"px",insetBlockStart:t-y-2+"px",width:r-l+4+"px",height:d-t+4+"px"});
         veil!.hidden=false;
         break;
       }

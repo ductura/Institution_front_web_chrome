@@ -43,11 +43,12 @@ export function targets(part: Part) {
 
 export function previewOnPage(el: HTMLElement, part: Part, index: number, tuning = standard) {
   const panel = document.querySelector(".appearancePanel")?.getBoundingClientRect();
-  const limit = panel && panel.top > 1 ? panel.top : window.innerHeight;
+  // Only a bottom sheet limits vertical space. The desktop panel has a small top inset.
+  const limit = panel && panel.left < window.innerWidth/3 && panel.top > 1 ? panel.top : window.innerHeight;
   const rect = el.getBoundingClientRect();
   const top = window.innerWidth <= 640 ? 64 : 14;
   const height = limit - top - 8;
-  if (rect.top < top || rect.bottom > limit - 8) {
+  if (part!=="page" && (rect.top < top || (rect.bottom > limit - 8 && rect.height<=height) || rect.top>=limit-8)) {
     const delta = rect.top - top - Math.max(0, (height - rect.height) / 2);
     const main = el.closest<HTMLElement>("[data-page]");
     if (main && main.scrollHeight > main.clientHeight && /auto|scroll/.test(getComputedStyle(main).overflowY)) {
@@ -57,7 +58,7 @@ export function previewOnPage(el: HTMLElement, part: Part, index: number, tuning
   const motion = play(el, part, index, tuning);
 
   const highlight = part !== "page" && el.animate ? el.animate([
-    { boxShadow:"0 0 0 2px var(--accent)", backgroundColor:"color-mix(in srgb, var(--accent) 12%, transparent)" },
+    { boxShadow:"0 0 0 2px var(--page-accent,var(--accent,currentColor))", backgroundColor:"color-mix(in srgb, var(--page-accent,var(--accent,currentColor)) 12%, transparent)" },
     { boxShadow:"0 0 0 5px transparent" }
   ], { duration:1000, easing:"ease-out" }) : null;
   // If the user opens a dialog or a menu while trying an effect, show it on the newly mounted surface, too.

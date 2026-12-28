@@ -1,4 +1,5 @@
 "use client";
+import {LibraryIcon} from "./LibraryIcon";
 import {useRef, useState} from "react";
 import {deskSettings} from "./DeskSettings";
 import {parseAppearance} from "./LookState";
@@ -89,7 +90,7 @@ export function ShareLook({exportLook,importLook,full}:Props) {
     report("Kod nije valjan. Zalijepi cijeli kod koji počinje s DUCTURA1.");
   }
   return <details className="shareLook">
-    <summary>Podijeli izgled ili unesi kod</summary>
+    <summary><LibraryIcon name="share"/>Dijeljenje i kod<LibraryIcon name="down"/></summary>
     <div className="codeTabs" role="group" aria-label="Dijeljenje izgleda">
       <button type="button" aria-pressed={tab==="share"} onClick={()=>{choose("share");report("");}}>Podijeli</button>
       <button type="button" aria-pressed={tab==="receive"} onClick={()=>{choose("receive");report("");}}>Unesi kod</button>
@@ -97,10 +98,10 @@ export function ShareLook({exportLook,importLook,full}:Props) {
     <div className="codeActions" hidden={tab!=="share"}>
       <small>Dijeliš postavke aktivnog izgleda bez naziva i podataka o računu.</small>
       <button type="button" className="createCode" onClick={()=>send("create")}>Izradi kod</button>
-      <button type="button" className="copyCode" onClick={()=>send("copy")}>Kopiraj kod</button>
+      <button type="button" className="copyCode" onClick={()=>send("copy")}><LibraryIcon name="copy"/>Kopiraj kod</button>
       {manual && <textarea ref={output} readOnly aria-label="Kod za dijeljenje" value={manual} onFocus={e=>e.target.select()}/>}
       {native && <button type="button" className="nativeShare" onClick={()=>send("native")}>Podijeli putem uređaja</button>}
-      <button type="button" className="shareFile" onClick={()=>send("file")}>Preuzmi za dijeljenje (.json)</button>
+      <button type="button" className="shareFile" onClick={()=>send("file")}><LibraryIcon name="import"/>Preuzmi za dijeljenje (.json)</button>
     </div>
     <div className="codeActions" hidden={tab!=="receive"}>
       {full ? <small>Za uvoz oslobodi jedno mjesto u Mojim izgledima.</small> : <>

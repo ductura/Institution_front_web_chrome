@@ -113,6 +113,12 @@ it("shares quick controls with settings, isolates themes and restores legacy cho
     click(".lookName");
     expect(host.querySelectorAll(".lookList button")).toHaveLength(2);
     click(".lookList button:first-child");
+    expect(modal.open).toBe(true);
+    click(".lookList button:last-child");
+    expect(face()).toContain("Geist");
+    expect(modal.open).toBe(true);
+    click(".lookList button:first-child");
+    expect(modal.open).toBe(true);
     expect(face()).toContain("Manrope");
     await switchTo("light");
     expect(face()).toBe("");
@@ -193,7 +199,7 @@ it("confirms batch deletion, keeps a surviving active look and restores one defa
     click('[aria-label="Odaberi izgled D"]');
     click(".libraryActions .libraryDelete");
     expect(collection().items).toHaveLength(4);
-    click(".savedInner > button:last-child");
+    click(".savedInner .nameActions button:last-child");
     expect(host.querySelectorAll(".lookList :checked")).toHaveLength(2);
     click(".libraryActions .libraryDelete");
     click(".saveLook.libraryDelete");

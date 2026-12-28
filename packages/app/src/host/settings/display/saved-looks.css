@@ -61,3 +61,46 @@ html .appearancePanel .lookSync .syncCard { display:grid; gap:6px; padding:12px;
 html body .savedLooks .lookLibrary .savedInner small:not([hidden]) {display:block;white-space:normal;overflow-wrap:anywhere}
 html body .savedLooks .lookLibrary .savedInner .libraryStorage {padding:2px 4px;line-height:1.55}
 html body .savedLooks .lookLibrary .savedInner .lookInfo {gap:4px;min-width:0}
+html .savedLooks .lookLibrary .savedInner :is(summary,button,input,textarea):focus-visible {
+  outline:2px solid var(--libraryAccent);outline-offset:-3px;
+}
+html .savedLooks .lookLibrary .savedInner :is(.shareLook,.lookFiles) {
+  padding:0; border-radius:16px; background:var(--libraryWash);
+}
+html .savedLooks .lookLibrary .savedInner details[open] {padding-bottom:12px}
+html .savedLooks .lookLibrary .savedInner summary {
+  display:flex;list-style:none;align-items:center;gap:12px;padding:12px 14px;
+  min-height:50px;box-sizing:border-box;border-radius:16px;color:inherit;
+}
+.savedLooks .lookLibrary summary::-webkit-details-marker {display:none}
+.savedLooks .lookLibrary summary::after {content:none}
+.savedLooks .lookLibrary :is(summary,button) svg {color:var(--libraryAccent);flex:none}
+.savedLooks .lookLibrary summary svg:last-child {width:15px;margin-left:auto;color:inherit;opacity:.76}
+.savedLooks .lookLibrary details[open] summary svg:last-child {transform:rotate(180deg)}
+html .savedLooks .lookLibrary .savedInner details > :not(summary,input[hidden]) {
+  margin-inline:12px;width:calc(100% - 24px);box-sizing:border-box;
+}
+html .savedLooks .lookLibrary .savedInner details > .exportLook,
+html .savedLooks .lookLibrary .savedInner .codeActions button {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+  padding:8px;line-height:1.35;background:var(--libraryWash);border-radius:12px;
+}
+html .savedLooks .lookLibrary .savedInner details > .exportLook {margin-block:8px 0}
+html .savedLooks .lookLibrary .savedInner .codeActions label {display:grid;height:auto;gap:8px;margin:0;min-width:0}
+html .savedLooks .lookLibrary .savedInner .codeActions textarea {min-height:90px;font-size:var(--fs-ui);padding:12px}
+html .savedLooks .lookLibrary .namePreview {
+  display:flex;gap:12px;align-items:center;padding:14px;background:var(--libraryWash);border-radius:16px;
+}
+.savedLooks .lookLibrary .namePreview div {min-width:0;overflow-wrap:anywhere}
+html .savedLooks .lookLibrary .savedInner label.libraryName {display:grid;grid-template-columns:1fr;gap:9px;height:auto;margin:8px 0;padding:0;min-width:0}
+.savedLooks .libraryName span {display:flex;align-items:center;justify-content:space-between}
+html .savedLooks .lookLibrary .libraryName input {
+  height:50px;min-width:0;padding:12px 14px;border:0;border-radius:14px;
+  background:var(--libraryWash);box-shadow:inset 0 0 0 1px var(--edge);
+}
+html .savedLooks .lookLibrary .nameActions {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin-top:8px}
+html .savedLooks .lookLibrary .nameActions button {min-width:0;margin:0;padding:8px;overflow-wrap:anywhere}
+html .savedLooks .lookLibrary .nameActions button:last-child {grid-area:1/1;background:var(--libraryWash)}
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-animation=less],[data-animation=off],[data-display-motion=reduce]) .lookLibrary summary svg:last-child {transition:transform .22s ease}
+}

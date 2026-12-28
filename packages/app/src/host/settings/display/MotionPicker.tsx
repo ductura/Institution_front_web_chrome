@@ -59,7 +59,7 @@ export function useMotion(settings: Motion, route: string) {
     const observer = new MutationObserver(records => {
       const seen = new Set<Element>();
       const visit = (el: Element) => {
-        if (seen.size >= 8 || seen.has(el) || el.closest(excluded)) return;
+        if (seen.size >= 8 || seen.has(el) || el.matches(".motionLoadingSample") || el.closest(excluded)) return;
         for (const part of Object.keys(entries) as (keyof typeof entries)[]) {
           if (value[part] !== undefined && el.matches(entries[part])) {
             seen.add(el);
@@ -92,8 +92,9 @@ export function useMotion(settings: Motion, route: string) {
 export function MotionPicker({ value, change }: { value: Motion; change: (next: Motion) => void }) {
   const [part, setPart] = useState<Part>("tabs");
   const [trial, setTrial] = useState<number>();
-  const [blocked, warn] = useState(false);
+
   const [items, list] = useState<ReturnType<typeof targets>>([]);
+  const retry=useRef(false);
   const [which, pick] = useState(0);
   const cancel = useRef<(() => void) | undefined>(undefined);
   const [opened, open] = useState(false);
@@ -108,8 +109,29 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
   const index = trial ?? effective[part] ?? 0;
   useEffect(() => {
     if (!opened) return;
+    const sample=document.createElement("progress");
+    sample.className="motionLoadingSample";
+    sample.setAttribute("aria-label","Primjer učitavanja");
+    sample.value=.65;
+    sample.max=1;
     const update = () => {
-      const next = targets(part);
+      const next = targets(part).filter(row=>row.el!==sample);
+      if(part==="loading" && !next.length){
+        const page=document.querySelector<HTMLElement>("[data-shell] > [data-page=true]");
+        if(page){
+          if(sample.parentElement!==page)page.append(sample);
+          const box=page.getBoundingClientRect();
+          const side=document.querySelector(".appearancePanel")?.getBoundingClientRect().left??0;
+          const right=side>innerWidth/3?Math.min(side,box.right):box.right;
+          const x=Math.round((box.left+right)/2)+"px";
+          if(sample.style.getPropertyValue("--sample-x")!==x)sample.style.setProperty("--sample-x",x);
+          next.push({el:sample,name:"Primjer učitavanja"});
+        }
+      } else sample.remove();
+      if(retry.current && next[0]){
+        retry.current=false;
+        if(!reduced())cancel.current=previewOnPage(next[0].el,part,index,tuning);
+      }
       list(old => old.length === next.length && old.every((item,i) => item.el === next[i]?.el && item.name === next[i]?.name) ? old : next);
     };
     update();
@@ -121,6 +143,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     window.addEventListener("resize",schedule);
     return () => {
       observer.disconnect();
+      sample.remove();
       window.removeEventListener("resize",schedule);
       if(frame)cancelAnimationFrame(frame);
       window.clearTimeout(timer.current);
@@ -132,13 +155,12 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     if (!series) stop();
     cancel.current?.();
     setTrial(i);
-    warn(reduced());
+
     if (!reduced() && target?.el.isConnected) cancel.current = previewOnPage(target.el, part, i, settings);
   };
-  const startNew = group.effects.findIndex(recipe=>typeof recipe[1]==="string");
   const sequence = (start:number) => {
     if (cycling) { stop(); cancel.current?.(); return; }
-    if (!active || reduced()) { warn(reduced()); return; }
+    if (!active || reduced()) {  return; }
     cycle(true);
     function step(n: number) {
       if (n >= group.effects.length || reduced() || !active?.el.isConnected) { stop(); return; }
@@ -181,16 +203,17 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     preview(applied[part]??0,active,applied.tuning?.[part]??standard);
   };
   return <details className="motionCatalogue" onToggle={event => {
-    stop(); open(event.currentTarget.open);
+    stop(); retry.current=false; open(event.currentTarget.open);
     const panel = event.currentTarget.closest(".appearancePanel");
     if (panel && !panel.querySelector(".settingsLayout[data-all]")) panel.scrollTop = 0;
   }}>
     <summary>Animacije <span>{opened ? "Zatvori" : parts.reduce((sum,key) => sum + groups[key].effects.length, 0) + " efekata"}</span></summary>
     {opened && <div className="motionBody">
+    {reduced() && <p role="status">{document.documentElement.dataset.focusSession?"Za pregled animacija završi sesiju fokusa.":document.documentElement.dataset.look==="Focus"?"Stil Focus smanjuje kretanje. Za pregled odaberi drugi stil izgleda.":"Animacije su ograničene u postavkama kretanja aplikacije ili uređaja."}</p>}
     <label>Dio sučelja
       <select value={part} onChange={e => {
         const next = e.target.value as Part;
-        stop(); tune(undefined); setPart(next); list(targets(next)); pick(0); setTrial(undefined); warn(false);
+        retry.current=true; stop(); tune(undefined); setPart(next); list(targets(next)); pick(0); setTrial(undefined);
       }}>
         {parts.map(key => <option key={key} value={key}>{groups[key].title} ({groups[key].effects.length})</option>)}
       </select>
@@ -221,10 +244,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     </button>
     <button className="cycleMotion" type="button" disabled={!active} onClick={()=>sequence(0)}>{cycling ? "Zaustavi " + (index + 1) + "/" + group.effects.length : "Isprobaj sve"}</button>
     </div>
-    <button className="tryNewMotion" type="button" disabled={!active || cycling} onClick={()=>sequence(startNew)}>
-      Isprobaj nove efekte ({group.effects.length-startNew})
-    </button>
-    {blocked && <p role="status">Animacije su ograničene u postavkama uređaja, kretanja ili stila Fokus.</p>}
+
     <div className="motionOptions" role="group" aria-label="Isprobaj efekt">
       {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={i === index}
         onPointerEnter={e=>{if(e.pointerType==="mouse" && !cycling && active && !reduced()){
