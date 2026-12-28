@@ -14,8 +14,8 @@ export function LinkPop({ anchor, rect, initial, initialText, onSave, onClose }:
   rect: ClickRect;
   initial: string;
   initialText: string;
-  /** False for an invalid address or "stale" for a changed document; the window stays open and says so. */
-  onSave: (href: string, text: string) => boolean | "stale";
+  /** False for an invalid address, "stale" for a changed document or "refused" for a rejected edit; the window stays open and says so. */
+  onSave: (href: string, text: string) => boolean | "stale" | "refused";
   onClose: () => void;
 }) {
   const [href, setHref] = useState(initial);
@@ -34,7 +34,7 @@ export function LinkPop({ anchor, rect, initial, initialText, onSave, onClose }:
     if (address === initial && text === initialText) { onClose(); return; }
     const result = onSave(address, text.trim() === "" ? address : text);
     if (result === true) onClose();
-    else setError(result === "stale" ? t.stale : t.invalid);
+    else setError(result === false ? t.invalid : t[result]);
   };
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); save(); } };
   return (
