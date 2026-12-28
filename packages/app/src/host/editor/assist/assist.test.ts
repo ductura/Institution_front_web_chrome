@@ -176,15 +176,17 @@ describe("next step", () => {
     expect(nextSteps({ ...base, review: { status: "revise", due: null, openComments: 5, firstCommentChapterId: null } })[0]!.text).toBe("Mentor čeka doradu: 5 otvorenih komentara.");
     expect(nextSteps({ ...base, review: { status: "revise", due: null, openComments: 0, firstCommentChapterId: null } })[0]!.text).toBe("Mentor čeka doradu. Komentari su riješeni; pošaljite doradu na pregled.");
   });
-  it("holes block the submission and name the first chapter", () => {
+  it("the first marked chapter opens without repeating the status count or blocking submission", () => {
     const withHole = chaptersOf([h("a", 1, "Uvod"), p("a1", "tekst [?] i [izvor]")]);
     expect(holesOf(withHole).count).toBe(2);
     // ED-DIZ (panel): the same marks the status bar counts, so the two numbers agree.
     expect(holesOf(chaptersOf([h("a", 1, "Uvod"), p("a1", "[provjeri str. 12], [Broj] i [izvor: Kovač 2019] [bilješka]")])).count).toBe(3);
-    expect(nextSteps({ ...base, chapters: withHole })[0]!.text).toBe(t.next.holes(2, "1 Uvod"));
-    expect(t.next.holes(1, "1 Uvod")).toBe("1 mjesto za provjeru, prvo u 1 Uvod. Oznake ne zaustavljaju predaju.");
-    expect(t.next.holes(2, "1 Uvod")).toMatch(/^2 mjesta za provjeru/);
-    expect(t.next.holes(5, "1 Uvod")).toMatch(/^5 mjesta za provjeru/);
+    expect(nextSteps({ ...base, chapters: withHole })[0]).toEqual({
+      target: { kind: "chapter", id: "a" },
+      text: "Otvori poglavlje „1 Uvod” s prvom oznakom. Oznake ne zaustavljaju predaju.",
+    });
+    expect(t.next.holes(1, "1 Uvod")).toBe("Otvori poglavlje „1 Uvod” s oznakom. Oznaka ne zaustavlja predaju.");
+    expect(t.next.holes(5, "1 Uvod")).toBe(t.next.holes(2, "1 Uvod"));
   });
   it("over and under the range, an empty chapter, unlinked citations, requirements and tasks", () => {
     const total = chapters.filter((c) => c.parentId === null).length;

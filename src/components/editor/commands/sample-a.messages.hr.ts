@@ -23,6 +23,7 @@ export const sampleAHr = {
       none: "Bez",
       mixed: "Razno",
       apply: "Primijeni",
+      older: "Ovaj stariji oblik dokumenta ne sprema precrtavanje teksta, poravnanje ni uvlaku odlomaka.",
       changed: "Odabir ili rad se promijenio. Ponovno odaberite odlomke.",
     },
     choose: "Odaberi stil za označene odlomke.",

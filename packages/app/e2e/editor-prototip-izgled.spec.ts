@@ -2,6 +2,7 @@
 // (docs/prototip/editor/editor.css). With a fine pointer and the panels beside the sheet the controls
 // are 32 px and the bars' word buttons have no frame; the text keeps its visible focus and on a phone
 // every target stays 44 px. Invented assignment, invented server.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
@@ -217,7 +218,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
             await expect(allTools(page).search).toBeVisible();
             continue;
           }
-          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name === "Posebni znak" ? "Znakovi" : name;
+          const title = name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name === "Posebni znak" ? "Znakovi" : name;
           expect(items.some((item) => item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
         }
         await page.keyboard.press("Escape");
@@ -229,7 +230,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
     // The fuller bar (footnote, table, special characters, alignment) leaves the word to Umetni only; a tool's name stays for readers and as its tip.
-    for (const [tool, name, size] of [["insert", /^Umetni/, "13.92px"], ["cite", /^Navod/, "0px"]] as const) {
+    for (const [tool, name, size] of [["insert", /^Umetni/, "13.5px"], ["cite", /^Navod/, "0px"]] as const) {
       const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
       await expect(button).toBeVisible();
       await expect(button).toHaveAccessibleName(name);
@@ -241,7 +242,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       })).toEqual({ text: size, icon: true });
     }
     await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
-    await expect(allTools(page).list.getByRole("option", { name: /^Komentiraj/ }).first()).toBeVisible();
+    await expect(allTools(page).list.getByRole("option", { name: /^Komentar/ }).first()).toBeVisible();
   });
   test("1440: adding a chapter from the outline is one undoable edit", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -433,7 +434,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Rečenica za provjeru");
-    await clickBarTool(page, "hole", /^Mjesto za dopunu/u);
+    await clickBarTool(page, "hole", /^Za provjeru/u);
     await expect(editor).toContainText("?");
     await clickBarTool(page, "comment", /^Komentar/u);
     await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
@@ -442,6 +443,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   });
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    // Mentor reads comments on first render, before any tab is switched.
+    await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
+    await startWithEditorPanel(page);
     await open(page);
     // The "Vodič" tour opens by itself with the first work and lies over the bar; Escape closes it
     // (editor-vodic.spec.ts), so the clicks below reach the tabs.
@@ -485,7 +489,6 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     }
 
     // Panel settings now live inside the Mentor menu; its window opens once the comments have been read.
-    await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
     await tabs.first().click();
     await page.getByRole("button", { name: "Više o komentarima i mentoru" }).click();
     // Daniel 18. 12.: the "more" window of the sample holds the panel settings entry.
@@ -618,9 +621,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content starts where the paper does, as the sample's #bottom (no side padding).
     // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
     const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
-    // ED-OGL-1: the sample's #bottom has no rule above it and keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
+    // ED-OGL-1: the sample's #bottom keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
+    // UREDIVAC-CRNO (Daniel, 26 Dec 2026): on the one black ground a line stands above it, against the sample.
     // The approved sample's #stage gutter is 35.52px at 1920 (clamp 16px, 1.85vw, 38px).
-    expect(bar).toMatchObject({ min: "43px", side: ["0px", "0px"], rowSide: ["35.52px", "35.52px"], top: "0px", size: "12px", gap: "5px" });
+    expect(bar).toMatchObject({ min: "43px", side: ["0px", "0px"], rowSide: ["35.52px", "35.52px"], top: "1px", size: "12.5px", gap: "5px" });
     expect(bar.height).toBeGreaterThanOrEqual(43);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
@@ -723,35 +727,26 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
     const variant = rail.locator("[data-rail-variant]");
     await expect(variant).toHaveCSS("border-top-width", "1px");
-    // STUD-2 (package `.preferences`): one row "Prikaz"; the way of listing and "Prilagodi panel" open from it.
+    // STUD-2 (package `.preferences`): one row "Prikaz"; ED-POB-69: it opens the one window of view modes itself.
     const view = variant.locator("details[data-rail-view] > summary");
     await expect(view).toHaveText("Prikaz");
     await view.click();
-    // ED-PRIKAZ: the sample's menu actions (editor.css button.row, .subhead, #modal surface): a 13 px card, rows of
-    // 42 px at 14.59 px, the way of listing as radio items with the current one at weight 570.
-    const menu = variant.locator("[data-rail-view-menu]");
-    await expect(menu).toHaveAttribute("role", "menu");
-    await expect(menu).toHaveCSS("border-top-left-radius", "13px");
-    const current = menu.getByRole("menuitemradio", { checked: true });
-    await expect(current).toHaveCSS("font-weight", "570");
-    await expect(current).toHaveCSS("min-height", "42px");
-    await expect(current).toHaveCSS("font-size", /^14\.59\d?px$/u);
-    const customise = menu.getByRole("menuitem", { name: "Prilagodi panel", exact: true });
-    await expect(customise).toHaveCSS("text-decoration-line", "none");
-    await expect(customise).toHaveCSS("font-weight", "460");
-    await expect(customise).toHaveCSS("min-height", "42px");
-    await view.click();
-    await expect(menu).toBeHidden();
+    const reading = page.getByRole("dialog", { name: "Prikaz i čitanje" });
+    await expect(reading.getByLabel("Raspored lijevog stupca")).toBeVisible();
+    await expect(reading.getByRole("button", { name: "Sadržaj i komentari" })).toBeVisible();
+    await expect(variant.locator("[data-rail-view-menu]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(reading).toBeHidden();
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Sadržaj rada");
-    // STUD-2: the head is a letter-spaced subhead; the package's rows have no line under them, so the bar is there only for screen readers.
-    await expect(head).toHaveCSS("letter-spacing", /[1-9]/u);
+    // FONTOVI: every section heading of both panels is written the same way; the package's rows have no line under them, so the bar is there only for screen readers.
+    await expect(head).toHaveCSS("letter-spacing", "normal");
     await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("height", "1px");
     await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("clip-path", "inset(50%)");
-    await expect(head).toHaveCSS("text-transform", "uppercase");
-    // STUD-2: the package's subhead is .72rem at weight 600, and "Prikaz" is the package's 57 px row.
-    await expect(head).toHaveCSS("font-size", "11.52px");
+    await expect(head).toHaveCSS("text-transform", "none");
+    // FONTOVI: the section heading is --fs-ui at weight 600, and STUD-2's "Prikaz" is the package's 57 px row.
+    await expect(head).toHaveCSS("font-size", "13.5px");
     await expect(head).toHaveCSS("font-weight", "600");
     await expect(variant).toHaveCSS("min-height", "57px");
 
@@ -906,6 +901,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   test("1280: the sources' search shows its whole placeholder and shares one row with the buttons", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    await startWithEditorPanel(page);
     await open(page);
     const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
@@ -1025,6 +1021,7 @@ test("student workspace visual evidence and reading mode", async ({ page }) => {
     const result = server.answer("student", req.method(), new URL(req.url()).pathname);
     return result === "hang" ? undefined : route.fulfill(result);
   });
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
@@ -1187,6 +1184,7 @@ for (const width of [390, 1440]) test("revision overview filters and opens retur
       [response, { ...accepted, state: "returned", text: "Dodaj godinu i broj sudionika." }] : [response],
   }));
   await page.route("**/api/v1/works/*/revision-plans", route => route.fulfill({ json: { plans: [{ id, createdAt, revision: 3, items }] } }));
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
@@ -1229,6 +1227,7 @@ for (const width of [320, 390, 1440]) test("linked student instruction selects i
   const quote = "jednostavna i jeftina praksa";
   const prefix = "Čitanje naglas u razredu često se opisuje kao ";
   const suffix = " koja djeci otvara svijet knjige.";
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });

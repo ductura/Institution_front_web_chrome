@@ -18,7 +18,7 @@
 }
 
 .heading h1 {
-  font: var(--fw-heading, 400) clamp(40px, 6vw, 84px)/1.04 var(--ff-display);
+  font: 600 clamp(40px, 6vw, 84px)/1.04 var(--ff-display);
   letter-spacing: -0.02em;
   margin: 0;
   text-wrap: balance;
@@ -120,7 +120,7 @@
 }
 
 .text {
-  font: 400 17.5px/1.6 var(--ff-ui);
+  font: 400 var(--fs-title-sm)/1.6 var(--ff-ui);
   color: var(--ink-2);
   max-width: 500px;
   margin: 30px auto 0;
@@ -149,7 +149,7 @@
   padding: 0 24px;
   border-radius: 999px;
   text-decoration: none;
-  font: 500 15px var(--ff-ui);
+  font: 500 var(--fs-ui) var(--ff-ui);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -219,7 +219,7 @@
 
   .note {
     left: 12%;
-    font-size: 14px;
+    font-size: var(--fs-ui);
   }
 }
 

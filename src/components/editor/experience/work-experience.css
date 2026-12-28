@@ -12,6 +12,8 @@
   --work-status-height: 43px;
 }
 
+/* UREDIVAC-CRNO: the one colour of the dark sheet, the manuscript's and its previews' in windows, and the line round it. */
+:root { --work-paper-dark: #222323; --work-paper-edge: #474844; }
 :root, [data-sheet-theme="light"] {
   --work-paper: #fdfcf8;
   --work-ink: #282824;
@@ -21,7 +23,7 @@
   --work-caption: #866121;
 }
 :root[data-paper="dark"], [data-sheet-theme="dark"] {
-  --work-paper: #2d2e2c;
+  --work-paper: var(--work-paper-dark);
   --work-ink: #f3efe6;
   --work-muted: #c9c6bb;
   --work-etch: #d4b270;
@@ -44,4 +46,8 @@
 @media (max-height: 540px) and (max-width: 920px) {
   /* A 44px touch target and the toolbar separator must fit in both hosts. */
   :root { --work-header-height: 46px; --work-tools-height: 45px; }
+}
+/* UREDIVAC-CRNO: on the black ground the line under the tools and the sheet's own line stand 8px apart, in the sample too. */
+@media screen and (min-width: 761px) {
+  :root:not([data-theme="light"]) [data-work-experience][data-work-experience] [data-work-scroll][data-work-scroll][data-work-scroll] { padding-top: 8px; }
 }

@@ -6,7 +6,7 @@ import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { useLocalSaveRead, useLocalStatus } from "./LocalDocument";
 import { levelAnnouncement, saveLevelOf, waitingText, type SaveLevel } from "./save-level";
 import { SaveStateMirror } from "./save-state/save-state-store";
-import { saveStateHr } from "./save-state/save-state-view";
+import { laterInstant, saveStateHr } from "./save-state/save-state-view";
 import StatusBar, { statusSaveOf } from "./StatusBar";
 
 /**
@@ -24,6 +24,7 @@ import StatusBar, { statusSaveOf } from "./StatusBar";
  */
 export default function StatusBarLive({
   evidence,
+  lastSignedAt,
   length,
   online,
   pending = null,
@@ -39,6 +40,8 @@ export default function StatusBarLive({
   /** STUD-3: the student package's bar (words, text size at the right, the rest in "..."); see StatusBar `zoom`. */
   zoom?: ReactNode;
   evidence: boolean;
+  /** R-51: the server's minute of the last signed save when the work was opened, until a receipt arrives here. */
+  lastSignedAt?: string;
   length?: ComponentProps<typeof StatusBar>["length"];
   online?: boolean;
   pending?: number | null;
@@ -52,7 +55,7 @@ export default function StatusBarLive({
 }) {
   const status = useLocalStatus();
   const shown = length && liveWords ? { ...length, words: status.loading ? null : status.words } : length;
-  const { phase, state, receiptVerified, awaitingReply, localOnError } = useLocalSaveRead();
+  const { phase, state, receiptVerified, awaitingReply, localOnError, confirmedAt } = useLocalSaveRead();
   const waitingForReply = evidence && phase === "ready" && state === "ERROR" && awaitingReply;
   const save = online !== undefined && phase === "unavailable"
     ? { state: "ERROR", receiptSigned: false, blocked: false } as const
@@ -65,7 +68,7 @@ export default function StatusBarLive({
   return (
     <>
     {/* ED-OGL-6 §12: the level, mirrored for the top bar's "Spremanje" dialog (display only). */}
-    <SaveStateMirror level={writing ? "writing" : level} blocked={save?.blocked === true} />
+    <SaveStateMirror level={writing ? "writing" : level} blocked={save?.blocked === true} confirmedAt={laterInstant(confirmedAt, lastSignedAt)} />
     <StatusBar save={save} awaitingReply={waitingForReply} length={shown} online={online} said={said} trailing={trailing} zoom={zoom} profile={profile}
       afterSave={onRecorded && <button type="button" data-status-act="recorded" title={t.workspace.recordedOpen} aria-haspopup="dialog" onClick={onRecorded}>{t.workspace.recordedOpen}</button>}
       waiting={pending !== null && pending > 0 ? waitingText(pending) : null}>{children}</StatusBar>

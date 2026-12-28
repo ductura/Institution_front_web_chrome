@@ -87,7 +87,7 @@ describe("ConvertHost", () => {
     await press("Pretvori");
     expect(dialog()).toBeNull();
     expect(kinds()).toEqual(["table", "paragraph"]);
-    expect(asked).toHaveBeenCalledWith({ pos: 0 });
+    expect(asked).toHaveBeenCalledWith({ pos: 0, field: "title" });
   });
 
   it("refuses a table for text whose origin its cells would drop, and while that is not known", async () => {

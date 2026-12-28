@@ -87,6 +87,18 @@ describe("editor triggers", () => {
     expect(found("")).toEqual(Object.keys(editorTriggersHr.command));
   });
 
+  // ED-POB-04, ED-POB-104: the "/" menu searches the same other names as "Svi alati".
+  it.each([
+    ["caption", "tablica"], ["footnote", "fusnota"], ["hyperlink", "poveznica"], ["bibliografija", "navod"],
+    ["heading", "naslov"], ["toc", "sadržaj"], ["hiperveza", "poveznica"], ["simbol", "znak"], ["numbering", "numerirano"],
+  ])("finds the Word and LibreOffice name /%s", (query, id) => {
+    expect(found(query)).toContain(id);
+  });
+
+  it("does not list every insert for the word of the action", () => {
+    for (const query of ["umetni", "insert"]) expect(found(query), query).toEqual([]);
+  });
+
   it("knows an alias only for a command it has, and every name can be typed after the slash", () => {
     for (const id of Object.keys(editorTriggersHr.aliases)) expect(editorTriggersHr.command).toHaveProperty([id]);
     for (const name of [...Object.keys(editorTriggersHr.command), ...Object.values(editorTriggersHr.aliases).flat()]) {
@@ -142,7 +154,7 @@ describe("ED-POB-126: a place in the work after @", () => {
   const id = (type: string) => FIXTURE_V4.nodes.find((node) => node.type === type)!.id;
 
   it("takes more words only after a kind of place", () => {
-    for (const query of ["slika kompost", "Tablica 1", "poglavlje 1.2", "tablica "]) {
+    for (const query of ["slika kompost", "Tablica 1", "poglavlje 1.2", "tablica ", "jednadzba 1", "kod 1"]) {
       const text = `Vidi @${query}`;
       expect(triggerAt(text, text.length), query).toEqual({ mode: "at", query, from: 5, to: text.length });
     }
@@ -157,6 +169,20 @@ describe("ED-POB-126: a place in the work after @", () => {
     expect(refer).toHaveBeenCalledWith(id("image"));
     expect(labels("tablica 1")).toEqual(["Tablica 1. Kućno kompostiranje po gradovima"]);
     expect(labels("tablica 7")).toEqual([]);
+  });
+
+  it("treats a full kind as a filter even when another caption names it and the requested kind is absent", () => {
+    const table = doc.nodeAt(start("table").pos - 1)!;
+    const image = doc.nodeAt(start("image").pos - 1)!;
+    const at = (nodes: typeof table[]) => schema.topNodeType.create(null, [paragraph.parent, ...nodes]).resolve(1);
+    const wrongTable = table.type.create({ ...table.attrs, title: "Slika komposta" }, table.content);
+    const wrongImage = image.type.create({ ...image.attrs, title: "Tablica komposta" }, image.content);
+    const both = at([wrongTable, wrongImage]);
+    expect(labels("slika kompost", both)).toEqual(["Slika 1. Tablica komposta"]);
+    expect(labels("tablica kompost", both)).toEqual(["Tablica 1. Slika komposta"]);
+    expect(labels("slika kompost", at([wrongTable]))).toEqual([]);
+    expect(labels("slika", at([wrongTable]))).toEqual([editorTriggersHr.addSource]);
+    expect(labels("kompost", both)).toEqual(["Tablica 1. Slika komposta", "Slika 1. Tablica komposta", editorTriggersHr.addSource]);
   });
 
   it("keeps the sources beside the places, a fully named kind first", () => {

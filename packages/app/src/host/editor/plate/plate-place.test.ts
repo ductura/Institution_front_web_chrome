@@ -30,6 +30,18 @@ describe("where the plate of an object stands", () => {
     expect(isNear({ x: 600, y: 380 }, table, plate)).toBe(false);
   });
 
+  it("keeps the straight way under an object lower than its plate, but not the text beyond it", () => {
+    const low = { left: 380, top: 411, right: 961, bottom: 525 }, plate = { left: 317, top: 432, right: 359, bottom: 676 };
+    const from = { x: 901, y: 492 }, tool = { x: 338, y: 554 };
+    for (let n = 0; n <= 60; n += 1) {
+      const at = { x: from.x + (tool.x - from.x) * n / 60, y: from.y + (tool.y - from.y) * n / 60 };
+      expect(isNear(at, low, plate), `step ${n}`).toBe(true);
+    }
+    expect(isNear({ x: 500, y: 560 }, low, null)).toBe(false);
+    expect(isNear({ x: 900, y: 560 }, low, plate)).toBe(false);
+    expect(isNear({ x: 500, y: 660 }, low, plate)).toBe(false);
+  });
+
   it("opens its menus away from the object, and goes along the tools with the arrows of its direction", () => {
     const plate = { left: 316, top: 430, right: 358, bottom: 670 }, tool = { left: 320, top: 460, right: 354, bottom: 492 };
     const size = { width: 220, height: 160 }, viewport = { width: 1440, height: 900 };

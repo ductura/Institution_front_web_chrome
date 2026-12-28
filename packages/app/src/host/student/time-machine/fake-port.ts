@@ -7,6 +7,13 @@ export const FAKE_VERSIONS: readonly Version[] = [
   { kind: "checkpoint", revision: 1, savedMinute: "2026-11-18T08:30:00.000Z" },
 ];
 
+/** A block of a saved document: a heading when it has a level. The same number is the same block in every version. */
+export const fakeBlock = (n: number, text: string, level?: number) => ({
+  type: level === undefined ? "paragraph" : "heading", id: `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, "0")}`,
+  ...(level === undefined ? {} : { level }), children: text === "" ? [] : [{ type: "text", text, marks: [] }],
+});
+export const fakeDocument = (nodes: readonly object[]): string => JSON.stringify({ schemaVersion: 1, nodes });
+
 export function fakeTimeMachinePort(list: readonly Version[] = FAKE_VERSIONS): TimeMachinePort & { readonly compares: readonly [number, number][] } {
   const compares: [number, number][] = [];
   return {
@@ -23,10 +30,7 @@ export function fakeTimeMachinePort(list: readonly Version[] = FAKE_VERSIONS): T
     },
     async version(_id, revision) {
       if (!list.some((v) => v.revision === revision)) return { kind: "notFound" };
-      return { kind: "ready", revision, document: JSON.stringify({ schemaVersion: 2, nodes: [
-        { type: "heading", children: [{ type: "text", text: "Uvod" }] },
-        { type: "paragraph", children: [{ type: "text", text: `Ogledni odlomak verzije ${revision}.` }] },
-      ] }) };
+      return { kind: "ready", revision, document: fakeDocument([fakeBlock(1, "Uvod", 1), fakeBlock(2, `Ogledni odlomak verzije ${revision}.`)]) };
     },
   };
 }

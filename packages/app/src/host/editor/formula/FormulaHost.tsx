@@ -4,19 +4,81 @@
 // atoms (KaTeX), opens the dialog of WEB-V21-STEM-FORMULA-DIJALOG for "Formula…" and on a double click, and
 // applies the result to the document through formula-commands. Document only: nothing is written to the
 // server here beyond what the editor's own syncing already does.
+import { Dialog, useUiLocale } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import { setupOf } from "../rules/rules-model.ts";
 import { DEFAULT_PROFILE_ID, profileById, type RuleProfile, type ToolKey } from "../rules/profiles.ts";
-import { FormulaDialog, type FormulaDialogResult } from "./FormulaDialog.tsx";
+import type { FormulaDialogProps, FormulaDialogResult } from "./FormulaDialog.tsx";
+import { formulaDialogEn } from "./messages.en.ts";
+import { formulaDialogHr } from "./messages.hr.ts";
 import { insertFormula, updateFormula } from "./formula-commands.ts";
+import { FormulaPopover } from "./FormulaPopover.tsx";
 import {
-  CHEM_EXAMPLE, chemAvailability, formulaAvailability, formulaViewPlugin, formulaViewKey, supportsFormulas,
+  CHEM_EXAMPLE, chemAvailability, formulaAvailability, formulaAt, formulaViewPlugin, formulaViewKey, supportsFormulas,
   type FormulaAvailability, type FormulaTarget,
 } from "./formula-view.ts";
-import type { FormulaKind } from "./limits.ts";
+import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
+import { drawable } from "./FormulaMath.tsx";
+import { renderTex } from "./render.ts";
+import { countHoles } from "./templates.ts";
+
+// Keep the small field immediate. Only the full window needs the gallery and shape editor.
+// Cache successful loads, never a rejected promise: a failed chunk can be requested again.
+type WindowModule = typeof import("./FormulaDialog.tsx");
+
+function FormulaWindow({ loaded, onLoad, ...props }: FormulaDialogProps & {
+  loaded: WindowModule | undefined;
+  onLoad: (module: WindowModule) => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const [draft, setDraft] = useState<string>();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const english = useUiLocale() === "en";
+  const t = english ? formulaDialogEn : formulaDialogHr;
+  useEffect(() => {
+    if (loaded) return;
+    let active = true;
+    void import("./FormulaDialog.tsx").then((module) => {
+      if (active) onLoad(module);
+    }, () => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt, loaded, onLoad]);
+
+  if (loaded) return <loaded.FormulaDialog {...props} initialTex={draft ?? props.initialTex ?? ""} />;
+  // The small formula field already ships the renderer. It can validate TeX offline
+  // even when the gallery chunk has never been cached.
+  const tex = draft ?? props.initialTex ?? "";
+  const limit = checkFormulaLimit(tex, props.kind);
+  const holes = countHoles(tex);
+  const valid = failed && limit.ok && !holes && renderTex(drawable(tex), props.kind === "block").ok;
+  const message = refused ? t.refused : limit.reason === "too-long" ? t.tooLong(limit.length, limit.max)
+    : holes ? t.blanks(holes) : limit.ok && !valid ? t.broken : "";
+  return (
+    <Dialog open sheet title={props.kind === "inline" ? t.inlineTitle : t.title} initialFocus={input}
+      onClose={props.onClose} closeLabel={t.close}
+      actions={failed && <>
+        <button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); input.current?.focus(); }}>
+          {english ? "Try again" : "Pokušaj ponovno"}
+        </button>
+        <button type="button" disabled={!valid} onClick={() => {
+          if (valid && props.onConfirm({ kind: props.kind, tex: tex.trim() }) === false) setRefused(true);
+        }}>{t.confirm}</button>
+      </>}>
+      <label>{t.field}<textarea ref={input} data-work-text="" spellCheck={false} value={tex}
+        aria-invalid={failed && message ? true : undefined}
+        onChange={(e) => { setRefused(false); setDraft(e.target.value); }} /></label>
+      {failed && message && <p role="alert">{message}</p>}
+      {failed
+        ? <p role="alert">{english ? "The gallery is unavailable. You can still enter TeX." : "Galerija se nije učitala. Formulu i dalje možete unijeti zapisom TeX."}</p>
+        : <p role="status">{english ? "Loading…" : "Učitavanje…"}</p>}
+    </Dialog>
+  );
+}
 
 /** The tools of the field the work is written for; the general academic profile (no tools) until the assignment names one. */
 export function defaultFormulaTools(): readonly ToolKey[] {
@@ -74,7 +136,12 @@ export function useFormulaHost(
   const chem: FormulaAvailability = live
     ? chemAvailability(editor.schema, schemaVersion, tools, editor.isEditable)
     : { enabled: false, reason: "" };
+  const [windowModule, setWindowModule] = useState<WindowModule>();
   const [session, setSession] = useState<Session | null>(null);
+  // ED-POB-95: the formula whose small field is open; its place follows what is typed elsewhere in the meantime.
+  const [quick, setQuick] = useState<(FormulaTarget & { readonly id: number }) | null>(null);
+  const quickId = useRef(0);
+  const quickPos = useRef(0);
   const available = useRef(availability.enabled);
   available.current = availability.enabled;
   const chemOn = useRef(chem.enabled);
@@ -84,11 +151,16 @@ export function useFormulaHost(
   useEffect(() => {
     if (!editor || editor.isDestroyed || !supported) return;
     editor.registerPlugin(formulaViewPlugin(
-      (target: FormulaTarget) => setSession({ kind: target.kind, pos: target.pos, tex: target.tex }),
+      (target: FormulaTarget) => { setQuick(null); setSession({ kind: target.kind, pos: target.pos, tex: target.tex }); },
       // A chemistry formula opens again in a field that has only the chem tool.
       () => available.current || chemOn.current,
+      (target: FormulaTarget) => { quickPos.current = target.pos; setQuick({ ...target, id: ++quickId.current }); },
     ));
-    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(formulaViewKey); };
+    const follow = ({ transaction }: { transaction: { mapping: { map: (pos: number) => number } } }) => {
+      quickPos.current = transaction.mapping.map(quickPos.current);
+    };
+    editor.on("transaction", follow);
+    return () => { editor.off("transaction", follow); if (!editor.isDestroyed) editor.unregisterPlugin(formulaViewKey); };
   }, [editor, supported]);
 
   const open = useCallback((kind: FormulaKind) => {
@@ -111,9 +183,30 @@ export function useFormulaHost(
     return applied;
   };
 
-  const dialog = session
-    ? <FormulaDialog open kind={session.kind} initialTex={session.tex} canChoosePlace={session.pos === null} onConfirm={confirm}
-        onClose={() => { setSession(null); editor?.commands.focus(); }} />
+  const closeQuick = () => { setQuick(null); editor?.commands.focus(); };
+  // The formula may be gone or changed by someone else since the field opened; then nothing is written over it.
+  const unchanged = () => !!quick && !!editor && !editor.isDestroyed && formulaAt(editor.state.doc, quickPos.current)?.tex === quick.tex;
+  const field = quick && editor && !editor.isDestroyed
+    ? <FormulaPopover key={quick.id} kind={quick.kind} initialTex={quick.tex}
+        anchor={() => {
+          const node = editor.isDestroyed ? null : editor.view.nodeDOM(quickPos.current);
+          return node instanceof HTMLElement ? node.getBoundingClientRect() : null;
+        }}
+        onApply={(tex) => {
+          const applied = unchanged() && updateFormula(editor, quickPos.current, quick.kind, tex);
+          if (applied) closeQuick();
+          return applied;
+        }}
+        onWindow={(tex) => { if (unchanged()) setSession({ kind: quick.kind, pos: quickPos.current, tex }); setQuick(null); }}
+        onClose={closeQuick} />
     : null;
+  const dialog = <>
+    {field}
+    {session
+      ? <FormulaWindow loaded={windowModule} onLoad={setWindowModule}
+          open kind={session.kind} initialTex={session.tex} canChoosePlace={session.pos === null} onConfirm={confirm}
+          onClose={() => { setSession(null); editor?.commands.focus(); }} />
+      : null}
+  </>;
   return { availability, open, chem, openChem, dialog };
 }

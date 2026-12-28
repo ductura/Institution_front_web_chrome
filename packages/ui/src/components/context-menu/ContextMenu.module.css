@@ -8,11 +8,11 @@
   border-radius: var(--radius-card); box-shadow: var(--menu-shadow);
 }
 .heading {
-  display: flex; align-items: center; min-height: 28px; margin: 6px 0 4px; padding: 0 0 0 6px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3);
+  display: flex; align-items: center; min-height: 28px; margin: 6px 0 4px; padding: 0 0 0 6px; font-size: var(--fs-ui); font-weight: 600; color: var(--ink-3);
 }
 .item {
   display: flex; gap: 12px; justify-content: space-between; align-items: center; width: 100%; min-height: 39px;
-  padding: 8px; font: inherit; font-size: 0.912rem; font-weight: 460; line-height: 1.28; text-align: left; color: var(--ink-2); background: transparent; border: 0;
+  padding: 8px; font: inherit; font-size: var(--fs-ui); font-weight: 500; line-height: 1.28; text-align: left; color: var(--ink-2); background: transparent; border: 0;
   border-radius: 8px; cursor: pointer; transition: background 0.16s, color 0.16s;
 }
 .item:hover, .item:focus-visible { color: var(--ink); background: var(--hover); }
@@ -38,7 +38,7 @@
 .swatch > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (any-pointer: coarse) { .swatch { inline-size: 44px; block-size: 44px; } }
 /* Prototype `.muted` in `#pop .pad`: a line of explanation, not a command. */
-.note { padding: 8px; font-size: 0.855rem; color: var(--ink-3); }
+.note { padding: 8px; font-size: var(--fs-ui); color: var(--ink-3); }
 .separator { height: 1px; margin: 6px 4px; background: var(--rule-2); }
 /* Opens in 180 ms from the corner at the trigger (DIZAJN-PRAVILA 2/2-4, 3/1): scale from 0.95 and fade. The menu is
    unmounted on close, so there is no exit animation. Reduced motion keeps only the fade, at 100 ms at most. */
@@ -48,4 +48,4 @@
   .menu[data-placed] { animation-name: menu-fade; animation-duration: 100ms; }
   @keyframes menu-fade { from { opacity: 0; } to { opacity: 1; } }
 }
-.hint { color: var(--ink-3); font-size: 0.855rem; white-space: nowrap; }
+.hint { color: var(--ink-3); font-size: var(--fs-ui); white-space: nowrap; }

@@ -8,17 +8,18 @@
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
 import { Button, Dialog, TextField } from "@ductura/ui";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { requestRevealSection } from "../../../../../../src/components/editor/layout-prefs/reveal-section.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
-import { insertSkeleton, restoreStashed } from "./left-insert";
+import { insertSkeleton } from "./left-insert";
 import { useChapterDues } from "./use-chapter-dues";
 import type { DuesApi } from "../draft-panel/chapter-dues";
 import { dueDayHr } from "../draft-panel/draft-model";
@@ -34,10 +35,13 @@ import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
   addDeadline, daysUntil, EMPTY_THREAD, goalStatus, MAX_HYPOTHESES, pagesOf, parseDeadlines, parseStash, parseThread, preview,
-  progressRatio, stashRemove, zagrebDay, type OwnDeadline,
+  progressRatio, stashRemove, zagrebDay, type OwnDeadline, type StashItem,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
+import { dragPicture } from "./drag-picture";
 import { leftHr as t } from "./messages.hr";
+import { dragStash, restoreFromStash } from "./stash-restore";
+import { selectionInUse } from "../text-focus";
 import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
@@ -230,7 +234,10 @@ function Figures() {
   const notes = figures.filter((f) => f.kind === "footnote");
   const row = (f: (typeof figures)[number], label: string) => (
     <li key={`${f.kind}-${f.pos}`} className={styles.item}>
-      <span>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
+      <span {...(f.image && editor && !editor.isDestroyed && editor.isEditable ? {
+        draggable: true, title: t.figures.dragPicture,
+        onDragStart: (event: React.DragEvent<HTMLSpanElement>) => dragPicture(editor, f.image!, f.pos, event.nativeEvent),
+      } : {})}>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
       <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
     </li>
   );
@@ -254,17 +261,14 @@ function Stash({ workId }: Props) {
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editor.isEditable);
   const stashSelection = () => {
-    if (!editor || !live || editor.state.selection.empty) return setMessage(t.stash.selectFirst);
+    if (!editor || !live || editor.state.selection.empty || !selectionInUse(editor)) return setMessage(t.stash.selectFirst);
     const result = keepStashRange(editor, workId);
     if (result !== "kept") return setMessage(t.stash[result]);
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };
-  const restore = (text: string, id: string) => {
-    if (!editor || !live) return;
-    restoreStashed(editor, text);
-    setItems(stashRemove(items, id));
-    setMessage(t.stash.restored);
+  const restore = (item: StashItem) => {
+    if (editor && live && restoreFromStash(editor, workId, item)) setMessage(t.stash.restored);
   };
   return (
     <div className={styles.stack}>
@@ -273,9 +277,11 @@ function Stash({ workId }: Props) {
         <ul className={styles.list}>
           {items.map((item) => (
             <li key={item.id} className={styles.item}>
-              <span>{preview(item.text)}</span>
+              <span draggable={live} onDragStart={(event) => {
+                if (editor && live) dragStash(editor, workId, item, event.nativeEvent, () => setMessage(t.stash.restored));
+              }}>{preview(item.text)}</span>
               <span>
-                <Button tone="quiet" disabled={!live} onClick={() => restore(item.text, item.id)}>{t.stash.restore}</Button>
+                <Button tone="quiet" disabled={!live} onClick={() => restore(item)}>{t.stash.restore}</Button>
                 <Button tone="quiet" onClick={() => setItems(stashRemove(items, item.id))}>{t.stash.remove}</Button>
               </span>
             </li>
@@ -720,12 +726,10 @@ export function NotebookMount({ documentId }: { documentId: string }) {
   </>;
 }
 
-const HistorySection = lazy(() => import("./HistorySection").then((m) => ({ default: m.HistorySection })));
+type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread";
 
-type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
-
-/** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "lead", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount" | "coach"> {
+/** The sections, keyed as the left panel expects them; "Povijest rada" once the work's document is known. */
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "lead", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount" | "coach" | "openHistory"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
     lead: <NextStepLead workId={workId} range={range} />,
@@ -736,11 +740,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
-    ...(documentId ? { history: (
-      <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
-        <HistorySection documentId={documentId} />
-      </Suspense>
-    ) } : {}),
+    ...(documentId ? { openHistory: () => { requestWorkHistory(); } } : {}),
   };
 }
 

@@ -8,12 +8,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { TableDialog } from "./TableDialog.tsx";
 import { EditTableDialog } from "./EditTableDialog.tsx";
-import { clampCell, editAtCell, tableInUse, trackUsedCell, writeTable, type CellEdit } from "./table-edit.ts";
+import { clampCell, editAtCell, moveAtCell, tableInUse, trackUsedCell, writeTable, type CellEdit, type CellMove } from "./table-edit.ts";
 import type { TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar.tsx";
 import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
+import { blockInUse } from "../text-focus.ts";
 import { tableHr as t } from "./messages.hr.ts";
 import { insertEmptyTable, insertPastedTable, tableAvailability, tableBeforeCaret, type TableAvailability, type TableSize } from "./table-commands.ts";
 
@@ -28,6 +29,9 @@ export type TableHostApi = {
   dialog: ReactNode;
 };
 
+/** The table and the cell a command may change: none while the student writes in a field beside the sheet. */
+const usedTable = (editor: Editor | null) => (editor && !editor.isDestroyed && blockInUse(editor) ? tableInUse(editor) : null);
+
 export function useTableHost(editor: Editor | null, schemaVersion: number | undefined): TableHostApi {
   const live = !!editor && !editor.isDestroyed;
   const availability: TableAvailability = live ? tableAvailability(editor.schema, schemaVersion, editor.isEditable) : { enabled: false, reason: "" };
@@ -39,13 +43,18 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
 
   // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block (v4 only), as in the prototype. It is put in
   // as the editor's own paste, after the source observer saw the event, so its text is recorded as pasted. A paste into a
-  // cell never comes here: the table view keeps it.
+  // cell never comes here: the table view keeps it. ED-POB-11: "Zalijepi kao običan tekst" (Mod+Shift+V) makes no table;
+  // the editor says itself that it reads the paste as text, just before it hands the paste over.
   useEffect(() => {
     if (!editor || editor.isDestroyed || !availability.enabled) return undefined;
     const key = new PluginKey("pastedTable");
-    editor.registerPlugin(new Plugin({ key, props: { handlePaste: (_view, event) => {
+    let asText = false;
+    editor.registerPlugin(new Plugin({ key, props: {
+      handleDOMEvents: { paste: () => { asText = false; return false; } },
+      transformPastedText: (text, plain) => { asText = plain; return text; },
+      handlePaste: (_view, event) => {
       const data = event.clipboardData;
-      if (!data || !available.current) return false;
+      if (!data || asText || !available.current) return false;
       const rows = parsePastedTable(data.getData("text/html") || "", data.getData("text/plain") || "");
       if (!rows || !validBlockAtom("table", { stripes: false, landscape: false, rows, header: false })) return false;
       if (insertPastedTable(editor, { rows, header: false })) setNotice(pastedTableNotice(rows));
@@ -64,7 +73,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
 
   const edit = useCallback(() => {
     if (!available.current) return false;
-    const current = tableInUse(editor);
+    const current = usedTable(editor);
     if (!current) return false;
     setEditing(current.table);
     return true;
@@ -80,12 +89,20 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     });
   };
   const confirmEdit = (action: CellEdit): boolean => {
-    const current = tableInUse(editor);
+    const current = usedTable(editor);
     const done = current && available.current ? editAtCell(current.table, action, current.cell) : null;
     if (!current || !done || !writeTable(editor, done.table, current.target)) return false;
     const said = { rowAdd: t.rowAdded, columnAdd: t.columnAdded, rowDelete: t.rowDeleted, columnDelete: t.columnDeleted }[action];
     setNotice(`${said(done.line + 1)} ${t.editDone(done.table.rows.length, done.table.rows[0]!.length)}`);
     closeEdit({ ...current, table: done.table, cell: clampCell(done.table, current.cell) });
+    return true;
+  };
+  const confirmMove = (move: CellMove): boolean => {
+    const current = usedTable(editor);
+    const done = current && available.current ? moveAtCell(current.table, move, current.cell) : null;
+    if (!current || !done || !writeTable(editor, done.table, current.target)) return false;
+    setNotice(move === "rowUp" || move === "rowDown" ? t.rowMoved(done.cell.row + 1) : t.columnMoved(done.cell.column + 1));
+    closeEdit({ ...current, ...done });
     return true;
   };
   const close = () => { setOpened(false); if (editor && !editor.isDestroyed) editor.commands.focus(); };
@@ -101,7 +118,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
   const dialog = <>
     <BelowBar><TableSelectionBar editor={editor} schemaVersion={schemaVersion} /></BelowBar>
     {opened ? <TableDialog open onConfirm={confirm} onConvert={editor && !editor.state.selection.empty ? convert : undefined} onClose={close} /> : null}
-    {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onClose={() => closeEdit()} /> : null}
+    {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onMove={confirmMove} onClose={() => closeEdit()} /> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;
   // All Tools owns focus after its picker closes. Only the table dialog focuses the first cell.

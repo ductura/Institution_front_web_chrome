@@ -4,7 +4,7 @@
 // its changes, deletions and insertions as lists. The whole record is one click further, in the full window. Facts only (D-317).
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
-import { PanelTabs } from "@ductura/ui";
+import { PanelTabs, LinkArrow } from "@ductura/ui";
 
 import type { PageFormat } from "@/components/editor/pages/page-format";
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
@@ -82,10 +82,10 @@ export function SessionPanel(props: SessionPanelProps) {
             <KindIcon name={props.exploring ? "close" : "search"} size={16} /><span>{props.exploring ? m.hideChanges : m.explore}</span>
           </button>
           <button type="button" className="btn secondary" disabled={props.place === 0} aria-label={m.previous} title={m.previous} onClick={() => props.onChoose(props.place - 1)}>
-            <KindIcon name="back" size={16} /><span>{m.previousShort}</span>
+            <LinkArrow /><span>{m.previousShort}</span>
           </button>
           <button type="button" className="btn secondary" disabled={props.place === props.spans.length - 1} aria-label={m.next} title={m.next} onClick={() => props.onChoose(props.place + 1)}>
-            <span>{m.nextShort}</span><KindIcon name="forward" size={16} />
+            <span>{m.nextShort}</span><LinkArrow />
           </button>
         </div>
       </header>

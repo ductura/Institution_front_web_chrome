@@ -6,7 +6,7 @@ import { rowToolInfo, TOOL_DESCRIPTIONS, toolGroup, TOOL_GROUPS } from "./tool-t
 const ROW_IDS = [
   "undo", "redo", "blockStyle", "bold", "italic", "marker", "bulletList", "numberedList", "quote",
   "align", "cite", "footnote", "table", "char", "comment", "hole", "marks", "insert", "convert", "cntHole", "cntCmt", "cntSrc", "send",
-  "find", "view", "export", "focus", "commands", "help", "more",
+  "find", "view", "export", "focus", "commands", "help", "more", "history", "read",
 ];
 const GROUPS = ["Pisanje", "Izvori i bilješke", "Umetanje", "Provjera i slanje", "Dokument"];
 

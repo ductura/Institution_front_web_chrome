@@ -29,7 +29,10 @@ export async function readOriginThresholds(documentId: string, current: () => bo
     const result = await createApi(options)("work.origin-thresholds-second.get", { params: { documentId }, query: undefined, body: undefined });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "notFound" : "unavailable" };
     const rows = result.status === 200 ? thresholdRows(result.body.comparison) : null;
-    return rows === null ? { kind: "unavailable" } : { kind: "ok", rows };
+    const rules = result.status === 200 ? result.body.rules : undefined;
+    // Nothing is compared while the rules are not known (R-155), so such an answer contradicts itself.
+    if (rows === null || (rules?.basis === "unknown" && result.body.comparison.length > 0)) return { kind: "unavailable" };
+    return { kind: "ok", rows, ...(rules && { rules }) };
   } catch {
     return { kind: "unavailable" };
   }

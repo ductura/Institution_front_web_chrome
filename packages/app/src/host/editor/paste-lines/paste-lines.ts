@@ -37,9 +37,17 @@ function split(pasted: string): { text: string; blank: boolean }[] {
 export function brokenLines(pasted: string): Line[] | null {
   const raw = split(pasted);
   const texts = raw.map(({ text }) => text.trim());
-  const filled = texts.filter(Boolean);
-  if (filled.length < MIN_LINES) return null;
-  const longest = Math.max(...filled.map((text) => text.length));
+  let filled = 0;
+  let long = 0;
+  let longest = 0;
+  for (const text of texts) {
+    if (!text) continue;
+    filled++;
+    if (text.length >= MIN_LENGTH) long++;
+    longest = Math.max(longest, text.length);
+  }
+  // The upper median reaches MIN_LENGTH when at least half the nonempty lines do.
+  if (filled < MIN_LINES || long * 2 < filled) return null;
   const lines = raw.map(({ text, blank }, index): Line => {
     const own = texts[index]!;
     const after = texts[index + 1];
@@ -50,8 +58,7 @@ export function brokenLines(pasted: string): Line[] | null {
   });
   // Broken in the middle of a sentence at least as often as not: verses, lists and real paragraphs are not asked about.
   const cut = lines.filter(({ next }, index) => next === "word" || (next === "space" && !SENTENCE_END.test(texts[index]!)));
-  const middle = [...filled].sort((a, b) => a.length - b.length)[Math.floor(filled.length / 2)]!;
-  return cut.length * 2 >= filled.length - 1 && middle.length >= MIN_LENGTH ? lines : null;
+  return cut.length * 2 >= filled - 1 ? lines : null;
 }
 
 /** The change that joins the lines pasted between `from` and `to`, or null when the blocks there are not those lines. */

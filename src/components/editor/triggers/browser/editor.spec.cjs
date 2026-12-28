@@ -33,7 +33,7 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     await guide.getByRole('button', { name: 'Završi' }).click();
     await expect(guide).toHaveCount(0);
     await expect(help).toBeFocused();
-    for (const title of ['Prije prve rečenice', 'Što Ductura bilježi dok pišeš']) {
+    for (const title of ['Prije prve rečenice', 'Što se bilježi']) {
       await openHelp(page, title);
       await expect(page.getByRole('dialog', { name: title })).toBeVisible();
       await scan();
@@ -79,12 +79,9 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
 }
 
 test('first visit is scoped to the account and saving still works after it', async ({ page }) => {
-  let account = 'a'.repeat(64);
-  await page.route('**/api/v1/me', (route) => route.fulfill({ json: {
-    journalScope: account, sessionTag: 'demo-session-tag',
-  } }));
+  const visit = (account) => page.goto('/?scope=' + account.repeat(64));
   await page.setViewportSize({ width: 400, height: 740 });
-  await page.goto('/');
+  await visit('a');
   const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
   const help = page.getByRole('button', { name: 'Pomoć', exact: true });
   await expect(guide).toBeVisible();
@@ -96,7 +93,8 @@ test('first visit is scoped to the account and saving still works after it', asy
   await expect(page.getByText('Ogledni rad je spremljen.')).toBeVisible();
 
   // Seen once (skipped), it does not come back by itself, but Pomoć > Vodič starts it; Esc closes it and the focus returns.
-  await Promise.all([page.waitForResponse('**/api/v1/me'), page.reload()]);
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Tekst rada' })).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(guide).toHaveCount(0);
   await openHelp(page, 'Vodič');
@@ -107,8 +105,7 @@ test('first visit is scoped to the account and saving still works after it', asy
   await expect(help).toBeFocused();
 
   // Another account has not seen it: the tour comes by itself.
-  account = 'b'.repeat(64);
-  await page.reload();
+  await visit('b');
   await expect(guide).toBeVisible();
 });
 test('current-page settings still work with storage blocked', async ({ page }) => {
@@ -121,3 +118,26 @@ test('current-page settings still work with storage blocked', async ({ page }) =
   await openHelp(page, 'Pomoć u tekstu');
   await expect(page.getByRole('button', { name: 'Sve', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const key of ['Tab', 'Shift+Tab']) {
+  test(key + ' leaves the slash menu without consuming the typed command', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Nastavi pisati' }).click();
+    const sheet = page.getByRole('textbox', { name: 'Tekst rada' });
+    await sheet.click();
+    await page.keyboard.insertText('/pog');
+    await expect(page.getByRole('option', { selected: true })).toContainText('/poglavlje');
+    const before = await sheet.evaluate(el => {
+      el.changes = 0;
+      el.editor.on('transaction', ({ transaction }) => { if (transaction.docChanged) el.changes++; });
+      return el.editor.getJSON();
+    });
+    await page.keyboard.press(key);
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(sheet).not.toBeFocused();
+    if (key === 'Shift+Tab') await expect(page.getByRole('button', { name: 'Promijeni uređivanje' })).toBeFocused();
+    await expect(sheet).toHaveText('/pog');
+    expect(await sheet.evaluate(el => el.editor.getJSON())).toEqual(before);
+    expect(await sheet.evaluate(el => el.changes)).toBe(0);
+  });
+}

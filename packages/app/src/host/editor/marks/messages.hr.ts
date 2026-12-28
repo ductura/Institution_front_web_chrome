@@ -65,7 +65,10 @@ export const marksHr = {
   },
   // ED-45 (P2-17): what the popover of one mark offers (INVENTAR §2.6: holeNext, "Provjereno, ukloni").
   actions: {
+    citeStale: "Rad se promijenio. Unos je sačuvan u ovom prozoru. Prije izmjene ponovno otvorite navod.",
+    citeRefused: "Izmjena navoda nije prihvaćena. Pokušajte ponovno.",
     next: "Sljedeće mjesto ›",
+    nextSource: "Sljedeći navod bez izvora ›",
     checked: "Provjereno, ukloni oznaku",
     link: "Poveži u Literaturi",
     // ED-104 (prototype text2.js holePop): a mark that asks for a source ([izvor], [citat], [stranica]).
@@ -85,6 +88,11 @@ export const marksHr = {
     pageInvalid: "Stranica nije valjana. Upišite npr. 14 ili 14-16.",
     removeCite: "Ukloni navod",
     // ED-POB-96: another source for the same citation.
+    // IDE-R4: citations one after another.
+    run: (n: number) => `Navodi zaredom (${n})`,
+    runJoin: "Spoji u jednu zagradu",
+    runByName: "Složi abecedno",
+    runByYear: "Složi po godini",
     changeSource: "Promijeni izvor",
     changeSourcePage: "Upisana stranica ostaje. Provjerite vrijedi li i za novi izvor.",
     goOn: "Nastavi pisati",
@@ -107,6 +115,7 @@ export const marksHr = {
     holeNoteUnavailable: "Bilješka uz mjesto još nije dostupna.",
     // ED-CIJELI (r.525, prototype text2.js holePop): the note beside a "Za provjeru" mark, kept on this device.
     recentSources: "Zadnje korišteni",
+    chapterSources: "Već navedeni u ovom poglavlju",
     noteWhat: "Što treba provjeriti",
     noteWhatHint: "npr. broj sati iz kurikuluma za 2. razred",
     noteWhere: "Gdje (poveznica ili naziv dokumenta)",

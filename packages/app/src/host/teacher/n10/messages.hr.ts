@@ -1,17 +1,29 @@
+import { countHr } from "../../../../../../src/lib/i18n/hr";
 // N-10 "Sažetak procesa" (WEB-2157, PARITET N-10 br. 17): interface text as in the prototype
 // (Ductura_nastavnik.html, screen "sazetak", function summary) and INVENTAR-nastavnik 3.9.
 // The "nije dostupno" lines are not in the prototype: the server does not yet give those parts to the teacher.
 export const n10Messages = {
   title: "Sažetak procesa",
+  heading: "Kako je rad nastao",
   allData: "Svi podaci",
   allDataNote: "razdoblje, sesije, verzije, umetci, karta podrijetla i granice zapisa",
   backToWork: "Natrag na rad",
-  intro: "Isti sažetak vide student i nastavnik. Vremena su po zagrebačkom vremenu, zaokružena na minutu.",
+  aboutTitle: "O zapisu",
+  integrity: "Cjelovitost",
+  noGaps: "bez praznina",
+  gapCount: (n: number): string => countHr(n, "praznina", "praznine", "praznina"),
+  firstAndLast: "Prvi i posljednji događaj",
+  zagrebTime: "Vremena su po zagrebačkom vremenu, zaokružena na minutu.",
+  notesNone: "nema ih",
+  notesUnread: "nisu dostupne",
+  intro: "Isti sažetak vide student i nastavnik.",
   loading: "Učitavam sažetak procesa…",
   error: "Sažetak procesa trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.",
   notFound: "Sažetak ovog rada nije dostupan ovom računu.",
   retry: "Pokušaj ponovno",
-  empty: "Rad još nije započet, pa sažetka procesa nema.",
+  /** R-130: a record with nothing in it is its own state with the reason; it does not prove the work was not started. */
+  empty: "Nedovoljno zapisa za sažetak procesa.",
+  emptyReason: "Poslužitelj za ovaj rad nije primio promjene iz kojih bi se sažetak sastavio, pa se ništa ne ističe. To ne govori ništa o radu ni o studentu.",
   observed: "opaženo",
   derived: "izvedeno",
   declared: "izjavljeno",
@@ -33,6 +45,9 @@ export const n10Messages = {
   pastesEmpty: "Nema lijepljenja iznad praga.",
   sourceNotObserved: "Izvor nije opažen.",
   jump: "Prikaži mjesto u radu",
+  findSession: "Potraži sesiju",
+  findFirstSession: "Potraži prvu sesiju",
+  findLastSession: "Potraži zadnju sesiju",
   assistantTitle: "AI pomoćnik",
   assistantEmpty: "Nema prijenosa iz AI pomoćnika.",
   assistantNote: "Popisano je svako prenošenje teksta iz AI pomoćnika u rad.",
@@ -48,6 +63,16 @@ export const n10Messages = {
   stateUnchanged: "Zapis je neizmijenjen od primitka na poslužitelj.",
   rulesTitle: "Pravila fakulteta",
   rulesNotice: "Ovo je izjava o skladu s pravilima fakulteta, ne ocjena studenta.",
+  /** R-155: a submitted work keeps the rules of its submission; the line says which rules the comparison follows. */
+  rulesCurrent: "Rad nije predan, pa vrijede današnja pravila.",
+  rulesAtSubmission: "Vrijede pravila iz trenutka predaje.",
+  rulesNoneAtSubmission: "U trenutku predaje fakultet nije imao pravila za podrijetlo teksta.",
+  rulesChangedSince: "Fakultet je pravila poslije promijenio, ali to ne mijenja usporedbu za ovaj rad.",
+  rulesUnknown: "Pravila u trenutku predaje nisu poznata, pa usporedbe nema.",
+  /** R-112, R-113: how the label is reached and how far it can be trusted. */
+  rulesMethod: "Udio je dio svih zabilježenih unosa u radu koji pripada toj vrsti, brojen po znakovima. Prag za vrstu upisuje administrator ustanove.",
+  rulesLimits: "Udio do praga je „u skladu”, a iznad njega oznaka ovisi o vrsti praga. Zaštitnog pojasa nema, pa i mala razlika oko praga mijenja oznaku. Oznaka ne blokira predaju.",
+  rulesAtEdge: "Prikazani udio jednak je pragu, a o oznaci odlučuje razlika manja od desetine postotka, pa je ovo granično područje.",
   rulesInLine: "u skladu",
   rulesForReview: "za pregled",
   rulesExceeded: "prekoračeno",
@@ -61,5 +86,6 @@ export const n10Messages = {
   pastesMeta: (characters: string): string =>
     `Popisano je svako lijepljenje dulje od ${characters} (postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.`,
   gap: (from: string, to: string): string => `Od verzije ${from} do verzije ${to}.`,
+  gapBefore: (to: string): string => `Prije verzije ${to}.`,
   gapWhy: "Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.",
 } as const;

@@ -105,6 +105,7 @@ describe("buildTex", () => {
   const tex = buildTex(doc, { title: "Ogledni rad", citations });
   it("escapes special characters and labels the headings", () => {
     expect(texEscape("a_b & 50% #1")).toBe("a\\_b \\& 50\\% \\#1");
+    expect(texEscape("ras\u00adtava i pdf\u2011a")).toBe("ras\\-tava i pdf\\mbox{-}a");
     expect(tex).toContain("\\section{Uvod \\& svrha}\\label{sec:" + id(1) + "}");
     expect(tex).toContain("50\\% \\_");
   });
@@ -147,8 +148,23 @@ describe("buildTex", () => {
     expect(out).toContain("int x; // čćšžđ ČĆŠŽĐ");
   });
   it("cites from the institution's style and lists the cited source", () => {
-    expect(tex).toContain("(Ilić, 2001: 12)");
-    expect(tex).toMatch(/\\section\*\{Literatura\}[\s\S]*Uvod u ogledno/);
+    expect(tex).toContain("\\navod{ilic2001}{(Ilić, 2001: 12)}");
+    expect(tex).toContain("\\DeclareRobustCommand{\\navod}");
+    expect(tex).toMatch(/\\renewcommand\{\\refname\}\{Literatura\}\n\\begin\{thebibliography\}\{99\}\n\\bibitem\{ilic2001\} Uvod u ogledno/);
+  });
+  it("ED-POB-33: a numbered style cites with \\cite and leaves the numbering to LaTeX", () => {
+    const seen: string[] = [];
+    const numberOf = (sourceId: string) => (seen.includes(sourceId) ? seen.indexOf(sourceId) : seen.push(sourceId) - 1) + 1;
+    const numeric: TexCitations = {
+      inText: (s, locator) => `[${numberOf(s.id)}${locator ? `, ${locator}` : ""}]`,
+      entry: (s) => `[${numberOf(s.id)}] ${s.title}`,
+      order: (list) => [...list].sort((a, b) => numberOf(a.id) - numberOf(b.id)),
+    };
+    const out = buildTex(doc, { title: "", citations: numeric });
+    expect(out).toContain("\\cite[{12}]{ilic2001}");
+    expect(out).toContain("\\bibitem{ilic2001} Uvod u ogledno");
+    expect(out).not.toContain("\\navod");
+    expect(out).not.toContain("@biblabel");
   });
   it("is the same bytes for the same work, and a reference to nothing is marked", () => {
     expect(buildTex(doc, { title: "Ogledni rad", citations })).toBe(tex);
@@ -163,4 +179,11 @@ describe("buildTex", () => {
     expect(out).toContain("$\\ce{H2SO4}$");
     expect(out.indexOf("mhchem")).toBeLessThan(out.indexOf("\\begin{document}"));
   });
+});
+
+it("ED-POB-145: an aligned formula goes out as subequations", () => {
+  const rows = "\\begin{align} x &= 1 \\\\ y &= 2 \\end{align}";
+  const none: TexCitations = { inText: () => "", entry: () => "", order: (s) => s };
+  const out = buildTex({ schemaVersion: 4, sources: [], nodes: [{ type: "formula", id: "f1", tex: rows }] } as unknown as CanonicalDocumentV4, { title: "T", citations: none });
+  expect(out).toContain(`\\begin{subequations}\\label{eq:f1}\n${rows}\n\\end{subequations}`);
 });

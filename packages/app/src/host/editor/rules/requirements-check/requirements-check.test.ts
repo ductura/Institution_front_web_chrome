@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
 import type { RulesRead } from "../../format-check/format-rules-port";
 import { RequirementsCheck } from "./RequirementsCheck";
-import { coreRulesOf, groupsOf, snapshotReport } from "./model";
+import { coreRulesOf, groupsOf, lineOf, snapshotReport } from "./model";
 import { requirementsHr as t } from "./messages.hr";
 
 const schema = getSchema(createEditorExtensionsV2());
@@ -36,6 +36,22 @@ describe("the lines of the check", () => {
   });
   it("leaves no finding without a sentence", () => {
     expect(lines.every((l) => !/: [a-z]+-[a-z-]+$/.test(l))).toBe(true);
+  });
+  it("says in Croatian what the introduction announces and the conclusion adds", () => {
+    const say = (id: string, values: Record<string, string | number>) => lineOf({ area: "announcements", id, status: "info", values }, 0).text;
+    expect(t.area.announcements).toBe("Najave u uvodu");
+    expect(say("announced-count", { claimed: 5, found: 4 })).toBe("Uvod navodi broj poglavlja: 5. U radu ih je prepoznato, s uvodom: 4. Provjerite najavu ili naslove.");
+    expect(say("announced-missing", { number: 6, found: 4 })).toMatch(/^Uvod najavljuje 6\. poglavlje\./);
+    expect(say("announced-topic", { topic: "rasprava", number: 3, actual: 4 })).toBe("Uvod najavljuje raspravu u 3. poglavlju, a u radu je to 4. poglavlje.");
+    expect(say("conclusion-new-source", { source: "(Horvat, 2020)" })).toBe("Izvor (Horvat, 2020) prvi se put navodi u zaključku. Provjerite pripada li ranije u rad.");
+  });
+  it("shows an announced chapter the work does not have", () => {
+    const p = (s: string) => ({ type: "paragraph", content: [text(s)] });
+    const h = (s: string) => ({ type: "heading", attrs: { level: 1 }, content: [text(s)] });
+    const work = schema.nodeFromJSON({ type: "doc", attrs: { sources: [] }, content: [
+      h("Uvod"), p("Rad je podijeljen na sedam poglavlja. U šestom poglavlju iznosi se rasprava."), h("Metodologija"), p("Tekst."), h("Zaključak"), p("Tekst."),
+    ] });
+    expect(groupsOf(snapshotReport(work, coreRulesOf(ready)!)).find((g) => g.area === "announcements")?.lines.length).toBeGreaterThan(0);
   });
 });
 

@@ -1,6 +1,7 @@
 import { tocFieldEntries as fieldEntries } from './toc-field-entries';
 import { tocEntryParagraphs } from '../audits/structure.ts';
 import { normalize, sectionName } from '../utils/helpers.ts';
+import { abstractParts, isAuthorshipSentence, isAuthorshipStatement, isDescriptiveSection, sameSectionNames, type AbstractParts } from './section-terms.ts';
 import { isHeadingParagraph, tocEntryParagraphIndices, type RequiredSectionProfileEntry } from './required-sections-structure.ts';
 
 interface SectionParagraph {
@@ -59,8 +60,8 @@ export function detectScoredSections(
     !toc.has(p.index) && !MANUAL_PAGE.test(p.text) && !TOC_STYLE.test(normalize(p.styleId)) && !TOC_STYLE.test(normalize(p.styleName))
   ).map(p => ({ p, name: sectionName(p.text) }));
   const terms = language === 'en'
-    ? { intro: ['introduction'], conclusion: ['conclusion'], refs: ['references', 'bibliography'] }
-    : { intro: ['uvod'], conclusion: ['zakljucak'], refs: ['literatura', 'izvoriiliteratura', 'popisliterature', 'bibliografija'] };
+    ? { intro: ['introduction'], conclusion: ['conclusion', 'conclusions'], refs: ['references', 'bibliography'] }
+    : { intro: ['uvod'], conclusion: ['zakljucak', 'zakljucci'], refs: ['literatura', 'izvoriiliteratura', 'popisliterature', 'spisakliterature', 'bibliografija'] };
   const names = new Set(candidates.map(c => c.name));
   const found = { intro: false, conclusion: false, refs: false };
   for (const key of BASIC) found[key] = terms[key].some(t => names.has(t));
@@ -72,9 +73,16 @@ export function detectScoredSections(
   const croatian = aliases.findIndex(a => a.includes(hr) && !a.includes(en));
   const english = aliases.findIndex(a => a.includes(en) && !a.includes(hr));
   const paired = croatian >= 0 && english >= 0;
+  const has = (...terms: string[]) => candidates.some(({ p, name }) => terms.some(t => matchesTerm(p, name, t)));
+  /** Sazetak i kljucne rijeci pod zasebnim naslovima, ili pod jednim zajednickim. */
+  const hasParts = (parts: AbstractParts): boolean =>
+    (!parts.hr || ((!parts.summary || has('sazetak')) && (!parts.keywords || has('kljucnerijeci', 'sazetakikljucnerijeci', 'sazetakskljucnimrijecima'))))
+    && (!parts.en || ((!parts.summary || has('summary', 'abstract')) && (!parts.keywords || has('keywords', 'summaryandkeywords', 'abstractandkeywords'))));
+  // `measurable: false`: naziv iz profila opisuje stranicu ili cjelinu, pa izostanak naslova nije nalaz.
   const required = requirements.map((entry, i) => {
+    const measurable = !isDescriptiveSection(entry.label, entry.terms ?? []);
     if (entry.key === 'toc' || entry.key === 'sadrzaj') {
-      return { label: entry.label, found: hasContents || candidates.some(({ name }) => aliases[i].includes(name)) };
+      return { label: entry.label, measurable, found: hasContents || candidates.some(({ name }) => aliases[i].includes(name)) };
     }
     const present = candidates.some(({ p, name }) => {
       if (paired && (i === croatian || i === english)) {
@@ -83,9 +91,10 @@ export function detectScoredSections(
         // Izričita oznaka jezika ima prednost nad kraćim prefiksom.
         if (name.startsWith('sazetakna')) return matchesTerm(p, name, i === croatian ? hr : en);
       }
-      return aliases[i].some(t => matchesTerm(p, name, t));
-    });
-    return { label: entry.label, found: present };
+      return aliases[i].some(t => matchesTerm(p, name, t) || sameSectionNames(t).includes(name));
+    }) || aliases[i].some(t => { const parts = abstractParts(t); return parts !== null && hasParts(parts); })
+      || (isAuthorshipStatement([normalize(entry.label), ...aliases[i]]) && candidates.some(({ p }) => isAuthorshipSentence(p.text)));
+    return { label: entry.label, measurable, found: present };
   });
   return { basic: { required: BASIC, found }, required };
 }

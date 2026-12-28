@@ -12,6 +12,7 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { TEXT_READ_DELAY_MS } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { ToolbarCounters } from "../toolbar/ToolbarCounters";
 import { CommentCardHost } from "./CommentCard";
+import { canRemoveCommentNode } from "./guard-node";
 
 const fixture = vi.hoisted(() => ({ editor: null as Editor | null }));
 vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false }));
@@ -175,5 +176,55 @@ it("indexes each document once for independent comment anchor reads", () => {
     expect(secondScan).toHaveBeenCalledTimes(1);
   } finally {
     editor.destroy();
+  }
+});
+
+it("checks fresh block comments without a text mark and rejects an answer from the previous work", async () => {
+  const editor = new Editor({
+    enableCoreExtensions: V4_CORE_EXTENSIONS,
+    extensions: createEditorExtensionsV4(),
+    content: { type: "doc", content: [{ type: "paragraph" }] },
+  });
+  const root = createRoot(document.createElement("div"));
+  fixture.editor = editor;
+  const mount = (documentId: string) => act(async () => {
+    root.render(h(CommentCardHost, { documentId, session: null }));
+  });
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+  const block: CommentThread = {
+    ...thread(0, ids[0], first), anchor: null, place: { type: "node", nodeId: id.toUpperCase(), quote: "" },
+  };
+  const list = vi.mocked(listComments).mockReset().mockResolvedValue({ kind: "ok", threads: [] });
+  try {
+    expect(await canRemoveCommentNode(editor, id)).toBe(false);
+    expect(list).not.toHaveBeenCalled();
+    await mount("doc-1");
+    expect(await canRemoveCommentNode(editor, id)).toBe(true);
+    list.mockResolvedValueOnce({ kind: "ok", threads: [block] });
+    expect(await canRemoveCommentNode(editor, id)).toBe(false);
+    expect(list).toHaveBeenLastCalledWith("doc-1", expect.any(Function), { fetchImpl: expect.any(Function) });
+    list.mockResolvedValueOnce({ kind: "ok", threads: [{ ...block, state: "answered" }] });
+    expect(await canRemoveCommentNode(editor, id)).toBe(false);
+    list.mockResolvedValueOnce({ kind: "ok", threads: [{ ...block, state: "resolved" }, thread(1, ids[1], second)] });
+    expect(await canRemoveCommentNode(editor, id)).toBe(true);
+    list.mockResolvedValueOnce({ kind: "unavailable" });
+    expect(await canRemoveCommentNode(editor, id)).toBe(false);
+    list.mockRejectedValueOnce(new Error("offline"));
+    expect(await canRemoveCommentNode(editor, id)).toBe(false);
+    let release!: () => void;
+    list.mockImplementationOnce(() => new Promise((resolve) => {
+      release = () => resolve({ kind: "ok", threads: [] });
+    }));
+    const pending = canRemoveCommentNode(editor, id);
+    await mount("doc-2");
+    release();
+    expect(await pending).toBe(false);
+    expect(await canRemoveCommentNode(editor, id)).toBe(true);
+    expect(list).toHaveBeenLastCalledWith("doc-2", expect.any(Function), { fetchImpl: expect.any(Function) });
+  } finally {
+    await act(async () => root.unmount());
+    fixture.editor = null;
+    editor.destroy();
+    list.mockReset();
   }
 });

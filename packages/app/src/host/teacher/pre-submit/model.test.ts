@@ -7,7 +7,7 @@ const pastes = (listed: { at: { from: string; to: string }; characters: number }
 
 describe("N-07 Prije predaje model", () => {
   it("no listed paste says so with the threshold", () => {
-    expect(preSubmit(pastes([])).pasted).toEqual({ rows: [], none: "Nema lijepljenja duljih od 200 znakova." });
+    expect(preSubmit(pastes([])).pasted).toEqual({ rows: [], none: "Nema lijepljenja duljih od 200 znakova.", basis: null });
   });
   it("lists each paste with time and size, in the server's order", () => {
     const p = preSubmit(pastes([
@@ -15,6 +15,7 @@ describe("N-07 Prije predaje model", () => {
       { at: { from: "2026-10-20T08:10:00.000Z", to: "2026-10-20T08:11:00.000Z" }, characters: 201 },
     ])).pasted;
     expect(p.none).toBeNull();
+    expect(p.basis).toBe(text.pastedBasis("200 znakova"));
     expect(p.rows).toEqual(["19. listopada 2026. u 10:10, 412 znakova", "20. listopada 2026. u 10:10, 201 znak"]);
   });
   it("form rules are not run", () => {

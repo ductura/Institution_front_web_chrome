@@ -152,7 +152,7 @@ export function SubmissionCompareDialog({ client, documentId, assignmentId, repl
         : read.kind === "unavailable" ? <Failure text={comparisonHr.versionsError} onRetry={() => { setRead(undefined); setAttempt((n) => n + 1); }} />
         : <>
           {read.pending ? <OglNote>{t.pending}</OglNote> : null}
-          {read.more ? <OglNote>{workHistoryHr.more}</OglNote> : null}
+          {read.more ? <OglNote>{workHistoryHr.onlyNewest}</OglNote> : null}
           {few ? <>
             <OglEmpty><span role="status">{comparisonHr.empty}</span></OglEmpty>
             {workHistoryOffered() ? <OglEntry icon="History" title={t.history} onClick={() => { onClose(); requestAnimationFrame(() => { requestWorkHistory(); }); }} /> : null}

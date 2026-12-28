@@ -3,6 +3,7 @@
  * alone; otherwise the year and the normalised title only make a possible double, which the student settles. Pure.
  */
 import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { changeFootnoteCitations } from "../../sources-mention/footnote-citations";
 import { bibliographyStudentHr as t } from "./messages.hr";
 
 type Raw = Record<string, unknown>;
@@ -24,12 +25,23 @@ export type Known = { raw: Raw; doi: string | null; key: string };
 /** A source to compare with; `record` is what it was imported from, which still has the DOI the document cannot keep. */
 export const known = (raw: Raw, record: Raw = raw): Known => ({ raw, doi: ownDoi(record), key: titleKey(raw.title) });
 
-/** The first source that `record` may repeat. A record without a year is compared by its title alone. */
+/** Prefer an exact DOI anywhere in the pool. Without one, keep the first possible title and year match. */
 export function findTwin(record: Raw, pool: readonly Known[]): Raw | null {
   const doi = ownDoi(record);
   const key = titleKey(record.title).slice(0, 30);
-  return pool.find((other) => doi !== null && other.doi !== null ? doi === other.doi
-    : key !== "" && other.key.slice(0, 30) === key && (record.year === undefined || record.year === other.raw.year))?.raw ?? null;
+  let possible: Raw | null = null;
+  for (const other of pool) {
+    if (doi !== null && other.doi !== null) {
+      if (doi === other.doi) return other.raw;
+      continue;
+    }
+    if (possible || !key || other.key.slice(0, 30) !== key) continue;
+    if (record.year === undefined || record.year === other.raw.year) {
+      if (doi === null) return other.raw;
+      possible = other.raw;
+    }
+  }
+  return possible;
 }
 
 const FIELDS: Record<string, readonly [string, string][]> = {
@@ -63,8 +75,8 @@ export const sourceDetails = (raw: Raw): string => (FIELDS[String(raw.type)] ?? 
   .filter(([key]) => literal(raw[key])).map(([key, name]) => `${name}: ${String(raw[key])}`).join(", ");
 
 /**
- * Joins two sources of the work in one step that undo takes back whole: the citations of `dropId` point at `keepId`
- * (their pages stay), its empty fields are filled, and `dropId` leaves the list. Null when either is no longer there.
+ * Joins two sources of the work in one step that undo takes back whole: the citations of `dropId`, those in footnotes too,
+ * point at `keepId` (their pages stay), its empty fields are filled, and `dropId` leaves the list. Null when either is no longer there.
  */
 export function mergeSourcesTransaction(state: EditorState, keepId: string, dropId: string): Transaction | null {
   const sources: unknown = state.doc.attrs.sources;
@@ -76,6 +88,7 @@ export function mergeSourcesTransaction(state: EditorState, keepId: string, drop
   const tr = state.tr;
   state.doc.descendants((node, pos) => {
     if (node.type.name === "citation" && node.attrs.sourceId === dropId) tr.setNodeMarkup(pos, null, { ...node.attrs, sourceId: keepId });
+    changeFootnoteCitations(tr, pos, node, dropId, (citation) => ({ ...citation, sourceId: keepId as typeof citation.sourceId }));
   });
   const joined = { ...keep, ...compareSources(keep, drop).gains };
   return tr.setDocAttribute("sources", (sources as (Raw | null)[]).filter((s) => s?.id !== dropId).map((s) => (s?.id === keepId ? joined : s)));

@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { claimDevice, forgetPersonOnDevice } from "@/client/device-forget";
 import * as api from "@/client/work-messages";
 
 import { WorkMessages } from "./WorkMessages";
@@ -53,6 +54,23 @@ describe("WorkMessages", () => {
     expect(readMessagesSeen(DOC, "teacher")).toBe(before);
     await act(async () => { panel.hidden = false; await Promise.resolve(); });
     expect(readMessagesSeen(DOC, "teacher")).toBeGreaterThan(before);
+  });
+
+  it("records no visit once the device is no longer the same person's", async () => {
+    claimDevice("a".repeat(64));
+    await mount([message("a1", "student", "2026-10-02T10:00:00Z")]);
+    const details = host.querySelector("details")!;
+    const toggle = async (open: boolean) => { await act(async () => { details.open = open; details.dispatchEvent(new Event("toggle")); }); };
+    await toggle(true);
+    expect(readMessagesSeen(DOC, "teacher")).toBeGreaterThan(0);
+    await toggle(false);
+    forgetPersonOnDevice();
+    await toggle(true);
+    expect(readMessagesSeen(DOC, "teacher")).toBeNull();
+    claimDevice("b".repeat(64));
+    await toggle(false);
+    await toggle(true);
+    expect(readMessagesSeen(DOC, "teacher")).toBeNull();
   });
 
   it("stays closed when nothing is new", async () => {

@@ -1,5 +1,6 @@
 // ED-73: "Oblik rečenica" in the group Pregled draws one bar per sentence of the paragraph at the cursor.
 // The server is the VIZ "puno" scenario; every person and text is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -23,6 +24,7 @@ test("ED-73: Oblik rečenica shows a bar for each sentence of the paragraph at t
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
 

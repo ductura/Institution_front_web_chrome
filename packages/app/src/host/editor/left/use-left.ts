@@ -2,6 +2,7 @@
 
 // WEB-2126: what the left panel reads from the editor and from this device.
 import type { Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { useCallback, useEffect, useState } from "react";
 
 import { numberedHeadings, type NumberedHeading } from "../../../../../editor-core/src/outline/index.ts";
@@ -11,7 +12,7 @@ import { TEXT_READ_DELAY_MS, useEditorRead } from "../../../../../../src/compone
 import { chapterHoles, chapterWords } from "./word-counts";
 import { keepVariant, readJson, storageKey, writeJson } from "./left-model";
 
-export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string };
+export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string; readonly image?: PmNode };
 
 export type WorkSnapshot = {
   readonly headings: readonly NumberedHeading[];
@@ -56,9 +57,11 @@ function readSnapshot(instance: Editor): WorkSnapshot {
     const { doc, selection } = instance.state;
     const headings = numberedHeadings(doc);
     const figures: Figure[] = [];
-    doc.descendants((node: { type: { name: string }; textContent: string }, pos: number) => {
+    doc.descendants((node, pos) => {
       const kind = KINDS[node.type.name];
-      if (kind) figures.push({ kind, pos, text: node.textContent.slice(0, 80) });
+      if (kind) figures.push({ kind, pos, text: node.textContent.slice(0, 80),
+        ...(kind === "figure" && node.attrs.attachmentId && node.attrs.attachmentSha256 ? { image: node } : {}),
+      });
     });
     const words = chapterWords(doc);
     return {
@@ -69,7 +72,7 @@ function readSnapshot(instance: Editor): WorkSnapshot {
   }
 }
 
-function storage(): Storage | null {
+export function storage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
 

@@ -8,7 +8,7 @@
   padding: 10px 0;
   border-block: 1px solid var(--rule);
   color: var(--ink);
-  font: 13px/1.5 var(--ff-ui);
+  font: var(--fs-ui)/1.5 var(--ff-ui);
   overflow-wrap: anywhere;
 }
 

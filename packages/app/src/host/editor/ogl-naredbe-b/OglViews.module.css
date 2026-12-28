@@ -1,23 +1,23 @@
 /* ED-OGL-3b: the sample's `.row` of the term list (ogledni-rad editor.css line 83-88), with the sample's colours read from our tokens. */
 :global(:root[data-editor-look]) .row {
-  display: inline-flex; align-items: center; width: 100%; text-align: left; min-height: 42px; font: 460 .912rem/1.3 var(--ff-ui);
+  display: inline-flex; align-items: center; width: 100%; text-align: left; min-height: 42px; font: 500 var(--fs-ui)/1.3 var(--ff-ui);
   justify-content: flex-start; gap: 10px; color: var(--ink-2); padding: 8px; border: 0; border-radius: 8px; background: none; cursor: pointer;
 }
 :global(:root[data-editor-look]) .row:hover { background: var(--hover); color: var(--ink); }
 :global(:root[data-editor-look]) .row > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
-:global(:root[data-editor-look]) .row small { margin-left: auto; flex-shrink: 0; font: 500 .78rem var(--ff-ui); }
+:global(:root[data-editor-look]) .row small { margin-left: auto; flex-shrink: 0; font: 500 var(--fs-sm) var(--ff-ui); }
 /* ED-PARITET-STUDENT: the sample's `.infoBox` text sizes, as a plain block instead of a card. */
 :global(:root[data-editor-look]) .lead { margin: 0 0 14px; padding: 2px 0 14px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; min-width: 0; }
 :global(:root[data-editor-look]) .lead b { font-weight: 600; }
-:global(:root[data-editor-look]) .lead p { font-size: .9rem; line-height: 1.5; color: var(--ink-2); margin: 4px 0 0; white-space: pre-line; }
+:global(:root[data-editor-look]) .lead p { font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); margin: 4px 0 0; white-space: pre-line; }
 /* The sample's `.ruleRow` of "Redoslijed poglavlja": the heading, then the quiet arrows. */
-:global(:root[data-editor-look]) .orderRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.48; }
+:global(:root[data-editor-look]) .orderRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-ui); line-height: 1.48; }
 :global(:root[data-editor-look]) .orderRow > span { min-width: 0; overflow-wrap: anywhere; }
 :global(:root[data-editor-look]) .orderRow button:disabled { visibility: hidden; }
 /* The sample's `.structRow` of "Struktura rada". */
 :global(:root[data-editor-look]) .structRow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
 :global(:root[data-editor-look]) .structRow input[type="checkbox"] { width: 17px; height: 17px; flex: none; margin: revert; accent-color: var(--accent); }
 :global(:root[data-editor-look]) .structRow > span { min-width: 0; overflow-wrap: anywhere; }
-:global(:root[data-editor-look]) .structRow small { display: block; margin-top: 2px; font-size: .805rem; color: var(--ink-3); }
+:global(:root[data-editor-look]) .structRow small { display: block; margin-top: 2px; font-size: var(--fs-sm); color: var(--ink-3); }
 :global(:root[data-editor-look]) .structRow > svg { margin-left: auto; flex: none; color: var(--ogl-green); }
 :global(:root[data-editor-look]) .structActions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }

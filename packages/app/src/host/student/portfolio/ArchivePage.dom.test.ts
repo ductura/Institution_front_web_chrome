@@ -3,6 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readWorkRetention, type WorkRetention } from "../../../../../../src/client/work-retention";
+import { submitText } from "../submission/submit/messages.hr";
 import type { ArchiveOutcome, ArchiveWork, OwnExportOutcome } from "../../../../../../src/client/student-archive";
 import type { ListOutcome } from "../../../../../../src/client/student-data-export";
 import { PAGES, type Page } from "../../../routes";
@@ -10,6 +12,7 @@ import { HostContext } from "../../context";
 import ArchivePage, { type ArchiveDeps } from "./ArchivePage";
 import { archiveText as t } from "./archive-messages.hr";
 
+vi.mock("../../../../../../src/client/work-retention", () => ({ readWorkRetention: vi.fn() }));
 vi.mock("../../editor/export/PdfExport", () => ({ default: () => createElement("p", { "data-pdf": "" }, "pdf") }));
 vi.mock("../submission-package/SubmissionPackage", () => ({ default: () => createElement("p", { "data-package": "" }, "paket") }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -142,17 +145,60 @@ describe("Moja arhiva", () => {
 });
 
 describe("archive search and export recovery", () => {
+  const search = (value: string) => act(async () => {
+    const input = host.querySelector("input")!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  it("reads each rule on demand and keeps it with its own work through searches and late responses", async () => {
+    const archive = vi.fn(async (): Promise<ArchiveOutcome> => ({ kind: "ok", works: [
+      work(), work({ workId: "rad-2", assignmentTitle: "Čitanje", deletesOn: null }),
+    ] }));
+    const rule = submitText.retention;
+    let finish!: (value: WorkRetention) => void;
+    const read = vi.mocked(readWorkRetention).mockReset()
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce({ state: "bound", kind: "permanent", listName: "Ogledni popis", listMark: "8.1" })
+      .mockResolvedValueOnce(null);
+    await mount(deps({ archive }));
+    const fold = (title: string) => [...host.querySelectorAll("details")].find(el => el.querySelector("summary")?.textContent === t.rule + " — " + title)!;
+    const toggle = (el: HTMLDetailsElement, open: boolean) => act(async () => {
+      el.open = open;
+      el.dispatchEvent(new Event("toggle"));
+    });
+    const first = fold("Ogledni esej");
+    const second = fold("Čitanje");
+    expect(read).not.toHaveBeenCalled();
+    await toggle(first, true);
+    expect(first.textContent).toContain(rule.checking);
+    await search("citanje");
+    expect(first.closest("li")!.hidden).toBe(true);
+    await toggle(second, true);
+    await act(async () => finish({ state: "not_set" }));
+    await search("");
+    expect(first.textContent).toContain(rule.notSet);
+    expect(first.textContent).not.toContain(rule.permanent);
+    expect(second.textContent).toContain(rule.previous);
+    expect(second.textContent).toContain(rule.permanent);
+    expect(second.textContent).toContain(rule.list("Ogledni popis", "8.1"));
+    expect(second.textContent).not.toContain(rule.notSet);
+    expect(host.textContent).not.toContain(rule.next);
+    expect(read.mock.calls).toEqual([["rad-1"], ["rad-2"]]);
+    await toggle(second, false);
+    await toggle(second, true);
+    expect(second.textContent).toContain(rule.missing);
+    expect(second.textContent).not.toContain(rule.permanent);
+    expect(archive).toHaveBeenCalledTimes(1);
+    expect(host.querySelectorAll("[data-archive-deletes]")).toHaveLength(2);
+  });
+
   it("searches title, course and year together and keeps a previously opened work when cleared", async () => {
     const d = deps({ archive: async () => ({ kind: "ok", works: [
       work(), work({ workId: "rad-2", assignmentTitle: "Čitanje", courseName: "Književnost", academicYear: "2024/2025" }),
     ] }) });
     await mount(d);
     await press(t.portfolio);
-    const input = host.querySelector("input")!;
-    const search = (value: string) => act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
     await search("2024 knjizevnost CITANJE");
     const visible = () => [...host.querySelectorAll("section[data-archive-year]:not([hidden])")].map(s => s.getAttribute("data-archive-year"));
     expect(visible()).toEqual(["2024/2025"]);

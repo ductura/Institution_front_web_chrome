@@ -10,20 +10,29 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import { TABLE_CHOOSE_EVENT, TABLE_COPIED_EVENT, TABLE_RANGE_EVENT, type TableChooseDetail, type TableRangeDetail } from "../../../../../editor-core/src/editor/table-range.ts";
+import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, sharesOf, type TableMoveDetail, type TableWidthsDetail } from "../../../../../editor-core/src/editor/table-edges.ts";
+import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
+import { changeTableStructure, tableStructureRefusal, type TableStructureAction } from "../../../../../editor-core/src/editor/table-split-join.ts";
+import { linesTogether } from "../../../../../editor-core/src/editor/table-lines.ts";
 import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
+import { canRemoveCommentNode } from "../comments/guard-node";
 import { askForCaption } from "../caption/caption-edit.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
 import { ObjectPlate } from "../plate/ObjectPlate";
 import { ColumnPreview } from "./ColumnPreview";
-import { Shape, TableMenus } from "./TableMenus";
+import { Shape, TableMenus, type WidthChange } from "./TableMenus";
 import menuStyles from "./TableMenus.module.css";
 import { tableHr as t } from "./messages.hr.ts";
 import {
-  canMergeRect, cellOfTarget, clampCell, gridTarget, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, writeTable,
+  canMergeRect, cellOfTarget, clampCell, evenColumns, gridTarget, moveAtCell, moveLines, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, widenColumn, writeTable, type CellMove,
 } from "./table-edit.ts";
+import { sortByColumn, sortRefusal, totalAbove, withTotal, type Total } from "./table-calc.ts";
 import { tableAvailability } from "./table-commands.ts";
 import { rememberFill } from "./table-fills.ts";
+import "./table-edges.css";
 
+/** One step of the menus, in shares: a tenth of an average column. */
+const WIDER = 10;
 type Place = { grid: Element | null; row: number; column: number };
 type Props = { editor: Editor | null; schemaVersion: number | undefined };
 
@@ -36,7 +45,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   const [range, setRange] = useState<{ grid: Node; rect: Rect } | null>(null);
   const [pick, setPick] = useState<{ grid: Node; start: { row: number; column: number } } | null>(null);
   const [near, setNear] = useState<HTMLElement | null>(null);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<boolean | "checking" | "uncertain">(false);
+  const checking = useRef<Place | null>(null);
   const [announce, setAnnounce] = useState("");
 
   useEffect(() => {
@@ -50,7 +60,13 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       setPick(previous => previous?.grid === grid ? previous : null);
       if (!cell) return;
       setAt({ grid, row: cell.row, column: cell.column });
-      setRefused(false);
+      // Closing the menu can briefly show the ProseMirror selection instead of the focused grid.
+      // Only a real change of cell or another click cancels the request, not that transient redraw.
+      const pending = checking.current;
+      if (event.type === "click" || (pending && (pending.grid !== grid || pending.row !== cell.row || pending.column !== cell.column))) {
+        checking.current = null;
+        setRefused(false);
+      }
     };
     const onRange = (event: Event) => {
       const chosen = (event as CustomEvent<TableRangeDetail>).detail;
@@ -71,13 +87,33 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       const current = selectedTableState(editor);
       if (!current) return;
       const cell = clampCell(current, { row, column });
-      const allowed = action === "rowAdd" ? canAddRow(current) : action === "columnAdd" ? canAddColumn(current)
+      const allowed = action === "rowAdd" || action === "rowBefore" ? canAddRow(current) : action === "columnAdd" || action === "columnBefore" ? canAddColumn(current)
         : action === "rowDelete" ? canDeleteRow(current) : canDeleteColumn(current);
       const done = allowed && writeTable(editor, tableAfter(current, action, cell, rectOf(cell, cell)));
       setRefused(!done);
       setAnnounce(!done ? t.actionRefused
+        : action === "rowBefore" ? t.rowFirst : action === "columnBefore" ? t.columnFirst
         : action === "rowAdd" ? t.rowAdded(cell.row + 1) : action === "columnAdd" ? t.columnAdded(cell.column + 1)
         : action === "rowDelete" ? t.rowDeleted(cell.row + 1) : t.columnDeleted(cell.column + 1));
+    };
+    const onMove = (event: Event) => {
+      const detail = (event as CustomEvent<TableMoveDetail>).detail;
+      const current = selectedTableState(editor);
+      const next = current && moveLines(current, detail);
+      if (!current || !next) { setAnnounce(t.moveRefused); return; }
+      const done = writeTable(editor, next);
+      setRefused(!done);
+      if (!done) return;
+      const [from, to] = linesTogether(current.merges ?? [], detail.axis, detail.at);
+      const place = (detail.border > from ? detail.border - (to - from) : detail.border) + 1;
+      setAnnounce(detail.axis === "row" ? t.rowMoved(place) : t.columnMoved(place));
+    };
+    // The table under the mouse, which need not be the one with the cursor.
+    const onWidths = (event: Event) => {
+      const at = gridTarget(editor, event.target instanceof HTMLElement ? event.target : null);
+      const current = at && selectedTableState(editor, at);
+      const done = !!current && writeTable(editor, { ...current, columnWidths: (event as CustomEvent<TableWidthsDetail>).detail.shares }, at);
+      setAnnounce(done ? t.widthsChanged : t.actionRefused);
     };
     const onRefused = () => setAnnounce(t.cellRefused);
     editor.on("transaction", refresh);
@@ -87,8 +123,11 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     dom.addEventListener(TABLE_COPIED_EVENT, onCopied);
     dom.addEventListener("focusin", onFocusIn);
     dom.addEventListener(TABLE_ACTION_EVENT, onAction);
+    dom.addEventListener(TABLE_MOVE_EVENT, onMove);
     dom.addEventListener(TABLE_REFUSED_EVENT, onRefused);
+    dom.addEventListener(TABLE_WIDTHS_EVENT, onWidths);
     return () => {
+      checking.current = null;
       if (!editor.isDestroyed) editor.off("transaction", refresh);
       dom.removeEventListener("click", choose);
       dom.removeEventListener(TABLE_RANGE_EVENT, onRange);
@@ -96,7 +135,9 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       dom.removeEventListener(TABLE_COPIED_EVENT, onCopied);
       dom.removeEventListener("focusin", onFocusIn);
       dom.removeEventListener(TABLE_ACTION_EVENT, onAction);
+      dom.removeEventListener(TABLE_MOVE_EVENT, onMove);
       dom.removeEventListener(TABLE_REFUSED_EVENT, onRefused);
+      dom.removeEventListener(TABLE_WIDTHS_EVENT, onWidths);
       untrack();
     };
   }, [editor, setAt]);
@@ -117,13 +158,21 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   }, [start, at, grid, editor]);
   const [preview, setPreview] = useState<TableState | null>(null);
   // A command draws the table again and the cell that had the focus is gone: the same place takes it back.
-  const changed = useRef(false);
+  // It holds what the table was before the command: effects of an earlier drawing may still wait when a command runs,
+  // and they must leave this to the drawing that shows the new table.
+  const changed = useRef<{ grid: HTMLElement; attrs: Record<string, unknown> } | null>(null);
+  // A moved line takes the caret with it (ED-POB-87), also when the cell of its old place is still there.
+  const moved = useRef<{ row: number; column: number } | null>(null);
   useEffect(() => {
-    if (!changed.current) return;
-    changed.current = false;
-    if (!table || !(grid instanceof HTMLElement) || grid.ownerDocument.activeElement !== grid.ownerDocument.body) return;
-    const { row, column } = clampCell(table, own);
-    grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)?.focus({ preventScroll: true });
+    const pending = changed.current;
+    if (!pending || (grid === pending.grid && target?.attrs === pending.attrs)) return;
+    const goal = moved.current;
+    changed.current = null;
+    moved.current = null;
+    // A move in one table must never carry its caret into another.
+    if (!table || grid !== pending.grid || (!goal && pending.grid.ownerDocument.activeElement !== pending.grid.ownerDocument.body)) return;
+    const { row, column } = clampCell(table, goal ?? own);
+    pending.grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)?.focus({ preventScroll: true });
   });
   if (!editor || editor.isDestroyed) return null;
   const plate = { root: editor.view.dom, selector: '[data-atom="table"]', onNear: setNear };
@@ -146,7 +195,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   };
   const apply = (next: typeof table) => {
     const done = writeTable(editor, next, target);
-    changed.current = done;
+    changed.current = done ? { grid, attrs: target.attrs } : null;
     setRefused(!done);
   };
   const act = (action: TableAction) => {
@@ -156,10 +205,94 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     setPick(null);
     if (chosen && (action === "merge" || action === "rowDelete" || action === "columnDelete")) setAt({ grid, row: rect.row, column: rect.column });
   };
+  const move = (way: CellMove) => {
+    const done = moveAtCell(table, way, cell);
+    if (!done) { setAnnounce(t.moveRefused); return; }
+    apply(done.table);
+    if (!changed.current) return;
+    moved.current = done.cell;
+    setAt({ grid, ...done.cell });
+    setAnnounce(way === "rowUp" || way === "rowDown" ? t.rowMoved(done.cell.row + 1) : t.columnMoved(done.cell.column + 1));
+  };
+  const sort = (down: boolean) => {
+    const done = sortByColumn(table, cell, rect, down);
+    if (!done) return;
+    if (!done.changed) { setAnnounce(t.sortKept); return; }
+    apply(done.table);
+    if (!changed.current) return;
+    if (!chosen) {
+      moved.current = done.cell;
+      setAt({ grid, ...done.cell });
+    }
+    setAnnounce(t.sorted(cell.column + 1, down));
+  };
+  const total = (kind: Total) => {
+    const value = totalAbove(table, kind, cell), next = withTotal(table, kind, cell);
+    if (!value || !next) return;
+    apply(next);
+    if (changed.current) setAnnounce(t.totalWritten(kind, value.text, value.count, value.rounded));
+  };
+  const structure = () => {
+    const { doc } = editor.state;
+    const { pos, attrs } = target;
+    const next = doc.nodeAt(pos + 1);
+    const split = { kind: "split", row: cell.row } as const;
+    const join = { kind: "join", nextAttrs: next?.attrs ?? null } as const;
+    // DecorationSet.find also returns adjacent ranges. Only a comment over the disappearing block matters.
+    const commented = () => commentHighlightKey.getState(editor.state)?.find(pos + 1, pos + 2)
+      .some(({ from, to }) => from < pos + 2 && to > pos + 1);
+    const reason = (action: TableStructureAction) => {
+      const problem = tableStructureRefusal(editor, pos, attrs, action);
+      if (problem) return t.structureReason[problem];
+      return action.kind === "join" && commented() ? t.structureReason.comment : null;
+    };
+    return {
+      row: cell.row, split: reason(split), join: reason(join), header: next?.attrs.header === true,
+      async run(kind: "split" | "join") {
+        const action = kind === "split" ? split : join;
+        const stale = () => editor.isDestroyed || !editor.isEditable || editor.state.doc !== doc || gridTarget(editor, grid)?.attrs !== attrs;
+        if (stale()) { setRefused(true); return; }
+        if (kind === "join") {
+          if (checking.current) return;
+          const id = next?.attrs.nodeId;
+          if (typeof id !== "string" || commented()) { setRefused(true); return; }
+          // A whole-table thread has no text highlight. Check the original anchors on demand.
+          const request = { grid, ...cell }, selection = editor.state.selection;
+          checking.current = request;
+          setRefused("checking");
+          const safe = await canRemoveCommentNode(editor, id).catch(() => false);
+          if (checking.current !== request) return;
+          checking.current = null;
+          if (!safe) { setRefused("uncertain"); return; }
+          if (stale() || !editor.state.selection.eq(selection) || commented()) {
+            setRefused(true);
+            return;
+          }
+        }
+        if (!changeTableStructure(editor, pos, attrs, action)) {
+          setRefused(true);
+          return;
+        }
+        changed.current = { grid, attrs };
+        setRefused(false);
+        setPick(null);
+        setRange(null);
+        setAnnounce(kind === "split" ? t.tableSplit : t.tablesJoined);
+      },
+    };
+  };
+  const changeWidth = (way: WidthChange) => {
+    const shares = sharesOf(grid, table.rows[0]!.length, table.columnWidths);
+    const next = way === "even" ? evenColumns(table) : widenColumn(table, shares, cell.column, way === "wider" ? WIDER : -WIDER);
+    if (next === table) { setAnnounce(t.widthsKept); return; }
+    apply(next);
+    setAnnounce(t.widthsChanged);
+  };
   return <>
-    <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
-      <TableMenus grid={grid} table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
-        picking={!!start} onAction={act} onRange={toggleRange} onPreview={() => setPreview(table)}
+    <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || !!refused} data-table-bar="">
+      <TableMenus structure={structure} grid={grid} table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
+        picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move}
+        sortable={sortRefusal(table, rect)} canTotal={!chosen && totalAbove(table, "sum", cell) !== null} onSort={sort} onTotal={total} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
         onCellFill={(color, whole) => { rememberFill(color); apply(withRectFill(table, whole ? wholeLine(table, rect, whole) : rect, color)); }}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}
@@ -173,7 +306,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       <p role="status" data-heard="" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}{chosen && ` ${t.rangeStatus(chosen.rowSpan, chosen.columnSpan)}.`}</p>
       <p data-heard="" data-table-keys="">{t.keysHint}</p>
       <p role="status" data-heard="" data-table-announce="">{announce}</p>
-      {refused && <p role="alert" data-says="">{t.barRefused}</p>}
+      {refused === "checking" ? <p role="status" data-says="">{t.checkingComments}</p>
+        : refused && <p role="alert" data-says="">{refused === "uncertain" ? t.joinNotConfirmed : t.barRefused}</p>}
     </ObjectPlate>
     {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}
   </>;

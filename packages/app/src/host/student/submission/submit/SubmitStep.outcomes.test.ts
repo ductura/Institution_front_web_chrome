@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../../context", () => ({ useHost: () => hostContext }));
 vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () => true }));
 vi.mock("../../../ProblemReportHelp", () => ({ default: () => h("button", { type: "button" }, "Prijavi problem") }));
-vi.mock("./local-hold", () => ({ deviceHasNewer: (id: string) => hasNewer(id), sendLatestFromDevice: async () => null }));
+vi.mock("./local-hold", () => ({ deviceHasNewer: (id: string) => hasNewer(id), deviceText: async (id: string) => ({ kind: await hasNewer(id) ? "pending" : "clear" }), sendLatestFromDevice: async () => null }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
   readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Ogledni tekst rada.", marks: [] }] }] }),
@@ -113,8 +113,8 @@ describe("PR-7 the dialog 'Predati rad?'", () => {
 
 describe("PR-8 a refused submission is a panel of its own", () => {
   it("without 'Predaj rad'; 'Pokušaj ponovno' waits while the device holds unconfirmed text", async () => {
-    // The check before sending finds nothing newer (INT-16); afterwards the device still holds unconfirmed text.
-    hasNewer.mockResolvedValueOnce(false).mockResolvedValue(true);
+    // The checks on opening the dialog and before sending find nothing newer (INT-16); afterwards the device still holds unconfirmed text.
+    hasNewer.mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
     submitWork.mockResolvedValue({ kind: "odbijeno", reason: "segment_unsigned" });
     const host = await mount();
     await submit(host);

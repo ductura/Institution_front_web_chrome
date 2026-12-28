@@ -2,7 +2,7 @@
 
 // ED-OGL-7: the sample's modal and its markup helpers (ogledni-rad workspace.js `show`, `icon`, `btn`, `entry`, `field`, `select`,
 // `checkbox`, `footer`, `titleRow`, `note`, `empty`), as React. Same structure, same classes, same icons; the CSS is OglModal.module.css.
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
 
 import { OGL_GLYPHS } from "./ogl-glyphs";
 import styles from "./OglModal.module.css";
@@ -22,6 +22,8 @@ export function OglModal({ title, wide, size, onClose, initialFocus, error, clos
   title: string; wide?: boolean; /** `compare`: room for two sheets side by side. */ size?: "compare"; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; error?: string; closeLabel?: string; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // A window can open over another one, so each names itself by its own heading.
+  const headingId = useId();
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -37,11 +39,11 @@ export function OglModal({ title, wide, size, onClose, initialFocus, error, clos
     };
   }, [initialFocus]);
   return (
-    <dialog ref={ref} className={`${styles.modal} ${wide || size ? styles.wide : ""} ${size ? styles[size] : ""}`} aria-labelledby="ogl-modal-heading"
+    <dialog ref={ref} className={`${styles.modal} ${wide || size ? styles.wide : ""} ${size ? styles[size] : ""}`} aria-labelledby={headingId}
       // React passes the cancel of a dialog opened inside this one up to here: one Esc closes only the window it belongs to.
       onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose(); }}>
       <header>
-        <h2 id="ogl-modal-heading">{title}</h2>
+        <h2 id={headingId}>{title}</h2>
         <button type="button" className={styles.ib} aria-label={closeLabel} title={closeLabel} onClick={onClose}><OglIcon name="X" /></button>
       </header>
       <div className={styles.modalBody}>

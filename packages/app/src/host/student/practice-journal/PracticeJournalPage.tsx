@@ -370,7 +370,7 @@ function Journal({ choice, placement, today, call, here, onChanged, session, rem
           {open && (
             <section className={styles.target} id="praksa-unos" tabIndex={-1} aria-labelledby="praksa-unos-naslov">
               <h2 id="praksa-unos-naslov" className={styles.head}>{correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", region.date(correcting.date))}</h2>
-              <form className={`${study.fields} ${styles.form}`} ref={formRef} onSubmit={(event) => void send(event)} noValidate>
+              <form className={`${study.fields} ${styles.form}`} ref={formRef} data-not-kept onSubmit={(event) => void send(event)} noValidate>
                 {error?.field === "form" && <p role="alert" tabIndex={-1}>{t.errors[error.error]}</p>}
                 <div className={styles.fields}>
                   <TextField label={t.fieldDate} type="date" value={draft.date} busy={busy} min={placement.startsOn} max={lastEntryDate(placement, today)}

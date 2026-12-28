@@ -68,6 +68,8 @@ export function literatureOf(doc: unknown): Literature {
       return;
     }
     if (Array.isArray(node.children)) node.children.forEach(walk);
+    // ED-POB-38: a formatted footnote keeps its citations in `content`.
+    if (node.type === "footnote" && Array.isArray(node.content)) node.content.forEach(walk);
   };
   if (isObj(doc) && Array.isArray(doc.nodes)) doc.nodes.forEach(walk);
   return { sources, cites, requests };

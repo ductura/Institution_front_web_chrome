@@ -40,12 +40,12 @@ describe("Svi alati with the tool row's entries", () => {
     } finally { offs.forEach((off) => off()); }
   });
 
-  it("puts Komentiraj in Uz tekst and Indeks, Eksponent and Ukloni oblikovanje in Oblikovanje, once each", () => {
+  it("puts Komentar in Uz tekst and Indeks, Eksponent and Ukloni oblikovanje in Oblikovanje, once each", () => {
     const actions = titled();
-    for (const [label, group] of [["Komentiraj", "Uz tekst"], ["Indeks", "Oblikovanje"], ["Eksponent", "Oblikovanje"], ["Ukloni oblikovanje", "Oblikovanje"]]) {
+    for (const [label, group] of [["Komentar", "Uz tekst"], ["Indeks", "Oblikovanje"], ["Eksponent", "Oblikovanje"], ["Ukloni oblikovanje", "Oblikovanje"]]) {
       expect(actions.filter((action) => action.label === label).map((action) => action.group), label).toEqual([group]);
     }
-    expect(actions.some((action) => action.label === "Komentar")).toBe(false);
+    expect(actions.some((action) => action.label === "Komentiraj")).toBe(false);
   });
 
   it("lists no command of the row twice", () => {
@@ -107,7 +107,7 @@ describe("Svi alati with the tool row's entries", () => {
   });
 
   it("finds the renamed commands by the row's words in the real list", () => {
-    const renamed: [string, string][] = [["Traži", "Pronađi"], ["Za provjeru", "Mjesto za dopunu"], ["Komentar", "Komentiraj"], ["Izvezi", "Izvoz rada"]];
+    const renamed: [string, string][] = [["Traži", "Pronađi"], ["Za provjeru", "Za provjeru"], ["Komentar", "Komentar"], ["Izvezi", "Izvoz rada"]];
     for (const [query, title] of renamed) {
       const found = toolSections(titled(), { query, recentTitle: "", bestTitle: "" }).flatMap((section) => section.items);
       expect(found.map((command) => command.label), query).toContain(title);

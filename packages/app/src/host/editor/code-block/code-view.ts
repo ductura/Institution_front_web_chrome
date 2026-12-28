@@ -7,7 +7,8 @@ import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tipt
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { askForCaption } from "../caption/caption-edit.ts";
-import { highlightRanges, isCodeLanguage, lineCount, type CodeLanguage, type HighlightRange } from "./highlight.ts";
+import { CAPTION_EDIT } from "../../../../../editor-core/src/editor/table-view.ts";
+import { canHighlight, highlightRanges, highlightReady, loadHighlightEngine, isCodeLanguage, lineCount, type CodeLanguage, type HighlightRange } from "./highlight.ts";
 import { codeBlockHr as t } from "./messages.hr.ts";
 import styles from "./CodeBlock.module.css";
 
@@ -32,6 +33,9 @@ export type CodeBlockActions = (block: CodeBlockInfo) => readonly CodeBlockActio
 
 export const codeViewKey = new PluginKey<DecorationSet>("ductura-code-block-view");
 
+// Only mounted views load the grammars. Remember which decoration sets need a repaint
+// without scanning a large document again on every selection or plain-text edit.
+const pending = new WeakSet<DecorationSet>();
 const rangesCache = new WeakMap<PmNode, HighlightRange[] | null>();
 function rangesOf(node: PmNode): HighlightRange[] | null {
   if (rangesCache.has(node)) return rangesCache.get(node)!;
@@ -53,16 +57,23 @@ export type CodeBlockEventDetail = { readonly kind: "edit"; readonly pos: number
 export function highlightDecorations(doc: PmNode): DecorationSet {
   const decorations: Decoration[] = [];
   let listing = 0;
+  let needsEngine = false;
   doc.descendants((node, pos) => {
     if (node.type.name !== "codeBlock") return;
     listing += 1;
     decorations.push(Decoration.node(pos, pos + node.nodeSize, {}, { listing }));
+    if (!highlightReady()) {
+      needsEngine ||= canHighlight(node.textContent, node.attrs.language);
+      return false;
+    }
     for (const range of rangesOf(node) ?? []) {
       decorations.push(Decoration.inline(pos + 1 + range.from, pos + 1 + range.to, { class: range.className }));
     }
     return false;
   });
-  return DecorationSet.create(doc, decorations);
+  const set = DecorationSet.create(doc, decorations);
+  if (needsEngine) pending.add(set);
+  return set;
 }
 
 function listingOf(decorations: readonly Decoration[]): number {
@@ -125,9 +136,14 @@ function drawCodeBlock(initial: PmNode, view: EditorView, getPos: () => number |
     title.append(number);
     if (text !== "") title.append(` ${text}`);
     else if (editable) { const none = document.createElement("i"); none.textContent = t.untitled; title.append(" ", none); }
-    head.replaceChildren(title);
-    if (editable) head.append(headButton(t.languageButton(language === null ? t.languageNoneShort : t.languageNames[language]), edit), headButton(t.captionButton, () => { const pos = getPos(); if (pos !== undefined) askForCaption(view.dom, { pos }); }));
-    head.append(headButton(t.copy, () => { void copy(); }));
+    // A title being written on the sheet (caption/caption-inline.ts) keeps its header; only its number follows the work.
+    const written = editable ? head.querySelector(`[${CAPTION_EDIT}]`) : null;
+    if (written?.previousSibling) written.previousSibling.textContent = `${number.textContent} `;
+    else {
+      head.replaceChildren(title);
+      if (editable) head.append(headButton(t.languageButton(language === null ? t.languageNoneShort : t.languageNames[language]), edit), headButton(t.captionButton, () => { const pos = getPos(); if (pos !== undefined) askForCaption(view.dom, { pos }); }));
+      head.append(headButton(t.copy, () => { void copy(); }));
+    }
     if (language !== null) dom.setAttribute("data-language", language); else dom.removeAttribute("data-language");
     const lines = lineCount(node.textContent);
     gutter.replaceChildren(...(lines > MAX_NUMBERED_LINES ? [] : Array.from({ length: lines }, (_, i) => {
@@ -176,12 +192,37 @@ export function codeViewPlugin(actions: () => CodeBlockActions | undefined): Plu
     state: {
       init: (_config, state) => highlightDecorations(state.doc),
       // Typing plain text outside a code block changes no listing: the decorations only move.
-      apply: (tr, old) => !tr.docChanged ? old : changesPlainTextOnly(tr, (block) => block.type.name === "codeBlock") ? old.map(tr.mapping, tr.doc) : highlightDecorations(tr.doc),
+      apply: (tr, old) => {
+        if (tr.getMeta(codeViewKey) === "highlight") return highlightDecorations(tr.doc);
+        if (!tr.docChanged) return old;
+        if (!changesPlainTextOnly(tr, (block) => block.type.name === "codeBlock")) return highlightDecorations(tr.doc);
+        const mapped = old.map(tr.mapping, tr.doc);
+        if (pending.has(old)) pending.add(mapped);
+        return mapped;
+      },
     },
     view: (view) => {
       let editable = view.editable;
+      let active = true;
+      let requested = false;
+      const needsEngine = () => {
+        const set = codeViewKey.getState(view.state);
+        return set && pending.has(set);
+      };
+      const load = () => {
+        if (requested || !needsEngine()) return;
+        requested = true;
+        void loadHighlightEngine().then(() => {
+          if (!active || view.isDestroyed || !needsEngine()) return;
+          // Recompute from the current state: the user may have edited or removed the block.
+          view.dispatch(view.state.tr.setMeta(codeViewKey, "highlight").setMeta("addToHistory", false));
+        }, () => { /* The uncoloured listing remains editable. */ });
+      };
+      load();
       return {
+        destroy: () => { active = false; },
         update: (next) => {
+          load();
           if (next.editable === editable) return;
           editable = next.editable;
           for (const paint of drawnBlocks.get(next) ?? []) paint();

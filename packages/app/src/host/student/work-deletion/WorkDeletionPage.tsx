@@ -20,6 +20,7 @@ import { daysTo } from "../home/groups";
 import { homeText } from "../home/messages.hr";
 import { LookPage } from "../look/Look";
 import { StudentDenied } from "../read/denied";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import { deletionText as t } from "./messages.hr";
 import { deletionView, reasonLength, type DeletionView, type SubmittedRow } from "./model";
 import look from "../look/look.module.css";
@@ -245,6 +246,7 @@ function stateText(request: DeletionRequest | null, date: (instant: string) => s
 
 function AskForm({ row, busy, onSend, onCancel }: { row: SubmittedRow; busy: boolean; onSend: (reason: string) => void; onCancel: () => void }) {
   const [reason, setReason] = useState("");
+  useUnsentSource((text) => (text === reason ? { fill: false, about: nameOf(row.work) } : null));
   const [error, setError] = useState<string>();
   const field = useRef<HTMLFormElement>(null);
   useEffect(() => { field.current?.querySelector("textarea")?.focus(); }, []);

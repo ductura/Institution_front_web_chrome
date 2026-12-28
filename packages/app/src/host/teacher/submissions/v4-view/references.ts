@@ -2,14 +2,14 @@
 // of a submitted document. Pure: derived from the submitted document each time, nothing is stored or sent. The
 // style is the caller's (work-style.ts reads the one kept at the submission); without it the default (FPZG) is used.
 import {
-  deriveBibliography, deriveFootnoteNotes, formatCitation, type Bibliography, type CitationStyle,
+  deriveBibliography, deriveFootnoteNotes, footnoteWords, formatCitation, withFootnoteContent, type Bibliography, type CitationStyle,
 } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type {
-  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, CitationNodeV3, DocumentNodeV4, InlineNodeV4,
+  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, CitationNodeV3, DocumentNodeV4, FootnoteNodeV4, InlineNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { deriveChapters } from "../../../../../../editor-core/src/document/document/chapters.ts";
 import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "../work-style";
-import { joinedCitations, withVia } from "../../../editor/sources-mention/citation-text";
+import { blockCitations, MISSING_SOURCE, withVia } from "../../../editor/sources-mention/citation-text";
 
 export type References = {
   /** The in-text form of each citation atom (identity of the node in the document). */
@@ -17,12 +17,15 @@ export type References = {
   /** The number of each footnote atom, in document order; in the footnote system also of each citation. */
   readonly footnoteNumbers: ReadonlyMap<InlineNodeV4, number>;
   readonly chapterNumbers: ReadonlyMap<string, string>;
+  /** The words of each note, the citations inside it included. */
   readonly footnotes: readonly string[];
+  /** The notes that hold formatted text or citations, by their place in `footnotes`. */
+  readonly formatted: ReadonlyMap<number, FootnoteNodeV4>;
   /** Entries of the list of literature, each in the style's order. */
   readonly literature: readonly string[];
 };
 
-export const NO_REFERENCES: References = { citations: new Map(), footnoteNumbers: new Map(), chapterNumbers: new Map(), footnotes: [], literature: [] };
+export const NO_REFERENCES: References = { citations: new Map(), footnoteNumbers: new Map(), chapterNumbers: new Map(), footnotes: [], formatted: new Map(), literature: [] };
 
 type Inlines = { readonly children: readonly InlineNodeV4[] };
 const hasChildren = (node: unknown): node is Inlines => Array.isArray((node as Inlines).children);
@@ -40,15 +43,11 @@ export function citationTexts<T extends { readonly type: string }>(
   children: readonly T[], bibliography: Bibliography, style: CitationStyle,
 ): Map<T, string> {
   type Citation = T & CitationNodeV3;
-  const isCitation = (node: T | undefined): node is Citation => node?.type === "citation";
-  const cited = children.filter(isCitation);
-  const lines = cited.map((node) => {
+  const texts = blockCitations(children, (node): node is Citation => node.type === "citation", (node) => {
     const line = formatCitation(node, bibliography, style);
     return line === undefined ? null : withVia(line, node.via);
   });
-  const touches = children.flatMap((node, i) => isCitation(node) ? [isCitation(children[i - 1])] : []);
-  const texts = joinedCitations(lines, touches);
-  return new Map(cited.map((node, i) => [node, texts[i]!]));
+  return new Map([...texts].map(([node, text]) => [node, text ?? MISSING_SOURCE]));
 }
 
 /**
@@ -76,23 +75,36 @@ export function referencesOf(
   }
   // deriveBibliography reads only `nodes[].children` and `sources`: the blocks that hold atoms are enough.
   const bibliography: Bibliography = deriveBibliography(
-    { schemaVersion: 2, nodes: blocks, sources: document.sources } as unknown as CanonicalDocumentV2, style);
+    { schemaVersion: 2, nodes: blocks.map(({ children }) => ({ children: withFootnoteContent(children) })), sources: document.sources } as unknown as CanonicalDocumentV2, style);
   const literature = bibliography.entries.map((entry) => entry.text);
   const citations = new Map<InlineNodeV4, string>();
   const footnoteNumbers = new Map<InlineNodeV4, number>();
+  const formatted = new Map<number, FootnoteNodeV4>();
+  const wordsOf = (note: FootnoteNodeV4, place: number, named?: readonly string[]): string => {
+    if (!note.content) return note.text;
+    // A citation inside a note stays text of that note; the footnote system names its source as its own notes do.
+    const lines = named === undefined ? citationTexts(note.content, bibliography, style)
+      : new Map(note.content.filter((node) => node.type === "citation").map((node, i) => [node, named[i] ?? MISSING_SOURCE]));
+    lines.forEach((line, atom) => citations.set(atom, line));
+    formatted.set(place, note);
+    return footnoteWords(note, (cited) => lines.get(cited) ?? MISSING_SOURCE);
+  };
   if (asNotes) {
     const notes = deriveFootnoteNotes({ nodes: blocks, sources: document.sources } as unknown as CanonicalDocumentV3, style);
-    atoms.filter((atom) => atom.type === "citation" || atom.type === "footnote")
-      .forEach((atom, i) => footnoteNumbers.set(atom, i + 1));
-    return { citations, footnoteNumbers, chapterNumbers, footnotes: notes.map((note) => note.text), literature };
+    const texts = notes.map((note) => note.text);
+    atoms.filter((atom) => atom.type === "citation" || atom.type === "footnote").forEach((atom, i) => {
+      footnoteNumbers.set(atom, i + 1);
+      if (atom.type === "footnote") texts[i] = wordsOf(atom, i, notes[i]!.inside ?? []);
+    });
+    return { citations, footnoteNumbers, chapterNumbers, footnotes: texts, formatted, literature };
   }
   for (const { children } of blocks) citationTexts(children, bibliography, style).forEach((line, atom) => citations.set(atom, line));
   const footnotes: string[] = [];
   for (const atom of atoms) {
     if (atom.type === "footnote") {
-      footnotes.push(atom.text);
+      footnotes.push(wordsOf(atom, footnotes.length));
       footnoteNumbers.set(atom, footnotes.length);
     }
   }
-  return { citations, footnoteNumbers, chapterNumbers, footnotes, literature };
+  return { citations, footnoteNumbers, chapterNumbers, footnotes, formatted, literature };
 }

@@ -17,6 +17,7 @@ import prototype from "./Prototip.module.css";
 import "@ductura/ui/editor-fonts.css";
 import "./ogl-base.css";
 import "./prototype-look.css";
+import "./editor-black.css";
 import {
   DEFAULT_VIEW, markEditorLook, readWidths, shellCss, watchWidths, type ShellView as View,
 } from "./shell-model";
@@ -61,7 +62,7 @@ export function ShellView({ children, editable = true, historyAvailable = true }
   // Typing is off while only the headings are shown: the editor is inert for that time.
   useEffect(() => {
     if (!view.outlineOnly) return;
-    const editors = Array.from(document.querySelectorAll<HTMLElement>(".ProseMirror"));
+    const editors = Array.from(document.querySelectorAll<HTMLElement>("#sadrzaj .ProseMirror"));
     editors.forEach((e) => { e.inert = true; });
     return () => editors.forEach((e) => { e.inert = false; });
   }, [view.outlineOnly]);

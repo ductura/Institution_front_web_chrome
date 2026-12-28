@@ -40,6 +40,8 @@ export type IsolatedEdit = {
     /** Suggestions are calculated against the live document; restores need only the evidence boundary. */
     publishBefore?: boolean;
     restoreFromRevision?: number;
+    /** Asked until the change is applied: false gives the sheet back at once and applies nothing. */
+    wanted?: () => boolean;
   }): Promise<IsolatedEditResult<T>>;
 };
 
@@ -54,6 +56,9 @@ type Run = {
   signedOut(): boolean;
 };
 
+/** The longest the sheet stays held for the server's answers. */
+export const ISOLATED_EDIT_MS = 20_000;
+
 const heldEditors = new WeakSet<Editor>();
 
 /** Serializes special edits through the ordinary recorder, journal, drain and receipt verifier. */
@@ -61,14 +66,17 @@ export function createIsolatedEdit(deps: {
   read(): Run | null;
   flush(): Promise<void>;
   project(transaction: Transaction): SheetDocument | null;
+  /** All waiting for the server while the sheet is held, taken together. */
   withinMs?: number;
   pollMs?: number;
+  /** The sheet is held and takes no typing (true), or is given back (false). */
+  onHold?(held: boolean): void;
 }): IsolatedEdit {
-  const within = deps.withinMs ?? 20_000;
+  const within = deps.withinMs ?? ISOLATED_EDIT_MS;
   const poll = deps.pollMs ?? 50;
-  const wait = async <T>(run: Run, read: () => T | null | Promise<T | null>): Promise<T | null> => {
-    const until = Date.now() + within;
-    while (run.current()) {
+  const wait = async <T>(run: Run, read: () => T | null | Promise<T | null>, until: number,
+    wanted: () => boolean = () => true): Promise<T | null> => {
+    while (run.current() && wanted()) {
       const value = await read();
       if (value !== null) return value;
       const state = run.evidence.snapshot();
@@ -80,7 +88,7 @@ export function createIsolatedEdit(deps: {
 
   const executor = {
     async run<T>(operation: (context: IsolatedEditContext) => Promise<T>,
-      options: { publishBefore?: boolean; restoreFromRevision?: number } = {}, onTemporaryHold?: () => void): Promise<IsolatedEditResult<T>> {
+      options: { publishBefore?: boolean; restoreFromRevision?: number; wanted?: () => boolean } = {}, onTemporaryHold?: () => void): Promise<IsolatedEditResult<T>> {
       const owner = deps.read();
       const run = owner && { ...owner, current: () => {
         const current = owner.current();
@@ -120,10 +128,14 @@ export function createIsolatedEdit(deps: {
         filterTransaction: (transaction) => !transaction.docChanged || permitted !== null,
       }));
       editor.setEditable(false, false);
+      deps.onHold?.(true);
       try {
         await deps.flush();
         await evidence.locallySettled();
-        const before = await wait(run, () => evidence.boundary());
+        // One limit for every answer below, so slow ones never add up.
+        const until = Date.now() + within;
+        const wanted = options.wanted ?? (() => true);
+        const before = await wait(run, () => evidence.boundary(), until, wanted);
         if (!before || !run.current()) return failure();
         const initial = editor.state.doc;
         const beforeBytes = canonicalizeJcs(before);
@@ -133,7 +145,7 @@ export function createIsolatedEdit(deps: {
           const publisher = run.publisher;
           if (!publisher) return failure();
           publisher.offer(before.document);
-          const published = await wait(run, () => publisher.confirmed(before.document) ? true : null);
+          const published = await wait(run, () => publisher.confirmed(before.document) ? true : null, until, wanted);
           if (!published || !run.current()) return failure();
         }
         const seen = new Map<string, number>();
@@ -222,18 +234,21 @@ export function createIsolatedEdit(deps: {
         };
         let value: T;
         let decisionTimer: ReturnType<typeof setTimeout> | undefined;
+        let wantedTimer: ReturnType<typeof setInterval> | undefined;
         try {
           value = await Promise.race([
             operation(context),
             new Promise<never>((_resolve, reject) => {
-              decisionTimer = setTimeout(() => { cancelled = true; reject(new Error("isolated decision timed out")); }, within);
+              const stop = (why: string) => { cancelled = true; reject(new Error(why)); };
+              decisionTimer = setTimeout(() => stop("isolated decision timed out"), Math.max(0, until - Date.now()));
+              if (options.wanted) wantedTimer = setInterval(() => { if (!applied && !wanted()) stop("isolated edit no longer wanted"); }, poll);
             }),
           ]);
         } catch {
           cancelled = true;
           await flushApplied();
           return failure();
-        } finally { canApply = false; clearTimeout(decisionTimer); }
+        } finally { canApply = false; clearTimeout(decisionTimer); clearInterval(wantedTimer); }
         if (!run.current()) { await flushApplied(); return failure(); }
         if (!applied) return { kind: "unchanged", value, before };
         await deps.flush();
@@ -242,15 +257,15 @@ export function createIsolatedEdit(deps: {
         target = await evidence.isolatedTarget(before, targetDocument);
         if (!target || canonicalizeJcs(target.document) !== canonicalizeJcs(targetDocument)) return failure();
         acknowledged = seen.get(target.segmentHash!) === target.revision;
-        const receipt = async (): Promise<"confirmed" | "waiting" | "signedOut"> => {
+        const receipt = async (limit = Date.now() + within): Promise<"confirmed" | "waiting" | "signedOut"> => {
           if (!run.current()) { if (run.signedOut()) off(); return run.signedOut() ? "signedOut" : "waiting"; }
           if (acknowledged) { off(); return "confirmed"; }
-          await wait(run, () => acknowledged ? true : null);
+          await wait(run, () => acknowledged ? true : null, limit);
           if (!run.current()) { if (run.signedOut()) off(); return run.signedOut() ? "signedOut" : "waiting"; }
           if (acknowledged) { off(); return "confirmed"; }
           return "waiting";
         };
-        const answer = await receipt();
+        const answer = await receipt(until);
         const captured = target;
         const restore = options.restoreFromRevision === undefined ? {} : {
           recordRestore: async (): Promise<"confirmed" | "waiting" | "signedOut" | "refused"> => {
@@ -264,7 +279,7 @@ export function createIsolatedEdit(deps: {
         if (answer === "confirmed") return { kind: "confirmed", value, before, after: target, ...restore };
         if (answer === "signedOut") return failure();
         keepReceipt = true;
-        return { kind: "pending", value, before, target, receipt, ...restore };
+        return { kind: "pending", value, before, target, receipt: () => receipt(), ...restore };
       } catch {
         if (applied) {
           try { await flushApplied(); } catch { /* The existing save notice retains the failure. */ }
@@ -278,6 +293,7 @@ export function createIsolatedEdit(deps: {
           editor.unregisterPlugin(key);
           if (run.canResumeEditing?.() ?? run.current()) editor.setEditable(true, false);
         }
+        deps.onHold?.(false);
         finished = true;
       }
     },

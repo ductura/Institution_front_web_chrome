@@ -19,10 +19,10 @@ export function commitFixWithPoint(editor: Editor | null, id: string | undefined
     const valid = () => current() && !editor.isDestroyed && !editor.view.composing && editor.state.doc === transaction.before;
     const result = await isolated.run(async context => {
       if (context.editor !== editor || !valid() || !context.current() || context.before.revision < 1) return false;
-      const point = await save(id, t.name);
+      const point = await save(id, t.name, undefined, context.before.revision);
       if ((point.kind !== "saved" && point.kind !== "alreadySaved") || point.revision !== context.before.revision) return false;
       return valid() && context.current() && context.apply(transaction);
-    });
+    }, { wanted: valid });
     if (result.kind === "confirmed" && result.value) return { applied: true };
     if (result.kind === "unchanged") return stopped;
     if (result.kind === "pending" || result.kind === "confirmed" || result.applied) return { applied: true, message: t.check };

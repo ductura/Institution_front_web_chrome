@@ -14,6 +14,7 @@ import {
   SAFE_LINK, citer, endsWithLiterature, labelsOf, listPlaces, nodesOf, xmlSafe, type ExportDocument, type Labels, type ListPlace,
 } from "./local-model";
 import { localExportText as t } from "./messages.hr";
+import { everyRowFits } from "./table-fit";
 
 export type LocalImage = {
   readonly bytes: Uint8Array; readonly mediaType: "image/png" | "image/jpeg";
@@ -48,16 +49,22 @@ class Unsupported extends Error {
   constructor(readonly reason: "image" | "unsupported") { super(reason); }
 }
 
+type Relation = { id: string; type: string; target: string; external: boolean };
+
 type Ctx = {
   readonly labels: Labels;
   readonly captions: CaptionPlaces;
   readonly cite: ReturnType<typeof citer>;
   readonly images: ReadonlyMap<string, LocalImage>;
+  /** The runs of each footnote. */
   readonly footnotes: string[];
-  readonly rels: { id: string; type: string; target: string; external: boolean }[];
+  readonly rels: Relation[];
+  /** Footnotes are a part of their own, so a link in one is a relation of that part. */
+  readonly footnoteRels: Relation[];
   readonly media: { name: string; data: Uint8Array }[];
   readonly notes: Set<ExportNote>;
   textWidth: number;
+  textHeight: number;
 };
 
 function relation(ctx: Ctx, type: string, target: string, external = false): string {
@@ -70,8 +77,8 @@ function relation(ctx: Ctx, type: string, target: string, external = false): str
 
 /** A run of text; line breaks and tabs become their own elements. */
 function run(text: string, props = ""): string {
-  const parts = text.split(/(\r\n|\n|\r|\t)/).map((p) =>
-    p === "\t" ? "<w:tab/>" : p === "\n" || p === "\r" || p === "\r\n" ? "<w:br/>" : p === "" ? "" : `<w:t xml:space="preserve">${xmlSafe(p)}</w:t>`);
+  const parts = text.split(/(\r\n|\n|\r|\t|\u00ad|\u2011)/).map((p) =>
+    p === "\t" ? "<w:tab/>" : p === "\u00ad" ? "<w:softHyphen/>" : p === "\u2011" ? "<w:noBreakHyphen/>" : p === "\n" || p === "\r" || p === "\r\n" ? "<w:br/>" : p === "" ? "" : `<w:t xml:space="preserve">${xmlSafe(p)}</w:t>`);
   return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}${parts.join("")}</w:r>`;
 }
 
@@ -99,6 +106,7 @@ function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): 
 const MATH_FONT = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>';
 
 function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string {
+  const cites = ctx.cite.inBlock(children);
   return children.map((c) => {
     switch (c.type) {
       case "text": return textRun(c.text, c.marks, ctx, extra);
@@ -106,7 +114,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
         ctx.notes.add("formula-as-tex");
         return run(c.tex, MATH_FONT);
       case "footnote": {
-        ctx.footnotes.push(c.text);
+        ctx.footnotes.push(c.content ? run(" ") + inline(c.content, { ...ctx, rels: ctx.footnoteRels }) : run(` ${c.text}`));
         return `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${ctx.footnotes.length}"/></w:r>`;
       }
       case "crossReference": {
@@ -115,7 +123,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
         return run(text ?? t.brokenReference, extra);
       }
       case "citation": {
-        const text = ctx.cite.inText(c.sourceId, c.locator);
+        const text = cites.get(c) ?? null;
         if (text === null) ctx.notes.add("broken-citation");
         return run(text ?? t.brokenCitation, extra);
       }
@@ -153,6 +161,14 @@ function table(node: TableNode, ctx: Ctx): string {
     : Array<number>(columns).fill(Math.floor(tableWidth / columns));
   const gridWidth = (from: number, span: number) => gridWidths.slice(from, from + span).reduce((sum, width) => sum + width, 0);
   const three = ctx.captions.tableLines === "three";
+  // The first row is never marked: under a caption that stays with it LibreOffice can leave out the row after it. Its
+  // paragraphs keep their lines together instead.
+  const whole = everyRowFits(node, gridWidth, ctx.textHeight);
+  // With an area merged over rows, LibreOffice can lose text for the sake of a repeated heading row.
+  const repeats = node.header && !node.merges?.some((m) => m.rowSpan > 1);
+  // LibreOffice may lose subsequent rows when the first body row below a
+  // repeated heading exactly fills the page. Only keep its text lines together.
+  const firstWhole = repeats ? 2 : 1;
   const rows = node.rows.map((row, r) => {
     let cells = "";
     for (let c = 0; c < columns;) {
@@ -161,7 +177,7 @@ function table(node: TableNode, ctx: Ctx): string {
       const origin = !merge || (merge.row === r && merge.column === c);
       const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color
         ?? (node.header && r === 0 ? node.headerFill : undefined)
-        ?? (node.stripes && r > 0 && r % 2 === 0 ? "#f2f2f2" : undefined);
+        ?? (node.stripes && r % 2 === (node.header ? 0 : 1) && r > 0 ? "#f2f2f2" : undefined);
       // A covered cell is empty in a valid table; text found there is still written, never dropped.
       const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
@@ -169,11 +185,12 @@ function table(node: TableNode, ctx: Ctx): string {
       const underHeading = three && node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
       cells += `<w:tc><w:tcPr><w:tcW w:w="${gridWidth(c, span)}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
-        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", node.columnAligns?.[c] && node.columnAligns[c] !== "left" ? `<w:jc w:val="${node.columnAligns[c]}"/>` : "")}</w:tc>`;
+        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", (whole && r < firstWhole ? "<w:keepLines/>" : "") + (node.columnAligns?.[c] && node.columnAligns[c] !== "left" ? `<w:jc w:val="${node.columnAligns[c]}"/>` : ""))}</w:tc>`;
       c += span;
     }
     const minHeight = node.rowHeights?.[r] ?? 0;
-    const props = (minHeight > 0 ? `<w:trHeight w:val="${minHeight * 20}" w:hRule="atLeast"/>` : "") + (node.header && r === 0 ? "<w:tblHeader/>" : "");
+    const props = (whole && r >= firstWhole ? "<w:cantSplit/>" : "")
+      + (minHeight > 0 ? `<w:trHeight w:val="${minHeight * 20}" w:hRule="atLeast"/>` : "") + (repeats && r === 0 ? "<w:tblHeader/>" : "");
     return `<w:tr>${props ? `<w:trPr>${props}</w:trPr>` : ""}${cells}</w:tr>`;
   }).join("");
   const borders = (three ? ["top", "bottom"] : ["top", "left", "bottom", "right", "insideH", "insideV"]).map(line).join("");
@@ -323,10 +340,10 @@ function stylesXml(): string {
     + "</w:styles>";
 }
 
-function footnotesXml(texts: readonly string[]): string {
+function footnotesXml(footnotes: readonly string[]): string {
   const separator = (id: number, kind: string) => `<w:footnote w:type="${kind}" w:id="${id}"><w:p><w:r><w:${kind}/></w:r></w:p></w:footnote>`;
-  const notes = texts.map((text, i) =>
-    `<w:footnote w:id="${i + 1}">${styled("FootnoteText", `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>${run(` ${text}`)}`)}</w:footnote>`).join("");
+  const notes = footnotes.map((text, i) =>
+    `<w:footnote w:id="${i + 1}">${styled("FootnoteText", `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>${text}`)}</w:footnote>`).join("");
   return `${HEAD}<w:footnotes ${NS}>${separator(-1, "separator")}${separator(0, "continuationSeparator")}${notes}</w:footnotes>`;
 }
 
@@ -335,7 +352,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const margins = input.marginsCm ?? DEFAULT_MARGINS;
   const ctx: Ctx = {
     labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
-    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0, captions: input.captions ?? USUAL_CAPTIONS,
+    footnotes: [], rels: [], footnoteRels: [], media: [], notes: new Set(), textWidth: 0, textHeight: 0, captions: input.captions ?? USUAL_CAPTIONS,
   };
   for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);
   const footer = relation(ctx, "footer", "footer1.xml");
@@ -364,6 +381,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
     nodesOf(doc).forEach((node, i) => {
       turn((node.type === "table" || node.type === "image") && node.landscape);
       ctx.textWidth = widthOf(landscape);
+      ctx.textHeight = (landscape ? PAGE.width : PAGE.height) - twips(margins.top) - twips(margins.bottom);
       body += block(node, places[i]!, lists.ids[i]!, ctx);
     });
     literature = ctx.cite.entries();
@@ -382,11 +400,13 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const overrides = [["document", "document.main"], ["styles", "styles"], ["numbering", "numbering"], ["footnotes", "footnotes"], ["footer1", "footer"]]
     .map(([name, type]) => `<Override PartName="/word/${name}.xml" ContentType="${word}${type}+xml"/>`).join("");
   const relations = (list: readonly string[]) => `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.join("")}</Relationships>`;
+  const relationXml = (r: Relation) => `<Relationship Id="${r.id}" Type="${REL}${r.type}" Target="${xmlSafe(r.target)}"${r.external ? ' TargetMode="External"' : ""}/>`;
   const bytes = await writeZip([
     part("[Content_Types].xml", `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>${overrides}</Types>`),
     part("_rels/.rels", relations([`<Relationship Id="rId1" Type="${REL}officeDocument" Target="word/document.xml"/>`])),
     part("word/document.xml", `${HEAD}<w:document ${NS}><w:body>${body}${sectionProps(landscape, sections === 0)}</w:body></w:document>`),
-    part("word/_rels/document.xml.rels", relations(ctx.rels.map((r) => `<Relationship Id="${r.id}" Type="${REL}${r.type}" Target="${xmlSafe(r.target)}"${r.external ? ' TargetMode="External"' : ""}/>`))),
+    part("word/_rels/document.xml.rels", relations(ctx.rels.map(relationXml))),
+    ...(ctx.footnoteRels.length > 0 ? [part("word/_rels/footnotes.xml.rels", relations(ctx.footnoteRels.map(relationXml)))] : []),
     part("word/styles.xml", stylesXml()),
     part("word/numbering.xml", numberingXml(lists.starts)),
     part("word/footnotes.xml", footnotesXml(ctx.footnotes)),

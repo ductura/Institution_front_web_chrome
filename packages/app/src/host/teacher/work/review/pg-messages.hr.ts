@@ -6,21 +6,21 @@ import type { OriginKind } from "../../../shared/provenance/origin";
 export const pgMessages = {
   // PG-3: the three notions next to the shares.
   compositionHeading: "Sastav teksta",
-  compositionIntro: "Kako je tekst rada ušao u Ducturu. Student vidi isti sastav postotaka na svojoj stranici.",
+  compositionIntro: "Udjeli se računaju prema broju znakova u svim zabilježenim promjenama rada.",
   compositionCaption: "Sastav teksta po načinu unosa",
   colKind: "Način unosa",
   colShare: "Udio",
   colMeans: "Što znači",
   colNotMeans: "Što ne znači",
   notProof: "nije dokaz autorstva",
-  compositionEmpty: "U radu još nema teksta, pa sastava nema.",
+  compositionEmpty: "Nema dovoljno podataka za izračun udjela.",
   compositionLoading: "Učitavam sastav teksta…",
   compositionUnavailable: "Sastav teksta trenutačno nije moguće dohvatiti. To ne znači da podataka nema.",
   compositionNotGiven: "Poslužitelj sastav teksta za ovaj rad ne daje.",
   retry: "Pokušaj ponovno",
   helpSummary: "Kako čitati ovaj prikaz",
   helpBody: [
-    "Postoje tri odvojena pojma: podrijetlo (kako je tekst ušao u Ducturu), podudaranje (obična usporedba s odgovorom Asistenta) i udio u sastavu (koliki dio teksta ulazi u koju vrstu).",
+    "Podrijetlo opisuje kako je tekst unesen u Ducturu. Pri provjeri podudaranja tekst se uspoređuje s odgovorom Asistenta. Udio pokazuje koliki dio znakova iz zabilježenih promjena pripada pojedinoj vrsti.",
     "Nijedan postotak nije dokaz autorstva, ne ulazi u ocjenu ni u izvoz i ne mijenja predaju.",
     "Ductura ne zna tko je tipkao i ne otkriva alate izvan sebe. Zaključak ostaje vama, nakon razgovora sa studentom.",
   ],
@@ -48,6 +48,9 @@ export const pgMessages = {
   placesHeading: "Važna mjesta",
   placesIntro: "Mjesta u zapisu na koja se vrijedi osvrnuti. Reprodukcija se ne pokreće sama; zadana brzina je 1×.",
   placesCaption: "Važna mjesta u zapisu",
+  // R-172 with R-112: the threshold a listed paste passed, and that nothing follows from it by itself.
+  placesThreshold: (threshold: string): string =>
+    `Lijepljenje se ovdje navodi kad je u jednoj radnji dulje od ${threshold}. Popis ne kaže odakle je tekst i iz njega ništa ne slijedi samo od sebe; o radu odlučujete Vi.`,
   colWhen: "Otprilike u",
   colWhat: "Što je zabilježeno",
   colJump: "Reprodukcija",

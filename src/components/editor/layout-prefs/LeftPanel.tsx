@@ -148,6 +148,8 @@ export function SheetChapterAction() {
 /** `footer` (ED-37) stands under the sections in every layout, as the prototype's rail footer. */
 export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history" | "chapter" | "footer" | "top" | "thesis", ReactNode>> & {
   // `top` (ED-PROTOTIP-USKLADI) stands above the structure in every layout: the prototype's "Sljedeći korak".
+  /** The student's "Povijest rada": one row that opens the window with the versions, the copies and the restore. `history` is a part drawn in the column (the teacher's timeline). */
+  openHistory?: () => void;
   // ED-PROTO-JEDNAKO (L4, L6): `railTools` is "Traži naslov" with its chips, drawn under the head of "Struktura"; the query is the
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   /** Panel uređivača: the first of "Što sada" as a gold card over the chapters. */
@@ -272,6 +274,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   // STUD-2: the find row and the (?) only where a host can open them (not in a read-only view).
   const canFind = useDialogOffered("palette");
   const canHelp = useDialogOffered("shortcuts");
+  // ED-POB-69: where the one window of view modes can open, "Prikaz" is its door and holds no menu of its own.
+  const oneWindow = useDialogOffered("reading");
   const longest = Math.max(1, ...data.headings.flatMap((heading, index) => (heading.level === 2 ? [data.words?.[index] ?? 0] : [])));
   const wordsByPosition = new Map(data.headings.map((heading, index) => [heading.pos, data.words?.[index]]));
   // ED-70 "Potpoglavlja": a chapter is folded by the chosen mode, flipped by its own button. Choosing a
@@ -623,6 +627,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
                   {groups.includes("notes") && <Details summary={leftHr.groups.notes} data-rail-group="notes">{groupBody("notes")}</Details>}
                   {groups.includes("history") && <Details summary={leftHr.groups.history} data-rail-group="history">{groupBody("history")}</Details>}
                 </>}
+            {/* The third of the package's rows holds nothing of its own here: like the sample's, it opens the window. */}
+            {sections.openHistory && <Button tone="quiet" className={rail.row} data-rail-open="history" aria-haspopup="dialog" onClick={sections.openHistory}>
+              <span>{leftHr.groups.history}</span></Button>}
           </div>
         </>}
     </div>
@@ -631,8 +638,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
     <div className={styles.panelHeading} data-rail-variant="">
       <details data-rail-view="" ref={viewRef} onKeyDown={closeView} onClick={closeViewOnChoice}
         onToggle={(event) => { if (event.currentTarget.open && document.activeElement?.tagName === "SUMMARY") event.currentTarget.querySelector<HTMLElement>("[role=\"menuitemradio\"][aria-checked=\"true\"]")?.focus(); }}>
-        <summary>{leftHr.tools.view}</summary>
-        <PrikazMenu layout={layout} onLayout={onLayout} settings={settings} onPicked={closeViewMenu} />
+        <summary {...(oneWindow ? { "aria-haspopup": "dialog" as const, onClick: (event: MouseEvent) => { event.preventDefault(); requestDialog("reading"); } } : {})}>{leftHr.tools.view}</summary>
+        {!oneWindow && <PrikazMenu layout={layout} onLayout={onLayout} settings={settings} onPicked={closeViewMenu} />}
       </details>
       {editor && canHelp && <Button tone="quiet" className="outline__mini" data-rail-help="" aria-label={leftHr.tools.shortcuts} title={leftHr.tools.shortcuts}
         aria-keyshortcuts="Control+/" onClick={() => requestDialog("shortcuts")}><span aria-hidden="true" /></Button>}</div>

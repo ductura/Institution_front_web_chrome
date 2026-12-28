@@ -1,8 +1,8 @@
 /* The teacher's bibliography inside the narrow review panel. */
-.root { min-width: 0; overflow-wrap: anywhere; font: 400 .9rem/1.45 "Ductura UI", sans-serif; color: var(--ink); }
+.root { min-width: 0; overflow-wrap: anywhere; font: 400 var(--fs-ui)/1.45 var(--ff-ui); color: var(--ink); }
 .root p { margin: 0 0 8px; }
-.muted { color: var(--ink-2); font-size: .83rem; }
-.alert { color: var(--error); background: var(--error-soft); border-radius: var(--radius-sm); padding: 6px 8px; font-size: .86rem; }
+.muted { color: var(--ink-2); font-size: var(--fs-ui); }
+.alert { color: var(--error); background: var(--error-soft); border-radius: var(--radius-sm); padding: 6px 8px; font-size: var(--fs-ui); }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
 .row > button { flex: 1 1 7rem; }
 .root > section, .root .rpd {
@@ -11,10 +11,10 @@
 }
 .root > section { gap: 4px; padding-block: 10px 4px; }
 .root > section::before, .root > section::after { content: none; }
-.root > section > h3 { margin: 0; font: 550 .92rem/1.4 "Ductura UI", sans-serif; }
+.root > section > h3 { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
 .root .rpd > summary {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 0;
-  cursor: pointer; list-style: none; font-weight: 550; border: 0;
+  cursor: pointer; list-style: none; font-weight: 500; border: 0;
 }
 .rpd > summary::-webkit-details-marker { display: none; }
 .root .rpd > div { padding: 0 0 8px; min-width: 0; grid-template-columns: minmax(0, 1fr); }

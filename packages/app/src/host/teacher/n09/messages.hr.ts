@@ -81,6 +81,10 @@ export const n09Messages = {
     other: "zalijepljeno, editor opazio: običan tekst (nije dokaz autorstva)",
   },
   sourceGap: "praznina u zapisu",
+  /** R-143: said beside the mark of a gap, with no guess and no weighing. */
+  gapCause: "Uzrok nepoznat.",
+  /** R-132: the minute the server accepted the last part it holds; it cannot know what is still on the device. */
+  received: (at: string): string => `Poslužitelj je primio zapis do ${at}.`,
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
   marksLabel: "Oznake na crti",
   markPaste: (n: number, chars: string): string => `Zalijepljeno, promjena ${n}, ${chars}`,
@@ -147,6 +151,8 @@ export const n09Messages = {
   barSearch: "Pretraži zapis",
   barSearchShort: "Pretraži",
   barLook: "Izgled",
+  barPrevious: "Natrag na prethodni pogled",
+  barPreviousShort: "Prethodni pogled",
   barTextOnly: "Samo tekst",
   changeWord: "Promjena",
   popLegend: "Što znače oznake",

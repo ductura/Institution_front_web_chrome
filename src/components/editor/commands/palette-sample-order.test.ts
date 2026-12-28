@@ -43,7 +43,8 @@ describe("Svi alati", () => {
     expect(keys.length).toBeGreaterThan(100);
     // Every name of the sample is still there.
     const labels = new Set(actions.map((a) => a.label));
-    for (const entry of SAMPLE_COMMANDS) expect(labels, entry.name).toContain(entry.name);
+    // NAR-4: a command the sample names otherwise is listed under the one name of the command.
+    for (const entry of SAMPLE_COMMANDS) expect(labels, entry.name).toContain(sampleTitle(entry.ours ?? "", entry.name));
   });
 
   it("knows the place, the sentence and the button of every tool the palette may ever list", () => {
@@ -71,6 +72,10 @@ describe("Svi alati", () => {
     expect(actions.find((a) => a.id === "sample:bookmark")?.disabled).toBe(false);
     expect(actions.find((a) => a.id === "sample:duplicate")?.disabled).toBe(true);
     expect(actions.find((a) => a.id === "sample:variant")?.disabled).toBe(false);
+  });
+
+  it("gives the two conversions an icon, not the plain circle", () => {
+    for (const id of ["convert", "toTable"]) expect(commandGlyph(id), id).not.toBe(commandGlyph("unknown-id"));
   });
 
   it("keeps the sample entries out of a read-only work", () => {

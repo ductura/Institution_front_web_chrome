@@ -1,13 +1,29 @@
 /* PROC-DODATAK-WORD: the link with one Word document and what arrived from it. */
 .main,.link,.records,.replay{display:grid;gap:14px;align-content:start}
 .main{gap:28px}
-.state{font:500 21px/1.35 var(--head);letter-spacing:-.01em;text-wrap:pretty}
+.state{font:500 var(--fs-title-sm)/1.35 var(--head);letter-spacing:-.01em;text-wrap:pretty}
 .code{display:grid;gap:8px;max-width:520px}
-.code>span{font:500 46px/1.15 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.03em;user-select:all}
+.code>span{font:500 var(--fs-hero)/1.15 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.03em;user-select:all}
 .what{color:var(--ink-3)}
 .what.what{margin-top:-14px}
 /* The text of a snapshot keeps its line ends and wraps long words. */
 .text.text{padding:40px 48px;white-space:pre-wrap}
-@media(max-width:640.98px){.code>span{font-size:38px}.text.text{padding:26px 22px}}
+@media(max-width:640.98px){.code>span{font-size:var(--fs-hero)}.text.text{padding:26px 22px}}
+/* The received snapshots are rows with a line under each: no frame and no lines between the columns. */
+.wrap{max-width:100%;overflow-x:auto}
+.wrap:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.table{width:100%;border-collapse:collapse;text-align:left}
+.table :is(th,td){padding:10px 16px 10px 0;border:0;border-bottom:1px solid var(--rule);vertical-align:top;font-weight:400}
+.table :is(th,td):last-child{padding-inline-end:0}
+.table thead th{color:var(--ink-3);font-size:var(--fs-ui)}
+.table tbody th{font-weight:600;font-size:var(--fs-ui)}
 .table button{min-height:24px;padding:0}
-@media(max-width:640.98px){.table{--cell-pad:10px 8px}.table :is(th,td){font-size:13px}.table button{min-height:44px}}
+.table th,.table td:last-child{white-space:nowrap}
+/* On a narrow screen a snapshot is read from top to bottom; the column names stay for a screen reader. */
+@media(max-width:640.98px){
+.table thead{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+.table,.table :is(tbody,tr,th,td){display:block}
+.table tr{padding-block:10px;border-bottom:1px solid var(--rule)}
+.table :is(th,td){padding:2px 0;border:0;font-size:var(--fs-ui)}
+.table button{min-height:44px}
+}

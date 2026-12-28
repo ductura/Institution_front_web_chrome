@@ -1,5 +1,7 @@
-.log { margin-block: 16px; border-block: 1px solid var(--rule-2, currentColor); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
-.log summary { cursor: pointer; padding-block: 12px; font-weight: 600; }
+.log { margin: 0; border-bottom: 1px solid var(--rule-2, currentColor); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.log summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; cursor: pointer; font-weight: 600; font-size: 15.5px; }
+.log summary::after { content: "+" / ""; color: var(--accent); font-size: 20px; font-weight: 400; }
+.log[open] summary::after { content: "−" / ""; }
 .log p { margin: 0 0 12px; color: var(--ink-2); }
 .log h2 { font: inherit; font-weight: 600; margin: 16px 0 8px; }
 .log ul { margin: 0; padding: 0; list-style: none; }

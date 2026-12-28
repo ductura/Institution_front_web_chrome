@@ -13,6 +13,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { StudentPortfolio } from "../../student/portfolio/PortfolioReflections";
 import { StudentAudio } from "../../studio-audio/StudentAudio";
 import { evidencePosition } from "../../defence";
+import { readStudentHistory } from "../../student/submission/history/contract";
+import { createApi } from "@/client/api";
+import { deviceOwner } from "@/client/device-forget";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, type TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
@@ -33,7 +36,7 @@ import { chapterNameAt, useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
 import styles from "./comments.module.css";
 import { commentsHr as t } from "./messages.hr";
-import type { Comment, Place, Selection } from "./model";
+import { lastSubmissionAt, type Comment, type Place, type Selection } from "./model";
 import { readMyChanges } from "./my-changes";
 import { feedKey, type StudentFeed, type PanelSnapshot } from "./student-feed";
 import { commentsPort } from "./port";
@@ -395,14 +398,22 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
   const chapter = useChapterScope(editor);
 
   // ED-42 („Novo”): the last visit is kept in this browser only. It is read once when the card opens,
-  // so what was new stays marked while the card is open, and recorded when the card closes or the
-  // page is left. Without a record (first visit, storage off) nothing is claimed new.
+  // so what was new stays marked while the card is open, and recorded each time the card has read its
+  // list, never at the end of the page. Without a record (first visit, storage off) nothing is claimed new.
   const [seen] = useState(() => readSeen(browserSeenStorage(), documentId));
-  const onSeen = useCallback(() => { writeSeen(browserSeenStorage(), documentId, Date.now()); }, [documentId]);
-  useEffect(() => {
-    window.addEventListener("pagehide", onSeen);
-    return () => window.removeEventListener("pagehide", onSeen);
-  }, [onSeen]);
+  const [owner] = useState(() => deviceOwner());
+  const onSeen = useCallback(() => {
+    if (deviceOwner() === owner) writeSeen(browserSeenStorage(), documentId, Date.now());
+  }, [documentId, owner]);
+
+  // WorkEditorPage passes the assignment ID as notesId. A document ID is never an assignment fallback.
+  const readSubmissionAt = useCallback(async () => {
+    if (!notesId || !current()) return null;
+    const result = await readStudentHistory(createApi(), notesId);
+    if (!current()) return null;
+    if (result.kind === "session-expired") setEnded(true);
+    return result.kind === "ready" ? lastSubmissionAt(result.history.events, documentId) : null;
+  }, [notesId, current, documentId]);
 
   // ED-D-PRIJEDLOG: a suggestion carried on a comment is decided on its card, through the same steps as a proposal.
   const [linked, setLinked] = useState<ReadonlySet<string>>(() => new Set());
@@ -431,8 +442,8 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
       {editor && !submitted && same !== null && <SameElsewhere key={same} editor={editor} text={same} onClose={() => setSame(null)} />}
-      <CommentsPanel key={submitted ? "submitted" : "writing"} replyMemory={replyMemory} onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
-        seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
+      <CommentsPanel key={JSON.stringify([submitted, notesId])} replyMemory={replyMemory} onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
+        seen={seen} readSubmissionAt={readSubmissionAt} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />
       <div data-mentor-rows="">

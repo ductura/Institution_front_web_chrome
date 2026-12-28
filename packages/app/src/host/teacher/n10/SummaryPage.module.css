@@ -1,11 +1,104 @@
-/* Daniel 8. 12.: the summary breathes; each section stands apart, and its text sits clear of its cards. */
+/* "Kako je rad nastao" (Daniel 27. 12. 2026.): like the replay, without cards: a title and rows parted by 1 px rules,
+   the places of the record beside them on a desktop and after them on a phone. */
+.wrap { display: grid; grid-template-rows: auto 1fr; min-width: 0; --ff-display: var(--font-display-plain), Georgia, serif; --fw-heading: 500; }
+/* The replay's bar stays on top; its sheet would stretch a box of its class over the whole page. */
+.bar:global(.rp-izvan) { position: sticky; top: 0; z-index: 5; height: auto; }
+.bar :global(a.q) { text-decoration: none; }
+/* The app's own `.brand` takes the ink, which inside the replay's sheet is the ink of its paper. */
+.bar :global(.brand) { color: var(--text); }
+.body { box-sizing: border-box; width: 100%; max-width: 1304px; min-width: 0; margin-inline: auto; padding: 24px 24px 56px; }
+/* The page stands without the teacher's side bar, as the replay does. */
+:global([data-shell]):has(.bar) { grid-template-columns: minmax(0, 1fr); --rail-w: 0px; }
+/* The dark look paints the rail's ground with a stronger selector, and this page has no rail. */
+:global(html:root [data-shell][data-shell-role]):has(.bar) { background-image: none; }
+:global([data-shell]):has(.bar) > :global(aside), :global([data-shell]):has(.bar) > :global([role="separator"]) { display: none; }
+:global([data-shell]):has(.bar) > :global(main), :global([data-shell]):has(.bar) > div:has(.bar) { grid-column: 1 / -1; max-width: none; padding: 0; }
+/* The bar's tools hold the top right, where the shell puts the focused skip link: it takes its own row above the bar, as
+   in the Studio (phones already do). */
+@media (min-width: 641px) {
+  :global(html body):has(.bar):has(:global([data-mode])) :global(.skip-link:focus) { position: static; display: flex; width: fit-content; margin-inline-start: auto; outline-offset: -4px; }
+}
+.who { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
+@media (max-width: 900px) { .page .figures ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .body { padding: 16px var(--gutter-r) 40px var(--gutter-l); } }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; min-width: 0; }
+/* Side by side the two columns are parted by a 1 px rule over their whole height, 28 px on each side (Daniel 27. 12. 2026.). */
+@media (min-width: 1200px) {
+  .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(329px, 385px); gap: 28px; }
+  .page > .main { align-content: start; }
+  .page > .aside { padding-inline-start: 28px; border-inline-start: 1px solid var(--rule-2); }
+}
+.main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
+.aside { min-width: 0; }
+.lead { display: grid; gap: 10px; }
+.title { margin: 0; font: 500 var(--fs-page)/1.15 var(--ff-display); color: var(--ink); }
+.figures { border-block: 1px solid var(--rule-2); }
+.figures :global([data-work-digest]) { margin-inline: 0; }
+/* The figures in one open row, as large serif numbers: no lines between them. */
+.figures ul { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; }
+.figures ul > li:nth-child(n):nth-child(n) { flex: 0 1 auto; padding: 16px 0 14px; border: 0; }
+.figures ul b { font-family: var(--ff-display); font-size: var(--fs-title); }
+@media (min-width: 1200px) { .figures ul { flex-wrap: nowrap; } .figures ul > li:nth-child(n):nth-child(n) { flex: 0 1 auto; min-width: 0; } }
+.figures :global([data-work-digest]) ul + details { padding-inline: 0; }
+/* "Pogled studenta" and "Pogled nastavnika": two words, a line under the chosen one. */
+.lead [role="group"] > button { padding-inline: 0; margin-inline-end: 16px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; text-decoration: none; }
+.lead [role="group"] > button[aria-pressed="true"] { border-bottom-color: var(--accent); text-decoration: none; }
+.overview { min-width: 0; }
+
+/* Nothing on the page stands on a surface of its own. */
+.main details[data-record-limits] { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }
+.main details[data-record-limits] { border-block: 1px solid var(--rule-2); padding-inline: 0; }
+.main details[data-record-limits] > summary { padding-inline: 0; }
+.main [data-record-state] section { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; padding-inline: 0; }
+
+.rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--rule-2); }
+/* The label of a row is plain words at its end, without a frame. */
+.rule > span:not(.measured) { padding: 0; border: 0; border-radius: 0; background: none; font-weight: 600; color: var(--ink); }
+.measured { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--ink-3); }
+.rule > i { grid-column: 1 / -1; position: relative; height: 6px; margin-block: 8px 4px; background: linear-gradient(90deg, var(--k, var(--accent)) var(--x), var(--rule-2) var(--x)); }
+/* The colour of the kind, as in the columns: pasting purple, the assistant gold. */
+.rule[data-origin^="pasted"] { --k: #dba9e8; }
+:global(:root[data-theme="light"]) .rule[data-origin^="pasted"] { --k: #84359a; }
+.rule[data-origin^="assistant"] { --k: var(--accent); }
+.rule > i::after { content: ""; position: absolute; left: var(--y); top: -5px; width: 2px; height: 16px; background: var(--ink); }
+
 section.roomy { gap: 8px; padding-block: 16px 4px; }
+.main > section.roomy h2 { font: 500 var(--fs-title-sm)/1.4 var(--ff-display); }
+.main > section.roomy h2 + * { border: 0; background: none; padding-inline: 0; }
 section.roomy:first-of-type { padding-block-start: 12px; }
-/* Daniel 24. 12.: everything else behind one line at the foot of the page: the summary, the map and the record's limits in two columns. */
-.all > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; width: fit-content; min-height: 44px; padding: 10px 0; font-size: 14px; line-height: 1.5; color: var(--ink-3); cursor: pointer; }
+/* "O zapisu": a name, what the record says and, under them, what that means. */
+.about { display: grid; min-width: 0; }
+.about > h2 { margin: 0 0 8px; font: 500 var(--fs-title-sm)/1.4 var(--ff-display); color: var(--ink); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 12px 0; border-top: 1px solid var(--rule-2); font-size: var(--fs-ui); line-height: 1.45; }
+.row b { font-weight: 600; color: var(--ink); }
+.row > span { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.row p { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); color: var(--ink-3); }
+@media (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } .row > span { text-align: left; } }
+.about > details[data-record-limits] { border-block-end: 0; }
+.about > details[data-record-limits]:not([open]) > summary::after { content: "›"; margin-inline-start: auto; color: var(--ink-3); }
+/* Daniel 24. 12.: everything else behind one row at the foot of the page: the summary, the map and the record's limits in two columns. */
+.all { border-block: 1px solid var(--rule-2); }
+.all > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: 44px; padding: 10px 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-3); cursor: pointer; }
 .all > summary b { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.two details > summary { min-block-size: 44px; }
 .two { display: grid; gap: 20px; align-items: start; min-width: 0; }
-@media (min-width: 1051px) { .two { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); } }
 .side { min-width: 0; display: grid; gap: 18px; align-content: start; }
-/* DIZ-MIRNO-SAZETAK: the state of the record, the page's one highlighted surface, sits clear above the sections. */
+/* No card inside "Svi podaci" either (Daniel): the list of sessions, the record's limits and the tables are ruled rows. */
+.two details[data-row] { --details-line: 1px 0; --details-radius: 0; --details-ground: none; --details-pad: 0px; box-shadow: none; }
+.two details[data-row]:not([open]) > summary::after { content: "›"; margin-inline-start: auto; color: var(--ink-3); }
+.side > section:has(> :global(#record-limits-title)) { padding-inline: 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.all table:has(td[data-label]) { --glass-fill: none; --glass-card: transparent; --glass-rim: transparent; --glass-sheen: none; --radius-glass: 0px; --radius-control: 0px; border-spacing: 0; }
+@media (min-width: 641px) { .all table:has(td[data-label]) tbody tr > * { box-shadow: inset 0 -1px var(--rule-2); } }
+@media (max-width: 640px) { .all table:has(td[data-label]) tbody tr { padding-inline: 0; box-shadow: inset 0 -1px var(--rule-2); } }
 .state { margin-block: 4px 8px; }
+
+/* "Karta podrijetla" inside "Svi podaci" (Daniel): the text stands on the page, actions are links at the end of a
+   ruled row and the basis of a fact is plain text. The map itself, and every other screen with it, stays as it is. */
+.all h2 + span { padding: 0; border: 0; background: none; box-shadow: none; font-weight: 400; color: var(--ink-3); }
+.all :global([data-marked-text]) :global([data-map-text]) { inline-size: auto; max-inline-size: none; margin-inline: 0; padding-inline: 0; border-block: 1px solid var(--rule-2); border-radius: 0; background: none; box-shadow: none; color: var(--ink); color-scheme: inherit; }
+/* The paper carries its own dark ink for a dark sheet; without the sheet the page's ink holds, in either theme. */
+.all :global([data-marked-text]) :global([data-map-text]) { --ink: inherit; --ink-2: inherit; --ink-3: inherit; --ink-muted: inherit; --rule: inherit; --rule-2: inherit; --accent: inherit; --accent-hover: inherit; --accent-soft: inherit; --warn: inherit; --cmt: inherit; --cmt-ink: inherit; --cmt-bg: inherit; --well: inherit; --card: inherit; --link-rule: inherit; --field: inherit; --error: inherit; }
+.all :global([data-fact-sentence]) ul { margin: 0; padding: 0; list-style: none; }
+.all :global([data-fact-sentence]) li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; border-bottom: 1px solid var(--rule-2); }
+.all :global([data-marked-text]) div:has(> button[data-next-mark]) { justify-content: flex-end; border-bottom: 1px solid var(--rule-2); }
+.all :global([data-marked-text]) button[data-tone] { flex: 0 0 auto; min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent); font-weight: 400; text-align: end; text-decoration: underline; text-underline-offset: 3px; }
+.all :global([data-marked-text]) button[data-tone]:disabled { color: var(--ink-3); text-decoration: none; }

@@ -1,22 +1,22 @@
 /* Mentor card in the editor side panel (prototype editor.css: .m2stat, .m2sub, .m2req, .rpd, .row). VIZ-E4. */
-.card { display: block; font: 400 13.5px / 1.5 var(--ff-ui); color: var(--ink); }
+.card { display: block; font: 400 var(--fs-ui) / 1.5 var(--ff-ui); color: var(--ink); }
 .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.title { margin: 0 6px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.title { margin: 0 6px 8px; font-size: var(--fs-ui); font-weight: 600; color: var(--ink-3); }
 .stat { border-block: 1px solid var(--rule-2); padding: 13px 6px; margin-bottom: 8px; }
-.sub { font-size: 11.5px; color: var(--ink-3); margin: 0 0 3px; }
-.stat h4 { margin: 2px 0 4px; font: 500 18px / 1.25 var(--ff-display); }
-.line { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+.sub { font-size: var(--fs-xs); color: var(--ink-3); margin: 0 0 3px; }
+.stat h4 { margin: 2px 0 4px; font: 600 var(--fs-ui) / 1.25 var(--ff-display); }
+.line { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .row + .line { margin-top: 8px; }
 .row + section { margin-top: 16px; }
-.muted { color: var(--ink-3); font-size: 12px; margin: 0 0 8px; }
-.badge { font-size: 11.5px; border-radius: 999px; padding: 1px 8px; background: var(--accent); color: var(--accent-ink); white-space: nowrap; }
-.req { margin: 8px 0 0; padding: 7px 0; font-size: 12.5px; white-space: pre-wrap; }
-.field { display: block; width: 100%; font: inherit; font-size: 13px; line-height: 1.45; min-height: 64px; resize: vertical; padding: 7px 9px; background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control); color: var(--ink); }
+.muted { color: var(--ink-3); font-size: var(--fs-sm); margin: 0 0 8px; }
+.badge { font-size: var(--fs-xs); border-radius: 999px; padding: 1px 8px; background: var(--accent); color: var(--accent-ink); white-space: nowrap; }
+.req { margin: 8px 0 0; padding: 7px 0; font-size: var(--fs-sm); white-space: pre-wrap; }
+.field { display: block; width: 100%; font: inherit; font-size: var(--fs-ui); line-height: 1.45; min-height: 64px; resize: vertical; padding: 7px 9px; background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control); color: var(--ink); }
 .rpd { border-top: 1px solid var(--rule-2); margin-top: 10px; }
-.rpd > summary { cursor: pointer; list-style: none; padding: 11px 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 6px; }
+.rpd > summary { cursor: pointer; list-style: none; padding: 11px 2px; font-size: var(--fs-ui); font-weight: 600; color: var(--ink-3); display: flex; align-items: center; gap: 6px; }
 .rpd > summary::-webkit-details-marker { display: none; }
-.rpd > summary::before { content: "▸"; font-size: 10px; width: 10px; }
+.rpd > summary::before { content: "▸"; font-size: var(--fs-2xs); width: 10px; }
 .rpd[open] > summary::before { content: "▾"; }
 .rpd[open] { padding-bottom: 6px; }
-.abs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 2px; font-size: 12.5px; }
+.abs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 2px; font-size: var(--fs-sm); }

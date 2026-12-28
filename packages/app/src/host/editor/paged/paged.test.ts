@@ -190,3 +190,11 @@ describe("messages", () => {
     expect(pagedHr.off).toBe("List je opet u jednom komadu.");
   });
 });
+
+// EF-265: a table or a figure has no lines to split, so the heading above it goes over with it.
+describe("a heading before a block that cannot be split", () => {
+  it("moves with the table that does not fit under it", () => {
+    const { breaks } = pageBreaks([para(0, 700), head(10, 40), para(20, 300)], 1000);
+    expect(breaks.map((b) => b.pos)).toEqual([10]);
+  });
+});

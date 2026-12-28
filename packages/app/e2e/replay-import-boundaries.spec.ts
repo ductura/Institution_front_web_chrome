@@ -71,12 +71,13 @@ for (const role of ["student", "teacher"] as const) {
       const story = page.locator("details[data-replay-story]");
       await story.locator("summary").first().click();
       const day = story.locator("details").filter({ hasText: /9\. 12\. 2026\./ });
-      await day.locator("summary").click();
+      // The only day of a work is open from the start.
+      await expect(day).toHaveAttribute("open", "");
       await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "yes"; }; });
       for (const prose of [false, true]) {
         if (prose) await story.getByRole("checkbox", { name: "Čitaj i ispiši kao tekst bez tablice" }).check();
         await checkRows(day.locator(prose ? "p" : "tbody tr"), resume);
-        await story.getByRole("button", { name: "Ispiši" }).click();
+        await story.getByRole("button", { name: "Ispiši", exact: true }).click();
         await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
         await page.emulateMedia({ media: "print" });
         const paper = page.locator("[data-story-paper]");

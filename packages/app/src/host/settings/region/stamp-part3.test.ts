@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatDate, formatDateTime } from "@ductura/ui";
 
+import { historyDay } from "../../shared/document-history/day";
 import { claimLines, historyRow } from "../../shared/document-history/model";
 import { courseLine } from "../../student/work/frame";
 import { receiptLine } from "../../student/submission/withdraw/model";
@@ -52,9 +53,12 @@ describe("part 3 models follow the stamp", () => {
 
   it("document history", () => {
     const record = { id: "i-1", importedAt: INSTANT, source: "docx", claims: { createdAt: INSTANT } } as never;
-    expect(historyRow(record).heading).toContain(plain);
-    expect(historyRow(record, stamp).heading).toContain(own);
-    expect(claimLines({ createdAt: INSTANT } as never)[0]?.value).toBe(plain);
-    expect(claimLines({ createdAt: INSTANT } as never, stamp)[0]?.value).toBe(own);
+    const ownDay = historyDay(INSTANT, london);
+    expect(ownDay).toContain(formatDate(INSTANT, "hr", dateOptions(london)));
+    expect(ownDay).not.toBe(historyDay(INSTANT));
+    expect(historyRow(record).small).toContain(historyDay(INSTANT));
+    expect(historyRow(record, london).small).toContain(ownDay);
+    expect(claimLines({ createdAt: INSTANT } as never)[0]?.value).toBe(historyDay(INSTANT));
+    expect(claimLines({ createdAt: INSTANT } as never, london)[0]?.value).toBe(ownDay);
   });
 });

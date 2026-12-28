@@ -48,7 +48,7 @@ import { lateLine, timingTag, type Timing } from "../submit/timing";
 import { routerPath } from "../../../../bases";
 import DeclarationDialog from "../declaration/DeclarationDialog";
 import { useFocusAfterDialog, useOpener } from "../declaration/dialog-model";
-import { deviceHasNewer } from "../submit/local-hold";
+import { deviceHasPending } from "../submit/local-hold";
 import { rememberChoice } from "../submit/newer-choice";
 import type { Confirmed, NewerChoice } from "../submit/newer-local";
 import { submitText } from "../submit/messages.hr";
@@ -82,7 +82,7 @@ export type BeforeSubmitStepProps = {
 };
 
 export default function BeforeSubmitStep({
-  assignmentId, stage, kind, hrefOf, workHref, onSignIn, declarationGate = serverGate, timing: given, hasNewer = deviceHasNewer,
+  assignmentId, stage, kind, hrefOf, workHref, onSignIn, declarationGate = serverGate, timing: given, hasNewer = deviceHasPending,
   attachedConversations = serverAttachedCount, readRequirements,
 }: BeforeSubmitStepProps) {
   const [attached, setAttached] = useState<AttachedCount | null | "loading">("loading");

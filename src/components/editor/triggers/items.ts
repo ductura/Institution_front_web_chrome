@@ -3,6 +3,7 @@ import type { ResolvedPos } from "@tiptap/pm/model";
 
 import { canBeHeading } from "../../../../packages/editor-core/src/editor/citation";
 import { crossReferenceTargets, type CrossReferenceGroup } from "../../../../packages/editor-core/src/editor/cross-references";
+import { TOOL_NAMES } from "../commands/tool-names";
 import { appChange } from "../origin/origin-tracker";
 import { editorTriggersHr as t } from "./messages.hr";
 
@@ -55,26 +56,41 @@ export function blockedHere(id: Command, at: ResolvedPos): string | null {
 export type Trigger = { mode: "at" | "slash" | "cite"; query: string; from: number; to: number };
 export type Item = { id: string; label: string; tex?: string; hint: string; disabled?: boolean; run?: () => void; transform?: (chain: BuiltInChain) => BuiltInChain };
 
+/** NAR-3: what is typed and what is searched, without case and signs: "biljeska" finds "bilješka", "dj" finds "đ". */
+const folded = (text: string): string => text.toLocaleLowerCase("hr").replace(/đ/gu, "dj").normalize("NFD").replace(/\p{M}/gu, "");
+
 /** ED-POB-126: only a kind of place may be followed by more words, "@slika kompost" or "@poglavlje 1.2". */
-const PLACE_QUERY = /(?:^|[\s(\uFFFC])@((?:slika|tablica|formula|jednadžba|ispis|poglavlje|naslov|definicija|teorem|lema|korolar|primjer|napomena)(?: [\p{L}\d.]{0,14}){1,3})$/iu;
+const PLACE_KINDS = new Set("slika tablica formula jednadžba ispis kod poglavlje naslov definicija teorem lema korolar primjer napomena".split(" ").map(folded));
+const PLACE_QUERY = /(?:^|[\s(\uFFFC])@(([\p{L}]{1,14})(?: [\p{L}\d.]{0,14}){1,3})$/u;
 
 export function triggerAt(before: string, to: number): Trigger | null {
-  const place = before.match(PLACE_QUERY)?.[1];
-  if (place !== undefined) return { mode: "at", query: place, from: to - place.length - 1, to };
+  const place = before.match(PLACE_QUERY);
+  if (place?.[1] && place[2] && PLACE_KINDS.has(folded(place[2]))) return { mode: "at", query: place[1], from: to - place[1].length - 1, to };
   const match = before.match(/(?:^|[\s(\uFFFC])([@/])([\p{L}\d]{0,14})$/u);
   if (!match || match[2] === undefined) return null;
   return { mode: match[1] === "@" ? "at" : "slash", query: match[2], from: to - match[2].length - 1, to };
 }
 
-/** NAR-3: what is typed and what is searched, without case and signs: "biljeska" finds "bilješka", "dj" finds "đ". */
-const folded = (text: string): string => text.toLocaleLowerCase("hr").replace(/đ/gu, "dj").normalize("NFD").replace(/\p{M}/gu, "");
+/** The tools of "Svi alati" each command answers for, so both find it by the same other names (tool-names.ts). */
+const TOOLS_OF: Partial<Record<Command, readonly string[]>> = {
+  navod: ["cite", "sample:bibliography"], fraza: ["phrase"], naslov: ["heading1"], poglavlje: ["heading2"], potpoglavlje: ["heading3"],
+  citat: ["quote"], tekst: ["paragraph"], numerirano: ["numberedList"], popis: ["bulletItem"], tablica: ["table"], slika: ["image"],
+  fusnota: ["footnote"], ref: ["xref"], poveznica: ["sample:link"], formula: ["sample:math"], uretku: ["sample:inline"],
+  kemija: ["sample:chem"], kôd: ["sample:code"], znak: ["specialChar"], prijelom: ["sample:pageBreak"], sadržaj: ["sheetToc"],
+  dijelovi: ["sample:part"], naslovnica: ["sample:cover"], predaje: ["compare"],
+};
+/** Words of a tool's other names that say what to do, not which tool: "/umetni" must not list every insert. */
+const VERBS: ReadonlySet<string> = new Set(["umetni", "umetanje", "dodaj", "insert", "add"]);
+const otherWords = (id: Command): string[] => [
+  ...(id in t.aliases ? t.aliases[id as keyof typeof t.aliases] : []).map(folded),
+  ...(TOOLS_OF[id] ?? []).flatMap((tool) => folded(TOOL_NAMES[tool] ?? "").split(/[\s,-]+/u)).filter((word) => word.length > 1 && !VERBS.has(word)),
+];
 
 /** How well a command answers the query: 0 by its own name, 1 by another word of its label or an alias; null not at all. */
 function commandRank(id: Command, query: string): 0 | 1 | null {
   const label = folded(t.command[id][0]);
   if (folded(id).startsWith(query) || label.startsWith(query)) return 0;
-  const aliases: readonly string[] = id in t.aliases ? t.aliases[id as keyof typeof t.aliases] : [];
-  return [...label.split(" "), ...aliases.map(folded)].some((word) => word.startsWith(query)) ? 1 : null;
+  return [...label.split(" "), ...otherWords(id)].some((word) => word.startsWith(query)) ? 1 : null;
 }
 
 const PLACE_WORDS: Partial<Record<CrossReferenceGroup, string>> = { chapters: "poglavlje naslov", equations: "formula jednadžba", listings: "ispis kod" };
@@ -87,12 +103,12 @@ function placeItems(query: string, refer: Actions["refer"], at: ResolvedPos | un
   // Shorter queries are the start of an author's name.
   if (!refer || !at || !type || kind.length < 3 || at.parent.type.name === "heading"
     || !at.parent.canReplaceWith(at.index(), at.index(), type)) return { places: [], byKind: false };
-  let byKind = false;
+  const byKind = PLACE_KINDS.has(kind);
   const places = crossReferenceTargets(at.doc).flatMap(({ id, group, label, tex }): Item[] => {
     const caption = folded(`${label} ${tex ?? ""}`).split(/[\s,()]+/u).map((word) => word.replace(/\.+$/u, "")).filter(Boolean);
     const kinds = PLACE_WORDS[group] ? folded(PLACE_WORDS[group]).split(" ") : caption.slice(0, 1);
+    if (byKind && !kinds.includes(kind)) return [];
     if (!words.every((word) => [...kinds, ...caption].some((name) => name.startsWith(word)))) return [];
-    byKind ||= kinds.includes(kind);
     return [{ id: `target:${id}`, label, tex, hint: t.placeGroups[group], run: () => refer(id) }];
   });
   return { places, byKind };

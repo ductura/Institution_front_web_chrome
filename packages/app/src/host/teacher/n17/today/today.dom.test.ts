@@ -49,6 +49,18 @@ const port = (answers: Record<string, unknown>): TodayPort => todayPort({ course
 }));
 
 describe("Što danas", () => {
+  it("uses the v2 queue without restoring identities from the course roster", async () => {
+    const host = await mount(port({ ...FULL, "/teacher/pending-summary-v2": {
+      works: { total:1, late:0, items:[{assignmentId:A,title:"Anonimni rad",courseName:null,documentId:D1,
+        student:null,submittedAt:null,afterDeadline:null,gradeDraft:true}] },
+      deadlineRequests:{total:0,items:[]},mentorshipRequests:{total:0,items:[]},
+      questions:{total:1,items:[{assignmentId:A,title:"Upit",courseName:null,documentId:D2,student:null,waitingSince:null}]},
+    }}));
+    expect(host.textContent).toContain("Anonimni rad");
+    expect(host.textContent).toContain("Pitanje uz rad");
+    expect(host.textContent).not.toContain("Oglednić");
+    expect(host.querySelector('a[href$="/nastavnik/rad/' + D2 + '"]')).not.toBeNull();
+  });
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
   async function mount(p: TodayPort) {

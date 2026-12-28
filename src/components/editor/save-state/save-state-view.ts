@@ -1,3 +1,5 @@
+import { formatDateTimeHr } from "../../../lib/i18n/hr";
+
 import type { SaveLevel } from "../save-level";
 
 /**
@@ -8,6 +10,7 @@ import type { SaveLevel } from "../save-level";
 export const saveStateHr = {
   title: "Spremanje",
   open: "Stanje spremanja",
+  confirmed: "Zadnja potvrda poslužitelja: {when}.",
   rows: { history: "Povijest rada", export: "Izvoz rada" },
   levels: {
     writing: { title: "Spremanje u tijeku", body: "Pričekaj da preglednik potvrdi spremanje zadnjih izmjena prije zatvaranja kartice." },
@@ -29,6 +32,14 @@ export function saveStateBox(level: SaveDialogLevel | null, blocked: boolean): S
   if (level === null) return null;
   return saveStateHr.levels[level];
 }
+
+/** R-51: the later of two known instants. */
+export const laterInstant = (a: string | undefined, b: string | undefined): string | undefined =>
+  a === undefined || b === undefined ? a ?? b : Date.parse(b) > Date.parse(a) ? b : a;
+
+/** R-51: when the server last confirmed the work; nothing while another tab writes, whose saves this one does not see. */
+export const confirmedText = (at: string | undefined, blocked: boolean): string | null =>
+  at === undefined || blocked ? null : saveStateHr.confirmed.replace("{when}", () => formatDateTimeHr(at));
 
 /** The sample's rows (`rows('history export visibility')`) we can have; one without a live target is left out. */
 export type SaveStateRow = "history" | "export";

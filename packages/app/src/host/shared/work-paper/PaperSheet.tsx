@@ -7,12 +7,16 @@ import { Fragment, useMemo, useRef } from "react";
 import type { Highlight } from "./comparison";
 import type { MergedVersions } from "./merge-versions";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
+import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
+import type { FootnoteLike } from "@/domain/citation/footnote-words";
+import { citationLabel } from "@/lib/document/citation-label";
 import SheetFrame from "@/components/shell/SheetFrame";
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
 import "@/components/editor/experience/work-experience.css";
 // The phone's sheet is set in the editor's Newsreader, by that name.
 import "../../submitted/uzor/fontovi.css";
 import type { PageFormat } from "@/components/editor/pages/page-format";
+import { equationNumbers } from "../../../../../editor-core/src/editor/equation-numbers";
 import { orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
 import { replayCover, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import { deriveChapters, type DocumentNode, type DocumentNodeV3, type VersionedDocument } from "@/domain/document";
@@ -32,7 +36,7 @@ const NONE: ReadonlySet<string> = new Set();
 const NO_EDITS: ReadonlyMap<string, ParagraphEdit> = new Map();
 const NO_ORIGINS: ReadonlyMap<string, null> = new Map();
 
-export function PaperSheet({ label, look, gone, caption, hidden, highlights, atoms, blocks, onChange, nodes, touched = NONE, edits = NO_EDITS, origins = NO_ORIGINS, pasteNow = false, sources = [], notesAtFoot = false, onOpenParagraph, openHint, omitted, format = DEFAULT_FORMAT, whole = false, zoom = 1, playing = false, onPaged }: {
+export function PaperSheet({ label, look, gone, caption, hidden, highlights, atoms, blocks, tables, onChange, nodes, touched = NONE, edits = NO_EDITS, origins = NO_ORIGINS, pasteNow = false, sources = [], notesAtFoot = false, onOpenParagraph, openHint, omitted, format = DEFAULT_FORMAT, whole = false, zoom = 1, playing = false, onPaged }: {
   /** How a screen reader names the sheet. */
   label: string;
   look?: SheetLook;
@@ -54,7 +58,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
   hidden?: string;
   highlights?: ReadonlyMap<string, Highlight[]> | undefined;
   /** The changes that are not in the words, as `mergeVersions` answers them. */
-  atoms?: MergedVersions["atoms"] | undefined; blocks?: MergedVersions["blocks"] | undefined;
+  atoms?: MergedVersions["atoms"] | undefined; blocks?: MergedVersions["blocks"] | undefined; tables?: MergedVersions["tables"] | undefined;
   /** A difference shows the number of its change; the number moves the replay to it. */
   onChange?: (change: number) => void;
   onOpenParagraph?: (id: string) => void; openHint?: (id: string) => string;
@@ -67,7 +71,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
 }) {
   // Numbered once, in document order, so the number in the text and the one at the foot are the same.
   const numbers = new Map<string, Map<number, number>>();
-  const notes: { number: number; text: string; block: string }[] = [];
+  const notes: { number: number; note: FootnoteLike; block: string }[] = [];
   if (notesAtFoot) {
     for (const node of nodes) {
       // A note the work no longer has takes no number: its words stand in the text, struck through.
@@ -75,7 +79,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
       node.children.forEach((child, i) => {
         if (child.type !== "footnote" || atoms?.get(node.id)?.get(i) === "removed") return;
         const number = notes.length + 1;
-        notes.push({ number, text: child.text, block: node.id });
+        notes.push({ number, note: child, block: node.id });
         numbers.set(node.id, (numbers.get(node.id) ?? new Map<number, number>()).set(i, number));
       });
     }
@@ -91,12 +95,15 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
   const bodyRef = useRef<HTMLDivElement>(null);
   const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights, atoms, blocks], onPaged });
   const figures = { table: 0, image: 0 };
+  const equations = equationNumbers();
   const block = (node: DocumentNodeV3, gapAs: "div" | "li" = "div") => {
     const type = replayRichBlock(node)?.type;
     const figureNumber = (type === "image" || type === "table") && !gone?.has(node.id) ? ++figures[type] : 0;
+    // A formula the work no longer has takes no number.
+    const equation = gone?.has(node.id) ? undefined : equations(type);
     if (omitted?.has(node.id)) return null;
     const [before] = (cuts.get(node.id) ?? []).filter((cut) => cut.at === 0);
-    const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
+    const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} table={tables?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} equation={equation} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
       focus={touched.has(node.id) ? "on" : "off"}
       {...(onOpenParagraph === undefined ? {} : { onOpen: onOpenParagraph, ...(openHint === undefined ? {} : { openHint: openHint(node.id) }) })}
       {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />;
@@ -118,7 +125,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
         </div>
         {footNotes.length > 0 && (
           <div className={paper.footNotes} role="group" aria-label={m.footnotesTitle} data-sheet-footnotes="" style={end ? { marginTop: end.fill } : undefined}>
-            {footNotes.map((note) => <p key={note.number}><sup>{note.number}</sup> {note.text}</p>)}
+            {footNotes.map((note) => <p key={note.number}><sup>{note.number}</sup> <FootnoteWords note={note.note} cite={(cited) => citationLabel(cited, sources)} /></p>)}
           </div>
         )}
         {end && <PageBand end align={format.numberPosition} label={String(end.label ?? "")} fill={footNotes.length > 0 ? 0 : end.fill} />}

@@ -3,7 +3,7 @@
   display: flex; gap: 13px; align-items: center; width: 100%; min-height: 44px; padding: 13px 6px; border: 0; border-bottom: 1px solid var(--rule); background: transparent;
   color: var(--ink-2); font-weight: 500; line-height: 1.38; text-align: left; cursor: pointer;
 }
-.row span { flex: 1; min-width: 0; font-size: .9rem; overflow-wrap: anywhere; }
-.row b { color: var(--ink); font-size: .94rem; font-weight: 540; }
+.row span { flex: 1; min-width: 0; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.row b { color: var(--ink); font-size: var(--fs-ui); font-weight: 500; }
 .row:hover :is(b, .icon) { color: var(--accent); }
 .icon { flex: none; }

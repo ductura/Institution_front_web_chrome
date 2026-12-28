@@ -177,3 +177,12 @@ describe("FastPathPage without works to show", () => {
     noName();
   });
 });
+
+describe("FastPathBody, a record that cannot be read", () => {
+  it("says so for that student and offers no mark", async () => {
+    await body([{ ...started, record: null, recordUnavailable: true }]);
+    expect(host.textContent).toContain(messagesHr.summaryCard.unavailable);
+    expect(host.textContent).not.toContain(t.notStarted);
+    expect(host.querySelector("button[aria-pressed]")).toBeNull();
+  });
+});

@@ -16,32 +16,41 @@ import { StudentReplayLink } from "../StudentReplayLink";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { claimSourceHr } from "../claim-source/messages.hr";
+import { removeLink, openHref } from "../link/link-commands";
+import { runContextAction } from "../toolbar/StudentToolbar";
+import { objectAtMenu, opensObject, removeObject } from "./object-at-menu";
 
 import { ConvertHost } from "../convert/ConvertHost";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
-import { cssZoomOf } from "@ductura/ui";
+import { cssZoomOf, type RingOpen } from "@ductura/ui";
+import { EditorRing, type OpenRingAt } from "../ring/EditorRing";
 import { useEscLayer } from "@/components/editor/esc-layers";
-import { bubbleActions, bubblePlace, DELAY_MS, QUIET_SELECTION, type BubbleAction, type Box } from "./bubble-model";
+import { bubbleActions, bubblePlace, DELAY_MS, QUIET_SELECTION, type BubbleAction, type BubblePlaceKind, type Box } from "./bubble-model";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 import { selectionShortcuts, selectionShortcutsKey } from "./selection-shortcuts";
 import { selectUnit, unitRange, type Unit } from "./selection-unit";
 import { SentencePlus } from "./SentencePlus";
+import { BlockHandle } from "./BlockHandle";
 import { TextMenu } from "./TextMenu";
 import styles from "./SelectionBubble.module.css";
 
 type Shown = { readonly actions: BubbleAction[]; readonly box: Box };
 const UNITS: readonly Unit[] = ["sentence", "paragraph"];
-type Props = { replayHref?: string | undefined; editor: Editor; workId: string; version: number | undefined; delay?: number };
+type Props = { replayHref?: string | undefined; editor: Editor; workId: string; version: number | undefined; delay?: number; /** The ring of tools is open over the text. */ covered?: boolean };
 
-export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVersion }: { replayHref?: string | undefined; workId: string; confirmedWorkSchemaVersion?: number }) {
+export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVersion, underlineAvailable = false }: { replayHref?: string | undefined; workId: string; confirmedWorkSchemaVersion?: number; underlineAvailable?: boolean }) {
   const editor = useLocalEditor();
+  const [ring, setRing] = useState<RingOpen>(false);
+  const openRing = useRef<OpenRingAt | null>(null);
   if (!editor) return null;
   return (
     <>
-      <SelectionBubble replayHref={replayHref} editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
-      <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
-      <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
+      <SelectionBubble replayHref={replayHref} editor={editor} workId={workId} version={confirmedWorkSchemaVersion} covered={!!ring} />
+      <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} covered={!!ring} />
+      {!ring && <BlockHandle editor={editor} />}
+      <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} openRing={openRing} />
+      <EditorRing editor={editor} work={{ version: confirmedWorkSchemaVersion, underline: underlineAvailable }} open={ring} onOpenChange={setRing} openAt={openRing} />
       <ConvertHost editor={editor} />
     </>
   );
@@ -69,7 +78,16 @@ function sheetBox(editor: Editor): Box {
   return { left, ["top"]: Math.max(0, r.top), width: Math.min(window.innerWidth, r.right) - left, bottom: Math.min(window.innerHeight, r.bottom) };
 }
 
-export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS }: Props) {
+/** ED-POB-01: where the marked text stands; "text" when it runs over more than one block. */
+function placeOfSelection(editor: Editor): BubblePlaceKind {
+  const { $from, $to } = editor.state.selection;
+  if (!$from.sameParent($to)) return "text";
+  const { name } = $from.parent.type;
+  if (name === "heading") return `heading${$from.parent.attrs.level as 1 | 2 | 3}`;
+  return name === "quote" ? "quote" : name === "bulletItem" ? "list" : "text";
+}
+
+export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS, covered = false }: Props) {
   useEffect(() => {
     if (editor.isDestroyed) return;
     editor.registerPlugin(selectionShortcuts());
@@ -91,7 +109,13 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     if (editor.isDestroyed || quiet.current?.eq(editor.state.selection)) return setShown(null);
     const inBubble = box.current !== null && box.current.contains(document.activeElement);
     const { from, to } = editor.state.selection;
-    const actions = bubbleActions({ editable: editor.isEditable && (editor.view.hasFocus() || inBubble), ...selectionFacts(editor, version) });
+    const object = objectAtMenu(editor, null, true);
+    const actions = bubbleActions({
+      editable: editor.isEditable && (editor.view.hasFocus() || inBubble), ...selectionFacts(editor, version),
+      place: placeOfSelection(editor),
+      link: editor.schema.marks["link"] && editor.isActive("link") ? { opens: openHref(editor) !== null } : null,
+      object: object && { opens: opensObject(editor, object) !== null, table: object.node.type.name === "table" },
+    });
     setShown(actions === null ? null : { actions, box: selectionBox(editor, from, to) });
   }, [editor, version]);
 
@@ -143,7 +167,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     };
   }, [editor, update, delay]);
   // One Esc per layer, innermost first (the colour grid and "Više" sit on the bubble, the bubble on the sheet).
-  useEscLayer(shown !== null, () => { setShown(null); setMarkerOpen(false); setMoreOpen(false); });
+  useEscLayer(shown !== null && !covered, () => { setShown(null); setMarkerOpen(false); setMoreOpen(false); });
   useEscLayer(shown !== null && markerOpen, () => setMarkerOpen(false));
   useEscLayer(shown !== null && moreOpen, () => setMoreOpen(false));
 
@@ -159,7 +183,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     const at = bubblePlace(css(shown.box), { width: el.offsetWidth, height: el.offsetHeight }, sheet);
     el.style.left = `${at.left}px`;
     el.style.top = `${at.top}px`;
-  }, [editor, shown]);
+  }, [editor, shown, covered]);
 
   const mark = (value: string | null) => {
     setMarkerOpen(false);
@@ -168,20 +192,35 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     if (value === null) chain.unsetHighlight().run(); else chain.setHighlight(value).run();
   };
 
-  if (!shown || editor.isDestroyed) return null;
+  const act = (a: BubbleAction) => {
+    setShown(null);
+    const object = objectAtMenu(editor, null, true);
+    if (a === "openObject") { if (object) opensObject(editor, object)?.(); }
+    else if (a === "removeObject") { if (object) removeObject(editor, object); }
+    else if (a === "removeLink") removeLink(editor);
+    else if (a === "heading.level2" || a === "heading.level3" || a === "quote.back" || a === "list.leave") runContextAction(editor, a);
+    else run(a === "clipboard" ? "copy" : a);
+  };
+
+  if (!shown || covered || editor.isDestroyed) return null;
+  const object = objectAtMenu(editor, null, true);
   const { $from, $to, empty } = editor.state.selection;
+  const marker = canMark && !placeOfSelection(editor).startsWith("heading");
   const paragraph = !empty && $from.sameParent($to) && $from.parent.type.name === "paragraph"
     ? $from.parent.attrs[NODE_ID_ATTRIBUTE] : null;
   return createPortal(
-    <div ref={box} className={styles.bubble} role="toolbar" aria-label={t.label} data-selection-bubble=""
+    <div ref={box} className={styles.bubble} role="toolbar" data-selection-bubble=""
+      aria-label={object ? t.object.names[object.node.type.name] ?? t.object.other : t.label}
       onMouseDown={(event) => event.preventDefault()}>
       {shown.actions.map((a) => (
         <Fragment key={a}>
-          <button type="button" data-act={a} onClick={() => { setShown(null); run(a === "clipboard" ? "copy" : a); }}>{t.actions[a]}</button>
-          {a === "italic" && canMark && (
-            <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
+          {a === "openLink"
+            ? <a data-act={a} href={openHref(editor) ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => setShown(null)}>{t.actions[a]}</a>
+            : <button type="button" data-act={a} title={t.help[a]} onClick={() => act(a)}>{t.actions[a]}</button>}
+          {a === "italic" && marker && (
+            <button type="button" data-act="menu-hl" title={t.markerHelp} aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
           )}
-          {a === "italic" && canMark && markerOpen && (
+          {a === "italic" && marker && markerOpen && (
             <div className={styles.markerPop} data-marker-pop="">
               <MarkerPalette current={(editor.getAttributes("highlight")["color"] as string | undefined) ?? null}
                 onPick={(value) => mark(value)} onRemove={() => mark(null)} />
@@ -189,12 +228,12 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
           )}
         </Fragment>
       ))}
-      {replayHref && typeof paragraph === "string" && (
+      {!object && replayHref && typeof paragraph === "string" && (
         <StudentReplayLink href={replayHref} paragraph={paragraph} />
       )}
-      <button type="button" data-act="menu-more" aria-label={t.moreLabel} title={t.moreLabel} aria-haspopup="true"
-        aria-expanded={moreOpen} onClick={() => { setMarkerOpen(false); setMoreOpen((o) => !o); }}>{t.more}</button>
-      {moreOpen && (
+      {!object && <button type="button" data-act="menu-more" aria-label={t.moreLabel} title={t.moreLabel} aria-haspopup="true"
+        aria-expanded={moreOpen} onClick={() => { setMarkerOpen(false); setMoreOpen((o) => !o); }}>{t.more}</button>}
+      {!object && moreOpen && (
         <div className={styles.morePop} data-more-pop="">
           {UNITS.map((unit) => {
             const none = unitRange(editor.state, unit) === null;

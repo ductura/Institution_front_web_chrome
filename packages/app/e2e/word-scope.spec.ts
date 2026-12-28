@@ -32,7 +32,7 @@ async function server(page: Page, range: () => Range) {
   await page.route(`**/api/v1/student/assignments/${ID}/requirements`, (route) => route.fulfill({ json: { wordRange: range() } }));
   // F4-V17-R01: an opened work with no text is given the template skeleton. This spec counts words from an empty
   // work, so the assignment has no template here (404, the same as an assignment without one).
-  await page.route(`**/api/v1/student/assignments/${ID}/template`, (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
+  await page.route(`**/api/v1/student/assignments/${ID}/template/v2`, (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
   // evidence/open: the shared fake answers with the contract's own opened work (fixtures/test).
 }
 
@@ -157,7 +157,12 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await setTheme(page, theme);
       await open(page, { min: 100000, max: 200000 });
-      await expect(await openStats(page)).toContainText("do donje granice");
+      const panel = await openStats(page);
+      await expect(panel).toContainText("do donje granice");
+      await expect(panel).toContainText("znakova s razmacima u glavnom tekstu");
+      await expect(panel).toContainText("Znakovi bez razmaka");
+      await expect(panel).toContainText("Kartice (1 800 znakova s razmacima)");
+      await expect(panel).toContainText("Autorski arci (30 000 znakova s razmacima)");
       await axe(page, test.info(), `opseg ${width} ${theme}`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBe(0);

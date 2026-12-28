@@ -398,12 +398,35 @@ function anyActionCode(schema: Schema): Schema {
   return { ...schema, properties: { ...fields, entries: { ...fields?.entries, items } } };
 }
 
+/**
+ * The fast path answers for a whole assignment, so one record the client cannot read must not hide the others. The
+ * envelope and every student stay closed here; a record is only an object, and `readFastPath` checks each one with
+ * `isFastPathRecord` before anything of it is used.
+ */
+const FAST_PATH = "teacher.fast-path.post";
+type FastPathSchema = { properties: { students: { items: { anyOf: { properties: { record: { type: string } } }[] } } } };
+
+function anyRecordObject(schema: Schema): Schema {
+  const { properties } = schema as unknown as FastPathSchema;
+  const anyOf = properties.students.items.anyOf.map((variant) => variant.properties.record.type !== "object" ? variant
+    : { ...variant, properties: { ...variant.properties, record: { type: "object" } } });
+  return { ...(schema as object), properties: { ...properties, students: { ...properties.students, items: { anyOf } } } } as Schema;
+}
+
+/** True when a record of the fast path is exactly what the contract declares. */
+export function isFastPathRecord(record: unknown): boolean {
+  const { properties } = RESPONSES.get(FAST_PATH)!["200"]!.content!["application/json"]!.schema as unknown as FastPathSchema;
+  return properties.students.items.anyOf.some((variant) => variant.properties.record.type === "object"
+    && matchesSchema(variant.properties.record as unknown as Schema, record));
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
 // one of those has no role, so `roles` may be empty there (and only there).
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
+  if (id === FAST_PATH) return anyRecordObject(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
@@ -601,6 +624,12 @@ function unreadableStatus(status: number): number {
 
 /** The browser's own transport, for a caller that wraps it before handing it to createApi (WEB-38). */
 export const browserTransport: typeof fetch = (input, init) => fetch(input, init);
+
+/** The same transport, ended after `limitMs`: a server that does not answer reads as a request that failed. */
+export const transportWithin = (limitMs: number): typeof fetch => (input, init) => {
+  const limit = AbortSignal.timeout(limitMs);
+  return browserTransport(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit });
+};
 
 /** Request a confirmation only for the teacher's current first page of versions.
  * Keep the fingerprint off unrelated API calls and the live channel. */
@@ -1198,11 +1227,11 @@ export function startWorkCall(transport: typeof fetch = browserTransport): Start
 }
 
 /**
- * WEB-1304 (plan M7.10): the student's portable record, student.portable-record.get. The answer is a
+ * WEB-1304 (plan M7.10): the student's portable record, student.portable-record-second.get. The answer is a
  * file, not JSON, so createApi does not read it; the path and the id's shape come from the contract
  * and the caller (client/portable-record.ts) reads the answer. The id is a path segment, encoded.
  */
-const PORTABLE_RECORD = migrationContracts["student.portable-record.get"];
+const PORTABLE_RECORD = migrationContracts["student.portable-record-second.get"];
 
 export type PortableRecordTransport = (submissionId: string) => Promise<Response>;
 
@@ -1256,4 +1285,45 @@ export function assistantRequestCall(transport: typeof fetch = browserTransport,
     headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
     body: JSON.stringify(body),
   });
+}
+
+export type LibraryHit = { title: string; url: string; authors: string; doi: string };
+
+/** Called by the host route only. No cookie crosses the library boundary. */
+export async function libraryLookup(input: string, token: string): Promise<LibraryHit[] | null> {
+  try {
+    const response = await fetch("https://ductura-library-26358956.onrender.com/v1/search", {
+      method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ q: input.trim() }),
+    });
+    if (!response.ok) return null;
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) return null;
+    const hits: LibraryHit[] = [];
+    for (const row of data.slice(0, 12)) {
+      if (typeof row?.title !== "string" || typeof row.url !== "string" || !row.url.startsWith("https://")) continue;
+      hits.push({ title: row.title, url: row.url, authors: typeof row.authors === "string" ? row.authors : "",
+        doi: typeof row.doi === "string" ? row.doi : "" });
+    }
+    return hits;
+  } catch { return null; }
+}
+
+export async function searchLibrary(input: string, base: string): Promise<LibraryHit[] | null> {
+  const response = await browserTransport(new URL(base + "/knjiznica/pretraga", globalThis.location.origin), {
+    method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: input }),
+  });
+  return response.ok ? response.json() : null;
+}
+
+/** One-use, same-origin archive. Never put the download token in history or storage. */
+export async function downloadOwnData(): Promise<Blob> {
+  const request = await createApi()("profile.my-data-exports.post", { params: undefined, query: undefined, body: {} });
+  if (!request.ok) throw new Error(request.code);
+  const path = migrationContracts["profile.my-data-export.get"].path.replace("{token}", encodeURIComponent(request.body.token));
+  const result = await browserTransport(path, { redirect: "error", cache: "no-store", credentials: "same-origin" });
+  if (!result.ok || !result.headers.get("content-type")?.startsWith("application/zip")) throw new Error("archive");
+  return result.blob();
 }

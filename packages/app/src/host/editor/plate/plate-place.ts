@@ -13,9 +13,14 @@ const within = (at: { x: number; y: number }, box: Box) => at.x >= box.left && a
 /** Near the object, near its open plate, or on the way between them. */
 export function isNear(at: { x: number; y: number }, object: Box, plate: Box | null): boolean {
   if (within(at, { top: object.top - OVER, left: object.left - BESIDE, right: object.right + BESIDE, bottom: object.bottom + OVER })) return true;
-  return plate !== null && within(at, {
+  if (plate === null) return false;
+  if (within(at, {
     top: Math.min(plate.top, object.top) - EDGE, left: plate.left - EDGE, right: Math.max(plate.right, object.left), bottom: Math.max(plate.bottom, object.bottom) + EDGE,
-  });
+  })) return true;
+  // An object lower than its plate: a straight way from any part of it to the lower tools runs under the object, at most
+  // along the line from its far corner to the foot of the plate.
+  if (plate.bottom <= object.bottom || at.y < object.bottom || at.x < plate.right || at.x > object.right) return false;
+  return at.y <= object.bottom + (plate.bottom - object.bottom) * (object.right - at.x) / (object.right - plate.right);
 }
 
 /**

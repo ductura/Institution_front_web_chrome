@@ -16,10 +16,11 @@ import { commentHighlightKey } from "../../../../../editor-core/src/editor/comme
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { useEscLayer } from "@/components/editor/esc-layers";
-import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { closeDrawer, requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
+import { QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import { adviceRanges } from "../hints/HintsHost";
-import { allPlaces, gutterDots, hasNext, holeRemoval, nextPlace, placesAt, showGutter, type MarkKind, type Place } from "./marks-model";
+import { allPlaces, gutterDots, hasNext, holeRemoval, isUnsourced, nextPlace, placeFrom, placesAt, showGutter, type MarkKind, type Place } from "./marks-model";
 import { marksHr as t } from "./messages.hr";
 import styles from "./Marks.module.css";
 import { cssZoomOf } from "@ductura/ui";
@@ -33,13 +34,15 @@ import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
 import { askSourceInstead, holeNeedsSource, holeSourceGroups, linkHoleToSource, sourcesOf } from "./hole-source";
 import { canKeepHoleNote, clearHoleNote, hasHoleNotes, holeContext, holeMoves, isOpenableLink, moveHoleNotes, readHoleNote, saveHoleNote, type HoleNote } from "./hole-note";
+import { citationRun, joinRun, orderRun, outOfOrder } from "../sources-mention/citation-run";
 import { readRecent } from "../sources-mention/recent-sources";
 import { requestNewSource } from "../sources-mention/new-source-request";
+import { MarkPreview } from "./MarkPreview";
 import { citationAtCursor, citeInner, linkedCiteAt, removeCitation, setCitationPage, setCitationSource, setCitationVia, showInLiterature, type CitePick } from "./cite-source";
 import { listedSources } from "../sources-mention/mention-model";
 import { fitsBesideText } from "./beside-text";
 import { rememberCited } from "@/components/editor/citations/citation-recent";
-import { applyLink, removeLink } from "../link/link-commands";
+import { applyLink, removeLinkAt } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
 import { LinkPop } from "../link/LinkPop";
 import { linkHr } from "../link/messages.hr";
@@ -173,8 +176,15 @@ function CiteViaField({ initial, inner, onSave }: { initial: string; inner: stri
 }
 
 /** Prototype app.js 716/741: "Stranica" with "Spremi"; Enter in the field saves too. */
-function CitePageField({ initial, onSave }: { initial: string; onSave: (page: string) => boolean }) {
+function CitePageField({ initial, focus, onSave }: { initial: string; focus?: boolean; onSave: (page: string) => boolean }) {
   const id = useId();
+  const field = useRef<HTMLInputElement>(null);
+  // The window is hidden until it is placed, and a hidden field takes no focus.
+  useEffect(() => {
+    if (!focus) return;
+    const frame = requestAnimationFrame(() => { field.current?.focus({ preventScroll: true }); field.current?.select(); });
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
   const [page, setPage] = useState(initial);
   const [failed, setFailed] = useState(false);
   const save = () => setFailed(!onSave(page));
@@ -182,7 +192,7 @@ function CitePageField({ initial, onSave }: { initial: string; onSave: (page: st
     <div className={styles.note}>
       <label htmlFor={`${id}-page`}>{t.actions.page}</label>
       <div className={styles.viaRow}>
-        <input id={`${id}-page`} value={page} placeholder={t.actions.pageHint} aria-invalid={failed || undefined}
+        <input ref={field} id={`${id}-page`} value={page} placeholder={t.actions.pageHint} aria-invalid={failed || undefined}
           onChange={(e) => { setPage(e.currentTarget.value); setFailed(false); }}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }} />
         <Button size="small" onClick={save}>{t.actions.pageSave}</Button>
@@ -192,8 +202,10 @@ function CitePageField({ initial, onSave }: { initial: string; onSave: (page: st
   );
 }
 
-export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn, plainOffer, recent, onNewSource, holeNote, via, cite }: {
-  place: Place; more: boolean; editable: boolean; onNext: () => void; onRemove: () => void; onLink: () => void;
+export function MarkActions({ place, more, nextLabel = t.actions.next, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn, plainOffer, chapter, recent, onNewSource, holeNote, via, cite }: {
+  place: Place; more: boolean; editable: boolean;
+  /** IDE-R3: among citations without a source the button says that it goes to the next of them. */
+  nextLabel?: string; onNext: () => void; onRemove: () => void; onLink: () => void;
   /** ED-104: set when the hole asks for a source; the work's sources to choose from. */
   sources?: readonly { id: string; label: string }[];
   onSource?: (id: string) => void;
@@ -206,6 +218,8 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
   plainOffer?: PlainSources;
   /** ED-CIJELI (r.525): the sources of the group "Zadnje korišteni" of a hole that asks for a source; `sources` then lists the rest. */
   recent?: readonly { id: string; label: string }[];
+  /** IDE-R2: the sources already cited in the chapter of the hole, before `recent`. */
+  chapter?: readonly { id: string; label: string }[];
   /** ED-CIJELI (r.524): "Dodaj novi izvor…" opens the new source dialog (with the typed author and year); without it the Literatura group opens. */
   onNewSource?: () => void;
   /** ED-CIJELI (r.525): the note fields of a "Za provjeru" mark. */
@@ -213,9 +227,11 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
   /** ED-CIJELI (prototype sources2.js): "Citirano prema" of a linked citation; `onSave` is absent where the text cannot be written. */
   via?: { initial: string; inner: string; onSave?: (via: string) => boolean };
   /** Prototype app.js 716: the source's author and year, its title, and the page field with "Ukloni navod" (only where the text can be written). */
-  cite?: { label: string; title: string; page: string; onSavePage?: (page: string) => boolean; onRemove?: () => void;
+  cite?: { label: string; title: string; page: string; editPage?: boolean; onSavePage?: (page: string) => boolean; onRemove?: () => void;
     /** ED-POB-96: the other sources of the work, to point the citation to one of them. */
-    others?: readonly { id: string; label: string }[]; onSource?: (id: string) => void };
+    others?: readonly { id: string; label: string }[]; onSource?: (id: string) => void;
+    /** IDE-R4: the citations that stand one after another here; an action is absent where it would change nothing. */
+    run?: { size: number; onJoin?: () => void; onByName?: () => void; onByYear?: () => void } };
 }) {
   const hole = place.kind === "hole";
   const plain = place.kind === "plain";
@@ -223,11 +239,17 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
     return (
       <>
         {cite ? <><p><b>{cite.label}</b></p>{cite.title !== "" && <p className={styles.muted}>{cite.title}</p>}</> : <p className={styles.entry}>{entry}</p>}
-        {editable && cite?.onSavePage && <CitePageField key={`${place.from}:${cite.page}`} initial={cite.page} onSave={cite.onSavePage} />}
+        {editable && cite?.onSavePage && <CitePageField key={`${place.from}:${cite.page}:${cite.editPage}`} focus={cite.editPage} initial={cite.page} onSave={cite.onSavePage} />}
         <div className={styles.actions}>
           <button type="button" className={styles.lnk} onClick={onShowSource}>{t.actions.showSource}</button>
           {editable && cite?.onRemove && <button type="button" className={styles.lnk} onClick={cite.onRemove}>{t.actions.removeCite}</button>}
         </div>
+        {editable && cite?.run && <div className={styles.actions} role="group" aria-label={t.actions.run(cite.run.size)}>
+          <span className={styles.caption}>{t.actions.run(cite.run.size)}</span>
+          {cite.run.onJoin && <button type="button" className={styles.lnk} onClick={cite.run.onJoin}>{t.actions.runJoin}</button>}
+          {cite.run.onByName && <button type="button" className={styles.lnk} onClick={cite.run.onByName}>{t.actions.runByName}</button>}
+          {cite.run.onByYear && <button type="button" className={styles.lnk} onClick={cite.run.onByYear}>{t.actions.runByYear}</button>}
+        </div>}
         {editable && cite?.onSource && cite.others && cite.others.length > 0 && <details key={place.from}><summary>{t.actions.changeSource}</summary>
           <div className={styles.others}>
             {cite.page !== "" && <p className={styles.caption}>{t.actions.changeSourcePage}</p>}
@@ -245,16 +267,18 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
       <>
         <p><b>{t.actions.sourceTitle}</b></p>
         <p>{t.actions.sourceIntro}</p>
+        {chapter && chapter.length > 0 && <><p>{t.actions.chapterSources}</p><ul>{chapter.map((s) => (
+          <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>))}</ul></>}
         {recent && recent.length > 0 && <><p>{t.actions.recentSources}</p><ul>{recent.map((s) => (
           <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>))}</ul></>}
-        {sources.length > 0 && (recent && recent.length > 0
+        {sources.length > 0 && ((recent?.length ?? 0) + (chapter?.length ?? 0) > 0
           ? <details><summary>{t.actions.allSources(sources.length)}</summary><ul>{sources.map((s) => (
             <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>))}</ul></details>
           : <><p>{t.actions.allSources(sources.length)}</p><ul>{sources.map((s) => (
             <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>))}</ul></>)}
         <div className={styles.actions}>
           <Button tone="quiet" onClick={onNewSource ?? onLink}>{t.actions.newSource}</Button>
-          {more && <Button tone="quiet" onClick={onNext}>{t.actions.next}</Button>}
+          {more && <Button tone="quiet" onClick={onNext}>{nextLabel}</Button>}
         </div>
       </>
     );
@@ -270,7 +294,7 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
         <div className={styles.actions}>
           <Button tone="quiet" onClick={onNewSource ?? onLink}>{t.actions.newSource}</Button>
           {plainOffer.author !== "" && <span className={styles.caption}>{plainOffer.author}{plainOffer.year ? `, ${plainOffer.year}` : ""}</span>}
-          {more && <Button tone="quiet" onClick={onNext}>{t.actions.next}</Button>}
+          {more && <Button tone="quiet" onClick={onNext}>{nextLabel}</Button>}
         </div>
       </>
     );
@@ -285,7 +309,7 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
           {hole && editable && <Button onClick={onRemove}>{t.actions.checked}</Button>}
           {hole && editable && onAskSource && <Button tone="quiet" onClick={onAskSource}>{t.actions.askSource}</Button>}
           {plain && editable && <Button onClick={onLink}>{t.actions.link}</Button>}
-          {more && <Button tone="quiet" onClick={onNext}>{t.actions.next}</Button>}
+          {more && <Button tone="quiet" onClick={onNext}>{nextLabel}</Button>}
         </div>
       )}
     </>
@@ -297,6 +321,9 @@ function deviceStore(): Storage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 }
 
+// Link positions and the original label belong to the immutable document at the click.
+type LinkTarget = { refused?: boolean; doc: PmNode; rect: ClickRect; href: string; from: number; to: number };
+
 const NO_PLACES: Place[] = [];
 const placesOf = (editor: NonNullable<ReturnType<typeof useLocalEditor>>): Place[] =>
   allPlaces(editor.state.doc, commentRanges(editor), adviceRanges(editor.state));
@@ -306,10 +333,12 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // The popover's anchor for Escape's focus return and its outside-click rule: the text itself.
   const anchor = useMemo(() => ({ current: editor && !editor.isDestroyed ? editor.view.dom : null }), [editor]);
   const [legend, setLegend] = useState(false);
-  const [pick, setPick] = useState<{ rect: ClickRect; at: Place[]; cite?: CitePick } | null>(null);
+  const [pick, setPick] = useState<{ rect: ClickRect; at: Place[]; cite?: CitePick & { doc: PmNode }; citeError?: string; editPage?: boolean } | null>(null);
   // Prototype acad.js 46: a click on a link says where it goes, with "Otvori", "Uredi" and "Ukloni poveznicu".
-  const [linkPick, setLinkPick] = useState<{ rect: ClickRect; href: string; from: number; to: number } | null>(null);
-  const [linkEdit, setLinkEdit] = useState<{ from: number; to: number; href: string; rect: ClickRect } | null>(null);
+  const [linkPick, setLinkPick] = useState<LinkTarget | null>(null);
+  const [linkEdit, setLinkEdit] = useState<LinkTarget | null>(null);
+  // A draft belongs to this editor and work, even if a new work reuses the same editor.
+  useLayoutEffect(() => { setLinkPick(null); setLinkEdit(null); }, [editor, workId]);
   useEscLayer(pick !== null, () => setPick(null), { popover: true, returnTo: () => anchor.current });
   useEscLayer(linkPick !== null, () => setLinkPick(null), { popover: true, returnTo: () => anchor.current });
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
@@ -373,12 +402,17 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     const onClick = (event: MouseEvent) => {
       const hit = editor.view.posAtCoords({ left: event.clientX, "top": event.clientY });
       const anchorEl = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      // An outside press can fail to save the draft. Never rebind its inputs to a second link.
+      if (linkEdit && anchorEl) { event.preventDefault(); return; }
       if (hit && anchorEl && dom.contains(anchorEl) && editor.schema.marks.link) {
-        const range = getMarkRange(editor.state.doc.resolve(hit.pos), editor.schema.marks.link) ?? getMarkRange(editor.state.doc.resolve(Math.max(0, hit.pos - 1)), editor.schema.marks.link);
+        const { doc } = editor.state;
+        const href = anchorEl.getAttribute("href") ?? "";
+        const range = getMarkRange(doc.resolve(hit.pos), editor.schema.marks.link, { href })
+          ?? getMarkRange(doc.resolve(Math.max(0, hit.pos - 1)), editor.schema.marks.link, { href });
         if (range) {
           event.preventDefault();
           setPick(null);
-          setLinkPick({ rect: clickRect(event), href: anchorEl.getAttribute("href") ?? "", from: range.from, to: range.to });
+          setLinkPick({ doc, rect: clickRect(event), href, from: range.from, to: range.to });
           return;
         }
       }
@@ -394,12 +428,13 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
       // ED-132: a citation linked to a source, with no other mark there, says how it will stand in Literatura.
       const cite = hit && at.length === 0 ? linkedCiteAt(editor.state.doc, hit) : null;
       const rect = clickRect(event);
-      if (cite) { setPick({ rect, at: [cite.place], cite }); return; }
+      // ED-POB-02: a double click on a citation goes straight to its page.
+      if (cite) { setPick({ rect, at: [cite.place], cite: { ...cite, doc: editor.state.doc }, editPage: event.detail >= 2 }); return; }
       setPick(at.length ? { rect, at } : null);
     };
     dom.addEventListener("click", onClick);
     return () => dom.removeEventListener("click", onClick);
-  }, [editor, places]);
+  }, [editor, places, linkEdit]);
   // ED-POB-96: a window that grows (a section opened) is placed again, so its end does not go under the screen's edge.
   const pickBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -412,13 +447,26 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   }, [pick]);
   // ED-60: "Što znače oznake" opens from the view menu (dialog-request), as in the prototype.
   useDialogRequest("marks", () => setLegend(true), !!editor && !editor.isDestroyed);
+  // IDE-R3: the bar's "Navodi bez izvora" walks all of them in the order of the text, each with its own window.
+  const openUnsourced = (from: number) => {
+    if (!editor || editor.isDestroyed) return;
+    // Read from the text now: the list kept for drawing waits until typing pauses.
+    const doc = editor.state.doc;
+    const next = placeFrom(allPlaces(doc, []).filter((p) => isUnsourced(doc, p)), from);
+    if (!next) return;
+    setLinkPick(null);
+    closeDrawer(); // On a narrow screen the panel that asked covers the text.
+    editor.chain().setTextSelection({ from: next.from, to: next.to }).setMeta(QUIET_SELECTION, true).scrollIntoView().focus().run();
+    setPick({ rect: editor.view.coordsAtPos(next.from), at: [next] });
+  };
+  useDialogRequest("unsourced", () => openUnsourced(editor!.state.selection.to), !!editor && !editor.isDestroyed);
   // ED-POB-96: the same small window from the button at the cursor (toolbar), so without a mouse too.
   useDialogRequest("cite", () => {
     const pos = editor ? citationAtCursor(editor.state) : null;
     const cite = editor && pos !== null ? linkedCiteAt(editor.state.doc, { pos, inside: pos }) : null;
     if (!editor || !cite) return;
     setLinkPick(null);
-    setPick({ rect: editor.view.coordsAtPos(cite.place.from), at: [cite.place], cite });
+    setPick({ rect: editor.view.coordsAtPos(cite.place.from), at: [cite.place], cite: { ...cite, doc: editor.state.doc } });
   }, !!editor && !editor.isDestroyed);
   const host = editor && !editor.isDestroyed ? editor.view.dom.parentElement : null;
   // The gutter is drawn into a layer of its own inside the text's box, not into the box itself: Tiptap's EditorContent
@@ -468,23 +516,73 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     // Screen px to the gutter's CSS px (ED-TECNA-LJESTVICA).
     try { return (editor.view.coordsAtPos(pos).top - base!.top) / cssZoomOf(host!); } catch { return null; }
   };
-  const dots = !host || !base || !gutterOn || !showGutter(width) ? [] : gutterDots(places, topOf);
+  const dots = !host || !base || !gutterOn || !showGutter(width) ? [] : gutterDots(places, topOf, (p) => isUnsourced(editor.state.doc, p));
   const pageMarks = !pagesOn || PAGED_KEY.getState(editor.state)?.pages || !host || !base || !gutterOn || !showGutter(width) ? []
     : pageStarts(editor.state.doc).map((p) => ({ ...p, y: topOf(p.pos) })).filter((p) => p.y !== null);
 
+  const canChangeLink = (target: LinkTarget) => !editor.isDestroyed && editor.isEditable && editor.state.doc === target.doc;
   const linkFields = linkEdit && {
-    initial: linkEdit.href, initialText: editor.state.doc.textBetween(linkEdit.from, linkEdit.to, " "), onClose: () => setLinkEdit(null),
-    onSave: (href: string, text: string) => {
-      if (applyLink(editor, href, linkEdit, text) === "invalid") return false;
+    initial: linkEdit.href, initialText: linkEdit.doc.textBetween(linkEdit.from, linkEdit.to, " "), onClose: () => setLinkEdit(null),
+    onSave: (href: string, text: string): boolean | "stale" | "refused" => {
+      if (!canChangeLink(linkEdit)) return "stale";
+      // The phone sheet also has a confirm button when nothing was changed.
+      if (href.trim() === linkEdit.href && text === linkEdit.doc.textBetween(linkEdit.from, linkEdit.to, " ")) {
+        setLinkEdit(null);
+        return true;
+      }
+      const outcome = applyLink(editor, href, linkEdit, text);
+      if (outcome === "invalid") return false;
+      // Tiptap may return success when a transaction filter kept the old document.
+      if (outcome !== "done" || editor.state.doc === linkEdit.doc) return "refused";
       setLinkEdit(null);
       return true;
     },
   };
 
+  const groups = pick && holeNeedsSource(editor.state.doc, pick.at[0]!)
+    ? holeSourceGroups(editor.state.doc, pick.at[0]!, workId ? readRecent(deviceStore(), workId) : []) : undefined;
+  // A coordinate can now point at another citation. Check before reading it, including
+  // inside callbacks, as the document can change without a React render.
+  const currentCite = () => !editor.isDestroyed && editor.isEditable && pick?.cite?.doc === editor.state.doc;
+  const applyCite = (make: () => Transaction | null) => {
+    if (!pick?.cite) return "blocked";
+    if (!currentCite()) {
+      setPick({ ...pick, citeError: t.actions.citeStale });
+      return "blocked";
+    }
+    const tr = make();
+    if (!tr) {
+      if (pick.citeError) setPick({ ...pick, citeError: undefined });
+      return "invalid";
+    }
+    editor.view.dispatch(tr);
+    if (editor.state.doc === tr.before) {
+      setPick({ ...pick, citeError: t.actions.citeRefused });
+      return "blocked";
+    }
+    return "applied";
+  };
+  const saveField = (make: () => Transaction | null) => {
+    const result = applyCite(make);
+    if (result === "applied") setPick(null);
+    return result !== "invalid"; // Only malformed input should flag the field.
+  };
+  // IDE-R4: joining and ordering keep the text focused, so Ctrl+Z takes them back at once.
+  const run = pick?.cite && currentCite() ? citationRun(editor.state, pick.cite.place.from) : null;
+  const change = (make: () => Transaction | null) => () => {
+    if (applyCite(make) !== "applied") return;
+    setPick(null);
+    editor.view.focus();
+  };
+
   // ED-60 (Ductus#2058 c.7187555639): no counter bar under the editor, as in the prototype, whose
   // counts are in the review; the jump to the next mark of a kind is the popover's "Sljedeće mjesto ›".
+  const lone = pick && pick.at.length === 1 && isUnsourced(editor.state.doc, pick.at[0]!) ? pick.at[0]! : null;
+  const moreUnsourced = !!lone && places.filter((p) => isUnsourced(editor.state.doc, p)).length > 1;
+
   return (
     <>
+      <MarkPreview editor={editor} />
       {host && layer && dots.length + pageMarks.length > 0 ? createPortal(
         <div className={styles.gutter} aria-hidden="true" data-gutter="" aria-label={t.gutter}>
           {pageMarks.map((p) => (
@@ -493,7 +591,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
           ))}
           {dots.map((d) => (
             <button key={`${d.place.kind}:${d.place.from}`} type="button" tabIndex={-1}
-              className={`${styles.dot} ${d.kind === "cmt" ? styles.dotCmt : styles.dotHole}`}
+              className={`${styles.dot} ${d.kind === "cmt" ? styles.dotCmt : d.kind === "source" ? styles.dotSource : styles.dotHole}`} title={d.place.name}
               style={{ top: d.y, left: -22 - d.offset }} onClick={() => go(d.place)} />
           ))}
         </div>, layer) : null}
@@ -509,13 +607,15 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
                 </li>))}
               </ul>
             </>
-          ) : <MarkActions place={pick.at[0]!} more={hasNext(places, pick.at[0]!.kind)}
-                editable={editor.isEditable} onNext={() => jump(pick.at[0]!.kind)} onRemove={() => remove(pick.at[0]!)}
+          ) : <MarkActions place={pick.at[0]!} more={lone ? moreUnsourced : hasNext(places, pick.at[0]!.kind)}
+                nextLabel={lone ? t.actions.nextSource : undefined}
+                editable={editor.isEditable} onNext={() => (lone ? openUnsourced(lone.from + 1) : jump(pick.at[0]!.kind))} onRemove={() => remove(pick.at[0]!)}
                 onLink={() => { setPick(null); requestPanel("sources"); }}
                 onNewSource={() => { const p = pick.at[0]!; const offer = p.kind === "plain" ? plainSources(editor.state.doc, p) : undefined; newSource(p, offer ? { author: offer.author, ...(offer.year ? { year: offer.year } : {}) } : undefined); }}
                 plainOffer={pick.at[0]!.kind === "plain" && editor.isEditable ? plainSources(editor.state.doc, pick.at[0]!) : undefined}
-                sources={holeNeedsSource(editor.state.doc, pick.at[0]!) ? holeSourceGroups(editor.state.doc, pick.at[0]!, workId ? readRecent(deviceStore(), workId) : []).rest : undefined}
-                recent={holeNeedsSource(editor.state.doc, pick.at[0]!) ? holeSourceGroups(editor.state.doc, pick.at[0]!, workId ? readRecent(deviceStore(), workId) : []).recent : undefined}
+                sources={groups?.rest}
+                chapter={groups?.chapter}
+                recent={groups?.recent}
                 holeNote={pick.at[0]!.kind === "hole" && workId ? {
                   initial: readHoleNote(deviceStore(), workId, holeContext(editor.state.doc, pick.at[0]!)), keepable: canKeepHoleNote(deviceStore()),
                   onSave: (n) => saveHoleNote(deviceStore(), workId, holeContext(editor.state.doc, pick.at[0]!), n) } : undefined}
@@ -523,25 +623,36 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
                 onAskSource={() => { const p = pick.at[0]!; setPick(null); askSourceInstead(editor, p); }}
                 entry={pick.cite?.entry}
                 cite={pick.cite ? {
-                  label: pick.cite.label, title: pick.cite.title, page: pick.cite.locator,
+                  label: pick.cite.label, title: pick.cite.title, page: pick.cite.locator, editPage: pick.editPage,
                   ...(editor.isEditable ? {
-                    onSavePage: (page: string) => { const tr = setCitationPage(editor.state, pick.cite!.place.from, page); if (!tr) return false; editor.view.dispatch(tr); setPick(null); return true; },
+                    onSavePage: (page: string) => saveField(() => setCitationPage(editor.state, pick.cite!.place.from, page)),
+                    ...(run && (run.apart || outOfOrder(run, "name") || outOfOrder(run, "year")) ? { run: {
+                      size: run.members.length,
+                      ...(run.apart ? { onJoin: change(() => joinRun(editor.state, run)) } : {}),
+                      ...(outOfOrder(run, "name") ? { onByName: change(() => orderRun(editor.state, run, "name")) } : {}),
+                      ...(outOfOrder(run, "year") ? { onByYear: change(() => orderRun(editor.state, run, "year")) } : {}),
+                    } } : {}),
                     others: listedSources(editor.state.doc.toJSON()).filter((s) => s.id !== pick.cite!.sourceId).map((s) => ({ id: s.id, label: s.entry })),
                     onSource: (id: string) => {
                       const { from } = pick.cite!.place;
-                      const tr = setCitationSource(editor.state, from, id);
-                      if (!tr) { setPick(null); return; }
-                      editor.view.dispatch(tr);
+                      if (applyCite(() => setCitationSource(editor.state, from, id)) !== "applied") return;
+                      const doc = editor.state.doc;
+                      const cite = linkedCiteAt(doc, { pos: from, inside: from });
+                      if (cite?.sourceId !== id) return;
                       rememberCited(id);
-                      // The window stays open on the new source, so its page can be put right at once.
-                      const cite = linkedCiteAt(editor.state.doc, { pos: from, inside: from });
-                      setPick(cite ? { rect: pick.rect, at: [cite.place], cite } : null);
+                      // Keep the draft open on the accepted source.
+                      setPick({ rect: pick.rect, at: [cite.place], cite: { ...cite, doc }, editPage: pick.editPage });
                     },
-                    onRemove: () => { const tr = removeCitation(editor.state, pick.cite!.place.from); setPick(null); if (tr) { editor.view.dispatch(tr); editor.view.focus(); } },
+                    onRemove: change(() => removeCitation(editor.state, pick.cite!.place.from)),
                   } : {}),
                 } : undefined}
-                via={pick.cite?.canVia ? { initial: pick.cite.via, inner: citeInner((editor.view.nodeDOM(pick.cite.place.from) as Element | null)?.getAttribute?.("data-cite-label") ?? "", pick.cite.via), onSave: (v) => { const tr = setCitationVia(editor.state, pick.cite!.place.from, v); if (!tr) return false; editor.view.dispatch(tr); setPick(null); return true; } } : undefined}
+                via={pick.cite?.canVia ? {
+                  initial: pick.cite.via,
+                  inner: citeInner(((currentCite() ? editor.view.nodeDOM(pick.cite.place.from) : null) as Element | null)?.getAttribute?.("data-cite-label") ?? "", pick.cite.via),
+                  onSave: (v) => saveField(() => setCitationVia(editor.state, pick.cite!.place.from, v)),
+                } : undefined}
                 onShowSource={pick.cite ? () => { const c = pick.cite!; setPick(null); showInLiterature(c.entry); } : undefined} />}
+          {pick.citeError && <p role="alert" className={styles.caption}>{pick.citeError}</p>}
           </div>
         </Popover>
       ) : null}
@@ -550,13 +661,19 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
           <div className={styles.pick}>
             <p><b>{linkHr.title}</b></p>
             <p className={styles.quote}>{linkPick.href}</p>
+            {linkPick.refused && <p role="alert">{linkHr.refused}</p>}
             <div className={styles.actions}>
               {<a className={styles.lnk} href={linkPick.href} target="_blank" rel="noopener noreferrer" onClick={() => setLinkPick(null)}>{linkHr.open}</a>}
-              {editor.isEditable && <button type="button" className={styles.lnk} onClick={() => { const l = linkPick; setLinkPick(null); setLinkEdit(l); }}>{linkHr.edit}</button>}
               {editor.isEditable && <button type="button" className={styles.lnk} onClick={() => {
-                const l = linkPick; setLinkPick(null);
-                editor.chain().focus().setTextSelection({ from: l.from, to: l.to }).run();
-                removeLink(editor);
+                setLinkPick(null);
+                if (canChangeLink(linkPick)) setLinkEdit(linkPick);
+              }}>{linkHr.edit}</button>}
+              {editor.isEditable && <button type="button" className={styles.lnk} onClick={() => {
+                if (canChangeLink(linkPick) && (!removeLinkAt(editor, linkPick) || editor.state.doc === linkPick.doc)) {
+                  setLinkPick({ ...linkPick, refused: true });
+                  return;
+                }
+                setLinkPick(null);
               }}>{linkHr.remove}</button>}
             </div>
           </div>

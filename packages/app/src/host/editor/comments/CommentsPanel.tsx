@@ -32,7 +32,7 @@ import { StudentPlan } from "./StudentPlan";
 import { CommentsWalk, type WalkState } from "./walk";
 import { StudentResponse, hintRequest, initialResponse, studentBody, studentTopic, type ExamplePosition, type ResponseDraft } from "./StudentResponse";
 import {
-  KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, messageFor, openForPrint, printText, quickReply,
+  KINDS, abilities, applyFilters, bodyText, byRound, commentExcerpt, countsFor, groupWalkList, isMine, isNew, messageFor, openForPrint, printText, quickReply,
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
   type Comment, type CommentsPort, type Kind, type Place, type Read, type Role, type Selection, type TurnFilter,
 } from "./model";
@@ -62,7 +62,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, readSubmissionAt, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
@@ -80,6 +80,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   examplePosition?: (selected: Place, source: Place) => ExamplePosition | null;
   matchesSelection?: (place: Place) => boolean;
   selection: () => Selection | null; docSize: () => number; activeId?: string | null; seen?: number;
+  readSubmissionAt?: () => Promise<number | null>;
   onJump: (place: Place) => void; onSessionEnd?: () => void; onSeen?: () => void; now?: () => number;
   /** ED-42: the student's own changes since the last review; absent, the menu has no such item. */
   changes?: ReadMyChanges;
@@ -125,6 +126,14 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [backFor, setBackFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
+  // Load history only on opening the filters. Keep a proven date for this document session.
+  const [submittedAt, setSubmittedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (dlg !== "more" || !readSubmissionAt || submittedAt !== null || !comments.length) return;
+    let active = true;
+    void readSubmissionAt().then((date) => { if (active) setSubmittedAt(date); });
+    return () => { active = false; };
+  }, [dlg, readSubmissionAt, submittedAt, comments.length]);
   const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null; sel: Place | null }>({ text: "", kind: "must", save: false, place: null, sel: null });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setWriting] = useState(false);
@@ -302,7 +311,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     setStepAsk(null);
     stepRef.current?.(stepAsk);
   }, [stepAsk, load.kind]);
-  useEffect(() => () => { onSeen?.(); }, [onSeen]);
+  useEffect(() => { if (load.kind === "ready") onSeen?.(); }, [load, onSeen]);
   // ED-38 (P2-7): the count beside the card's tab, the same open comments the print lists.
   useReportOpenComments(openForPrint(comments).length);
 
@@ -319,7 +328,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const { templates, round } = load;
   const live = comments;
   const counts = countsFor(live, role, seen);
-  const filtered = applyFilters(live, role, seen, turn, kindFilter, activeId ?? replyFor ?? pinned);
+  const sinceSubmission = submittedAt === null ? null : live.filter((c) => isNew(c, role, submittedAt)).length;
+  const filtered = applyFilters(live, role, seen, turn, kindFilter, activeId ?? replyFor ?? pinned, submittedAt);
   // ED-97: in "Ovo poglavlje" the comments placed elsewhere (or whose text is gone) step aside,
   // except the one in focus and the one being answered; a link brings the whole work back.
   const byChapter = chapter !== undefined && chapter !== null && !wholeWork;
@@ -327,18 +337,22 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     ? filtered.filter((c) => c.id === activeId || c.id === replyFor || c.id === pinned || c.general || (!c.place.lost && c.place.from >= chapter.from && c.place.from < chapter.to))
     : filtered;
   const elsewhere = filtered.length - shown.length;
-  const at = shown.findIndex((c) => c.id === cursor);
+  // IDE-R6: a pinned card may stay visible without being new. Only matching threads
+  // are destinations, including older threads with a new reply from the other side.
+  const byTime = turn === "new" || turn === "submission";
+  const steps = byTime ? applyFilters(shown, role, seen, turn, kindFilter, null, submittedAt) : shown;
+  const at = steps.findIndex((c) => c.id === cursor);
   const step = (by: 1 | -1) => {
     // Mentor filters the already scoped list without remounting cards. Read its current filter at step time.
     const filter = listRef.current?.closest("[data-mentor-tab]")?.getAttribute("data-show");
-    const next = stepTarget(shown, cursor, by, filter);
+    const next = stepTarget(steps, cursor, by, filter);
     if (!next) return;
     setCursor(next.id);
     setChosen({ id: next.id, resolved: next.resolved });
     if (!next.place.lost) onJump(next.place);
   };
   stepRef.current = step;
-  const focusId = activeId ?? (at >= 0 ? cursor : null);
+  const focusId = activeId ?? cursor;
   // Uredjivac-paneli: the student sees one comment whole and the rest wait under it. "Uz tekst" keeps every card at its line.
   const oneByOne = role === "student" && !alongside;
   const current = !oneByOne ? null : shown.find((c) => c.id === chosen?.id && c.resolved === chosen.resolved) ?? shown.find((c) => c.id === focusId && !c.resolved) ?? shown.find((c) => c.id === replyFor) ?? shown.find((c) => !c.resolved) ?? null;
@@ -346,7 +360,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const viewOf = (c: Comment) => !oneByOne ? undefined : c === current ? "current" as const : c.id === replyFor ? undefined : "waiting" as const;
   const waiting = current ? cards.find((c) => c !== current && !c.resolved) : undefined;
   // "Dalje" goes round the open comments in the list's own order.
-  const next = current && !current.resolved ? stepTarget(shown.filter((c) => !c.resolved), current.id, 1) : undefined;
+  const next = current && !current.resolved ? stepTarget(steps.filter((c) => !c.resolved), current.id, 1) : undefined;
   const openCard = (c: Comment) => {
     focusCard.current = true;
     setChosen({ id: c.id, resolved: c.resolved });
@@ -465,7 +479,9 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     setMessage(messageFor(answer.kind, t.saved));
     if (answer.kind === "ok") setLoad((l) => (l.kind === "ready" ? { ...l, templates: answer.templates } : l));
   };
-  const toWalk = walkList(comments, role, submitted);
+  // Outside the time filters, the walk still covers the whole work.
+  const walkSource = byTime ? steps : comments;
+  const toWalk = walkList(walkSource, role, submitted);
   const resolveInWalk = async (c: Comment, raw: string): Promise<boolean> => {
     const fix = raw.trim();
     if (fix !== "") {
@@ -486,7 +502,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     try { await navigator.clipboard.writeText(printText(comments)); setMessage(t.copied); } catch { setMessage(t.copyFailed); }
   };
   const open = openForPrint(comments);
-  const groups = repeated(comments);
+  const groups = repeated(walkSource);
   const kindTone = (k: Kind) => (k === "must" ? "warn" : k === "praise" ? "ok" : "neutral") as "warn" | "ok" | "neutral";
 
   return (
@@ -506,10 +522,10 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
       )}
       {stale && <p role="status" className={styles.muted}>{t.stale}</p>}
       <MoreWindow open={dlg === "more"} onClose={() => setDlg((d) => (d === "more" ? null : d))} role={role} submitted={submitted}
-        workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length)} stale={stale}
+        workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length, submittedAt !== null)} stale={stale}
         scope={chapter === undefined ? undefined : { wholeWork, where: chapter ? chapter.title : t.noChapter, onWhole: setWholeWork }}
-        filters={showFilters(live.length, turn, kindFilter, counts.fresh)
-          ? { turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, mentorWord }
+        filters={sinceSubmission !== null || showFilters(live.length, turn, kindFilter, counts.fresh)
+          ? { turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, sinceSubmission, mentorWord }
           : undefined}
         alongside={{ on: alongside, available: anchorView !== undefined, onChange: setAlongside }}
         walk={walk === null ? toWalk.length : 0} onWalk={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}
@@ -525,7 +541,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           <b>{t.repeated(g.total)}: {g.text}</b>
           <p>({g.open})</p>
           {(() => {
-            const ids = groupWalkList(comments, g.key, role, submitted);
+            const ids = groupWalkList(walkSource, g.key, role, submitted);
             return ids.length > 0 && walk === null
               ? <Button tone="ghost" size="dense" onClick={() => setWalk({ ids, i: 0, fixes: {} })}>{t.showInOrder}</Button>
               : null;
@@ -538,10 +554,10 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           onEnd={() => setWalk(null)} onCopy={(s) => void copyWalk(s)} />
       )}
       {walk === null && shown.length === 0 && <p className={styles.empty}>{byChapter ? t.emptyHere : live.length === 0 && role === "student" && !submitted ? t.emptyAsk : t.empty}</p>}
-      {walk === null && shown.length > 1 && (
+      {walk === null && steps.length > 1 && (
         <div className={styles.actions} role="group" aria-label={t.stepGroup}>
           <Button tone="ghost" size="dense" onClick={() => step(-1)}>{t.prevComment}</Button>
-          <span role="status" className={styles.muted}>{at < 0 ? t.stepNone(shown.length) : t.stepAt(at + 1, shown.length)}</span>
+          <span role="status" className={styles.muted}>{at < 0 ? t.stepNone(steps.length) : t.stepAt(at + 1, steps.length)}</span>
           <Button tone="ghost" size="dense" onClick={() => step(1)}>{t.nextComment}</Button>
         </div>
       )}
@@ -561,7 +577,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
             <ThreadCard view={viewOf(c)} onOpen={{ label: t.openCard(c.text), run: () => openCard(c) }} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
               state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
               chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
-              quote={c.general ? null : oneByOne && c.suggestion?.state === "pending" ? <><del>{c.place.quote}</del> <ins>{c.suggestion.text}</ins></> : `„${c.place.quote}”`} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
+              quote={c.general ? null : oneByOne && c.suggestion?.state === "pending" ? <><del>{c.place.quote}</del> <ins>{c.suggestion.text}</ins></> : commentExcerpt(c)} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
               foot={replyFor === c.id && can.reply ? null : (
                 <>
                   {solveNow && <Button size="dense" data-act="resolve" data-main="" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
@@ -582,7 +598,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                   {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
                   {can.addPlace && <Button tone="ghost" size="dense" onClick={() => void addHere(c)}>{t.alsoAdd}</Button>}
                   {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} inMenu />}
-                  {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
+                  {c.general || c.subject ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
                 </>
               )}>
               {c.general ? <p className={styles.muted}>{t.generalNote}</p> : null}

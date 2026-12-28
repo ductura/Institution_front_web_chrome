@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createPortal } from "react-dom";
 import MiniSessions from "../../n06/MiniSessions";
+import { charactersGenitive } from "../../n10/model";
+import TaskLine from "../../work-overview/TaskLine";
 import { sessionRows } from "../../n06/timeline-model";
 
 import type { ListOutcome } from "../../../../../../../src/client/comments";
@@ -174,6 +176,10 @@ export function Places({ documentId, reads, replayHref, timelineSlot, reviewTab 
       <Card level={2} title={t.placesHeading}>
         <div className={stack.stack}>
           <p className="note">{t.placesIntro}</p>
+          {summary?.kind === "ok" && <>
+            <TaskLine documentId={documentId} />
+            <p className="meta">{t.placesThreshold(charactersGenitive(summary.value.pastes.listedAboveCharacters))}</p>
+          </>}
           {body}
           <p className="meta">{t.placesJumpNote}</p>
           <p className="meta">{t.placesKeys}</p>

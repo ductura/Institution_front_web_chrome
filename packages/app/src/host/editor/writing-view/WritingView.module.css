@@ -7,9 +7,9 @@
     opacity: .7;
     pointer-events: none;
     user-select: none;
-    font-weight: normal;
+    font-weight: 400;
     font-style: normal;
-    font-size: .82em;
+    font-size: var(--fs-sm);
   }
   .legend [data-mark-example="space"]::before,
   .marks [data-writing-space="space"]::before { content: "·" / ""; }
@@ -20,13 +20,15 @@
   /* These characters occupy no space. Paint above the boundary, away from the adjacent letters. */
   .legend [data-mark-example="soft-hyphen"]::before,
   .marks [data-writing-space="soft-hyphen"]::before { content: "¬" / ""; }
+  .legend [data-mark-example="fixed-hyphen"]::before,
+  .marks [data-writing-space="fixed-hyphen"]::before { content: "~" / ""; }
   .legend [data-mark-example="zero-width"]::before,
   .marks [data-writing-space="zero-width"]::before { content: "⌄" / ""; }
-  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"])::before {
+  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="fixed-hyphen"], [data-writing-space="zero-width"])::before {
     line-height: 1;
     translate: -50% -55%;
   }
-  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"]):dir(rtl)::before {
+  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="fixed-hyphen"], [data-writing-space="zero-width"]):dir(rtl)::before {
     translate: 50% -55%;
   }
   .legend [data-mark-example="end"]::before,
@@ -58,5 +60,5 @@
 }
 .legend dt { font-weight: 600; text-align: center; }
 .legend dd { margin: 0; overflow-wrap: anywhere; }
-.legend p { font-size: .9em; color: var(--ink-2); }
+.legend p { font-size: var(--fs-ui); color: var(--ink-2); }
 @media print { .legend { display: none; } }

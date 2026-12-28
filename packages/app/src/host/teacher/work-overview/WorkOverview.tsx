@@ -3,7 +3,7 @@
 // NASTANAK-PREGLED (Daniel 24. 12. 2026.): "Kako je rad nastao", one picture instead of the curve, the strip of sessions and
 // the panel of one session. The teacher's "Sažetak procesa" and the student's own page mount this same component (PRODUCT §5
 // rule 5). With the rhythm off, neither pauses, rhythm nor speed are shown.
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { workFrameMessages as text } from "../n06/messages.hr";
@@ -27,14 +27,20 @@ import styles from "./overview.module.css";
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, onRecord }: {
+export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, about, onRecord, onFirsts, replayInBar = false }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
   /** On a page that shows the time, the sessions and the shares elsewhere: nothing stands twice. */
   brief?: boolean;
+  /** The page's top bar already leads to the replay. */
+  replayInBar?: boolean;
+  /** R-172: what the figures are about, said under the heading (the teacher's page). */
+  about?: ReactNode;
   /** A setter of state: told how to find the change of an event once the record is read, and null before that. */
   onRecord?: Dispatch<SetStateAction<ChangeAt | null>>;
+  /** Told the first change of every session the record can name, by the session's start. */
+  onFirsts?: (firsts: ReadonlyMap<string, number>) => void;
 }) {
   const { rows, bursts, known } = useTimeline(documentId, summary);
   const { mixes, changeAt } = useSessionMixes(documentId, rows);
@@ -42,6 +48,12 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   useEffect(() => { onRecord?.(() => changeAt); }, [onRecord, changeAt]);
   const sent = useSent(documentId, rows.length > 0);
   const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
+  useEffect(() => {
+    onFirsts?.(new Map(rows.flatMap((row, i) => {
+      const first = columns[i]?.first ?? null;
+      return first === null ? [] : [[row.from, first] as const];
+    })));
+  }, [onFirsts, rows, columns]);
   const most = useMostColumns();
   const { unit, groups } = useMemo(() => groupSessions(rows.map((r) => r.from), most.sessions, most.periods), [rows, most]);
   const periods = useMemo(() => (unit === "session" ? columns : periodColumns(columns, by, groups)), [unit, groups, columns, by]);
@@ -69,7 +81,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   const open = chosen === null ? null : rows[chosen] ?? null;
   const first = open === null ? null : columns[open.index]?.first ?? null;
   return (
-    <section className={plain ? styles.plain : `panel ${styles.card}`} aria-labelledby="kako-je-nastao">
+    <section className={plain ? styles.plain : styles.flat} aria-labelledby="kako-je-nastao">
       <header className={styles.head}>
         <h2 id="kako-je-nastao">{text.timeline}</h2>
         {sum !== null && <ul className={styles.totals}>
@@ -79,10 +91,11 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
           {sum.words !== null && <li>{nf.format(sum.words)} {text.statWords(sum.words)}</li>}
           {bursts !== null && sum.perMinute !== null && <li>{text.perMinute(sum.perMinute)}</li>}
         </ul>}
-        {sum !== null && replayHref !== null && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
+        {sum !== null && replayHref !== null && !replayInBar && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
       </header>
+      {sum !== null && about}
       {sum === null ? <p className={styles.quiet} role="status">{noSessionsText(summary)}</p> : <>
-        <SessionColumns columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration}>
+        <SessionColumns band={!plain} columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration}>
           {unit === "session" && open !== null && (
             <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />
           )}
@@ -93,7 +106,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
           </PeriodWindow>
         )}
         {!brief && <WorkShare documentId={documentId} folded />}
-        <p className={styles.quiet}>{m.derived(bursts !== null && sum.perMinute !== null)} {text.timelineNote}{bursts !== null && sum.perMinute !== null && ` ${text.speedNote}`}</p>
+        <p className={styles.quiet}>{m.derived(bursts !== null && sum.perMinute !== null)} {text.timelineNote}{bursts !== null && sum.perMinute !== null && ` ${rows.some((r) => r.perMinute === null) ? `${text.speedBasis} ` : ""}${text.inputBasis} ${text.speedNote}`}</p>
       </>}
     </section>
   );
