@@ -42,6 +42,7 @@
  * identity; whoever accepts a document must not rely on this alone.
  */
 
+import { isHistoryTransaction } from "@tiptap/pm/history";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, Mapping, RemoveMarkStep, ReplaceStep, Step, StepResult, type Mappable, type MapResult, type StepMap } from "@tiptap/pm/transform";
@@ -61,7 +62,7 @@ import {
   type ValidationError,
 } from "../document/document";
 
-import { movedTextOf } from "./moved-text";
+import { asMovedText, movedTextOf, type MovedSpan } from "./moved-text";
 import { isForeign } from "./foreign-change";
 import { canonicalToTiptap, NODE_ID_ATTRIBUTE } from "./interop";
 import { canonicalToTiptapV3 } from "./interop-v3";
@@ -564,23 +565,77 @@ function applyFixes(tr: Transaction, fixes: readonly Fix[]): Transaction {
   return tr.step(new SetNodeIds(fixes));
 }
 
-/** A sort can move identical paragraphs. Their original node objects, not their written ids, distinguish them.
- * Prove a bijection of a closed range before keeping its ids. Other moves still go through plan(). */
-function exactTextPermutation(tr: Transaction): boolean {
+/** History recreates transactions without their moved spans. Keep the pivot on the local inverse only.
+ * The wire representation stays a normal ReplaceStep. A mapped or merged step loses this proof. */
+class BlockRotation extends ReplaceStep {
+  constructor(from: number, to: number, slice: Slice, readonly pivot: number) {
+    super(from, to, slice);
+  }
+
+  override invert(doc: PmNode): ReplaceStep {
+    return new BlockRotation(this.from, this.to, doc.slice(this.from, this.to), this.from + this.to - this.pivot);
+  }
+}
+
+export function rotateBlocks(state: EditorState, from: number, pivot: number, to: number): Transaction {
+  const { doc } = state;
+  const right = doc.slice(pivot, to).content;
+  const left = doc.slice(from, pivot).content;
+  const tr = state.tr.step(new BlockRotation(from, to, new Slice(right.append(left), 0, 0), pivot));
+  return asMovedText(tr, [
+    { from: pivot, to, at: from },
+    { from, to: pivot, at: from + right.size },
+  ]);
+}
+
+/** A rotation may include headings, boxes and atoms. Verify the original objects, including their entire subtrees. */
+function exactRotation(tr: Transaction, step: BlockRotation, spans: readonly MovedSpan[] | undefined): boolean {
+  const { from, to, pivot, slice } = step;
+  const middle = tr.before.resolve(pivot);
+  if (pivot <= from || pivot >= to || middle.depth) return false;
+  const history = isHistoryTransaction(tr);
+  if (!history) {
+    if (!spans || spans.length !== 2) return false;
+    const [right, left] = spans;
+    if (!right || !left || right.from !== pivot || right.to !== to || right.at !== from ||
+        left.from !== from || left.to !== pivot || left.at !== from + to - pivot) return false;
+  }
+  const start = tr.before.resolve(from).index(), end = tr.before.resolve(to).index();
+  if (slice.content.childCount !== end - start) return false;
+  for (let i = 0; i < end - start; i++) {
+    const node = tr.before.child(start + (middle.index() - start + i) % (end - start));
+    const placed = slice.content.child(i);
+    // Undoing a later edit may have rebuilt a block. Require the exact subtree including all ids and marks.
+    if (!carriesId(node) || tr.doc.child(start + i) !== placed || (history ? !node.eq(placed) : node !== placed)) return false;
+  }
+  return true;
+}
+
+/** Preserve ids only for a proven bijection of a closed range. Other moves still go through plan(). */
+function exactPermutation(tr: Transaction): boolean {
   const move = movedTextOf(tr);
   const [step] = tr.steps;
-  if (!move || move.cut !== null || isForeign(tr) || tr.steps.length !== 1 || !(step instanceof ReplaceStep)) return false;
+  if (isForeign(tr) || tr.steps.length !== 1 || !(step instanceof ReplaceStep)) return false;
+  if (!move && !(step instanceof BlockRotation && isHistoryTransaction(tr))) return false;
+  if (move && (move.cut !== null || move.spans.length < 2)) return false;
   const { from, to, slice } = step;
-  if (slice.openStart || slice.openEnd || slice.size !== to - from || move.spans.length < 2 ||
-      slice.content.childCount !== move.spans.length) return false;
+  if (slice.openStart || slice.openEnd || slice.size !== to - from) return false;
   const start = tr.before.resolve(from), end = tr.before.resolve(to);
-  if (start.depth || end.depth || end.index() - start.index() !== move.spans.length) return false;
+  if (start.depth || end.depth) return false;
 
   if (tr.doc.childCount !== tr.before.childCount || !tr.doc.sameMarkup(tr.before)) return false;
   for (let i = 0; i < tr.doc.childCount; i++) {
     if ((i < start.index() || i >= end.index()) && tr.doc.child(i) !== tr.before.child(i)) return false;
   }
-
+  // An unvalidated initial document must still get the normal repairs, even outside the selection.
+  const seen = new Set<string>();
+  for (const { node } of blocksOf(tr.before)) {
+    const id = idOf(node);
+    if (!isNodeId(id) || seen.has(id.toLowerCase())) return false;
+    seen.add(id.toLowerCase());
+  }
+  if (step instanceof BlockRotation) return exactRotation(tr, step, move?.spans);
+  if (!move || slice.content.childCount !== move.spans.length || end.index() - start.index() !== move.spans.length) return false;
   const originals = new Map<number, PmNode>();
   let pos = from;
   for (let i = start.index(); i < end.index(); i++) {
@@ -597,13 +652,6 @@ function exactTextPermutation(tr: Transaction): boolean {
         slice.content.child(i) !== node || tr.doc.child(start.index() + i) !== node) return false;
     originals.delete(span.from);
     at += node.nodeSize;
-  }
-  // An unvalidated initial document must still get the normal repairs, even outside the selection.
-  const seen = new Set<string>();
-  for (const { node } of blocksOf(tr.before)) {
-    const id = idOf(node);
-    if (!isNodeId(id) || seen.has(id.toLowerCase())) return false;
-    seen.add(id.toLowerCase());
   }
   return originals.size === 0 && at === to;
 }
@@ -636,7 +684,7 @@ export function createNodeIdentityPlugin(mint: NodeIdMinter = newNodeId): Plugin
       let traced: Trace;
       const [only] = transactions;
       if (transactions.length === 1 && only !== undefined && only.before === oldState.doc) {
-        if (only.doc === newState.doc && exactTextPermutation(only)) {
+        if (only.doc === newState.doc && exactPermutation(only)) {
           settledDocs.add(newState.doc);
           return null;
         }
