@@ -1,4 +1,5 @@
 "use client";
+import {useGuideHints} from "./GuideHints";
 import {AppearanceGuide} from "./AppearanceGuide";
 import {AppearanceFinder} from "./AppearanceFinder";
 import {SectionShortcuts, type useSectionShortcuts} from "./SectionShortcuts";
@@ -22,7 +23,8 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
   const [all, setAll] = useState(() => {
     try { return localStorage.getItem(key) === "all"; } catch { return false; }
   });
-  const {returning,back}=useDesk();
+  const {returning,back,owner}=useDesk();
+  const hints=useGuideHints(owner);
   const first=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
     const animation=first.current?.closest(".studentBackgroundSlot")?.querySelector<HTMLDetailsElement>(".motionCatalogue");
@@ -108,9 +110,9 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
           {!all && !current && <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>}
         </button>
         <div data-unfold={!all&&current?"":undefined} className="sectionContents" hidden={!all && !current}>
-          <button type="button" className="explainSetting" onClick={event=>event.currentTarget.dispatchEvent(new CustomEvent("ductura:explain",{bubbles:true,detail:title}))}>
+          {hints.shown&&<button type="button" className="explainSetting" onClick={event=>event.currentTarget.dispatchEvent(new CustomEvent("ductura:explain",{bubbles:true,detail:title}))}>
             Kako se koristi?
-          </button>
+          </button>}
           {content}</div>
       </div>];
     })}

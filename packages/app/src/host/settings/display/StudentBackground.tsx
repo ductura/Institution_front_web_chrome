@@ -107,6 +107,31 @@ function observeTheme(changed: () => void) {
 type Snapshot = {profile:Preferences;desk:ReturnType<typeof deskSettings>;zoom:number};
 type Variant = Glass & {reading?:Reading;shape?:PageShape; snapshot?:Snapshot; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
+export function comparisonLabel(before:string,now:string,light:boolean){
+  function view(raw:string){
+    const {pair,snapshot}=JSON.parse(raw) as {pair:Collection;snapshot:Snapshot};
+    return {...pair.items[pair.selected]!,...snapshot};
+  }
+  const a=view(before),b=view(now);
+  if(a.profile.look!==b.profile.look)return a.profile.look+" → "+b.profile.look;
+  if(a.zoom!==b.zoom)return a.zoom+" % → "+b.zoom+" %";
+  function background(row:typeof a){
+    const i=presets.findIndex(([id])=>id===row.background.id);
+    return light?paleNames[i]:presets[i]?.[1];
+  }
+  if(a.background.id!==b.background.id)return background(a)+" → "+background(b);
+  const id=a.background.id;
+  const diff=(x:unknown,y:unknown)=>JSON.stringify(x)!==JSON.stringify(y);
+  if((id==="custom"&&a.background.color!==b.background.color)||diff(a.background.settings[id],b.background.settings[id])||!!a.background.mirror!==!!b.background.mirror)return "Pozadina";
+  if(a.type.face!==b.type.face)return (a.type.face||"Zadano")+" → "+(b.type.face||"Zadano");
+  if(a.type.size!==b.type.size)return a.type.size+" % → "+b.type.size+" %";
+  if(diff(a.type,b.type))return "Tipografija";
+  if(diff(a.palette,b.palette))return "Boje i akcenti";
+  if(diff(a.shape,b.shape))return "Razmaci i oblik";
+  if(diff(a.reading,b.reading))return "Pristupačnost";
+  if(diff(a.desk,b.desk))return "Raspored i ikone";
+  return "";
+}
 function fresh(light: boolean): Collection {
   return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
 }
@@ -283,7 +308,7 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     catch{return fresh(light).items[0]!;}
   };
   const visual=useVisualChanges(storage,light);
-  const tools=useChangeTools(storage+String(light),ready,JSON.stringify({pair,snapshot,extras:visual.values}),raw=>{
+  const tools=useChangeTools(storage+String(light),ready&&desk.loaded,JSON.stringify({pair,snapshot,extras:visual.values}),raw=>{
     const value=JSON.parse(raw);
     visual.restore(value.extras);
     save(value.pair);
@@ -292,7 +317,7 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     if(!raw){compare(undefined);return;}
     const {pair,snapshot}=JSON.parse(raw);
     compare({...pair.items[pair.selected],snapshot});
-  });
+  },(before,now)=>comparisonLabel(before,now,light));
   function activate(selected:number){
     const row=pair.items[selected];
     if(!row||selected===pair.selected)return;

@@ -42,7 +42,7 @@ it("opens the requested topic and resumes it after closing",()=>{
    expect(panel.querySelector(".guideCard p")?.textContent).toContain("font");
    act(()=>panel.querySelector<HTMLButtonElement>('[aria-label="Zatvori vodič"]')!.click());
    const resume=panel.querySelector<HTMLButtonElement>(".resumeGuide")!;
-   expect(resume.textContent).toContain("Tipografija");
+   expect(resume.getAttribute("aria-label")).toContain("Tipografija");
    act(()=>resume.click());
    expect(panel.querySelector("select")?.selectedOptions[0]?.textContent).toBe("Tipografija");
  }finally{act(()=>root.unmount());panel.remove();sessionStorage.clear();}
@@ -65,6 +65,6 @@ it("advances explanations without changing preferences and pauses when the user 
    expect(click).not.toHaveBeenCalled();
    act(()=>panel.querySelector<HTMLButtonElement>(".themes button")!.click());
    expect(panel.querySelector(".guidePlayback button")?.getAttribute("aria-pressed")).toBe("false");
-   expect(panel.querySelector(".guidePlayback small")?.textContent).toContain("Isprobano");
+   expect(panel.querySelector(".guideBar small")?.textContent).toContain("Isprobano");
  }finally{act(()=>root.unmount());panel.remove();vi.useRealTimers();sessionStorage.clear();}
 });

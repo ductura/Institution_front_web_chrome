@@ -119,3 +119,28 @@ it("maps letters to available app actions, reports active keys and skips conflic
     expect(count).toBe(1);
   }finally{act(()=>root.unmount());host.remove();surface.remove();localStorage.clear();}
 });
+
+it("waits for saved layout before comparing and keeps help optional across visits",()=>{
+  const host=document.createElement("div");
+  document.body.append(host);
+  const root=createRoot(host);
+  const click=(q:string)=>act(()=>host.querySelector<HTMLElement>(q)!.click());
+  const compare=()=>host.querySelector<HTMLButtonElement>(".changeTools button:last-child")!;
+  try{
+    localStorage.setItem("ductura.student.background.v1.compare.desk",JSON.stringify({icons:{search:42}}));
+    act(()=>root.render(h(AppearanceProvider,{children:h("div",{},h(AppearanceButton,{}),h(StudentBackground,{owner:"compare"}))})));
+    click(".appearanceButton");
+    expect(compare().disabled).toBe(true);
+    expect(host.querySelector(".explainSetting")).toBeNull();
+    click(".hintSwitch input");
+    expect(host.querySelector(".explainSetting")).toBeTruthy();
+    click(".appearancePanel .close");
+    click(".appearanceButton");
+    expect(host.querySelector<HTMLInputElement>(".hintSwitch input")!.checked).toBe(true);
+    click(".hintSwitch input");
+    expect(compare().disabled).toBe(true);
+    click(".modes button:nth-child(3)");
+    expect(compare().disabled).toBe(false);
+    expect(compare().title).toContain("→");
+  }finally{act(()=>root.unmount());host.remove();localStorage.clear();}
+});

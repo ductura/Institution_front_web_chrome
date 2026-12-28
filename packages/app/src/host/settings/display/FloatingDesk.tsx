@@ -5,6 +5,13 @@ import "./floating-desk.css";
 
 const names={clock:"Sat",calendar:"Kalendar",notes:"Bilješke",stats:"Statistika",timer:"Odbrojavanje"};
 type Id=keyof typeof names;
+const paths:Record<Id,string>={
+ clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
+ calendar:"M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2",
+ notes:"M5 3h14v12l-6 6H5zM13 21v-6h6M8 8h8m-8 4h4",
+ stats:"M4 20h16M6 16v-5m6 5V4m6 12V8",
+ timer:"M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0M9 2h6m-3 0v4m0 8 3-4m3-2 2-2"
+};
 const ids=Object.keys(names) as Id[];
 type Box={x:number;y:number;linked?:boolean;small?:boolean};
 type Board=Partial<Record<Id,Box>>;
@@ -85,9 +92,9 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
   }
   const enabled=ids.filter(id=>board[id]);
   if(!windows)return <div className="floatSettings">
-    <p>Otvori jedan ili više prozora. Povuci naslov ili ga označi i pomiči strelicama.</p>
+    <p>Dodaj prozor pa ga pomakni povlačenjem naslova ili strelicama.</p>
     {ids.map(id=><div key={id}>
-      <button type="button" aria-pressed={!!board[id]} onClick={()=>toggle(id)}>{names[id]}<span aria-hidden="true">{board[id]?"−":"+"}</span></button>
+      <button type="button" aria-pressed={!!board[id]} onClick={()=>toggle(id)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[id]}/></svg>{names[id]}<span aria-hidden="true">{board[id]?"−":"+"}</span></button>
       {board[id]&&<label><input type="checkbox" checked={!!board[id]?.linked}
         onChange={e=>save({...board,[id]:{...board[id]!,linked:e.target.checked}})}/>U grupi<span className="floatLabel"> – {names[id]}</span></label>}
     </div>)}

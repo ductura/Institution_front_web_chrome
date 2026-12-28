@@ -110,7 +110,7 @@ function iconPreview(){
   };
 }
 const idle = {value:original, reflow:(_patch:Partial<Layout>)=>{}, undo:()=>{}, redo:()=>{}, canUndo:false, canRedo:false, lock:()=>{}};
-const Context = createContext({ ...idle, board:"student" as Board, boardTitle:"", available:false, register:(_board?:Board)=>{}, inspect:(_value?:Settings)=>{}, device:desktop(), snapshot:original, forDevice:(_target:Device)=>idle, returning:false, back:(_on:boolean)=>{}, owner:"", previews:iconPreview(), preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
+const Context = createContext({ ...idle, board:"student" as Board, boardTitle:"", available:false, register:(_board?:Board)=>{}, inspect:(_value?:Settings)=>{}, device:desktop(), snapshot:original, forDevice:(_target:Device)=>idle, returning:false, back:(_on:boolean)=>{}, owner:"", loaded:false, previews:iconPreview(), preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
 export const useDesk = () => useContext(Context);
 export function useTrialIcons(){
   const {previews}=useDesk();
@@ -154,7 +154,7 @@ export function DeskProvider({children}:{children:ReactNode}) {
     function load() {
       setPast({});setFuture({});
       try { save({key,value:key ? deskSettings(localStorage.getItem(key)) : original}); }
-      catch { warn(true); }
+      catch { save({key,value:original});warn(true); }
     }
     load();
     const sync=(e:StorageEvent)=>{if(e.key===key || !e.key)load();};
@@ -226,7 +226,7 @@ export function DeskProvider({children}:{children:ReactNode}) {
     try { if(key)localStorage.setItem(key,JSON.stringify(next)); warn(false); }
     catch { warn(true); }
   }
-  return <Owner.Provider value={set}><Context.Provider value={{board,boardTitle:mounted?boards[board].title:"Po zaslonu",register,available:!!mounted,...forDevice(device),...(sample&&shown?{value:{...shown,icons:sample.icons}}:{}),inspect,device,snapshot,forDevice,returning,back,owner:key,previews,preview:previews.queue,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
+  return <Owner.Provider value={set}><Context.Provider value={{board,boardTitle:mounted?boards[board].title:"Po zaslonu",register,available:!!mounted,...forDevice(device),...(sample&&shown?{value:{...shown,icons:sample.icons}}:{}),inspect,device,snapshot,forDevice,returning,back,owner:key,loaded:data.key===key,previews,preview:previews.queue,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
 }
 export function movePart(order:Part[],from:number,to:number) {
   const next=order.slice();

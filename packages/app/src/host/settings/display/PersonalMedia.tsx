@@ -168,7 +168,7 @@ function Media({owner,runtime}:{owner:string;runtime:boolean}){
   }
   return <fieldset className="personalMedia" disabled={busy}>
     <legend>Vlastiti stil</legend>
-    <p>Datoteke ostaju u ovom pregledniku. Tvoj stil ima prednost pred odabranom temom na podržanim stranicama.</p>
+    <p>Datoteke ostaju u ovom pregledniku. Tvoje postavke imaju prednost pred temom.</p>
     {(["image","font"] as const).map(kind=>{
       const item=kind==="image"?image:font;
       const title=kind==="image"?"Fotografija pozadine":"Vlastiti font";
@@ -186,7 +186,7 @@ function Media({owner,runtime}:{owner:string;runtime:boolean}){
     })}
     <strong>Vlastita paleta</strong>
     {slots.map(([key,title,initial])=><div key={key} className="mediaColor">
-      <label>{title}<input type="color" value={tokens.colors[key]??initial} onChange={e=>save(owner,{...tokens,colors:{...tokens.colors,[key]:e.target.value}})}/></label>
+      <label><input type="color" value={tokens.colors[key]??initial} onChange={e=>save(owner,{...tokens,colors:{...tokens.colors,[key]:e.target.value}})}/>{title}</label>
       <button type="button" aria-label={"Vrati – "+title} disabled={!tokens.colors[key]} onClick={()=>{
         const colors={...tokens.colors};delete colors[key];save(owner,{...tokens,colors});
       }}>{tokens.colors[key]?"Vrati":"Tema"}</button>

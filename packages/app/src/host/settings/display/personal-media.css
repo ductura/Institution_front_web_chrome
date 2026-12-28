@@ -14,3 +14,12 @@
 .appearancePanel .personalMedia .mediaColor input{flex:none;width:38px;min-height:36px;border-radius:10px;border:none;padding:3px;background:var(--appearance-wash);cursor:pointer}
 .appearancePanel .personalMedia button{min-height:36px;background:var(--appearance-wash);padding:4px 10px;border-radius:12px}
 .appearancePanel .personalMedia button[disabled]{opacity:.62;background:transparent}
+html .appearancePanel .personalMedia .mediaAsset label:has(input[type=file]){min-height:46px;border:0;gap:6px;box-sizing:border-box}
+.mediaAsset label b{font-size:.92em;font-weight:550;white-space:nowrap}
+html .appearancePanel .personalMedia .mediaColor label{border:0;min-height:36px;justify-content:flex-start;gap:12px}
+html .appearancePanel .personalMedia .mediaColor input{width:30px;height:30px;min-height:30px;padding:2px;border-radius:50%;cursor:pointer}
+.mediaColor input::-webkit-color-swatch-wrapper{padding:0}
+.mediaColor input::-webkit-color-swatch{border:1px solid #8885;border-radius:50%}
+.mediaColor input::-moz-color-swatch{border-radius:50%}
+html .appearancePanel .personalMedia .mediaColor button{font-size:.9em;padding:3px 8px;min-height:32px}
+html .appearancePanel .personalMedia>strong{margin:3px 0}

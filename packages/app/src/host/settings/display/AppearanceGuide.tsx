@@ -37,7 +37,7 @@ const notes:Record<string,string>={
   "Povijest izgleda":"Odaberi raniju verziju i usporedi je sa sadašnjom. Vrati je tek kad odlučiš da želiš ponovno koristiti te postavke.",
   "Moj račun":"U prijavljenoj aplikaciji pregledaj postavke računa prije prijenosa. U privatnom pregledu za prijenos koristi datoteku iz Mojih izgleda.",
   "Sinkronizacija":"U prijavljenoj aplikaciji provjeri status prije promjene uređaja. Ako se lokalna i spremljena verzija razlikuju, pregledaj ih prije izbora. Privatni pregled nema pristup tvom Ductura računu.",
-  "Dodatne postavke":"Odaberi kako klizač putuje između tema. Tu možeš smanjiti ili isključiti pokrete i prozirnost te uključiti pitanje prije vraćanja izgleda.",
+  "Dodatne postavke":"Odaberi kako klizač putuje između tema. Smanji pokret ili prozirnost i odaberi želiš li potvrdu prije vraćanja izgleda. Uključi „Prikaži Kako se koristi?” ako želiš pomoć uz svaku kategoriju.",
   "Vrati zadani izgled":"Prije vraćanja provjeri je li uključeno pitanje za potvrdu. U dijalogu možeš sačuvati izmjene kao novi izgled ili odabrati što zadržati. Bez potvrde gumb odmah vraća zadane postavke."
 };
 const anchors:Record<string,string>={"Stil i tema":".modes","Moji izgledi":".savedLooks","Galerija i dijeljenje":".savedLooks","Usporedba i izmjene":".changeTools","Prikaz postavki":".settingsLayout","Favoriti i prečaci":".sectionShortcuts","Dodatne postavke":".extraAppearance","Vrati zadani izgled":".reset"};
@@ -71,14 +71,17 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
   const lastPart=part===parts.length-1;
   const end=index===list.length-1&&lastPart;
   const progressKey=full?"ductura.guide.page":"ductura.guide.editor";
+  const [lastStep,saveStep]=useState(()=>{
+    try{return Number(sessionStorage.getItem(progressKey+".part"))||0;}catch{return 0;}
+  });
   const [last,remember]=useState(()=>{
     try{return sessionStorage.getItem(progressKey)??"";}catch{return "";}
   });
   useEffect(()=>{
     if(!title)return;
-    remember(title);
-    try{sessionStorage.setItem(progressKey,title);}catch{ /* The tour works without storage. */ }
-  },[title,progressKey]);
+    remember(title);saveStep(part);
+    try{sessionStorage.setItem(progressKey,title);sessionStorage.setItem(progressKey+".part",String(part));}catch{ /* The tour works without storage. */ }
+  },[title,part,progressKey]);
   useEffect(()=>{
     const panel=button.current?.closest(".appearancePanel");
     function explain(event:Event){
@@ -91,8 +94,9 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
   },[titles,all]);
   const name=title==="Bilješke"?"Uredi element":["Predlošci rasporeda","Vodilice i veličina"].includes(title)?"Raspored":title;
   function go(i:number,sub=0){
-    step(sub);ack(false);
     const t=list[i]??"";
+    const count=(notes[t]??"").split(/(?<=\.) (?=[A-ZČŠĐŽĆ])/).length;
+    step(Number.isInteger(sub)&&sub>=0&&sub<count?sub:0);ack(false);
     const category=t==="Bilješke"?"Uredi element":["Predlošci rasporeda","Vodilice i veličina"].includes(t)?"Raspored":t;
     pick(all||anchors[t]||category==="Animacije"?"":category);
     set(i);
@@ -126,6 +130,9 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     sub?.setAttribute("data-guide-control","");
     const stop=()=>play(false);
     const interacted=(e:Event)=>{
+      if(e.target instanceof Element&&e.target.closest(".sectionLink")){
+        stop();go(-1);return;
+      }
       if(!(e.target instanceof Element)||!e.target.closest("button,summary,input,select,textarea"))return;
       stop();
       if(e.type==="change"||e.target.closest("button:enabled,summary"))ack(true);
@@ -140,7 +147,7 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     if(motion&&motion!==details&&!all)motion.open=false;
     mount(container);
     const frame=requestAnimationFrame(()=>{
-      container.querySelector("select")?.focus({preventScroll:true});
+      container.querySelector<HTMLElement>(".guideCard")?.focus({preventScroll:true});
       container.scrollIntoView?.({block:"start"});
     });
     return ()=>{
@@ -172,7 +179,7 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     else if(!end)go(index+1);
     else{
       remember("");
-      try{sessionStorage.removeItem(progressKey);}catch{ /* Optional. */ }
+      try{sessionStorage.removeItem(progressKey);sessionStorage.removeItem(progressKey+".part");}catch{ /* Optional. */ }
       finish();
     }
   }
@@ -185,30 +192,34 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     return ()=>window.clearTimeout(timer);
   },[playing,seconds,title,part]);
   function finish(){play(false);go(-1);requestAnimationFrame(()=>button.current?.focus());}
+  const pending=list.includes(last)&&(list.indexOf(last)>0||lastStep>0);
   return <>
-    <button type="button" className="guideStart" ref={button} hidden={!!title} onClick={()=>go(0)}>Vodič kroz izgled <span aria-hidden="true">→</span></button>
-    {!title&&list.indexOf(last)>0&&<button type="button" className="resumeGuide" onClick={()=>go(list.indexOf(last))}>Nastavi vodič · {last}</button>}
-    {title&&host&&createPortal(<section className="guideCard" aria-label="Vodič kroz izgled">
-      <div className="guideBar"><strong>Vodič · {index+1} / {list.length}</strong>
+    <div className="guideEntry" hidden={!!title}>
+    <button type="button" className="guideStart" ref={button} hidden={!!title} onClick={()=>go(0)}><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" fill="none" strokeWidth="1.6"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>Vodič kroz izgled</button>
+    {!title&&pending&&<button type="button" className="resumeGuide" title={"Nastavi · "+last} aria-label={"Nastavi vodič · "+last} onClick={()=>go(list.indexOf(last),lastStep)}>Nastavi</button>}
+    </div>
+    {title&&host&&createPortal(<section tabIndex={-1} className="guideCard" aria-label="Vodič kroz izgled">
+      <div className="guideBar"><strong>Vodič <span>{String(index+1).padStart(2,"0")} / {list.length}</span></strong>
+        <small role="status">{acted?"✓ Isprobano":(part+1)+" od "+parts.length}</small>
         <button type="button" onClick={finish} aria-label="Zatvori vodič">×</button></div>
-      <select aria-label="Odaberi temu vodiča" value={index} onChange={e=>{play(false);go(Number(e.target.value));}}>
+      <div className="guideTitle"><select aria-label="Odaberi temu vodiča" value={index} onChange={e=>{play(false);go(Number(e.target.value));}}>
         {list.map((item,i)=><option key={item} value={i}>{item}</option>)}
-      </select>
-      <div className="guideTrack" aria-label="Podkoraci">{parts.map((text,i)=><button type="button" key={i} aria-label={"Podkorak "+(i+1)} title={text} aria-current={i===part?"step":undefined} onClick={()=>{play(false);go(index,i);}}/>)}</div>
+      </select><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m3 6 5 5 5-5"/></svg></div>
       <p aria-live="polite">{parts[part]}</p>
-      <div className="guidePlayback">
-        <button type="button" aria-pressed={playing} onClick={()=>play(!playing)}>{playing?"Ⅱ Pauziraj":"▷ Automatski"}</button>
+      <div className="guideTrack" aria-label="Podkoraci">{parts.map((text,i)=><button type="button" key={i} aria-label={"Podkorak "+(i+1)} title={text} aria-current={i===part?"step":undefined} onClick={()=>{play(false);go(index,i);}}/>)}</div>
+      <div className="guideControls"><div className="guidePlayback">
+        <button type="button" aria-pressed={playing} onClick={()=>play(!playing)}><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d={playing?"M3 2h3v12H3zM10 2h3v12h-3z":"M4 2v12l10-6z"}/></svg>{playing?"Pauza":"Automatski"}</button>
         <select aria-label="Trajanje podkoraka" value={seconds} onChange={e=>speed(Number(e.target.value))}>
           {[5,8,12,20].map(n=><option key={n} value={n}>{n} s</option>)}
         </select>
-        <small role="status">{acted?"✓ Isprobano":(part+1)+" / "+parts.length}</small>
+
       </div>
-      <div className="guideNav"><button type="button" disabled={!index&&!part} onClick={()=>{
+      <div className="guideNav"><button type="button" aria-label="Natrag" disabled={!index&&!part} onClick={()=>{
         play(false);
         if(part)go(index,part-1);
         else go(index-1,(notes[list[index-1]!]??"").split(/(?<=\.) (?=[A-ZČŠĐŽĆ])/).length-1);
-      }}>Natrag</button>
-      <button type="button" onClick={()=>{play(false);forward();}}>{end?"Završi":"Dalje →"}</button></div>
+      }}><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg></button>
+      <button type="button" onClick={()=>{play(false);forward();}}>{end?"Završi":"Dalje"}{!end&&<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>}</button></div></div>
     </section>,host)}
   </>;
 }

@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 
 // Only visual controls belong in undo. Notes, sync cursors and credentials never enter the trail.
@@ -44,11 +44,12 @@ export function step(t:Trail,next:"undo"|"redo"):Trail{
   if(next==="redo"&&future[0])return {past:[now,...past],now:future[0],future:future.slice(1)};
   return t;
 }
-export function useChangeTools(key:string,ready:boolean,raw:string,apply:(raw:string)=>void,preview:(raw?:string)=>void){
+export function useChangeTools(key:string,ready:boolean,raw:string,apply:(raw:string)=>void,preview:(raw?:string)=>void,describe:(before:string,now:string)=>string){
   const [trail,set]=useState<Trail>({past:[],now:raw,future:[]});
   const owner=useRef("");
   const restoring=useRef(false);
   const [split,show]=useState(false);
+  const caption=useMemo(()=>trail.past[0]?describe(trail.past[0],trail.now):"",[trail]);
   useEffect(()=>{
     if(!ready){owner.current="";return;}
     if(owner.current!==key){
@@ -67,25 +68,42 @@ export function useChangeTools(key:string,ready:boolean,raw:string,apply:(raw:st
   return <div className="changeTools" role="group" aria-label="Izmjene izgleda">
     <button type="button" disabled={!trail.past.length} onClick={()=>change("undo")}>Poništi</button>
     <button type="button" disabled={!trail.future.length} onClick={()=>change("redo")}>Ponovi</button>
-    <button type="button" disabled={!trail.past.length} onClick={()=>show(true)}>Usporedi</button>
-    {split&&trail.past[0]&&createPortal(<Comparison start={()=>preview(trail.past[0])} stop={()=>{preview();show(false);}}/>,document.body)}
+    <button type="button" disabled={!caption} title={caption||"Promijeni izgled stranice za usporedbu"} onClick={()=>show(true)}>Usporedi</button>
+    {split&&caption&&trail.past[0]&&createPortal(<Comparison caption={caption} start={()=>preview(trail.past[0])} stop={()=>{preview();show(false);}}/>,document.body)}
   </div>;
 }
 
 // Freeze the current page locally before showing the earlier version underneath.
 // No scripts, form values, storage or network requests are copied to the comparison.
-function Comparison({start,stop}:{start:()=>void;stop:()=>void}){
+function Comparison({caption,start,stop}:{caption:string;start:()=>void;stop:()=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   const latest=useRef(stop);latest.current=stop;
-  useEffect(()=>{
+  const slider=useRef<HTMLDivElement>(null);
+  function setPosition(n:number){
+    const value=Math.max(0,Math.min(100,Math.round(n)));
+    ref.current?.setAttribute("data-moved","");
+    slider.current?.setAttribute("aria-valuenow",String(value));
+    ref.current?.style.setProperty("--split",value+"%");
+  }
+  function move(x:number){
+    const rect=slider.current!.getBoundingClientRect();
+    if(rect.width)setPosition((x-rect.left)*100/rect.width);
+  }
+  useLayoutEffect(()=>{
     const dialog=ref.current!;
     const frame=dialog.querySelector("iframe")!;
     const doc=frame.contentDocument;
-    if(!doc)return;
+    if(!doc){stop();return;}
     const root=document.documentElement;
+    const previous=root.getAttribute("data-appearance-open");
+    const trigger=document.activeElement;
+    const panel=document.querySelector<HTMLElement>(".appearancePanel");
+    const scroll=panel?.scrollTop??0;
+    root.removeAttribute("data-appearance-open");
+    root.setAttribute("data-comparing","");
     for(const a of root.attributes)if(a.name.startsWith("data-")||["style","class","lang"].includes(a.name))doc.documentElement.setAttribute(a.name,a.value);
     const copy=document.body.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll("script,iframe,object,embed,video,audio,form,dialog,.quickAppearance,[contenteditable]").forEach(n=>n.remove());
+    copy.querySelectorAll("script,iframe,object,embed,video,audio,form,dialog,.appearancePanel,.quickAppearance,[contenteditable]").forEach(n=>n.remove());
     copy.querySelectorAll<HTMLInputElement>("input,textarea").forEach(n=>{n.value="";});
     copy.querySelectorAll("[src],[srcset]").forEach(n=>{n.removeAttribute("src");n.removeAttribute("srcset");});
     copy.inert=true;
@@ -96,11 +114,33 @@ function Comparison({start,stop}:{start:()=>void;stop:()=>void}){
     frame.contentWindow?.scrollTo(0,window.scrollY);
     dialog.showModal();
     start();
-    return ()=>{dialog.close();latest.current();};
+    slider.current?.focus({preventScroll:true});
+    return ()=>{
+      root.removeAttribute("data-comparing");
+      if(previous!==null&&panel?.isConnected)root.setAttribute("data-appearance-open",previous);
+      dialog.close();
+      latest.current();
+      if(panel?.isConnected)panel.scrollTop=scroll;
+      if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus({preventScroll:true});
+    };
   },[]);
-  return <dialog ref={ref} className="changeSplit" data-element-editor="" aria-label="Prije i poslije" onCancel={e=>{e.preventDefault();stop();}}>
+  return <dialog ref={ref} className="changeSplit" data-element-editor="" aria-label="Prije i poslije"
+      onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();stop();}}}
+      onCancel={e=>{e.preventDefault();stop();}}>
     <iframe title="Sadašnji izgled" tabIndex={-1} sandbox="allow-same-origin"/>
-    <div><span>Prije</span><input aria-label="Granica usporedbe" type="range" min={0} max={100} defaultValue={50}
-      onInput={e=>ref.current?.style.setProperty("--split",e.currentTarget.value+"%")}/><span>Sada</span><button type="button" onClick={stop}>Gotovo</button></div>
+    <div ref={slider} className="splitSurface" role="slider" aria-label="Granica usporedbe" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} tabIndex={0}
+      onPointerDown={e=>{if(e.button!==0||!e.isPrimary)return;e.currentTarget.setPointerCapture(e.pointerId);move(e.clientX);}}
+      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))move(e.clientX);}}
+      onKeyDown={e=>{
+        const current=Number(e.currentTarget.getAttribute("aria-valuenow"));
+        const positions:Record<string,number>={ArrowLeft:current-1,ArrowRight:current+1,ArrowUp:current+1,ArrowDown:current-1,PageUp:current+10,PageDown:current-10,Home:0,End:100};
+        if(Object.hasOwn(positions,e.key)){e.preventDefault();setPosition(positions[e.key]!);}
+      }}>
+      <span className="splitGrip" aria-hidden="true">
+        <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m8 6-5 5 5 5m10-10 5 5-5 5"/></svg>
+      </span>
+    </div>
+    <div className="splitBar"><span>{caption}</span><button type="button" onClick={stop}>Gotovo</button></div>
+    <span className="splitHint">Prije ← Povuci → Sada</span>
   </dialog>;
 }
