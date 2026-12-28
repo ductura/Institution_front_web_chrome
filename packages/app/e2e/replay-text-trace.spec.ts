@@ -8,8 +8,9 @@ import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, type V4Edit } from "../../
 const SHOTS = process.env.TRACE_SHOTS;
 const INSERT = " Zalijepljena bilješka o oglednoj anketi među građanima.";
 
-for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) {
-  test(`${role} finds a change by questions, reads the work without an insertion and replays what stayed, ${width} px`, async ({ page }, info) => {
+// Keep the full keyboard flow in each theme. The twelve axe scans together can exceed a single test's budget.
+for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) for (const theme of ["dark", "light"] as const) {
+  test(`${role} finds a change by questions, reads the work without an insertion and replays what stayed, ${width} px, ${theme}`, async ({ page }, info) => {
     const end = (text: string): V4Edit => (s) => s.tr.insertText(text, s.doc.content.size - 1);
     const b = await buildRecordV4([[
       end("Mediji oblikuju javnu raspravu."), end(" Odbačena misao."),
@@ -22,12 +23,10 @@ for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) {
     await page.goto(path + "?promjena=6");
     const pop = page.locator("[data-rp-window]");
     const check = async (name: string) => {
-      for (const theme of ["dark", "light"] as const) {
-        await setTheme(page, theme);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-        await axe(page, info, `${name}-${width}-${theme}`);
-        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}.png` });
-      }
+      await setTheme(page, theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      await axe(page, info, `${name}-${width}-${theme}`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}.png` });
     };
     const openParagraph = async () => {
       await pop.locator("[data-open-paragraph]").first().focus();

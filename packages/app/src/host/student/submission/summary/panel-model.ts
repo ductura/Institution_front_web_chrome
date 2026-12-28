@@ -1,6 +1,7 @@
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
 import { inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { countHr } from "../../../../../../../src/lib/i18n/hr.ts";
+import { zagrebOffset } from "../../../../../../../src/lib/i18n/zagreb.ts";
 
 import { atOf, clockOf, dayOf } from "../steps/time";
 import { summaryText as t } from "./messages.hr";
@@ -122,7 +123,7 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
       items: gaps.items.map((g) => inOrder(g.previousEndedAt, g.nextStartedAt)
         ? fill(t.gaps.item, { from: at(g.previousEndedAt), to: at(g.nextStartedAt) })
         : fill(t.gaps.itemBefore, { to: at(g.nextStartedAt) })),
-      declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, at)),
+      declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, at, zagrebOffset)),
       hint: gaps.items.length > 0 && !submitted ? t.gaps.noteHint : undefined,
     },
     record: { state: hasGaps ? t.record.hasGaps : t.record.complete, unchanged: submitted ? t.record.unchanged : undefined },

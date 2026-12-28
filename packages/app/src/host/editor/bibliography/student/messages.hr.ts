@@ -71,6 +71,8 @@ export const bibliographyStudentHr = {
   importTitle: "Uvoz literature",
   importIntro: "Zalijepite zapise ili odaberite datoteku u obliku BibTeX, RIS, CSL JSON ili EndNote XML.",
   plainList: "Zalijepljeni popis literature",
+  takeBibliography: "Preuzmi popis literature iz rada",
+  chooseBibliography: "Popis literature nije moguće pouzdano izdvojiti. Označite ga u radu ili ga zalijepite ovdje.",
   takeSelection: "Preuzmi označeni tekst iz rada",
   chooseSelection: "Zatvorite uvoz, označite popis literature u radu i ponovno otvorite uvoz.",
   selectionObjects: "Odabir sadrži ugrađeni navod ili drugi objekt. Označite samo tekst popisa.",

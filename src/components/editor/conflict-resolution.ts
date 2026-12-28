@@ -149,6 +149,8 @@ export type ConflictOutcome = "done" | "refused" | "unavailable" | "signed-out" 
  * the take and goes with it, so the journal holds both or neither.
  */
 export async function resolveConflict(choice: ConflictChoice, deps: {
+  /** Only "mine" can replace a server version without saving it by name first. */
+  reviewedRevision: number;
   local: () => SheetDocument | null;
   /** Names the newest text on the server as a point of the work's history. */
   keepServer: () => Promise<CheckpointResult>;
@@ -156,7 +158,8 @@ export async function resolveConflict(choice: ConflictChoice, deps: {
 }): Promise<ConflictOutcome> {
   const keep = choice === "server" ? null : deps.local();
   if (choice !== "server" && !keep) return "unavailable";
-  let only: number | undefined;
+  let only = choice === "mine" ? deps.reviewedRevision : undefined;
+  if (choice === "mine" && (!Number.isSafeInteger(deps.reviewedRevision) || deps.reviewedRevision < 0)) return "unavailable";
   if (choice === "both") {
     const point = await deps.keepServer();
     if (point.kind === "signedOut") return "signed-out";
@@ -203,22 +206,24 @@ export type ConflictOffer = {
    * The server's version, read now and not written; null when there is no usable answer,
    * "signed-out" (ED-86) when the server says the sign-in ended.
    */
-  serverVersion: () => Promise<SheetDocument | "signed-out" | null>;
+  serverVersion: () => Promise<ServerRead | "signed-out" | null>;
   /** The text of this device, as the sheet holds it; null when the sheet cannot be read. */
   local: () => SheetDocument | null;
   /** False once the server said this person cannot name a version of the work; the dialog then says why. */
   bothOffered: boolean;
   /** Takes the server's version as the base (named in the history first for "both"); "mine" and "both" then send the text of this device as a new commit on it. */
-  resolve: (choice: ConflictChoice) => Promise<ConflictOutcome>;
+  resolve: (choice: ConflictChoice, reviewedRevision: number) => Promise<ConflictOutcome>;
 };
 
 /** OPORAVAK-SLANJA: the two ways on while the server takes no more changes of this device's text. */
 export type UndeliveredChoice = "server" | "mine";
 
-export type UndeliveredShown =
+export type UndeliveredShown = ReviewedConflict;
+
+export type ReviewedConflict =
   | { kind: "unavailable" }
   | { kind: "signed-out" }
-  /** `revision`: the server's version the difference is against; a choice holds for it only. */
+  /** `revision`: the server's version the difference is against. */
   | { kind: "ready"; parts: ConflictPart[]; details: ConflictDetail[]; revision: number };
 
 type ServerRead = { doc: SheetDocument; revision: number };

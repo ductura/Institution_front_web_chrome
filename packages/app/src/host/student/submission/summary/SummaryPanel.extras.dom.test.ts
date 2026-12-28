@@ -25,6 +25,55 @@ describe("process summary extras in the panel (F4-PRE-R04)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
+  const minute = "2026-10-12T08:02:00.000Z";
+  const stateTag = (host: HTMLElement) =>
+    [...host.querySelectorAll("h3")].find((heading) => heading.textContent === "Stanje zapisa")?.nextElementSibling?.textContent;
+
+  it("R-27: derives a complete state from the absence of both kinds of gaps", async () => {
+    const host = document.createElement("div");
+    root = createRoot(host);
+    await act(async () => root?.render(h(SummaryPanel, { ...base, assignmentId: undefined, disputes: undefined })));
+    expect(stateTag(host)).toBe("izvedeno");
+    expect(host.textContent).toContain("Zapis je cjelovit.");
+  });
+
+  it.each([{ previousEndedAt: minute, nextStartedAt: minute }, { nextStartedAt: minute }])(
+    "marks the same declared gap on the track and in the list for %o", async (step) => {
+      const summary = {
+        ...SUMMARY, recordState: "has_gaps" as const,
+        sessions: { ...SUMMARY.sessions, count: 1, items: [{ from: minute, to: "2026-10-12T08:04:00.000Z" }] },
+        stepsNotReceived: { evidenceKind: "declared" as const, items: [step] },
+      };
+      const host = document.createElement("div");
+      root = createRoot(host);
+      await act(async () => root?.render(h(SummaryPanel, { ...base, assignmentId: undefined, disputes: undefined, summary: { kind: "ready", summary } })));
+      const row = [...host.querySelectorAll("li")].find((li) => li.textContent?.includes("Vrsta dokaza: izjavljeno."));
+      expect(row?.textContent?.match(/10:02/g)).toHaveLength(1);
+      expect(stateTag(host)).toBe("izvedeno");
+      expect(host.querySelectorAll('figure div[aria-hidden="true"] > span[data-kind="declared"]')).toHaveLength(1);
+      expect(host.querySelector('figure li[data-kind="declared"]')?.textContent).toContain("izjavljeno");
+      expect(host.querySelector('figure li[data-kind="gap"]')).toBeNull();
+    },
+  );
+
+  it("distinguishes observed and declared gaps at a shared minute", async () => {
+    const pair = { previousEndedAt: minute, nextStartedAt: "2026-10-12T08:03:00.000Z" };
+    const summary = {
+      ...SUMMARY, recordState: "has_gaps" as const,
+      sessions: { ...SUMMARY.sessions, count: 1, items: [{ from: minute, to: "2026-10-12T08:04:00.000Z" }] },
+      gaps: { ...SUMMARY.gaps, items: [pair] },
+      stepsNotReceived: { evidenceKind: "declared" as const, items: [pair] },
+    };
+    const host = document.createElement("div");
+    root = createRoot(host);
+    await act(async () => root?.render(h(SummaryPanel, { ...base, assignmentId: undefined, disputes: undefined, summary: { kind: "ready", summary } })));
+    const kinds = [...host.querySelectorAll("figure span[data-kind]")].map((mark) => mark.getAttribute("data-kind"));
+    expect(kinds).toEqual(["gap", "declared"]);
+    expect(stateTag(host)).toBe("izvedeno");
+    expect(host.textContent).toContain("Vrsta dokaza: opaženo.");
+    expect(host.textContent).toContain("Vrsta dokaza: izjavljeno.");
+  });
+
   it("mounts the extra reads only for a ready summary, including after a retry", async () => {
     const fetch = vi.fn(async () => json({}));
     vi.stubGlobal("fetch", fetch);
