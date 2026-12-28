@@ -174,6 +174,13 @@ describe("nothing of the record is lost by showing steps together", () => {
     expect(losesNothing(standIn(two, [4]), [session(1, 0, 0), session(2, 1, 1)])).toEqual([5, 3]);
   });
 
+  it("does not absorb the first marked step into a change before a reported break", () => {
+    const source = standIn([{ segment: 0 }, { segment: 1, stepsNotReceived: true }, { segment: 1 }]);
+    const { player, shownOf } = shownRecord(source, []);
+    expect([1, 2, 3].map(shownOf)).toEqual([1, 2, 2]);
+    expect(changesOf(player).map(c => c.stepsNotReceived)).toEqual([undefined, true]);
+  });
+
   it("when a mark of the record stands on such a step: the mark keeps a row of its own", () => {
     const restore = { revision: 7, restoredFromRevision: 3 };
     expect(losesNothing(standIn([{}, { restore }, {}]), [])).toEqual([3, 2]);

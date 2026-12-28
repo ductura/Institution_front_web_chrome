@@ -148,6 +148,11 @@ export function Panel(p: PanelProps) {
           })}
         </div>
       )}
+      {current !== null && p.changes[current - 1]?.stepsNotReceived && (
+        <div className={replayStyles.gap} role="note" data-replay-steps-not-received="">
+          <strong>{m.reportedTitle}</strong><span>{m.reportedBefore(current)}</span><span>{m.reportedNote}</span>
+        </div>
+      )}
       {resolved && <div className={replayStyles.gap} role="note" data-replay-resolution="">
         <strong>{t.resolutionTitle}</strong><span>{t.resolutionText}</span><span>{t.resolutionNote}</span>
       </div>}

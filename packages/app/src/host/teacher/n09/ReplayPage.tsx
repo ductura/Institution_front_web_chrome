@@ -14,7 +14,7 @@ import { appearanceOpen, openAppearance, useAppearanceOpen, useReplayDisplay } f
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
 import { shownRecord } from "./shown-record";
-import { lookKinds, type LookKind } from "./kinds";
+import { kindTitle, lookKinds, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog, ScopeDialog, type ScopeChoice } from "./PartDialogs";
 import type { PageFormat } from "@/components/editor/pages/page-format";
@@ -239,6 +239,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const priorDocument = useMemo(() => n > 0 ? player.documentBefore(n) : null, [player, n]);
   const priorNodes = useMemo(() => priorDocument === null ? null : replayBlocks(priorDocument), [priorDocument]);
   const change = allChanges[n - 1] ?? null;
+  // Client reports follow the displayed changes in order. They do not break the verified chain.
+  const reports = useMemo(() => allChanges.filter(c => c.stepsNotReceived), [allChanges]);
   const gaps = useMemo(() => player.entries.flatMap((e) => (e.entry === "gap" ? [e] : [])), [player]);
   const deleted = useMemo(() => deletedParagraphs(
     allChanges, new Set(finalNodes.map((node) => node.id)),
@@ -752,7 +754,10 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const rows = shownHistory === null ? [] : historyRows(shownHistory, n, shownNode === undefined ? null : nodeText(shownNode));
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
+  const reported = !held && change?.stepsNotReceived;
   const annotation = change === null || held ? null : annotationLabel(change);
+  const mobileLook = change === null || held ? null : kinds.get(n) ?? null;
+  const mobileLabel = reported && mobileLook ? `${m.reportedTitle}, ${annotation ?? kindTitle(mobileLook)}` : annotation;
   const tag = change === null || held ? null : annotation ?? sourceTag(change.source, change.pasteExternal).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
@@ -1437,7 +1442,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
       </div>
       <Deck row={(
-          <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
+          <MobileRow buttonRef={drawerButton} annotation={mobileLabel} look={mobileLook} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
             chapter={shownId === null ? null : chapterOf?.(shownId) ?? null} open={drawerOpen} onOpen={() => setDrawerOpen(true)} />
         )} scope={scopeChip} onScope={() => openDialog("scope")} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
@@ -1453,7 +1458,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         <b>{m.sliderValue(n, player.total)}</b>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}
         {here.length > 0 && <>, <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
-        <span className="visually-hidden"> {spoken}</span>
+        <span className="visually-hidden"> {spoken}{reported && ` ${m.reportedBefore(n)} ${m.reportedNote}`}</span>
       </p>
       <p aria-live="polite" className={note === "" ? "visually-hidden" : display.toast} data-rp-note="">{note}</p>
       </div>
@@ -1567,6 +1572,18 @@ export function N09Player({ player: record, positionKey = null, positionSession 
             </li>
           ))}</ul>
           <p className={replayStyles.meta}>{m.timeNote}</p>
+        </Fold>
+      )}
+      {reports.length > 0 && (
+        <Fold id="replay-reports" title={m.reportedList}>
+          <ul className={replayStyles.gapList}>{reports.map(({ index }) => (
+            <li key={index}>
+              <span>{m.reportedBefore(index)} {m.reportedNote}</span>
+              <button type="button" className="btn secondary" onClick={(e) => {
+                showPop(e.currentTarget); setScoped(null); setOnly(null); seek(index);
+              }}>{fill(t.goTo, { n: index })}</button>
+            </li>
+          ))}</ul>
         </Fold>
       )}
       {gaps.length > 0 && (

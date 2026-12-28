@@ -75,6 +75,10 @@ export const n09Messages = {
     other: "zalijepljeno, editor opazio: običan tekst (nije dokaz autorstva)",
   },
   sourceGap: "praznina u zapisu",
+  reportedTitle: "Prijavljeni prekid",
+  reportedList: "Prekidi koje je prijavio preglednik",
+  reportedBefore: (n: number): string => `Dio koraka pisanja prije promjene ${n} nije zaprimljen.`,
+  reportedNote: "Tako je javio preglednik pri slanju. Uzrok nepoznat.",
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
   marksLabel: "Oznake na crti",
   markPaste: (n: number, chars: string): string => `Zalijepljeno, promjena ${n}, ${chars}`,

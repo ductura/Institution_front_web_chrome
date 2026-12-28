@@ -14,6 +14,7 @@ import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
+import stageStyles from "./Stage.module.css";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
 import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
@@ -49,7 +50,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}, start = V4_START_JCS) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions" | "stepsNotReceived"> = {}, start = V4_START_JCS) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -99,6 +100,42 @@ async function mount(element: ReturnType<typeof h>): Promise<HTMLElement> {
 }
 
 describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
+  it.each(["teacher", "student"] as const)("%s: lists client reports separately in change order and opens the reported change", async (role) => {
+    const record = await buildRecordV4([
+      [typeAtV4(1, "A")], [typeAtV4(2, "B"), typeAtV4(3, "C")], [typeAtV4(4, "D")],
+    ]);
+    serveV4([], record, { stepsNotReceived: {
+      [record.hashes[2]!]: { statedBy: "client" },
+      [record.hashes[1]!]: { statedBy: "client" },
+    } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    // jsdom has no element scrolling when the player opens at the chosen change.
+    win.querySelector<HTMLElement>(`.${stageStyles.stage}`)!.scrollTo = vi.fn();
+    expect(host.querySelector("#replay-gaps")).toBeNull();
+    const list = host.querySelector('section[aria-labelledby="replay-reports"]');
+    expect(list).not.toBeNull();
+    const buttons = [...list!.querySelectorAll("button")];
+    expect(buttons.map(b => b.textContent)).toEqual(["Idi na promjenu 2", "Idi na promjenu 4"]);
+    act(() => list!.querySelector("summary")!.click());
+    act(() => buttons[0]!.click());
+    expect(win.hidden).toBe(false);
+    const note = () => win.querySelector("[data-replay-steps-not-received]")?.textContent;
+    expect(note()).toContain("Dio koraka pisanja prije promjene 2 nije zaprimljen.");
+    expect(win.querySelector("[data-rp-mobile-row]")?.textContent).toContain("Prijavljeni prekid");
+    expect(win.querySelector('[role="status"]')?.textContent).toContain("prije promjene 2 nije zaprimljen");
+    expect(note()).toContain("Tako je javio preglednik pri slanju. Uzrok nepoznat.");
+    expect(win.querySelector("[role=document]")!.textContent).toBe("AB");
+    const press = (label: string) => act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    press(m.stepForward);
+    expect(note()).toBeUndefined();
+    press(m.last);
+    expect(note()).toContain("prije promjene 4");
+    expect(win.querySelector("[role=document]")!.textContent).toBe("ABCD");
+    press(m.first);
+    expect(note()).toBeUndefined();
+  });
+
   it.each(["teacher", "student"] as const)("%s: keeps overlapping restore, suggestion and resolution explanations through the real reader", async (role) => {
     const record = await buildRecordV4([
       [typeAtV4(1, "Prva rečenica.")],
@@ -170,6 +207,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
     const text = host.textContent ?? "";
     expect(replayed).toEqual([0, 1]);
+    expect(host.querySelector("#replay-reports")).toBeNull();
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.introSessions);
     expect(host.querySelector("nav a[aria-current=page]")?.textContent).toBe(m.title);
