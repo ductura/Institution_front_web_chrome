@@ -5,7 +5,7 @@ import {evalPredicate} from "./predicate";
 export const FORBIDDEN=["sumnjivo","rizik","anomalija","autenticnost","originalnost","nepravilnost","ai postotak"];
 export function workTypeMatches(ruleTypes:string[]|undefined,workType:string|undefined):boolean{
  if(!ruleTypes||ruleTypes.length===0)return true; if(!workType)return false;
- const main=workType.split("/")[0]; return ruleTypes.includes(workType)||ruleTypes.includes(main)}
+ const main=workType.split("/")[0]??workType; return ruleTypes.includes(workType)||ruleTypes.includes(main)}
 export function evaluateRules(f:Features,packs:DisciplinePack[],opts:{phase:WritingPhase;methodology:MethodologyId;workType?:string;mutedRuleIds?:string[]}):Suggestion[]{
  const byId=new Map<string,{rule:CopilotRule;pack:DisciplinePack;spec:number}>();
  packs.forEach((pack,i)=>{const spec=pack.discipline?2:pack.area==="general"?0:1;
