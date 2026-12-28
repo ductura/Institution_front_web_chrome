@@ -1,5 +1,6 @@
 // ED-POB-82: real pointer capture in the student's scroll box.
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { settle } from "./a11y/check";
 import { openClipboardWork } from "./fixtures/clipboard-work";
 import { filler } from "./fixtures/long-work";
 import { expect, test, type Page } from "./fixtures/test";
@@ -95,4 +96,36 @@ test("a range ending inside a nested list cannot detach its parent", async ({ pa
   await page.mouse.up();
   await expect(blocks).toHaveText(order("2345"));
   expect(seen).toHaveLength(0);
+});
+
+test("the block grip stays clear of the first letter and the table row handle", async ({ page }) => {
+  const { editor } = await openClipboardWork(page, page.context(), [
+    { type: "paragraph", id: "eeeeeeee-eeee-4eee-8eee-000000000001", children: [{ type: "text", text: "Mjerenja u gradovima", marks: [] }] },
+    { type: "table", id: "eeeeeeee-eeee-4eee-8eee-000000000002", header: true, stripes: false, landscape: false,
+      rows: [["Grad", "Broj"], ["Osijek", "15"], ["Rijeka", "24"]] },
+  ]);
+  const grip = page.locator("[data-block-handle]");
+  const text = editor.locator("p").filter({ hasText: "Mjerenja" });
+  await settle(page);
+  await text.hover({ position: { x: 8, y: 10 } });
+  await expect(grip).toBeVisible();
+  const edge = (await editor.boundingBox())!.x;
+  expect(await grip.evaluate(el => el.getBoundingClientRect().right)).toBeLessThan(edge);
+  const table = editor.locator('[data-atom="table"]');
+  const cell = table.locator('[data-row="1"][data-col="0"]');
+  await cell.click();
+  const move = table.getByRole("button", { name: "Pomakni redak", exact: true });
+  await expect(move).toBeVisible();
+  await cell.hover({ position: { x: 8, y: 10 } });
+  await expect(grip).toBeVisible();
+  await expect.poll(() => move.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el;
+  })).toBe(true);
+  // Its three-pixel hit extension is also part of the row control.
+  expect(await grip.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual((await move.boundingBox())!.x - 3);
+  await grab(page);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(table.locator("tr")).toHaveCount(3);
 });

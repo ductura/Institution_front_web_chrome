@@ -8,10 +8,15 @@ import { cssZoomOf } from "@ductura/ui";
 import { beginBlockDrag, dropBlocksInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { onlyChapterKey } from "../left/only-chapter";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
+import { plateColumn } from "../plate/plate-place";
 import { selectionBubbleHr as t } from "./messages.hr";
 import styles from "./SelectionBubble.module.css";
 
 type Drag = NonNullable<ReturnType<typeof beginBlockDrag>>;
+
+// The row "+" reaches 11 + 9 + 3 px into the margin. Its toolbar appears after a short hover,
+// so reserve the column even before it mounts (34 px tool plus padding and borders).
+const TABLE_EDGE = 24, PLATE_WIDTH = 42;
 
 const item = (name?: string) => name === "orderedItem" || name === "bulletItem";
 
@@ -75,8 +80,17 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       const rect = hit.node.getBoundingClientRect();
       handle.hidden = false;
       const z = cssZoomOf(handle);
-      const x = dom.getBoundingClientRect().left / z - handle.offsetWidth;
-      if (x * z < sheet.getBoundingClientRect().left) return clear();
+      const room = sheet.getBoundingClientRect();
+      const left = Math.min(dom.getBoundingClientRect().left, rect.left);
+      const table = hit.node.matches('[data-atom="table"]');
+      let right = left - (table ? TABLE_EDGE * cssZoomOf(hit.node) : 4 * z);
+      if (table) {
+        const width = window.matchMedia?.("(any-pointer: coarse) and (max-width: 920px)").matches ? 52 : PLATE_WIDTH;
+        const column = plateColumn(left, (dom.closest("article") ?? dom).getBoundingClientRect().left, room, width * z);
+        if (column !== null) right = Math.min(right, column - 4 * z);
+      }
+      const x = right / z - handle.offsetWidth;
+      if (x * z < room.left) return clear();
       handle.style.left = `${x}px`;
       const middle = (rect.top + rect.bottom) / 2;
       const center = rect.height < 30 ? middle : Math.max(rect.top + 14, Math.min(rect.bottom - 14, e.clientY));
