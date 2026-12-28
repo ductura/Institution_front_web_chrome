@@ -134,19 +134,25 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
     canResume.current = mayRestore;
     forgetWithOwner(key, owner);
     let waiting: ReturnType<typeof setTimeout> | undefined;
-    const toDevice = () => {
+    let devicePlace: string | null = null;
+    const toDevice = (closing = false) => {
       clearTimeout(waiting);
       waiting = undefined;
       if (!mayRestore()) return;
       try {
         const kept = window.sessionStorage.getItem(key);
-        if (kept) window.localStorage.setItem(key, kept);
+        if (!kept || kept !== JSON.stringify(last.current)) return;
+        // A sign-out can remove this key before its owner mark disappears. When leaving
+        // only advance our own existing copy, never recreate it or overwrite another tab.
+        if (closing && (!devicePlace || window.localStorage.getItem(key) !== devicePlace)) return;
+        window.localStorage.setItem(key, kept);
+        devicePlace = kept;
       } catch { /* this tab only */ }
     };
-    const onLeave = () => { if (waiting !== undefined) toDevice(); };
+    const onLeave = () => { if (waiting !== undefined) toDevice(true); };
     const onHide = () => { if (document.visibilityState === "hidden") onLeave(); };
     const remember = () => {
-      if (!editor.isEditable || !stillOwn()) return;
+      if (!editor.isEditable || !mayRestore()) return;
       // Table cells own the DOM focus. The editor selection can still point at an earlier paragraph.
       const root = editor.view.dom;
       const active = root.ownerDocument.activeElement;
@@ -169,8 +175,10 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       else if (next) waiting = setTimeout(toDevice, DEVICE_MS);
     };
     try {
-      last.current = mayRestore()
-        ? parsePlace(window.sessionStorage.getItem(key)) ?? parsePlace(window.localStorage.getItem(key)) : null;
+      if (mayRestore()) {
+        devicePlace = window.localStorage.getItem(key);
+        last.current = parsePlace(window.sessionStorage.getItem(key)) ?? parsePlace(devicePlace);
+      }
     } catch { last.current = null; }
     const initial = editor.state;
     const auto = started.current !== editor && last.current && !location.hash && !location.search;
@@ -207,7 +215,7 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       editor.off("update", remember);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", onLeave);
-      clearTimeout(waiting);
+      onLeave();
       last.current = null;
     };
   }, [editor, documentId, writable]);

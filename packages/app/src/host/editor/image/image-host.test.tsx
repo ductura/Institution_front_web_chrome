@@ -146,6 +146,7 @@ describe("useImageHost", () => {
     await pick(png());
     expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.dialogTitle);
     expect(dialogInputs()).toHaveLength(1); // only the caption in v4
+    expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.altUnavailable);
     expect(calls).toHaveLength(0);
     await insertFromDialog();
     expect(calls[0]).toMatchObject({ id: "work.attachments.post", input: { params: { assignmentId: ASSIGNMENT } } });
@@ -161,6 +162,7 @@ describe("useImageHost", () => {
     await pick(png());
     expect(dialogInputs()).toHaveLength(2);
     expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.altHint);
+    expect(document.querySelector("dialog")?.textContent).not.toContain(imageHostHr.altUnavailable);
     expect(dialogInputs()[0]!.maxLength).toBe(500);
     const cancel = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent === imageHostHr.cancel)!;
     await act(async () => { cancel.click(); });
