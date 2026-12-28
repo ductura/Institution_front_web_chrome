@@ -79,7 +79,7 @@ import { eventMessages } from "./event.messages.hr";
 import { quickEvents } from "./quick-events";
 import { SelectionReplay } from "./SelectionReplay";
 import { Made } from "./made/Made";
-import { fateScopes } from "./fates";
+import { canTraceFates, fateScopes } from "./fates";
 import { lineageOf } from "./text-lineage";
 import { placesOf, withoutChange } from "./without";
 import { withoutMessages } from "./without.messages.hr";
@@ -205,7 +205,9 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   });
   const [n, setN] = useState(start?.index ?? player.total);
   const [limits, setLimits] = useState<HTMLDivElement | null>(null);
-  const [portion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
+  const [selectedPortion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
+  const portion = useMemo(() => selectedPortion?.value.startsWith("f:") && !canTraceFates(record) ? null : selectedPortion,
+    [selectedPortion, record]);
   const [preview, setQuick] = useState<number | "captions">(0);
   const [quickSpeed, setQuickSpeed] = useState<Speed>(1);
   // REPRODUKCIJA-IZGLED-2: a part that plays over until told otherwise. It belongs to the whole work, so any narrowing ends it.
@@ -298,7 +300,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const histories = useMemo(() => historiesOf(allChanges, player.paragraphHistory), [allChanges, player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
   // Read only for the window that offers them: it follows the text of the whole record.
-  const fates = useMemo(() => (dialog === "scope" ? fateScopes(histories, player.total) : []), [dialog, histories, player]);
+  const fates = useMemo(() => (dialog === "scope" ? fateScopes(histories, player.total, record) : []), [dialog, histories, player, record]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
