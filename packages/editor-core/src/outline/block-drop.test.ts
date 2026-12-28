@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { Schema } from "@tiptap/pm/model";
 import { AllSelection, EditorState, NodeSelection, Plugin, Selection, TextSelection } from "@tiptap/pm/state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { movedTextOf } from "../editor/moved-text";
 import { createEditorExtensionsV4 } from "../editor/schema";
@@ -230,4 +230,28 @@ describe("dragging through an image without a following text position", () => {
       editor.destroy();
     }
   });
+});
+
+it("reuses the selection constructor and its JSON reader after reloading the move commands", async () => {
+  const editor = work(true);
+  try {
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 5, 9)));
+    const before = editor.state;
+    expect(dropBlocksInEditor(editor, beginBlockDrag(before, 3)!, 13)).toBe(true);
+    const original = editor.state.selection;
+    expect(editor.commands.undo()).toBe(true);
+
+    vi.resetModules();
+    const reloaded = await import("./move-paragraph");
+    expect(reloaded.dropBlocksInEditor(editor, beginBlockDrag(editor.state, 3)!, 13)).toBe(true);
+    const current = editor.state.selection;
+    expect(current.constructor).toBe(original.constructor);
+    expect(Selection.fromJSON(editor.state.doc, current.toJSON()).eq(current)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.selection.eq(before.selection)).toBe(true);
+    expect(editor.commands.redo()).toBe(true);
+    expect(editor.state.selection.eq(original)).toBe(true);
+  } finally {
+    editor.destroy();
+  }
 });

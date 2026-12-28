@@ -64,7 +64,7 @@ function rangeBookmark(anchor: number, head: number): SelectionBookmark {
   };
 }
 
-class ThroughAtomSelection extends Selection {
+class AtomRange extends Selection {
   eq(other: Selection) {
     return other instanceof ThroughAtomSelection && other.anchor === this.anchor && other.head === this.head;
   }
@@ -76,7 +76,16 @@ class ThroughAtomSelection extends Selection {
     return rangeSelection(doc.resolve(anchor), doc.resolve(head));
   }
 }
-Selection.jsonID(THROUGH_ATOM, ThroughAtomSelection);
+
+// A module reload can keep ProseMirror's registry alive. Share the constructor
+// with that Selection only, so JSON, history and instanceof all agree.
+const atomKey = Symbol.for(THROUGH_ATOM);
+const registry = Selection as typeof Selection & { [atomKey]?: typeof AtomRange };
+function registerAtomRange() {
+  Selection.jsonID(THROUGH_ATOM, AtomRange);
+  return AtomRange;
+}
+const ThroughAtomSelection = registry[atomKey] ??= registerAtomRange();
 
 /** The selection of `state`, which touches the blocks at `from`, over the same blocks now at `at` of `tr`. */
 function selectAgain(tr: Transaction, { selection }: EditorState, from: number, at: number, to = selection.to): Transaction {
