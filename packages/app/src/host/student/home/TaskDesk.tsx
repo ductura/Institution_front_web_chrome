@@ -1,5 +1,6 @@
 "use client";
 
+import { ReviewIndex } from "../overview/ReviewIndex";
 import { hrCount, searchMatcher } from "@ductura/ui";
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
@@ -206,6 +207,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       </>
     )}>
       <Suspense fallback={null}><Guide /></Suspense>
+      {instead === undefined && rows.length > 0 ? <ReviewIndex base={base} rows={rows}/> : null}
       {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
       {now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />}

@@ -1,5 +1,6 @@
 "use client";
 
+import {ReleaseNotes} from "../../../src/host/account/ReleaseNotes";
 import { useEffect, useState } from "react";
 
 import { readSession } from "../../../../../src/client/api.ts";
@@ -23,6 +24,7 @@ import { offersStaffEnrol } from "../../../src/host/student/enrol/staff-entry";
 import { enrolText } from "../../../src/host/student/enrol/messages.hr";
 import { shellRole } from "../../../src/routes";
 import type { ShellRole } from "../../../../../src/components/shell/nav.ts";
+import { PersonalTools } from "../../../src/host/account/PersonalTools";
 import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSettings";
 
 /**
@@ -65,6 +67,13 @@ export function ProfileSettings({ notifications }: { notifications?: Notificatio
             </ProfileFaceSettings>
           </Pane>
         ) },
+        { id: "sigurnost-podaci", label: "Sigurnost i podaci", content: <PersonalTools /> },
+        { id: "pomoc-novosti", label: "Pomoć i novosti", content: <Pane title="Pomoć i novosti">
+          <p><a href={appHref(base, "/moje-prijave")}>Moje prijave problema</a></p>
+          <p><a href={appHref(base, "/pomoc")}>Pomoć</a></p>
+          {role && <p><a href={appHref(base, role==="teacher"?"/nastavnik/upute":role==="admin"?"/ustanova/upute":"/kako-radi")}>Upute</a></p>}
+          <ReleaseNotes/>
+        </Pane> },
         { id: "postavke-regija", label: p.region.heading, content: <RegionSettings /> },
         { id: "postavke-izgled", label: p.display.heading, content: <DisplaySettings /> },
         { id: "postavke-prikazi", label: p.views.heading, content: <ViewDefaultsSettings role={role} /> },

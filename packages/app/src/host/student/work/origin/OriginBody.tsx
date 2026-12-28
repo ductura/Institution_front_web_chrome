@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { RevisionShares } from "./RevisionShares";
 
 import AssistantMatchSection from "../../../shared/provenance/AssistantMatchSection";
 import type { MatchCall } from "../../../shared/provenance/contract";
@@ -39,6 +40,7 @@ export function OriginBody({ read, onRetry, documentId, matchCall, textCall = re
   }, [textCall]);
   return <>
     <OriginView read={read} onRetry={onRetry} />
+    {readOk && (text.kind === "text" || text.kind === "noRanges") && <RevisionShares documentId={documentId} revision={text.kind === "text" ? text.text.revision : undefined}/>}
     <div className={styles.desk}>
       <div className={styles.main}>
         <OriginPaper state={text} />
