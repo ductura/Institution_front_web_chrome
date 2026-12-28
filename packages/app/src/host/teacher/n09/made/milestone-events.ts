@@ -5,14 +5,52 @@ import type { SubmissionEvent, Submissions } from "../submissions";
 // A submission may share an index with a change, but never its source.
 type Moment =
   | { kind: "text" | "import" | "suggestion"; index: number; evidence: ReplayPlayerChange["evidenceKind"] }
-  | { kind: "first" | "submission"; index: number; evidence?: never };
+  | { kind: "first" | "submission" | "return"; index: number; evidence?: never };
 
 // V4 extends the older source union still declared by ReplayPlayerChange.
 const imported = (source: EvidenceSourceV4) => source === "import";
 
+type Edits = ReadonlyMap<number, { inserted: string; removed?: string; footnotes?: unknown }>;
+type ParagraphPair = (index: number, a: string, b: string) => boolean;
+
+/** One derived moment, never a claim about a person's attention. Collapse consecutive edits of the same block.
+ * Only the first A-B-A candidate warrants a snapshot read, even in a long record full of table edits. */
+function returnToParagraph(entries: readonly ReplayPlayerEntry[], texts: Edits, paragraphs: ParagraphPair): number | null {
+  let earlier: string | undefined;
+  let last: string | undefined;
+  let previous: ReplayPlayerChange | undefined;
+  for (const entry of entries) {
+    if (entry.entry === "gap") {
+      earlier = last = undefined;
+      previous = undefined;
+      continue;
+    }
+    const change = entry.change;
+    const { blockIds, index, kind, segment, sequence } = change;
+    const text = texts.get(index);
+    const id = blockIds.length === 1 ? blockIds[0] : undefined;
+    const continuation = previous?.segment === segment && previous.sequence === sequence;
+    previous = change;
+    // A single event can touch several blocks. Do not treat its steps as visits to different paragraphs.
+    if (!id || sequence === undefined || (continuation && id !== last)
+      || change.stepsNotReceived || change.resolution || change.restore || change.suggestion || change.studio
+      || (change.source !== "editor" && change.source !== "keyless-input" && change.source !== "composition")
+      || (kind !== "insert" && kind !== "replace" && kind !== "delete")
+      || text?.footnotes || (!text?.inserted.trim() && !text?.removed?.trim())) {
+      earlier = last = undefined;
+      continue;
+    }
+    if (id === last) continue;
+    if (id === earlier && last) return paragraphs(index, id, last) ? index : null;
+    earlier = last;
+    last = id;
+  }
+  return null;
+}
+
 export function milestones(
-  entries: readonly ReplayPlayerEntry[], texts: ReadonlyMap<number, { inserted: string }>,
-  sent: Submissions, submissions: readonly SubmissionEvent[], emptyStart: boolean,
+  entries: readonly ReplayPlayerEntry[], texts: Edits,
+  sent: Submissions, submissions: readonly SubmissionEvent[], emptyStart: boolean, paragraphs?: ParagraphPair,
 ): Moment[] {
   const events: Moment[] = [];
   let firstPossible = emptyStart, sawImport = false, sawSuggestion = false;
@@ -44,5 +82,10 @@ export function milestones(
     else latest = Math.max(latest, index);
   }
   if (latest) events.push({ kind: "submission", index: latest });
+  if (paragraphs && events.length < 5) {
+    const index = returnToParagraph(entries, texts, paragraphs);
+    // A submission at the same position comes after the edit of the work.
+    if (index !== null) events.unshift({ kind: "return", index });
+  }
   return events.sort((a, b) => a.index - b.index);
 }

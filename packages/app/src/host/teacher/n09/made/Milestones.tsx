@@ -1,3 +1,4 @@
+import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import { useMemo } from "react";
 import { LinkArrow } from "@ductura/ui";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
@@ -16,9 +17,26 @@ const labels = {
   text: ["type", "Prvi tekst"],
   import: ["work", "Uvezen sadržaj"],
   suggestion: ["replace", "Prihvaćen prijedlog nastavnika"],
+  return: ["replace", "Ponovna izmjena odlomka"],
   first: ["check", "Prva predaja"],
   submission: ["check", "Predaja rada"],
 } as const;
+
+// Read the actual block types: replayBlocks projects tables and images onto empty paragraphs.
+function twoParagraphs(doc: JcsJsonValue, a: string, b: string) {
+  if (!doc || typeof doc !== "object" || Array.isArray(doc) || !Array.isArray(doc.content)) return false;
+  const found = new Set<string>();
+  for (const block of doc.content) {
+    if (!block || typeof block !== "object" || Array.isArray(block)) continue;
+    const { attrs } = block;
+    if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) continue;
+    const id = attrs.nodeId;
+    if (id !== a && id !== b) continue;
+    if (block.type !== "paragraph" || found.has(id)) return false;
+    found.add(id);
+  }
+  return found.size === 2;
+}
 
 export function Milestones({ player, spans, texts, sent, submissions, onOpen }: {
   player: Extract<ReplayPlayer, { ok: true }>;
@@ -30,7 +48,8 @@ export function Milestones({ player, spans, texts, sent, submissions, onOpen }: 
 }) {
   const items = useMemo(() => {
     const start = replayBlocks(player.documentAt(0));
-    return milestones(player.entries, texts, sent, submissions, start !== null && start.every((node) => !nodeText(node).trim()));
+    return milestones(player.entries, texts, sent, submissions, start !== null && start.every((node) => !nodeText(node).trim()),
+      (index, a, b) => twoParagraphs(player.documentAt(index), a, b));
   }, [player, texts, sent, submissions]);
   if (!items.length) return null;
   return (
