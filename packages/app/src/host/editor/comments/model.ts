@@ -20,6 +20,8 @@ export type Comment = {
   readonly place: Place;
   /** A comment on the whole work (D49): it has no place in the text, which is not the same as a place whose text is gone. */
   readonly general?: boolean;
+  /** A snapshot without a text range. Missing offsets do not imply that this subject was removed. */
+  readonly subject?: "node" | "title";
   readonly also: readonly Place[];
   readonly resolved: boolean;
   readonly answered?: boolean;
@@ -32,6 +34,14 @@ export type Comment = {
   /** ED-D-PRIJEDLOG: the teacher's text for the place, decided over the suggestion routes; absent or null when none. */
   readonly suggestion?: CommentSuggestion | null;
 };
+export function commentExcerpt(c: Comment): string | null {
+  if (c.general) return null;
+  const quote = c.place.quote.trim() ? `„${c.place.quote}”` : null;
+  if (!c.subject) return quote;
+  const label = c.subject === "title" ? "Komentar uz naslov rada" : "Komentar uz blok rada";
+  return quote ? `${label} ${quote}` : label;
+}
+
 export type CommentSuggestion = { readonly id: string; readonly text: string; readonly state: "pending" | "accepted" | "rejected" };
 export type Template = { readonly id: string; readonly text: string; readonly kind: Kind };
 
