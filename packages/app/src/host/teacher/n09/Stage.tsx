@@ -1,13 +1,13 @@
 "use client";
 
 // Where the replay's sheet stands, and what only the replay draws on it (moved out of ReplayPage, REP-1). The sheet itself is shared.
-import type { ComponentProps, CSSProperties, ReactNode, Ref } from "react";
+import { useMemo, type ComponentProps, type CSSProperties, type ReactNode, type Ref } from "react";
 
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { PaperSheet } from "../../shared/work-paper/PaperSheet";
-import type { SheetLook } from "../../shared/work-paper/SheetBlock";
+import { hasImportedText, type SheetLook } from "../../shared/work-paper/SheetBlock";
 import display from "./Display.module.css";
 import { kindMessages } from "./messages.hr";
 import { withoutMessages } from "./without.messages.hr";
@@ -19,6 +19,9 @@ const LOOK: SheetLook = {
   caption: styles.caption, typed: styles.typed, replaced: styles.replaced, pasted: styles.pasted, gone: styles.gone, caret: styles.caret,
   changeNo: display.changeNo, jumpToChange: kindMessages.jumpToChange,
 };
+
+const WITH_IMPORT: SheetLook = { ...LOOK, importLabel: "Uvezeno" };
+const importNote = "Isprekidano podcrtani tekst nosi oznaku uvoza. Oznaka ne govori kako je nastao prije uvoza.";
 
 /** The scrolling region the sheet stands in; the page follows the writing inside it. */
 export function Stage({ stageRef, folio, children, style, previewLabel }: {
@@ -53,5 +56,10 @@ export function Stage({ stageRef, folio, children, style, previewLabel }: {
 
 /** The writing as it stood at the change shown. */
 export function Text(props: Omit<ComponentProps<typeof PaperSheet>, "label" | "look" | "gone">) {
-  return <PaperSheet {...props} label={messagesHr.replay.sheetLabel} look={LOOK} />;
+  // Only the actual sheet. A comparison or a hypothetical projection can also contain removed words.
+  const { nodes, omitted, whole, highlights, caption } = props;
+  const marked = useMemo(() => !whole && !highlights && caption === undefined
+    && nodes.some(node => !omitted?.has(node.id) && hasImportedText(node)), [nodes, omitted, whole, highlights, caption]);
+  return <PaperSheet {...props} label={messagesHr.replay.sheetLabel} look={marked ? WITH_IMPORT : LOOK}
+    {...(marked ? { caption: importNote } : {})} />;
 }

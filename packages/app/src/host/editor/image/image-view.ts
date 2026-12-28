@@ -69,13 +69,27 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   box.style.maxWidth = "100%";
   // Touch must not place a native caret in the next paragraph. Select on tap
   // only, so a scroll starting on a tall picture never changes the selection.
+  // Clicking the already selected last picture can leave Chrome's native caret in the
+  // first paragraph. ProseMirror skips its usual sync when the selection is unchanged.
+  const plain = (e: MouseEvent) => !e.defaultPrevented && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+  let press: { x: number; y: number; node: PmNode } | undefined;
   let tapping = false;
   picture.addEventListener("pointerdown", (e) => {
     tapping = view.editable && e.pointerType === "touch" && e.isPrimary;
     if (tapping) e.preventDefault();
+    press = view.editable && e.pointerType === "mouse" && e.isPrimary && plain(e)
+      && view.state.doc.lastChild === node && chosen() ? { x: e.clientX, y: e.clientY, node } : undefined;
   });
-  picture.addEventListener("pointercancel", () => { tapping = false; });
-  picture.addEventListener("click", () => {
+  picture.addEventListener("pointercancel", () => { tapping = false; press = undefined; });
+  picture.addEventListener("dragstart", () => { press = undefined; });
+  picture.addEventListener("pointermove", e => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) press = undefined;
+  });
+  picture.addEventListener("click", (e) => {
+    const start = press;
+    press = undefined;
+    if (start?.node === node && e.detail === 1 && plain(e) && view.editable && view.hasFocus()
+      && view.state.doc.lastChild === node && chosen()) view.focus();
     if (!tapping || !view.editable) return;
     tapping = false;
     const at = getPos();
@@ -104,6 +118,16 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const source = document.createElement("small");
   // As in the sample paper (tools.js putImage): the picture first, its caption under it.
   dom.append(box, caption, status, source);
+  // A description is for the reader, not another printed caption. Only its editor is shown on selection.
+  if ("alt" in initial.attrs) {
+    const place = document.createElement("span");
+    place.setAttribute("data-image-alt", "");
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.setAttribute("aria-label", captionHr.alt);
+    place.append(edit);
+    dom.append(place);
+  }
   let cancel: (() => void) | undefined;
   // As in Word: the handle belongs to a picture that is drawn and chosen. It stays while it has the focus or is dragged.
   const chosen = () => view.state.selection instanceof NodeSelection && view.state.selection.from === getPos();
@@ -121,8 +145,21 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     handle.style.cursor = align() === "right" ? "nesw-resize" : "nwse-resize";
     grip();
   };
+  // A legacy, wider wrapped picture may shrink without an initial jump.
+  const maximum = () => node.attrs.wrap === true ? Math.max(70, Number(node.attrs.widthPercent)) : MAX_WIDTH_PERCENT;
   const display = (width: number) => {
-    box.style.width = `${width}%`;
+    handle.setAttribute("aria-valuemax", String(maximum()));
+    const side = align();
+    if (node.attrs.wrap === true && side !== "center" && node.attrs.landscape !== true) {
+      dom.dataset.wrap = side;
+      dom.toggleAttribute("data-wrap-wide", width > 70);
+      dom.style.setProperty("--picture-width", `${width}%`);
+    } else {
+      delete dom.dataset.wrap;
+      dom.removeAttribute("data-wrap-wide");
+      dom.style.removeProperty("--picture-width");
+    }
+    box.style.width = dom.hasAttribute("data-wrap") ? "100%" : `${width}%`;
     handle.setAttribute("aria-valuenow", String(width));
     handle.setAttribute("aria-valuetext", `${width} %`);
   };
@@ -163,33 +200,40 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     if (typeof next !== "number") return;
     event.preventDefault();
     event.stopPropagation();
-    save(clampWidth(next));
+    save(Math.min(maximum(), clampWidth(next)));
   });
   // A press on the handle would put the caret beside the picture (a mouse at once, a finger with its long press).
   for (const press of ["mousedown", "touchstart"]) handle.addEventListener(press, (event) => { if (event.cancelable) event.preventDefault(); });
   handle.addEventListener("pointerdown", (event) => {
-    const full = dom.clientWidth;
+    // The percentage always refers to the sheet, even when the figure itself floats.
+    const available = () => {
+      const container = dom.parentElement;
+      if (!dom.hasAttribute("data-wrap") || !container) return dom.clientWidth;
+      const style = getComputedStyle(container);
+      return container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    };
+    const full = available();
     if (cancel || !view.editable || getPos() === undefined || event.button > 0 || !full) return;
     event.preventDefault();
     const id = event.pointerId;
     handle.setPointerCapture?.(id);
     const z = cssZoomOf(dom);
-    const w0 = box.getBoundingClientRect().width / z;
-    const win = dom.ownerDocument.defaultView;
-    const viewportWidth = win?.innerWidth;
+    // On a phone the full-width rendering is independent of the stored desktop percentage.
+    const w0 = dom.hasAttribute("data-wrap") ? full * Number(node.attrs.widthPercent) / 100 : box.getBoundingClientRect().width / z;
+    const viewportWidth = dom.ownerDocument.defaultView?.innerWidth;
     // A rotated sheet changes the relation between the pointer and the stored
     // percentage. Never commit a preview measured against the old sheet.
-    const reflowed = () => win?.innerWidth !== viewportWidth || dom.clientWidth !== full || cssZoomOf(dom) !== z;
+    const reflowed = () => dom.ownerDocument.defaultView?.innerWidth !== viewportWidth || available() !== full || cssZoomOf(dom) !== z;
     const onResize = () => { if (reflowed()) reset(); };
     let width = Number(node.attrs.widthPercent);
     const move = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
-      width = widthFromDrag(w0, (e.clientX - event.clientX) / z, align(), full);
+      width = Math.min(maximum(), widthFromDrag(w0, (e.clientX - event.clientX) / z, align(), full));
       display(width);
     };
     const reset = () => {
       cancel = undefined;
-      win?.removeEventListener("resize", onResize);
+      dom.ownerDocument.defaultView?.removeEventListener("resize", onResize);
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
@@ -204,7 +248,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
       if (e.type === "pointerup" && !reflowed()) save(width, true);
     };
     cancel = reset;
-    win?.addEventListener("resize", onResize);
+    dom.ownerDocument.defaultView?.addEventListener("resize", onResize);
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);
@@ -273,7 +317,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     update: (next) => { if (next.type !== node.type) return false; if (node !== next) cancel?.(); node = next; paint(); return true; },
     // The handle's own keys and gestures: ProseMirror would read a press on it as a click beside the picture.
     // And the keys of a caption being written belong to that line.
-    stopEvent: (event) => (event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}]`) !== null)
+    stopEvent: (event) => (event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}], [data-image-alt]`) !== null)
       || (event.target === handle && /^(?:keydown|click|dblclick|contextmenu|(?:pointer|mouse|touch).*)$/u.test(event.type)),
     ignoreMutation: () => true,
     destroy: () => { grips.delete(grip); cancel?.(); run++; release(); },

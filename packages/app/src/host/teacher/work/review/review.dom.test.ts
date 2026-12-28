@@ -224,6 +224,35 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     expect(el.querySelector('a[data-step="prev"]')?.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/rad-izmisljeni-a/pregled?kartica=izjava");
   });
 
+  it.each(["complete", "reported", "observed", "mixed", "empty", "unavailable"])(
+    "PG-4 labels only a known overall record state as derived (%s)", async (mode) => {
+      const nextStartedAt = "2026-10-19T08:41:00.000Z";
+      const observed = mode === "observed" || mode === "mixed";
+      const reported = mode === "reported" || mode === "mixed";
+      const sessions = mode === "empty" ? [] : [{ from: nextStartedAt, to: nextStartedAt }];
+      const summary: ReviewReads["summary"] = async () => mode === "unavailable" ? { kind: "unavailable" } : {
+        kind: "ok", value: {
+          ...SUMMARY,
+          sessions: { ...SUMMARY.sessions, items: sessions, count: sessions.length },
+          pastes: { ...SUMMARY.pastes, listed: [] },
+          gaps: { evidenceKind: "observed", items: observed ? [{ previousEndedAt: "2026-10-19T08:40:00.000Z", nextStartedAt }] : [] },
+          ...(reported && { stepsNotReceived: { evidenceKind: "declared", items: [{ nextStartedAt }] } }),
+          recordState: observed || reported ? "has_gaps" : "complete",
+        },
+      };
+      const el = await mount(reads({ summary }));
+      const part = el.querySelector('[data-part="pg-record"]')!;
+      if (mode === "empty" || mode === "unavailable") {
+        expect(part.textContent).toContain(mode === "empty" ? t.recordEmpty : t.partError(t.recordHeading));
+        expect(part.textContent).not.toContain(n10Messages.derived);
+        return;
+      }
+      const line = part.querySelector("p")!.textContent;
+      expect(line).toContain(mode === "complete" ? t.recordComplete : t.recordGaps(mode === "mixed" ? 2 : 1));
+      expect(line).toContain(n10Messages.derived);
+    },
+  );
+
   it("PG-4: a part the server does not give has no retry; a failed part says it and recovers", async () => {
     let fail = true;
     const matchCall: MatchCall = async (): Promise<MatchRead> => (fail ? { kind: "unavailable" }

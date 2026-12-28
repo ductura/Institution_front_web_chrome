@@ -130,6 +130,7 @@ export default function FacultySettingsPage() {
   return (
     <>
       <p>{t.lead}</p>
+      <p><a href={appHref(base, "/ustanova/pravila-ai")}>Pravila umjetne inteligencije<LinkArrow /></a></p>
       <Panel title={t.rules.title} read={readRulesPart} link={{ path: "/ustanova/pravila-fakulteta", label: t.rules.link }}>
         {(rows) => {
           const sum = summariseRules(rows);

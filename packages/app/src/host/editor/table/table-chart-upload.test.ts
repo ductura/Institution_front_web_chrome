@@ -1,20 +1,27 @@
 // @vitest-environment jsdom
+import { webcrypto } from "node:crypto";
 import { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV4 } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
+import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
+import { chartLink } from "./chart-link";
+import { chartPng } from "./table-chart";
 import { uploadWorkImage } from "../image/upload-work-image";
 import { tableHr } from "./messages.hr";
-import { chartSourceTable, chartTableNumber, useTableChart } from "./useTableChart";
+import { chartSourceTable, chartTableNumber, linkedChartTable, useTableChart } from "./useTableChart";
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("../../student/toast/StudentToasts", () => ({ useStudentToast: () => toast }));
 vi.mock("../image/upload-work-image", () => ({ uploadWorkImage: vi.fn() }));
 vi.mock("./table-chart", async (original) => ({
   ...await original<typeof import("./table-chart")>(),
-  chartPng: async () => new Blob([], { type: "image/png" }),
+  chartPng: vi.fn(async () => new Blob([], { type: "image/png" })),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -125,3 +132,147 @@ it("draws a chart anew in its place, keeping the person's caption and width", as
     mount.remove();
   }
 });
+
+const firstId = "00000000-0000-4000-8000-000000000011";
+const linkedId = "00000000-0000-4000-8000-000000000012";
+const pictureId = "00000000-0000-4000-8000-000000000013";
+const attachmentId = "00000000-0000-4000-8000-000000000014";
+const work = "00000000-0000-4000-8000-000000000015";
+const linkedRows = [["Grad", "Broj"], ["Ogledni", "7"]];
+const oldLink = { tableId: linkedId, kind: "bar", tableSha256: "0".repeat(64) };
+const saved = { ok: true, value: { attachmentId: "00000000-0000-4000-8000-000000000017", attachmentSha256: "b".repeat(64) } } as const;
+
+async function withV5(run: (editor: Editor, draw: ReturnType<typeof useTableChart>) => Promise<void>) {
+  toast.mockClear();
+  vi.stubGlobal("crypto", webcrypto);
+  // vmForks clones plain JSON into the host realm. Keep this fixture in the
+  // validator's realm, as in the browser, without replacing the validator.
+  if (Object.getPrototypeOf(structuredClone({})) !== Object.prototype) {
+    vi.stubGlobal("structuredClone", (value: unknown) => value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+  }
+  vi.mocked(uploadWorkImage).mockReset().mockResolvedValue(saved);
+  vi.mocked(chartPng).mockClear();
+  const element = document.createElement("div");
+  const mount = document.createElement("div");
+  document.body.append(element, mount);
+  const root = createRoot(mount);
+  const editor = new Editor({
+    element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV5(),
+    content: { type: "doc", content: [
+      { type: "table", attrs: { nodeId: firstId, rows: [["A", "1"]], header: false, stripes: false, landscape: false } },
+      { type: "table", attrs: { nodeId: linkedId, rows: linkedRows, header: true, stripes: false, landscape: false } },
+      { type: "image", attrs: { nodeId: pictureId, attachmentId, attachmentSha256: "a".repeat(64),
+        title: "Moj naslov", alt: "Ogledni grad", source: tableHr.chartSource(1), chartSource: oldLink,
+        widthPercent: 60, align: "left", landscape: false } },
+      { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000016" } },
+    ] },
+  });
+  try {
+    let draw!: ReturnType<typeof useTableChart>;
+    function Harness() {
+      draw = useTableChart(editor, work, 5);
+      return null;
+    }
+    await act(async () => { root.render(createElement(Harness)); });
+    expect(uploadWorkImage).not.toHaveBeenCalled();
+    await run(editor, draw);
+  } finally {
+    await act(async () => { root.unmount(); });
+    editor.destroy();
+    element.remove();
+    mount.remove();
+    vi.unstubAllGlobals();
+  }
+}
+
+it("rejects a malformed source hash in the same v5 projection", () => withV5(async (editor) => {
+  const picture = editor.state.doc.child(2);
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(2, undefined, {
+    ...picture.attrs, chartSource: { ...oldLink, tableSha256: "invalid" },
+  }));
+  const result = tiptapToCanonicalV5(editor.getJSON());
+  expect(result.ok).toBe(false);
+  if (!result.ok) expect(result.errors).toContainEqual(expect.objectContaining({ code: "IMAGE_CHART_SOURCE_INVALID" }));
+}));
+
+it("records a validated v5 chart link when inserting a picture", () => withV5(async (editor, draw) => {
+  await draw("bar", linkedId);
+  expect(uploadWorkImage).toHaveBeenCalledOnce();
+  expect(toast).toHaveBeenCalledWith(tableHr.chartDone);
+  expect(editor.state.doc.childCount).toBe(5);
+  expect(editor.state.doc.child(2).attrs.chartSource).toEqual(await chartLink("bar", linkedId, true, linkedRows));
+  expect(tiptapToCanonicalV5(editor.getJSON()).ok).toBe(true);
+}));
+
+it("does not render or upload another table when the action still names the old number", () => withV5(async (editor, draw) => {
+  const before = editor.state.doc;
+  const picture = before.child(2);
+  const advertised = chartSourceTable(before, picture.attrs.source);
+  expect(advertised).toEqual({ id: firstId, number: 1 });
+  await draw("line", advertised!.id, { node: picture, at: 2 });
+  expect(chartPng).not.toHaveBeenCalled();
+  expect(uploadWorkImage).not.toHaveBeenCalled();
+  expect(editor.state.doc).toBe(before);
+  expect(toast).toHaveBeenCalledWith(tableHr.chartChanged, "error");
+}));
+
+it.each(["insert", "replace"])("reports a rejected chart %s even after upload", (action) => withV5(async (editor, draw) => {
+  editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !tr.docChanged }));
+  const before = editor.state.doc;
+  await draw("line", linkedId, action === "replace" ? { node: before.child(2), at: 2 } : undefined);
+  expect(uploadWorkImage).toHaveBeenCalledOnce();
+  expect(editor.state.doc).toBe(before);
+  expect(toast).toHaveBeenCalledOnce();
+  expect(toast).toHaveBeenCalledWith(tableHr.chartFailed, "error");
+}));
+
+it("refreshes the linked table despite renumbering and preserves the author's image fields", () => withV5(async (editor, draw) => {
+  const before = editor.state.doc;
+  const target = linkedChartTable(before, before.child(2).attrs.chartSource);
+  expect(target).toEqual({ id: linkedId, number: 2, at: 1 });
+  await draw("line", target!.id, { node: before.child(2), at: 2 });
+  expect(toast).toHaveBeenCalledWith(tableHr.chartRedrawn);
+  expect(vi.mocked(chartPng).mock.calls[0]?.[1]).toMatchObject({ labels: ["Ogledni"], series: [{ values: [7] }] });
+  expect(uploadWorkImage).toHaveBeenCalledOnce();
+  expect(editor.state.doc.child(2).attrs).toMatchObject({
+    nodeId: pictureId, source: tableHr.chartSource(2), chartSource: await chartLink("line", linkedId, true, linkedRows),
+    title: "Moj naslov", alt: "Ogledni grad", widthPercent: 60, attachmentSha256: "b".repeat(64),
+  });
+  expect(tiptapToCanonicalV5(editor.getJSON()).ok).toBe(true);
+  editor.commands.undo();
+  expect(editor.state.doc.eq(before)).toBe(true);
+}));
+
+it("never guesses an absent v5 link or falls back to another table with the same number", () => withV5(async (editor, draw) => {
+  const picture = editor.state.doc.child(2);
+  editor.view.dispatch(editor.state.tr.delete(1, 2));
+  await draw("bar", linkedId, { node: picture, at: 1 });
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(1, undefined, { ...picture.attrs, chartSource: null }));
+  await draw("bar", firstId, { node: editor.state.doc.child(1), at: 1 });
+  expect(chartPng).not.toHaveBeenCalled();
+  expect(uploadWorkImage).not.toHaveBeenCalled();
+}));
+
+it("does not upload a PNG whose table changed during rendering", () => withV5(async (editor, draw) => {
+  vi.mocked(chartPng).mockImplementationOnce(async () => {
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(1, undefined, { ...editor.state.doc.child(1).attrs, rows: [["Novi", "3"]] }));
+    return new Blob([], { type: "image/png" });
+  });
+  await draw("line", linkedId, { node: editor.state.doc.child(2), at: 2 });
+  expect(chartPng).toHaveBeenCalledOnce();
+  expect(uploadWorkImage).not.toHaveBeenCalled();
+  expect(editor.state.doc.child(2).attrs.chartSource).toEqual(oldLink);
+}));
+
+it.each(["table", "picture"])("does not replace the chart after its %s changes during upload", (what) => withV5(async (editor, draw) => {
+  vi.mocked(uploadWorkImage).mockImplementationOnce(async () => {
+    if (what === "table") editor.view.dispatch(editor.state.tr.delete(1, 2));
+    else editor.view.dispatch(editor.state.tr.setNodeMarkup(2, undefined, { ...editor.state.doc.child(2).attrs, title: "Promijenjen" }));
+    return saved;
+  });
+  await draw("bar", linkedId, { node: editor.state.doc.child(2), at: 2 });
+  expect(uploadWorkImage).toHaveBeenCalledOnce();
+  expect(editor.state.doc.child(what === "table" ? 1 : 2).attrs).toMatchObject({
+    title: what === "table" ? "Moj naslov" : "Promijenjen", attachmentSha256: "a".repeat(64), chartSource: oldLink,
+  });
+}));

@@ -28,6 +28,12 @@ export const toolbarBehaviourHr = {
   customiseIntroLocked: "Rad je predan, pa su dostupni samo alati za čitanje.",
   // ED-SVI-ALATI (Daniel 20. 12.): "⋯" opens "Svi alati"; the folded tools stand there, not in a Više menu.
   customiseHelp: "Odaberite što je na traci, a što samo u prozoru Svi alati. Kad traka ne stane u širinu, alati se sami sele u Svi alati.",
+  ringColour: "Boja kruga",
+  ringColours: {
+    black: "Crna", graphite: "Grafitna", night: "Ponoćno plava", blue: "Plava", sapphire: "Safirna",
+    violet: "Ljubičasta", plum: "Šljiva", brick: "Ciglastocrvena", rust: "Hrđava", copper: "Bakrena",
+    ochre: "Oker", coffee: "Smeđa", sage: "Kadulja", forest: "Šumskozelena", pine: "Borova zelena",
+  },
   lookTitle: "Izgled gumba",
   lookIcons: "Ikone",
   lookBoth: "Ikone i riječi",

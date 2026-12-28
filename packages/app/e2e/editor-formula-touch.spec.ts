@@ -185,3 +185,73 @@ for (const [label, size] of [["phone", { width: 360, height: 640 }], ["low phone
     expect(seen.size).toBeGreaterThan(8);
   });
 }
+
+async function newFormula(page: Page) {
+  const editor = await openWork(page);
+  await editor.locator("p").first().tap();
+  await page.locator('[data-student-dock=""]').getByRole("button", { name: "Umetni", exact: true }).tap();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).tap();
+  return { editor, dialog: page.getByRole("dialog", { name: "Formula", exact: true }) };
+}
+
+test("360 px: touching letters and an operator inserts the displayed formula", async ({ page }) => {
+  const { editor, dialog } = await newFormula(page);
+  await dialog.getByRole("tab", { name: "Slova i znakovi", exact: true }).tap();
+  for (const name of ["alfa", "manje ili jednako", "beta"]) {
+    await dialog.getByRole("button", { name, exact: true }).tap();
+  }
+  const field = dialog.getByRole("textbox", { name: /^Zapis/u });
+  await expect(field).toHaveValue("\\alpha \\leq \\beta ");
+  const preview = dialog.getByRole("group", { name: "Pregled formule", exact: true });
+  await expect(preview.locator("math mi, math mo")).toHaveText(["α", "≤", "β"]);
+  await dialog.getByRole("button", { name: "Potvrdi", exact: true }).tap();
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.locator("[data-formula]").first()).toHaveAttribute("data-tex", "\\alpha \\leq \\beta");
+});
+
+test("360 px: a wide matrix scrolls inside its numbered block and leaves the sheet in place", async ({ page }) => {
+  const editor = await openWork(page);
+  const formula = editor.locator("[data-formula]").first();
+  await settle(page);
+  const size = await editor.evaluate((el) => ({ width: el.clientWidth, scroll: el.scrollWidth }));
+  await formula.tap();
+  await page.locator("[data-formula-field]").getByRole("button", { name: "Otvori u prozoru" }).tap();
+  const dialog = page.getByRole("dialog", { name: "Formula", exact: true });
+  const field = dialog.getByRole("textbox", { name: /^Zapis/u });
+  await expect(dialog).toBeVisible();
+  if (!(await field.isVisible())) await dialog.locator("summary").tap();
+  const row = Array.from({ length: 8 }, (_, i) => String(12345670 + i)).join(" & ");
+  const tex = "\\begin{pmatrix}" + row + " \\\\ " + row + "\\end{pmatrix}";
+  await field.fill(tex);
+  const preview = dialog.getByRole("group", { name: "Pregled formule", exact: true });
+  await expect(preview.locator("math mtd")).toHaveCount(16);
+  await expect.poll(() => preview.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await dialog.getByRole("button", { name: "Potvrdi", exact: true }).tap();
+  await expect(dialog).toHaveCount(0);
+  await expect(formula).toHaveAttribute("data-tex", tex);
+  await expect(formula).toHaveAttribute("data-number", /.+/u);
+  await settle(page);
+  const display = formula.locator(".katex-display");
+  await expect(display).toHaveCSS("overflow-x", "auto");
+  const layout = await display.evaluate((scroll) => {
+    const block = scroll.parentElement!;
+    const sheet = block.closest(".ProseMirror")!;
+    const drawing = scroll.querySelector(".katex")!;
+    const outer = block.getBoundingClientRect();
+    const area = scroll.getBoundingClientRect();
+    const before = block.previousElementSibling!.getBoundingClientRect();
+    const after = block.nextElementSibling!.getBoundingClientRect();
+    const start = drawing.getBoundingClientRect();
+    scroll.scrollLeft = scroll.scrollWidth;
+    const end = drawing.getBoundingClientRect();
+    return {
+      size: { width: sheet.clientWidth, scroll: sheet.scrollWidth },
+      local: scroll.scrollLeft > 0 && end.left < start.left,
+      edges: Math.abs(start.left - area.left) <= 1 && Math.abs(end.right - area.right) <= 1,
+      fullHeight: scroll.scrollHeight <= scroll.clientHeight + 1 && start.top >= area.top && start.bottom <= area.bottom,
+      numbered: getComputedStyle(block, "::after").content !== "none" && area.right < outer.right,
+      separate: before.bottom <= area.top + 1 && after.top >= area.bottom - 1,
+    };
+  });
+  expect(layout).toEqual({ size, local: true, edges: true, fullHeight: true, numbered: true, separate: true });
+});

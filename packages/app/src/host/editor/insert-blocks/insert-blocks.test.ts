@@ -2,6 +2,8 @@
 // ED-CIJELI: Prijelom stranice, Inačica odlomka and Marker over a v4 sheet; on a v3 sheet every item is grey with
 // its reason. Invented text.
 import { Editor, type JSONContent } from "@tiptap/core";
+import { undoDepth } from "@tiptap/pm/history";
+import { Plugin } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
@@ -57,6 +59,45 @@ describe("insert blocks (ED-CIJELI)", () => {
     expect(removeManualBreak(e, nearbyBreak(e)!)).toBe(true);
     expect(names(e)).toEqual(["paragraph", "paragraph"]);
     expect(e.state.doc.textContent).toBe(text);
+  });
+
+  it("reports a rejected break removal, then records only the successful retry as an undo step", () => {
+    const e = v4();
+    expect(insertPageBreakAfter(e)).toBe(true);
+    e.commands.setNodeSelection(e.state.doc.child(0).nodeSize);
+    const target = nearbyBreak(e)!;
+    const original = e.getJSON();
+    let reject = true;
+    let attempts = 0;
+    e.registerPlugin(new Plugin({
+      filterTransaction(tr) {
+        if (!tr.docChanged) return true;
+        attempts++;
+        return !reject;
+      },
+    }));
+    const before = e.state;
+    const changes: number[] = [];
+    e.on("transaction", ({ transaction }) => {
+      if (transaction.docChanged) changes.push(transaction.steps.length);
+    });
+
+    expect(removeManualBreak(e, target)).toBe(false);
+    expect(attempts).toBe(1);
+    expect(e.state.doc).toBe(before.doc);
+    expect(e.state.selection.eq(before.selection)).toBe(true);
+    expect(undoDepth(e.state)).toBe(undoDepth(before));
+    expect(changes).toEqual([]);
+
+    reject = false;
+    expect(removeManualBreak(e, target)).toBe(true);
+    expect(changes).toEqual([1]);
+    expect(undoDepth(e.state)).toBe(undoDepth(before) + 1);
+    expect(e.getJSON().content).toEqual([original.content![0], original.content![2]]);
+    expect(e.commands.undo()).toBe(true);
+    expect(e.getJSON()).toEqual(original);
+    expect(e.commands.redo()).toBe(true);
+    expect(e.getJSON().content).toEqual([original.content![0], original.content![2]]);
   });
 
   it("does not apply an old confirmation after changes, in read-only mode or to a paragraph", () => {

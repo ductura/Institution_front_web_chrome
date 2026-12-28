@@ -3,6 +3,7 @@
 // Nothing the student typed is lost. The invented server keeps the document of the last evidence/commit it accepted
 // (the exact JCS bytes the editor sends) and answers the next evidence/open with it; `behaviour` says how the next
 // commits are answered. Every person, text and value is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -574,6 +575,7 @@ test.describe("Mobile handover to an already open tab", () => {
 test("a pasted entry linked to typed text without the network survives a reload, once", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
+  await startWithEditorPanel(page);
   const editor = await open(page);
   const typed = "(Izmisljeni, 2022: 3-4)";
   const title = "Izmisljena ogledna knjiga";

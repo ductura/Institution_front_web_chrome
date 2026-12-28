@@ -60,10 +60,11 @@ describe("mentor's view of the attachments", () => {
     expect([...host.querySelectorAll("button")].some((b) => b.textContent === t.edit || b.textContent === t.add)).toBe(false);
   });
 
-  it("before a submission lists the work's attachments and says the package is open", async () => {
+  it("lists the work's attachments without inferring the submission state from an absent package", async () => {
     const { port } = mentor([{ kind: "ready", listing: listing() }]);
     const host = await render(h(MentorAttachments, { assignmentId: ASSIGNMENT, studentId: STUDENT, onSignedOut: () => {}, port }));
-    expect(host.textContent).toContain(t.package.none);
+    expect(host.querySelector('[data-research-package="none"] [role="status"]')?.textContent)
+      .toBe("Potvrđeni paket priloga nije dostupan.");
     expect(host.textContent).toContain("Ogledni skup podataka");
   });
 
@@ -90,13 +91,24 @@ describe("mentor's view of the attachments", () => {
 });
 
 describe("student's submitted work", () => {
+  const student = (items: ReturnType<typeof listing>): AttachmentsPort => ({
+    list: async () => ({ kind: "ready", listing: items }),
+    add: async () => ({ kind: "refused", reason: "failed" }),
+    describe: async () => ({ kind: "refused", reason: "failed" }),
+    file: async () => ({ kind: "unavailable" }),
+  });
+
+  it("does not contradict the submitted work when no confirmed package is available", async () => {
+    const port = student(listing({}, []));
+    const host = await render(h(SubmittedAttachments, { assignmentId: ASSIGNMENT, onSignedOut: () => {}, port }));
+    expect(host.querySelector('[data-research-package="none"] [role="status"]')?.textContent)
+      .toBe("Potvrđeni paket priloga nije dostupan.");
+    expect(host.textContent).toContain(t.emptyReadOnly);
+    expect(host.textContent).not.toContain(t.package.emptyPackage);
+  });
+
   it("shows the pending package read-only and hands a signed-out read to the sign-in", async () => {
-    const port: AttachmentsPort = {
-      list: async () => ({ kind: "ready", listing: listing({ state: "pending", attachments: [attachment()] }) }),
-      add: async () => ({ kind: "refused", reason: "failed" }),
-      describe: async () => ({ kind: "refused", reason: "failed" }),
-      file: async () => ({ kind: "unavailable" }),
-    };
+    const port = student(listing({ state: "pending", attachments: [attachment()] }));
     const host = await render(h(SubmittedAttachments, { assignmentId: ASSIGNMENT, onSignedOut: () => {}, port }));
     expect(host.textContent).toContain(t.package.pending);
     expect(host.querySelector("h3")?.textContent).toBe(t.title);

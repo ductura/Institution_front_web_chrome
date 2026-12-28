@@ -1,5 +1,6 @@
 // ED-POB-88: a table sorted by a column, and the sum or average of a column written as an ordinary number. Both run only
 // when the student asks; the number is text like any other and does not change by itself.
+import { parseHrDate } from "@ductura/ui";
 import { coveredCells, reorderLines, setCellText, type Cell, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 
 /** A number as it stands in the text: `units` over 10^`decimals`, so that adding never drifts. */
@@ -25,10 +26,9 @@ function written(units: bigint, decimals: number, group: string): string {
 const TOTAL = /^\s*(?:sve)?(?:ukupno|zbroj|prosjek|suma)(?![\p{L}\d])/iu;
 const isTotal = (row: readonly string[]) => TOTAL.test(row[0] ?? "");
 
-const DATE = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?$/u;
 const dateOf = (cell: string): number | null => {
-  const match = DATE.exec(cell);
-  return match && Number(match[2]) <= 12 && Number(match[1]) <= 31 ? Number(match[3]) * 10_000 + Number(match[2]) * 100 + Number(match[1]) : null;
+  const iso = parseHrDate(cell);
+  return iso === null ? null : Number(iso.replaceAll("-", ""));
 };
 const amountOf = (cell: string): number | null => {
   const number = decimalOf(cell.replace(/\s*%$/u, ""));

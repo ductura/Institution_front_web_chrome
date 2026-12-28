@@ -1,10 +1,21 @@
 // R-79: where a change ended up in the finished work, and which paragraphs of that work each source reached.
+import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { atomLabel, characters } from "@/components/replay/replay-view";
 import { withFootnoteContent } from "@/domain/citation/footnote-words";
 import type { DocumentNodeV3 } from "@/domain/document";
 
 import { chaptersOf } from "./portions";
 import type { Histories } from "./video";
+
+/** R-132: only the server marks a receipt. Keep one entry for the first shown change
+ * of each marked segment, even when two segments have the same pair of minutes. */
+export function lateSegments(changes: readonly ReplayPlayerChange[]) {
+  const segments = new Map<number, { index: number; segment: number; arrival: NonNullable<ReplayPlayerChange["arrival"]> }>();
+  for (const { index, segment, arrival } of changes) {
+    if (arrival?.late === true && !segments.has(segment)) segments.set(segment, { index, segment, arrival });
+  }
+  return [...segments.values()];
+}
 
 export type FinishedWork = { nodes: readonly DocumentNodeV3[]; sources: readonly unknown[] };
 export type Place = { ordinal: number; chapter: string | null };

@@ -1,5 +1,6 @@
 "use client";
 
+import { Consultations } from "../overview/Consultations";
 import { Checkbox } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -192,6 +193,8 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
           <After day={addDays(start, 6)} rows={rows} desk={desk} go={showDay} />
         </div>
       )}
+      <Consultations base={base}/>
+      <p className={styles.jump}><a className={look.btn} href={appHref(base, "/student/nastavi-pisati")}>Nastavi pisati{ICONS.arrow}</a></p>
     </LookPage>
   );
 }

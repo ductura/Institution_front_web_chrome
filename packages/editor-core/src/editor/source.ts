@@ -43,7 +43,8 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
-import { cellOfEvent, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
+import { planCellPaste } from "./cell-paste";
+import { cellOfEvent, cellPasteKey, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
 import type { FieldSource } from "./field-text";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
 import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding, type CapturedChange } from "./capture";
@@ -414,6 +415,7 @@ export class SourceObserver {
   private cell: SeenCell | null = null;
   /** What the clipboard, or a drag, brings into the cell; kept like `inputData`. */
   private cellData: string | null = null;
+  private cellPaste: { key: object; raw: string } | null = null;
   /** A trusted key or input that only removes text in the cell. */
   private cellRemoval = false;
   /** The cell took something no event of this task explains, so none of its spaces are known. */
@@ -519,6 +521,7 @@ export class SourceObserver {
     this.replacementText = null;
     this.composedText = null;
     this.cellData = null;
+    this.cellPaste = null;
     this.cellRemoval = false;
   }
 
@@ -586,10 +589,13 @@ export class SourceObserver {
   }
 
   private clipboardInCell(kind: StandaloneSource, event: Event): void {
+    this.cellPaste = null;
     this.clipboard(kind, event);
     if (!event.isTrusted) return;
     const data = kind === "paste" ? (event as ClipboardEvent).clipboardData : (event as DragEvent).dataTransfer;
-    const text = kind === "cut" ? null : (data?.getData("text/plain").replace(/\r\n/gu, " ") ?? null);
+    const raw = kind === "cut" ? null : data?.getData("text/plain") ?? null;
+    if (kind === "paste" && data && raw?.includes("\t")) this.cellPaste = { key: cellPasteKey(data), raw };
+    const text = raw?.replace(/\r\n/gu, " ") ?? null;
     // A pasted text is trimmed before it is put in; a dragged one is not.
     this.cellData = kind === "paste" ? text?.trim() ?? null : text;
   }
@@ -597,7 +603,15 @@ export class SourceObserver {
   /** The one source that explains the whole change of the table's cells, or none. */
   private sourceInCell(change: TableChange): EvidenceSource {
     const { seen, cell } = this;
-    if (cell === null || change.node !== cell.node || change.cells === null || change.cells.length === 0) return "unattributed";
+    if (cell === null || change.node !== cell.node) return "unattributed";
+    if (change.paste || this.cellPaste) {
+      // Reconstruct from the trusted event's original text, cell and node. Check every
+      // attribute, including the empty cells and dimensions introduced by expansion.
+      if (seen.clipboard !== "paste" || !change.paste || !this.cellPaste || this.cellPaste.key !== change.paste.key) return "unattributed";
+      const plan = planCellPaste(cell.node.attrs, cell, this.cellPaste.raw);
+      return plan && cell.node.type.create(plan.attrs, null, cell.node.marks).eq(change.paste.after) ? "paste" : "unattributed";
+    }
+    if (change.cells === null || change.cells.length === 0) return "unattributed";
     // A chosen range is emptied by one key; only a cut of it has an event of its own.
     if (change.range) return seen.clipboard === "cut" && change.cells.every(({ after }) => after === "") ? "cut" : "unattributed";
     const [only] = change.cells;
