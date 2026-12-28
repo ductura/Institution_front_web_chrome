@@ -15,6 +15,7 @@ import { commentHighlightKey } from "../../../../../editor-core/src/editor/comme
 import { changeTableStructure, tableStructureRefusal, type TableStructureAction } from "../../../../../editor-core/src/editor/table-split-join.ts";
 import { linesTogether } from "../../../../../editor-core/src/editor/table-lines.ts";
 import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
+import { canRemoveCommentNode } from "../comments/guard-node";
 import { askForCaption } from "../caption/caption-edit.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
 import { ObjectPlate } from "../plate/ObjectPlate";
@@ -44,7 +45,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   const [range, setRange] = useState<{ grid: Node; rect: Rect } | null>(null);
   const [pick, setPick] = useState<{ grid: Node; start: { row: number; column: number } } | null>(null);
   const [near, setNear] = useState<HTMLElement | null>(null);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<boolean | "checking" | "uncertain">(false);
+  const checking = useRef<Place | null>(null);
   const [announce, setAnnounce] = useState("");
 
   useEffect(() => {
@@ -58,7 +60,13 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       setPick(previous => previous?.grid === grid ? previous : null);
       if (!cell) return;
       setAt({ grid, row: cell.row, column: cell.column });
-      setRefused(false);
+      // Closing the menu can briefly show the ProseMirror selection instead of the focused grid.
+      // Only a real change of cell or another click cancels the request, not that transient redraw.
+      const pending = checking.current;
+      if (event.type === "click" || (pending && (pending.grid !== grid || pending.row !== cell.row || pending.column !== cell.column))) {
+        checking.current = null;
+        setRefused(false);
+      }
     };
     const onRange = (event: Event) => {
       const chosen = (event as CustomEvent<TableRangeDetail>).detail;
@@ -119,6 +127,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     dom.addEventListener(TABLE_REFUSED_EVENT, onRefused);
     dom.addEventListener(TABLE_WIDTHS_EVENT, onWidths);
     return () => {
+      checking.current = null;
       if (!editor.isDestroyed) editor.off("transaction", refresh);
       dom.removeEventListener("click", choose);
       dom.removeEventListener(TABLE_RANGE_EVENT, onRange);
@@ -239,10 +248,28 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     };
     return {
       row: cell.row, split: reason(split), join: reason(join), header: next?.attrs.header === true,
-      run(kind: "split" | "join") {
+      async run(kind: "split" | "join") {
         const action = kind === "split" ? split : join;
-        if (editor.isDestroyed || editor.state.doc !== doc || gridTarget(editor, grid)?.attrs !== attrs ||
-            (kind === "join" && commented()) || !changeTableStructure(editor, pos, attrs, action)) {
+        const stale = () => editor.isDestroyed || !editor.isEditable || editor.state.doc !== doc || gridTarget(editor, grid)?.attrs !== attrs;
+        if (stale()) { setRefused(true); return; }
+        if (kind === "join") {
+          if (checking.current) return;
+          const id = next?.attrs.nodeId;
+          if (typeof id !== "string" || commented()) { setRefused(true); return; }
+          // A whole-table thread has no text highlight. Check the original anchors on demand.
+          const request = { grid, ...cell }, selection = editor.state.selection;
+          checking.current = request;
+          setRefused("checking");
+          const safe = await canRemoveCommentNode(editor, id).catch(() => false);
+          if (checking.current !== request) return;
+          checking.current = null;
+          if (!safe) { setRefused("uncertain"); return; }
+          if (stale() || !editor.state.selection.eq(selection) || commented()) {
+            setRefused(true);
+            return;
+          }
+        }
+        if (!changeTableStructure(editor, pos, attrs, action)) {
           setRefused(true);
           return;
         }
@@ -262,7 +289,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     setAnnounce(t.widthsChanged);
   };
   return <>
-    <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
+    <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || !!refused} data-table-bar="">
       <TableMenus structure={structure} grid={grid} table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
         picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move}
         sortable={sortRefusal(table, rect)} canTotal={!chosen && totalAbove(table, "sum", cell) !== null} onSort={sort} onTotal={total} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
@@ -279,7 +306,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       <p role="status" data-heard="" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}{chosen && ` ${t.rangeStatus(chosen.rowSpan, chosen.columnSpan)}.`}</p>
       <p data-heard="" data-table-keys="">{t.keysHint}</p>
       <p role="status" data-heard="" data-table-announce="">{announce}</p>
-      {refused && <p role="alert" data-says="">{t.barRefused}</p>}
+      {refused === "checking" ? <p role="status" data-says="">{t.checkingComments}</p>
+        : refused && <p role="alert" data-says="">{refused === "uncertain" ? t.joinNotConfirmed : t.barRefused}</p>}
     </ObjectPlate>
     {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}
   </>;

@@ -11,11 +11,14 @@ import { commentHighlightKey, commentHighlightPlugin } from "../../../../../edit
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { TABLE_COPIED_EVENT } from "../../../../../editor-core/src/editor/table-range";
+import { canRemoveCommentNode } from "../comments/guard-node";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { resized } from "./ColumnPreview";
 import { tableHr } from "./messages.hr";
 import { barItem, press } from "./table-bar.test-support";
 import { cellOfTarget, rectOf, selectedTableState, tableAfter } from "./table-edit";
+
+vi.mock("../comments/guard-node", () => ({ canRemoveCommentNode: vi.fn(async () => true) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
@@ -116,6 +119,30 @@ describe("TableSelectionBar (C-60)", () => {
     expect(document.body.textContent).toContain(tableHr.structureReason.reference);
     await act(async () => { join!.click(); });
     expect(editor!.state.doc).toBe(before);
+  });
+
+  it.each(["doc", "selection", "comment", "denied"] as const)("checks the target again after awaiting comments: %s", async change => {
+    await splitAfterFirst();
+    const id = editor!.state.doc.child(1).attrs.nodeId;
+    editor!.registerPlugin(commentHighlightPlugin());
+    let finish!: (allowed: boolean) => void;
+    vi.mocked(canRemoveCommentNode).mockClear().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await press(tableHr.joinTables, tableHr.moreMenu);
+    expect(canRemoveCommentNode).toHaveBeenCalledWith(editor, id);
+    expect(document.body.textContent).toContain(tableHr.checkingComments);
+    await press(tableHr.joinTables, tableHr.moreMenu);
+    expect(canRemoveCommentNode).toHaveBeenCalledOnce();
+    await act(async () => {
+      const { tr, doc } = editor!.state;
+      if (change === "doc") editor!.view.dispatch(tr.setNodeAttribute(1, "rows", [["x", "y"]]));
+      if (change === "selection") editor!.view.dispatch(tr.setSelection(NodeSelection.create(doc, 1)));
+      if (change === "comment") editor!.view.dispatch(tr.setMeta(commentHighlightKey, [{ from: 1, to: 2 }]));
+    });
+    const before = editor!.state.doc;
+    await act(async () => { finish(change !== "denied"); });
+    if (change === "denied") expect(document.body.textContent).toContain(tableHr.joinNotConfirmed);
+    expect(editor!.state.doc).toBe(before);
+    expect(editor!.state.doc.child(1).type.name).toBe("table");
   });
 
   it("does not retarget an open menu to a changed neighbour", async () => {

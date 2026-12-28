@@ -33,6 +33,8 @@ export const tableHr = {
   copied: "Odabrane ćelije su u međuspremniku.",
   cut: "Odabrane ćelije su u međuspremniku, a u tablici su sada prazne.",
   emptied: (count: number) => count === 1 ? "Ispražnjena je 1 ćelija." : `Broj ispražnjenih ćelija: ${count}.`,
+  checkingComments: "Provjeravamo komentare na drugoj tablici.",
+  joinNotConfirmed: "Tablice nisu spojene. Provjerite otvorene komentare na drugoj tablici i vezu s poslužiteljem.",
   barRefused: "Dokument ne prihvaća ovu izmjenu tablice. Ništa nije promijenjeno.",
   splitTable: (row: number) => `Podijeli tablicu od ${row}. retka`,
   joinTables: "Spoji sa sljedećom tablicom",

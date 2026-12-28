@@ -22,8 +22,20 @@ test("Više za tablicu splits from the chosen row, rejoins the neighbour and und
   ] });
   const fake = generatedServer("puno");
   let sent = "";
+  let comments: "empty" | "blocked" | "unavailable" = "empty";
+  let nodeId = "", reads = 0;
   await page.route("**/api/v1/**", (route) => {
     const req = route.request(), path = new URL(req.url()).pathname;
+    if (path === "/api/v1/comments/list") {
+      reads++;
+      if (comments === "unavailable") return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: { comments: comments === "empty" ? [] : [{
+        threadId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3", commentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4",
+        position: 1, authorRole: "teacher", isOwn: false, body: "Objasnite ove brojke.",
+        anchor: null, place: { type: "node", nodeId, quote: "" }, state: "open",
+        createdWindow: "2026-11-04T09:00:00.000Z", deletedWindow: null, revision: 1,
+      }] } });
+    }
     if (path === "/api/v1/evidence/commit") {
       const { document } = req.postDataJSON() as { document?: string };
       if (document) sent = Buffer.from(document, "base64").toString("utf8");
@@ -73,6 +85,20 @@ test("Više za tablicu splits from the chosen row, rejoins the neighbour and und
   }, print.html);
   expect(printed).toEqual([["GradBroj"], ["Osijek15", "Rijeka24"]]);
   await test.info().attach("split-table", { body: sent, contentType: "application/json" });
+  nodeId = saved[1]!.id;
+  // A thread on a whole table leaves no highlight. In both refusal cases the first table must stay intact.
+  for (const outcome of ["blocked", "unavailable"] as const) {
+    comments = outcome;
+    await first.locator('[data-row="0"][data-col="0"]').click();
+    const previous = reads;
+    await pressBarItem(page, more, join);
+    await expect.poll(() => reads).toBeGreaterThan(previous);
+    await expect(page.locator('[data-table-bar] [role="alert"]')).toContainText('Tablice nisu spojene.');
+    await expect(tables).toHaveCount(2);
+    await expect(cells).toHaveText(original);
+    await expect.poll(savedTables).toBe(2);
+  }
+  comments = "empty";
   await first.locator('[data-row="0"][data-col="0"]').click();
   await pressBarItem(page, more, join);
   await expect(tables).toHaveCount(1);
