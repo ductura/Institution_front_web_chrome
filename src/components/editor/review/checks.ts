@@ -323,10 +323,20 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
  * (no list yet or none readable) runs every check this build has.
  */
 export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions = {}): Finding[] {
+  const steps = checkSteps(doc, enabled, options);
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+/** The worker can pause between batches. Synchronous readers, including submission, drain the same steps. */
+export function* checkSteps(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions): Generator<void, Finding[]> {
   const kinds = new Set<CheckId>(enabled === null ? CHECK_IDS.filter((id) => !isAdvice(id)) : knownCheckIds(enabled));
   const raw: { kind: CheckId; block: number; hit: Hit }[] = [];
-  doc.blocks.forEach((block, index) => {
-    if (block.text === "") return;
+  for (let index = 0; index < doc.blocks.length; index++) {
+    if (index > 0 && index % 16 === 0) yield;
+    const block = doc.blocks[index]!;
+    if (block.text === "") continue;
     for (const kind of CHECK_IDS) {
       const check = BLOCK_CHECKS[kind];
       if (!check || !kinds.has(kind)) continue;
@@ -334,13 +344,16 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, opt
       if (block.kind === "heading") continue;
       for (const hit of check(block)) raw.push({ kind, block: index, hit });
     }
-  });
+  }
+  yield;
   raw.push(...documentChecks(doc, kinds));
   if (kinds.has("str")) raw.push(...structureChecks(doc, options));
+  yield;
   const adviceBlocks = doc.blocks.map((b) => ({ kind: b.kind, text: b.text.replaceAll(CITATION_MARK, " "), level: b.level }));
   for (const h of runAdvice(adviceBlocks, new Set<AdviceKind>(ADVICE_IDS.filter((k) => kinds.has(k))), options.currentYear ?? new Date().getFullYear())) {
     raw.push({ kind: h.kind, block: h.block, hit: { excerpt: h.excerpt, note: h.note } });
   }
+  yield;
   raw.sort((a, b) => a.block - b.block || CHECK_IDS.indexOf(a.kind) - CHECK_IDS.indexOf(b.kind));
 
   const seen = new Map<string, number>();
