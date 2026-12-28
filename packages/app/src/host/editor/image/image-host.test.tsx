@@ -394,6 +394,8 @@ describe("useImageHost", () => {
     Object.defineProperty(figure, "currentCSSZoom", { configurable: true, value: 2 });
     Object.defineProperty(figure, "clientWidth", { configurable: true, value: 1000 });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 600 } as DOMRect);
+    // Synthetic events do not register an active hardware pointer in jsdom.
+    Object.defineProperty(handle, "setPointerCapture", { configurable: true, value: vi.fn() });
     const fire = (type: string, clientX: number) => act(() => { handle.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, button: 0 })); });
     for (const cancel of ["pointercancel", "lostpointercapture"]) {
       fire("pointerdown", 500);
@@ -549,6 +551,7 @@ describe("ImagePlacement", () => {
     expect(document.querySelector("dialog")).toBeNull();
     expect(edge("left").getAttribute("aria-valuenow")).toBe("5");
     vi.spyOn(stage()!, "getBoundingClientRect").mockReturnValue({ width: 200, height: 100 } as DOMRect);
+    Object.defineProperty(edge("right"), "setPointerCapture", { configurable: true, value: vi.fn() });
     pointer(edge("right"), "pointerdown", 190);
     pointer(edge("right"), "pointermove", 150);
     pointer(edge("right"), "pointerup", 150);
