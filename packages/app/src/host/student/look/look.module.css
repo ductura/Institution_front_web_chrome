@@ -222,3 +222,13 @@ a.go:hover{text-decoration:underline}
 .desk[data-task-layout="below"]{grid-template-columns:minmax(0,1fr);gap:24px}
 .desk[data-task-layout="below"]>.panel::before{display:none}
 .mz[data-task-desk]>header:not(:first-child){margin-block:24px}
+
+.arrange{display:grid;gap:8px;list-style:none;padding:0;counter-reset:position}
+.arrange li{counter-increment:position;border:0;border-radius:16px;background:color-mix(in srgb,currentColor 5%,transparent);padding:7px;gap:5px}
+.arrange li::before{content:counter(position,decimal-leading-zero);font-size:.84em;font-variant-numeric:tabular-nums;opacity:.65;padding-left:6px}
+.arrange li[data-dragged]{background:color-mix(in srgb,currentColor 13%,transparent);box-shadow:0 8px 20px #0002}
+.arrange li button{border-radius:12px;cursor:pointer;background:color-mix(in srgb,currentColor 6%,transparent)}
+.arrange li button:not(:disabled):hover{background:color-mix(in srgb,currentColor 15%,transparent)}
+.arrange li .grip{cursor:grab;background:transparent}
+.arrange li strong{padding-inline:6px;min-width:0}
+@media(max-width:440px){.arrange li::before{display:none}.arrange li button{width:34px}.arrange li{gap:2px}}

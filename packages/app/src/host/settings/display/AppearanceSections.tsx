@@ -4,7 +4,7 @@ import {AppearanceGuide} from "./AppearanceGuide";
 import {AppearanceFinder} from "./AppearanceFinder";
 import {SectionShortcuts, type useSectionShortcuts} from "./SectionShortcuts";
 import { useDesk } from "./DeskSettings";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useEffect, useRef, useState, type ReactNode } from "react";
 
 const groups=[
   ["Vizualni stil",["Pozadina","Boje i akcenti","Tipografija","Ikone","Stakleni prozori","Animacije","Vlastiti stil"]],
@@ -31,6 +31,26 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
     if(animation&&all)animation.open=true;
   },[all]);
   const [active, pick] = useState(returning&&!all?"Raspored":"");
+  const position=useRef<{top:number;button:HTMLElement|null}|null>(null);
+  function openPart(title:string){
+    const body=first.current?.closest<HTMLElement>(".appearancePanel > .inner");
+    if(body&&title&&!active&&!all&&!position.current){
+      position.current={top:body.scrollTop,button:document.activeElement instanceof HTMLElement&&body.contains(document.activeElement)?document.activeElement:null};
+    }
+    pick(title);
+  }
+  useLayoutEffect(()=>{
+    const body=first.current?.closest<HTMLElement>(".appearancePanel > .inner");
+    if(!body)return;
+    if(all){position.current=null;return;}
+    if(active){body.scrollTop=0;return;}
+    const saved=position.current;
+    if(saved){
+      position.current=null;
+      saved.button?.focus({preventScroll:true});
+      body.scrollTop=saved.top;
+    }
+  },[active,all]);
   useEffect(()=>{
     if(!returning)return;
     if(!all)pick("Raspored");
@@ -61,7 +81,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
     const animation=slot?.querySelector<HTMLDetailsElement>(".motionCatalogue");
     const showMotion=target==="Animacije";
     if(animation)animation.open=all||showMotion;
-    pick(all||showMotion ? "" : target);
+    openPart(all||showMotion ? "" : target);
     jump("");
     requestAnimationFrame(()=>{
 
@@ -70,7 +90,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       const focus=all && !showMotion ? node?.parentElement : node;
       focus?.focus({preventScroll:true});
       const panel=slot?.closest(".appearancePanel");
-      if(panel&&!all)panel.scrollTop=0;
+      if(panel&&!all)(panel.querySelector<HTMLElement>(":scope > .inner")??panel).scrollTop=0;
       else focus?.scrollIntoView?.({block:"center"});
     });
   },[target,all,jump,sections]);
@@ -87,7 +107,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       <button type="button" aria-pressed={!all} onClick={() => layout(false)}>Po kategorijama</button>
       <button type="button" aria-pressed={all} onClick={() => layout(true)}>Sve zajedno</button>
     </div>
-    <AppearanceGuide titles={ordered.map(([title])=>title)} full={!!motion} pick={pick} all={all}/>
+    <AppearanceGuide titles={ordered.map(([title])=>title)} full={!!motion} pick={openPart} all={all}/>
     <AppearanceFinder titles={ordered.map(([title])=>title)} jump={jump}/>
     <SectionShortcuts shortcuts={shortcuts} titles={ordered.map(([title])=>title)} />
     {ordered.flatMap(([title,hint,icon,content]) => {
@@ -97,11 +117,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       const current = title === active;
       return [label,<div key={title} className="settingsPart" tabIndex={all?-1:undefined} data-current={current || undefined} data-inline={all || undefined}>
         <button ref={title==="Raspored"?first:undefined} type="button" className="sectionLink" data-section={title} aria-expanded={all || current} disabled={all}
-          onClick={event => {
-            pick(current ? "" : title);
-            const panel = event.currentTarget.closest(".appearancePanel");
-            if (panel) panel.scrollTop = 0;
-          }}>
+          onClick={()=>openPart(current ? "" : title)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d={current ? "M20 12H4m7-7-7 7 7 7" : icon}/>
           </svg>

@@ -1943,3 +1943,5 @@ button.brand {
 .izbFace .izbRole{align-self:start;overflow-wrap:anywhere}
 .izbFace .izbLine{display:none}
 .izb .izbItem{border-radius:12px;min-height:42px}
+.izb[data-open] .izbItem[aria-haspopup=dialog]{background:color-mix(in srgb,currentColor 9%,transparent);font-weight:600;justify-content:flex-start;margin-bottom:4px}
+.izb[data-open] .izbItem[aria-haspopup=dialog]:hover{background:color-mix(in srgb,currentColor 15%,transparent)}

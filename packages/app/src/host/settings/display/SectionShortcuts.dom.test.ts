@@ -21,6 +21,13 @@ it("pins and opens sections across panel visits without intercepting text entry,
   try {
     render("one");
     click(".appearanceButton");
+    const scroll=host.querySelector<HTMLElement>(".appearancePanel > .inner")!;
+    scroll.scrollTop=742;
+    click('[data-section="Pametne teme"]');
+    expect(scroll.scrollTop).toBe(0);
+    scroll.scrollTop=41;
+    click('[data-section="Pametne teme"]');
+    expect(scroll.scrollTop).toBe(742);
     click('.sectionShortcuts div:has([aria-label="Prečac za Pozadina"]) button');
     expect(host.querySelector(".pinnedSections button")!.textContent).toBe("Pozadina");
     const select=host.querySelector<HTMLSelectElement>('[aria-label="Prečac za Pozadina"]')!;

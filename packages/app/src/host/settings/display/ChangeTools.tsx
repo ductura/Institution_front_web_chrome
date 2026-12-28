@@ -98,7 +98,7 @@ function Comparison({caption,start,stop}:{caption:string;start:()=>void;stop:()=
     const previous=root.getAttribute("data-appearance-open");
     const trigger=document.activeElement;
     const panel=document.querySelector<HTMLElement>(".appearancePanel");
-    const scroll=panel?.scrollTop??0;
+    const body=panel?.querySelector<HTMLElement>(":scope > .inner")??panel;const scroll=body?.scrollTop??0;
     root.removeAttribute("data-appearance-open");
     root.setAttribute("data-comparing","");
     for(const a of root.attributes)if(a.name.startsWith("data-")||["style","class","lang"].includes(a.name))doc.documentElement.setAttribute(a.name,a.value);
@@ -120,7 +120,7 @@ function Comparison({caption,start,stop}:{caption:string;start:()=>void;stop:()=
       if(previous!==null&&panel?.isConnected)root.setAttribute("data-appearance-open",previous);
       dialog.close();
       latest.current();
-      if(panel?.isConnected)panel.scrollTop=scroll;
+      if(body?.isConnected)body.scrollTop=scroll;
       if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus({preventScroll:true});
     };
   },[]);

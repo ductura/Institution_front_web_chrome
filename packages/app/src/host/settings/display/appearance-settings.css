@@ -1791,3 +1791,24 @@ html .appearancePanel header .close{display:inline-flex;align-items:center;justi
   }
   html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :where(input[type=checkbox],[role=switch],[aria-pressed]):active{scale:.95}
 }
+
+/* Only the content owns a scrollbar. The header never overlays controls. */
+html:root .appearancePanel{
+  overflow:hidden;display:flex;flex-direction:column;scroll-padding:0;
+  --bar-base:#202124;--bar-ink:#f6f7fa;
+}
+html:root[data-theme=light] .appearancePanel{--bar-base:#f3f5f8;--bar-ink:#202126}
+html:root .appearancePanel>header,html:root[data-window-glass] .appearancePanel>header{
+  flex:none;position:relative;inset:auto;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:14px 18px;background:linear-gradient(112deg,color-mix(in srgb,var(--panel-accent,#9cacc6) 10%,var(--bar-base)),var(--bar-base) 85%);
+  color:var(--bar-ink);backdrop-filter:none;border:0;border-radius:0;
+}
+html:root .appearancePanel>header small{font-size:11px;letter-spacing:.09em;text-transform:uppercase;opacity:.72}
+html:root .appearancePanel>header h2{font-size:23px;margin-top:1px}
+html:root .appearancePanel>header button.close{
+  background:var(--bar-ink);color:var(--bar-base);border-radius:12px;min-height:40px;padding-inline:14px;cursor:pointer;box-shadow:0 2px 6px #0001
+}
+html:root .appearancePanel>header button.close:hover{filter:brightness(.88)}
+html:root .appearancePanel>.inner{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:12px;margin:6px 3px 12px 0;padding-top:10px;scrollbar-width:thin;scrollbar-color:transparent transparent}
+html:root .appearancePanel>.inner:is(:hover,:focus-within){scrollbar-color:color-mix(in srgb,currentColor 22%,transparent) transparent}
+@media(forced-colors:active){html:root .appearancePanel>.inner{scrollbar-color:auto}}

@@ -141,6 +141,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
   const [trial, setTrial] = useState<number>();
 
   const [items, list] = useState<ReturnType<typeof targets>>([]);
+  const origin=useRef<number|null>(null);
   const retry=useRef(false);
   const [which, pick] = useState(0);
   const cancel = useRef<(() => void) | undefined>(undefined);
@@ -253,9 +254,15 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
   return <details className="motionCatalogue" onToggle={event => {
     stop(); retry.current=false; open(event.currentTarget.open);
     const panel = event.currentTarget.closest(".appearancePanel");
-    if (panel && !panel.querySelector(".settingsLayout[data-all]")) panel.scrollTop = 0;
+    const body=panel?.querySelector<HTMLElement>(":scope > .inner");
+    if(body&&!panel?.querySelector(".settingsLayout[data-all]")){
+      if(event.currentTarget.open)body.scrollTop=0;
+      else if(origin.current!==null){body.scrollTop=origin.current;origin.current=null;}
+    }
   }}>
-    <summary>Animacije <span>{opened ? "Zatvori" : parts.reduce((sum,key) => sum + groups[key].effects.length, 0) + " efekata"}</span></summary>
+    <summary onClick={event=>{
+      if(!event.currentTarget.closest("details")?.open)origin.current=event.currentTarget.closest<HTMLElement>(".appearancePanel > .inner")?.scrollTop??null;
+    }}>Animacije <span>{opened ? "Zatvori" : parts.reduce((sum,key) => sum + groups[key].effects.length, 0) + " efekata"}</span></summary>
     {opened && <div className="motionBody">
     {reduced() && <p role="status">Kretanje je ograničeno. Ručni pregled pokreće animacije samo ovdje, bez promjene tvojih postavki.</p>}
     <label>Dio sučelja

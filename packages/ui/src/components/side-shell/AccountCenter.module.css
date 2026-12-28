@@ -1,0 +1,25 @@
+.center[open]{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;box-sizing:border-box;width:min(820px,94vw);height:min(620px,92dvh);max-width:96vw;max-height:94dvh;border-radius:24px;overflow:hidden;background:var(--dialog-fill,linear-gradient(#8881,#8881)),var(--dialog-base,var(--card));border:1px solid color-mix(in srgb,currentColor 14%,transparent);color:var(--ink);box-shadow:0 28px 98px #0005;backdrop-filter:blur(30px);font:500 14px/1.5 var(--ff-ui,system-ui)}
+.center::backdrop{background:#0005;backdrop-filter:blur(5px)}
+.center header,.center button,.center a{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.center header{padding:14px 20px;font-size:18px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.center button,.center a,.center input{font:inherit;color:inherit;background:transparent;cursor:pointer;text-decoration:none;border:0;text-align:left;border-radius:12px;padding:11px 12px;box-sizing:border-box}
+.center header button{font-size:23px;background:color-mix(in srgb,currentColor 8%,transparent);border-radius:50%;width:36px;height:36px;justify-content:center}
+.body{display:grid;grid-template-columns:252px minmax(0,1fr);flex:1;min-height:0}
+.center nav,.center section{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 18%,transparent) transparent}
+.center nav{padding:14px;background:color-mix(in srgb,currentColor 3%,transparent)}
+.center nav button{width:100%;justify-content:start;line-height:1.35}
+.center nav svg{width:18px;height:18px;flex:none}
+.center nav input{background:color-mix(in srgb,currentColor 7%,transparent);width:100%;margin-bottom:10px;cursor:text}
+.center section{padding:30px;overflow-wrap:anywhere}
+.center section h2{font-size:22px;letter-spacing:-.03em;margin:0 0 24px}
+.center section strong{font-size:17px}
+.center p{opacity:.78;line-height:1.65;margin:6px 0 18px}
+.center section button,.center section a{width:100%;padding:16px;margin:9px 0;background:color-mix(in srgb,currentColor 6%,transparent)}
+.center :is(button,a):hover,.center button[aria-current]{background:color-mix(in srgb,currentColor 13%,transparent)}
+@media(max-width:680px){
+.body{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+.center nav{display:flex;gap:6px;padding:10px;overflow-x:auto;scrollbar-width:thin}
+.center nav input{display:none}
+.center nav button{flex:none;width:auto;white-space:nowrap}
+.center section{padding:18px}
+}

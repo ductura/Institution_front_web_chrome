@@ -1,5 +1,6 @@
 "use client";
 
+import {AccountCenter} from "./AccountCenter";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { ThemeSwitch } from "../../theme/ThemeSwitch";
@@ -76,6 +77,7 @@ export type SideShellProps = {
   context?: string | null;
   /** The profile settings ("Postavke profila"): the first row of the account menu, a quiet link in the phone's foot. */
   profile?: SideShellItem | null;
+  settingsCenter?: "preview"|"account";
   /** Quiet links of the foot ("Kako Ductura radi", "Izjava o pristupačnosti"). */
   links?: readonly SideShellItem[];
   /** A help control in the foot; gets the class of the foot's quiet links and, in the account menu, its icon. */
@@ -186,7 +188,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, settingsCenter, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -196,6 +198,8 @@ export function SideShell({
   const [dragging, setDragging] = useState(false);
   const [flyout, setFlyout] = useState<Flyout | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [center,showCenter]=useState(false);
+  const openCenter=()=>{setOpen(false);setMenuOpen(false);showCenter(true);};
   useEffect(() => {
     const dismiss = () => { setOpen(false); setMenuOpen(false); };
     window.addEventListener("ductura:appearance", dismiss);
@@ -813,6 +817,7 @@ export function SideShell({
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
+      {center&&settingsCenter&&profile&&<AccountCenter profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
       <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
@@ -908,10 +913,11 @@ export function SideShell({
                         </div>
                       ) : null}
                       {profile !== null ? (
+                        <>{settingsCenter&&<button type="button" className={styles.izbItem} aria-haspopup="dialog" onClick={openCenter}><svg className={styles.izbArt} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6"/></svg>Sve postavke</button>}
                         <a className={styles.izbItem} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>
                           <RailArt name={railIconFor(profile.href)} className={styles.izbArt} />
                           <span>{profile.label}</span>
-                        </a>
+                        </a></>
                       ) : null}
                       {/* TEMA-1: the replay prototype's "Okvir" choice, Grafit or Svijetli, in place of the old "Tema: tamna" row. */}
                       <ThemeSwitch showLabel text={railText} className={styles.izbTheme} />
@@ -945,7 +951,7 @@ export function SideShell({
                 ) : null}
                 {context ? <p className={styles.context}>{context}</p> : null}
                 {profile !== null ? (
-                  <a className={styles.quiet} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a>
+                  <>{settingsCenter&&<button type="button" className={styles.quiet} onClick={openCenter}>Sve postavke</button>}<a className={styles.quiet} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a></>
                 ) : null}
                 {links.map((link) => (
                   <a key={link.href} className={styles.quiet} href={link.href}

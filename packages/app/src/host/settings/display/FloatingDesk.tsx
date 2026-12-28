@@ -14,13 +14,16 @@ const paths:Record<Id,string>={
  timer:"M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0M9 2h6m-3 0v4m0 8 3-4m3-2 2-2"
 };
 const ids=Object.keys(names) as Id[];
-type Box={x:number;y:number;linked?:boolean;small?:boolean;tone?:number;large?:boolean};
+type Box={x:number;y:number;linked?:boolean;small?:boolean;width?:number;height?:number;tone?:number;large?:boolean};
 type Board=Partial<Record<Id,Box>>;
 type Size={width:number;height:number};
 const bounds=()=>({width:window.innerWidth,height:window.innerHeight});
 const clamp=(n:number,max:number)=>Math.max(8,Math.min(n,max));
+function dimension(value:unknown,min:number,max:number){
+  return typeof value==="number"&&Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value))):undefined;
+}
 function fit(b:Box,s:Size){
-  return {...b,x:clamp(b.x,s.width-248),y:clamp(b.y,s.height-60)};
+  return {...b,x:clamp(b.x,s.width-(b.width??264)-8),y:clamp(b.y,s.height-(b.small?60:(b.height??200))-8)};
 }
 function initial(i:number,s:Size):Box{
   return fit({x:s.width-(s.width>=780?640:258)-(i%2)*248,y:Math.min(s.height-230,64+i*(s.width<780?54:92))},s);
@@ -30,8 +33,8 @@ export function moveWidgets(board:Board,id:Id,dx:number,dy:number,s:Size){
   const members=ids.filter(k=>k===id||board[id]?.linked&&board[k]?.linked);
   const items=members.flatMap(k=>board[k]?[fit(board[k]!,s)]:[]);
   for(const item of items){
-    dx=clamp(item.x+dx,s.width-248)-item.x;
-    dy=clamp(item.y+dy,s.height-60)-item.y;
+    dx=clamp(item.x+dx,s.width-(item.width??264)-8)-item.x;
+    dy=clamp(item.y+dy,s.height-(item.small?60:(item.height??200))-8)-item.y;
   }
   for(const k of members){
     const value=board[k];
@@ -48,7 +51,7 @@ function readBoard(key:string):Board{
     for(const id of ids){
       const row=rows?.[id];
       if(Number.isFinite(row?.x)&&Number.isFinite(row?.y)){
-        result[id]={x:row.x,y:row.y,linked:row.linked===true,small:row.small===true,large:row.large===true,tone:row.tone===1||row.tone===2?row.tone:0};
+        result[id]={width:dimension(row.width,240,640),height:dimension(row.height,180,780),x:row.x,y:row.y,linked:row.linked===true,small:row.small===true,large:row.large===true,tone:row.tone===1||row.tone===2?row.tone:0};
       }
     }
   }catch{ /* Storage can be unavailable. */ }
@@ -62,6 +65,8 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
   const [board,set]=useState<Board>({});
   const [size,resize]=useState<Size>({width:0,height:0});
   const [temporary,warn]=useState(false);
+  const [editing,edit]=useState<Id>();
+  const grip=useRef<{x:number;y:number;w:number;h:number;start:Board;id:Id}|undefined>(undefined);
   const [front,raise]=useState<Id>();
   const drag=useRef<{id:Id;x:number;y:number;start:Board;pointer:number}|undefined>(undefined);
   useEffect(()=>{
@@ -87,7 +92,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
   }
   function toggle(id:Id){
     const next={...board};
-    if(next[id])delete next[id];
+    if(next[id]){delete next[id];if(editing===id)edit(undefined);}
     else {next[id]=initial(ids.indexOf(id),bounds());raise(id);}
     save(next,next[id]?id:undefined);
   }
@@ -122,8 +127,15 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
   return createPortal(<div className="floatLayer" data-element-editor="">
     {enabled.map(id=>{
       const b=fit(board[id]!,size);
+      const patch=(change:Partial<Box>)=>save({...board,[id]:{...b,...change}});
+      const adjust=(x:number,y:number,commit:boolean)=>{
+        const g=grip.current;
+        if(!g||g.id!==id)return;
+        const next={...board,[id]:{...b,width:dimension(Math.min(size.width-b.x-8,g.w+x-g.x),240,640),height:dimension(Math.min(size.height-b.y-8,g.h+y-g.y),180,780)}};
+        if(commit){grip.current=undefined;save(next);}else set(next);
+      };
       return <section key={id} className="floatBox" data-tone={b.tone} data-large={b.large} aria-label={names[id]} onPointerDown={()=>raise(id)}
-        onFocus={()=>raise(id)} style={{left:b.x,top:b.y,zIndex:id===front?28:27,maxHeight:size.height-b.y-8}}>
+        onFocus={()=>raise(id)} style={{width:Math.min(b.width??264,size.width-16),height:b.small?undefined:b.height,left:b.x,top:b.y,zIndex:id===front?28:27,maxHeight:size.height-b.y-8}}>
         <div className="floatHead">
           <button type="button" className="floatDrag" aria-label={"Pomakni – "+names[id]}
             onPointerDown={e=>{
@@ -143,18 +155,30 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
             }}>
             <span aria-hidden="true">⠿</span> {names[id]}{b.linked&&<small> · Grupa</small>}
           </button>
+          {!b.small&&<button type="button" title="Prilagodi" aria-label={"Prilagodi – "+names[id]} aria-expanded={editing===id} onClick={()=>edit(editing===id?undefined:id)}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>}
           <button type="button" aria-label={(b.small?"Proširi":"Sažmi")+" – "+names[id]} onClick={()=>save({...board,[id]:{...b,small:!b.small}})}>{b.small?"+":"−"}</button>
           <button type="button" aria-label={"Zatvori – "+names[id]} onClick={()=>toggle(id)}>×</button>
         </div>
         <div className="floatContent" hidden={b.small}>
-          <details className="widgetEdit"><summary>Prilagodi</summary>
-            <label>Boja <select value={b.tone??0} onChange={e=>save({...board,[id]:{...b,tone:Number(e.target.value)}})}>
-              <option value="0">Tema</option><option value="1">Plava</option><option value="2">Kadulja</option>
-            </select></label>
-            <label><input type="checkbox" checked={!!b.large} onChange={e=>save({...board,[id]:{...b,large:e.target.checked}})}/> Veći tekst</label>
-          </details>
+          <div className="widgetEdit" hidden={editing!==id}>
+            <strong>Veličina</strong>
+            <div>{[["Mala",240,200],["Srednja",310,300],["Velika",420,410]] .map(([label,w,h])=><button type="button" key={label} aria-pressed={b.width===w&&b.height===h} onClick={()=>patch({width:Number(w),height:Number(h)})}>{label}</button>)}</div>
+            <strong>Ton prozora</strong>
+            <div>{["Tema","Plava","Kadulja"].map((tone,i)=><button type="button" key={tone} aria-pressed={(b.tone??0)===i} onClick={()=>patch({tone:i})}>{tone}</button>)}</div>
+            <label><input type="checkbox" checked={!!b.large} onChange={e=>patch({large:e.target.checked})}/> Veći tekst</label>
+            <button type="button" onClick={()=>{patch({width:undefined,height:undefined,tone:0,large:false});edit(undefined);}}>Vrati zadano</button>
+          </div>
+          <article hidden={editing===id}>
           {id==="counter"||id==="stopwatch"?<Meter timer={id==="stopwatch"}/>:id==="notes"?<Note record={owner+".note"}/>:id==="stats"?<Stats/>:id==="timer"?<Timer record={owner+".timer"}/>:<Time calendar={id==="calendar"}/>}
+          </article>
         </div>
+        {!b.small&&<button className="widgetGrip" type="button" aria-label={"Promijeni veličinu – "+names[id]} title="Povuci kut ili koristi strelice"
+          onPointerDown={e=>{if(e.button!==0)return;const rect=e.currentTarget.parentElement!.getBoundingClientRect();grip.current={x:e.clientX,y:e.clientY,w:rect.width,h:rect.height,start:board,id};e.currentTarget.setPointerCapture(e.pointerId);}}
+          onPointerMove={e=>adjust(e.clientX,e.clientY,false)} onPointerUp={e=>adjust(e.clientX,e.clientY,true)}
+          onLostPointerCapture={()=>{if(grip.current){set(grip.current.start);grip.current=undefined;}}}
+          onKeyDown={e=>{if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();const rect=e.currentTarget.parentElement!.getBoundingClientRect();patch({width:dimension(rect.width+(e.key==="ArrowLeft"?-16:e.key==="ArrowRight"?16:0),240,640),height:dimension(rect.height+(e.key==="ArrowUp"?-16:e.key==="ArrowDown"?16:0),180,780)});}}>
+          <svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 13 13 3m-4 10 4-4"/></svg></button>}
       </section>;
     })}
   </div>,document.body);

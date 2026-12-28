@@ -72,7 +72,7 @@ export function QuickAppearance({ background, type, saved }: Props) {
           const panel = document.querySelector<HTMLElement>(".appearancePanel");
           const themes = panel?.querySelector<HTMLElement>(".themes");
           if (panel && themes && window.innerWidth <= 1100) {
-            panel.scrollTop = themes.offsetTop - (panel.querySelector("header")?.offsetHeight ?? 0);
+            (panel.querySelector<HTMLElement>(":scope > .inner")??panel).scrollTop = themes.offsetTop - (panel.querySelector("header")?.offsetHeight ?? 0);
           }
         });
       }}>

@@ -43,7 +43,7 @@ import { statusLabel } from "./settings/profile/ProfileFaceSettings";
 import { EditorGlass, StudentBackground } from "./settings/display/StudentBackground";
 import { AppearanceButton } from "./settings/display/Appearance";
 import { useRememberWorkspace } from "./student/courses/WorksPage.resume";
-import { ReturnContext, useVisits } from "./shared/return-state";
+import { ReturnContext, ShellReturnScroll, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
 import { startRedirect } from "./shell/start-page";
@@ -190,7 +190,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {!ended && owner && (ownMain || ownsSearch) && <EditorGlass key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
         {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground accounts={accounts} account key={owner} owner={owner} route={screenRoute} role={bar ?? role ?? "operator"} />}
         <WithPins>{(pins) => (
-        <SideShell
+        <SideShell settingsCenter={ended||ownMain||ownsSearch?undefined:"account"}
           role={role}
           name={t.app.name}
           homeHref={link(homeHref(role))}
@@ -269,6 +269,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       <PinsProvider storeKey={pinsStore}>
         {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
       </PinsProvider>
+      <ShellReturnScroll key={screenRoute}/>
     </ReturnContext>,
   );
 }
