@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 import { originalType, PageTypePicker, parseType, usePageType, type PageType } from "./PageType";
 import { defaultPalette, PagePalette, parsePalette, usePalette, type Palette } from "./PagePalette";
+import { usePageZoom } from "./PageZoom";
 import { MotionPicker, useMotion } from "./MotionPicker";
 import { parseMotion, type Motion } from "./motion-catalogue";
 import { SavedLooks } from "./SavedLooks";
@@ -110,6 +111,7 @@ export function StudentBackground({ owner, route = "" }: { owner: string; route?
 
 function PageAppearance({ storage, light, route }: { route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
+  const zoom = usePageZoom(storage, slot);
   const [dark, setDark] = useState(() => read(storage, false));
   const [pale, setPale] = useState(() => read(storage + ".light", true));
   const pair = light ? pale : dark;
@@ -213,7 +215,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker value={type} change={next => patch({ type: next })} />;
-  return slot ? createPortal(<>{saved}
+  return slot ? createPortal(<>{saved}{zoom}
     <MotionPicker key={String(light) + pair.selected} value={current.motion} change={motion => patch({ motion })} />
     <PagePalette value={current.palette} light={light} change={palette => patch({ palette })} />
     {background}{typography}</>, slot) :
