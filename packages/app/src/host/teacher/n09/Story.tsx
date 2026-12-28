@@ -110,7 +110,16 @@ function DayTable({ day, onOpen, pick, keep }: Omit<DayProps, "prose">) {
 /** The only day of a work is open from the start: there is nothing to choose between. */
 function Day({ day, prose, onOpen, pick, alone }: DayProps & { alone: boolean }) {
   const [open, setOpen] = useState(alone);
-  const node = <Details className={css.day} open={open} summary={t.day(day.date, day.changes, day.kinds)} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>{open && <DayRows day={day} prose={prose} onOpen={onOpen} pick={pick} />}</Details>;
+  const last = open && !pick ? day.rows.findLast(row => row.row === "change")?.last : undefined;
+  const node = (
+    <Details className={css.day} open={open} summary={t.day(day.date, day.changes, day.kinds)}
+      onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>
+      {last !== undefined && day.date !== null && onOpen && (
+        <button type="button" className={css.jump} onClick={(event) => onOpen(event.currentTarget, last)}>{t.dayEnd(day.date)}</button>
+      )}
+      {open && <DayRows day={day} prose={prose} onOpen={onOpen} pick={pick} />}
+    </Details>
+  );
   if (!pick) return node;
   const ids = changeRows(day).map((row) => row.id);
   const chosen = ids.filter(pick.has).length;
