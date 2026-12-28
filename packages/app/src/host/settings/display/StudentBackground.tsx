@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore } 
 import { createPortal } from "react-dom";
 
 import { originalType, PageTypePicker, parseType, usePageType, type PageType } from "./PageType";
+import { SavedLooks } from "./SavedLooks";
 import { QuickAppearance } from "./QuickAppearance";
 
 // The panel lives outside the signed-in subtree. Only a regular signed-in page fills this slot.
@@ -71,27 +72,31 @@ function observeTheme(changed: () => void) {
   return () => observer.disconnect();
 }
 
-type Variant = { background: Choice; type: PageType };
-type Pair = { a: Variant; b: Variant; selected: "a" | "b" };
-function fresh(light: boolean): Pair {
-  const background = light ? white : initial;
-  return { a: { background, type: originalType }, b: { background: { ...background, id: "graphite" },
-    type: { ...originalType, face: "Geist" } }, selected: "a" };
+type Variant = { name: string; background: Choice; type: PageType };
+type Collection = { items: Variant[]; selected: number };
+function fresh(light: boolean): Collection {
+  return { items: [{ name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
 }
-function read(key: string, light: boolean): Pair {
-  const pair = fresh(light);
+function read(key: string, light: boolean): Collection {
+  const fallback = fresh(light);
   try {
     const raw = localStorage.getItem(key);
-    if (!raw) return pair;
+    if (!raw) return fallback;
     const saved = JSON.parse(raw);
-    if (saved?.id) pair.a.background = parseBackground(raw); // Original dark student preference.
-    for (const slot of ["a", "b"] as const) {
-      if (!saved?.[slot]?.background) continue;
-      pair[slot] = { background: parseBackground(JSON.stringify(saved[slot].background)), type: parseType(saved[slot].type) };
+    // Migrate both the original background and the A/B comparison without writing on load.
+    if (saved?.id) return { items: [{ name: "A", background: parseBackground(raw), type: originalType }], selected: 0 };
+    const source: unknown[] = Array.isArray(saved?.items) ? saved.items : [saved?.a, saved?.b];
+    const items: Variant[] = [];
+    for (const entry of source.slice(0, 10)) {
+      const row = entry as Partial<Variant> | null;
+      if (!row?.background) continue;
+      const name = typeof row.name === "string" ? row.name.trim().slice(0, 28) : "";
+      items.push({ name: name || String.fromCharCode(65 + items.length),
+        background: parseBackground(JSON.stringify(row.background)), type: parseType(row.type) });
     }
-    if (saved?.selected === "b") pair.selected = "b";
-  } catch { /* Blocked or corrupt storage. */ }
-  return pair;
+    const selected = saved.selected === "b" ? 1 : saved.selected;
+    return items.length ? { items, selected: Number.isInteger(selected) && items[selected] ? selected : 0 } : fallback;
+  } catch { return fallback; }
 }
 
 export function StudentBackground({ owner }: { owner: string }) {
@@ -105,22 +110,32 @@ function PageAppearance({ storage, light }: { storage: string; light: boolean })
   const [dark, setDark] = useState(() => read(storage, false));
   const [pale, setPale] = useState(() => read(storage + ".light", true));
   const pair = light ? pale : dark;
-  const { background: choice, type } = pair[pair.selected];
+  const current = pair.items[pair.selected]!;
+  const { background: choice, type } = current;
   usePageType(type);
   const [temporary, warn] = useState(false);
   const [id, , gradient, depth, texture] = presets.find(([name]) => name === choice.id) ?? presets[0];
   const tune = choice.settings[id] ?? { depth, texture };
 
-  function save(next: Pair) {
+  function save(next: Collection) {
     (light ? setPale : setDark)(next);
     try {
       localStorage.setItem(storage + (light ? ".light" : ""), JSON.stringify(next));
       warn(false);
     } catch { warn(true); }
   }
-  function update(background: Choice) {
-    save({ ...pair, [pair.selected]: { background, type } });
+  function patch(changes: Partial<Variant>) {
+    save({ ...pair, items: pair.items.map((row, i) => i === pair.selected ? { ...row, ...changes } : row) });
   }
+  const update = (background: Choice) => patch({ background });
+  const saved = <SavedLooks key={String(light)} names={pair.items.map(row => row.name)} active={pair.selected}
+    choose={selected => save({ ...pair, selected })} rename={name => patch({ name })}
+    copy={name => {
+      if (pair.items.length < 10) save({ items: [...pair.items, { ...current, name }], selected: pair.items.length });
+    }}
+    remove={() => {
+      if (pair.items.length > 1) save({ items: pair.items.filter((_, i) => i !== pair.selected), selected: Math.max(0, pair.selected - 1) });
+    }} />;
   useEffect(() => {
     const sync = (e: StorageEvent) => {
       if (e.key === storage || e.key === null) setDark(read(storage, false));
@@ -192,8 +207,7 @@ function PageAppearance({ storage, light }: { storage: string; light: boolean })
     </div>
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
-  const typography = <PageTypePicker value={type} change={next => save({ ...pair, [pair.selected]: { background: choice, type: next } })} />;
-  return slot ? createPortal(<>{background}{typography}</>, slot) :
-    <QuickAppearance background={background} type={typography} selected={pair.selected === "a" ? 0 : 1}
-      choose={index => save({ ...pair, selected: index ? "b" : "a" })} />;
+  const typography = <PageTypePicker value={type} change={next => patch({ type: next })} />;
+  return slot ? createPortal(<>{saved}{background}{typography}</>, slot) :
+    <QuickAppearance background={background} type={typography} saved={saved} />;
 }
