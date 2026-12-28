@@ -114,6 +114,33 @@ describe("long chapter placeholders", () => {
     expect([editor.view.dom.hasAttribute(LONG_CHAPTER_READING_ATTRIBUTE), editor.view.dom.style.minHeight]).toEqual([false, ""]);
   });
 
+  it.each([false, true])("ignores page ends in empty boxes while remembering a real paragraph (also cut: %s)", (alsoCut) => {
+    const editor = editorOf(300);
+    viewportIs(editor, { lo: 145, hi: 155 });
+    const far = topBlock(editor, 50);
+    expect(far.classList.contains(LONG_CHAPTER_PLACEHOLDER_CLASS)).toBe(true);
+    const end = document.createElement("span");
+    end.setAttribute(LONG_CHAPTER_KEPT_ATTRIBUTE, "");
+    far.append(end);
+    const paragraph = topBlock(editor, 150);
+    if (alsoCut) paragraph.append(end.cloneNode());
+    const dom = editor.view.dom;
+    const readings: boolean[] = [];
+    vi.spyOn(paragraph, "getBoundingClientRect").mockImplementation(() => {
+      const reading = dom.hasAttribute(LONG_CHAPTER_READING_ATTRIBUTE);
+      readings.push(reading);
+      return new DOMRect(0, 0, 500, alsoCut && !reading ? 325 : 100);
+    });
+    const height = vi.spyOn(dom, "offsetHeight", "get");
+    viewportIs(editor, { lo: 0, hi: 3 });
+    expect(readings).toEqual([alsoCut]);
+    expect(height).toHaveBeenCalledTimes(alsoCut ? 1 : 0);
+    expect(topBlock(editor, 150).style.paddingBottom).toBe("100px");
+    expect(far.firstChild).toBe(end);
+    expect(dom.hasAttribute(LONG_CHAPTER_READING_ATTRIBUTE)).toBe(false);
+    expect(dom.style.minHeight).toBe("");
+  });
+
   it("draws a page end that falls inside a far paragraph, and takes it away with the page end", () => {
     const editor = editorOf(300);
     const key = new PluginKey<number | null>("ends");

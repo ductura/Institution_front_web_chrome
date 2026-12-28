@@ -73,7 +73,7 @@ describe("useCodeBlockHost", () => {
     expect(block.querySelector("pre code")!.textContent).toBe("let a = 1;\nlet b = 2;");
     expect(block.querySelector("[aria-hidden='true']")!.textContent).toBe("12");
     expect(Array.from(block.querySelectorAll("[aria-hidden='true'] > div")).map((n) => n.textContent)).toEqual(["1", "2"]);
-    expect(block.querySelector("pre code [class*='hljs-'], pre code .hljs-keyword")).not.toBeNull();
+    await vi.waitFor(() => expect(block.querySelector("pre code [class*='hljs-'], pre code .hljs-keyword")).not.toBeNull());
   });
   it("KOD-JEZICI-WEB: offers C++, MATLAB, Verilog and VHDL in the dialog and saves the chosen one, coloured", async () => {
     const { api, element } = await render(4);

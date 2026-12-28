@@ -18,7 +18,7 @@ const record = { id: ID, authors: [{ kind: "person", family: "Ogledna", given: "
 
 describe("readGuidance", () => {
   it("maps sources, requests and the review mark", async () => {
-    const read = await g.readGuidance("w1", fake({ "teacher.source-guidance.get": { ok: true, status: 200, body: {
+    const read = await g.readGuidance("w1", fake({ "teacher.source-guidance-records.get": { ok: true, status: 200, body: {
       canWrite: true, literatureSeenAt: "2026-11-20T10:00:00.000Z", proofRequests: [],
       sources: [{ id: ID, record, doi: null, isbn: null, undated: false, requirement: "required", createdAt: "2026-11-01T10:00:00.000Z", updatedAt: "x", proofCount: 3 }],
     } } }));
@@ -26,8 +26,8 @@ describe("readGuidance", () => {
       sources: [{ id: ID, label: "Priručnik", requirement: "required", proofCount: 3, createdAt: "2026-11-01T10:00:00.000Z" }] } });
   });
   it("maps failures", async () => {
-    expect(await g.readGuidance("w1", fake({ "teacher.source-guidance.get": { ok: false, status: 401 } }))).toEqual({ kind: "signedOut" });
-    expect(await g.readGuidance("w1", fake({ "teacher.source-guidance.get": { ok: false, status: 503 } }))).toEqual({ kind: "unavailable" });
+    expect(await g.readGuidance("w1", fake({ "teacher.source-guidance-records.get": { ok: false, status: 401 } }))).toEqual({ kind: "signedOut" });
+    expect(await g.readGuidance("w1", fake({ "teacher.source-guidance-records.get": { ok: false, status: 503 } }))).toEqual({ kind: "unavailable" });
     expect(await g.readGuidance("w1", fake({}))).toEqual({ kind: "unavailable" });
   });
 });

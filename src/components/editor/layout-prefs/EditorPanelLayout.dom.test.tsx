@@ -16,6 +16,7 @@ import { requestPanel } from "./open-panel";
 import { requestPanelSettings } from "./panel-settings-request";
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type LayoutPreferences } from "./preferences";
 import { onRevealSection, requestRevealSection } from "./reveal-section";
+import { readVisibility, sideChoices, writeVisibility } from "./side-visibility";
 import { requestStructureRail } from "./structure-rail";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -396,7 +397,8 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
       expect(drawn()).toEqual([true, "true"]);
       act(() => setSplitOpen(true));
       expect(drawn()).toEqual([false, "false"]);
-      expect(JSON.parse(kept()!)).toEqual({ rail: true, panel: true });
+      expect(JSON.parse(kept()!)).toEqual({ rail: true });
+      expect(readVisibility()).toEqual({ rail: true, panel: true });
     });
 
     it("gives the focus to its button when it goes away with the focus in it", () => {
@@ -428,6 +430,62 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
   });
 });
 
+
+describe("ED-STUD-LIST-VELICINA: initial A4 panel", () => {
+  const panel = () => document.querySelector<HTMLElement>('aside[aria-label="Bočni panel"]')!;
+  const togglePanel = () => document.querySelector<HTMLButtonElement>('[data-side-toggle="right"]')!;
+  async function measure(pages: string, room: number) {
+    const stage = document.querySelector<HTMLElement>("[data-work-scroll]")!;
+    stage.style.padding = "0 20px";
+    Object.defineProperties(stage, { clientWidth: { value: room + 40 }, offsetWidth: { value: room + 40 } });
+    stage.getBoundingClientRect = () => new DOMRect(0, 0, room + 40, 900);
+    await act(async () => { stage.querySelector("article")!.dataset.pages = pages; });
+  }
+
+  it.each([["a4", 793, true], ["a4", 794, false], ["paper", 700, false]] as const)(
+    "starts %s with %i px of space, without saving a choice", async (pages, room, hidden) => {
+      width = 1250;
+      mount(undefined, true);
+      await measure(pages, room);
+      expect(panel().hidden).toBe(hidden);
+      expect(sideChoices().panel).toBeUndefined();
+      expect(togglePanel().getAttribute("aria-expanded")).toBe(String(!hidden));
+    },
+  );
+
+  it("keeps a reply mounted and remembers only a deliberate panel toggle", async () => {
+    width = 1250;
+    mount(undefined, true);
+    await measure("a4", 700);
+    act(() => requestStructureRail());
+    expect(sideChoices().panel).toBeUndefined();
+    act(() => togglePanel().click());
+    expect(sideChoices().panel).toBe(true);
+    const reply = panel().querySelector("textarea")!;
+    reply.value = "Nedovršen odgovor";
+    act(() => togglePanel().click());
+    expect(sideChoices().panel).toBe(false);
+    act(() => togglePanel().click());
+    expect(panel().querySelector("textarea")).toBe(reply);
+    expect(reply.value).toBe("Nedovršen odgovor");
+  });
+
+  it.each([true, false])("honours a stored choice of %s", async (shown) => {
+    width = 1250;
+    writeVisibility({ rail: true, panel: shown });
+    mount(undefined, true);
+    await measure("a4", shown ? 700 : 900);
+    expect(panel().hidden).toBe(!shown);
+  });
+
+  it("does not interrupt a reply when pagination arrives late", async () => {
+    width = 1250;
+    mount(undefined, true);
+    panel().querySelector("textarea")!.focus();
+    await measure("a4", 700);
+    expect(panel().hidden).toBe(false);
+  });
+});
 
 describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
   it.each([921, 1050])("keeps the work panel beside the manuscript at %i px", (at) => {

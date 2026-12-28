@@ -1,5 +1,6 @@
 // The student's "Prilagodi desni panel" opens from the Mentor tab's "⋯" window, and "Sadržaj i komentari" from "Svi alati".
 // These dialogs, "Proba predaje" and "Izjava o AI-ju" once stood inside a hidden part of a panel: they opened unseen and the page took no more clicks.
+import { startWithEditorPanel } from "./open-editor-panel";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures/test";
@@ -20,6 +21,7 @@ async function openFromMentor(page: Page) {
 for (const width of [1440, 390]) {
   test(`the settings opened from the Mentor tab show, close by Escape and by the button, and give the page back at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
+    await startWithEditorPanel(page);
     const { editor } = await openDraft(page);
     if (width === 390) await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
     for (const how of ["Escape", "Gotovo", "Zatvori"]) {
@@ -39,6 +41,7 @@ for (const width of [1440, 390]) {
 
 test("the layouts Uz tekst and Ikone uz rub are chosen in the open dialog and stay after a reload", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 844 });
+  await startWithEditorPanel(page);
   await openDraft(page);
   await openFromMentor(page);
   const layout = () => settings(page).getByLabel("Raspored", { exact: true });

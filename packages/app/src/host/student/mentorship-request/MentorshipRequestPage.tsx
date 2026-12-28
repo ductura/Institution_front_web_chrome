@@ -1,5 +1,6 @@
 "use client";
 
+import { Consultations } from "../overview/Consultations";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button, Select } from "@ductura/ui";
 
@@ -212,7 +213,11 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
               </li>
             ))}
           </ul>
-          <p className={`${sheet.wrap} ${look.quiet}`}>{t.mine.start} <a className={look.btn} href={appHref(base, "/student/moji-zadaci")}>{t.mine.toTasks}{ICONS.arrow}</a></p>
+          <Consultations base={base}/>
+          <p className={`${sheet.wrap} ${look.quiet}`}>{t.mine.start} <a className={look.btn} href={appHref(base, "/student/moji-zadaci")}>{t.mine.toTasks}{ICONS.arrow}</a>
+            <a className={look.btn} href={appHref(base, "/student/moji-radovi")}>Radovi i konzultacije{ICONS.arrow}</a>
+            <a className={look.btn} href={appHref(base, "/student/moji-zahtjevi")}>Moji zahtjevi{ICONS.arrow}</a>
+          </p>
         </>
       )}
     </section>

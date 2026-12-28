@@ -15,11 +15,16 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 const span = (number: number, first: number, last: number): SessionSpan => ({ number, first, last, startedAt: `2026-10-${10 + (number % 18)}T09:00:00.000Z`, endedAt: `2026-10-${10 + (number % 18)}T09:30:00.000Z` });
 const steps = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
 
-function mount(props: Partial<SessionBarProps> & Pick<SessionBarProps, "steps">): HTMLElement {
-  const host = document.body.appendChild(document.createElement("div"));
-  root = createRoot(host);
+type Options = Partial<SessionBarProps> & Pick<SessionBarProps, "steps">;
+function render(props: Options) {
   act(() => root!.render(h(SessionBar, { kinds: new Map(), spans: [], n: 1, total: props.steps.length, held: false, session: null, alone: false, filter: new Set<LookKind>(),
     bookmarks: [], sent: new Map(), loop: null, onSeek: () => undefined, ...props })));
+}
+
+function mount(props: Options): HTMLElement {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  render(props);
   return host.querySelector<HTMLElement>("[data-rp-track]")!;
 }
 const style = (el: Element | null) => (el as HTMLElement).style;
@@ -54,6 +59,28 @@ describe("the track of the replay", () => {
       slider.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(onSeek).toHaveBeenCalledWith(19);
+  });
+
+  it("seeks once without moving focus when the native range returns to its former maximum", () => {
+    const onSeek = vi.fn();
+    const track = mount({ steps: steps(3), n: 3, onSeek });
+    const slider = track.querySelector("input")!;
+    slider.focus();
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    // In Chromium reducing max clamps the value before React updates it, without an input event.
+    slider.max = "1";
+    set.call(slider, "1");
+    render({ steps: [1], n: 1, total: 3, onSeek });
+    render({ steps: steps(3), n: 1, onSeek });
+    expect(slider.value).toBe("1");
+    expect(onSeek).not.toHaveBeenCalled();
+    act(() => {
+      set.call(slider, "3");
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      slider.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(onSeek).toHaveBeenCalledExactlyOnceWith(3);
+    expect(document.activeElement).toBe(slider);
   });
 
   it("dims the kinds that are filtered out, and marks the part that plays over again", () => {

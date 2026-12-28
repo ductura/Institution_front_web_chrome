@@ -103,7 +103,6 @@
   --appearance-wash: #ffffff0d;
   --appearance-active: #ffffff19;
   color: #f8f6f2;
-  background: #202021;
   position: fixed;
   inset: 0 0 0 auto;
   width: 380px;
@@ -121,7 +120,6 @@
   --appearance-wash: #161b2009;
   --appearance-active: #161b2011;
   color: #232323;
-  background: #faf9f6;
   color-scheme: light;
 }
 .appearancePanel header {
@@ -317,7 +315,7 @@
 @media (min-width: 1101px) {
   html[data-appearance-open] [data-page="true"] {
     max-width: none;
-    padding-inline-end: calc(24px + 380px / var(--page-scale, 1));
+    padding-inline-end: calc(24px + 380px / var(--page-scale, 1) / var(--content-zoom, 1) / var(--page-type-size, 1));
   }
 }
 @media (max-width: 1100px) {
@@ -695,7 +693,7 @@ html[data-page-appearance] [data-shell] > main[data-page] {
   --ff-ui: var(--page-type-body, var(--appearance-ui));
   --ff-display: var(--page-type-head, var(--appearance-head));
   --head: var(--ff-display);
-  zoom: var(--page-type-size, 1);
+  zoom: calc(var(--page-type-size, 1) * var(--content-zoom, 1));
   font-family: var(--ff-ui);
   font-weight: var(--page-type-weight, 400);
 }
@@ -962,7 +960,7 @@ html[data-theme="light"] .openPalette span { background:var(--page-accent,#76551
 @media (max-width:1100px) {
   .appearancePanel .pagePalette { margin-top:10px; }
   .appearancePanel .tones button { min-height:53px; gap:4px; }
-  .appearancePanel .toneSample { display:none; }
+
   .appearancePanel .pagePalette label { padding:2px 0; }
 }
 
@@ -999,28 +997,6 @@ html[data-theme="light"] .quickAppearance button:is(.lookToggle,.backTop)::befor
 .motionCatalogue summary::after { content:"+"; font-size:18px; }
 .motionCatalogue[open] summary::after { content:"−"; }
 .appearancePanel .motionCatalogue select { max-width:60%; }
-.appearancePanel .motionStage {
-  display:grid;
-  place-items:center;
-  height:102px;
-  background:var(--appearance-wash);
-  border-radius:14px;
-  overflow:hidden;
-}
-.motionStage [data-example] {
-  display:grid;
-  place-items:center;
-  padding:12px 18px;
-  font:500 15px "Ductura UI",sans-serif;
-  background:var(--page-accent,#e3c285);
-  border-radius:10px;
-  color:#141414;
-}
-html[data-theme="light"] .motionStage [data-example] { background:var(--page-accent,#76551e); color:white; }
-.motionStage progress { width:95px; height:7px; accent-color:currentColor; }
-.motionStage [data-example="page"] { font-family:"Ductura Literata",serif; font-size:21px; }
-.motionStage [data-example="tabs"] { border-radius:26px; }
-.motionStage [data-example="dialog"] { padding:21px 30px; }
 .appearancePanel .motionOptions,.appearancePanel .motionActions {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -1035,14 +1011,360 @@ html[data-theme="light"] .motionStage [data-example] { background:var(--page-acc
 .appearancePanel .motionActions button:first-child { background:#e7e7e5; color:#151515; }
 html[data-theme="light"] .appearancePanel .motionActions button:first-child { color:white; background:#242424; }
 .appearancePanel .motionCatalogue small { display:block; }
-@media (min-width:1101px) { .motionCatalogue { scroll-margin-top:106px; } }
+/* One editing surface at a time, leaving the working page in view. */
+.appearancePanel .inner { padding:14px 20px 30px; }
+.appearancePanel header { padding:14px 20px; }
+.appearancePanel .modes { background:transparent; padding:0; gap:4px; border-radius:0; }
+.appearancePanel .modes button { border:0; padding:7px 0; gap:4px; min-height:48px; }
+.appearancePanel .themes { margin:12px 0; }
+.appearancePanel .savedLooks { max-width:100%; }
+.appearancePanel button.lookName { background:var(--appearance-wash); color:inherit; border-radius:10px; width:100%; justify-content:space-between; }
+.appearancePanel .lookName::before { content:"Moj izgled"; font-size:13px; opacity:.72; }
+.appearancePanel .lookName span { margin-left:auto; }
+.appearancePanel .motionCatalogue { border:0; margin-top:6px; }
+.appearancePanel .motionCatalogue summary { font-size:15px; }
+.appearancePanel .motionCatalogue summary span { opacity:.75; }
+.appearancePanel .pagePalette { margin:8px 0 0; }
+.appearancePanel .toneSample { margin-top:8px; padding:10px 12px; border:0; }
+.appearancePanel .toneSample small { display:block; font-size:12px; }
+.appearancePanel .toneSample strong { font-size:16px; }
+.appearancePanel .toneSample span { padding:6px 12px; font-size:15px; }
+.appearancePanel .pagePalette .tones { grid-template-columns:repeat(6,1fr); gap:0; margin:6px 0 0; }
+.appearancePanel .tones button { min-width:44px; min-height:44px; padding:0; border:0; }
+.appearancePanel .tones button span { width:24px; height:24px; }
+.appearancePanel .tones button[aria-pressed=true] { box-shadow:none; background:transparent; }
+.appearancePanel .tones button[aria-pressed=true] span { outline:1px solid var(--page-accent,#ba965a); outline-offset:3px; }
+
+.appearancePanel .pagePalette label { padding:0; }
+.appearancePanel .restorePalette { padding:0; background:none; opacity:.82; font-size:13px; }
+.appearancePanel:not(:has(.settingsLayout[data-all])):has(.motionCatalogue[open]) .inner > :not(.studentBackgroundSlot),
+.appearancePanel .studentBackgroundSlot:not(:has(.settingsLayout[data-all])):has(.motionCatalogue[open]) > :not(.motionCatalogue) { display:none; }
+.appearancePanel .motionCatalogue[open] { margin:0; }
+.appearancePanel .motionCatalogue[open] summary { border-bottom:1px solid var(--appearance-line); }
+.appearancePanel .motionCatalogue select { text-overflow:ellipsis; max-width:63%; padding:0 6px; }
+.appearancePanel .motionCatalogue label { border:0; padding:3px 0; }
+.appearancePanel .motionCatalogue .repeatMotion { text-align:left; color:var(--page-accent,inherit); min-height:44px; padding:0; }
+.appearancePanel .motionOptions { gap:4px; max-height:clamp(145px,36dvh,380px); }
+.appearancePanel .motionOptions button { text-align:left; padding-inline:10px; background:transparent; }
+.appearancePanel .motionOptions button:hover { background:var(--appearance-wash); }
+.appearancePanel .motionOptions button[aria-pressed=true] { background:var(--appearance-active); border:0; }
+.appearancePanel .motionCatalogue p { margin:5px 0; }
+@media(max-width:1100px) {
+  .appearancePanel header { padding:6px 14px; }
+  .appearancePanel .inner { padding:8px 14px calc(16px + env(safe-area-inset-bottom)); }
+  .appearancePanel:has(.motionCatalogue[open]) { height:min(48dvh,348px); }
+  .appearancePanel:not(:has(.settingsLayout[data-all])):has(.motionCatalogue[open]) header { display:none; }
+  .appearancePanel .motionCatalogue[open] summary { min-height:44px; border:0; }
+  .appearancePanel .motionCatalogue label { display:grid; grid-template-columns:1fr; gap:0; font-size:12px; padding:0; }
+  .appearancePanel .motionCatalogue select { width:100%; max-width:100%; padding:0 2px; font-size:13px; }
+  .appearancePanel .motionCatalogue[open] .motionBody { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 10px; }
+  .appearancePanel .motionCatalogue[open] .motionBody > :not(label) { grid-column:1/-1; }
+  .appearancePanel .motionOptions { display:flex; overflow:auto; margin:0; max-height:none; scrollbar-width:thin; }
+  .appearancePanel .motionOptions button { flex:none; }
+  .appearancePanel .motionCatalogue .motionActions { margin:2px 0; }
+  .appearancePanel .motionCatalogue .repeatMotion { text-align:center; }
+}
+
+.appearancePanel .motionCatalogue .repeatMotion { display:flex; align-items:center; justify-content:center; gap:6px; background:var(--appearance-wash); margin:4px 0 8px; }
+.appearancePanel .motionOptions button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--page-accent,var(--appearance-line)); }
+.appearancePanel .motionActions button:first-child { background:var(--page-accent,#e7e7e5); }
+html[data-theme="light"] .appearancePanel .motionActions button:first-child { background:var(--page-accent,#242424); }
 @media (max-width:1100px) {
-  .appearancePanel:has(.motionCatalogue[open]) { height:min(76dvh,610px); }
-  .appearancePanel .motionStage { height:80px; }
-  .appearancePanel .motionOptions { max-height:clamp(92px,20dvh,150px); }
-  .appearancePanel .motionCatalogue .repeatMotion { min-height:44px; }
+  .appearancePanel .motionBody > * { min-width:0; }
+  .appearancePanel .motionOptions { scroll-padding-inline:6px; margin-bottom:2px; }
+  .appearancePanel .motionOptions button { white-space:nowrap; }
+  .appearancePanel .motionBody p { grid-column:1/-1; }
+  .appearancePanel .motionCatalogue .repeatMotion { margin:2px 0; }
+  .appearancePanel .toneSample { display:flex; }
 }
-@media (max-height:540px) {
-  .appearancePanel:has(.motionCatalogue[open]) { height:95dvh; }
-  .appearancePanel .motionStage { height:65px; }
+.appearancePanel .pageZoom {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  margin-top:10px;
+  font-size:13px;
 }
+.pageZoom > div { display:flex; background:var(--appearance-wash); border-radius:12px; }
+.appearancePanel .pageZoom button { min-height:44px; min-width:44px; font-size:18px; padding:0; }
+.pageZoom output { display:block; min-width:52px; font-size:14px; font-variant-numeric:tabular-nums; }
+.appearancePanel :is(.motionPlay,.motionTune) { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:center; }
+.appearancePanel .motionPlay { grid-template-columns:1.55fr 1fr; margin:4px 0; }
+.appearancePanel .motionPlay button.repeatMotion { margin:0; }
+.appearancePanel .motionTune label { display:grid; grid-template-columns:1fr; font-size:12px; gap:0; min-width:0; }
+.motionTune input { width:100%; margin:0; height:30px; accent-color:var(--page-accent,currentColor); }
+.appearancePanel .motionBody small { font-size:12px; }
+@media(max-width:1100px) {
+  .appearancePanel:has(.motionCatalogue[open]) { height:min(50dvh,394px); }
+  .appearancePanel .motionCatalogue[open] .motionBody { row-gap:2px; }
+  .appearancePanel .motionTune label { padding:0; }
+}
+
+/* Use the shared dialog material, including light, contrast and opaque variants. */
+html .appearancePanel,
+html .quickAppearance .lookPopover,
+html .savedLooks dialog {
+  background: var(--dialog-fill), var(--dialog-base);
+  border-color: var(--dialog-rim);
+  box-shadow: var(--dialog-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
+  scrollbar-width: thin;
+  scrollbar-color: var(--dialog-rim) transparent;
+}
+html .savedLooks dialog::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: var(--glass-scrim-blur);
+  backdrop-filter: var(--glass-scrim-blur);
+}
+html .appearancePanel {
+  border-radius: 20px;
+  inset: 8px 8px 8px auto;
+}
+html .appearancePanel > header {
+  background: var(--dialog-fill), var(--dialog-base);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
+  border: none;
+  padding-bottom: 10px;
+}
+.appearancePanel .inner { padding-top: 6px; }
+.appearancePanel .motionCatalogue summary {
+  border-radius: 12px;
+  padding: 0 12px;
+  background: var(--appearance-wash);
+}
+.appearancePanel .motionCatalogue summary::after { font-weight:400; }
+.appearancePanel .motionCatalogue[open] summary { border:0; margin-bottom:6px; }
+.appearancePanel .themes, .quickAppearance .lookTabs {
+  padding: 4px;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.quickAppearance .lookTabs button[aria-pressed=true]:not([data-theme-switch] *) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--dialog-rim);
+}
+.appearancePanel .pagePalette { margin-top: 18px; }
+@media (max-width:1100px) {
+  html .appearancePanel { inset:auto 4px 4px; width:auto; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :is(.appearancePanel,.lookPopover) :is(button,summary) {
+    transition: background-color 180ms ease, box-shadow 180ms ease, scale 150ms ease;
+  }
+  html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :is(.appearancePanel,.lookPopover) :is(button,summary):active {
+    scale: .97;
+  }
+}
+.appearancePanel button.windowGlass {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:44px;
+  padding:0 6px 0 0;
+  width:100%;
+}
+.windowGlass span {
+  width:36px;
+  height:22px;
+  border-radius:20px;
+  background:var(--appearance-active);
+  box-shadow:inset 0 0 0 1px var(--appearance-line);
+}
+.windowGlass span::before {
+  content:"";
+  display:block;
+  margin:3px;
+  width:16px;
+  height:16px;
+  background:currentColor;
+  border-radius:50%;
+}
+.windowGlass[aria-checked=true] span { background:var(--page-accent,currentColor); }
+.windowGlass[aria-checked=true] span::before { transform:translateX(14px); background:var(--dialog-ground); }
+@media (prefers-reduced-transparency:reduce) {
+  .appearancePanel .glassSettings, .glassExample { display:none; }
+}
+:is(html[data-display-contrast=more],html[data-surface=off]) :is(.glassSettings,.glassExample) { display:none; }
+/* Match the signed-in theme layer in prototype.css. Keep rail and page filters independent. */
+@media not (prefers-reduced-transparency:reduce) {
+  html:root[data-window-glass="glass"]:not(:has(#prijava-kartica, #pocetna-naslov)):not([data-display-contrast="more"],[data-editor-simple],[data-surface="off"]) {
+    --dialog-base: color-mix(in srgb, var(--dialog-ground) var(--window-opacity), transparent);
+    --window-filter: blur(var(--window-radius)) saturate(165%);
+  }
+}
+html:root:is([data-window-glass="solid"],[data-editor-simple],[data-display-contrast="more"],[data-surface="off"]):not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --window-filter: none;
+  --dialog-base: var(--dialog-ground);
+  --dialog-fill: linear-gradient(transparent, transparent);
+  --dialog-sheen: inset 0 0 transparent;
+}
+.appearancePanel .glassSettings label { min-height:44px; border:none; font-size:13px; }
+.glassSettings input { width:48%; min-width:0; height:44px; margin:0; accent-color:currentColor; }
+.glassSettings > div { display:flex; justify-content:space-between; }
+.appearancePanel .glassSettings > div button { min-height:44px; font-size:13px; padding:0 6px; }
+.appearancePanel .glassSettings > div button[aria-pressed=true] { background:var(--appearance-active); }
+.glassExample {
+  position:fixed;
+  z-index:89;
+  left:calc((100vw - 380px + var(--rail-w, 64px)) / 2);
+  top:44%;
+  transform:translate(-50%,-50%);
+  display:grid;
+  gap:10px;
+  pointer-events:none;
+  width:min(340px,calc(100vw - 32px));
+  padding:22px;
+  box-sizing:border-box;
+  background:var(--dialog-fill),var(--dialog-base);
+  border:1px solid var(--dialog-rim);
+  border-radius:var(--radius-glass);
+  box-shadow:var(--dialog-sheen),var(--glass-float);
+  -webkit-backdrop-filter:var(--window-filter,var(--glass-blur));
+  backdrop-filter:var(--window-filter,var(--glass-blur));
+  color:var(--ink);
+  font:500 14px/1.45 "Ductura UI",sans-serif;
+}
+.glassExample strong { font-size:18px; }
+body:not(:has(.sectionContents:not([hidden]) .glassSettings)) .glassExample, body:has(.motionCatalogue[open],dialog[open]) .glassExample { display:none; }
+@media (max-width:1100px) {
+  .glassExample { left:50%; top:35%; padding:16px; }
+}
+
+/* A compact directory, or one continuous sheet. */
+html .appearancePanel, html .quickAppearance .lookPopover {
+  --panel-accent: var(--page-accent, var(--accent));
+  --appearance-active:color-mix(in srgb,var(--panel-accent) 15%,transparent);
+  --appearance-wash:color-mix(in srgb,currentColor 5%,transparent);
+  font-family:var(--page-type-body,"Ductura UI",sans-serif);
+  font-weight:var(--page-type-weight,500);
+  font-size:calc(14px * var(--page-type-size,1));
+}
+.appearancePanel h2 { font-family:var(--page-type-head,"Ductura Literata",serif); }
+.appearancePanel :is(button,select,label,summary), .quickAppearance .lookPopover :is(button,select,label) {
+  font-family:inherit;
+}
+html .appearancePanel input[type=range], html .quickAppearance .lookPopover input[type=range] { accent-color:var(--panel-accent); }
+.appearancePanel .settingsLayout {
+  display:flex;
+  gap:4px;
+  padding:3px;
+  border-radius:14px;
+  background:var(--appearance-wash);
+  margin:16px 0 10px;
+}
+.appearancePanel .settingsLayout button {
+  flex:1;
+  min-height:44px;
+  font-size:.92em;
+  padding:4px;
+}
+.appearancePanel .settingsLayout button[aria-pressed=true] {
+  background:var(--appearance-active);
+  box-shadow:inset 0 0 0 1px var(--dialog-rim);
+}
+.appearancePanel .sectionLink, .appearancePanel .motionCatalogue:not([open]) summary, .extraAppearance summary {
+  display:flex;
+  width:100%;
+  align-items:center;
+  text-align:left;
+  min-height:54px;
+  padding:6px 8px;
+  box-sizing:border-box;
+  gap:12px;
+  font-size:1em;
+  font-weight:inherit;
+  background:none;
+  cursor:pointer;
+}
+.appearancePanel .sectionLink svg { flex:none; }
+.appearancePanel .sectionLink svg:first-child { color:var(--panel-accent); }
+.sectionHint { margin-left:auto; opacity:.72; font-size:.87em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sectionHint:empty { width:16px; height:16px; border-radius:50%; background:var(--panel-accent); }
+.settingsPart:last-of-type .sectionHint:empty { background:none; }
+.settingsPart,.extraAppearance { border-bottom:1px solid var(--appearance-line); }
+.appearancePanel .sectionLink:not(:disabled):hover,.appearancePanel .motionCatalogue:not([open]) summary:hover,.extraAppearance summary:hover { background:var(--appearance-wash); }
+.sectionContents[hidden] { display:none; }
+.appearancePanel:has(.settingsPart[data-current]) .inner > :not(.studentBackgroundSlot),
+.appearancePanel .studentBackgroundSlot:has(.settingsPart[data-current]) > :not(.settingsPart[data-current]) { display:none; }
+.appearancePanel .settingsPart[data-current] { border:none; }
+.appearancePanel .sectionLink:disabled { opacity:1; cursor:default; font-weight:600; }
+.appearancePanel .sectionContents { padding:8px 0 18px; }
+.appearancePanel .sectionContents fieldset { margin:0; border:none; padding:0; }
+.sectionContents legend { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.appearancePanel .sectionContents .pageZoom { margin:0; gap:10px; flex-wrap:wrap; }
+.appearancePanel .sectionContents .pageZoom > span:first-child { display:none; }
+.appearancePanel .sectionContents .pageZoom > div { width:100%; justify-content:space-between; }
+.appearancePanel .sectionContents .glassSettings label { min-height:52px; }
+.glassSettings label span span { color:var(--panel-accent); margin-left:4px; font-variant-numeric:tabular-nums; }
+.appearancePanel .customAccent input { width:54px; height:44px; padding:6px; border:none; background:none; cursor:pointer; }
+.extraAppearance summary { justify-content:space-between; border-radius:10px; }
+.extraAppearance summary::after { content:"+"; }
+.extraAppearance[open] summary::after { content:"−"; }
+.extraAppearance summary::-webkit-details-marker { display:none; }
+.appearancePanel .inner > p { font-size:12px; line-height:1.55; margin:18px 0 4px; }
+.appearancePanel .motionCatalogue:not([open]) summary::before { content:""; width:20px; height:20px; background:var(--panel-accent); clip-path:polygon(15% 12%,85% 50%,15% 88%,15% 12%,24% 28%,24% 72%,67% 50%,24% 28%); }
+html[data-clear-window=true] :is(.appearancePanel,.lookPopover,.glassExample,dialog[open]) {
+  text-shadow:0 1px 3px var(--dialog-ground),0 0 7px var(--dialog-ground);
+}
+html[data-clear-window=true] .appearancePanel :is(.settingsLayout,.sectionLink,.glassSettings label,.glassSettings button,.close) {
+  background-color:color-mix(in srgb,var(--dialog-ground) 70%,transparent);
+}
+html[data-clear-window=true] .appearancePanel button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--panel-accent); }
+@media(max-width:370px) {
+  .appearancePanel .sectionLink { gap:7px; }
+  .appearancePanel .sectionContents .glassSettings label { flex-wrap:wrap; }
+}
+html:root[data-transparent-window=true]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --dialog-fill:linear-gradient(transparent, transparent);
+  --dialog-sheen:inset 0 1px 0 var(--dialog-rim);
+}
+html[data-page-tint]:not([data-clear-window=true],[data-display-contrast=more]) :is(.appearancePanel,.quickAppearance .lookPopover) {
+  --panel-wash:color-mix(in srgb,var(--panel-accent) var(--page-tint),transparent);
+  background:linear-gradient(var(--panel-wash),var(--panel-wash)),var(--dialog-fill),var(--dialog-base);
+}
+.appearancePanel .sectionLink[aria-expanded=true]:not(:disabled) { font-weight:600; }
+.appearancePanel .sectionLink[aria-expanded=true] .sectionHint { font-weight:400; }
+.appearancePanel .glassSettings label > span { display:flex; flex-wrap:wrap; gap:4px; }
+.appearancePanel .glassSettings label span span { margin:0; }
+.appearancePanel .sectionContents .glassSettings { padding-inline:4px; }
+.appearancePanel .sectionContents .glassSettings input { flex-shrink:0; }
+.appearancePanel .sectionContents label { min-width:0; }
+.appearancePanel .settingsPart:has(.studentBackground) .sectionHint:before {
+  content:"";
+  display:inline-block;
+  vertical-align:middle;
+  width:24px;
+  height:16px;
+  border-radius:5px;
+  border:1px solid var(--appearance-line);
+  background:var(--student-background);
+  margin-right:6px;
+}
+.appearancePanel .sectionContents .studentBackground::before {
+  display:block;
+  content:"";
+  width:100%;
+  height:54px;
+  border-radius:12px;
+  border:1px solid var(--appearance-line);
+  box-sizing:border-box;
+  background:var(--student-background);
+}
+html .appearancePanel :is(button,select) { min-height:44px; }
+html[data-clear-window=true] .appearancePanel :is(header,.glassSettings label,.glassSettings button,.sectionLink) {
+  background:color-mix(in srgb,var(--dialog-ground) 92%,transparent);
+  border-radius:10px;
+}
+html[data-clear-window=true] .appearancePanel .glassSettings { display:grid; gap:4px; }
+html[data-clear-window=true] .glassSettings label { padding:0 6px; }
+html[data-clear-window=true] .appearancePanel > header { border-radius:0; }
+html[data-clear-window=true] .glassExample :is(strong,span) {
+  background:color-mix(in srgb,var(--dialog-ground) 75%,transparent);
+  width:fit-content;
+  padding:0 4px;
+  border-radius:4px;
+}
+html .appearancePanel :is(.close,.reset,.themes button) { min-height:44px; }

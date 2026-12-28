@@ -3,6 +3,7 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -56,6 +57,7 @@ async function openWork(page: Page) {
 
 test("IDE-S2: Provjera cycles only through the visible chapter until the whole work is shown", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
+  await startWithEditorPanel(page);
   const { editor, commits } = await openWork(page);
   const rail = page.locator('aside[aria-label="Struktura rada"]');
   const row = page.locator('[data-provjera-row="praznine"]');

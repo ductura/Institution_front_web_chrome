@@ -7,6 +7,7 @@ import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { allTools, clickBarTool, openAllTools } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -631,6 +632,7 @@ test.describe("on a computer", () => {
   });
 
   test("from a field beside the sheet the button of the table removes nothing", async ({ page }) => {
+    await startWithEditorPanel(page);
     const editor = await openWork(page, ...FIELDS);
     const table = editor.locator('[data-atom="table"]');
     await page.getByRole("gridcell", { name: "Uz potok" }).click();

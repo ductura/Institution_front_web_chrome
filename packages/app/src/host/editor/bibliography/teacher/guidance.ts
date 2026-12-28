@@ -23,10 +23,10 @@ const written = (r: { ok: boolean; status: number }): WriteResult => (r.ok ? "ok
 
 export async function readGuidance(documentId: string, call: Call = createApi()): Promise<GuidanceRead> {
   try {
-    const r = await call("teacher.source-guidance.get", { params: { documentId }, query: undefined, body: undefined });
+    const r = await call("teacher.source-guidance-records.get", { params: { documentId }, query: undefined, body: undefined });
     if (!r.ok) return { kind: failure(r.status) };
     const sources = r.body.sources.map((s) => ({
-      id: s.id, label: s.record.title, requirement: s.requirement, proofCount: s.proofCount, createdAt: s.createdAt,
+      id: s.id, label: s.record.title + (s.missing?.length ? ", Nepotpun zapis" : ""), requirement: s.requirement, proofCount: s.proofCount, createdAt: s.createdAt,
     }));
     return { kind: "ready", guidance: { canWrite: r.body.canWrite, sources, requests: r.body.proofRequests, seenAt: r.body.literatureSeenAt } };
   } catch {

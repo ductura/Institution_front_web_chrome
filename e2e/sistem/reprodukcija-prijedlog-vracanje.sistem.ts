@@ -9,7 +9,7 @@ import { createTextAnchor } from '../../packages/editor-core/src/document/collab
 import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
 import { editorSuggestionsHr } from '../../src/components/editor/suggestions/messages.hr';
 import { app, demoTeacherHome, webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { describePageOnFailure, dismissGuide, openStudentPanel, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
 import { createFreshAssignment, enrolFirstCourseAndStartWork, postFromPage } from './svjez-zadatak';
 
 describePageOnFailure();
@@ -296,6 +296,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       await student.reload();
       await expect(editorOf(student)).toBeEditable({ timeout: 30_000 });
       await dismissGuide(student);
+      await openStudentPanel(student);
       const card = student.locator('[data-comments-root] [data-cid]').filter({ hasText: comment });
       await expect(card).toHaveAttribute('data-cid', proposal.threadId);
       const secondCard = student.getByRole('region', { name: editorSuggestionsHr.title, exact: true })
