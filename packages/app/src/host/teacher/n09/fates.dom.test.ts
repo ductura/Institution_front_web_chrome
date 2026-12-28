@@ -11,7 +11,7 @@ import { fateScopes } from "./fates";
 import { fateMessages as t } from "./fates.messages.hr";
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
 import { N09Player } from "./ReplayPage";
-import { pickScope, press } from "./settings.fixture";
+import { pickScope, press, setSpeed } from "./settings.fixture";
 import { historiesOf } from "./video";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -51,9 +51,17 @@ async function build(edits: readonly V3Edit[], interruption?: Break) {
 
 async function mount(edits: readonly V3Edit[], interruption?: Break) {
   const player = await build(edits, interruption);
+  return show(player);
+}
+
+function refresh(player: Awaited<ReturnType<typeof build>>) {
+  act(() => root!.render(h(N09Player, { player, sessions: [], target: { kind: "step", index: 1 } })));
+}
+
+function show(player: Awaited<ReturnType<typeof build>>) {
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  act(() => root!.render(h(N09Player, { player, sessions: [], target: { kind: "step", index: 1 } })));
+  refresh(player);
   return host.querySelector<HTMLElement>(`[role=dialog][aria-label="${m.popTitle}"]`)!;
 }
 const choices = (pop: HTMLElement) => {
@@ -131,10 +139,49 @@ it.each(["starts_later", "resumed", "stopped", "reported"] as const)(
 
 it("does not keep replaying a fate scope if a refreshed record reports missing steps", async () => {
   const player = await build(retyped, "reported");
-  const pop = await mount(retyped);
+  const first = await build(retyped);
+  const pop = show(first);
   pickScope(pop, t.discarded);
   expect(track(pop).max).toBe("1");
-  act(() => root!.render(h(N09Player, { player, sessions: [], target: { kind: "step", index: 1 } })));
+  refresh(player);
   expect(pop.querySelector("[data-rp-scope]")!.textContent).toBe(m.scopeChipWhole);
   expect(track(pop).max).toBe("3");
+  refresh(first);
+  expect(track(pop).max).toBe("3");
+});
+
+it("drops a stale choice when the same number of changes now has different origins", async () => {
+  const changed = await build([append(" A"), append(" B"), takeBack(2)]);
+  const pop = await mount(retyped);
+  pickScope(pop, t.discarded);
+  refresh(changed);
+  expect(track(pop).max).toBe("3");
+  expect(pop.querySelector("[data-rp-scope]")!.textContent).toBe(m.scopeChipWhole);
+});
+
+it("keeps the selection on redraw, speed change and movement within the same record", async () => {
+  const player = await build([append(" A"), append(" B"), takeBack(2), append(" C")]);
+  const pop = show(player);
+  pickScope(pop, t.kept);
+  setSpeed(pop, 8);
+  press(pop.querySelector<HTMLButtonElement>(`button[aria-label="${m.next}"]`)!);
+  refresh(player);
+  expect(pop.querySelector("[data-rp-scope]")!.textContent).toBe(t.kept);
+  expect(track(pop).max).toBe("2");
+  expect(pop.querySelector('[role="document"]')!.textContent).toContain(" C");
+});
+
+it.each([true, false])("validates the previous view against the current record (changed: %s)", async (changed) => {
+  const clean = await build([append(" A"), append(" B"), append(" C")]);
+  const pop = await mount(retyped);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1_000);
+  try {
+    pickScope(pop, t.discarded);
+    clock.mockReturnValue(3_000);
+    pickScope(pop, m.scopeChipWhole);
+    if (changed) refresh(clean);
+    press(pop.querySelector<HTMLButtonElement>(`button[aria-label="${m.barPrevious}"]`)!);
+    expect(pop.querySelector("[data-rp-scope]")!.textContent).toBe(changed ? m.scopeChipWhole : t.discarded);
+    expect(track(pop).max).toBe(changed ? "3" : "1");
+  } finally { clock.mockRestore(); }
 });
