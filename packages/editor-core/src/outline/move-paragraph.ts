@@ -46,7 +46,12 @@ function selectAgain(tr: Transaction, { selection }: EditorState, from: number, 
   if (selection instanceof TextSelection) {
     // A drag ending at the next block's start excludes that block. Its first text
     // position may be beyond the end of the document after a move down.
-    const shifted = (pos: number) => tr.doc.resolve(Math.min(pos, to) + by);
+    // If text follows the moved range, keep that first position. Resolving
+    // the boundary itself can walk back over a trailing atom and deselect it.
+    const shifted = (pos: number) => {
+      if (pos > to && tr.doc.nodeAt(to + by)?.isTextblock) return tr.doc.resolve(to + by + 1);
+      return tr.doc.resolve(Math.min(pos, to) + by);
+    };
     return tr.setSelection(TextSelection.between(shifted(selection.anchor), shifted(selection.head)));
   }
   return tr.setSelection(Selection.near(tr.doc.resolve(at + 1)));

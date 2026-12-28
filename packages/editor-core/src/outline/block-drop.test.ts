@@ -170,3 +170,29 @@ describe("dropping blocks in the editor", () => {
     editor.destroy();
   });
 });
+
+describe("a text selection through a trailing image", () => {
+  it.each([[5, 9, 0], [9, 5, 0], [5, 9, 13], [9, 5, 13]])(
+    "keeps the image for another drag after moving %i to %i across boundary %i", (anchor, head, target) => {
+      const editor = work();
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, anchor, head)));
+      const before = editor.state;
+      const at = target === 0 ? 0 : 8;
+      expect(dropBlocksInEditor(editor, beginBlockDrag(before, 3)!, target)).toBe(true);
+      const after = editor.state;
+      expect(after.selection).toMatchObject({ anchor: at + anchor - 3, head: at + head - 3 });
+      expect(after.doc.nodeAt(at + 4)?.attrs.nodeId).toBe(id(3));
+      expect(editor.commands.undo()).toBe(true);
+      expect(editor.state.doc.eq(before.doc)).toBe(true);
+      expect(editor.state.selection.eq(before.selection)).toBe(true);
+      expect(editor.commands.redo()).toBe(true);
+      expect(editor.state.doc.eq(after.doc)).toBe(true);
+      expect(editor.state.selection.eq(after.selection)).toBe(true);
+      const again = beginBlockDrag(editor.state, at)!;
+      expect(again).toMatchObject({ from: at, to: at + 5 });
+      expect(dropBlocksInEditor(editor, again, target === 0 ? 8 : 3)).toBe(true);
+      expect(editor.state.doc.eq(before.doc)).toBe(true);
+      expect(editor.state.selection.eq(before.selection)).toBe(true);
+      editor.destroy();
+    });
+});
