@@ -319,7 +319,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
           <h2>Izgled</h2>
         </div>
         <button className="close" aria-label="Zatvori postavke" onClick={close}>
-          Gotovo
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Gotovo
         </button>
       </header>
       <div className="inner">

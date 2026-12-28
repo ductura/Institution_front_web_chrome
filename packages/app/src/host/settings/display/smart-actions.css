@@ -27,3 +27,10 @@ html .appearancePanel .smartActions details label{border:0;min-height:36px;paddi
 html .appearancePanel .smartActions details p{opacity:.8;margin:3px 0 10px}
 html .appearancePanel .smartHours label{display:grid;gap:6px;min-width:100px}
 html .appearancePanel .smartActions details>button,html .appearancePanel .protectLook button{width:100%;margin:5px 0 0;padding:10px;border-radius:12px;min-height:40px;background:color-mix(in srgb,currentColor 10%,transparent)}
+.smartActions .ruleTemplates{display:flex;gap:6px;flex-wrap:wrap}
+html .appearancePanel .ruleTemplates button{flex:auto;border-radius:20px;padding:8px;background:color-mix(in srgb,currentColor 8%,transparent);font-size:.92em}
+html .appearancePanel .ruleTemplates button:hover{background:var(--appearance-active)}
+.smartActions .ruleResult,.accountLocal{display:block;padding:14px;background:linear-gradient(115deg,color-mix(in srgb,currentColor 9%,transparent),transparent);border-radius:14px;line-height:1.5}
+.smartActions .smartRule{padding:10px;border-radius:12px;background:var(--surface-ui)}
+html .appearancePanel .smartActions details:first-child>button{color:var(--surface-ui);background:var(--ink-ui)}
+html .appearancePanel .smartActions details:first-child>button:disabled{opacity:.55}

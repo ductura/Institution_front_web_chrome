@@ -173,7 +173,7 @@ function Media({owner,runtime}:{owner:string;runtime:boolean}){
       const item=kind==="image"?image:font;
       const title=kind==="image"?"Fotografija pozadine":"Vlastiti font";
       return <div key={kind} className="mediaAsset">
-        <strong>{title}</strong>
+        <strong className="assetTitle"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={kind==="image"?"M3 5h18v14H3zM3 16l5-5 4 4 4-5 5 6M16 8h.1":"M4 8V5h16v3M12 5v14m-4 0h8"}/></svg>{title}</strong>
         <label><span>{item?.name??(kind==="image"?"JPG, PNG ili WebP":"WOFF2, WOFF, TTF ili OTF")}</span>
           <b>{item?"Zamijeni":"Odaberi"}</b>
           <input type="file" aria-label={title} accept={kind==="image"?"image/jpeg,image/png,image/webp":".woff2,.woff,.ttf,.otf"} onChange={event=>{

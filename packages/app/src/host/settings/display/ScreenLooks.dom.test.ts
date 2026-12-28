@@ -73,3 +73,26 @@ it("pins a screen pattern per role and theme, restores the general look and keep
     localStorage.removeItem(base+".light.screens");
   }
 });
+
+it("prepares another screen without changing the one being viewed",()=>{
+  const host=document.createElement("div");
+  const root=createRoot(host);
+  let active=0;
+  function Probe({route}:{route:string}){
+    return useScreenLooks({storage:"catalog",route,role:"student",active,names:["A","B"],choose:i=>{active=i;}}).control;
+  }
+  const go=(route:string)=>act(()=>root.render(h(Probe,{route})));
+  try{
+    go("/student/moji-zadaci");
+    const pick=(selector:string,value:string)=>act(()=>{
+      const input=host.querySelector<HTMLSelectElement>(selector)!;
+      input.value=value;
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    pick("select[aria-label=Zaslon]","student:/profil");
+    pick("select:not([aria-label])","1");
+    expect(active).toBe(0);
+    go("/profil");
+    expect(active).toBe(1);
+  }finally{act(()=>root.unmount());localStorage.removeItem("catalog.screens");}
+});

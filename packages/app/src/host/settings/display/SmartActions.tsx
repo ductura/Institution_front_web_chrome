@@ -208,6 +208,11 @@ function Control({route,id,runtime,editor}:Props&{id:string}){
   return <div className="smartActions">
     <details open><summary>Pravila prikaza</summary>
       <p>Pravila se mogu kombinirati. Vrijeme je zagrebačko. Jednako vrijeme početka i kraja znači cijeli dan.</p>
+      <div className="ruleTemplates" role="group" aria-label="Predlošci pravila">
+        <button type="button" onClick={()=>draft(blank)}>Večer</button>
+        <button type="button" onClick={()=>draft({...blank,from:"08:00",to:"16:00",effect:1})}>Čitanje</button>
+        <button type="button" onClick={()=>draft({...blank,device:1,from:"00:00",to:"00:00",effect:2})}>Mobitel</button>
+      </div>
       <div className="smartHours">
         <label>Od<input type="time" value={rule.from} onChange={e=>draft({...rule,from:e.target.value})}/></label>
         <label>Do<input type="time" value={rule.to} onChange={e=>draft({...rule,to:e.target.value})}/></label>
@@ -216,6 +221,7 @@ function Control({route,id,runtime,editor}:Props&{id:string}){
       <label>Aktivnost<select value={rule.screen} onChange={e=>draft({...rule,screen:e.target.value})}>
         <option value="">Sve stranice</option>{screen.key&&<option value={screen.key}>{screen.label||"Ova stranica"}</option>}</select></label>
       <label>Učinak<select value={rule.effect} onChange={e=>draft({...rule,effect:+e.target.value})}>{effects.map((d,i)=><option value={i} key={d}>{d}</option>)}</select></label>
+      <output className="ruleResult">{effects[rule.effect]} · {rule.from===rule.to?"Cijeli dan":rule.from+" – "+rule.to} · {devices[rule.device]}</output>
       <button type="button" disabled={!clock(rule.from)||!clock(rule.to)||prefs.rules.length>=6||prefs.rules.some(r=>JSON.stringify(r)===JSON.stringify(rule))}
         onClick={()=>save({rules:[...prefs.rules,rule]})}>Dodaj pravilo · {prefs.rules.length} / 6</button>
       {prefs.rules.map((r,i)=><div className="smartRule" key={i}>

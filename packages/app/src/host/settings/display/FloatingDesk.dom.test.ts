@@ -21,6 +21,8 @@ it("opens from settings, moves by keyboard, retains positions after closing sett
     act(()=>host.querySelector<HTMLButtonElement>("button")!.click());
     const clock=document.querySelector<HTMLElement>(".floatBox")!;
     expect(clock.querySelector("time")).toBeTruthy();
+    act(()=>clock.querySelector<HTMLInputElement>(".widgetEdit input")!.click());
+    expect(clock.dataset.large).toBe("true");
     const before=parseInt(clock.style.left);
     act(()=>{clock.querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}));});
     expect(parseInt(clock.style.left)).toBe(before-8);
@@ -30,5 +32,6 @@ it("opens from settings, moves by keyboard, retains positions after closing sett
     expect(document.querySelector(".floatBox")).toBeNull();
     render("alice");
     expect(document.querySelector<HTMLElement>(".floatBox")?.style.left).toBe(before-8+"px");
+    expect(document.querySelector<HTMLElement>(".floatBox")?.dataset.large).toBe("true");
   }finally{act(()=>root.unmount());localStorage.clear();host.remove();}
 });

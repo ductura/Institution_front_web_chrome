@@ -1784,3 +1784,10 @@ html .changeSplit .splitBar button{background:#fafafa;color:#151618;font:inherit
 .changeSplit .splitBar{max-width:calc(100% - 24px);box-sizing:border-box}
 .changeSplit .splitBar span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .changeSplit .splitBar button{flex:none}
+html .appearancePanel header .close{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:30px;background:var(--ink-ui);color:var(--surface-ui);font-weight:600;padding:0 13px;border:0}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :where(input[type=checkbox],[role=switch],[aria-pressed]) {
+    transition:background-color .19s ease,color .19s ease,border-color .19s ease,box-shadow .19s ease,scale .14s ease;
+  }
+  html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"]) :where(input[type=checkbox],[role=switch],[aria-pressed]):active{scale:.95}
+}

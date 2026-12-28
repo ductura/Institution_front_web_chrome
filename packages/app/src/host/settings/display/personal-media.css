@@ -23,3 +23,7 @@ html .appearancePanel .personalMedia .mediaColor input{width:30px;height:30px;mi
 .mediaColor input::-moz-color-swatch{border-radius:50%}
 html .appearancePanel .personalMedia .mediaColor button{font-size:.9em;padding:3px 8px;min-height:32px}
 html .appearancePanel .personalMedia>strong{margin:3px 0}
+.personalMedia .assetTitle{display:flex;align-items:center;gap:9px}
+html .appearancePanel .personalMedia .mediaAsset{display:grid;gap:10px;padding:14px;border-radius:16px;background:color-mix(in srgb,currentColor 5%,transparent);min-width:0}
+html .appearancePanel .mediaAsset label:has(input[type=file]){padding:12px;min-height:54px;border:1px dashed color-mix(in srgb,currentColor 22%,transparent);border-radius:12px;cursor:pointer;flex-wrap:wrap;gap:8px}
+.mediaAsset label:focus-within{outline:2px solid currentColor;outline-offset:2px}

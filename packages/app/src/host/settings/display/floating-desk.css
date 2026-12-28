@@ -38,3 +38,10 @@ html .appearancePanel .floatSettings>div label{border:0;min-height:34px}
 html .appearancePanel .floatSettings p,html .appearancePanel .protectLook p{margin:0 0 7px;line-height:1.55;opacity:.8}
 .floatBox .floatContent time{font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 .floatHead button:not(.floatDrag){font-size:18px;border-radius:50%}
+.floatBox[data-tone="1"]{background:linear-gradient(130deg,#658bed33,transparent),var(--surface-ui,#202024)}
+.floatBox[data-tone="2"]{background:linear-gradient(130deg,#57ba9538,transparent),var(--surface-ui,#202024)}
+.floatBox[data-large=true] .floatContent{font-size:1.2em}
+.widgetEdit{font-size:.88em}
+.widgetEdit summary{cursor:pointer;padding:5px 0;opacity:.85}
+.widgetEdit label{display:flex;align-items:center;gap:8px;margin:6px 0}
+.widgetEdit select{background:var(--surface-ui);color:inherit;border:0;border-radius:8px;padding:6px}

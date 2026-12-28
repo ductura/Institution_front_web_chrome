@@ -3,9 +3,10 @@ import {useEffect,useRef,useState,type PointerEvent} from "react";
 import {createPortal} from "react-dom";
 import "./floating-desk.css";
 
-const names={clock:"Sat",calendar:"Kalendar",notes:"Bilješke",stats:"Statistika",timer:"Odbrojavanje"};
+const names={clock:"Sat",calendar:"Kalendar",notes:"Bilješke",stats:"Statistika",timer:"Odbrojavanje",counter:"Brojač",stopwatch:"Štoperica"};
 type Id=keyof typeof names;
 const paths:Record<Id,string>={
+ counter:"M4 12h16M12 4v16",stopwatch:"M9 2h6M12 6a8 8 0 1 1-8 8 8 8 0 0 1 8-8M12 10v4l3 2",
  clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
  calendar:"M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2",
  notes:"M5 3h14v12l-6 6H5zM13 21v-6h6M8 8h8m-8 4h4",
@@ -13,7 +14,7 @@ const paths:Record<Id,string>={
  timer:"M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0M9 2h6m-3 0v4m0 8 3-4m3-2 2-2"
 };
 const ids=Object.keys(names) as Id[];
-type Box={x:number;y:number;linked?:boolean;small?:boolean};
+type Box={x:number;y:number;linked?:boolean;small?:boolean;tone?:number;large?:boolean};
 type Board=Partial<Record<Id,Box>>;
 type Size={width:number;height:number};
 const bounds=()=>({width:window.innerWidth,height:window.innerHeight});
@@ -22,7 +23,7 @@ function fit(b:Box,s:Size){
   return {...b,x:clamp(b.x,s.width-248),y:clamp(b.y,s.height-60)};
 }
 function initial(i:number,s:Size):Box{
-  return fit({x:s.width-(s.width>=780?640:258)-(i%2)*248,y:64+i*(s.width<780?54:92)},s);
+  return fit({x:s.width-(s.width>=780?640:258)-(i%2)*248,y:Math.min(s.height-230,64+i*(s.width<780?54:92))},s);
 }
 export function moveWidgets(board:Board,id:Id,dx:number,dy:number,s:Size){
   const next={...board};
@@ -47,7 +48,7 @@ function readBoard(key:string):Board{
     for(const id of ids){
       const row=rows?.[id];
       if(Number.isFinite(row?.x)&&Number.isFinite(row?.y)){
-        result[id]={x:row.x,y:row.y,linked:row.linked===true,small:row.small===true};
+        result[id]={x:row.x,y:row.y,linked:row.linked===true,small:row.small===true,large:row.large===true,tone:row.tone===1||row.tone===2?row.tone:0};
       }
     }
   }catch{ /* Storage can be unavailable. */ }
@@ -65,7 +66,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
   const drag=useRef<{id:Id;x:number;y:number;start:Board;pointer:number}|undefined>(undefined);
   useEffect(()=>{
     function refresh(e:Event){
-      if(e instanceof CustomEvent&&e.detail?.owner===owner){set(e.detail.next);warn(e.detail.temporary);}
+      if(e instanceof CustomEvent&&e.detail?.owner===owner){if(e.detail.added)raise(e.detail.added);set(e.detail.next);warn(e.detail.temporary);}
       if(e instanceof StorageEvent&&(!e.key||e.key===owner))set(readBoard(owner));
     }
     const measure=()=>resize(bounds());
@@ -79,16 +80,16 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
       window.removeEventListener("resize",measure);
     };
   },[owner]);
-  function save(next:Board){
+  function save(next:Board,added?:Id){
     let temporary=false;
     try{localStorage.setItem(owner,JSON.stringify(next));}catch{temporary=true;}
-    window.dispatchEvent(new CustomEvent(eventName,{detail:{owner,next,temporary}}));
+    window.dispatchEvent(new CustomEvent(eventName,{detail:{owner,next,temporary,added}}));
   }
   function toggle(id:Id){
     const next={...board};
     if(next[id])delete next[id];
-    else next[id]=initial(ids.indexOf(id),bounds());
-    save(next);
+    else {next[id]=initial(ids.indexOf(id),bounds());raise(id);}
+    save(next,next[id]?id:undefined);
   }
   const enabled=ids.filter(id=>board[id]);
   if(!windows)return <div className="floatSettings">
@@ -121,7 +122,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
   return createPortal(<div className="floatLayer" data-element-editor="">
     {enabled.map(id=>{
       const b=fit(board[id]!,size);
-      return <section key={id} className="floatBox" aria-label={names[id]} onPointerDown={()=>raise(id)}
+      return <section key={id} className="floatBox" data-tone={b.tone} data-large={b.large} aria-label={names[id]} onPointerDown={()=>raise(id)}
         onFocus={()=>raise(id)} style={{left:b.x,top:b.y,zIndex:id===front?28:27,maxHeight:size.height-b.y-8}}>
         <div className="floatHead">
           <button type="button" className="floatDrag" aria-label={"Pomakni – "+names[id]}
@@ -146,7 +147,13 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
           <button type="button" aria-label={"Zatvori – "+names[id]} onClick={()=>toggle(id)}>×</button>
         </div>
         <div className="floatContent" hidden={b.small}>
-          {id==="notes"?<Note record={owner+".note"}/>:id==="stats"?<Stats/>:id==="timer"?<Timer record={owner+".timer"}/>:<Time calendar={id==="calendar"}/>}
+          <details className="widgetEdit"><summary>Prilagodi</summary>
+            <label>Boja <select value={b.tone??0} onChange={e=>save({...board,[id]:{...b,tone:Number(e.target.value)}})}>
+              <option value="0">Tema</option><option value="1">Plava</option><option value="2">Kadulja</option>
+            </select></label>
+            <label><input type="checkbox" checked={!!b.large} onChange={e=>save({...board,[id]:{...b,large:e.target.checked}})}/> Veći tekst</label>
+          </details>
+          {id==="counter"||id==="stopwatch"?<Meter timer={id==="stopwatch"}/>:id==="notes"?<Note record={owner+".note"}/>:id==="stats"?<Stats/>:id==="timer"?<Timer record={owner+".timer"}/>:<Time calendar={id==="calendar"}/>}
         </div>
       </section>;
     })}
@@ -224,4 +231,24 @@ function Timer({record}:{record:string}){
       {!!(end||paused)&&<button type="button" onClick={()=>{pause(0);update(0);}}>Vrati</button>}
     </div>
   </>;
+}
+
+function Meter({timer}:{timer:boolean}){
+  const [value,set]=useState(0);
+  const [start,run]=useState<number|null>(null);
+  const [now,tick]=useState(0);
+  useEffect(()=>{
+    if(start===null)return;
+    const interval=setInterval(()=>tick(Date.now()),250);
+    return ()=>clearInterval(interval);
+  },[start]);
+  const total=Math.floor((value+(start===null?0:now-start))/1000);
+  return <><strong style={{fontSize:"1.65em",fontVariantNumeric:"tabular-nums"}}>{timer?Math.floor(total/60)+":"+String(total%60).padStart(2,"0"):value}</strong>
+    <div>{timer?<button type="button" onClick={()=>{
+      const n=Date.now();
+      if(start===null){tick(n);run(n);}else{set(value+n-start);run(null);}
+    }}>{start===null?"Pokreni":"Pauza"}</button>:<>
+      <button type="button" onClick={()=>set(value-1)}>−1</button>
+      <button type="button" onClick={()=>set(value+1)}>+1</button></>}
+    <button type="button" onClick={()=>{run(null);set(0);}}>Na nulu</button></div></>;
 }

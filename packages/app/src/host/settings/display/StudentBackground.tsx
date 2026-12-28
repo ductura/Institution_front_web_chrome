@@ -208,13 +208,13 @@ function subscribeGlass(refresh: () => void) {
   return () => window.removeEventListener("storage", refresh);
 }
 
-export function StudentBackground({ owner, route = "", role, account=false }: { role?:string|null; owner: string; route?: string; account?:boolean }) {
+export function StudentBackground({ owner, route = "", role, accounts, account=false }: { accounts?:readonly string[];role?:string|null; owner: string; route?: string; account?:boolean }) {
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
   const storage = "ductura.student.background.v1." + owner;
-  return <PageAppearance key={storage} role={role} account={account} route={route} storage={storage} light={light} />;
+  return <PageAppearance accounts={accounts} key={storage} role={role} account={account} route={route} storage={storage} light={light} />;
 }
 
-function PageAppearance({ storage, light, route,account,role }: { role?:string|null;account:boolean;route: string; storage: string; light: boolean }) {
+function PageAppearance({ storage, light, route,account,role,accounts }: { accounts?:readonly string[];role?:string|null;account:boolean;route: string; storage: string; light: boolean }) {
   const slot = useContext(BackgroundSlot);
   useDeskOwner(storage,slot);
   const shortcuts=useSectionShortcuts(storage);
@@ -286,7 +286,7 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
   const elements=useElementStudio({storage,route,role,light});
   const fields=useCardFields({storage,route,role});
   const focus=useFocusSession({storage,route,role});
-  const screens=useScreenLooks({storage:storage+(light?".light":""),route,role,
+  const screens=useScreenLooks({accounts,storage:storage+(light?".light":""),route,role,
     names:pair.items.map(v=>v.name),active:pair.selected,choose:activate,ready});
   const sync=useLookSync({storage,account,ready:ready&&!temporary,
     capture:()=>({dark,pale,snapshot}),
@@ -517,14 +517,14 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
         preview={shape=>stage(shape ? {shape} : {})} change={shape=>patch({shape})} />],
       ["Pristupačnost",current.reading?"Prilagođeno":"Čitljivost","M12 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4M4 8l8 2 8-2M12 10v4m-5 7 5-7 5 7",
         <ReadingSettings value={current.reading} change={reading=>patch({reading})} preview={reading=>stage(reading?{reading}:{})} />],
-      ["Moj račun","Prijenos","M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
+      ["Moj račun",account?"Prijenos":"Na uređaju","M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
         account ? <AccountDisplay focus={!!current.reading?.focus} links={!!current.reading?.links}
           applyReading={(changes,theme)=>{
             const targetLight=theme==="system"?!window.matchMedia?.("(prefers-color-scheme: dark)").matches:theme==="light";
             const target=targetLight?pale:dark;
             save({...target,items:target.items.map((row,i)=>i===target.selected?
               {...row,reading:parseReading({...row.reading,...changes})}:row)},targetLight);
-          }}/> : <p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Ovdje možeš prenijeti izgled putem datoteke u Mojim izgledima.</p>],
+          }}/> : <div className="accountLocal"><strong>Na ovom uređaju</strong><p>Aktivan izgled · {current.name}</p><p>Spremljeni izgledi · {pair.items.length} / 10</p><p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Za prijenos datotekom otvori Moje izglede.</p></div>],
       ["Radni prostori",current.name,"M3 5h18v14H3zM3 10h18M10 10v9",
         <Workspaces names={pair.items.map(row=>row.name)} active={pair.selected} choose={activate} storage={storage+(light?".light":"")}
           preview={kind=>compare(kind?workspace(kind,current.name):undefined)}
