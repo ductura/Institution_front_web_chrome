@@ -122,6 +122,7 @@ test("the review opens for such a work, with its declaration and its event log",
 test("the submission history lists its entries without a time, and the Merlin page says that the file holds no names", async ({ page }, info) => {
   await withheldWork(page);
   await page.goto(submissions);
+  await page.locator('summary[aria-label^="Više radnji: "]').first().click();
   await page.getByRole("button", { name: /^Povijest predaja: / }).first().click();
   const entries = page.getByRole("list", { name: history.caption }).locator("li[data-event]");
   await expect(entries.first()).toBeVisible();
@@ -205,6 +206,7 @@ test("the submissions list says that the time is not shown, and a submitted vers
   await expect(page.getByText(submissionsMessages.timeHidden, { exact: true })).toHaveCount(2);
   await expect(page.locator("body")).not.toContainText(HIDDEN_TIME);
   await expect(page.getByText(LIVE)).toHaveCount(0);
+  await page.locator('summary[aria-label^="Više radnji: "]').first().click();
   await page.getByRole("button", { name: /Otvori verziju/ }).first().click();
   await expect(page.getByText(LIVE).first()).toBeVisible();
   await expect(page.getByText("Predana verzija nije pronađena.")).toHaveCount(0);

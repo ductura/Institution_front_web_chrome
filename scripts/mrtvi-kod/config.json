@@ -46,10 +46,6 @@
       "reason": "Editor belongs to Lab-editor; findings listed in the PR (ZEL-WEB-MRTVI-KOD)."
     },
     {
-      "path": "packages/app/src/host/student/home/TasksDesk.module.css",
-      "reason": "Open work changes this file (PR or Design Studio train); clean it in ZEL-WEB-MRTVI-KOD-2 after that merges."
-    },
-    {
       "path": "packages/app/src/host/student/submission/editor-dialog/SubmitDialog.module.css",
       "reason": "Open work changes this file (PR or Design Studio train); clean it in ZEL-WEB-MRTVI-KOD-2 after that merges."
     },

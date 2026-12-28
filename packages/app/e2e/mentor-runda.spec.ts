@@ -2,6 +2,7 @@
 // and "Priprema za konzultacije" in the student's Mentor tab, and "Pregled runde" on the mentor's N-16.
 // The server is the VIZ "puno" scenario over the contract's vectors, with the reads of these items answered
 // per test. Every person, course, text and identifier is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -22,6 +23,7 @@ const TASKS = { tasks: [
 
 /** `ownReturn`: the return is this work's (its document id is taken from the editor's first work read). */
 async function student(page: Page, posted: unknown[], failReturns = false, ownReturn = false) {
+  await startWithEditorPanel(page);
   const server = generatedServer("puno");
   let workId = "";
   let reading: unknown = PLACE;
@@ -112,8 +114,13 @@ for (const width of [390, 1280]) {
       await expect(area).toHaveValue(/izmijenjeno odlomaka: 1/);
       await expect(area).toHaveValue(/✓ Ogledno: nova literatura/);
       await area.fill("Priprema za konzultacije\nOgledno: dopunio sam zaključak.");
-      await prep.getByRole("button", { name: "Pošalji mentoru" }).click();
-      await expect(prep.getByText("Priprema je poslana mentoru kao poruka.")).toBeVisible();
+      const audience = "Poruku uz rad možete čitati Vi i nastavnici s pristupom radu. Ako se dokument dijeli s timom, poruku mogu čitati i drugi članovi tima.";
+      await expect(prep.getByText(audience)).toBeVisible();
+      const send = prep.getByRole("button", { name: "Pošalji poruku uz rad", exact: true });
+      await expect(send).toHaveAccessibleDescription(audience);
+      expect(posted).toEqual([]);
+      await send.click();
+      await expect(prep.getByText("Priprema je poslana kao poruka uz rad.")).toBeVisible();
       expect(posted).toEqual(["Priprema za konzultacije\nOgledno: dopunio sam zaključak."]);
       await axe(page, info, `mentor-runda-${width}-${theme}`);
     });

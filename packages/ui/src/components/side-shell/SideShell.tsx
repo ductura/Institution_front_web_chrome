@@ -96,6 +96,8 @@ export type SideShellProps = {
   back?: SideShellItem | null;
   /** The prototype's .main.narrow (640 px; 680 px for the teacher). */
   narrow?: boolean;
+  /** A page of pictures (N-10): up to 1400 px instead of the reading width. */
+  broad?: boolean;
   /** The page keeps the window's scale (1): it scales itself (the work surfaces, until ED-TECNA-LJESTVICA). */
   fixedScale?: boolean;
   /** The page brings its own `<main id="sadrzaj">` (the workspace). */
@@ -184,7 +186,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -995,9 +997,9 @@ export function SideShell({
       {ownMain ? (
         <div data-page="true" className={styles.own} inert={open && mobile}>{children}</div>
       ) : frame === "div" ? (
-        <div data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : styles.main} inert={open && mobile}>{children}</div>
+        <div data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : broad ? `${styles.main} ${styles.broad}` : styles.main} inert={open && mobile}>{children}</div>
       ) : (
-        <main id="sadrzaj" tabIndex={-1} data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : styles.main} inert={open && mobile}>
+        <main id="sadrzaj" tabIndex={-1} data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : broad ? `${styles.main} ${styles.broad}` : styles.main} inert={open && mobile}>
           {children}
         </main>
       )}

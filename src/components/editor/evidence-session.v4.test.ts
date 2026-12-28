@@ -251,7 +251,7 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     online = true;
     for (const f of listeners) f();
     await second.settled();
-    expect(second.snapshot()).toMatchObject({ state: "SYNCED", receiptVerified: true });
+    expect(second.snapshot()).toMatchObject({ state: "SYNCED", receiptVerified: true, confirmedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d/) });
     sheet.type("Nakon spajanja. ");
     const final = await sheet.save();
     expect(second.snapshot()).toMatchObject({ state: "SYNCED", receiptVerified: true });

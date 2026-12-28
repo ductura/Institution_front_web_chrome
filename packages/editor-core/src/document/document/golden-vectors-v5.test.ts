@@ -21,16 +21,15 @@ const vectors = JSON.parse(bytes.toString("utf8")) as {
 const sha256 = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
 const reasons = (outcome: ReturnType<typeof validateDocumentV4> | ReturnType<typeof validateDocumentV5>) =>
   outcome.ok ? [] : outcome.errors.map(({ path, code }) => [path, code]);
-/** Fields the editor does not know yet are refused whole: a footnote's `content`, and any `level` in v4. */
+/** A field the editor does not know in v4 is refused whole: any `level`. */
 const OTHER_REASON: Record<string, [string, string][]> = {
-  "v5-strike-in-footnote-content": [["$.nodes[0].children[1].content", "UNKNOWN_FIELD"]],
   "v4-with-list-level-3": [["$.nodes[0].level", "UNKNOWN_FIELD"]],
 };
 
 describe("golden vectors of document v5", () => {
   it("is the server's file", () => {
-    expect(sha256(bytes)).toBe("796a10fbde2d42ecb9c2890c6742bc05d655dc032e97c54e3ef1295dcab00f4c");
-    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([9, 30, 8]);
+    expect(sha256(bytes)).toBe("8a4efb3eb6bb7704526e074c6f3b21e3454627eafb2db60b70ecf9d4a1ad458e");
+    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([11, 41, 9]);
   });
 
   it.each(vectors.documentsV5)("takes $name, and the editor gives it back unchanged", ({ value, sha256: expected }) => {

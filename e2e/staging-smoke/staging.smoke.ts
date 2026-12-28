@@ -8,7 +8,8 @@
 // test fails too).
 import { test as base, expect } from '@playwright/test';
 
-import { appBase, collectErrors, demoInstitutionSlug, expectSession, guardWrites, openPage, signIn, signOut, type DemoAccount, type Role } from './staging';
+import { appBase, collectErrors, demoInstitutionSlug, expectSession, guardWrites, openPage, signIn, signOut, webOrigin, type DemoAccount, type Role } from './staging';
+import { checkStudentReplay, readStudentReplayWork } from './student-replay';
 
 const test = base.extend<{ guard: Awaited<ReturnType<typeof guardWrites>> }>({
   // Every test runs behind the write guard, and the guard's record is checked after it.
@@ -58,4 +59,15 @@ test.describe('signed in', () => {
       }
     });
   }
+
+  test('demo-student opens the replay of an existing text work and refreshes it', async ({ page, guard }) => {
+    await signIn(page, 'demo-student');
+    await expectSession(page, 'student', true);
+    const work = await readStudentReplayWork(page);
+    test.skip(work === null, 'Nema odgovarajućeg objavljenog oglednog rada.');
+    if (work === null) return;
+    guard.allowStudentReplay(work.documentId);
+    const kind = await checkStudentReplay(page, webOrigin, work, appBase);
+    console.log(kind === 'empty' ? 'Provjeren prikaz praznog zapisa.' : 'Provjeren prikaz zapisa sa sesijama.');
+  });
 });

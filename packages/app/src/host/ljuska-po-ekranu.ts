@@ -122,3 +122,6 @@ export function keepsWindowScale(route: string): boolean {
 export function isNarrow(route: string, role: Role | null): boolean {
   return frameOf(route, role)?.narrow === true;
 }
+
+/** Pages of pictures, which fill the window up to 1400 px instead of the reading width (Daniel 24. 12. 2026.: "Sažetak procesa"). */
+export const isBroadScreen = (route: string): boolean => pathMatches("/nastavnik/rad/[id]/sazetak", route);

@@ -8,9 +8,9 @@ import { createContext, useContext, type ReactNode } from "react";
  */
 export type WorkFigureViews = {
   /** While the work is written: the window "Što se bilježi". */
-  readonly draft: (work: { readonly documentId: string; readonly replayHref: string | null }) => ReactNode;
+  readonly draft: (work: { readonly documentId: string; readonly assignmentId: string | null; readonly replayHref: string | null }) => ReactNode;
   /** On the submitted work: the window "Uz predaju". */
-  readonly submitted: (work: { readonly documentId: string; readonly submittedAt: string; readonly replayHref: string }) => ReactNode;
+  readonly submitted: (work: { readonly documentId: string; readonly assignmentId: string; readonly submittedAt: string; readonly replayHref: string }) => ReactNode;
 };
 
 export const WorkFigures = createContext<WorkFigureViews | null>(null);

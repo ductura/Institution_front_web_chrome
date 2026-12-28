@@ -8,7 +8,6 @@
 // unknown assignment → not found. Every path a step opens gets the host's
 // base. "Predano" only with the signed receipt (B-6): step 5 reads it from
 // the server on every visit.
-import { StepFrame } from "@ductura/ui";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -28,6 +27,7 @@ import { StudentDenied } from "../read/denied";
 import DeclarationStep from "./declaration/DeclarationStep";
 import { createStepPorts, type StepPorts } from "./declaration/step-ports";
 import { stepsText } from "./steps/messages.hr";
+import { FlowFrame, type StepNumber } from "./steps/Flow";
 import StepsShell, { StepsLoading } from "./steps/StepsShell";
 import { atOf } from "./steps/time";
 import ReceiptScreen from "./receipt/ReceiptScreen";
@@ -39,6 +39,8 @@ import AfterSubmission from "./history/AfterSubmission";
 import DeclarationCorrection from "./declaration/DeclarationCorrection";
 import RevisionNotice from "./revision/RevisionNotice";
 import SubmitStep from "./submit/SubmitStep";
+import SheetSubmit from "./sheet/SheetSubmit";
+import { pageKindOf } from "../../editor/sheet/kind-port";
 import SlidesSubmit from "../../slides/submit/SlidesSubmit";
 import { workKindOf } from "../../slides/editor/work-kind";
 import { extendedDueOf, submitStageOf, workTypeOf } from "./submit/model";
@@ -53,7 +55,7 @@ type Step = "" | "izjava" | "pregled" | "slanje" | "potvrda";
 
 /** What the checked assignment allows a step to show. */
 type Checked =
-  | { readonly kind: "ready"; readonly course: string; readonly title: string; readonly workState: string; readonly stage: Stage; readonly dueAt: string; readonly extendedDueAt: string | null; readonly slides: boolean; readonly kindLabel?: string }
+  | { readonly kind: "ready"; readonly course: string; readonly title: string; readonly workState: string; readonly stage: Stage; readonly dueAt: string; readonly extendedDueAt: string | null; readonly slides: boolean; readonly sheet: boolean; readonly kindLabel?: string }
   | { readonly kind: "unavailable" };
 
 type Shown<T> = { kind: "loading" } | { kind: "notFound" } | { kind: "denied" } | { kind: "ready"; value: T };
@@ -98,7 +100,7 @@ function useChecked<T>(raw: string, step: Step, then: (checked: Checked, assignm
       if (read.kind === "notFound") return setShown({ kind: "notFound" });
       setName(read.kind === "ready" ? read.title : null);
       const checked: Checked = read.kind === "ready"
-        ? { kind: "ready", course: read.course, title: read.title, workState: read.workState, stage: stageOf(read.workState, read.dueAt, Date.now()), dueAt: read.dueAt, extendedDueAt: extendedDueOf(assignments.ok ? assignments.body : null, assignmentId), slides: workKindOf(assignments, assignmentId) === "slides", kindLabel: workTypeLabel(workTypeOf(assignments.ok ? assignments.body : null, assignmentId) ?? undefined) ?? undefined }
+        ? { kind: "ready", course: read.course, title: read.title, workState: read.workState, stage: stageOf(read.workState, read.dueAt, Date.now()), dueAt: read.dueAt, extendedDueAt: extendedDueOf(assignments.ok ? assignments.body : null, assignmentId), slides: workKindOf(assignments, assignmentId) === "slides", sheet: pageKindOf(assignments, assignmentId) === "spreadsheet", kindLabel: workTypeLabel(workTypeOf(assignments.ok ? assignments.body : null, assignmentId) ?? undefined) ?? undefined }
         : { kind: "unavailable" };
       const value = await then(checked, assignmentId);
       if (live && value !== null) setShown({ kind: "ready", value });
@@ -110,7 +112,7 @@ function useChecked<T>(raw: string, step: Step, then: (checked: Checked, assignm
   return { ...shown, reload: () => setAttempt((n) => n + 1) };
 }
 
-type Loading = { readonly title: string; readonly message: string; readonly label: string; readonly workHref: string };
+type Loading = { readonly title: string; readonly message: string; readonly label: string; readonly workHref: string; readonly current?: StepNumber };
 
 function Shown<T>({ shown, loading, children }: { shown: Shown<T>; loading: Loading; children: (value: T) => ReactNode }) {
   const { base } = useHost();
@@ -191,7 +193,7 @@ export function DeclarationStepPage({ assignmentId, ports: given }: { assignment
   const shown = useChecked(assignmentId, "izjava", opened);
   const ports = useMemo(() => given ?? createStepPorts(), [given]);
   return (
-    <Shown shown={shown} loading={{ title: stepsText.declarationTitle, message: stepsText.loadingRecorded, label: stepsText.declarationTitle, workHref }}>
+    <Shown shown={shown} loading={{ title: stepsText.declarationTitle, message: stepsText.loadingRecorded, label: stepsText.declarationTitle, workHref, current: 2 }}>
       {({ checked, id: assignment, requestedAt }) => (
         <StepsShell step="declaration" work={checked} workHref={workHref} label={stepsText.declarationTitle}
           receiptHref={hrefOf(stepPath(assignment, "potvrda"))} requestedAt={requestedAt} onRetry={shown.reload}
@@ -217,9 +219,9 @@ export function BeforeSubmitStepPage({ assignmentId, declaredFor }: { assignment
     return { ...open, timing };
   });
   return (
-    <Shown shown={shown} loading={{ title: stepsText.panelTitle, message: stepsText.loadingWork, label: stepsText.panelLabel, workHref }}>
+    <Shown shown={shown} loading={{ title: stepsText.panelTitle, message: stepsText.loadingWork, label: stepsText.panelLabel, workHref, current: 3 }}>
       {({ checked, id, requestedAt, timing }) => (
-        <StepsShell step="beforeSubmit" work={checked} workHref={workHref} label={stepsText.beforeSubmitTitle} wide
+        <StepsShell step="beforeSubmit" work={checked} workHref={workHref} label={stepsText.beforeSubmitTitle}
           receiptHref={hrefOf(stepPath(id, "potvrda"))} requestedAt={requestedAt} onRetry={shown.reload}
           revision={<RevisionNotice workHref={workHref} assignmentId={id} resubmitHref={hrefOf(stepPath(id, "slanje"))} />}>
           <BeforeSubmitStep assignmentId={id} declaredFor={declaredFor} hrefOf={hrefOf} workHref={workHref} timing={timing}
@@ -245,18 +247,20 @@ export function SubmitStepPage({ assignmentId }: { assignmentId: string }) {
     return { checked, id, timing: await timingFor(checked, id) };
   });
   return (
-    <Shown shown={shown} loading={{ title: stepsText.panelTitle, message: stepsText.loadingWork, label: stepsText.panelLabel, workHref }}>
+    <Shown shown={shown} loading={{ title: stepsText.panelTitle, message: stepsText.loadingWork, label: stepsText.panelLabel, workHref, current: 4 }}>
       {({ checked, id, timing }) => (
         <StepsShell step="submit" work={checked} workHref={workHref} label={stepsText.panelLabel}
           receiptHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload}
           revision={<RevisionNotice workHref={workHref} assignmentId={id} resubmitHref={null} />}>
-          {/* WEB-V13-PREDAJA: a slides work is submitted by its own step; every other work by the text step. */}
-          {checked.kind === "ready" && checked.slides
+          {checked.kind === "ready" && checked.sheet
+            ? <SheetSubmit key={id} assignmentId={id} title={checked.title} dueAt={checked.dueAt}
+                timing={timing} refreshTiming={() => timingFor(checked, id)} onReload={shown.reload} />
+            : checked.kind === "ready" && checked.slides
             ? <SlidesSubmit assignmentId={id} title={checked.title} dueAt={checked.dueAt}
                 stage={submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, Date.now())} timing={timing} />
             : <SubmitStep assignmentId={id} title={checked.kind === "ready" ? checked.title : ""} dueAt={checked.kind === "ready" ? checked.dueAt : null}
                 stage={checked.kind === "ready" ? submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, Date.now()) : { kind: "unavailable" }}
-                timing={timing} kind={checked.kind === "ready" ? checked.kindLabel : undefined} />}
+                timing={timing} refreshTiming={() => timingFor(checked, id)} kind={checked.kind === "ready" ? checked.kindLabel : undefined} />}
         </StepsShell>
       )}
     </Shown>
@@ -266,7 +270,6 @@ export function SubmitStepPage({ assignmentId }: { assignmentId: string }) {
 /** Step 5, "Potvrda": the receipt from the server on every visit, so a reload shows the same receipt. */
 export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
-  const router = useRouter();
   const hrefOf = useHrefOf();
   const workHref = useWorkHref(assignmentId);
   const [withdrawn, setWithdrawn] = useState(false);
@@ -284,9 +287,9 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
     };
   });
   return (
-    <Shown shown={shown} loading={{ title: receiptText.panelTitle, message: receiptText.loading, label: receiptText.label, workHref }}>
+    <Shown shown={shown} loading={{ title: receiptText.panelTitle, message: receiptText.loading, label: receiptText.label, workHref, current: 5 }}>
       {({ id, receipt, course, title, deadline }) => (
-        <StepFrame backHref={workHref} onBack={() => router.push(workHref)} course={course} title={title} label={receiptText.label}>
+        <FlowFrame workHref={workHref} course={course} title={title} label={receiptText.label}>
           {/* NF-3 PR-11: a signed receipt also reads what was submitted and the summary of the work. PR-12 (answer 1):
               in the pilot the student saves only the PDF with the QR code, so neither the package for the
               registrar nor the portable record is shown here. */}
@@ -298,7 +301,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
           {/* NF-3 PR-13, PR-15: the withdrawal with its reason and next step, and "Moje predaje". */}
           <AfterSubmission assignmentId={id} deadline={deadline} workHref={workHref} receiptHref={hrefOf(stepPath(id, "potvrda"))}
             here={appHref(base, stepPath(id, "potvrda"))} onWithdrawnChange={setWithdrawn} />
-        </StepFrame>
+        </FlowFrame>
       )}
     </Shown>
   );

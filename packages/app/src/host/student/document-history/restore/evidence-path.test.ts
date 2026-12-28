@@ -6,16 +6,17 @@ import type { OpenedWork } from "@/client/evidence-ingest";
 import { decodeBase64 } from "@/client/evidence-ingest";
 import { EvidenceSession } from "@/components/editor/evidence-session";
 import { createBrowserEditStepsV1Replayer } from "@/domain/forensics/replay/edit-steps-v1-browser-replayer";
-import { validateVersionedDocument, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4 } from "@/domain/document";
+import { validateVersionedDocument, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV5 } from "@/domain/document";
 import { FIXTURE_V4 } from "@/domain/document/fixture-v4";
-import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "@/domain/document/revision-zero";
+import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "@/domain/document/revision-zero";
 import { canonicalizeJcs, jcsUtf8Bytes } from "@/domain/forensics/jcs";
 import type { QueuedTransaction } from "@/domain/sync/journal-types";
 import type { Transaction } from "@tiptap/pm/state";
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import {
-  canonicalToTiptap, canonicalToTiptapV3, canonicalToTiptapV4, createEditorExtensions, createEditorExtensionsV3,
-  createEditorExtensionsV4, NO_OBSERVATION, sourceOfChange, tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV4,
+  canonicalToTiptap, canonicalToTiptapV3, canonicalToTiptapV4, canonicalToTiptapV5, createEditorExtensions, createEditorExtensionsV3,
+  createEditorExtensionsV4, createEditorExtensionsV5, NO_OBSERVATION, sourceOfChange, tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV4,
+  tiptapToCanonicalV5,
 } from "@/editor";
 import { createBrowserAcademicReplayer } from "@/domain/forensics/replay/edit-steps-versioned-browser-replayer";
 import { drainJournalFor } from "@/client/evidence-session-deps";
@@ -228,15 +229,27 @@ const checkedV3 = validateVersionedDocument({
 if (!checkedV3.ok || checkedV3.doc.schemaVersion !== 3) throw new Error("v3 restore fixture is not canonical");
 const V3 = checkedV3.doc;
 const V4 = { ...FIXTURE_V4, sources: V3.sources, nodes: [...FIXTURE_V4.nodes, ...V3.nodes] } as CanonicalDocumentV4;
+const struck = [{ type: "text", text: "Ogledna stavka", marks: ["strike"] }];
+const V5 = { ...V4, schemaVersion: 5, nodes: [...V4.nodes,
+  { type: "paragraph", id: "dddddddd-0000-4000-8000-00000000000d", children: struck, align: "center", indent: 5 },
+  { type: "orderedItem", id: "eeeeeeee-0000-4000-8000-00000000000e", children: struck, level: 8 },
+] } as unknown as CanonicalDocumentV5;
+/** The editor's extensions, reader and writer of a version. */
+const KIT = {
+  3: { zero: REVISION_ZERO_V3_SHA256, extensions: () => createEditorExtensionsV3(), read: canonicalToTiptapV3, write: tiptapToCanonicalV3 },
+  4: { zero: REVISION_ZERO_V4_SHA256, extensions: () => createEditorExtensionsV4(), read: canonicalToTiptapV4, write: tiptapToCanonicalV4 },
+  5: { zero: REVISION_ZERO_V5_SHA256, extensions: () => createEditorExtensionsV5(), read: canonicalToTiptapV5, write: tiptapToCanonicalV5 },
+};
 
 describe("restoring the exact canonical version", () => {
-  it.each([V3, V4])("preserves every id, source, atom and cover of v$schemaVersion in a signed segment", async (restored) => {
+  it.each([V3, V4, V5])("preserves every id, source, atom and cover of v$schemaVersion in a signed segment", async (restored) => {
     const version = restored.schemaVersion;
+    const kit = KIT[version];
     const current = { ...restored, sources: [], nodes: [CURRENT.nodes[1]!] } as typeof restored;
-    if (version === 4) delete (current as CanonicalDocumentV4).cover;
+    if (version !== 3) delete (current as CanonicalDocumentV4).cover;
     const work: OpenedWork = {
       ...workFor(CURRENT), document: jcsUtf8Bytes(current), documentHash: sha256(jcsUtf8Bytes(current)),
-      schemaVersion: version, revisionZeroHash: version === 4 ? REVISION_ZERO_V4_SHA256 : REVISION_ZERO_V3_SHA256,
+      schemaVersion: version, revisionZeroHash: kit.zero,
     };
     const journal = openJournal();
     const net = server();
@@ -253,8 +266,7 @@ describe("restoring the exact canonical version", () => {
     });
     expect((await session.load()).kind).toBe("ready");
     const editor = new Editor({
-      element: null, extensions: version === 4 ? createEditorExtensionsV4() : createEditorExtensionsV3(),
-      content: version === 4 ? canonicalToTiptapV4(current as CanonicalDocumentV4) : canonicalToTiptapV3(current as CanonicalDocumentV3),
+      element: null, extensions: kit.extensions(), content: kit.read(current as never),
     });
     editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
     editors.push(editor);
@@ -264,7 +276,7 @@ describe("restoring the exact canonical version", () => {
     const saveUncovered = vi.spyOn(journal, "saveUncovered");
     expect(restorableDocument(JSON.stringify(restored))).toEqual(restored);
     expect(applyRestoredDocument(editor, restored)).toBe(true);
-    const candidate = version === 4 ? tiptapToCanonicalV4(editor.getJSON()) : tiptapToCanonicalV3(editor.getJSON());
+    const candidate = kit.write(editor.getJSON());
     expect(candidate).toEqual({ ok: true, doc: restored });
     expect(update).toHaveBeenCalledTimes(1);
     if (!candidate.ok) throw new Error("not canonical");
@@ -279,9 +291,9 @@ describe("restoring the exact canonical version", () => {
     expect(session.snapshot()).toMatchObject({ receiptVerified: true, state: "SYNCED", stopped: false, unconfirmed: false });
     expect(editor.can().undo()).toBe(true);
     expect(editor.commands.undo()).toBe(true);
-    expect(version === 4 ? tiptapToCanonicalV4(editor.getJSON()) : tiptapToCanonicalV3(editor.getJSON())).toEqual({ ok: true, doc: current });
+    expect(kit.write(editor.getJSON())).toEqual({ ok: true, doc: current });
     expect(editor.commands.redo()).toBe(true);
-    expect(version === 4 ? tiptapToCanonicalV4(editor.getJSON()) : tiptapToCanonicalV3(editor.getJSON())).toEqual({ ok: true, doc: restored });
+    expect(kit.write(editor.getJSON())).toEqual({ ok: true, doc: restored });
   });
 
   it("rejects a different sheet schema or invalid canonical content before applying it", () => {
@@ -292,6 +304,7 @@ describe("restoring the exact canonical version", () => {
     editor.on("update", update);
     expect(applyRestoredDocument(editor, VERSION_1)).toBe(false);
     expect(applyRestoredDocument(editor, V3)).toBe(false);
+    expect(applyRestoredDocument(editor, V5)).toBe(false);
     const repeated = { ...V4, nodes: [V4.nodes[0]!, V4.nodes[0]!] };
     expect(applyRestoredDocument(editor, repeated)).toBe(false);
     expect(restorableDocument(JSON.stringify(repeated))).toBeNull();

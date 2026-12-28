@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -230,15 +230,15 @@ describe("source parity (Ductus 393b8e0)", () => {
     else expect(outcome).toEqual(expected);
   });
 
-  it("a page address never reaches the body as anything but a listed template (property)", () => {
-    fc.assert(fc.property(fc.oneof(fc.string(), fc.string({ unit: "grapheme" }), fc.constantFrom(...PROBLEM_REPORT_ROUTES)), (path) => {
+  it("a page address never reaches the body as anything but a listed template (property)", async () => {
+    await fc.assert(fc.property(fc.oneof(fc.string(), fc.string({ unit: "grapheme" }), fc.constantFrom(...PROBLEM_REPORT_ROUTES)), (path) => {
       const route = problemReportRoute(path);
       expect(route === null || (PROBLEM_REPORT_ROUTES as readonly string[]).includes(route)).toBe(true);
     }));
   });
 
-  it("any user agent gives a family of four and a major of 0 to 999 or null (property)", () => {
-    fc.assert(fc.property(fc.string(), (ua) => {
+  it("any user agent gives a family of four and a major of 0 to 999 or null (property)", async () => {
+    await fc.assert(fc.property(fc.string(), (ua) => {
       const { family, major } = browserFromUserAgent(ua);
       expect(["chromium", "firefox", "safari", "other"]).toContain(family);
       expect(major === null || (Number.isInteger(major) && major >= 0 && major <= 999)).toBe(true);

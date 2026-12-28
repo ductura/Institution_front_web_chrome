@@ -16,9 +16,9 @@
   /* Glass (25 Nov 2026, prototype.css). The blur is on a layer under the content,
      so the drawer never becomes the containing block of a fixed popover inside it. */
   isolation: isolate;
-  background: var(--glass-fill), var(--glass-raised);
+  background: var(--dialog-fill), var(--dialog-base);
   color: var(--ink);
-  box-shadow: var(--glass-sheen), var(--glass-float);
+  box-shadow: var(--dialog-sheen), var(--glass-float);
   overflow: auto;
 }
 
@@ -28,8 +28,8 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
 }
 
 .left {
@@ -79,7 +79,7 @@
 
 .title {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-ui);
   font-weight: 600;
 }
 
@@ -112,4 +112,12 @@
     transition: opacity var(--motion-feedback, 280ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
     @starting-style { opacity: 0; }
   }
+}
+
+/* CRNI-DIJALOZI: over the dark editor every window is opaque and near black, never grey glass. */
+:global(:root[data-editor-look]:not([data-theme="light"])) .drawer:not(.inline) {
+  background: var(--menu-ground);
+  box-shadow: var(--menu-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

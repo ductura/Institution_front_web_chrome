@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 
 import { Button, FileInput, LinkArrow, TextArea, TextField } from "@ductura/ui";
 
+import { LoadAlert } from "../../../states/States";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { protoDateTime } from "../../home/format";
 import {
@@ -16,6 +17,8 @@ import {
 } from "./model";
 import { fileToBase64, planPort, type PlanPort, type PlanRead, type PlanWrite, type Role } from "./port";
 import { weeklyPlanText as t } from "./messages.hr";
+import { StudentWeeks, type TaskLinks } from "./StudentWeeks";
+import sections from "../CourseSections.module.css";
 import own from "../courses.module.css";
 import page from "../coursePage.module.css";
 
@@ -27,14 +30,18 @@ export type WeeklyPlanProps = {
   assignments?: readonly PlanAssignmentChoice[];
   port?: PlanPort;
   onPublished?: (published: boolean) => void;
+  /** Student only: no week is published yet. A page that takes it says so itself, and nothing is drawn here. */
+  onEmpty?: (empty: boolean) => void;
   onMaterials?: (available: boolean) => void;
-  taskLinks?: ReadonlyMap<string, { href: string; detail: string }>;
+  taskLinks?: TaskLinks;
+  /** Student only: marks the week that runs. */
+  now?: number;
 };
 
 type Note = { tone: "status" | "alert"; text: string };
 const dayHr = (iso: string): string => { const [y, m, d] = iso.split("-"); return `${Number(d)}. ${Number(m)}. ${y}.`; };
 
-function MaterialRow({ courseId, m, onRemove, busy }: { courseId: string; m: Material; onRemove?: () => void; busy?: boolean }) {
+function MaterialRow({ courseId, m, onRemove, busy }: { courseId: string; m: Material; onRemove: () => void; busy: boolean }) {
   const href = materialHref(courseId, m);
   const size = sizeLabel(m.byteSize);
   return (
@@ -44,37 +51,13 @@ function MaterialRow({ courseId, m, onRemove, busy }: { courseId: string; m: Mat
       {href === null ? null : /^https?:/i.test(href)
         ? <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t.openNamedNewTab.replace("{title}", m.title)}>{t.open}<LinkArrow external /></a>
         : <a href={href} rel="noopener noreferrer" aria-label={t.openNamed.replace("{title}", m.title)}>{t.open}</a>}
-      {onRemove === undefined ? null : <> <Button tone="secondary" busy={busy} onClick={onRemove} aria-label={t.removeNamed.replace("{title}", m.title)}>{busy ? t.removing : t.remove}</Button></>}
+      {" "}<Button tone="secondary" busy={busy} onClick={onRemove} aria-label={t.removeNamed.replace("{title}", m.title)}>{busy ? t.removing : t.remove}</Button>
     </li>
   );
 }
 
-const materialTarget = (week: Week, first?: Week) =>
-  week === first ? "kolegij-materijali" : `kolegij-materijali-${week.weekNumber}`;
-
-function MaterialHeading({ week, available }: { week: Week; available: Week[] }) {
-  const index = available.indexOf(week);
-  if (index < 0) return <h4>{t.materials}</h4>;
-  const first = available[0];
-  return (
-    <div className={page.materialHeading}>
-      <h4 id={materialTarget(week, first)} tabIndex={-1} className={page.target}>{t.materials}</h4>
-      {available.length > 1 && <div>
-        {[available[index - 1], available[index + 1]].map(other => other && (
-          <a key={other.weekNumber} href={`#${materialTarget(other, first)}`}
-            aria-label={`${t.materials}, ${weekLabel(other)}`}>
-            {t.week.replace("{n}", String(other.weekNumber))}
-          </a>
-        ))}
-      </div>}
-    </div>
-  );
-}
-
-function WeekView({ courseId, w, edit, onEdit, onRemove, removing, taskLinks, available }: {
-  available: Week[];
-  taskLinks?: WeeklyPlanProps["taskLinks"];
-  courseId: string; w: Week; edit?: boolean; onEdit?: () => void; onRemove?: (m: Material) => void; removing?: string | null;
+function WeekView({ courseId, w, onEdit, onRemove, removing }: {
+  courseId: string; w: Week; onEdit: () => void; onRemove: (m: Material) => void; removing: string | null;
 }) {
   const id = useId();
   return (
@@ -82,25 +65,20 @@ function WeekView({ courseId, w, edit, onEdit, onRemove, removing, taskLinks, av
       <div className={page.head}>
         <h3 id={`${id}-h`}>{weekLabel(w)}</h3>
         {w.startsOn === null ? null : <span className={page.muted}>{t.startsOn.replace("{date}", dayHr(w.startsOn))}</span>}
-        {edit && onEdit !== undefined ? <Button tone="secondary" onClick={onEdit} aria-label={t.editNamed.replace("{week}", weekLabel(w))}>{t.edit}</Button> : null}
+        <Button tone="secondary" onClick={onEdit} aria-label={t.editNamed.replace("{week}", weekLabel(w))}>{t.edit}</Button>
       </div>
       {w.note === null ? null : <p>{w.note}</p>}
-      <MaterialHeading week={w} available={available} />
+      <h4>{t.materials}</h4>
       {w.materials.length === 0 ? <p className={own.note}>{t.noMaterials}</p> : (
         <ul className={page.lit}>
           {w.materials.map((m) => <MaterialRow key={m.materialId} courseId={courseId} m={m} busy={removing === m.materialId}
-            onRemove={edit && onRemove !== undefined ? () => onRemove(m) : undefined} />)}
+            onRemove={() => onRemove(m)} />)}
         </ul>
       )}
       <h4>{t.assignments}</h4>
       {w.assignments.length === 0 ? <p className={own.note}>{t.noAssignments}</p> : (
         <ul className={page.lit}>
-          {w.assignments.map(a => {
-            const link = taskLinks?.get(a.assignmentId);
-            if (!link) return <li key={a.assignmentId}><b>{a.title}</b> <span className={page.muted}>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span></li>;
-            return <li key={a.assignmentId}><a href={link.href}><b>{a.title}</b><LinkArrow /></a>{" "}
-              {link.detail && <span className={page.muted}>{link.detail}</span>}</li>;
-          })}
+          {w.assignments.map(a => <li key={a.assignmentId}><b>{a.title}</b> <span className={page.muted}>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span></li>)}
         </ul>
       )}
     </li>
@@ -210,9 +188,10 @@ function WeekForm({ courseId, week, plan, choices, port, onDone, onCancel }: {
 }
 
 /** The weekly plan of one course: read-only for the student, editable for the teacher of the course. */
-export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, onPublished, onMaterials, taskLinks }: WeeklyPlanProps) {
+export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, onPublished, onEmpty, onMaterials, taskLinks, now = Date.now() }: WeeklyPlanProps) {
   const [read, setRead] = useState<PlanRead | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [asked, setAsked] = useState(false);
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -222,7 +201,7 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, 
   useEffect(() => {
     let current = true;
     setRead(null);
-    void port.read(role, courseId).then((r) => { if (current) setRead(r); });
+    void port.read(role, courseId).then((r) => { if (current) { setRead(r); setAsked(false); } });
     return () => { current = false; };
   }, [courseId, role, port, attempt]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
@@ -242,15 +221,16 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, 
   const teacher = role === "teacher";
   const weeks = plan === null ? [] : sortedWeeks(plan.weeks);
   useEffect(() => { onPublished?.(weeks.length > 0); }, [onPublished, weeks.length]);
-  // Only link to weeks containing a usable student resource. No second request or duplicate file list.
-  const available = teacher ? [] : weeks.filter(w => w.materials.some(m => materialHref(courseId, m) !== null));
-  useEffect(() => { onMaterials?.(available.length > 0); }, [onMaterials, available.length]);
+  const hasMaterials = !teacher && weeks.some((w) => w.materials.some((m) => materialHref(courseId, m) !== null));
+  useEffect(() => { onMaterials?.(hasMaterials); }, [onMaterials, hasMaterials]);
+  const empty = plan !== null && weeks.length === 0;
+  useEffect(() => { onEmpty?.(empty); }, [onEmpty, empty]);
+  const again = asked && read === null;
   const editedWeek = plan !== null && typeof editing === "number" ? plan.weeks.find((w) => w.weekNumber === editing) ?? null : null;
 
-  return (
-    <section className={own.course} aria-labelledby="kolegij-tjedni-plan" data-testid="tjedni-plan" data-role={role}>
-      <div className={page.head}><h2 id="kolegij-tjedni-plan" className={teacher ? undefined : page.target} tabIndex={teacher ? undefined : -1}>{t.title}</h2></div>
-      {read === null ? <p className={own.note} role="status">{t.loading}</p> : null}
+  const state = (
+    <>
+      {read === null && !again ? <p className={own.note} role="status">{t.loading}</p> : null}
       {read?.kind === "signedOut" ? (
         <>
           <p className={own.note} role="alert">{t.signedOut}</p>
@@ -259,23 +239,29 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, 
       ) : null}
       {read?.kind === "forbidden" ? <p className={own.note} role="alert">{t.forbidden}</p> : null}
       {read?.kind === "missing" ? <p className={own.note} role="alert">{t.missing}</p> : null}
-      {read?.kind === "unavailable" ? (
-        <>
-          <p className={own.note} role="alert">{t.unavailable}</p>
-          <Button tone="secondary" onClick={reload}>{t.retry}</Button>
-        </>
-      ) : null}
+      {read?.kind === "unavailable" || again ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setAsked(true); reload(); }, busy: again ? t.loading : undefined }} /> : null}
+    </>
+  );
+  // The student gets the heading only with a plan under it; until then one line. The page says once what is not published yet.
+  if (!teacher && weeks.length === 0) {
+    return empty && onEmpty !== undefined ? null : <div className={sections.line} data-testid="tjedni-plan" data-role={role}>{state}{empty ? <p className={own.note}>{t.empty}</p> : null}</div>;
+  }
+
+  return (
+    <section className={teacher ? own.course : sections.section} aria-labelledby="kolegij-tjedni-plan" data-testid="tjedni-plan" data-role={role}>
+      <div className={teacher ? page.head : sections.head}><h2 id="kolegij-tjedni-plan" tabIndex={teacher ? undefined : -1}>{t.title}</h2></div>
+      {state}
       {note === null ? null : <p className={own.note} role={note.tone === "alert" ? "alert" : "status"} data-testid="tjedni-plan-poruka">{note.text}</p>}
       {note?.text === t.unconfirmed || note?.text === t.materialUnconfirmed || note?.text === t.removeUnconfirmed ? <Button tone="secondary" onClick={reload}>{t.reload}</Button> : null}
       {plan === null ? null : (
         <>
-          {weeks.length === 0 ? <p className={own.note}>{teacher ? t.emptyTeacher : t.empty}</p> : (
-            <ol className={teacher ? page.tasks : `${page.tasks} ${page.studentWeeks}`} aria-label={t.title}>
+          {weeks.length === 0 ? <p className={own.note}>{t.emptyTeacher}</p> : teacher ? (
+            <ol className={page.tasks} aria-label={t.title}>
               {weeks.map((w) => editing === w.weekNumber
                 ? <li key={w.weekNumber}><WeekForm courseId={courseId} week={editedWeek} plan={plan} choices={assignments} port={port} onDone={done} onCancel={() => setEditing(null)} /></li>
-                : <WeekView key={w.weekNumber} available={available} taskLinks={teacher ? undefined : taskLinks} courseId={courseId} w={w} edit={teacher} onEdit={() => { setEditing(w.weekNumber); setNote(null); }} onRemove={(m) => void remove(m)} removing={removing} />)}
+                : <WeekView key={w.weekNumber} courseId={courseId} w={w} onEdit={() => { setEditing(w.weekNumber); setNote(null); }} onRemove={(m) => void remove(m)} removing={removing} />)}
             </ol>
-          )}
+          ) : <StudentWeeks courseId={courseId} weeks={weeks} taskLinks={taskLinks} now={now} />}
           {teacher && editing === "new" ? <WeekForm courseId={courseId} week={null} plan={plan} choices={assignments} port={port} onDone={done} onCancel={() => { setEditing(null); opener.current?.focus(); }} /> : null}
           {teacher && editing === null ? <Button ref={opener} tone="secondary" onClick={() => { setEditing("new"); setNote(null); }}>{t.addWeek}</Button> : null}
         </>

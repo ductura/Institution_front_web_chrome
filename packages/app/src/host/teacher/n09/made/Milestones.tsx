@@ -1,0 +1,75 @@
+import type { JcsJsonValue } from "@/domain/forensics/jcs";
+import { useMemo } from "react";
+import { LinkArrow } from "@ductura/ui";
+import type { ReplayPlayer } from "@/client/replay-record/replay-player";
+import { nodeText, replayBlocks } from "@/components/replay/replay-view";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+import { EventIcon } from "../../work-overview/EventIcon";
+import { eventMessages } from "../event.messages.hr";
+import { KindIcon } from "../KindIcon";
+import { sessionAt, sessionDate, sessionDay, type SessionSpan } from "../model";
+import type { SubmissionEvent, Submissions } from "../submissions";
+import { milestones } from "./milestone-events";
+import { madeMessages } from "./messages.hr";
+import styles from "./Milestones.module.css";
+
+const labels = {
+  text: ["type", "Prvi tekst"],
+  import: ["work", "Uvezen sadržaj"],
+  suggestion: ["replace", "Prihvaćen prijedlog nastavnika"],
+  return: ["replace", "Ponovna izmjena odlomka"],
+  first: ["check", "Prva predaja"],
+  submission: ["check", "Predaja rada"],
+} as const;
+
+// Read the actual block types: replayBlocks projects tables and images onto empty paragraphs.
+function twoParagraphs(doc: JcsJsonValue, a: string, b: string) {
+  if (!doc || typeof doc !== "object" || Array.isArray(doc) || !Array.isArray(doc.content)) return false;
+  const found = new Set<string>();
+  for (const block of doc.content) {
+    if (!block || typeof block !== "object" || Array.isArray(block)) continue;
+    const { attrs } = block;
+    if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) continue;
+    const id = attrs.nodeId;
+    if (id !== a && id !== b) continue;
+    if (block.type !== "paragraph" || found.has(id)) return false;
+    found.add(id);
+  }
+  return found.size === 2;
+}
+
+export function Milestones({ player, spans, texts, sent, submissions, onOpen }: {
+  player: Extract<ReplayPlayer, { ok: true }>;
+  spans: readonly SessionSpan[];
+  texts: ReadonlyMap<number, { inserted: string }>;
+  sent: Submissions;
+  submissions: readonly SubmissionEvent[];
+  onOpen: (from: HTMLElement, change: number) => void;
+}) {
+  const items = useMemo(() => {
+    const start = replayBlocks(player.documentAt(0));
+    return milestones(player.entries, texts, sent, submissions, start !== null && start.every((node) => !nodeText(node).trim()),
+      (index, a, b) => twoParagraphs(player.documentAt(index), a, b));
+  }, [player, texts, sent, submissions]);
+  if (!items.length) return null;
+  return (
+    <ol className={styles.strip} aria-label="Ključni trenuci rada">
+      {items.map(({ kind, index, evidence }) => {
+        const [icon, label] = labels[kind];
+        const span = sessionAt(spans, index);
+        const level = kind === "return" ? "Izvedeno iz redoslijeda izmjena dvaju odlomaka." : evidence && eventMessages.level(evidence);
+        const mark = kind === "return" ? "izvedeno" : evidence && messagesHr.summary.evidenceKinds[evidence];
+        return (
+          <li key={kind}>
+            <button type="button" data-moment={kind} aria-description={level} onClick={(event) => onOpen(event.currentTarget, index)}>
+              {kind === "import" ? <EventIcon kind="import" /> : <KindIcon name={icon} />}
+              <strong>{label}{mark && <span aria-hidden="true" title={level}> ({mark})</span>}</strong>
+              <span title={span ? sessionDate(span.startedAt) : undefined}>{span ? `${sessionDay(span.startedAt)}, ${madeMessages.session(span.number).toLowerCase()}` : `Promjena ${index}`}</span>
+              <em aria-hidden="true">Otvori<LinkArrow /></em>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

@@ -3,10 +3,11 @@
 import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV3 } from "@/editor";
 import { takeAskedComment } from "../comments/ask-comment";
+import { MAX_STASH, parseStash, readJson, storageKey } from "../left/left-model";
 import { VariantDialog } from "./VariantDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -17,6 +18,7 @@ let root: Root | null = null;
 let editor: Editor | null = null;
 let closed = false;
 afterEach(() => {
+  vi.restoreAllMocks();
   act(() => root?.unmount());
   root = null; editor?.destroy(); editor = null; closed = false;
   document.body.replaceChildren(); localStorage.clear(); takeAskedComment();
@@ -62,6 +64,37 @@ describe("Druga varijanta odlomka", () => {
     expect(paragraph.firstChild!.marks.map((mark) => mark.type.name)).toEqual(["bold"]);
     expect(kept()).toContain("Važna ogledna rečenica.");
     expect(closed).toBe(true);
+  });
+
+  const key = storageKey("stash", "w");
+  const snippets = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), text: "Isječak " + i, at: "t" }));
+
+  it("uses the last free slot for the full original, including a surrogate pair at the former limit", () => {
+    const original = "a".repeat(19_999) + "🙂 kraj";
+    open([{ type: "paragraph", content: [text(original)] }], 3);
+    const previous = snippets(MAX_STASH - 1);
+    localStorage.setItem(key, JSON.stringify(previous));
+    write("Druga verzija.");
+    press("Zamijeni odlomak");
+    const saved = readJson(localStorage, key, parseStash, []);
+    expect(saved[0]?.text).toBe(original);
+    expect(saved.slice(1)).toEqual(previous);
+    expect(editor!.state.doc.textContent).toBe("Druga verzija.");
+    expect(closed).toBe(true);
+  });
+
+  it.each(["full", "quota"])("leaves the paragraph and all previous snippets alone on %s", reason => {
+    open([{ type: "paragraph", content: [text("Izvorni tekst.")] }], 3);
+    const previous = JSON.stringify(snippets(reason === "full" ? MAX_STASH : 1));
+    localStorage.setItem(key, previous);
+    if (reason === "quota") vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("QuotaExceededError"); });
+    write("Druga verzija.");
+    press("Zamijeni odlomak");
+    expect(dialog()!.textContent).toContain(reason === "full" ? "Isječci su puni" : "Odlomak nije zamijenjen");
+    expect(editor!.state.doc.textContent).toBe("Izvorni tekst.");
+    expect(localStorage.getItem(key)).toBe(previous);
+    expect(document.querySelector("textarea")!.value).toBe("Druga verzija.");
+    expect(closed).toBe(false);
   });
 
   it("leaves the text alone when the changed part holds a footnote", () => {

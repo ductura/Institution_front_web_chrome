@@ -17,6 +17,7 @@ import type { EvidenceEventV3 } from "../evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
 import { canonicalToTiptap, tiptapToCanonical } from "../../../editor/interop";
 import { createEditorExtensions } from "../../../editor/schema";
+import { settleBlocks } from "./block-cache";
 
 /**
  * Rules of the `ductus-edit-steps-v1` replayer (B-12, first step), shared by
@@ -98,7 +99,24 @@ function schema(): Schema {
  * its UTF-8 bytes are the same in every encoder.
  */
 export function removedRangeCanonical(document: PmNode, from: number, to: number): string {
-  return canonicalizeJcs(document.slice(from, to).toJSON());
+  const slice = document.slice(from, to).toJSON() as SliceJson | null;
+  // The attribute `content` came to v4 after works were already written: a range without formatted footnotes keeps the
+  // bytes it always had, and one with any names the attribute on every footnote. The server reads both forms.
+  return canonicalizeJcs((slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice)) as JcsJsonValue);
+}
+
+type SliceJson = { type?: string; attrs?: Record<string, unknown>; content?: SliceJson[] };
+
+const hasFootnoteContent = (node: SliceJson): boolean =>
+  node.type === "footnote" ? (node.attrs?.content ?? null) !== null : (node.content ?? []).some(hasFootnoteContent);
+
+/** A copy: ProseMirror's JSON holds the attributes of the document itself. */
+function withoutFootnoteContent(node: SliceJson): SliceJson {
+  if (node.type === "footnote") {
+    const { content: _none, ...attrs } = node.attrs ?? {};
+    return { ...node, attrs };
+  }
+  return node.content === undefined ? node : { ...node, content: node.content.map(withoutFootnoteContent) };
 }
 
 const isHigh = (unit: number) => unit >= 0xd800 && unit <= 0xdbff;
@@ -237,9 +255,7 @@ function* applyStep(document: PmNode, step: EditStepV1): Generator<RemovedRangeC
   // ProseMirror does not know `removedSha256`; the rest is its own JSON.
   const pmJson: Record<string, unknown> = { ...step };
   delete pmJson.removedSha256;
-  const next = applyPmStep(document, pmJson);
-  next.check();
-  return next;
+  return settleBlocks(applyPmStep(document, pmJson));
 }
 
 export function applyPmStep(document: PmNode, pmJson: Record<string, unknown>): PmNode {

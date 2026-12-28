@@ -1,4 +1,4 @@
-import { Button, CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, type CalmFilter } from "@ductura/ui";
+import { Button, CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, RowAction, type CalmFilter } from "@ductura/ui";
 import { useState, type ReactNode } from "react";
 
 import type { CatalogState } from "./coverage";
@@ -17,7 +17,7 @@ const FILTERS: readonly CalmFilter[] = [
 
 function Filters({ filters = FILTERS, start = "all" }: { filters?: readonly CalmFilter[]; start?: string }) {
   const [value, setValue] = useState(start);
-  return <CalmFilters label="Prikaz zadataka" filters={filters} value={value} onChange={setValue} />;
+  return <CalmFilters label="Prikaz zadataka" filters={filters} value={value} onChange={setValue} end="Po roku" />;
 }
 
 const tasks = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "zadatak" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "zadatka" : "zadataka"}`;
@@ -27,6 +27,18 @@ function Time({ time, day }: { time: string; day: string }) {
 }
 
 const act = (label: string, disabled = false) => <Button tone="secondary" onClick={none} disabled={disabled}>{label}</Button>;
+
+/** Look A: a row of 56 px with one datum and one action at the right, on a phone too. */
+function LineRows({ disabled = false }: { disabled?: boolean }) {
+  const openWork = (name: string) => <RowAction href="#otvori" disabled={disabled} label={`Otvori rad ${name}`}>Otvori</RowAction>;
+  return (
+    <CalmRows line label="Radovi">
+      <CalmRow title="Esej o Marulu" meta="Hrvatski jezik, nije započet" trail="18. 12. u 23:59" actions={openWork("Esej o Marulu")} />
+      <CalmRow title="Seminar o ekologiji" meta="Biologija, u tijeku" trail="21. 12. u 12:00" actions={openWork("Seminar o ekologiji")} marks={{ "data-selected": "" }} />
+      <CalmRow title="Bilješke s predavanja" meta="Povijest, predano 10. 12." actions={openWork("Bilješke s predavanja")} />
+    </CalmRows>
+  );
+}
 
 function Rows({ dense = false }: { dense?: boolean }) {
   return (
@@ -43,7 +55,8 @@ export const calmEntries = {
     prazno: () => <Filters filters={FILTERS.map((filter) => ({ ...filter, count: 0, disabled: filter.value !== "all" }))} />,
     učitavanje: () => <p role="status">Učitavam prikaze…</p>,
     greška: () => <p role="alert">Prikazi se nisu učitali. Pokušaj ponovno.</p>,
-    puno: () => <Filters start="week" />,
+    // The second row: counts that are not known yet are left out.
+    puno: () => <><Filters start="week" /><Filters filters={FILTERS.map(({ value, label }) => ({ value, label }))} /></>,
     onemogućeno: () => <Filters filters={FILTERS.map((filter) => ({ ...filter, disabled: filter.value === "submitted" }))} />,
   } satisfies Entry,
   CalmGroup: {
@@ -57,7 +70,7 @@ export const calmEntries = {
     prazno: () => <CalmRows label="Zadaci (prazno)"><CalmRow title="Nema zadataka" meta="Kad nastavnik objavi zadatak, pojavit će se ovdje." /></CalmRows>,
     učitavanje: () => <CalmRows label="Zadaci (učitavanje)"><CalmRow title="Učitavam zadatke…" /></CalmRows>,
     greška: () => <CalmRows label="Zadaci (greška)"><CalmRow title="Zadaci se nisu učitali" meta="Pokušaj ponovno za trenutak." actions={act("Pokušaj ponovno")} /></CalmRows>,
-    puno: () => <Rows dense />,
+    puno: () => <><Rows dense /><LineRows /></>,
     onemogućeno: () => <CalmRows label="Zadaci (samo za čitanje)"><CalmRow title="Esej o Marulu" meta="Hrvatski jezik, zaključano" actions={act("Otvori zadatak", true)} /></CalmRows>,
   } satisfies Entry,
   CalmRow: {
@@ -71,6 +84,13 @@ export const calmEntries = {
       </CalmRows>
     ),
     onemogućeno: () => <CalmRows label="Redak (samo za čitanje)"><CalmRow title="Esej o Marulu" meta="Zaključano" actions={act("Otvori", true)} /></CalmRows>,
+  } satisfies Entry,
+  RowAction: {
+    prazno: () => <RowAction href="#novi">Napiši prvi rad</RowAction>,
+    učitavanje: () => <RowAction busy onClick={none}>Pokušaj ponovno</RowAction>,
+    greška: () => <p role="alert">Popis se nije učitao. <RowAction onClick={none}>Pokušaj ponovno</RowAction></p>,
+    puno: () => <LineRows />,
+    onemogućeno: () => <LineRows disabled />,
   } satisfies Entry,
   Highlight: {
     prazno: () => <p>Stranica bez jedne najvažnije stvari nema istaknutu plohu.</p>,

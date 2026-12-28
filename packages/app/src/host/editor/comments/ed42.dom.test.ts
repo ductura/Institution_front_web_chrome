@@ -4,11 +4,14 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
-import { moreSelect, openMore, pressMore } from "./more-window.test-utils";
+import { moreSelect, openMore, pickMore, pressMore } from "./more-window.test-utils";
 import { ORIGIN, fakeRoute } from "./fake-route.test";
 import { changedBlocks, type MyChangesSnapshot } from "./my-changes";
+import { claimDevice } from "@/client/device-forget";
+
 import { readSeen, writeSeen, type SeenStorage } from "./seen-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,9 +74,11 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; localStorage.clear(); vi.unstubAllGlobals(); });
 
-  const mount = async (read: typeof fetch = async () => json(SNAPSHOT)) => {
+  const assignmentId = "00000000-0000-4000-8000-0000000000a1";
+  const mount = async (read: typeof fetch = async () => json(SNAPSHOT), history?: () => Response) => {
     const route = fakeRoute();
-    const fetchImpl: typeof fetch = (url, init) => {
+    const fetchImpl: typeof fetch = async (url, init) => {
+      if (history && String(url) === ORIGIN + `/api/v1/student/assignments/${assignmentId}/submission/history`) return history();
       if (String(url) === ORIGIN + ROUND) return read(url, init);
       return route.fetchImpl(url, init);
     };
@@ -82,10 +87,44 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(CommentsHost, { editor: null, documentId: DOC, session: null, submitted: false })); });
+    await act(async () => { root?.render(h(CommentsHost, { editor: null, documentId: DOC, session: null, submitted: false, ...(history ? { notesId: assignmentId } : {}) })); });
     return host;
   };
   const button = (host: HTMLElement, label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement | undefined;
+
+  const historyOf = (documentId: string) => {
+    const vector = vectors.find((v) => v.route === "student.submission-history.get" && v.name === "history")!;
+    const body = vector.response.body as { events: { receipt: { payload: object } }[] };
+    const submission = body.events[0]!;
+    return json({ ...body, events: [{ ...submission, at: "2026-11-20T10:05:00.000Z",
+      receipt: { ...submission.receipt, payload: { ...submission.receipt.payload, documentId } } }] });
+  };
+
+  it("offers feedback since a confirmed submission separately from the last visit, only on opening the filters", async () => {
+    const history = vi.fn(() => historyOf(DOC));
+    localStorage.setItem(KEY, String(Date.parse("2026-11-20T10:01:00.000Z")));
+    const host = await mount(undefined, history);
+    expect(history).not.toHaveBeenCalled();
+    await openMore();
+    const turn = [...moreSelect(t.moreWindow.turn)!.options].map((o) => o.textContent);
+    expect(turn).toContain(t.filters.fresh(2));
+    expect(turn).toContain(t.filters.sinceSubmission(1));
+    expect(host.textContent).toContain("Rad je ponovno u uređivanju");
+    await pickMore(t.moreWindow.turn, "submission");
+    expect(host.querySelectorAll("li[data-cid]")).toHaveLength(1);
+    expect(host.textContent).toContain("Jasan uvod.");
+    await pickMore(t.moreWindow.turn, "new");
+    expect(host.querySelectorAll("li[data-cid]")).toHaveLength(2);
+    expect(history).toHaveBeenCalledOnce();
+  });
+
+  it("never offers a submission filter from another document's receipt", async () => {
+    const history = vi.fn(() => historyOf("another-work"));
+    await mount(undefined, history);
+    await openMore();
+    expect(history).toHaveBeenCalledOnce();
+    expect(moreSelect(t.moreWindow.turn)?.querySelector('[value="submission"]') ?? null).toBeNull();
+  });
 
   it("marks as new only what the mentor wrote after the last visit", async () => {
     // The mentor's two threads are at 10:05 and 10:10; the last visit was at 10:07.
@@ -96,15 +135,47 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
     expect(turn).toContain(t.filters.fresh(1));
   });
 
-  it("claims nothing new on the first visit and records the visit when the card closes", async () => {
+  it("claims nothing new on the first visit and records the visit once the list is read", async () => {
     const host = await mount();
     await openMore();
     expect(host.textContent).not.toContain(t.filters.fresh(1));
     expect(host.textContent).not.toContain(t.filters.fresh(2));
-    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(Number(localStorage.getItem(KEY))).toBeGreaterThan(0);
+  });
+
+  it("keeps what was new marked while the card is open, though the visit is already recorded", async () => {
+    const before = Date.parse("2026-11-20T10:07:00.000Z");
+    localStorage.setItem(KEY, String(before));
+    await mount();
+    expect(Number(localStorage.getItem(KEY))).toBeGreaterThan(before);
+    await openMore();
+    expect([...moreSelect(t.moreWindow.turn)!.options].map((o) => o.textContent)).toContain(t.filters.fresh(1));
+  });
+
+  it("writes nothing when the card closes or the page ends, nor for a device that is no longer the same person's", async () => {
+    claimDevice("a".repeat(64));
+    await mount();
+    localStorage.clear();
+    window.dispatchEvent(new Event("pagehide"));
     act(() => root?.unmount());
     root = undefined;
-    expect(Number(localStorage.getItem(KEY))).toBeGreaterThan(0);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("writes nothing when the list is read after the device changed hands", async () => {
+    claimDevice("a".repeat(64));
+    let answer: (response: Response) => void = () => {};
+    const slow = new Promise<Response>((done) => { answer = done; });
+    const route = fakeRoute();
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
+    vi.stubGlobal("fetch", (async (url, init) => { await slow; return route.fetchImpl(url, init); }) as typeof fetch);
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(CommentsHost, { editor: null, documentId: DOC, session: null, submitted: false })); });
+    claimDevice("b".repeat(64));
+    await act(async () => { answer(json(SNAPSHOT)); await new Promise((done) => setTimeout(done, 20)); });
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   const readRound = async (result: () => Response | Promise<Response> = () => json(SNAPSHOT)) => {

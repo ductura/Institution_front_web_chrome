@@ -8,7 +8,7 @@
 // version on this device (INT-16). Only the check of the work differs: the slide count against
 // the assignment's range (requirements.ts). Withdrawal and the history of submissions (step 5,
 // AfterSubmission) do not depend on the kind of document and stay as they are.
-import { Button, Dialog, StepActions, StepKv, StepLoading, StepPanel, StepSpinner, StepCheck } from "@ductura/ui";
+import { Button, Dialog, StepSpinner, StepCheck } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -20,7 +20,13 @@ import { readSubmissionState, submitWork, type LocalCall, type SubmitInput, type
 import { routerPath } from "../../../bases";
 import { useHost } from "../../context";
 import { oneAtATime, whileShown } from "../../student/submission/work-read";
+import { Fact } from "../../student/look/Look";
+import look from "../../student/look/look.module.css";
+import { FlowFoot, FlowLoading, FlowNote, FlowStep } from "../../student/submission/steps/Flow";
+import flow from "../../student/submission/steps/flow.module.css";
 import { clockOf, dayOf } from "../../student/submission/steps/time";
+import { deadlineNow } from "../../student/submission/submit/time-left";
+import TimeLeft from "../../student/submission/submit/TimeLeft";
 import { submitText as t } from "../../student/submission/submit/messages.hr";
 import { atOf, fill, nextOf, thousands, type Answer, type Known, type Next, type SubmitStage } from "../../student/submission/submit/model";
 import OutcomePanel, { OUTCOME_ID } from "../../student/submission/submit/OutcomePanel";
@@ -213,68 +219,72 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
   const panelTag = offline ? t.offlineTag : timingTag(timing);
   const goBack = () => router.push(routerPath(href(`${idPath}/predaja/pregled`)));
   const late_line = lateLine(timing);
+  const due = deadlineNow(timing, dueAt);
   const openDialog = () => { if (!canSend) return; setLateOk(false); setDialog(true); };
 
   return (
-    <div style={{ display: "contents" }}>
-      {work.kind === "loading" && <StepPanel title={t.panelTitle} busy><StepLoading message={s.loading} /></StepPanel>}
+    <div className={flow.whole}>
+      {work.kind === "loading" && <FlowLoading title={t.panelTitle} message={s.loading} current={4} />}
       {work.kind === "unavailable" && (
-        <StepPanel title={t.panelTitle}>
+        <FlowStep title={t.panelTitle} current={4}><FlowNote>
           <LoadAlert body={s.loadError} />
-          <StepActions><Button tone="secondary" onClick={() => void load()}>{t.retry}</Button></StepActions>
-        </StepPanel>
+          <FlowFoot><Button tone="secondary" onClick={() => void load()}>{t.retry}</Button></FlowFoot>
+        </FlowNote></FlowStep>
       )}
       {work.kind === "notSlides" && (
-        <StepPanel title={t.panelTitle}>
-          <p className="note" role="alert">{s.notSlides}</p>
-          <StepActions><Button tone="secondary" onClick={() => router.push(routerPath(href(idPath)))}>{s.openWorkspace}</Button></StepActions>
-        </StepPanel>
+        <FlowStep title={t.panelTitle} current={4}><FlowNote>
+          <p role="alert">{s.notSlides}</p>
+          <FlowFoot><Button tone="secondary" onClick={() => router.push(routerPath(href(idPath)))}>{s.openWorkspace}</Button></FlowFoot>
+        </FlowNote></FlowStep>
       )}
       {next !== null && !next.retry && (
-        <OutcomePanel line={next} workHref={href(idPath)} declarationHref={href(`${idPath}/predaja/izjava`)} onBack={goBack}
+        <OutcomePanel page line={next} workHref={href(idPath)} declarationHref={href(`${idPath}/predaja/izjava`)} onBack={goBack}
           onReload={() => void load()} onRetry={() => void load()} onCheck={() => void checkState()} checking={checking}
           recheck={recheck.state} saved={saved} />
       )}
       {ready !== null && (next === null || next.retry) && (
-        <StepPanel title={s.title} tag={panelTag} busy={sending}>
+        <FlowStep title={s.title} tag={panelTag} busy={sending} current={4}><FlowNote>
+          {!offline && due !== null && <TimeLeft dueAt={due} />}
           {offline && (
             <>
-              <StepKv label={t.due}>{dueText}</StepKv>
-              <p className="note" role="status" id={WHY_ID}>{s.offline}</p>
+              <dl className={look.facts}><Fact name={t.due}>{dueText}</Fact></dl>
+              <p role="status" id={WHY_ID}>{s.offline}</p>
             </>
           )}
           {!offline && late_line !== null && (
             <>
-              <p className="note" id="sb-late">{late_line}</p>
-              {timing.kind === "exception" && <StepKv label={t.late.exceptionDue}>{atOf(timing.until)}</StepKv>}
-              <p className="note">{s.noLonger}</p>
+              <p id="sb-late">{late_line}</p>
+              {timing.kind === "exception" && <dl className={look.facts}><Fact name={t.late.exceptionDue}>{atOf(timing.until)}</Fact></dl>}
+              <p>{s.noLonger}</p>
             </>
           )}
           {!offline && timing.kind === "extended" && (
-            <p className="note">{fill(t.extendedNote, { until: dayOf(timing.until) ?? timing.until, time: clockOf(timing.until) ?? "" })}</p>
+            <p>{fill(t.extendedNote, { until: dayOf(timing.until) ?? timing.until, time: clockOf(timing.until) ?? "" })}</p>
           )}
           {!offline && late_line === null && timing.kind !== "extended" && (
             <>
-              <StepKv label={t.due}>{dueText}</StepKv>
-              <StepKv label={s.slides}>{thousands(slides)}</StepKv>
-              {gate.kind === "not_required" && <StepKv label={t.declarationRow}>{declarationWhy}</StepKv>}
-              {stage.kind === "unavailable" && <p className="note" role="note">{t.stageUnavailable}</p>}
-              <p className="note">{s.serverNote}</p>
+              <dl className={look.facts}>
+                <Fact name={t.due}>{dueText}</Fact>
+                <Fact name={s.slides}>{thousands(slides)}</Fact>
+                {gate.kind === "not_required" && <Fact name={t.declarationRow}>{declarationWhy}</Fact>}
+              </dl>
+              {stage.kind === "unavailable" && <p role="note">{t.stageUnavailable}</p>}
+              <p>{s.serverNote}</p>
             </>
           )}
-          {checkText !== null && <p className={`note ${styles.rangeError}`} role="alert" id={WHY_ID}>{checkText}</p>}
-          {check?.kind === "unreadableRange" && <p className={`note ${styles.rangeError}`} role="alert">{s.unreadableRange}</p>}
+          {checkText !== null && <p className={styles.rangeError} role="alert" id={WHY_ID}>{checkText}</p>}
+          {check?.kind === "unreadableRange" && <p className={styles.rangeError} role="alert">{s.unreadableRange}</p>}
           {next !== null && next.retry && lines.map((line, i) => (
-            <p key={line} className="note" id={i === 0 ? OUTCOME_ID : undefined} tabIndex={i === 0 ? -1 : undefined} role={i === lines.length - 1 ? "alert" : undefined}>{line}</p>
+            <p key={line} id={i === 0 ? OUTCOME_ID : undefined} tabIndex={i === 0 ? -1 : undefined} role={i === lines.length - 1 ? "alert" : undefined}>{line}</p>
           ))}
-          {!offline && !confirmed && next?.offer !== "declaration" && <p className={gate.kind === "unavailable" ? `note ${styles.rangeError}` : "note"} id={checkText === null ? WHY_ID : undefined}>{declarationWhy}</p>}
-          {!offline && gate.kind === "unavailable" && <StepActions><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></StepActions>}
-          {sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {t.inProgress}</p>}
-          <StepActions>
-            <Button aria-disabled={!canSend || undefined} aria-describedby={why || sending ? WHY_ID : undefined} onClick={openDialog}>{sending ? t.inProgress : t.submit}</Button>
+          {!offline && !confirmed && next?.offer !== "declaration" && <p className={gate.kind === "unavailable" ? styles.rangeError : undefined} id={checkText === null ? WHY_ID : undefined}>{declarationWhy}</p>}
+          {!offline && gate.kind === "unavailable" && <p><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></p>}
+          {sending && <p role="status" id={WHY_ID}><StepSpinner /> {t.inProgress}</p>}
+          <FlowFoot>
             <Button tone="secondary" onClick={goBack}>{t.back}</Button>
-          </StepActions>
-        </StepPanel>
+            <Button aria-disabled={!canSend || undefined} aria-describedby={why || sending ? WHY_ID : undefined} onClick={openDialog}>{sending ? t.inProgress : t.submit}</Button>
+          </FlowFoot>
+        </FlowNote></FlowStep>
       )}
       {newer === null ? (
         <Dialog open={dialog} title={s.title} onClose={closeDialog} dismissible={!sending} initialFocus={late ? undefined : submitButton}

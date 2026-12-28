@@ -3,6 +3,7 @@
 // reader of attachments it is given. The server export (PdfExport, work-export.ts) stays for institutions.
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { sha256Hex } from "../attachments/model";
+import type { CaptionPlaces } from "../page-format/caption-places";
 import type { TexCitations } from "../stem/latex";
 import { pdfFileName } from "./contract";
 import { buildDocx, type DocxInput, type ExportNote, type LocalImage } from "./local-docx";
@@ -22,6 +23,7 @@ export type LocalExportInput = {
   readonly title: string;
   readonly citations: TexCitations;
   readonly titlePage?: TitlePageRequest;
+  readonly captions?: CaptionPlaces;
   readonly read: (attachmentId: string) => Promise<AttachmentRead>;
 };
 
@@ -43,7 +45,7 @@ async function prepare(request: LocalExportInput): Promise<Ready | LocalExportFa
     if (!got.pixelWidth || !got.pixelHeight) return { ok: false, reason: "image" };
     images.set(node.attachmentId, { bytes: got.bytes, mediaType: got.mediaType, pixelWidth: got.pixelWidth, pixelHeight: got.pixelHeight });
   }
-  const base = { doc: request.doc, citations: request.citations, images };
+  const base = { doc: request.doc, citations: request.citations, images, captions: request.captions };
   const page = request.titlePage;
   if (!page) return { ok: true, input: base, report: null };
   try {

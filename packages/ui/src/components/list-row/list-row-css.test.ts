@@ -7,7 +7,7 @@ const CSS = readFileSync(new URL("./ListRow.module.css", import.meta.url), "utf8
 describe("ListRow rules in CSS", () => {
   it("takes its height and text size from the density tokens, with airy fallbacks", () => {
     expect(CSS).toContain("min-height: var(--dens-row, 56px)");
-    expect(CSS).toContain("font-size: var(--dens-text, 16px)");
+    expect(CSS).toContain("font-size: var(--dens-text, var(--fs-ui))");
   });
 
   it("separates rows with a 1 px rule, none after the last", () => {

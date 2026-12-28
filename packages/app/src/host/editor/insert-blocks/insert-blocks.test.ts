@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-// ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker over a v4 sheet; on a v3 sheet every item is grey with
+// ED-CIJELI: Prijelom stranice, Inačica odlomka and Marker over a v4 sheet; on a v3 sheet every item is grey with
 // its reason. Invented text.
 import { Editor, type JSONContent } from "@tiptap/core";
+import { undoDepth } from "@tiptap/pm/history";
+import { Plugin } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
-import { nearbyBreak, removeManualBreak, blocksAvailability, insertPageBreakAfter, insertTable, insertVariant, markerAvailable, paintMarker, selectedTable } from "./insert-blocks-model";
+import { nearbyBreak, removeManualBreak, blocksAvailability, insertPageBreakAfter, insertVariant, markerAvailable, paintMarker } from "./insert-blocks-model";
 
 let editor: Editor | null = null;
 afterEach(() => { editor?.destroy(); editor = null; });
@@ -35,19 +37,6 @@ describe("insert blocks (ED-CIJELI)", () => {
     expect(blocksAvailability(e, 4)).toMatchObject({ enabled: false, reason: "Rad se ne može uređivati." });
   });
 
-  it("inserts the 2 by 2 table with its source after the caret's block and edits it when selected", () => {
-    const e = v4();
-    expect(insertTable(e)).toBe(true);
-    expect(names(e)).toEqual(["paragraph", "table", "paragraph"]);
-    const own = e.state.doc.child(1).attrs;
-    expect(own.rows).toEqual([["", ""], ["", ""]]);
-    expect(own.source).toBe("izrada autora");
-    e.commands.setNodeSelection(e.state.doc.child(0).nodeSize);
-    expect(selectedTable(e)).not.toBeNull();
-    expect(e.chain().updateBlockAtom({ rows: [["a", "b"], ["c", "d"]], title: "Ogledna tablica" }).run()).toBe(true);
-    expect(e.state.doc.child(1).attrs.title).toBe("Ogledna tablica");
-  });
-
   it("puts a page break after the caret's block and keeps the next paragraph after it", () => {
     const e = v4();
     expect(insertPageBreakAfter(e)).toBe(true);
@@ -70,6 +59,45 @@ describe("insert blocks (ED-CIJELI)", () => {
     expect(removeManualBreak(e, nearbyBreak(e)!)).toBe(true);
     expect(names(e)).toEqual(["paragraph", "paragraph"]);
     expect(e.state.doc.textContent).toBe(text);
+  });
+
+  it("reports a rejected break removal, then records only the successful retry as an undo step", () => {
+    const e = v4();
+    expect(insertPageBreakAfter(e)).toBe(true);
+    e.commands.setNodeSelection(e.state.doc.child(0).nodeSize);
+    const target = nearbyBreak(e)!;
+    const original = e.getJSON();
+    let reject = true;
+    let attempts = 0;
+    e.registerPlugin(new Plugin({
+      filterTransaction(tr) {
+        if (!tr.docChanged) return true;
+        attempts++;
+        return !reject;
+      },
+    }));
+    const before = e.state;
+    const changes: number[] = [];
+    e.on("transaction", ({ transaction }) => {
+      if (transaction.docChanged) changes.push(transaction.steps.length);
+    });
+
+    expect(removeManualBreak(e, target)).toBe(false);
+    expect(attempts).toBe(1);
+    expect(e.state.doc).toBe(before.doc);
+    expect(e.state.selection.eq(before.selection)).toBe(true);
+    expect(undoDepth(e.state)).toBe(undoDepth(before));
+    expect(changes).toEqual([]);
+
+    reject = false;
+    expect(removeManualBreak(e, target)).toBe(true);
+    expect(changes).toEqual([1]);
+    expect(undoDepth(e.state)).toBe(undoDepth(before) + 1);
+    expect(e.getJSON().content).toEqual([original.content![0], original.content![2]]);
+    expect(e.commands.undo()).toBe(true);
+    expect(e.getJSON()).toEqual(original);
+    expect(e.commands.redo()).toBe(true);
+    expect(e.getJSON().content).toEqual([original.content![0], original.content![2]]);
   });
 
   it("does not apply an old confirmation after changes, in read-only mode or to a paragraph", () => {

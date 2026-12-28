@@ -3,10 +3,14 @@
 export type Anchor = { readonly block: string; readonly start: number; readonly end: number; readonly quote: string };
 export type ReaderComment = {
   readonly id: string; readonly resolved: boolean; readonly body: string; readonly anchor: Anchor | null;
+  /** The further passages the comment is about. */
+  readonly also?: readonly Anchor[];
   readonly replies: readonly { readonly who: string; readonly text: string }[];
   /** The paragraph and the version the comment was written on, also when its passage is no longer there. */
   readonly origin?: { readonly block: string; readonly revision: number };
 };
+/** Every passage of a comment, its own first. */
+export const placesOf = (c: ReaderComment): readonly Anchor[] => [...(c.anchor ? [c.anchor] : []), ...(c.also ?? [])];
 /** A passage a role marks in the text; `key` is what its click carries. */
 export type ReaderMark = { readonly anchor: Anchor; readonly key: string; readonly className: string };
 export type ReaderVersion = {

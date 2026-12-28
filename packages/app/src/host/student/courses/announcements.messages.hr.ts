@@ -10,6 +10,8 @@ export const announcementsText = {
   denied: "Obavijesti ovog kolegija nisu vam dostupne.",
   more: "Prikaži starije obavijesti",
   missing: "Tražena obavijest više nije dostupna na ovom kolegiju.",
+  whole: "Cijela obavijest",
+  less: "Sažmi obavijest",
   moreBusy: "Učitavanje starijih obavijesti…",
   wholeCourse: "Cijeli kolegij",
   forGroup: (name: string): string => `Grupa ${name}`,

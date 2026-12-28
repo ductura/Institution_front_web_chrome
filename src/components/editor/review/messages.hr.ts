@@ -31,6 +31,8 @@ export const reviewMessagesHr = {
   loading: "Učitavam postavke provjera…",
   configUnavailable: "Postavke provjera nisu dostupne; prikazane su sve provjere.",
   noChecks: "Za ovaj zadatak nijedna provjera nije uključena.",
+  /** The name of a "str" finding about a table. */
+  kindTable: "Tablica",
   kind: {
     hole: "Mjesto za provjeru",
     num: "Brojka bez navoda",
@@ -64,7 +66,7 @@ export const reviewMessagesHr = {
     long: "Rečenica ima {note} riječi; podijelite je na dvije.",
     colloq: "„{note}” je razgovorni izraz; zamijenite ga neutralnim.",
     absolute: "„{note}” je preoštro; ublažite tvrdnju ili je potkrijepite.",
-    first: "„{note}”: upute često traže treće lice.",
+    first: "Provjerite dopuštaju li upute Vašeg kolegija prvo lice („{note}”).",
     passive: "Najmanje {note} rečenice zaredom u pasivu.",
     short: "Odlomak ima samo {note} riječi.",
     // WEB-LEKTA-SAVJETI: the note is Lekta's own sentence (grammar-hr, submission-lint) or the quantity and its values.
@@ -92,6 +94,8 @@ export const reviewMessagesHr = {
     abstractLong: "Sažetak ima {n} riječi; očekuje se 150 do 300.",
     noCaptionTable: "Tablica nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
     noCaptionImage: "Slika nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
+    noSourceTable: "Tablica nema izvor; ispod nje navedite odakle su podaci ili da je izrada vaša.",
+    emptyCells: "Praznih ćelija: {n}. Ako podatka nema, uobičajena je crtica.",
     keywords: "Ključnih riječi je {n}; očekuje se 3 do 5.",
   },
   /** Not known on the client; shown once in the Pregled list instead of a finding. */

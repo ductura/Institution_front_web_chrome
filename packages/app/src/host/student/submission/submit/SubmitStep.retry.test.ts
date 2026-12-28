@@ -23,6 +23,7 @@ vi.mock("../../../ProblemReportHelp", () => ({ default: () => h("button", { type
 const device = { newer: false };
 vi.mock("./local-hold", () => ({
   deviceHasNewer: async () => device.newer,
+  deviceText: async () => ({ kind: device.newer ? "pending" : "clear" }),
   sendLatestFromDevice: async () => ({ documentId: "izmisljeni-dokument-1", revision: 3 }),
 }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({

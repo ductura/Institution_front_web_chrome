@@ -19,9 +19,12 @@ export type WorkRules = {
   readonly inForce: InForce | null;
   /** False for a member of a team whose document another member holds. */
   readonly mayChoose: boolean;
-  /** The submission that holds was made while the rules could not be determined. */
-  readonly submittedWithoutRules: boolean;
+  /** What the submission that holds recorded; null without one. The profile itself comes with the values (format-rules). */
+  readonly submitted: SubmittedRules | null;
 };
+
+/** `source` and `reason` both null: the submission is older than this record. */
+export type SubmittedRules = { readonly source: RulesSource | null; readonly reason: RulesReason | "not_computed" | null };
 
 export type WorkRulesRead = { readonly kind: "ready"; readonly rules: WorkRules } | { readonly kind: "unavailable" };
 export type SaveOutcome = "saved" | "notServed" | "notYours" | "failed";
@@ -40,14 +43,22 @@ function inForceOf(value: unknown): InForce | null {
   return isId(profileId) && reason === null && typeof confirmed === "boolean" ? { profileId, source, reason: null, confirmed, offered } : null;
 }
 
+/** Undefined for an answer that is not the contract's shape. */
+function submittedOf(value: unknown): SubmittedRules | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) return undefined;
+  const { source, reason } = value;
+  const known = (source === null || oneOf(SOURCES, source)) && (reason === null || reason === "not_computed" || oneOf(REASONS, reason));
+  return known ? { source, reason } as SubmittedRules : undefined;
+}
+
 export function workRulesOf(body: unknown): WorkRules | null {
   if (!isRecord(body) || !oneOf(MODES, body.mode)) return null;
   const inForce = body.inForce === undefined ? null : inForceOf(body.inForce);
   if (body.inForce !== undefined && inForce === null) return null;
-  return {
-    mode: body.mode, inForce, mayChoose: body.mayChoose !== false,
-    submittedWithoutRules: isRecord(body.submitted) && body.submitted.reason === "not_computed",
-  };
+  const submitted = submittedOf(body.submitted);
+  if (submitted === undefined) return null;
+  return { mode: body.mode, inForce, mayChoose: body.mayChoose !== false, submitted };
 }
 
 export async function readWorkRules(assignmentId: string): Promise<WorkRulesRead> {

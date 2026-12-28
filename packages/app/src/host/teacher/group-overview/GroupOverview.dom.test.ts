@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -108,7 +109,7 @@ describe("GroupOverview", () => {
   });
   it("says unavailable with a button when the read fails, never an empty list", async () => {
     const host = await render(async () => { throw new Error("x"); }, "A");
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.unavailable);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(besideRetry(t.unavailable));
     expect(host.querySelector('[data-testid="grupa-student"]')).toBeNull();
     expect(host.querySelector('[data-testid="grupa-nema"]')).toBeNull();
   });

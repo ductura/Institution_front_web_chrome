@@ -1,6 +1,37 @@
 /* ED-POB-94: while the work can be written in, a caption says it opens; a preview or a submitted work stays plain text. */
-.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]) { cursor: pointer; }
-.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]):hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]):not(:has([data-caption-edit])) { cursor: pointer; }
+.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]):not(:has([data-caption-edit])):hover { text-decoration: underline dotted; text-underline-offset: 3px; }
 /* ED-POB-128: where the text mentions the table or picture, in the phone's sheet; beside the text the window's own .note styles it. */
 .caption-mentions { margin: 12px 0 0; font-size: 13px; color: var(--sub); }
 .caption-mentions :is(p, ul) { margin: 0; padding: 0; list-style: none; }
+/* The words of a table's title or source while they are written on the sheet, with the hint
+   where nothing stands yet. */
+.ProseMirror [data-caption-edit] { cursor: text; display: inline-block; min-inline-size: 2ch; max-inline-size: 100%; vertical-align: bottom; }
+/* The field looks like the line it stands in: no frame, only a hairline under the words that carry the caret. */
+.ProseMirror [data-caption-edit]:focus { outline: none; border-radius: 0; box-shadow: 0 1px 0 currentColor; }
+/* The sheet frames every focused editable element with !important (shell/prototype-look.css); this line is not one. */
+:root[data-editor-look] .sheet .ProseMirror [data-caption-edit][contenteditable][role="textbox"]:focus { outline: none !important; }
+/* A picture without a source: its pale place is on the screen only, while the work can be written in and the picture is
+   chosen or one of its lines is being written. */
+.ProseMirror figure[data-image] > small[data-empty-caption] { display: none; }
+@media screen {
+  .ProseMirror[contenteditable="true"] figure[data-image]:is(.ProseMirror-selectednode, :focus-within) > small[data-empty-caption] { display: block; }
+  .ProseMirror figure[data-image] > small[data-empty-caption]:not(:has([data-caption-edit]))::after { content: attr(data-empty-caption); opacity: 0.5; }
+}
+/* A listing's header is narrow on a phone, where its buttons leave the title a few letters: while it is written, the title
+   takes a row of its own. */
+.ProseMirror [data-code-block] > :first-child:has([data-caption-edit]) { flex-wrap: wrap; }
+.ProseMirror [data-code-title]:has([data-caption-edit]) { flex-basis: 100%; overflow: visible; white-space: normal; }
+.ProseMirror [data-caption-edit][data-empty]::before { content: attr(data-hint); opacity: 0.5; float: inline-start; block-size: 0; pointer-events: none; }
+/* A selected picture has an editing control for its accessible name, never a second caption on paper. */
+.ProseMirror [data-image-alt] { display: none; }
+@media screen {
+  .ProseMirror[contenteditable="true"] figure[data-image]:is(.ProseMirror-selectednode, :focus-within, :has([data-image-alt] [data-caption-edit])) > [data-image-alt] {
+    display: block; font-size: 0.875em; overflow-wrap: anywhere;
+  }
+  .ProseMirror [data-image-alt] > button {
+    background: none; color: inherit; border: 0; font: inherit; cursor: pointer; min-block-size: 24px; padding: 0;
+  }
+  .ProseMirror [data-image-alt] > button::after { content: attr(aria-label); }
+  .ProseMirror [data-image-alt] > button:hover { text-decoration: underline dotted; }
+}

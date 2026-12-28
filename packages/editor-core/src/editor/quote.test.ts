@@ -42,8 +42,8 @@ describe("E1: making and leaving a quote paragraph", () => {
     await replays(t);
   });
 
-  it("binds Mod-Shift-b, Enter and Backspace, and not Tab; is read before Bold's Mod-B", () => {
-    expect(Object.keys(shortcuts()).sort()).toEqual(["Backspace", "Enter", "Mod-Shift-b"]);
+  it("binds Mod-Shift-9, Mod-Shift-b, Enter and Backspace, and not Tab; is read before Bold's Mod-B", () => {
+    expect(Object.keys(shortcuts()).sort()).toEqual(["Backspace", "Enter", "Mod-Shift-9", "Mod-Shift-b"]);
     // Tiptap runs keymaps of equal priority last-first (schema.ts).
     const names = createEditorExtensions().map((extension) => extension.name);
     expect(Quote.config.priority).toBeUndefined();

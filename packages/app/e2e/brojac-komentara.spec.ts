@@ -2,6 +2,7 @@
 // text, as the prototype's `.cnt`. The server is the VIZ "puno" scenario; the comment list is answered here
 // with one open and one resolved thread anchored on the work's first paragraph with text, read from the
 // paragraph the editor drew. Every person, text and identifier is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -43,6 +44,7 @@ test("ED-38: Komentari counts the open comments in the text, not the resolved on
     return [thread(1, "open", at), thread(2, "resolved", at)];
   });
 
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   const tab = page.getByRole("tab", { name: /^Mentor/ });
@@ -54,6 +56,8 @@ test("ED-38: Komentari counts the open comments in the text, not the resolved on
   // editor's own widgets (contenteditable=false) are drawn inside a paragraph but are not its text.
   const drawn = page.locator(".ProseMirror p[data-node-id]");
   await expect(drawn.first()).toBeVisible();
+  // A4 may show the empty seed paragraph before the draft and its anchors arrive.
+  await expect(drawn.filter({ hasText: /\S.{18,}\S/u })).not.toHaveCount(0);
   const paragraph = await drawn.evaluateAll((nodes) => {
     const own = (node: Element) => {
       const copy = node.cloneNode(true) as Element;

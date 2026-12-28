@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { devices, expect, test, type Browser, type Locator, type Page, type Response } from '@playwright/test';
 
 import { webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader, signInUnenrolledStudent, type FreshStudent } from './student';
+import { describePageOnFailure, dismissGuide, openStudentPanel, expectDemoSession, signInDemoStudent, signInThroughPreloader, signInUnenrolledStudent, type FreshStudent } from './student';
 import { createFreshAssignment, enrolAndStartWork, enrolFirstCourseAndStartWork } from './svjez-zadatak';
 
 /**
@@ -28,7 +28,10 @@ async function openPart(page: Page, name: 'Izvori' | 'Piši') {
   // While the sheet has the focus a phone shows the keyboard and hides the bar: the student leaves the text first.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   if (await bar.isVisible()) return bar.click();
-  if (name === 'Izvori') await page.getByRole('tab', { name, exact: true }).click();
+  if (name === 'Izvori') {
+    await openStudentPanel(page);
+    await page.getByRole('tab', { name, exact: true }).click();
+  }
 }
 
 /** The institution's citation style, set as its administrator would; the admin pages have no field for it yet. */
@@ -184,9 +187,9 @@ test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (
   // Import: a BibTeX record of another invented book joins the sources once; a second import skips it.
   await openPart(page, 'Izvori');
   const importOnce = async (expected: string) => {
-    await page.getByRole('button', { name: 'Uvezi BibTeX ili RIS', exact: true }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'Uvezi BibTeX ili RIS' });
-    await dialog.getByLabel('BibTeX ili RIS zapis').fill(BIBTEX('kovacic2019'));
+    await page.getByRole('button', { name: 'Uvezi izvore', exact: true }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Uvezi izvore' });
+    await dialog.getByLabel('Zapisi izvora').fill(BIBTEX('kovacic2019'));
     await dialog.getByRole('button', { name: 'Uvezi', exact: true }).click();
     await expect(dialog.getByText(expected)).toBeVisible();
     await dialog.getByRole('button', { name: 'Zatvori', exact: true }).click();

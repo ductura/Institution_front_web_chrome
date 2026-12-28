@@ -1,10 +1,10 @@
 /**
- * STE-TJE-1: "Dodaj termin pisanja" from an empty day of Moj tjedan. A writing session is one step of Moj plan
+ * STE-TJE-1: "Dodaj termin pisanja" from a day of Moj tjedan. A writing session is one step of Moj plan
  * (FUN-MOJ-PLAN) with that day set, on a task the student still writes: so it shows on the day, in the task's plan and
  * on the card, and it is kept on the server the same way (plan-store, STU-PLAN-WEB). It never moves a deadline.
  * Pure logic, plus the one edit through changePlan.
  */
-import type { DayItems } from "./WeekPage";
+import type { DayItems } from "./week-items";
 import type { TaskRow } from "./model";
 import { addStep, MAX_STEPS, setDay, type Step } from "./plan";
 import { changePlan, isPlanTask } from "./plan-store";
@@ -13,9 +13,9 @@ import { zagrebDayOf } from "./week";
 /** A task a session can go to; `full` when its plan already holds MAX_STEPS steps. */
 export type SessionTarget = { readonly row: TaskRow; readonly full: boolean };
 
-/** Only an empty day from today on opens the dialog; a past day cannot be planned. */
-export function opensSession(items: Pick<DayItems, "day" | "deadlines" | "steps">, today: string): boolean {
-  return items.deadlines.length === 0 && items.steps.length === 0 && items.day >= today;
+/** A session can be added to any day from today on; a past day cannot be planned. */
+export function opensSession(items: Pick<DayItems, "day">, today: string): boolean {
+  return items.day >= today;
 }
 
 /**

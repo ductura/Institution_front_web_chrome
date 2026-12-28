@@ -8,6 +8,8 @@ import { me } from "./fixtures/me";
 import { skicaText as t } from "../src/host/student/skica/messages.hr";
 
 test("a new skica opens, keeps its text over a reload and is listed on the home page", async ({ page }) => {
+  // A full sheet and both panels fit together at this width.
+  await page.setViewportSize({ width: 1920, height: 1000 });
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
@@ -35,7 +37,7 @@ test("a new skica opens, keeps its text over a reload and is listed on the home 
   await expect(page.getByLabel(t.titleLabel)).toHaveValue("Bilješke za esej");
 
   await page.goto("/aplikacija/");
-  await page.getByRole("button", { name: t.newWork, exact: true }).click();
+  await page.getByRole("link", { name: t.newWork, exact: true }).click();
   await expect(page).toHaveURL(/\/aplikacija\/student\/skica\/(?!nova)[^/]+$/);
   await expect(text).toHaveText("");
   // ED-OGL-13 (Daniel, 22. 12.): a new work opens at once as the sample paper: its bar, tools, contents, paper, right panel and status bar.
@@ -51,7 +53,8 @@ test("a new skica opens, keeps its text over a reload and is listed on the home 
   await page.keyboard.type("Jako.");
   await expect(text.locator("strong")).toHaveText("Jako.");
   await page.goto("/aplikacija/");
-  await expect(page.getByText("Bilješke za esej")).toBeVisible();
+  await page.getByRole("group", { name: "Prikaz zadataka" }).getByRole("button", { name: /^Skice/ }).click();
+  await expect(page.getByRole("region", { name: "Popis zadataka" }).getByText("Bilješke za esej")).toBeVisible();
   expect(sent).toEqual([]);
 });
 
@@ -99,6 +102,10 @@ test("the frame's own actions work in a skica: the three-step start, the export 
   await expect(page.getByRole("dialog")).not.toContainText("Word");
   await page.keyboard.press("Escape");
 
+  const tools = page.locator('[data-side-toggle="right"]');
+  await expect(tools).toHaveAttribute("aria-expanded", "false");
+  await tools.click();
+  await expect(tools).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("tab", { name: "Pregled" }).click();
   await page.getByRole("button", { name: /^Opseg/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

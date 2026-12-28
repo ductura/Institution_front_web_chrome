@@ -6,6 +6,8 @@ export const pdfExportText = {
   pairedWord: "Word iz ovog pregleda",
   pairedNote: "Word i PDF nastali su iz iste verzije rada.",
   source: "PDF prikazuje predani rad ili zadnju verziju spremljenu na poslužitelju. Lokalne izmjene mogu izostati.",
+  uncitedIn: "Dodatni izvori ulaze u PDF koji preuzimate i u Word, ne u ispis iz preglednika.",
+  uncitedRefused: "Neki od označenih izvora još nije u radu spremljenom na poslužitelju. Pričekajte da se rad spremi pa pokušajte ponovno.",
   cached: "Za noviju verziju zatvorite i ponovno otvorite pregled ispisa.",
   opening: "Učitavam stranice…",
   cannotDisplay: "Pregled nije dostupan u ovom pregledniku. PDF možete preuzeti.",
@@ -34,7 +36,6 @@ export const localExportText = {
   bibliography: "Literatura",
   /** The titles a student may already have given that chapter; the case and the spaces do not matter. As on the server. */
   bibliographyTitles: ["Literatura", "Popis literature", "Bibliografija"],
-  source: "Izvor:",
   table: "Tablica",
   figure: "Slika",
   listing: "Ispis",

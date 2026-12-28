@@ -2,10 +2,9 @@
 // pasted text holds the start of a quote the student wrote down in the source notebook, the editor
 // offers the citation of that source with the note's page. The paste itself is left as it is: its
 // provenance is the editor's, not this offer's. Nothing here makes a network call.
-import { TextSelection } from "@tiptap/pm/state";
 import type { EditorState } from "@tiptap/pm/state";
 
-import { citationRange, insertCitation, validCitationPage } from "@/components/editor/citations/citation-document";
+import { insertCitationAt, validCitationPage } from "@/components/editor/citations/citation-document";
 
 import type { NotebookEntry } from "../source-notebook/notebook";
 
@@ -40,10 +39,5 @@ export function recognizePaste(entries: readonly NotebookEntry[], pasted: string
 
 /** The citation of the recognised source right after the pasted text, or null when it cannot stand there. */
 export function citeAfterPaste(state: EditorState, at: number, found: Recognised) {
-  if (at < 0 || at > state.doc.content.size) return null;
-  const placed = state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
-  const range = citationRange(placed);
-  if (!range) return null;
-  const tr = insertCitation(placed, range, found.sourceId, found.page);
-  return tr;
+  return insertCitationAt(state, at, found.sourceId, found.page);
 }

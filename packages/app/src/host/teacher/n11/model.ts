@@ -4,6 +4,7 @@
 import { pairedRows } from "../../../../../../src/components/editor/diff/pair-blocks.ts";
 import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
+import { WORD_TOKEN, wordDiff, type WordPart } from "../../shared/text-diff/word-diff";
 import { n11Messages as text } from "./messages.hr";
 
 export type N11Version = { readonly kind: "checkpoint" | "submission"; readonly revision: number; readonly savedMinute: string | null };
@@ -54,45 +55,13 @@ export function defaultFrom(submitted: readonly N11Version[]): number | null {
 export const currentLine = (v: N11Version, stamp: Stamp = DEFAULT_STAMP): string => text.current(v.savedMinute === null ? HIDDEN_TIME : stamp.dateTime(v.savedMinute), v.revision);
 export const optionLabel = (v: N11Version, stamp: Stamp = DEFAULT_STAMP): string => text.option(v.savedMinute === null ? HIDDEN_TIME : stamp.dateTime(v.savedMinute), v.revision);
 
-export type N11Part = { readonly kind: "same" | "added" | "removed"; readonly text: string };
 /** One displayed block: whole-block change, or `changed` = a removed and an added paragraph compared word by word. */
 export type N11Row =
   | { readonly change: "unchanged" | "removed" | "added"; readonly text: string }
-  | { readonly change: "changed"; readonly parts: readonly N11Part[] };
+  | { readonly change: "changed"; readonly parts: readonly WordPart[] };
 
-const TOKEN = /\p{L}[\p{L}\p{N}'’-]*|\p{N}+|\s+|[^\s]/gu;
 const isWord = (token: string): boolean => /^[\p{L}\p{N}]/u.test(token);
-/** Above this many LCS cells the paragraph is shown as one removed and one added block (bounded memory and time). */
-const MAX_CELLS = 4_000_000;
-
-const wordCount = (s: string): number => (s.match(TOKEN) ?? []).filter(isWord).length;
-
-/** Word-by-word difference of two texts (longest common subsequence of words, spaces and punctuation); `null` over the size bound. */
-export function wordDiff(before: string, after: string): readonly N11Part[] | null {
-  const a = before.match(TOKEN) ?? [];
-  const b = after.match(TOKEN) ?? [];
-  if ((a.length + 1) * (b.length + 1) > MAX_CELLS) return null;
-  const width = b.length + 1;
-  const table = new Uint32Array((a.length + 1) * width);
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      table[i * width + j] = a[i] === b[j] ? table[(i + 1) * width + j + 1]! + 1 : Math.max(table[(i + 1) * width + j]!, table[i * width + j + 1]!);
-    }
-  }
-  const parts: { kind: N11Part["kind"]; text: string }[] = [];
-  const push = (kind: N11Part["kind"], text: string): void => {
-    const last = parts[parts.length - 1];
-    if (last?.kind === kind) last.text += text;
-    else parts.push({ kind, text });
-  };
-  let i = 0, j = 0;
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) { push("same", a[i]!); i++; j++; }
-    else if (i < a.length && (j === b.length || table[(i + 1) * width + j]! >= table[i * width + j + 1]!)) { push("removed", a[i]!); i++; }
-    else { push("added", b[j]!); j++; }
-  }
-  return parts;
-}
+const wordCount = (s: string): number => (s.match(WORD_TOKEN) ?? []).filter(isWord).length;
 
 /** A reworded paragraph (pairedRows) is one row compared word by word; over the size bound it is one removed and one added. */
 export function diffRows(blocks: readonly N11Block[]): readonly N11Row[] {

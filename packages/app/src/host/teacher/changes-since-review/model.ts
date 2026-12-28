@@ -38,6 +38,8 @@ export type ReviewPosition = { readonly position: number; readonly heading: stri
 export type ReviewMove = {
   readonly nodeId: string;
   readonly state: "moved" | "changed";
+  /** Only the look of the block changed. Received only: the card still shows the block as changed. */
+  readonly formatting?: true;
   readonly from: ReviewPosition;
   readonly to: ReviewPosition;
 };

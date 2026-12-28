@@ -65,6 +65,11 @@ describe("toView", () => {
     expect(many.findings).toHaveLength(100);
     expect(many.findingsTotal).toBe(130);
   });
+  it("joins Lekta's parts of a sentence without a middle dot", () => {
+    const dot = String.fromCharCode(0xb7);
+    const view = toView({ ...report({ issues: [{ severity: "info", category: "x", title: "n", detail: `Prvo. ${dot} Drugo.` }] }), profile: `Fakultet ${dot} diplomski` });
+    expect([view.profile, view.findings[0]?.detail]).toEqual(["Fakultet, diplomski", "Prvo. Drugo."]);
+  });
   it("keeps a missing score as null, never as 0", () => {
     expect(toView(report({ score: null })).score).toBeNull();
   });

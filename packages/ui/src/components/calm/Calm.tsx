@@ -30,7 +30,8 @@ function Count({ n }: { n: number }) {
 export type CalmFilter = {
   readonly value: string;
   readonly label: string;
-  readonly count: number;
+  /** Left out while it is not known: nothing is shown then, no zero and no dash. */
+  readonly count?: number;
   readonly disabled?: boolean;
 };
 
@@ -40,20 +41,57 @@ export type CalmFiltersProps = {
   readonly filters: readonly CalmFilter[];
   readonly value: string;
   readonly onChange: (value: string) => void;
+  /** At the end of the same line: how the list is sorted, as text. */
+  readonly end?: ReactNode;
   readonly className?: string;
 };
 
-/** The views on our sliding switch, each with its count; the chosen one in the page's quiet gold. */
-export function CalmFilters({ label, filters, value, onChange, className }: CalmFiltersProps) {
+/** The views as a row of words, each with its count, over one hairline; a gold line slides under the chosen one. */
+export function CalmFilters({ label, filters, value, onChange, end, className }: CalmFiltersProps) {
   return (
-    <SegmentedControl
-      slide
-      className={[styles.filters, className].filter(Boolean).join(" ")}
-      label={label}
-      value={value}
-      onChange={onChange}
-      options={filters.map((filter) => ({ value: filter.value, label: <>{filter.label}<Count n={filter.count} /></>, disabled: filter.disabled }))}
-    />
+    <div className={[styles.bar, className].filter(Boolean).join(" ")}>
+      <SegmentedControl
+        slide
+        className={styles.filters}
+        label={label}
+        value={value}
+        onChange={onChange}
+        options={filters.map((filter) => ({ value: filter.value, label: <>{filter.label}{filter.count === undefined ? null : <Count n={filter.count} />}</>, disabled: filter.disabled }))}
+      />
+      {end === undefined ? null : <span className={styles.end}>{end}</span>}
+    </div>
+  );
+}
+
+export type RowActionProps = {
+  readonly children: ReactNode;
+  /** The full name for assistive technology, when the word alone does not say what it opens ("Otvori rad Esej"). */
+  readonly label?: string;
+  readonly disabled?: boolean;
+  /** The action runs: it stays in its place and keeps the focus, but does nothing until it is done. */
+  readonly busy?: boolean;
+  /** Extra data attributes (a test hook). */
+  readonly marks?: Record<`data-${string}`, string>;
+} & ({ readonly href: string } | { readonly onClick: () => void });
+
+/** A failure's sentence without its closing "Pokušajte ponovno.": the action beside it already says that. */
+export function besideRetry<T>(text: T): T | string {
+  return typeof text === "string" ? text.replace(/(?<=\S)\s+Pokušajte ponovno\.$/, "") : text;
+}
+
+/** The one action of a row, or of a sentence that failed: text in ink with the gold arrow, no frame and no underline. */
+export function RowAction(props: RowActionProps) {
+  const { children, label, disabled = false, busy = false, marks } = props;
+  const says = (
+    <>
+      {children}
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+    </>
+  );
+  if ("href" in props && !disabled && !busy) return <a {...marks} className={styles.go} href={props.href} aria-label={label}>{says}</a>;
+  return (
+    <button {...marks} type="button" className={styles.go} aria-label={label} disabled={disabled} aria-disabled={busy || undefined}
+      onClick={busy || "href" in props ? undefined : props.onClick}>{says}</button>
   );
 }
 
@@ -111,11 +149,16 @@ export type CalmRowsProps = {
   readonly label?: string;
   /** A little denser, for a long list. */
   readonly dense?: boolean;
+  /**
+   * Look A (Daniel 26. 12. 2026.): one line of 56 px, the name in the interface face, one line of details under it,
+   * and at the right one datum (`trail`) and one `RowAction`, on a phone too. A chosen row: marks `data-selected`.
+   */
+  readonly line?: boolean;
 };
 
 /** The list the calm rows sit in; the explicit role keeps the list for a screen reader without markers. */
-export function CalmRows({ children, label, dense = false }: CalmRowsProps) {
-  return <ul role="list" aria-label={label} className={styles.rows} data-dense={dense || undefined}>{children}</ul>;
+export function CalmRows({ children, label, dense = false, line = false }: CalmRowsProps) {
+  return <ul role="list" aria-label={label} className={styles.rows} data-dense={dense || undefined} data-line={line || undefined}>{children}</ul>;
 }
 
 export type CalmRowProps = {

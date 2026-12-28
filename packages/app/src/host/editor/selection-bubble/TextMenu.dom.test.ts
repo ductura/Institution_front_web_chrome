@@ -10,6 +10,7 @@ import { createEditorExtensionsV3, createEditorExtensionsV4 } from "@/editor";
 
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { requestedAction, requestSelectionAction } from "./selection-action-event";
+import { objectAtMenu, opensObject, removeObject } from "./object-at-menu";
 import { TextMenu } from "./TextMenu";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -76,6 +77,21 @@ describe("TextMenu", () => {
     expect(notes).toEqual(["rečenica"]);
   });
 
+  it("offers at the caret what the heading or the quote there takes, and runs it (NAR-5)", async () => {
+    await mount();
+    act(() => { editor!.chain().setTextSelection(3).setNode("heading", { level: 2 }).run(); });
+    await rightClick();
+    expect(item("Poglavlje")).toBeUndefined();
+    await act(async () => { item("Podnaslov")!.click(); });
+    expect(editor!.state.doc.firstChild!.attrs.level).toBe(3);
+    act(() => { editor!.chain().setNode("quote").run(); });
+    await rightClick();
+    await act(async () => { item("Vrati u odlomak")!.click(); });
+    expect(editor!.state.doc.firstChild!.type.name).toBe("paragraph");
+    await rightClick();
+    expect(item("Vrati u odlomak")).toBeUndefined();
+  });
+
   it("puts a mark to come back to at the caret", async () => {
     await mount();
     select(12, 12);
@@ -102,7 +118,7 @@ describe("TextMenu", () => {
     const quotes: string[] = [];
     editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
     expect(quotes).toEqual(["rečenica"]);
-    expect(requestedAction(new CustomEvent("x", { detail: "cut" }))).toBeNull();
+    expect(requestedAction(new CustomEvent("x", { detail: "copy" }))).toBeNull();
   });
 
   it("changes the case of the selection and reports a paragraph at the document edge (ED-OGL-3)", async () => {
@@ -134,6 +150,53 @@ describe("TextMenu", () => {
     expect(item("Grafikon iz tablice: linija")).toBeDefined();
   });
 
+  const names = () => [...menu()!.querySelectorAll('[role="menuitem"] span:first-child')].map((s) => s.textContent);
+  /** Appends a node to a V4 document and returns where it stands. */
+  const append = async (type: string, attrs: Record<string, unknown>) => {
+    await mount(true, 4);
+    const at = editor!.state.doc.content.size;
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.insert(at, editor!.schema.nodes[type]!.create(attrs))); });
+    return at;
+  };
+  const tableRows = (at: number) => editor!.state.doc.nodeAt(at)!.attrs;
+
+  it("in a table cell adds a row below it and turns the header off (NAR-5)", async () => {
+    const at = await append("table", { rows: [["Naziv", "Broj"], ["A", "1"]], header: true, stripes: false, landscape: false });
+    const cell = () => editor!.view.dom.querySelector<HTMLElement>('[data-row="1"][data-col="0"]')!;
+    const openInCell = () => act(async () => {
+      cell().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    });
+    await openInCell();
+    expect(names()).toEqual(expect.arrayContaining(["Umetni redak ispod", "Umetni stupac desno", "Ukloni redak", "Ukloni stupac", "Naslov i izvor"]));
+    await act(async () => { item("Umetni redak ispod")!.click(); });
+    const { blockAtomFromAttrs } = await import("../../../../../editor-core/src/editor/interop-v4");
+    expect((blockAtomFromAttrs("table", tableRows(at)).rows as string[][]).length).toBe(3);
+    await openInCell();
+    await act(async () => { item("Zaglavlje: isključi")!.click(); });
+    expect(blockAtomFromAttrs("table", tableRows(at)).header).toBeFalsy();
+  });
+
+  it("on a picture offers its caption, placement and replacement (NAR-5)", async () => {
+    const at = await append("image", { attachmentId: WORK, widthPercent: 100, align: "center", landscape: false, alt: "Sintetična slika." });
+    await act(async () => { editor!.commands.setNodeSelection(at); });
+    await rightClick();
+    expect(names()).toEqual(["Naslov i izvor", "Položaj slike", "Zamijeni sliku", "Ukloni"]);
+    let asked: unknown = null;
+    editor!.view.dom.addEventListener("ductura-image-action", (e) => { asked = (e as CustomEvent).detail; });
+    await act(async () => { item("Položaj slike")!.click(); });
+    expect(asked).toBe("placement");
+  });
+
+  it("on a citation opens the window with its source and page (NAR-5)", async () => {
+    const at = await append("paragraph", { nodeId: "00000000-0000-4000-8000-000000000002" });
+    await act(async () => {
+      editor!.view.dispatch(editor!.state.tr.insert(at + 1, editor!.schema.nodes.citation!.create({ sourceId: WORK })));
+      editor!.commands.setNodeSelection(at + 1);
+    });
+    await rightClick();
+    expect(names()).toEqual(["Stranica i potvrda", "Ukloni"]);
+  });
+
   /** Puts a footnote after the first word and selects it. */
   const withNote = async () => {
     await mount();
@@ -143,6 +206,49 @@ describe("TextMenu", () => {
       view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 11)));
     });
   };
+
+  it("refuses a stale footnote after the document shrinks, including an already prepared open action", async () => {
+    await withNote();
+    const e = editor!;
+    const object = objectAtMenu(e, null, true)!;
+    const open = opensObject(e, object)!;
+    await rightClick();
+    act(() => { e.commands.clearContent(); });
+    const before = e.state;
+    expect(before.doc.content.size).toBeLessThan(object.pos);
+    expect(removeObject(e, object)).toBe(false);
+    expect(opensObject(e, object)).toBeNull();
+    expect(open).not.toThrow();
+    await act(async () => { item("Ukloni")!.click(); });
+    expect(menu()).toBeNull();
+    expect(e.state.doc).toBe(before.doc);
+    expect(e.state.selection.eq(before.selection)).toBe(true);
+  });
+
+  it.each(["replacement", "selection"])("does not apply the old picture menu after a %s change", async (change) => {
+    const attrs = { attachmentId: WORK, widthPercent: 100, align: "center", landscape: false, alt: "Prva slika." };
+    const at = await append("image", attrs);
+    const e = editor!;
+    act(() => { e.commands.setNodeSelection(at); });
+    await rightClick();
+    act(() => {
+      if (change === "replacement") {
+        const node = e.schema.nodes.image!.create({ ...attrs, alt: "Druga slika." });
+        const tr = e.state.tr.replaceWith(at, at + 1, node);
+        e.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+      } else {
+        e.commands.setTextSelection(3);
+      }
+    });
+    let requests = 0;
+    e.view.dom.addEventListener("ductura-image-action", () => { requests++; });
+    const before = e.state;
+    await act(async () => { item("Zamijeni sliku")!.click(); });
+    expect(requests).toBe(0);
+    expect(menu()).toBeNull();
+    expect(e.state.doc).toBe(before.doc);
+    expect(e.state.selection.eq(before.selection)).toBe(true);
+  });
 
   it("on a footnote offers what can be done with it, never the items for selected text (NAR-5)", async () => {
     await withNote();

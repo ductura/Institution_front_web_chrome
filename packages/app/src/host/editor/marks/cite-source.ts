@@ -102,7 +102,7 @@ export function setCitationVia(state: EditorState, pos: number, via: string): Tr
  * the label the citation shows (`data-cite-label`); "izvor" when none is drawn.
  */
 export function citeInner(label: string, via: string): string {
-  let inner = label.replace(/^(?:\(|; )/u, "").replace(/\)$/u, "");
+  let inner = label.replace(/^\(/u, "").replace(/(?:\)|; )$/u, "");
   if (via !== "" && inner.startsWith(`${via}, cit. prema `)) inner = inner.slice(via.length + ", cit. prema ".length);
   return inner === "" ? "izvor" : inner;
 }
@@ -136,4 +136,14 @@ export function removeCitation(state: EditorState, pos: number): Transaction | n
   const node = state.doc.nodeAt(pos);
   if (!node || node.type.name !== "citation") return null;
   return state.tr.delete(pos, pos + node.nodeSize);
+}
+
+/** ED-POB-76: the one "Ukloni navod", for the button at the cursor and the palette; false where there is none. */
+export function removeCitationAtCursor(editor: { readonly state: EditorState; readonly view: { dispatch(tr: Transaction): void; focus(): void } }): boolean {
+  const at = citationAtCursor(editor.state);
+  const tr = at === null ? null : removeCitation(editor.state, at);
+  if (!tr) return false;
+  editor.view.dispatch(tr);
+  editor.view.focus();
+  return true;
 }

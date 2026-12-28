@@ -13,6 +13,7 @@ import {
 } from "../../../../../../src/client/consultation-records";
 import { ConsultSlots } from "../../editor/work/consult/ConsultSlots";
 import { todayLine } from "../../student/home/format";
+import frameStyles from "../shell/teacher-frame.module.css";
 import stack from "../work/card-stack.module.css";
 import { TeacherToastRegion, useTeacherToasts } from "../toast";
 import { n12Messages as t } from "./messages.hr";
@@ -79,10 +80,12 @@ export function N12Consultations({ documentId, workHref, appPath, inDialog }: {
       </Dialog>
     </div>
   ) : (
-    <PageFrame title={title} lede={title === t.title ? today : undefined} align="start" back={{ href: workHref, label: t.backToWork }}>
-      {body}
-      <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
-    </PageFrame>
+    <div className={`${frameStyles.compact} ${frameStyles.calm}`}>
+      <PageFrame title={title} lede={title === t.title ? today : undefined} align="start" back={{ href: workHref, label: t.backToWork }}>
+        {body}
+        <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
+      </PageFrame>
+    </div>
   );
 
   if (records === undefined) return frame(t.title, <PageState kind="loading" label={t.loading} />);

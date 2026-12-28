@@ -78,11 +78,12 @@ describe("a dictated phrase in the figures (D-343)", () => {
   });
 
   it("only the label of one input reads the record's input without a key: no screen sets it beside a typed range", () => {
+    // Tests and their data are no screen; every other file counts.
     const app = join(import.meta.dirname, "../../../../../../..");
     const roots = ["packages/app/src/host", "packages/ui/src", "src/components/replay", "src/client"];
     const named = roots.flatMap((root) => readdirSync(join(app, root), { recursive: true, encoding: "utf8" })
       .map((file) => `${root}/${file.replaceAll("\\", "/")}`)
-      .filter((file) => /\.tsx?$/u.test(file) && !/\.test\.tsx?$/u.test(file) && readFileSync(join(app, file), "utf8").includes("keyless-input")));
+      .filter((file) => /\.tsx?$/u.test(file) && !/\.(?:test|fixture)\.tsx?$/u.test(file) && readFileSync(join(app, file), "utf8").includes("keyless-input")));
     expect(named).toEqual(["packages/app/src/host/teacher/review/event-log/messages.hr.ts"]);
   });
 });

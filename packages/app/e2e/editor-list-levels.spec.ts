@@ -59,6 +59,11 @@ for (const width of [1440, 390]) {
     expect(drawn.map(({ level }) => level)).toEqual([null, "1", "2", "3", "4", "5", "6", "7", "8"]);
     expect(drawn.map(({ mark }) => mark)).toEqual(["1.", "a)", "i.", "1.", "a)", "i.", "1.", "a)", "i."]);
     for (let at = 1; at < drawn.length; at += 1) expect(drawn[at]!.left).toBeGreaterThan(drawn[at - 1]!.left + 8);
+    // On the A4 sheet a level is a quarter of an inch, the step of the exported files (editor-core lists/indent-step.ts).
+    if (width === 1440) {
+      const sheet = (await page.locator(".sheet[data-paged]").first().boundingBox())!.width;
+      expect((drawn[8]!.left - drawn[0]!.left) / 8 / sheet * 21).toBeCloseTo(0.635, 2);
+    }
     // The deepest item keeps its words on one line, inside the sheet.
     const last = await items.last().evaluate((item) => ({ wide: item.scrollWidth - item.clientWidth, right: item.getBoundingClientRect().right, sheet: item.parentElement!.getBoundingClientRect().right }));
     expect(last.wide).toBeLessThanOrEqual(1);

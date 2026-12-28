@@ -3,15 +3,29 @@
 // The dialog of the replay, copied from the approved prototype (`dialog`, `.dh`, `.db`, `.post`, `.izb`): the browser's own modal
 // dialog, so what is behind it cannot be reached. Focus goes to `initialFocus`, else to the close button as in the prototype,
 // Escape and a click beside it close it, and the focus goes back to what opened it. Its keys never reach the replay behind it.
-import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+// With something typed and not saved (`unsaved`) it asks before it closes.
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+
+import { useBackdropPress } from "@ductura/ui";
 
 import { KindIcon } from "./KindIcon";
 import { trackMessages as tm } from "./messages.hr";
+import styles from "./ReplayDialog.module.css";
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE = "summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
 
-export function ReplayDialog({ id, title, onClose, initialFocus, children }: {
-  id?: string; title: string; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; children: ReactNode;
+const AskToClose = createContext<() => void>(() => undefined);
+
+/** A button of the dialog that closes it as its close button does: it asks first when something typed is not saved. */
+export function CloseButton({ children }: { children: ReactNode }) {
+  return <button type="button" onClick={useContext(AskToClose)}>{children}</button>;
+}
+
+export function ReplayDialog({ id, title, onClose, initialFocus, sheet = false, unsaved = false, children }: {
+  /** Something typed in it would be lost by closing it. */
+  unsaved?: boolean;
+  /** It shows a sheet of paper, so it is as wide as one. */
+  sheet?: boolean; id?: string; title: string; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; children: ReactNode;
 }) {
   const name = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -29,9 +43,23 @@ export function ReplayDialog({ id, title, onClose, initialFocus, children }: {
       if (from?.isConnected) from.focus();
     };
   }, [initialFocus]);
+  const backdrop = useBackdropPress();
+  const [asked, setAsked] = useState(false);
+  const asking = asked && unsaved;
+  const stay = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => { if (asking) stay.current?.focus(); }, [asking]);
+  const askToClose = () => {
+    if (!unsaved) onClose();
+    else if (asking) stay.current?.focus();
+    else setAsked(true);
+  };
+  const goOn = () => {
+    setAsked(false);
+    (initialFocus?.current ?? stops()[0])?.focus();
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
     e.stopPropagation();
-    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (e.key === "Escape") { e.preventDefault(); if (asking) goOn(); else askToClose(); return; }
     if (e.key !== "Tab") return;
     const all = stops();
     const first = all[0];
@@ -44,13 +72,21 @@ export function ReplayDialog({ id, title, onClose, initialFocus, children }: {
     }
   };
   return (
-    <dialog ref={ref} id={id} data-rp-dialog="" aria-labelledby={name} onKeyDown={onKeyDown}
-      onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <dialog ref={ref} id={id} className={sheet ? "s-listom" : undefined} data-rp-dialog="" aria-labelledby={name} onKeyDown={onKeyDown}
+      onCancel={(e) => { e.preventDefault(); askToClose(); }} onPointerDown={backdrop.onPointerDown}
+      onClick={(e) => { if (backdrop.closes(e)) askToClose(); }}>
       <div className="dh">
         <h2 id={name}>{title}</h2>
-        <button type="button" className="q" aria-label={tm.dialogClose} onClick={onClose}><KindIcon name="close" /></button>
+        <button type="button" className="q" aria-label={tm.dialogClose} onClick={askToClose}><KindIcon name="close" /></button>
       </div>
-      <div className="db">{children}</div>
+      {asking && <div className={styles.unsaved} role="group" aria-labelledby={`${name}-unsaved`}>
+        <span id={`${name}-unsaved`}>{tm.dialogUnsaved}</span>
+        <div className="izb">
+          <button ref={stay} type="button" aria-describedby={`${name}-unsaved`} onClick={goOn}>{tm.dialogGoOn}</button>
+          <button type="button" onClick={onClose}>{tm.dialogDiscard}</button>
+        </div>
+      </div>}
+      <AskToClose value={askToClose}><div className="db">{children}</div></AskToClose>
     </dialog>
   );
 }

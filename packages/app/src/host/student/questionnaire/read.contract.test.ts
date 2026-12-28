@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createApi } from "@/client/api";
-import { readList } from "./read";
+import { readList, readPublished, readResults } from "./read";
 
 const OPEN = {
   questionnaires: [
@@ -33,5 +33,20 @@ describe("readList through the real client", () => {
   it("an answer outside the contract is unavailable, not an empty list", async () => {
     expect(await readList(answer({ questionnaires: [{ ...OPEN.questionnaires[0], extra: 1 }] }))).toEqual({ kind: "unavailable" });
     expect(await readList(answer({ items: [] }))).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("published results through the real client", () => {
+  const HEAD = { id: "00000000-0000-4000-8000-0000000000b1", courseId: "00000000-0000-4000-8000-0000000000c1", title: "Ogledno istraživanje: navike kompostiranja", publishedOn: "2026-12-26" };
+  const QUESTION = { id: "00000000-0000-4000-8000-0000000000e1", order: 1, kind: "text", text: "Komentar", answerCount: null, options: null, steps: null, mean: null };
+  const RESULTS = { ...HEAD, responseCount: 5, questions: [QUESTION] };
+
+  it("reads the list and the totals", async () => {
+    expect(await readPublished(answer({ questionnaires: [HEAD] }))).toEqual({ kind: "ok", questionnaires: [HEAD] });
+    expect(await readResults(answer(RESULTS), HEAD.id)).toEqual({ kind: "ok", results: RESULTS });
+  });
+  it("never takes an answer that carries a sheet or a text", async () => {
+    expect(await readResults(answer({ ...RESULTS, questions: [{ ...QUESTION, texts: ["ogledni odgovor"] }] }), HEAD.id)).toEqual({ kind: "unavailable" });
+    expect(await readPublished(answer({ items: [] }))).toEqual({ kind: "unavailable" });
   });
 });

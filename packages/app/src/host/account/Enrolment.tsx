@@ -7,6 +7,7 @@ import { Button, CodeField, KeyValueList } from "@ductura/ui";
 import { secondFactorMessages as auth } from "../auth/messages.hr";
 import { secretGroups, totpCode, type SecondFactorPort } from "../auth/second-factor";
 import { accountSecondFactorMessages as t } from "./messages.hr";
+import pane from "../settings/pane/settings.module.css";
 import { isOtpauthUri, qrPath } from "./qr";
 import { RecoveryCodes } from "./RecoveryCodes";
 
@@ -84,8 +85,10 @@ export function Enrolment({ port, onDone }: { port: Pick<SecondFactorPort, "enro
         <li>{t.steps.app}</li>
         <li>
           {t.steps.scan}
-          <QrCode uri={step.uri} label={t.qrLabel} />
-          <KeyValueList items={[{ id: "secret", label: t.secretLabel, value: <code translate="no">{secretGroups(step.secret)}</code> }]} />
+          <div className={pane.code}>
+            <QrCode uri={step.uri} label={t.qrLabel} />
+            <KeyValueList items={[{ id: "secret", label: t.secretLabel, value: <code translate="no">{secretGroups(step.secret)}</code> }]} />
+          </div>
         </li>
         <li>{t.steps.code}</li>
       </ol>

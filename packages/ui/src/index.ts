@@ -1,7 +1,7 @@
 export { Button, type ButtonProps } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
 export { ListRow, ListRows, type ListRowProps, type ListRowsProps } from "./components/list-row";
-export { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, type CalmFilter, type CalmFiltersProps, type CalmGroupProps, type CalmRowProps, type CalmRowsProps, type HighlightProps } from "./components/calm";
+export { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, RowAction, besideRetry, type CalmFilter, type CalmFiltersProps, type CalmGroupProps, type CalmRowProps, type CalmRowsProps, type HighlightProps, type RowActionProps } from "./components/calm";
 export { TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, timeLeftOf, type TaskCardProps, type TimeLeft, type TimeLeftLabels } from "./components/task-card";
 export { SectionPanel, type SectionPanelProps } from "./components/section-panel";
 export { PageFrame, type PageFrameProps } from "./components/page-frame";
@@ -14,6 +14,8 @@ export { fold, visibleCommands, type Command } from "./components/command-palett
 export { DEFAULT_SHORTCUT_GROUPS, ShortcutsDialog, type Shortcut, type ShortcutGroup, type ShortcutsDialogProps } from "./components/shortcuts-dialog/ShortcutsDialog";
 export { Details, type DetailsProps } from "./components/Details";
 export { Dialog, type DialogProps } from "./components/Dialog";
+export { useBackdropPress } from "./components/backdrop-press";
+export { PickWindow, type PickDetail, type PickItem, type PickLabels, type PickSection, type PickTab, type PickWindowProps } from "./components/pick-window";
 export { DiffView, type DiffPart, type DiffViewProps } from "./components/diff-view/DiffView";
 export { Drawer, type DrawerProps, type DrawerSide } from "./components/drawer";
 export { EntryScreen, type EntryPhase, type EntryScreenProps } from "./components/entry/EntryScreen";
@@ -70,6 +72,7 @@ export { type SearchableListItem } from "./components/searchable-list/search";
 export { foldSearch, searchMatcher } from "./search";
 export { SearchField, type SearchFieldGroup, type SearchFieldItem, type SearchFieldProps, type SearchFieldSize } from "./components/search-field/SearchField";
 export { foldDiacritics, highlightMatch, hrCount, hrPlural, matchesIgnoringDiacritics } from "./components/search-field/search-field-logic";
+export { ToolRing, besidePointer, type RingItem, type RingOpen, type RingPlace, type ToolRingProps } from "./components/tool-ring";
 export { ObjectToolbar, type ObjectToolbarAction, type ObjectToolbarProps } from "./components/object-toolbar";
 export { PreviewDialog, type PreviewDialogProps, type PreviewKind } from "./components/preview-dialog";
 export { CommentThread, replyKeyAction, replyText, visibleEntries, type CommentEntry, type CommentThreadData, type CommentThreadLabels, type CommentThreadProps } from "./components/comment-thread";

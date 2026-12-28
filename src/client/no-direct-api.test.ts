@@ -65,6 +65,7 @@ export const BASELINE: Readonly<Record<string, readonly string[]>> = baselineJso
  * to a listed file. PERF-6 (Daniel 8. 12.): the one file that starts the
  * evidence worker, from this origin's build file only. PERF-12 (ORKESTRATOR
  * c. 9. 12.): the same file also starts the text checks worker, the same way.
+ * REPRO-BRZINA-WEB (plan approved on Ductus#2083, c.8053225986): and the replay worker, the same way, with no network.
  * Daniel 10. 12., NF-S-OFFLINE-WEB-1: the shell service worker (sw.js: same-origin GETs under /aplikacija, keeps
  * only the static shell, never a page or an API answer) and its page side (shell-cache.ts: registers
  * /aplikacija/sw.js and deletes the "ductura-ljuska-" caches at sign-out). Only these two files, only these rules.
@@ -81,7 +82,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
   Object.freeze({
     "src/client/evidence-worker-start.ts": {
       rules: Object.freeze(["worker"]),
-      sha256: "3d5758b6b7780cfd48534af75e06fb7026a97f00c3688ed7b604fd17f1519fa7",
+      sha256: "b163e9793f3d39ce16749bbebdcb33b20e4da28bbaa040548ee9d04a22e1704a",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1; hash of NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., delegated by Daniel)
     "packages/app/public/sw.js": {
@@ -96,12 +97,12 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: worker: starts its one module worker ./analyze-docx.worker.ts from this build (inline fallback without it).
     "packages/lekta/src/analysis/analyze-docx-client.ts": {
       rules: Object.freeze(["worker"]),
-      sha256: "000b04d601c0087c0fb3d631032b358a4e8a5dfaaec975470d02faedd6c868d5",
+      sha256: "24ea675308b8f27382626abf66bc6ffa9504d05125a236a74de0ead2fee9ecf7",
     },
     // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
     "packages/lekta/src/analysis/analyze-docx.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "bc2baa72bdc1d531bdd3ac135e36b793ceb25f2da87b5ef90ca63a21ea26f84e",
+      sha256: "5a4b89652032587b07ce4b73894a3451bc701e2d698bf7489d0751586c19048d",
     },
     // Daniel 11. 12., PR #1941: test file import: test files named in comments.
     "packages/lekta/src/analysis/check-fixer-map.ts": {
@@ -116,12 +117,12 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
     "packages/lekta/src/analysis/element-structure.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "9594e9f0b0e1f02dec70c0420f497463894b8adcb636d965701994c281aaa2d6",
+      sha256: "1ccd7ef36136aeda80874aff7306c535510a6cc7dc3aef08e3bcaaa9c9f09290",
     },
     // Daniel 11. 12., PR #1941: global alias: the margin key 'top' (w:top).
     "packages/lekta/src/analysis/section-structure.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "7b34dfa18dd8ca2a5e3ec2f0e34eb1d26c9afd8f0df621546006e172e72104ec",
+      sha256: "d7bd821c77b4dbe8e92e736ed95e2e36ef11668b9ecd7d7c80118f5bc570730a",
     },
     // Daniel 11. 12., PR #1941: worker: starts its one module worker ./source-cross-check.worker.ts from this build (inline fallback without it).
     "packages/lekta/src/analysis/source-cross-check-client.ts": {
@@ -136,7 +137,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: eval: the word eval-om in a comment.
     "packages/lekta/src/citations/citation-web.ts": {
       rules: Object.freeze(["eval"]),
-      sha256: "800acb0bf8c06048632da4af1daae9fdfc269f8296511eaaa6e864e8d81b78c4",
+      sha256: "ad2095bc72f937596ba14049014a6e4a52f494bdef52ead02a8cbd816547e745",
     },
     // Daniel 11. 12., PR #1941: global alias: an option field named top.
     "packages/lekta/src/citations/corpus-verify.ts": {
@@ -146,7 +147,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: the word self-DoS in a comment.
     "packages/lekta/src/citations/parse-reference.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "d69f704628b68d64b9f3c68b05246580866b61c5ef432d4e11c5c66174c96cb0",
+      sha256: "7856e0c65f4f7fe79641292718343eb33749988ad4b21a2b789e1e1767d9a28f",
     },
     // Daniel 11. 12., PR #1941: fetch: the word fetch in comments; requests go only through the transport of config/network.ts (Ductura zamjena since DAN-1657: closed unless ductura/adapteri.ts sets one).
     "packages/lekta/src/citations/verify-existence.ts": {
@@ -161,22 +162,22 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: the words top-level in a comment.
     "packages/lekta/src/profiles/profile-registry.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "54ef0f1681fb479b5fb7b7d7cc9fe8364272693a379b3f64d2c5dede76f3da92",
+      sha256: "5fcf2d125d9d738fa38f3387d15e7e2e9be33490c6eb565eb8055289da447fbb",
     },
     // Daniel 11. 12., PR #1941: global alias: the words top-level in a comment.
     "packages/lekta/src/profiles/profile-runtime-maps.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "cb2cdfa535d2da0cbe147106c24a4467af1f3836f095df773d3d2e6b053af5b5",
+      sha256: "8c8fea5bfa2299880394aa0bc919ff9cffb849f4ad553137a45d0c0f3dd5f8c8",
     },
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment; form submit: compares a fixer operation field .action.
     "packages/lekta/src/repair/apply-fixers.ts": {
       rules: Object.freeze(["test file import", "form submit"]),
-      sha256: "026ac719174f5d9d6dc1b4f8e68e65e0af3051ed7123fa6d5e184836e884c481",
+      sha256: "f8cc5ece66f8260ca257c1f2e11ea8baa7b9f62ab5e67cf0dd79603e02d3f1f2",
     },
     // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
     "packages/lekta/src/repair/citation-bibliography-sync-fixer.ts": {
       rules: Object.freeze(["form submit"]),
-      sha256: "1784e501f4a5b77f86350a14c3072b4e1d04934709b17e0199d7f3f69d06b1aa",
+      sha256: "b21b3554cf745d4a34d3465a9e7b799334c2a9495a26649135031159fd9d478e",
     },
     // Daniel 11. 12., PR #1941: Reflect: Reflect.ownKeys over own descriptors checks plain data without running getters; property descriptor: reads own descriptors to check plain data without running getters; form submit: compares a repair operation field .action.
     "packages/lekta/src/repair/contract/assisted-request-policy.ts": {
@@ -196,7 +197,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: Reflect: Reflect.ownKeys over own descriptors checks plain data without running getters; property descriptor: reads own descriptors to check plain data without running getters.
     "packages/lekta/src/repair/contract/request-policy.ts": {
       rules: Object.freeze(["Reflect", "property descriptor"]),
-      sha256: "16e990ca64cb1ec7f934bd8cf368831f346bfb0cfbc1702a146069f7e2c52798",
+      sha256: "2857bfb87f832e8a013635e5fbf17b273cfdc249733abcb179cce0dcf61f7702",
     },
     // Daniel 11. 12., PR #1941: Reflect: Reflect.ownKeys over own descriptors checks plain data without running getters; property descriptor: reads own descriptors to check plain data without running getters.
     "packages/lekta/src/repair/contract/signature.ts": {
@@ -221,12 +222,12 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment; global alias: the margin key 'w:top'.
     "packages/lekta/src/repair/fixers.ts": {
       rules: Object.freeze(["test file import", "global alias"]),
-      sha256: "fb8d954072b2458ca66cf742ce04226cd804c3ee6e871cebc43c673247492807",
+      sha256: "00c4f2572eae310e5beb3137ad726e095f865e9a6595482a276e4d2dde81dc95",
     },
     // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
     "packages/lekta/src/repair/link-doi-fixer.ts": {
       rules: Object.freeze(["form submit"]),
-      sha256: "ab5cad443d577fc49e8fe52b8d41d7744fabaeba506b86a6e15f7695d369fac7",
+      sha256: "1c460ae983619ec990e7bed13b47dcdcd7f088e34726a09f0f0422f58fb9f2a0",
     },
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment.
     "packages/lekta/src/repair/local-runner/feature-flag.ts": {
@@ -241,7 +242,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // DAN-1626 (Lekta v2.2.26), the class approved in PR #1941: test file import: a test file named in a comment.
     "packages/lekta/src/repair/page-tail.ts": {
       rules: Object.freeze(["test file import"]),
-      sha256: "004648821991dd93e557cf8e5fb9e1131d2b351a0070e106996b0fc9a757a39e",
+      sha256: "bdbb7f60d429f9ac1591b9c7e81b3cded6df069946173b40c0506633282d66e8",
     },
     // DAN-1626 (Lekta v2.2.28), the class approved in PR #1941: global alias: a tree node field named parent.
     "packages/lekta/src/repair/paragraph-enumeration.ts": {
@@ -266,7 +267,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: the word self-closing in a comment and the margin key top.
     "packages/lekta/src/repair/xml-patch.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "efa8125c41755345a4b11743ced5aea741220caa4d941d085bfcdc35a6ee046b",
+      sha256: "642cd0fcb6cc9f066470bc892518f6c14397ec01dbf1d1318f625a5060ed9c7a",
     },
     // Daniel 11. 12., PR #1941: image or src: compares entry.data === (identity of a zip entry).
     "packages/lekta/src/repair/zip-codec.ts": {
@@ -281,12 +282,12 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: a local margin variable named top.
     "packages/lekta/src/scoring/lines-per-page.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "eda3008c79bad5c0893c64e947dbc4cdd0bb04122d616ec8994300bcd116d504",
+      sha256: "165507b2f19ec41c9859e3b49b4a0cbfb3facd1b8e57413bc3bb551fae87eb51",
     },
     // DAN-1657 (Lekta v2.2.18): test file import: a test file named in a comment.
     "packages/lekta/src/shared/cover-section.ts": {
       rules: Object.freeze(["test file import"]),
-      sha256: "bc47265e72cef07e387acb0704d2919652e478848f4c2cb977937bb4dcd0c4a2",
+      sha256: "8d1821c7b97650b6208407928063f7bd199692edd8d92d557b7c8aabf634d00b",
     },
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment; code from URL: URL.createObjectURL of the tool's own generated file for download; image or src: a.href set to that object URL for download.
     "packages/lekta/src/tools/tool-ui.ts": {
@@ -301,12 +302,12 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: form submit: compares a repair field .action; navigation: compares a finding field .location.
     "packages/lekta/src/ui/repair-items.ts": {
       rules: Object.freeze(["form submit", "navigation"]),
-      sha256: "78e0070f6709913c2b47743929761b8f4a9eb3728220ec765606111bb4b16790",
+      sha256: "d3a73bf4590d0a3295abf4381453bdc0db227baa855706e9b4c1da7af9db0d1a",
     },
     // Daniel 11. 12., PR #1941: code from URL: the word javascript: in a comment about rejecting it.
     "packages/lekta/src/utils/helpers.ts": {
       rules: Object.freeze(["code from URL"]),
-      sha256: "b3c2d6740d2327ab68c5056d8d2c9916132358500f1a091f74dca3d19a0057ec",
+      sha256: "02f4887367756632c5dcfb98e3ec1db178a13b997249938ace63cbf4e5c52018",
     },
   });
 
@@ -366,7 +367,7 @@ const LEKTA_WORKERS: Readonly<Record<string, string>> = {
 };
 
 /** Closed list of the workers the waived file starts, in its order: build files beside it in src/client. */
-const WORKER_FILES = ["evidence-compute.worker.ts", "checks.worker.ts"];
+const WORKER_FILES = ["evidence-compute.worker.ts", "checks.worker.ts", "replay.worker.ts"];
 
 /** The one form of a worker start: a .worker.ts file beside the starter, as a module, from this build. */
 const WORKER_START = /new Worker\(new URL\("\.\/([a-z][a-z-]*\.worker\.ts)", import\.meta\.url\), \{ type: "module" \}\)/g;

@@ -79,15 +79,20 @@ describe("facultyCoverOf", () => {
     expect(text(await read("fpzg-graduate", { author: null }))).not.toContain("Ime i prezime studenta");
   });
 
-  it("lays out every template of Lekta with the title and without an empty line", async () => {
+  it("lays out every template of Lekta with the title it asks for and without an empty line", async () => {
+    const untitled: string[] = [];
     const level = { seminar: "seminar_paper", final: "bachelor_thesis", graduate: "master_thesis", specialist: "specialist_thesis", doctoral: "doctoral_thesis" } as Record<string, string>;
     for (const { id, level: of } of lekta.TITLE_PAGE_TEMPLATES) {
       const page = await read(id, { workType: level[of ?? "seminar"] ?? "seminar_paper" });
       const lines = facultyCoverOf(cover(page), page, undefined, { dueAt: DUE })!;
-      expect(lines.map((line) => line.text), id).toContain("Ogledni naslov");
+      const asksForTitle = page.layout!.template.elements.some((el) => el.role === "title");
+      if (!asksForTitle) untitled.push(id);
+      expect(lines.some((line) => line.text === "Ogledni naslov"), id).toBe(asksForTitle);
       expect(lines.every((line) => line.text.trim() !== ""), id).toBe(true);
       expect(coverGroups(lines).flat(), id).toEqual(lines);
     }
+    // PBF prints the title on the page after the cover (its 2026 template), so its cover has none.
+    expect(untitled).toEqual(["pbf-graduate"]);
   });
 });
 

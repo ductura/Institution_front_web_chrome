@@ -12,6 +12,12 @@
 /** The prefix of the editor's exit copies (recovery.ts); a test there holds the two together. */
 export const EXIT_COPY_KEY_PREFIX = "ductura:editor-exit:";
 
+/**
+ * What a teacher or a student typed and did not send, kept when the session of an open page ends, for seven days and under the
+ * person's scope (packages/app/src/host/shared/unsent/unsent-text.ts).
+ */
+export const TEACHER_COPY_KEY_PREFIX = "ductura:teacher-exit:";
+
 /** Who the open notes of this browser belong to: the person's opaque journal scope (64 hex), never an id. */
 export const DEVICE_OWNER_KEY = "ductura.device-owner";
 
@@ -45,6 +51,7 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.abbreviations:",
   "ductura.editor.source-plan:",
   "ductura.editor.source-keep:",
+  "ductura.editor.source-held:",
   "ductura.writing-session-log:",
   // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
   "ductura.plan.v1:",
@@ -55,10 +62,16 @@ export const PERSONAL_NOTES: readonly string[] = [
   // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
   // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
   "ductura.rubric-self.v1:",
+  // STE-LEK-1: the last choices in Lekta's tools (packages/app/src/host/lekta/tool/remember.ts).
+  "ductura.lekta-tools.v1",
   // POST-WEB-OSOBNO-PORT: the copy of the person's server settings (PERSONAL_CACHE_KEY above).
   "ductura.personal-settings.v1",
   // STE-NAS-1: the last place in each work and the counts when the student left (host/student/work/resume/store.ts).
   "ductura.resume.",
+  // ED-POB-10: the block and offset of the last edit in each work, no text (packages/app/src/host/editor/writing-view/last-edit.ts).
+  "ductura.editor.edit-place.",
+  // STE-RAD-1, STE-KOL-2: own tags of works, star and colour of courses (packages/app/src/host/student/courses/study-marks.ts).
+  "ductura.study-marks.v1",
 ];
 
 /**
@@ -76,16 +89,25 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.reading.v1",
   "ductura.reading.rate.v1",
   "ductura.toolbar.prefs.v1",
+  "ductura.editor.ring-tools.v1",
   "ductura.toolbar.zoom.v1",
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
   "ductura.editor.sides.v1",
+  // ED-POB-68: how large the page is drawn.
+  "ductura.editor.page-zoom",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
   // ED-OGL-7: the panel layouts, the read-aloud voice and the typewriter switch (how the editor looks and reads, no text).
   "ductura.editor.panels.v1",
   "ductura.editor.read-voice.v1",
   "ductura.editor.typewriter.v1",
+  "ductura.editor.simple-view.v1",
+  // EF-219, EF-237: where a first-visit guide was left and how much of it was asked for, each key under the person's
+  // opaque scope and read only for them (src/lib/intro-memory.ts). A step title and a switch, nothing written.
+  "ductura.intro.v1:",
+  // ED-POB-09: when this browser was last asked to keep its storage for good (src/components/editor/durable-storage.ts).
+  "ductura.editor.storage-asked.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",
@@ -100,6 +122,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   // QA-ODJAVA: a tab mark set after the sign-out, read once by the public home (./signout-incomplete); no personal data.
   "ductura:sign-out-incomplete",
   EXIT_COPY_KEY_PREFIX,
+  TEACHER_COPY_KEY_PREFIX,
   // Notes put aside per person (see PERSONAL_NOTES); the owner mark itself goes at sign-out.
   KEPT_NOTES_PREFIX,
 ];
@@ -145,6 +168,18 @@ export function forgetStore(store: ListStore | null, keep: (key: string) => bool
     }
   } catch {
     // Nothing more to do.
+  }
+}
+
+/**
+ * Whose notes this device holds now; null without a mark. A part of a page that writes later than it opened asks again
+ * before it writes, and writes only while the answer is the one from its opening.
+ */
+export function deviceOwner(store: Pick<Storage, "getItem"> | null = localStore()): string | null {
+  try {
+    return store?.getItem(DEVICE_OWNER_KEY) ?? null;
+  } catch {
+    return null;
   }
 }
 

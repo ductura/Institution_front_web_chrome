@@ -2,6 +2,7 @@
 
 // WEB-2126: what the left panel reads from the editor and from this device.
 import type { Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { useCallback, useEffect, useState } from "react";
 
 import { numberedHeadings, type NumberedHeading } from "../../../../../editor-core/src/outline/index.ts";
@@ -9,9 +10,9 @@ import { currentHeading } from "../../../../../editor-core/src/editor/outline";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { TEXT_READ_DELAY_MS, useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { chapterHoles, chapterWords } from "./word-counts";
-import { readJson, storageKey, writeJson } from "./left-model";
+import { keepVariant, readJson, storageKey, writeJson } from "./left-model";
 
-export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string };
+export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string; readonly image?: PmNode };
 
 export type WorkSnapshot = {
   readonly headings: readonly NumberedHeading[];
@@ -56,9 +57,11 @@ function readSnapshot(instance: Editor): WorkSnapshot {
     const { doc, selection } = instance.state;
     const headings = numberedHeadings(doc);
     const figures: Figure[] = [];
-    doc.descendants((node: { type: { name: string }; textContent: string }, pos: number) => {
+    doc.descendants((node, pos) => {
       const kind = KINDS[node.type.name];
-      if (kind) figures.push({ kind, pos, text: node.textContent.slice(0, 80) });
+      if (kind) figures.push({ kind, pos, text: node.textContent.slice(0, 80),
+        ...(kind === "figure" && node.attrs.attachmentId && node.attrs.attachmentSha256 ? { image: node } : {}),
+      });
     });
     const words = chapterWords(doc);
     return {
@@ -69,8 +72,30 @@ function readSnapshot(instance: Editor): WorkSnapshot {
   }
 }
 
-function storage(): Storage | null {
+export function storage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
+}
+
+/** Take the exact text to be removed from the current document, even while a panel snapshot is stale.
+ * Plain snippets cannot preserve embedded elements, so leave a range containing one in the work. */
+export function keepStashRange(editor: Editor, workId: string, { from, to }: { from: number; to: number } = editor.state.selection) {
+  const { doc } = editor.state;
+  let embedded = false;
+  doc.nodesBetween(from, to, node => { if (!node.isText && node.isAtom) embedded = true; });
+  if (embedded) return "embedded";
+  const text = doc.textBetween(from, to, "\n");
+  if (text.trim() === "") return "notKept";
+  return keepStashText(workId, text);
+}
+
+export function keepStashText(workId: string, text: string) {
+  const store = storage();
+  if (!store) return "notKept";
+  const key = storageKey("stash", workId);
+  const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  const result = keepVariant(store, key, { text, id, at: new Date().toISOString() });
+  if (result === "kept") announceDeviceChange(key);
+  return result;
 }
 
 const DEVICE_EVENT = "ductura:device-value";

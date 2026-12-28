@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { besideRetry } from "../calm";
 import { PageState } from "../page-state";
 import { PageFrame } from "./PageFrame";
 
@@ -65,6 +66,12 @@ describe("PageState (wave 1)", () => {
     expect(buttons[0]!.textContent).toContain("Pokušaj ponovno");
     act(() => buttons[0]!.click());
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("error leaves the closing 'Pokušajte ponovno.' to its button, and changes no other sentence", () => {
+    mount(<PageState kind="error" text="Nije dostupno. Pokušajte ponovno." retryLabel="Pokušaj ponovno" onRetry={() => undefined} />);
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe("Nije dostupno.");
+    for (const text of ["Pokušajte ponovno.", "Nije dostupno. Pokušajte ponovno kasnije.", "Pokušajte ponovno. Ako se ponovi, javite se."]) expect(besideRetry(text)).toBe(text);
   });
 
   it("empty is a quiet line with an optional way on", () => {

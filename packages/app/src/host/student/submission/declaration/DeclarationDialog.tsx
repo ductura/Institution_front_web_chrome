@@ -10,6 +10,7 @@
 import { Button, Dialog, StepCheck, StepKv, StepLoading } from "@ductura/ui";
 import { useId, useRef } from "react";
 
+import { LoadAlert } from "../../../states/States";
 import StudentStatement from "../../statement/StudentStatement";
 import { serverGate, type GateRead } from "../summary/declaration-gate";
 import { declarationStepText as t } from "./messages.hr";
@@ -47,12 +48,7 @@ function Opened({ assignmentId, declarationGate = serverGate, onClose, onSignIn,
       <p className="meta">{t.dialogMeta}</p>
       {again && <p className="note" role="status">{t.staleNotice}</p>}
       {view === "loading" && <StepLoading message={t.dialogLoading} />}
-      {view === "error" && (
-        <>
-          <p className="note" role="alert">{t.error}</p>
-          <Button tone="secondary" onClick={reload}>{t.retry}</Button>
-        </>
-      )}
+      {view === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: reload }} />}
       {ready !== null && (
         <>
           {ready.declared === null ? <p className="note">{t.emptyDeclared}</p> : (

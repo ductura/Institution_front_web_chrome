@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Schema, type Node as PmNode } from "@tiptap/pm/model";
 
 import { findHints, hintsAt, HINT_KINDS, replacementFor, sentences, type Hint, type HintKind } from "./hints-model";
+import { hintsHr } from "./messages.hr";
 import { enabledHints, readTransOk } from "./hints-store";
 
 const schema = new Schema({
@@ -27,6 +28,7 @@ describe("hints in the text (ED-82)", () => {
     const doc = docOf(p("Ovo je jako važno. Rezultat uvijek vrijedi. Mislim da je tako."));
     const hints = findHints(doc, { enabled: only("colloq", "absolute", "first") });
     expect(hints.map((x) => [x.kind, textOf(doc, x)])).toEqual([["colloq", "jako"], ["absolute", "uvijek"], ["first", "Mislim"]]);
+    expect(hintsHr.kt.first).toEqual(["Prvo lice", "Provjerite dopuštaju li upute Vašeg kolegija prvo lice."]);
     expect(hints[0]).toMatchObject({ alts: ["vrlo", "izrazito"] });
     expect(findHints(doc, { enabled: only("claim") })).toEqual([]);
   });

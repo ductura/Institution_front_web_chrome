@@ -27,3 +27,23 @@ export function joinedCitations(lines: readonly (string | null)[], touches: read
     return joins[i] === true ? `; ${cut.slice(1)}` : cut;
   });
 }
+
+/**
+ * The same texts for the sheet, where each citation is a box of its own: the semicolon is drawn in the box before it, so
+ * there is no gap in front of it and no line starts with one. The split above is shared with the server and stays.
+ */
+export const drawnCitations = (texts: readonly string[]): string[] =>
+  texts.map((text, i) => `${text.replace(/^; /u, "")}${texts[i + 1]?.startsWith("; ") ? "; " : ""}`);
+
+/**
+ * The text of every citation of one block, by its node, with neighbours that touch in one bracket; for the readers of the
+ * canonical document (the teacher's view, the exported file). `textOf` is asked in text order; null: no source to show.
+ */
+export function blockCitations<T extends { readonly type: string }, C extends T>(
+  children: readonly T[], isCitation: (node: T) => node is C, textOf: (citation: C) => string | null,
+): Map<T, string | null> {
+  const cited = children.filter(isCitation);
+  const lines = cited.map(textOf);
+  const texts = joinedCitations(lines, children.flatMap((node, i) => isCitation(node) ? [i > 0 && isCitation(children[i - 1]!)] : []));
+  return new Map(cited.map((node, i) => [node, lines[i] === null ? null : texts[i]!]));
+}

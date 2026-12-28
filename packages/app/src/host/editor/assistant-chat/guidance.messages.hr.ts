@@ -2,6 +2,8 @@
 export const guidanceHr = {
   instructions: "Uputa nastavnika",
   noChapter: "Rad",
+  groupText: "Pogled na tekst",
+  groupWriting: "Za pisanje",
   outline: "Prve rečenice",
   seams: "Prijelazi u tekstu",
   terms: "Česti pojmovi",

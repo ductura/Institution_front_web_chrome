@@ -18,6 +18,17 @@
 
 .check { display: inline-flex; gap: var(--space-2); align-items: center; min-height: var(--target); color: var(--ink); cursor: pointer; }
 .box { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+/* Look A (Daniel 26. 12. 2026.): an empty box is see-through with a thin rim, a chosen one is gold with a tick in the ground colour. */
+input.box { appearance: none; display: inline-grid; place-content: center; border: 1px solid var(--field-rule); border-radius: 4px; background: transparent; cursor: pointer; }
+input.box:is(:checked, :indeterminate) { border-color: var(--accent); background: var(--accent); }
+input.box:checked::after { content: ""; width: 4px; height: 9px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+input.box:indeterminate::after { content: ""; width: 9px; height: 2px; background: var(--accent-ink); }
+input.box:disabled { cursor: not-allowed; opacity: .5; }
+/* The box stands by the first line of a label that wraps; a single line keeps its place in the middle of the target. */
+.check:has(input.box) { align-items: flex-start; padding-block: max(0px, (var(--target) - 1lh) / 2); }
+.check > input.box { margin-block-start: calc((1lh - 18px) / 2); }
+/* Forced colours paint no fill, so the native box says the state there. */
+@media (forced-colors: active) { input.box { appearance: auto; } input.box::after { display: none; } }
 .box[aria-invalid="true"] { outline: var(--field-invalid-width) solid var(--field-invalid, var(--error)); outline-offset: 2px; }
 /* The error mark above is an outline too and outranks the global :focus-visible
    ring, so without this an invalid box looks the same focused or not (WCAG 2.4.7). */

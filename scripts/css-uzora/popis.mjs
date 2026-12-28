@@ -342,7 +342,20 @@ export function fokusirani() {
 export function animacije() {
   const nadjene = {};
   const necitljivi = [];
-  const hodaj = (pravila) => { for (const p of pravila) { if (p instanceof CSSKeyframesRule) nadjene[p.name] = [...p.cssRules].map((k) => k.cssText.replace(/\s+/g, " ")).join(" "); else if (p instanceof CSSImportRule) { try { hodaj(p.styleSheet.cssRules); } catch { necitljivi.push(p.href); } } else if (p.cssRules) hodaj(p.cssRules); } };
+  /**
+   * Svojstva jednog kadra poredana po imenu, jer ih sažimanje CSS-a premješta. Preglednik je već riješio ponovljeno svojstvo
+   * (vrijedi zadnje); ako bi drugi redoslijed ipak dao drugu vrijednost, ostaje izvorni.
+   */
+  const kadar = (k) => {
+    const poredano = k.style.cssText.split(/;\s*/).filter(Boolean).sort().join("; ");
+    const proba = document.createElement("i").style;
+    proba.cssText = poredano;
+    const [prije, poslije] = [[...k.style], [...proba]];
+    // `margin-left` i `margin-inline-start` isti su rub pod dva imena, pa redoslijed odlučuje.
+    const isto = prije.length === poslije.length && prije.every((p) => !/(^|-)(inline|block)\b|-(start|end)-(start|end)-/.test(p) && proba.getPropertyValue(p) === k.style.getPropertyValue(p));
+    return isto ? `${k.keyText} { ${poredano}; }` : k.cssText;
+  };
+  const hodaj = (pravila) => { for (const p of pravila) { if (p instanceof CSSKeyframesRule) nadjene[p.name] = [...p.cssRules].map((k) => kadar(k).replace(/\s+/g, " ")).join(" "); else if (p instanceof CSSImportRule) { try { hodaj(p.styleSheet.cssRules); } catch { necitljivi.push(p.href); } } else if (p.cssRules) hodaj(p.cssRules); } };
   for (const list of document.styleSheets) { try { hodaj(list.cssRules); } catch { necitljivi.push(list.href ?? "?"); } }
   return { nadjene, necitljivi };
 }

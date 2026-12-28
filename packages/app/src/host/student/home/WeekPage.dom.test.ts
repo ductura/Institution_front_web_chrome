@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 import { computed, parseCss } from "../css-test-helpers";
 import { ReturnContext } from "../../shared/return-state";
-import { revisionWeekRows, WeekDesk, withoutDone } from "./WeekPage";
+import { revisionWeekRows, WeekDesk } from "./WeekPage";
+import { dayFraction, deadlinesAfter, withoutDone } from "./week-items";
 import { installFakePlanServer, settlePlans, type FakePlanServer } from "./plan-fake.test-support";
 import { setPlanClient } from "./plan-store";
 import { flatRows, type TaskRow } from "./model";
@@ -47,6 +48,64 @@ const click = async (el: Element | null | undefined) => { await act(async () => 
 const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
 const day = (host: HTMLElement, name: string) => [...host.querySelectorAll("ol > li")].find((li) => li.querySelector("h2")?.textContent?.startsWith(name)) as HTMLElement;
 
+describe("Prijedlog dana za pisanje", () => {
+  const offer = (id: string, words: number, deadlineDay: string) => server.suggest(id, { status: "planned", wordGoal: words, today: "2026-12-16", deadlineDay, steps: [{ day: deadlineDay, words }] });
+  const strip = (host: HTMLElement) => host.querySelector('section[aria-label="Prijedlog dana za pisanje"]');
+
+  it("shows the days before anything is saved, and adds them to the plan on one press", async () => {
+    offer(B, 900, "2026-12-23");
+    const host = await mount([row(B, "Druga zadaća", "2026-12-23T10:00:00.000Z")]);
+    expect(strip(host)?.textContent).toContain("Druga zadaća: cilj je 900 riječi, rok 23. 12.");
+    expect(day(host, "Nedjelja")?.textContent).toContain("Prijedlogdo 600 riječi");
+    expect(server.steps(B)).toEqual([]);
+    await click(button(host, "Dodaj u plan"));
+    expect(server.steps(B).map((step) => [step.day, step.text])).toEqual([["2026-12-17", "Doći do 300 riječi"], ["2026-12-20", "Doći do 600 riječi"], ["2026-12-22", "Doći do 900 riječi"]]);
+    expect(strip(host)).toBeNull();
+    expect([...host.querySelectorAll('p[role="status"]')].map((p) => p.textContent).join("")).toContain("Dani su dodani");
+  });
+
+  it("goes to the next work on Ne sada and is silent without a goal or without a count of a started work", async () => {
+    offer(A, 500, "2026-12-17"); offer(B, 900, "2026-12-23");
+    const host = await mount();
+    expect(strip(host)?.textContent).toContain("Probni esej");
+    await click(button(host, "Ne sada"));
+    expect(strip(host)?.textContent).toContain("Druga zadaća");
+    await click(button(host, "Ne sada"));
+    expect(strip(host)).toBeNull();
+    expect([server.steps(A), server.steps(B)]).toEqual([[], []]);
+  });
+
+  it("does not guess for a started work whose words are not known", async () => {
+    offer(A, 500, "2026-12-17");
+    expect(strip(await mount([row(A, "Probni esej", "2026-12-17T22:59:00.000Z", { kind: "rad" })]))).toBeNull();
+  });
+});
+
+describe("Koraci s prošlih dana", () => {
+  const strip = (host: HTMLElement) => host.querySelector('section[aria-label="Koraci s prošlih dana"]');
+  const seed = () => server.seed(B, [
+    { id: "s1", text: "Pročitati izvore", done: false, day: "2026-12-10" }, { id: "s2", text: "Napisati uvod", done: false, day: "2026-12-14" },
+    { id: "s3", text: "Gotov korak", done: true, day: "2026-12-11" }, { id: "s4", text: "Pregledati", done: false, day: "2026-12-17" }]);
+
+  it("names them over the week and moves them to free days before the deadline on one press", async () => {
+    seed();
+    const host = await mount();
+    expect([...strip(host)!.querySelectorAll("li")].map((li) => li.textContent)).toEqual([expect.stringContaining("Pročitati izvore"), expect.stringContaining("Napisati uvod")]);
+    await click(button(host, "Prebaci na sljedeće dane"));
+    expect(server.steps(B).map((step) => step.day)).toEqual(["2026-12-16", "2026-12-18", "2026-12-11", "2026-12-17"]);
+    expect(strip(host)).toBeNull();
+    expect([...host.querySelectorAll('p[role="status"]')].map((p) => p.textContent).join("")).toContain("Koraci su prebačeni");
+  });
+
+  it("ticks one as done where it stands", async () => {
+    seed();
+    const host = await mount();
+    await click(strip(host)!.querySelector('input[type="checkbox"]'));
+    expect(server.steps(B)[0]).toMatchObject({ id: "s1", done: true, day: "2026-12-10" });
+    expect(strip(host)?.textContent).not.toContain("Pročitati izvore");
+  });
+});
+
 describe("Moj tjedan", () => {
   it("previews a hovered date without changing the selection and ignores a passing touch", async () => {
     const host = await mount();
@@ -83,14 +142,15 @@ describe("Moj tjedan", () => {
     key("ArrowRight");
     expect(document.activeElement).toBe(tomorrow);
     expect(tomorrow.getAttribute("aria-label")).toContain("Rokovi: 1. Koraci plana: 1.");
-    expect(tomorrow.querySelector("[aria-hidden]")?.textContent).toBe("2");
+    expect(tomorrow.querySelectorAll("[data-mark=deadline]")).toHaveLength(1);
+    expect(tomorrow.querySelectorAll("[data-mark=step]")).toHaveLength(1);
     expect(host.querySelector("ol")?.textContent).toContain("Provjeriti izvore");
     key("Escape");
     expect(host.querySelector("ol")?.textContent).not.toContain("Provjeriti izvore");
     await click(tomorrow);
     act(() => tomorrow.blur());
     expect([...host.querySelectorAll("ol a")].map(a => a.getAttribute("href")?.split("/").pop())).toEqual([A, B]);
-    await click(host.querySelector('ol input[type="checkbox"]'));
+    await click(host.querySelector('ol [role="checkbox"]'));
     expect(server.steps(B)[0]?.done).toBe(true);
   });
 
@@ -189,7 +249,7 @@ describe("Moj tjedan", () => {
     expect(day(host, "Srijeda").textContent).toContain("Danas");
     expect(day(host, "Srijeda").getAttribute("aria-current")).toBe("date");
     expect(day(host, "Srijeda").textContent).toContain("Nema rokova ni planiranih koraka.");
-    expect(host.textContent).not.toContain("Druga zadaća");
+    expect(host.querySelector("ol")?.textContent).not.toContain("Druga zadaća");
     expect(host.querySelector("a")?.getAttribute("href")).toContain(A);
   });
   it("puts a planned step on its day, toggles it and keeps the day and the other steps", async () => {
@@ -200,13 +260,12 @@ describe("Moj tjedan", () => {
     const host = await mount();
     expect(day(host, "Utorak").textContent).toContain("Napisati uvod");
     expect(host.textContent).not.toContain("Lektura");
-    const box = day(host, "Utorak").querySelector("input[type=checkbox]") as HTMLInputElement;
-    await click(box);
+    await click(day(host, "Utorak").querySelector("[role=checkbox]"));
     expect(server.steps(A)).toEqual([
       { id: "s1", text: "Napisati uvod", done: true, day: "2026-12-15" },
       { id: "s2", text: "Lektura", done: false },
     ]);
-    expect((day(host, "Utorak").querySelector("input[type=checkbox]") as HTMLInputElement).checked).toBe(true);
+    expect(day(host, "Utorak").querySelector("[role=checkbox]")?.getAttribute("aria-checked")).toBe("true");
     // A finished step claims nothing of the submission.
     expect(host.textContent).not.toMatch(/predan/i);
   });
@@ -231,37 +290,37 @@ describe("Moj tjedan", () => {
     expect(monday.match(/Rok je prošao/g)).toHaveLength(1);
   });
 
-  it("keeps the week buttons short on one line, with the full names for assistive technology", async () => {
+  it("keeps the week arrows on one line beside the title, with their full names", async () => {
     const host = await mount();
-    const labels = [...host.querySelectorAll("button")].map((b) => [b.textContent, b.getAttribute("aria-label")]);
-    expect(labels).toContainEqual(["Prethodni", "Prethodni tjedan"]);
-    expect(labels).toContainEqual(["Sljedeći", "Sljedeći tjedan"]);
-    expect(button(host, "Ovaj tjedan")).toBeDefined();
+    const group = host.querySelector('header [role="group"][aria-label="Odabir tjedna"]')!;
+    expect([...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Prethodni tjedan", "Ovaj tjedan", "Sljedeći tjedan"]);
+    expect(css).toMatch(/\.nav \{ display: flex; flex: none/);
+    expect(css).not.toMatch(/\.nav \{[^}]*flex-wrap: wrap/);
   });
 
+  const css = readFileSync(join(process.cwd(), "src/host/student/home/WeekPage.module.css"), "utf8");
   it("keeps week and month controls touch-sized on narrow screens and rotated phones", () => {
-    const rules = parseCss(readFileSync(join(process.cwd(), "src/host/student/home/WeekPage.module.css"), "utf8"));
+    const rules = parseCss(css);
     const touch = "(max-width: 768px), (pointer: coarse)";
-    const view = '.controls > [role="group"]';
-    for (const selector of [view + " > button", ".stepLabel", ".navBtn", ".context .taskLink", ".context .meta a", ".instructionsToggle"]) {
-      expect(computed(rules, selector, touch)["min-block-size"]).toBe("44px");
+    for (const selector of [".under a", ".under button", ".add", ".near button"]) {
+      expect(computed(rules, selector, touch)["min-height"]).toBe("44px");
     }
-    expect(computed(rules, ".navBtn", touch)["min-inline-size"]).toBe("44px");
-    for (const selector of ['[data-slide] > span[aria-hidden="true"]', ':not([data-slide]) > button[aria-pressed="true"]']) {
-      expect(computed(rules, view + selector).background).toBe("#e7e7e5");
-    }
-    expect(computed(rules, view + ' > button[aria-pressed="true"]').color).toBe("#20201f");
+    expect(computed(rules, ".under button", touch)["min-width"]).toBe("44px");
+    // The arrows, the tabs and the steps take their 44 px from the shared look.
+    const look = parseCss(readFileSync(join(process.cwd(), "src/host/student/look/look.module.css"), "utf8"));
+    expect(computed(look, ".btn")["min-height"]).toBe("44px");
+    expect(computed(look, ".tabs button")["min-height"]).toBe("44px");
+    expect(computed(look, ".step", "(max-width:640.98px)")["min-height"]).toBe("44px");
   });
 
-  it("lays the days out as rows, never seven narrow columns, and never breaks a word in the middle", () => {
-    const css = readFileSync(join(process.cwd(), "src/host/student/home/WeekPage.module.css"), "utf8");
-    expect(css).not.toMatch(/repeat\(7/);
-    expect(css).not.toMatch(/overflow-wrap:\s*anywhere/);
+  it("lays the days out as a list and as seven columns only where they fit, and never breaks a day's words by letters", () => {
+    const [list, columns] = css.split("@container (min-width: 860px)") as [string, string];
+    expect(columns).toMatch(/\.days \{ display: flex/);
+    expect(list).not.toMatch(/\.days \{/);
     expect(css).not.toMatch(/word-break:\s*break-all/);
-    expect(css).toMatch(/\.nav \{[^}]*flex-wrap: nowrap/);
     // Calm rows: a hairline between the days, no card box, no background and no coloured stripe.
     const day = /\.day \{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(day).toMatch(/border-block-end/);
+    expect(day).toMatch(/border-bottom: 1px solid var\(--line\)/);
     expect(day).not.toMatch(/background|border-radius|border:|border-left|border-inline-start/);
   });
 });
@@ -269,9 +328,9 @@ it("warns when a weekly checkmark was not saved, until the next saved change", a
   server.seed(A, [{ id: "s1", text: "Lektura", done: false, day: "2026-12-15" }]);
   const host = await mount();
   server.fail("put", 503);
-  const box = day(host, "Utorak").querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  const box = day(host, "Utorak").querySelector("[role=checkbox]")!;
   await click(box);
-  expect(box.checked).toBe(true);
+  expect(box.getAttribute("aria-checked")).toBe("true");
   expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene na poslužitelju i vrijede samo dok je stranica otvorena");
   await click(box);
   expect(host.querySelector('[role="alert"]')).toBeNull();
@@ -347,7 +406,8 @@ describe("revision deadlines", () => {
     const check = (scope: Element) => {
       expect(scope.textContent).toContain("do 00:15");
       const links = [...scope.querySelectorAll("a")];
-      expect(links[0]?.textContent).toContain("Nastavi doradu");
+      expect(links[0]?.textContent).toBe("Probni esej");
+      expect(scope.textContent).toContain("Na doradi");
       const work = "/aplikacija/student/radni-prostor/" + A;
       expect(links.map(a => a.getAttribute("href"))).toEqual([work, work + "/predaja/potvrda"]);
     };
@@ -381,7 +441,7 @@ describe("revision deadlines", () => {
     expect(day(host, "Ponedjeljak").textContent).not.toContain("Probni esej");
     const step = day(host, "Četvrtak");
     expect(step.textContent).toContain("Provjeriti izvore");
-    expect(step.querySelector("a")?.textContent).toContain("Nastavi doradu");
+    expect(step.textContent).toContain("Na doradi");
     expect(step.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/" + A);
   });
 
@@ -418,8 +478,8 @@ describe("agenda instructions", () => {
     expect(description).toEqual(["Probni kolegij", "do 23:59"]);
     expect(link.closest("[data-return-row]")).not.toBeNull();
     expect(read).not.toHaveBeenCalled();
-    const toggle = thursday.querySelector("button")!;
-    expect(toggle.getAttribute("aria-label")).toBe("Upute · Probni esej");
+    const toggle = thursday.querySelector("[aria-expanded]")!;
+    expect(toggle.getAttribute("aria-label")).toBe("Upute: Probni esej");
     const panel = document.getElementById(toggle.getAttribute("aria-controls")!)!;
     expect(panel.hidden).toBe(true);
     await click(toggle);
@@ -430,7 +490,7 @@ describe("agenda instructions", () => {
     await click(button(host, "Kalendar"));
     await click(host.querySelector('button[aria-label*="17. prosinca"]'));
     expect(host.querySelector("#month-agenda")?.textContent).toContain("Navedite dva izvora.");
-    await click(host.querySelector("#month-agenda button"));
+    await click(host.querySelector("#month-agenda [aria-expanded]"));
     expect(host.querySelector("#month-agenda")?.textContent).not.toContain("Navedite dva izvora.");
     expect(read).toHaveBeenCalledTimes(1);
   });
@@ -439,7 +499,7 @@ describe("agenda instructions", () => {
     const host = await mount([row(A, "Pravila zadatka", "2026-12-17T22:59:00Z", { kind: "obavijest" })]);
     const entry = day(host, "Četvrtak");
     expect(entry.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/student/zadatak/" + A);
-    expect(entry.querySelector("button")).toBeNull();
+    expect(entry.querySelector("[aria-expanded]")).toBeNull();
   });
 
   it("distinguishes a planned day from the actual deadline and preserves the work link if instructions fail", async () => {
@@ -447,11 +507,12 @@ describe("agenda instructions", () => {
     server.seed(A, [{ id: "s1", text: "Provjeriti izvore", done: false, day: "2026-12-15" }]);
     const host = await mount();
     const step = day(host, "Utorak");
-    expect(step.querySelector("time")?.textContent).toBe("Rok: 17. prosinca 2026. u 23:59");
-    await click(step.querySelector("button"));
+    expect(step.querySelector("time")?.textContent).toBe("Rok: 17. 12.");
+    expect(step.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-17T22:59:00.000Z");
+    await click(step.querySelector("[aria-expanded]"));
     expect(step.textContent).toContain("Upute trenutačno nisu dostupne.");
     expect(step.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/" + A);
-    expect(day(host, "Četvrtak").querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+    expect(day(host, "Četvrtak").querySelector("[aria-expanded]")?.getAttribute("aria-expanded")).toBe("false");
   });
 });
 
@@ -638,4 +699,57 @@ it("keeps Sunday and Monday shortcuts in order when browsing the next week", asy
   await click(button(host, "Sutra"));
   expect(document.activeElement?.id).toBe("mt-2026-12-21");
   expect(host.querySelectorAll("ol > li")).toHaveLength(7);
+});
+
+describe("after the shown week", () => {
+  it("lists the nearest open deadlines and opens the week of the chosen one", async () => {
+    const host = await mount([...rows, row("8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d83", "Predani rad", "2026-12-22T10:00:00.000Z", { kind: "predano" })]);
+    const after = host.querySelector('section[aria-label="Nakon ovog tjedna"]')!;
+    expect(after.textContent).toContain("Druga zadaća");
+    expect(after.textContent).toContain("za 7 dana");
+    expect(after.textContent).not.toContain("Predani rad");
+    await click(after.querySelector("button"));
+    expect(day(host, "Srijeda").textContent).toContain("Druga zadaća");
+    expect(document.activeElement?.id).toBe("mt-2026-12-23");
+  });
+
+  it("never lists a passed deadline, and stops at the limit", () => {
+    const list = [row(A, "Kasniji", "2027-01-05T10:00:00Z"), row(B, "Raniji", "2026-12-21T10:00:00Z"), row("c", "Bez roka", "")];
+    expect(deadlinesAfter("2026-12-20", list, 3).map((x) => x.day)).toEqual(["2026-12-21", "2027-01-05"]);
+    expect(deadlinesAfter("2026-12-21", list, 3).map((x) => x.row.title)).toEqual(["Kasniji"]);
+    expect(deadlinesAfter("2026-12-01", list, 1)).toHaveLength(1);
+  });
+
+  it("puts the mark of now by the Zagreb clock", () => {
+    expect(dayFraction(Date.parse("2026-12-16T11:00:00Z"))).toBe(0.5);
+    expect(dayFraction(Date.parse("2026-12-16T23:00:00Z"))).toBe(0);
+  });
+});
+
+describe("a writing session (STE-TJE-1)", () => {
+  const add = (host: HTMLElement, date: string) => button(host, `Dodaj termin pisanja za ${date} 2026.`);
+  it("is offered from today on and is written to the plan of the chosen task", async () => {
+    const host = await mount();
+    expect(add(host, "15. prosinca")).toBeUndefined();
+    await click(add(host, "18. prosinca"));
+    const friday = day(host, "Petak");
+    const form = friday.querySelector("form")!;
+    expect(document.activeElement).toBe(form.querySelector("select"));
+    // The essay is due the day before, so only the task due later can take the session.
+    expect([...form.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Druga zadaća"]);
+    await act(async () => { form.requestSubmit(); await settlePlans(); });
+    expect(server.steps(B)).toEqual([{ id: "s1", text: "Termin pisanja", done: false, day: "2026-12-18" }]);
+    expect(day(host, "Petak").textContent).toContain("Termin pisanja");
+    expect(day(host, "Petak").querySelector("form")).toBeNull();
+  });
+
+  it("closes with Escape and says when no task can take it", async () => {
+    const host = await mount([rows[0]!]);
+    await click(add(host, "18. prosinca"));
+    const form = day(host, "Petak").querySelector("form")!;
+    expect(form.textContent).toContain("Nema zadatka koji pišete s rokom od ovog dana.");
+    act(() => { form.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(day(host, "Petak").querySelector("form")).toBeNull();
+    expect(server.steps(A) ?? []).toEqual([]);
+  });
 });

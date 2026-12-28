@@ -1,0 +1,19 @@
+.offer h2 { margin: 0 0 var(--space-2); }
+
+.copy + .copy {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+
+.copy dl { margin: var(--space-3) 0; }
+
+.copy dt { color: var(--ink-3); }
+
+.copy dd {
+  max-height: 12em;
+  margin: 0 0 var(--space-3);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

@@ -2,6 +2,7 @@
 
 import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
 
+import { StudentPanelIcon } from "../../editor/right/StudentPanelIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Dialog, TextArea, ZAGREB } from "@ductura/ui";
 import { OglEmpty, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
@@ -309,7 +310,7 @@ function StudentWork(props: StudentProps) {
       const selected = props.selection();
       setExcerpt(selected?.sameParagraph ? selected.quote.trim() : "");
       setOpen(true);
-    }}>Portfelj napretka</Button>
+    }}><StudentPanelIcon name="progress" /><span>Portfelj napretka</span><StudentPanelIcon name="go" size={16} /></Button>
     <Dialog wide sheet open={open} title="Portfelj napretka" dismissible={!data.busy} onClose={close}>
       <OglScope />
       <div className={`${o.flex} ${o.between} ${o.wrap}`}>

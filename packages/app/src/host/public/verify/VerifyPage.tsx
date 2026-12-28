@@ -10,13 +10,15 @@ import { messagesHr as app } from "../../../../../../locales/hr.ts";
 
 import { useHost } from "../../context";
 import { EMPTY_CODE, formCode, fragmentCode, runCheck, type Verify } from "./model";
+import RecordFileCheck from "./RecordFileCheck";
 
 /**
  * /provjera (WEB-2111; R-41, V-5, C-6): anyone checks a receipt without signing in.
- * The number and the fingerprint go to public.verification.post with no cookie
- * (verifyReceipt); the QR code of the record opens the page with them in the
+ * The printed code or the older number and fingerprint are checked without
+ * cookies (verifyReceipt). The QR code opens the page with them in the
  * fragment, which fills the form and checks at once. States: idle, invalid,
- * pending, matched (times and key), notMatched, rateLimited, unavailable.
+ * pending, matched or matchedByCode (times and key), notMatched, rateLimited, unavailable.
+ * Below it, a downloaded portable record is checked in the browser (RecordFileCheck, R-25).
  */
 export default function VerifyPage({ verify = verifyReceipt }: { verify?: Verify }) {
   const { base } = useHost();
@@ -39,7 +41,14 @@ export default function VerifyPage({ verify = verifyReceipt }: { verify?: Verify
       if (hash === lastFragment.current) return;
       lastFragment.current = hash;
       const asked = fragmentCode(hash);
-      if (asked === null) return;
+      if (asked === null) {
+        if (hash === "#sadrzaj") return;
+        // Back to the plain page: forget both the receipt and any pending reply.
+        request.current += 1;
+        setCode(EMPTY_CODE);
+        setState({ kind: "idle" });
+        return;
+      }
       setCode(asked.code ?? EMPTY_CODE);
       void check(asked.code);
     };
@@ -62,7 +71,9 @@ export default function VerifyPage({ verify = verifyReceipt }: { verify?: Verify
           setState({ kind: "idle" });
         }}
         onVerify={() => { void check(formCode(code)); }}
-      />
+      >
+        <RecordFileCheck verify={verify} />
+      </VerificationForm>
     </main>
   );
 }

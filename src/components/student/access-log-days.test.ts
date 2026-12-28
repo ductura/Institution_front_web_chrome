@@ -2,7 +2,7 @@
 // src/domain/privacy/access-log-days.test.ts (DAN-294). The input is what
 // createApi already checked against student.access-log.get, so the classes
 // of a malformed row live in the schema, not here. Invented names and ids only.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { accessLogDaysOf, type AccessLogEntry } from "./access-log-days";
@@ -89,8 +89,8 @@ describe("DAN-913-1 access log days: properties", () => {
   // One time per id, as the server stores it.
   const log = fc.uniqueArray(anEntry, { selector: (e) => e.id, maxLength: 30 });
 
-  it("days strictly descend, rows descend by instant and each row sits in its own day", () => {
-    fc.assert(fc.property(log, (entries) => {
+  it("days strictly descend, rows descend by instant and each row sits in its own day", async () => {
+    await fc.assert(fc.property(log, (entries) => {
       const days = accessLogDaysOf(entries);
       const rows = days.flatMap((d) => d.entries);
       expect(rows).toHaveLength(entries.length);
@@ -100,8 +100,8 @@ describe("DAN-913-1 access log days: properties", () => {
     }));
   });
 
-  it("the log given twice reads as the log given once", () => {
-    fc.assert(fc.property(log, (entries) => {
+  it("the log given twice reads as the log given once", async () => {
+    await fc.assert(fc.property(log, (entries) => {
       expect(accessLogDaysOf([...entries, ...entries.toReversed()])).toEqual(accessLogDaysOf(entries));
     }));
   });

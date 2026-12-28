@@ -27,8 +27,8 @@ describe("snapshotHash (F-168)", () => {
     }
   });
 
-  it("equals node:crypto on arbitrary text", () => {
-    fc.assert(
+  it("equals node:crypto on arbitrary text", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: "binary", maxLength: 300 }), (text) => snapshotHash(text) === oracle(text)),
       { numRuns: 200 },
     );

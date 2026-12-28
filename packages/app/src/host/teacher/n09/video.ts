@@ -3,6 +3,7 @@
  * are marks on the track (a paste or a drop, a larger deletion) and how far one tick of playback moves. Nothing here judges and
  * nothing speaks of time: a mark is named by its change and its characters, as the record logs them.
  */
+import { editText } from "@/client/replay-record/replay-footnotes";
 import type { ParagraphHistoryEntry, ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
@@ -32,7 +33,7 @@ export type VideoMark = { index: number; kind: "paste" | "delete"; chars: number
 
 type Change = ReplayAnnotation & { source: EvidenceSourceV2; inserted: number; removed: number; blockIds: string[] };
 
-/** What each change did, summed over the paragraphs it touched, in change order. */
+/** What each change did, summed over the paragraphs it touched and their footnotes, in change order. */
 function changesOf(histories: Histories): [number, Change][] {
   const byIndex = new Map<number, Change>();
 
@@ -42,8 +43,9 @@ function changesOf(histories: Histories): [number, Change][] {
       const at = byIndex.get(e.index) ?? { source: e.source, inserted: 0, removed: 0, blockIds: [],
         ...(e.studio && { studio: e.studio }),
         ...(e.restore === undefined ? {} : { restore: e.restore }), ...(e.suggestion === undefined ? {} : { suggestion: e.suggestion }) };
-      at.inserted += characters(e.inserted);
-      at.removed += characters(e.removed);
+      const { inserted, removed } = editText(e);
+      at.inserted += characters(inserted);
+      at.removed += characters(removed);
       at.blockIds.push(id);
       byIndex.set(e.index, at);
     }
@@ -108,8 +110,9 @@ export function excerptOf(histories: Histories, index: number, max = 160): { rem
   for (const history of histories.values()) {
     for (const e of history) {
       if (e.entry !== "change" || e.index !== index) continue;
-      removed += e.removed;
-      inserted += e.inserted;
+      const text = editText(e, " ");
+      removed += text.removed;
+      inserted += text.inserted;
     }
   }
   const cut = (s: string): string => { const one = s.replace(/\s+/g, " "); return one.length > max ? `${one.slice(0, max)}…` : one; };
@@ -201,11 +204,14 @@ export function sessionPieces(
   histories: Histories, gaps: readonly { gap: ReplayGap; beforeIndex: number }[], first: number, last: number,
 ): SessionPiece[] {
   const parts: { index: number; order: number; block: string; kind: "studio" | "text" | "paste" | "delete"; text: string }[] = [];
-  for (const [block, history] of histories) {
+  for (const [id, history] of histories) {
     for (const e of history) {
       if (e.entry !== "change" || e.index < first || e.index > last) continue;
-      const removed = e.removed.replace(/\s+/g, " ");
-      const inserted = e.inserted.replace(/\s+/g, " ");
+      const text = editText(e, " ");
+      const removed = text.removed.replace(/\s+/g, " ");
+      const inserted = text.inserted.replace(/\s+/g, " ");
+      // Words of two cells of a table never join, as those of two paragraphs do not.
+      const block = e.cells ? `${id} ${e.cells.length === 1 ? e.cells[0]!.place : e.index}` : id;
       if (removed.trim() !== "") parts.push({ index: e.index, order: 0, block, kind: "delete", text: removed });
       if (inserted !== "") parts.push({ index: e.index, order: 1, block, kind: e.studio ? "studio" : pasted(e.source) ? "paste" : "text", text: inserted });
     }

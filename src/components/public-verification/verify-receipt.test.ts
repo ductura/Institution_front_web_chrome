@@ -43,3 +43,35 @@ describe("WEB-9C public receipt request", () => {
     expect(await verifyReceipt(code, { baseUrl, fetchImpl })).toEqual({ kind: "unavailable" });
   });
 });
+
+describe("public verification by confirmation code (TEH-135)", () => {
+  const short = { receiptId: "DK7M-4Q9P-X2HT-R8VN", fingerprint: "" };
+
+  it("sends only the printed code in a private request and reports a code-only match", async () => {
+    const fetchImpl = respond({ match: true, ...metadata });
+    expect(await verifyReceipt(short, { baseUrl, fetchImpl })).toEqual({ kind: "matchedByCode", ...metadata });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(String(url)).toBe(`${baseUrl}/api/v1/public/verification/code`);
+    expect(init).toMatchObject({ method: "POST", credentials: "omit", redirect: "manual", cache: "no-store" });
+    const headers = new Headers(init?.headers);
+    expect(headers.has("cookie")).toBe(false);
+    expect(headers.has("authorization")).toBe(false);
+    expect(JSON.parse(String(init?.body))).toEqual({ code: short.receiptId });
+  });
+
+  it("never sends an incomplete pair or a code alongside a fingerprint", async () => {
+    const fetchImpl = respond({ match: true, ...metadata });
+    for (const input of [{ ...short, fingerprint: code.fingerprint }, { ...short, receiptId: "bad" }, { ...code, fingerprint: "" }]) {
+      await verifyReceipt(input, { baseUrl, fetchImpl });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unknown code, a malformed response and a rate limit distinct", async () => {
+    const call = (body: object, status = 200) => verifyReceipt(short, { baseUrl, fetchImpl: respond(body, status) });
+    expect(await call({ match: false })).toEqual({ kind: "notMatched" });
+    expect(await call({ match: true, ...metadata, name: "Ogledni" })).toEqual({ kind: "unavailable" });
+    expect(await call({}, 429)).toEqual({ kind: "rateLimited" });
+  });
+});

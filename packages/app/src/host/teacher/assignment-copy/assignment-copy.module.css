@@ -47,7 +47,7 @@
 }
 .more summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none; color: var(--copy-gold); }
 .more summary::-webkit-details-marker { display: none; }
-.more > summary::after { content: "+" / ""; font-size: 1.2rem; }
+.more > summary::after { content: "+" / ""; font-size: var(--fs-title-sm); }
 .more[open] > summary::after { content: "−" / ""; }
 button.confirm[data-tone="primary"] {
   --accent: var(--copy-gold);

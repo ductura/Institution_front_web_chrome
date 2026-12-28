@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { createApi } from "@/client/api";
 import type { TimeMachineBlock } from "@/client/time-machine";
 import { changedRows } from "@/components/editor/diff/pair-blocks";
-import { wordDiff } from "../../teacher/n11/model";
+import { wordDiff } from "../text-diff/word-diff";
 import s from "./rounds.module.css";
 
 type Event = {

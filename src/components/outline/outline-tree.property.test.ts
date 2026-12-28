@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { outlineTree, type OutlineNode, type OutlineRow } from "./outline-tree";
@@ -13,8 +13,8 @@ const valid = (r: OutlineRow) => Number.isInteger(r.entry.level) && r.entry.leve
 const walk = (nodes: readonly OutlineNode[]): OutlineNode[] => nodes.flatMap((n) => [n, ...walk(n.children)]);
 
 describe("outlineTree properties (DAN-977, 977-1)", () => {
-  it("keeps every valid row once, in order, with its number, and leaves the input alone", () => {
-    fc.assert(fc.property(fc.array(rowArb, { maxLength: 60 }), (rows) => {
+  it("keeps every valid row once, in order, with its number, and leaves the input alone", async () => {
+    await fc.assert(fc.property(fc.array(rowArb, { maxLength: 60 }), (rows) => {
       const before = structuredClone(rows);
       const nodes = walk(outlineTree(rows));
       const kept = rows.filter(valid);
@@ -24,8 +24,8 @@ describe("outlineTree properties (DAN-977, 977-1)", () => {
     }));
   });
 
-  it("never nests deeper than three, and a child is always of a higher level than its parent", () => {
-    fc.assert(fc.property(fc.array(rowArb, { maxLength: 60 }), (rows) => {
+  it("never nests deeper than three, and a child is always of a higher level than its parent", async () => {
+    await fc.assert(fc.property(fc.array(rowArb, { maxLength: 60 }), (rows) => {
       for (const n of walk(outlineTree(rows))) {
         expect(n.depth).toBeGreaterThanOrEqual(1);
         expect(n.depth).toBeLessThanOrEqual(3);

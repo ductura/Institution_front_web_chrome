@@ -12,7 +12,7 @@ export type ShapeValues = Readonly<Record<string, string>>;
 
 export const SHAPE_IDS = [
   "fraction", "derivative", "root", "script", "brackets", "accent", "func", "log", "limit", "binomial", "text",
-  "sum", "integral", "matrix", "cases", "calculation", "reaction", "substance", "quantity",
+  "sum", "integral", "matrix", "cases", "aligned", "calculation", "reaction", "substance", "quantity",
 ] as const;
 export type ShapeId = (typeof SHAPE_IDS)[number];
 
@@ -48,6 +48,20 @@ function envSize(rest: string, env: string): { rows: number; cols: number } | nu
     i += token.length;
   }
   return null;
+}
+
+/** The rows of an environment's body, split at the `\\\\` of its own level. */
+export function rowsOf(body: string): string[] {
+  const rows = [""];
+  let depth = 0;
+  for (let i = 0; i < body.length;) {
+    const token = tokenAt(body, i);
+    depth += depthOf(token);
+    if (depth === 0 && token === "\\\\") rows.push("");
+    else rows[rows.length - 1] += token;
+    i += token.length;
+  }
+  return rows;
 }
 
 export const BRACKETS = { round: ["(", ")"], square: ["[", "]"], curly: ["\\{", "\\}"], bars: ["|", "|"], norm: ["\\|", "\\|"] } as const;
@@ -115,6 +129,17 @@ const RULES: Record<ShapeId, ShapeRule> = {
     detect: (rest) => {
       const size = envSize(rest, "cases");
       return size && size.rows <= MAX_SIDE && size.cols <= 2 ? [{ rows: size.rows, conditions: size.cols === 2 }] : [];
+    },
+  },
+  aligned: {
+    // `text`: a line of words stands between each two rows.
+    pattern: (o) => `\\begin{align} ${range(n(o.rows, MAX_SIDE)).map((r) =>
+      `‹l${r}› &= ‹r${r}›${o.text && r < n(o.rows, MAX_SIDE) ? ` \\\\ \\text{‹t${r}›} \\notag` : ""}`).join(" \\\\ ")} \\end{align}`,
+    detect: (rest) => {
+      const size = envSize(rest, "align");
+      if (!size || size.cols > 2) return [];
+      const worded = size.rows % 2 === 1 && rest.includes("\\notag") ? [{ rows: (size.rows + 1) / 2, text: true }] : [];
+      return [...worded, { rows: size.rows, text: false }].filter((o) => o.rows <= MAX_SIDE);
     },
   },
   calculation: {

@@ -3,8 +3,9 @@
 import { Drawer } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, loadSettings, sheetFit, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
+import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, SHEET_TRUE_WIDTH, loadSettings, pageFit, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
 import styles from "./Layout.module.css";
+import { pageZoomNow, pageZoomOnServer, subscribePageZoom } from "./page-zoom";
 
 const wideOnServer = () => false;
 
@@ -39,10 +40,12 @@ export type EditorShellProps = {
   closeLabel: string;
 };
 
-export function EditorShellFrame({ header, headerNote, tools, rail, panel, status, dock, children, controls, className, style, focus, experience }: {
+export function EditorShellFrame({ header, headerNote, tools, rail, split, panel, status, dock, children, controls, className, style, focus, experience }: {
   header: ReactNode; headerNote?: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
   /** STUD-1: the phone's bottom dock, a grid row of its own under the status bar. */
   dock?: ReactNode;
+  /** ED-POB-71: the second view of the work, beside the stage; it draws nothing while closed. */
+  split?: ReactNode;
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
   /** Shared sample/native continuous text workspace. */
   experience?: boolean;
@@ -205,22 +208,29 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       reset();
     };
   }, [experience]);
+  const pageZoom = useSyncExternalStore(subscribePageZoom, pageZoomNow, pageZoomOnServer);
   // STUD-3: the sheet keeps its true width (794 px) when the stage has room; a narrower stage draws it scaled down to fit,
   // like "page width" in Word. Only the view changes, not the document. A phone reflows the text instead.
+  // ED-POB-68: the writer can also ask for the page as wide as the stage, or whole in it (page-zoom.ts).
   useEffect(() => {
     const el = stage.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       const style = getComputedStyle(el);
       const inner = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const fit = window.innerWidth <= BREAKPOINTS.phone ? 1 : sheetFit(inner);
+      // The foot's breathing room is not counted: a whole page may stand in it.
+      const tall = el.clientHeight - 2 * parseFloat(style.paddingTop);
+      const fit = window.innerWidth <= BREAKPOINTS.phone ? 1 : pageFit(pageZoom, inner, tall);
+      // A rounded zoom must not change the page width and move words between pages.
+      el.style.setProperty("--a4-width", SHEET_TRUE_WIDTH + "px");
       el.style.setProperty("--sheet-fit", String(fit));
+      if (pageZoom === "normal") delete el.dataset.pageZoom; else el.dataset.pageZoom = pageZoom;
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     measure();
-    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); };
-  }, []);
+    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); el.style.removeProperty("--a4-width"); delete el.dataset.pageZoom; };
+  }, [pageZoom]);
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
   // whole tree (30 000 words: ~100 ms a key).
   return <div ref={frame} className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus} data-work-experience={experience ? "" : undefined}>
@@ -231,6 +241,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     <div className={styles.body}>
       {rail}
       <main id="sadrzaj" ref={stage} tabIndex={-1} className={styles.stage} data-work-scroll>{children}</main>
+      {split != null && <div className={styles.split}>{split}</div>}
       {panel}
     </div>
     <div className={styles.status}>{status}</div>

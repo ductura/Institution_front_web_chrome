@@ -2,7 +2,7 @@
 // continued fractions (Lanczos log gamma, modified Lentz), no dependency.
 
 const LANCZOS = [
-  676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61503916999185, 12.507343278686905,
+  676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905,
   -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
 ];
 const EPS = 1e-15;
@@ -10,7 +10,7 @@ const TINY = 1e-300;
 const MAX_STEPS = 10_000;
 
 /** ln Γ(x) for x >= 0.5 (every caller passes a half of a positive whole or fractional df). */
-function logGamma(x: number): number {
+export function logGamma(x: number): number {
   if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - logGamma(1 - x);
   const z = x - 1;
   const t = z + 7.5;

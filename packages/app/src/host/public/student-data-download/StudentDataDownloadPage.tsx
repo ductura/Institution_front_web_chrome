@@ -9,6 +9,9 @@ import { downloadStudentDataExport, type DownloadOutcome } from "@/client/studen
 import { messagesHr as app } from "../../../../../../locales/hr.ts";
 
 import { useHost } from "../../context";
+import { LookPage } from "../../student/look/Look";
+import { BareMain } from "../doc/DocPage";
+import styles from "../doc/doc.module.css";
 import { studentDataDownloadMessages as t } from "./messages.hr";
 
 export type Download = (token: string) => Promise<DownloadOutcome>;
@@ -41,12 +44,10 @@ export default function StudentDataDownloadPage({ token, download = (x) => downl
   };
 
   return (
-    <main id="sadrzaj" tabIndex={-1} className="page">
-      <header>
-        <a href={appHref(base, "/")}>{app.app.name}</a>
-        <h1>{t.labels.title}</h1>
-      </header>
-      <StudentDataDownload labels={t.labels} state={state} onDownload={() => { void start(); }} />
-    </main>
+    <BareMain>
+      <LookPage title={t.labels.title} back={{ href: appHref(base, "/"), label: app.app.name }} width="narrow">
+        <div className={styles.one}><StudentDataDownload labels={t.labels} state={state} onDownload={() => { void start(); }} /></div>
+      </LookPage>
+    </BareMain>
   );
 }

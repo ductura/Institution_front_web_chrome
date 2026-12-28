@@ -1,10 +1,11 @@
 "use client";
 
-import { Button, Card, Checkbox, Select } from "@ductura/ui";
+import { Checkbox, Select } from "@ductura/ui";
 import { useState } from "react";
 
 import type { AnalysisCatalogue } from "../api/read";
 import type { AnalysisRequest } from "../api/run";
+import { Act, Part } from "../look";
 import { buildRequest, eligibleColumns, type Built, type Dataset } from "./build-request";
 import { analysisTitles, chooseMessages as t, type AnalysisId } from "./messages.hr";
 
@@ -31,24 +32,27 @@ export type ChooseAnalysisProps = {
   /** Called with a request the contract takes; never with a refused choice. */
   onChoose: (request: AnalysisRequest) => void;
   busy?: boolean;
+  /** The columns ticked now. */
+  onSelect?: (names: readonly string[]) => void;
 };
 
-export function ChooseAnalysis({ catalogue, dataset, onChoose, busy = false }: ChooseAnalysisProps) {
+export function ChooseAnalysis({ catalogue, dataset, onChoose, busy = false, onSelect }: ChooseAnalysisProps) {
   const [analysisId, setAnalysisId] = useState<AnalysisId | "">("");
   const [selected, setSelected] = useState<string[]>([]);
+  const pick = (names: string[]) => { setSelected(names); onSelect?.(names); };
   const spec = catalogue.analyses.find((entry) => entry.id === analysisId);
   const built: Built = analysisId === "" ? { ok: false, reason: "noAnalysis" } : buildRequest(dataset, { analysisId, variables: selected }, catalogue);
   const reason = reasonText(built);
   const eligible = spec === undefined ? [] : eligibleColumns(dataset, spec);
   const options = catalogue.analyses.map((entry) => ({ value: entry.id, label: analysisTitles[entry.id].title }));
   return (
-    <Card title={t.heading} level={2}>
+    <Part title={t.heading}>
       <Select label={t.analysis} placeholder={t.analysisPlaceholder} options={options} value={analysisId}
         hint={analysisId === "" ? undefined : analysisTitles[analysisId].note}
         onChange={(event) => {
           const value = event.target.value;
           setAnalysisId(catalogue.analyses.some((entry) => entry.id === value) ? (value as AnalysisId) : "");
-          setSelected([]);
+          pick([]);
         }} />
       {spec !== undefined && (
         <fieldset>
@@ -57,13 +61,13 @@ export function ChooseAnalysis({ catalogue, dataset, onChoose, busy = false }: C
           {eligible.length === 0 && <p role="status">{t.noEligible}</p>}
           {eligible.map((column) => (
             <Checkbox key={column.name} label={`${column.name} (${column.kind === "numeric" ? t.numeric : t.category})`}
-              checked={selected.includes(column.name)} onChange={() => setSelected((current) => toggle(current, column.name))} />
+              checked={selected.includes(column.name)} onChange={() => pick(toggle(selected, column.name))} />
           ))}
         </fieldset>
       )}
-      <Button disabled={!built.ok || busy} busy={busy} aria-describedby={reason === null ? undefined : "choose-reason"}
-        onClick={() => { if (built.ok) onChoose(built.request); }}>{t.submit}</Button>
+      <Act main disabled={!built.ok || busy} busy={busy} aria-describedby={reason === null ? undefined : "choose-reason"}
+        onClick={() => { if (built.ok) onChoose(built.request); }}>{t.submit}</Act>
       {reason !== null && <p id="choose-reason" role="status">{reason}</p>}
-    </Card>
+    </Part>
   );
 }

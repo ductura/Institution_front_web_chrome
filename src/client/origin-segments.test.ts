@@ -93,6 +93,20 @@ describe("work.origin-segments.get for the seed", () => {
     expect(String(fetchImpl.mock.calls[0]![0])).toBe(`${BASE_URL}/api/v1/works/${DOCUMENT}/origin-segments`);
   });
 
+  it("ED-POB-37: takes an answer with ranges of notes and never gives them as ranges of the block", async () => {
+    const inNote = (note: number) => ({ ...pasted, segmentRef: null, note });
+    const { port } = serving(200, { revision: 4, segments: [{ ...typed, segmentRef: null }, inNote(0), inNote(1)] });
+    await expect(port.stored(DOCUMENT)).resolves.toEqual({ kind: "ready", revision: 4, segments: [typed], inNotes: 2 });
+    await expect(serving(200, { revision: 4, segments: [inNote(0)] }).port.stored(DOCUMENT))
+      .resolves.toEqual({ kind: "ready", revision: 4, segments: [], inNotes: 1 });
+  });
+
+  it("ED-POB-37: a place of a note outside the contract is refused, not read as the block's own range", async () => {
+    for (const note of [-1, 1.5, null, 1_000_000]) {
+      await expect(serving(200, { revision: 4, segments: [{ ...typed, segmentRef: null, note }] }).port.stored(DOCUMENT)).resolves.toEqual({ kind: "unavailable" });
+    }
+  });
+
   it("someone else's work (404) or a failure is unavailable", async () => {
     await expect(serving(404, { code: "not_found" }).port.stored(DOCUMENT)).resolves.toEqual({ kind: "unavailable" });
     await expect(serving(503, { code: "unavailable" }).port.stored(DOCUMENT)).resolves.toEqual({ kind: "unavailable" });

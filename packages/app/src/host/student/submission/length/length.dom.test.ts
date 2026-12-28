@@ -21,7 +21,7 @@ const hostContext = { base: "" };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../../context", () => ({ useHost: () => hostContext }));
 vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () => true }));
-vi.mock("../submit/local-hold", () => ({ deviceHasNewer: async () => false, sendLatestFromDevice: async () => null }));
+vi.mock("../submit/local-hold", () => ({ deviceHasNewer: async () => false, deviceHasPending: async () => false, deviceText: async () => ({ kind: "clear" }), sendLatestFromDevice: async () => null }));
 // Five words; the mark inside "drveća" does not make two of it.
 const NODES = [{ type: "paragraph", children: [{ text: "Ogledni rad o sadnji drve", marks: [] }, { text: "ća", marks: ["bold"] }] }];
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({

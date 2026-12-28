@@ -146,7 +146,7 @@ test.describe("zbirni pregled", () => {
     const server = await overview(page);
     server.break("courses");
     await page.goto("/aplikacija/nastavnik/zbirni-pregled");
-    await expect(main(page).getByText("Zbirni pregled trenutačno nije dostupan. Pokušajte ponovno.")).toBeVisible();
+    await expect(main(page).getByText("Zbirni pregled trenutačno nije dostupan.")).toBeVisible();
     await expect(page.getByTestId("n17-card")).toHaveCount(0);
     await settle(page);
     await axe(page, info, "zbirni-pregled-nedostupan");
@@ -263,7 +263,7 @@ test.describe("dnevnik pristupa", () => {
     await page.goto(LOG);
     await expect(page.getByRole("heading", { level: 1, name: "Tko je otvorio Vaš rad" })).toBeVisible();
     await expect(main(page).getByText("Vrijeme je zaokruženo na 5 minuta.", { exact: false })).toBeVisible();
-    const rows = main(page).locator(".access-log__row");
+    const rows = main(page).locator("section > ul > li");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("Petar Ogledni");
     await expect(rows.nth(0)).toContainText("nastavnik kolegija");

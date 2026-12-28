@@ -19,7 +19,7 @@ export function toggleSpelling(c: SpellingController): string {
 
 /** Moves the selection to the next marked word and says which one it is. */
 export function goToNext(editor: Editor, c: SpellingController): string {
-  if (!c.isOn) return t.toastNotOn;
+  if (!c.isOn) return c.status === "loading" ? t.toastLoading : c.status === "fail" ? t.toastFailed : t.toastNotOn;
   const next = nextHit(editor.state);
   if (!next) return t.toastNone;
   editor.view.dispatch(selectHit(editor.state, next.hit));

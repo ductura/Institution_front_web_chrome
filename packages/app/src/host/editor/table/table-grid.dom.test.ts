@@ -10,6 +10,7 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { tableHr } from "./messages.hr";
+import { press } from "./table-bar.test-support";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
@@ -156,8 +157,7 @@ describe("table cells are edited in place (ED-TABLICA-UREDI)", () => {
     await render();
     await act(async () => { cellAt(2, 1).focus(); });
     expect(document.querySelector("[data-table-bar]")).not.toBeNull();
-    const button = [...document.querySelectorAll("button")].find((b) => b.textContent === "Dodaj redak")!;
-    await act(async () => { button.click(); });
+    await press("Dodaj redak");
     expect(rowsNow()).toHaveLength(4);
   });
 

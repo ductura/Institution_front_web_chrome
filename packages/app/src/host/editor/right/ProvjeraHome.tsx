@@ -6,10 +6,15 @@
 // [izvor] lead to the next one in the text. Nothing is edited here.
 import { useMemo } from "react";
 
+import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
+import { useEditorRead } from "@/components/editor/use-editor-read";
 import { requestDialog, useDialogOffered } from "@/components/editor/commands/dialog-request";
 import { Entry, IconButton, InfoBox, Note, QuietButton, Row, TitleRow } from "../../../../../../src/components/editor/panels/parts";
 import type { ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
+import { onlyChapterKey } from "../left/only-chapter";
+import { visibleHolesHr } from "../praznine/visible-holes.hr";
+import { visibleHoleScope } from "./jump";
 import { holePositions } from "../praznine/holes";
 import { provjeraHr as p, thousands } from "./messages.hr";
 import { scopeAndWholeCounts, rangeStanding, WHOLE } from "./pregled-model";
@@ -58,6 +63,11 @@ export function provjeraRows(doc: ReviewDoc, holes: number, wordRange: Range): R
   ];
 }
 
+// Scope changes can be metadata-only. Cursor changes alone must not trigger a new scan.
+type ScopeState = Parameters<typeof visibleHoleScope>[0];
+const sameScope = (a: ScopeState | null, b: ScopeState | null) =>
+  a === b || (!!a && !!b && a.doc === b.doc && onlyChapterKey(a) === onlyChapterKey(b));
+
 /**
  * The sample's `checkPane` (faculties.js): titleRow with Lekta and the rules icon, infoBox, one `entry` per check with the
  * state glyph (CircleCheck, Info, CircleDashed), `note`, then `row('rehearsal', 'ClipboardCheck', ...)`. Same parts as the
@@ -67,20 +77,31 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGrou
   const lekta = useDialogOffered("lekta");
   const rulesOffered = useDialogOffered("rules");
   const settled = useSettledValue(doc, restMs);
+  const editor = useLocalEditorIfAny();
+  const state = useEditorRead<ScopeState | null>(editor, (view) => onlyChapterKey(view.state) === null ? null : view.state, null, sameScope);
+  const visible = useMemo(() => {
+    if (!state || state.doc !== pmDoc) return null;
+    const scope = visibleHoleScope(state);
+    return scope === null ? null : holePositions(pmDoc, scope).length;
+  }, [state, pmDoc]);
+  // The overall verdict and the other rows still describe the entire work.
   const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
   const rows = useMemo(() => provjeraRows(settled, holes, wordRange).filter((row) => !personal || row.id !== "mentor"), [settled, holes, wordRange, personal]);
   const open = rows.filter((row) => row.ok === false).length;
+  // What still waits comes first; the order within each part stays.
+  const ordered = [...rows.filter((row) => row.ok === false), ...rows.filter((row) => row.ok !== false)];
   return (
     <div data-provjera="">
-      <TitleRow title={p.title}>
+      <TitleRow title={open > 0 ? p.left(open) : p.title}>
         {lekta && <QuietButton aria-haspopup="dialog" onClick={() => requestDialog("lekta")}>Lekta</QuietButton>}
         {rulesOffered && <IconButton icon="GraduationCap" label={p.rules} onClick={() => requestDialog("rules")} />}
       </TitleRow>
-      <InfoBox title={open > 0 ? p.toReview(open) : p.nothingOpen} data-provjera-count={open}>{p.cardText}</InfoBox>
-      {rows.map((row) => (
-        <Entry key={row.id} icon={row.ok === null ? "Info" : row.ok ? "CircleCheck" : "CircleDashed"} title={row.title} hint={row.text}
+      <InfoBox title={open > 0 ? "" : p.nothingOpen} data-provjera-count={open}>{p.cardText}</InfoBox>
+      {ordered.map((row) => (
+        <Entry key={row.id} icon={row.ok === null ? "Info" : row.ok ? "CircleCheck" : "CircleDashed"} title={row.title}
+          hint={row.id === "praznine" && holes > 0 && visible !== null ? visibleHolesHr(visible, holes) : row.text}
           data-provjera-row={row.id} data-ok={row.ok === null ? "info" : String(row.ok)}
-          onClick={() => (row.id === "praznine" && row.ok === false ? onNextHole() : row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))} />
+          onClick={() => (row.id === "praznine" && row.ok === false && visible !== 0 ? onNextHole() : row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))} />
       ))}
       <Note>{p.note}</Note>
       {!personal && <Row icon="ClipboardCheck" title={p.rehearsal} onClick={() => onOpenGroup?.("rehearsal")} />}

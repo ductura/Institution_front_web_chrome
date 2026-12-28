@@ -7,6 +7,7 @@ import { useMemo } from "react";
 
 import type { PageFormat } from "@/components/editor/pages/page-format";
 import type { ReplayBeginning } from "@/client/replay";
+import { ReplayChecked, type ReplayChecking } from "@/components/replay/ReplayChecked";
 import { replayBlocks, replaySources } from "@/components/replay/replay-view";
 
 import { n09Messages as m } from "./messages.hr";
@@ -15,11 +16,12 @@ import { Stage, Text } from "./Stage";
 const NONE: ReadonlySet<string> = new Set();
 const NO_ENTRIES = new Map<string, never>();
 
-export function ReplayLoading({ label, beginning, format }: { label: string; format?: PageFormat; beginning?: ReplayBeginning | undefined }) {
+export function ReplayLoading({ label, beginning, checking, format }: { label: string; checking?: ReplayChecking | undefined; format?: PageFormat; beginning?: ReplayBeginning | undefined }) {
   const nodes = useMemo(() => (beginning === undefined ? null : replayBlocks(beginning.document)), [beginning]);
   return (
     <>
       <PageState kind="loading" label={label} />
+      {checking !== undefined && <ReplayChecked {...checking} />}
       {beginning !== undefined && nodes !== null && (
         <section aria-label={m.beginningLabel} data-replay-beginning="">
           <p className="meta">{m.beginningNote}</p>

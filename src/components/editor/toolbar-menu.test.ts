@@ -101,9 +101,10 @@ describe("WEB-6C menus (E§3.3, E§3.6)", () => {
   };
   const blocks = (e: Editor) => (e.getJSON().content ?? []).map((n) => n.type);
 
-  it("keeps 28 distinct special characters, every one described in the catalogue", () => {
-    expect(SPECIAL_CHARS).toHaveLength(28);
-    expect(new Set(SPECIAL_CHARS).size).toBe(28);
+  it("keeps 30 distinct special characters, every one described in the catalogue", () => {
+    expect(SPECIAL_CHARS).toHaveLength(30);
+    expect(new Set(SPECIAL_CHARS).size).toBe(30);
+    expect(SPECIAL_CHARS).toEqual(expect.arrayContaining(["\u00ad", "\u2011"]));
     for (const ch of SPECIAL_CHARS) expect(t.toolbar.specialChars[ch]).toBeTruthy();
   });
 

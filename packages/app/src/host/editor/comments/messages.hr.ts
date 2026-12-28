@@ -3,6 +3,7 @@ export const commentsHr = {
   title: "Komentari",
   loading: "Učitavanje komentara…",
   empty: "Nema komentara.",
+  emptyAsk: "Još nema komentara. Označi dio teksta i pitaj mentora.",
   // ED-97 (prototype right.js scopeBar, vCmt): the list shows this chapter first.
   scope: "Opseg komentara",
   scopeChapter: "Ovo poglavlje",
@@ -20,11 +21,22 @@ export const commentsHr = {
     mine: (n: number) => `Na Vama ${n}`,
     waitingFor: (who: "mentora" | "studenta", n: number) => `Čeka ${who} ${n}`,
     fresh: (n: number) => `Novo ${n}`,
+    sinceSubmission: (n: number) => `Od zadnje predaje (${n})`,
     all: "Sve",
   },
   status: { open: "otvoreno", resolved: "riješeno", awaiting: "riješeno, čeka potvrdu mentora", confirmed: "riješeno, potvrdio mentor", praise: "pohvala" },
   show: "Pokaži u tekstu",
   rework: "Doradi",
+  /** The rest of the open comments, under the one shown whole. */
+  waiting: "Čeka Vas još",
+  nextWaiting: "Dalje",
+  /** After an accepted suggestion, when the replaced expression stands elsewhere too. */
+  same: {
+    found: (text: string, n: number) => `„${text}” stoji još na ${n} ${n % 10 === 1 && n % 100 !== 11 ? "mjestu" : "mjesta"} u radu.`,
+    show: "Pokaži",
+    close: "Zatvori",
+  },
+  openCard: (text: string) => `Otvori komentar: ${text}`,
   cardMore: "Više radnji za ovaj komentar",
   stepGroup: "Kretanje po komentarima",
   prevComment: "Prethodni komentar",
@@ -129,8 +141,8 @@ export const commentsHr = {
   unknown: "Nije poznato je li radnja zabilježena. Osvježite komentare pa provjerite.",
   readOnly: "Kao suradnik možete čitati i komentirati.",
   /** N03: one-line work state above the comments (the round card has the details). */
-  workLine: (submitted: boolean, round: number, open: number) =>
-    `${submitted ? "Rad je kod mentora" : "Rad još nije poslan mentoru"}, runda ${round}, ${open === 0 ? "nema otvorenih komentara" : `otvorenih komentara: ${open}`}`,
+  workLine: (submitted: boolean, round: number, open: number, previouslySubmitted = false) =>
+    `${submitted ? "Rad je kod mentora" : previouslySubmitted ? "Rad je ponovno u uređivanju" : "Rad još nije poslan mentoru"}, runda ${round}, ${open === 0 ? "nema otvorenih komentara" : `otvorenih komentara: ${open}`}`,
   repeated: (n: number) => `Ista primjedba ponavlja se ${n} puta`,
   more: "Više",
   // Daniel 18. 12.: the Mentor tab's "⋯" window (comment-more.ts).

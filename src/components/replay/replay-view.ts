@@ -6,10 +6,13 @@
  */
 
 import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4 } from "@/domain/document";
-import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
+import type { ReplayDamage, ReplayUnavailable } from "@/client/replay";
+import type { ParagraphHistoryEntry, ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
-import { tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV4 } from "@/editor";
+import { tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV5 } from "@/editor";
+import { footnoteWords } from "@/domain/citation/footnote-words";
+import { citationLabel } from "@/lib/document/citation-label";
 import { pluralHr } from "@/lib/i18n/hr";
 import { groupHr } from "@/lib/i18n/length-line";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -22,6 +25,17 @@ export function fill(text: string, values: Readonly<Record<string, string | numb
     const value = values[key];
     return value === undefined ? whole : typeof value === "number" ? groupHr(value) : value;
   });
+}
+
+/** R-73: the same words for student and teacher. The place is named only when it is known and there is more than one part. */
+export function damageWords({ part, parts }: ReplayDamage): string {
+  return part === null || parts < 2 ? t.damaged : `${t.damaged} ${fill(t.damagedAt, { part, parts })}`;
+}
+
+/** R-203: why no replay is shown. A lost connection and a server that cannot answer now never read as a damaged record. */
+export function noReplayWords(outcome: ReplayDamage | ReplayUnavailable, otherwise: string): string {
+  if (outcome.kind === "damaged") return damageWords(outcome);
+  return outcome.cause === "offline" ? t.offline : outcome.cause === "later" ? t.unavailable : otherwise;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -38,6 +52,18 @@ function v3Sources(json: unknown): unknown[] | null {
 const richBlocks = new WeakMap<DocumentNodeV3, DocumentNodeV4>();
 const covers = new WeakMap<readonly DocumentNodeV3[], CoverV4>();
 export const replayRichBlock = (node: DocumentNodeV3) => richBlocks.get(node);
+/** `node` with other inline children; its rich data goes along, with the children `rich` gives it. */
+export function replayBlockWith(node: DocumentNodeV3, children: DocumentNodeV3["children"], rich?: DocumentNodeV4): DocumentNodeV3 {
+  const next = { ...node, children } as DocumentNodeV3;
+  if (rich) richBlocks.set(next, rich);
+  return next;
+}
+/** The same work in another list of blocks: it keeps its title page. */
+export function replayListWith(from: readonly DocumentNodeV3[], nodes: readonly DocumentNodeV3[]): readonly DocumentNodeV3[] {
+  const cover = covers.get(from);
+  if (cover) covers.set(nodes, cover);
+  return nodes;
+}
 export const replayCover = (nodes: readonly DocumentNodeV3[]) => covers.get(nodes);
 
 function projectText(child: TextNodeV4): InlineNode {
@@ -70,11 +96,13 @@ function projectBlock(block: DocumentNodeV4): DocumentNodeV3 {
   }
 }
 
-/** Read the schema selected by the editor. V4 includes a cover attribute even
- * when null. Do not retry malformed v4 data with a more permissive reader. */
+/** Read the schema selected by the editor. V4 and v5 include a cover attribute
+ * even when null and are read by the v5 rules: a v4 document reads the same by
+ * them, and the replayer of its version has already refused what v4 does not
+ * have. Do not retry malformed data with the reader of v1 to v3. */
 export function replayBlocks(json: unknown): DocumentNodeV3[] | null {
   if (isObject(json) && isObject(json.attrs) && Object.hasOwn(json.attrs, "cover")) {
-    const result = tiptapToCanonicalV4(json);
+    const result = tiptapToCanonicalV5(json);
     if (!result.ok) return null;
     const nodes = result.doc.nodes.map(block => {
       const node = projectBlock(block);
@@ -109,17 +137,9 @@ const str = (value: unknown): string => (typeof value === "string" ? value : "")
  */
 export function atomLabel(child: InlineNodeV3, sources: readonly unknown[]): string | null {
   if (child.type === "text") return null;
-  if (child.type === "footnote") return fill(t.atomFootnote, { text: child.text });
+  if (child.type === "footnote") return fill(t.atomFootnote, { text: footnoteWords(child, (cited) => citationLabel(cited, sources)) });
   if (child.type === "crossReference") return t.atomCrossReference;
-  const source = sources.find((s) => isObject(s) && s.id === child.sourceId);
-  const authors = isObject(source) && Array.isArray(source.authors)
-    ? source.authors.map((a) => (isObject(a) ? str(a.family) || str(a.name) : "")).filter(Boolean).join(", ")
-    : "";
-  const year = isObject(source) && typeof source.year === "number" ? String(source.year) : "";
-  const name = [authors, year].filter(Boolean).join(" ") || t.atomCitationUnknown;
-  return child.locator === undefined || child.locator === ""
-    ? fill(t.atomCitation, { source: name })
-    : fill(t.atomCitationAt, { source: name, locator: child.locator });
+  return citationLabel(child, sources);
 }
 
 /** Characters as a reader counts them: code points, so one emoji is one. */
@@ -217,7 +237,9 @@ export function nearestStep(steps: readonly number[], at: number): number {
 }
 
 export type HistoryRow =
-  | { row: "version"; label: string; text: string; replacedBy: string; source: string }
+  | { row: "version"; label: string; text: string; replacedBy: string; source: string;
+      /** Absent on a snapshot resumed across a gap: there is no recorded change to cite. */
+      event?: Pick<ReplayPlayerChange, "index" | "source"> }
   | { row: "gap"; text: string };
 
 /**
@@ -283,6 +305,7 @@ export function historyRows(history: readonly ParagraphHistoryEntry[], at: numbe
       text: versionText(entry.after),
       replacedBy: replacedInGap ? t.historyInGap : next === undefined ? t.historyNotYet : fill(t.historyBy, { n: next.index }),
       source: changeSourceLabel(entry),
+      event: { index: entry.index, source: entry.source },
     });
     const before = resumedText(entry);
     if (before !== undefined) {

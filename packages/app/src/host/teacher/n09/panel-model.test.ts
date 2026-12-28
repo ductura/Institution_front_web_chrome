@@ -52,6 +52,14 @@ describe("groupChanges", () => {
     expect(groups[2]!.annotation).toBeUndefined();
   });
 
+  // ED-POB-102: a click between two blocks opens an empty line. Student and teacher read the same list.
+  it("calls a change without letters formatting, never text put in, and counts no letter of it", () => {
+    const groups = groupChanges([change(1), { ...change(8, "unattributed"), kind: "structure" }, change(9)], new Map([[1, text("", "a")], [8, text("", "")], [9, text("", "b")]]), []);
+    expect(groups.map((g) => [g.first, g.kind, g.untyped, groupTitle(g), g.inserted])).toEqual([
+      [1, "type", undefined, "Upisano u Ducturi", "a"], [8, "format", undefined, "Oblikovanje", ""], [9, "type", undefined, "Upisano u Ducturi", "b"],
+    ]);
+  });
+
   it.each(["unattributed", "keyless-input", "composition", "system-replacement"] as const)("does not call %s typing, nor merge it with typing", (source) => {
     const groups = groupChanges([change(1), change(2, source), change(3, source)], texts, []);
     expect(groups.map((g) => [g.first, g.last, groupTitle(g)])).toEqual([[1, 1, "Upisano u Ducturi"], [2, 3, "Dodavanje teksta"]]);
@@ -62,6 +70,32 @@ describe("groupChanges", () => {
     expect(g.map((x) => [x.first, x.last, x.kind])).toEqual([[1, 2, "type"], [3, 3, "type"], [4, 4, "paste"], [5, 5, "type"], [6, 7, "delete"]]);
     expect(g[0]!.inserted).toBe("ab");
     expect(g[4]!.removed).toBe("xy");
+  });
+
+  it("keeps recorded segment, source and evidence boundaries even within one session", () => {
+    const run: ReplayPlayerChange[] = [1, 2, 3, 4, 5].map(index => ({
+      ...change(index, index < 4 ? "keyless-input" : "composition"),
+      segment: index < 3 ? 0 : 1, evidenceKind: index < 5 ? "observed" : "imported",
+    }));
+    for (const spans of [[], [span(1, 1, 5)]]) {
+      const groups = groupChanges(run, texts, spans);
+      expect(groups.map(g => [g.first, g.last, g.inserted])).toEqual([[1, 2, "ab"], [3, 3, "c"], [4, 4, "pasted"], [5, 5, "d"]]);
+    }
+  });
+
+  it("does not group edits by the first paragraph alone", () => {
+    const run = [change(1), change(2, "editor", ["a", "b"]), change(3)];
+    expect(groupChanges(run, texts, []).map(g => g.first)).toEqual([1, 2, 3]);
+  });
+
+  it("does not let Studio continuations hide a submission, a separate row or an attribution", () => {
+    const run: ReplayPlayerChange[] = [1, 2, 3, 4, 5].map(index => ({
+      ...change(index, "unattributed"), segment: 0, studio: index === 1 ? "insert" : "continuation",
+    }));
+    run[3]!.suggestion = { beforeRevision: 3, authorRole: "teacher" };
+    const groups = groupChanges(run, texts, [], new Set([3]), new Map([[1, 1]]));
+    expect(groups.map(g => [g.first, g.last])).toEqual([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]]);
+    expect(groups[3]?.annotation).toContain("prijedlog nastavnika");
   });
 
   it("does not merge across sessions", () => {

@@ -18,10 +18,10 @@
 :global(html[data-reading-paragraph-gap="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 22pt; }
 
 /* The list and quote paragraphs that end a run have their own margin rule in the tokens; the same gap applies to them. */
-:global(html[data-reading-paragraph-gap="wide"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"]))),
-:global(html[data-reading-paragraph-gap="wide"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="quote"]:not(:has(+ p[data-block="quote"]))) { margin-bottom: 14pt; }
-:global(html[data-reading-paragraph-gap="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"]))),
-:global(html[data-reading-paragraph-gap="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="quote"]:not(:has(+ p[data-block="quote"]))) { margin-bottom: 22pt; }
+:global(html[data-reading-paragraph-gap="wide"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"], + :where(.ductura-page-gap) + p[data-block="bullet-item"]))),
+:global(html[data-reading-paragraph-gap="wide"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="quote"]:not(:has(+ p[data-block="quote"], + :where(.ductura-page-gap) + p[data-block="quote"]))) { margin-bottom: 14pt; }
+:global(html[data-reading-paragraph-gap="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"], + :where(.ductura-page-gap) + p[data-block="bullet-item"]))),
+:global(html[data-reading-paragraph-gap="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="quote"]:not(:has(+ p[data-block="quote"], + :where(.ductura-page-gap) + p[data-block="quote"]))) { margin-bottom: 22pt; }
 
 /* Only body paragraphs in the flowing view. Start padding adds to the
    preceding margin instead of collapsing with it. */

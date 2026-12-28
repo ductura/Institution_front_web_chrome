@@ -4,14 +4,21 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
+import { commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { TABLE_COPIED_EVENT } from "../../../../../editor-core/src/editor/table-range";
+import { canRemoveCommentNode } from "../comments/guard-node";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { resized } from "./ColumnPreview";
 import { tableHr } from "./messages.hr";
+import { barItem, press } from "./table-bar.test-support";
 import { cellOfTarget, rectOf, selectedTableState, tableAfter } from "./table-edit";
+
+vi.mock("../comments/guard-node", () => ({ canRemoveCommentNode: vi.fn(async () => true) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
@@ -40,10 +47,6 @@ async function render(version: 3 | 4, rows = [["a", "b"], ["c", "d"]], editable 
 }
 const select = async () => { await act(async () => { editor!.view.dispatch(editor!.state.tr.setSelection(NodeSelection.create(editor!.state.doc, 0))); }); };
 const rowsNow = () => (editor!.getJSON().content![0]!.attrs as { rows: string[][] }).rows;
-const press = async (label: string) => {
-  const b = [...document.querySelectorAll("button")].find((x) => x.textContent === label)!;
-  await act(async () => { b.click(); });
-};
 
 describe("TableSelectionBar (C-60)", () => {
   it("is absent until a table block is selected", async () => {
@@ -52,6 +55,104 @@ describe("TableSelectionBar (C-60)", () => {
     expect(document.querySelector("[data-table-bar]")).toBeNull();
     await select();
     expect(document.querySelector("[data-table-bar]")).not.toBeNull();
+  });
+
+  it("is one row: seven named tools, and the hints are for a screen reader", async () => {
+    await render(4);
+    await select();
+    const tools = [...document.querySelectorAll<HTMLElement>('[data-table-bar] [role="toolbar"] button')];
+    expect(tools.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Redak", "Stupac", "Ćelije", "Boje", "Izgled", "Naslov i izvor", "Više za tablicu"]);
+    expect(document.querySelector("[data-table-keys]")!.textContent).toBe(tableHr.keysHint);
+    expect(await barItem("Tipkovni prečaci")).toBeDefined();
+  });
+
+  async function splitAfterFirst() {
+    await render(4, [["a", "b"], ["c", "d"], ["e", "f"]]);
+    await select();
+    expect((await barItem(tableHr.splitTable(1), tableHr.moreMenu))!.getAttribute("aria-disabled")).toBe("true");
+    const cell = editor!.view.dom.querySelector<HTMLElement>('[data-row="1"][data-col="0"]')!;
+    await act(async () => { cell.click(); });
+    await press(tableHr.splitTable(2), tableHr.moreMenu);
+    expect(rowsNow()).toEqual([["a", "b"]]);
+    expect(editor!.state.doc.child(1).attrs.rows).toEqual([["c", "d"], ["e", "f"]]);
+    await select();
+  }
+
+  it("splits at the chosen row and joins just the next table, preserving all cells", async () => {
+    await splitAfterFirst();
+    await press(tableHr.joinTables, tableHr.moreMenu);
+    expect(rowsNow()).toEqual([["a", "b"], ["c", "d"], ["e", "f"]]);
+    expect(editor!.state.doc.child(1).type.name).toBe("paragraph");
+    expect((await barItem(tableHr.joinTables, tableHr.moreMenu))!.getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent).toContain(tableHr.structureReason.neighbour);
+  });
+
+  it("refuses a join if a comment arrives after opening, but not a comment on the first table", async () => {
+    await splitAfterFirst();
+    editor!.registerPlugin(commentHighlightPlugin());
+    const mark = async (from: number) => act(async () => {
+      editor!.view.dispatch(editor!.state.tr.setMeta(commentHighlightKey, [{ from, to: from + 1 }]));
+    });
+    const join = await barItem(tableHr.joinTables, tableHr.moreMenu);
+    const before = editor!.state.doc;
+    await mark(1);
+    await act(async () => { join!.click(); });
+    expect(editor!.state.doc).toBe(before);
+    expect((await barItem(tableHr.joinTables, tableHr.moreMenu))!.getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent).toContain(tableHr.structureReason.comment);
+    await mark(0);
+    await press(tableHr.joinTables, tableHr.moreMenu);
+    expect(rowsNow()).toHaveLength(3);
+  });
+
+  it("explains the second header and protects references to the second table", async () => {
+    await splitAfterFirst();
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.setNodeAttribute(1, "header", true)); });
+    expect((await barItem(tableHr.joinTables, tableHr.moreMenu))!.getAttribute("aria-disabled")).not.toBe("true");
+    expect(document.body.textContent).toContain(tableHr.joinHeader);
+    const targetId = editor!.state.doc.child(1).attrs.nodeId;
+    const link = editor!.schema.nodes.crossReference!.create({ targetId });
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.insert(3, link)); });
+    const before = editor!.state.doc;
+    const join = await barItem(tableHr.joinTables, tableHr.moreMenu);
+    expect(join!.getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent).toContain(tableHr.structureReason.reference);
+    await act(async () => { join!.click(); });
+    expect(editor!.state.doc).toBe(before);
+  });
+
+  it.each(["doc", "selection", "comment", "denied"] as const)("checks the target again after awaiting comments: %s", async change => {
+    await splitAfterFirst();
+    const id = editor!.state.doc.child(1).attrs.nodeId;
+    editor!.registerPlugin(commentHighlightPlugin());
+    let finish!: (allowed: boolean) => void;
+    vi.mocked(canRemoveCommentNode).mockClear().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await press(tableHr.joinTables, tableHr.moreMenu);
+    expect(canRemoveCommentNode).toHaveBeenCalledWith(editor, id);
+    expect(document.body.textContent).toContain(tableHr.checkingComments);
+    await press(tableHr.joinTables, tableHr.moreMenu);
+    expect(canRemoveCommentNode).toHaveBeenCalledOnce();
+    await act(async () => {
+      const { tr, doc } = editor!.state;
+      if (change === "doc") editor!.view.dispatch(tr.setNodeAttribute(1, "rows", [["x", "y"]]));
+      if (change === "selection") editor!.view.dispatch(tr.setSelection(NodeSelection.create(doc, 1)));
+      if (change === "comment") editor!.view.dispatch(tr.setMeta(commentHighlightKey, [{ from: 1, to: 2 }]));
+    });
+    const before = editor!.state.doc;
+    await act(async () => { finish(change !== "denied"); });
+    if (change === "denied") expect(document.body.textContent).toContain(tableHr.joinNotConfirmed);
+    expect(editor!.state.doc).toBe(before);
+    expect(editor!.state.doc.child(1).type.name).toBe("table");
+  });
+
+  it("does not retarget an open menu to a changed neighbour", async () => {
+    await splitAfterFirst();
+    const join = await barItem(tableHr.joinTables, tableHr.moreMenu);
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.setNodeAttribute(1, "rows", [["x", "y"]])); });
+    const before = editor!.state.doc;
+    await act(async () => { join!.click(); });
+    expect(editor!.state.doc).toBe(before);
+    expect(document.body.textContent).toContain(tableHr.barRefused);
   });
 
   it("adds and removes rows and columns at the chosen cell", async () => {
@@ -96,9 +197,54 @@ describe("TableSelectionBar (C-60)", () => {
     expect(selectedTableState(editor)!.merges).toBeUndefined();
   });
 
+  it("sorts by the column of the cell and writes the sum under it, each one step back (ED-POB-88)", async () => {
+    const rows = [["Grad", "Broj"], ["Čakovec", "10"], ["Cres", "9,5"], ["Ukupno", ""]];
+    await render(4, rows);
+    await select();
+    const at = (row: number, column: number) => act(async () => { editor!.view.dom.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)!.focus(); });
+    const said = () => document.querySelector("[data-table-announce]")!.textContent;
+    await at(1, 0);
+    expect((await barItem(tableHr.sum))!.getAttribute("aria-disabled")).toBe("true");
+    await press(tableHr.sortUp);
+    const sorted = [rows[0], rows[2], rows[1], rows[3]];
+    expect(rowsNow()).toEqual(sorted);
+    expect(said()).toBe(tableHr.sorted(1, false));
+    expect(document.querySelector("[data-table-bar-cell]")!.textContent).toBe(tableHr.barCell(3, 1));
+    await press(tableHr.sortUp);
+    expect(said()).toBe(tableHr.sortKept);
+    await at(3, 1);
+    await press(tableHr.sum);
+    expect(rowsNow()[3]).toEqual(["Ukupno", "19,5"]);
+    expect(said()).toBe(tableHr.totalWritten("sum", "19,5", 2, false));
+    expect((await barItem(tableHr.average))!.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => { editor!.commands.undo(); });
+    expect(rowsNow()).toEqual(sorted);
+    await act(async () => { editor!.commands.undo(); });
+    expect(rowsNow()).toEqual(rows);
+    await act(async () => { editor!.commands.redo(); editor!.commands.redo(); });
+    expect(rowsNow()[3]).toEqual(["Ukupno", "19,5"]);
+  });
+
+  it("leaves focus in the newly selected table when a move is still settling", async () => {
+    await render(4);
+    await act(async () => { editor!.commands.insertContentAt(1, content([["e", "f"], ["g", "h"]]).content![0]!); });
+    await select();
+    const move = (await barItem(tableHr.moveColumnRight))!;
+    const second = editor!.view.dom.querySelectorAll('[data-atom="table"]')[1]!;
+    const cell = second.querySelector<HTMLElement>('[data-row="1"][data-col="0"]')!;
+    await act(async () => {
+      move.click();
+      cell.focus();
+    });
+    expect(rowsNow()[0]).toEqual(["b", "a"]);
+    expect(document.activeElement).toBe(cell);
+  });
+
   it("refuses an edit the document would not accept and leaves the table alone", async () => {
     await render(4, [["a"]]);
     await select();
+    expect((await barItem("Ukloni redak"))!.getAttribute("aria-disabled")).toBe("true");
+    expect(document.querySelector('[role="menu"]')!.textContent).toContain(tableImageMessages.lastRow);
     await press("Ukloni redak");
     expect(rowsNow()).toEqual([["a"]]);
   });
@@ -162,6 +308,33 @@ describe("ColumnPreview", () => {
     drag("pointerup", 130);
     expect(slider.getAttribute("aria-valuenow")).toBe("100");
     await press(tableHr.previewClose);
+  });
+
+  // On a busy page an earlier drawing is committed, but its effects still wait when the command is pressed.
+  it("gives the focus back to the cell, and stays, when effects of an earlier drawing run after the command", async () => {
+    await render(4);
+    const cellAt = () => document.querySelector<HTMLElement>('[data-row="1"][data-col="1"]')!;
+    await act(async () => { cellAt().focus(); });
+    const old = cellAt(), item = (await barItem("Dodaj redak"))!;
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    // Every reading of the clock is 10 ms on, so React lets the page in between a drawing and its effects.
+    let time = performance.now();
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 10));
+    try {
+      const said = document.querySelector("[data-table-announce]")!;
+      await new Promise<void>((done) => {
+        // Runs right after the commit, before its passive effects.
+        const watch = new MutationObserver(() => { watch.disconnect(); item.click(); done(); });
+        watch.observe(said, { subtree: true, childList: true, characterData: true });
+        document.querySelector('[data-atom="table"]')!.dispatchEvent(new CustomEvent(TABLE_COPIED_EVENT, { bubbles: true, detail: false }));
+      });
+      await new Promise((done) => { setTimeout(done, 600); });
+    } finally { clock.mockRestore(); env.IS_REACT_ACT_ENVIRONMENT = true; }
+    expect(rowsNow()).toHaveLength(3);
+    expect(old.isConnected).toBe(false);
+    expect(document.activeElement).toBe(cellAt());
+    expect(document.querySelector("[data-table-bar]")!.getAttribute("data-shown")).toBe("true");
   });
 
   it("resizes by keyboard, resets and discards widths without a document transaction", async () => {

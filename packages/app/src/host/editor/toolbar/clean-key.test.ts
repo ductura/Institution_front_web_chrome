@@ -24,6 +24,25 @@ describe("clean-text key", () => {
     expect(isCleanKey(other, false)).toBe(true);
   });
 
+  it("leaves AltGraph and dead keys to the input field even on physical H", () => {
+    const field = document.createElement("input");
+    const page = document.implementation.createHTMLDocument();
+    page.body.append(field);
+    let count = 0;
+    const stop = listenCleanKey(() => { count += 1; }, page);
+    const mods = { code: "KeyH", ctrlKey: true, altKey: true };
+    const altGr = press("ħ", { ...mods, modifierAltGraph: true });
+    expect(altGr.getModifierState("AltGraph")).toBe(true);
+    for (const event of [altGr, press("Dead", mods)]) {
+      field.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(count).toBe(0);
+    }
+    field.dispatchEvent(press("h", mods));
+    expect(count).toBe(1);
+    stop();
+  });
+
   it("toggles once per press and stops listening", () => {
     const page = new EventTarget() as unknown as Document;
     let count = 0;

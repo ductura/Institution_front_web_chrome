@@ -10,7 +10,7 @@ it("asks the server for the record of that submission and returns its bytes unto
   const result = await downloadPortableRecord(ID, { baseUrl: ORIGIN, transport });
   expect(result).toMatchObject({ kind: "ready", filename: "zapis-demo.zip", type: "application/zip" });
   expect(result.kind === "ready" && [...new Uint8Array(result.bytes)]).toEqual([1, 2, 3]);
-  expect(transport).toHaveBeenCalledWith(new URL(`${ORIGIN}/api/v1/student/submissions/${ID}/portable-record`), expect.objectContaining({ method: "GET" }));
+  expect(transport).toHaveBeenCalledWith(new URL(`${ORIGIN}/api/v1/student/submissions/${ID}/portable-record/v2`), expect.objectContaining({ method: "GET" }));
 });
 
 it("names the file itself when the server does not", async () => {

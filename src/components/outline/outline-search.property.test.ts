@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { filterTree, foldHr, searchQuery } from "./outline-view";
@@ -13,8 +13,8 @@ const walk = (nodes: readonly OutlineNode[]): OutlineNode[] => nodes.flatMap((n)
 const hit = (n: OutlineNode, q: string) => foldHr(n.row.entry.text).includes(q);
 
 describe("filterTree properties (DAN-978, 978-1)", () => {
-  it("keeps every hit and only hits and their ancestors, in order, unchanged, and the input alone", () => {
-    fc.assert(fc.property(fc.array(rowArb, { maxLength: 30 }), fc.nat(40), fc.nat(6), (rows, at, len) => {
+  it("keeps every hit and only hits and their ancestors, in order, unchanged, and the input alone", async () => {
+    await fc.assert(fc.property(fc.array(rowArb, { maxLength: 30 }), fc.nat(40), fc.nat(6), (rows, at, len) => {
       const before = structuredClone(rows);
       const tree = outlineTree(rows);
       const all = walk(tree);

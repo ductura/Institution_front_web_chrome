@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
@@ -248,7 +248,7 @@ describe("notice fingerprint (DAN-306)", () => {
   it("order and repeats of purposes do not matter", async () => {
     const purposes = fc.subarray(["formatting", "proofreading", "literature_search", "transcription", "translation"]);
     await fc.assert(
-      fc.asyncProperty(purposes, fc.array(fc.nat(10)), async (set, picks) => {
+      fc.property(purposes, fc.array(fc.nat(10)), async (set, picks) => {
         const shuffled = [...set, ...picks.filter((i) => i < set.length).map((i) => set[i] ?? "")].reverse();
         expect(await fingerprint({ aiPurposes: shuffled })).toBe(await fingerprint({ aiPurposes: set }));
       }),

@@ -3,6 +3,7 @@
 // Nothing the student typed is lost. The invented server keeps the document of the last evidence/commit it accepted
 // (the exact JCS bytes the editor sends) and answers the next evidence/open with it; `behaviour` says how the next
 // commits are answered. Every person, text and value is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -10,6 +11,7 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { localCopies } from "./fixtures/local-copies";
 import { skipGuide } from "./fixtures/guide";
+import { barItem, pressBarItem } from "./fixtures/table-bar";
 import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -401,6 +403,36 @@ test("a reload while the server has not answered brings the text back from the d
   await fresh.close();
 });
 
+// NATPIS-NA-LISTU: the words of a table's title are saved while they are written, before Enter or a click elsewhere.
+test("a table's title still being written without the network survives a reload, once", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  const editor = await open(page);
+  const added = " u izmisljenom vrtu";
+  const caption = (sheet: typeof editor) => sheet.locator('[data-atom="table"] caption').first();
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže");
+  await caption(editor).click();
+  const title = caption(editor).getByRole("textbox", { name: "Naslov tablice" });
+  await page.keyboard.press("End");
+  await page.keyboard.type(added);
+  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
+  await expect(title).toBeFocused();
+  expect(received(server, added)()).toBe(false);
+
+  // Only the new page may send the waiting change.
+  let navigated = false;
+  page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) navigated = true; });
+  await page.route("**/api/v1/evidence/commit", (route) => (navigated ? route.fallback() : undefined));
+  await context.setOffline(false);
+  await page.reload();
+  const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(reopened).toBeVisible({ timeout: 20_000 });
+  await expect(caption(reopened)).toContainText(added, { timeout: 15_000 });
+  await expect.poll(received(server, added), { timeout: 30_000 }).toBe(true);
+  expect(textOf(server.stored.document).split(added)).toHaveLength(2);
+});
+
 test("two tabs of the same work: the second one only reads and sends nothing, the first keeps the text", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
@@ -537,4 +569,143 @@ test.describe("Mobile handover to an already open tab", () => {
     }
     expect(server.commits.filter(doc => textOf(doc).includes(next))).toHaveLength(1);
   });
+});
+
+// ED-POB-110: replacing typed text with a citation changes the work, so it must survive like typing does.
+test("a pasted entry linked to typed text without the network survives a reload, once", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  await startWithEditorPanel(page);
+  const editor = await open(page);
+  const typed = "(Izmisljeni, 2022: 3-4)";
+  const title = "Izmisljena ogledna knjiga";
+  await typeAtEnd(page, `Vidi ${typed} u kontekstu`);
+  await expect.poll(received(server, typed), { timeout: 30_000 }).toBe(true);
+  await page.locator('[role="tab"][data-group="sources"]').click();
+  await page.getByRole("button", { name: "Uvezi izvore", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Uvezi izvore" });
+  await dialog.getByRole("button", { name: "Zalijepljeni popis literature" }).click();
+
+  await context.setOffline(true);
+  await dialog.getByRole("textbox").fill(`Izmisljeni, A. (2022). ${title}. Grad: Nakladnik.`);
+  await dialog.getByRole("button", { name: "Provjeri popis" }).click();
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Uvezi označeno (1)" }).click();
+  await dialog.getByRole("button", { name: "Pregledaj povezivanje" }).click();
+  await dialog.getByRole("button", { name: "Zamijeni označeni tekst navodom" }).click();
+  await expect(dialog).toContainText("Navod je povezan s izvorom.");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  const linked = (sheet: typeof editor) => sheet.locator("p").filter({ hasText: "u kontekstu" }).locator('[data-citation][data-locator="3-4"]');
+  await expect(linked(editor)).toHaveCount(1);
+  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
+  expect(received(server, title)()).toBe(false);
+
+  // Only the new page may send the waiting change.
+  let navigated = false;
+  page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) navigated = true; });
+  await page.route("**/api/v1/evidence/commit", (route) => (navigated ? route.fallback() : undefined));
+  await context.setOffline(false);
+  await page.reload();
+  const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(reopened).toBeVisible({ timeout: 20_000 });
+  await expect(linked(reopened)).toHaveCount(1, { timeout: 15_000 });
+  await expect.poll(received(server, title), { timeout: 30_000 }).toBe(true);
+  await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+  const saved = textOf(server.stored.document);
+  expect(saved.split(title)).toHaveLength(2);
+  expect(saved).not.toContain(typed);
+  expect(saved).toContain("u kontekstu");
+
+  const { fresh, page: again } = await freshBrowser(context, server);
+  try {
+    await expect(linked(await open(again))).toHaveCount(1);
+  } finally {
+    await fresh.close();
+  }
+});
+
+// ED-POB-88: a table sorted by a column and the sum under it, without the network, after Undo and after a reload.
+for (const width of [1440, 390]) {
+  test(`a sorted table and the sum written under a column stay after undo, a lost network and a reload at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const rows = [["Grad", "Broj"], ["Zadar", "1.200,5"], ["Čakovec", "10"], ["Cres", "9,25"], ["Ukupno", ""]];
+    const inOrder = [rows[0], rows[3], rows[2], rows[1], rows[4]], withSum = [...inOrder.slice(0, 4), ["Ukupno", "1.219,75"]];
+    const server = newServer();
+    server.stored.document = Buffer.from(canonicalizeJcs({ ...manuscript, nodes: manuscript.nodes.map((node) => {
+      if (node.type !== "table") return node;
+      const { merges: _merges, cellFills: _fills, ...rest } = node;
+      return { ...rest, header: true, rows };
+    }) })).toString("base64");
+    await serve(page, server);
+    const editor = await open(page);
+    const table = editor.locator('[data-atom="table"]').first();
+    const cells = () => table.locator("tr").evaluateAll((all) => all.map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent!.trim())));
+    const cell = (row: number, column: number) => table.locator(`[data-row="${row}"][data-col="${column}"]`);
+    await context.setOffline(true);
+    await cell(1, 0).click();
+    await pressBarItem(page, "Stupac", "Poredaj retke uzlazno");
+    await expect.poll(cells).toEqual(inOrder);
+    await expect(cell(3, 0)).toBeFocused();
+    await cell(4, 1).click();
+    await pressBarItem(page, "Stupac", "Upiši zbroj brojki iznad");
+    await expect.poll(cells).toEqual(withSum);
+    await expect(page.locator("[data-table-announce]")).toContainText("Upisan je zbroj 1.219,75.");
+    // The cell is taken now: the same command does not write over it.
+    await expect(await barItem(page, "Stupac", "Upiši zbroj brojki iznad")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+z");
+    await expect.poll(cells).toEqual(inOrder);
+    await page.keyboard.press("Control+z");
+    await expect.poll(cells).toEqual(rows);
+    await page.keyboard.press("Control+y");
+    await page.keyboard.press("Control+y");
+    await expect.poll(cells).toEqual(withSum);
+    await context.setOffline(false);
+    await expect.poll(received(server, "1.219,75"), { timeout: 30_000 }).toBe(true);
+    await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    await page.reload();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
+    await expect.poll(cells, { timeout: 15_000 }).toEqual(withSum);
+  });
+}
+
+// ED-POB-92: the picture that replaced its mark is part of the saved work, not only of the page it was pasted into.
+test("a picture from a paste from Word is there after a reload, without its mark", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  const attachmentId = "33333333-3333-4333-8333-333333333333";
+  await page.route("**/api/v1/student/assignments/*/attachments", (route) => {
+    const bytes = Buffer.from((route.request().postDataJSON() as { imageBase64: string }).imageBase64, "base64");
+    return route.fulfill({ json: { attachmentId, attachmentSha256: createHash("sha256").update(bytes).digest("hex"), mediaType: "image/png", byteSize: bytes.length, pixelWidth: 1, pixelHeight: 1, created: true } });
+  });
+  const editor = await open(page);
+  const figures = editor.locator("figure[data-image]");
+  const before = await figures.count();
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await editor.evaluate((el, hex) => {
+    const data = new DataTransfer();
+    data.setData("text/html", '<p class="MsoNormal">Ogledni uvod u graf.</p><p class="MsoNormal"><img src="file:///C:/Temp/a.png" alt="Graf"></p><p class="MsoNormal">Ogledni nastavak.</p>');
+    data.setData("text/plain", "Ogledni uvod u graf.");
+    data.setData("text/rtf", `{\\rtf1{\\*\\shppict{\\pict\\pngblip ${hex}}}}`);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, png.toString("hex"));
+  await expect(figures).toHaveCount(before + 1);
+  await expect.poll(received(server, attachmentId, "Ogledni nastavak."), { timeout: 30_000 }).toBe(true);
+
+  await page.reload();
+  await expect(figures).toHaveCount(before + 1, { timeout: 20_000 });
+  await expect(editor).toContainText("Ogledni nastavak.");
+  await expect(editor).not.toContainText("[Slika nije umetnuta");
+  // Another browser holds only what the server took.
+  const { fresh, page: again } = await freshBrowser(context, server);
+  try {
+    await expect((await open(again)).locator("figure[data-image]")).toHaveCount(before + 1);
+  } finally {
+    await fresh.close();
+  }
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { Button, Card, PageFrame, TextField } from "@ductura/ui";
 
 import { formatDateTimeHr } from "../../lib/i18n/hr";
@@ -34,7 +36,7 @@ export function VerificationFeedback({ state }: { state: VerificationState }) {
       {state.kind !== "idle" && (
         <div className={styles.feedback}>
           <p>{t[state.kind]}</p>
-          {state.kind === "matched" && (
+          {(state.kind === "matched" || state.kind === "matchedByCode") && (
             <dl>
               <dt>{t.submittedAt}</dt>
               <dd><ReceiptTime iso={state.submittedAt} /></dd>
@@ -55,9 +57,11 @@ type VerificationFormProps = {
   state: VerificationState;
   onChange?: (code: VerificationCode) => void;
   onVerify?: () => void;
+  /** What the page adds under the form, in the same column. */
+  children?: ReactNode;
 };
 
-export function VerificationForm({ code = emptyCode, state, onChange, onVerify }: VerificationFormProps) {
+export function VerificationForm({ code = emptyCode, state, onChange, onVerify, children }: VerificationFormProps) {
   const pending = state.kind === "pending";
   return (
     <PageFrame title={t.title} lede={t.intro}>
@@ -83,6 +87,7 @@ export function VerificationForm({ code = emptyCode, state, onChange, onVerify }
       </form>
       <VerificationFeedback state={state} />
     </Card>
+    {children}
     </PageFrame>
   );
 }

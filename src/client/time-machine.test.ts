@@ -10,6 +10,30 @@ const versionsBody = { versions: [
 ], nextBeforeRevision: null };
 
 describe("time machine client", () => {
+  it("accepts a checkpoint precondition only for a positive safe revision", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ outcome: "saved", revision: 2 }));
+    const api = createApi({ baseUrl, fetchImpl });
+    const checkpoint = (expectedRevision: number) => api("work.checkpoints.post", {
+      params: { documentId: "d" }, query: undefined, body: { name: "Prije uvoza", expectedRevision },
+    });
+    for (const invalid of [-1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect((await checkpoint(invalid)).ok).toBe(false);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect((await checkpoint(2)).ok).toBe(true);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ name: "Prije uvoza", expectedRevision: 2 });
+  });
+  it("sends the revision precondition with no request key and never retries unconditionally", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ error: "invalid_input" }, { status: 422 }));
+    const api = createApi({ baseUrl, fetchImpl });
+    for (const invalid of [-1, 0, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(await postTimeMachineCheckpoint("d", "Prije uvoza", api, invalid)).toEqual({ kind: "unavailable" });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await postTimeMachineCheckpoint("d", "Prije uvoza", api, 2)).toEqual({ kind: "unavailable" });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ name: "Prije uvoza", expectedRevision: 2 });
+  });
   it("reads versions through the generated client only, and drops everything but kind, revision and minute", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(versionsBody));
     const read = await readTimeMachineVersions("ogledni rad/1", createApi({ baseUrl, fetchImpl }));
@@ -73,6 +97,11 @@ describe("time machine client", () => {
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("ogledni rad/1")}/compare?from=1&to=2`);
     expect(init?.method).toBe("GET");
+  });
+  it.each([[2, 3], [1, 2], [2, 4]])("rejects blocks for revisions %i to %i when 1 to 3 were requested", async (from, to) => {
+    const blocks = [{ kind: "paragraph", change: "added", text: "Druga verzija" }];
+    const api = createApi({ baseUrl, fetchImpl: answering({ from, to, blocks }) });
+    await expect(readTimeMachineComparison("d", 1, 3, api)).resolves.toEqual({ kind: "unavailable" });
   });
   it("sends older first and refuses a same or reversed pair without a call", async () => {
     const fetchImpl = answering({ from: 1, to: 3, blocks: [] });

@@ -1,5 +1,6 @@
 // One existing draft throughout. Switching panels or cancelling a dialog must not
 // submit the work, start a conversation or change the manuscript.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { openDraft, studentPath as path } from "./fixtures/editor-draft";
 import { DOKUMENT_T1 } from "../test-fakes/viz-predaja";
@@ -15,6 +16,7 @@ async function dismiss(page: Page, name: string) {
 test("a student uses both desktop sidebars and returns to the same draft without sending anything", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
+  await startWithEditorPanel(page);
   const { editor, writes: mutations } = await openDraft(page, "student", "prototip");
   await expect(editor).toContainText("Teorijski okvir");
   const before = await editor.textContent();
@@ -51,7 +53,7 @@ test("a student uses both desktop sidebars and returns to the same draft without
     await expect(mentor).toHaveAttribute("data-show", "solved");
     await filters.first().click();
     await expect(mentor).toHaveAttribute("data-show", "open");
-    await mentor.locator(".mentor-tab__plan").click();
+    await mentor.locator("[data-row=plan]").click();
     await dismiss(page, "Plan dorade");
     await expect(mentor.locator(".mentor-tab__ask")).toBeEnabled();
   });
@@ -62,8 +64,8 @@ test("a student uses both desktop sidebars and returns to the same draft without
     await expect(tab(/^Izvori/u)).toBeFocused();
     await panel.getByRole("button", { name: "Novi izvor", exact: true }).click();
     await dismiss(page, "Novi izvor");
-    await panel.getByRole("button", { name: /^Uvezi BibTeX/u }).click();
-    await dismiss(page, "Uvezi BibTeX ili RIS");
+    await panel.getByRole("button", { name: "Uvezi izvore", exact: true }).click();
+    await dismiss(page, "Uvezi izvore");
   });
 
   await test.step("Inspect the review tools for the whole manuscript", async () => {

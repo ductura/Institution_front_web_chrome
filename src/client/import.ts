@@ -20,9 +20,16 @@ export type ImportBlock =
   | { type: "paragraph" | "bulletItem" | "quote"; children: ImportText[] }
   | { type: "heading"; level: 1 | 2 | 3; children: ImportText[] };
 
-type DocxReviewBody = MigrationOperations["work.imports.preview.post"]["success"]["body"];
+/** The review as document v5: underline, formulas and the markers, numbers and levels of lists. The only place that names its route. */
+export const DOCX_REVIEW_ROUTE = "work.imports.review.post";
+/** The review as document v4, for a server without the route above. */
+const DOCX_REVIEW_ROUTE_V4 = "work.imports.preview.post";
+type DocxReviewBody = MigrationOperations[typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];
 /** The read-only review has its own manifest, which must never be confirmed. */
-export type DocxReview = Pick<DocxReviewBody, "content" | "omitted">;
+export type DocxReview = Pick<DocxReviewBody, "content" | "omitted"> & {
+  /** Formatting of the file the content does not carry. `kind` is an open list; no field from an older server says nothing either way. */
+  formattingOmitted?: { kind: string; count: number }[];
+};
 
 export type ImportPreview = {
   importId: string;
@@ -32,7 +39,6 @@ export type ImportPreview = {
   blocks: ImportBlock[];
   words: number;
   expiresAt: string;
-  docxReview?: DocxReview;
 };
 export type ImportRefusalReason = "type" | "tooLarge" | "empty" | "unreadable" | "noTextLayer";
 
@@ -110,15 +116,19 @@ export async function previewImport(documentId: string, file: File, api: Api = c
   }
 }
 
-/** Additional DOCX structure for display only. Servers without this route still support the text import. */
+/**
+ * Additional DOCX structure for display only. A server without the v5 route is asked for the v4 review. It says so with
+ * the same 404 `not_found` as for a work it does not show, but the review follows an import of this very work, so here
+ * the 404 is the route. Any other failure is no review: a second request would hide it.
+ */
 export async function reviewDocxImport(documentId: string, file: File, api: Api = createApi()): Promise<DocxReview | undefined> {
   try {
-    const result = await api("work.imports.preview.post", {
-      params: { documentId }, query: undefined, body: { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024) },
-    });
+    const input = { params: { documentId }, query: undefined, body: { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024) } };
+    const lists = await api(DOCX_REVIEW_ROUTE, input);
+    const result = !lists.ok && lists.status === 404 && lists.code === "not_found" ? await api(DOCX_REVIEW_ROUTE_V4, input) : lists;
     if (result.ok && result.status === 200) {
       const { content, omitted } = result.body;
-      return { content, omitted };
+      return { content, omitted, ...("formattingOmitted" in result.body && { formattingOmitted: result.body.formattingOmitted }) };
     }
   } catch {
     // The existing text preview is still usable.
@@ -144,4 +154,15 @@ export async function confirmImport(documentId: string, preview: ImportPreview, 
   } catch {
     return { kind: "unavailable" };
   }
+}
+
+/** Explicit opt-in only. This endpoint stores attachments, never confirms the import. */
+export async function collectDocxImages(documentId:string, file:File, api:Api=createApi()) {
+  const answer=await api("work.imports.preview-lists.post",{
+    params:{documentId},query:undefined,body:{fileBase64:await fileBase64(file),fileName:file.name.slice(0,1024)}
+  });
+  if(!answer.ok) throw new Error(answer.code);
+  const nodes=answer.body.content.nodes;
+  return {images:nodes.filter(n=>n.type==="image").length,
+    items:nodes.filter(n=>n.type==="orderedItem"||n.type==="bulletItem").length};
 }

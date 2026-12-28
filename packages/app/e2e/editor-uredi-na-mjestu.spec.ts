@@ -1,6 +1,8 @@
 // ED-POB-96: a footnote, a citation, a link and a cross-reference change in the small window beside their place, never in
 // a dialog over the page; on a phone the fields open as a sheet, above the keyboard. Every value is invented.
 import { createHash } from "node:crypto";
+import type { Editor } from "@tiptap/core";
+import type { Plugin } from "@tiptap/pm/state";
 import type { Locator } from "@playwright/test";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -31,8 +33,10 @@ const document = {
   ],
 };
 
-async function openWork(page: Page) {
-  const jcs = canonicalizeJcs(document);
+async function openWork(page: Page, secondLink = false) {
+  const jcs = canonicalizeJcs(secondLink ? { ...document, nodes: [...document.nodes, {
+    type: "paragraph", id: id(14), children: [plain("Još "), { type: "text", text: "druga", marks: [{ href: "https://druga.invalid/", type: "link" }] }],
+  }] } : document);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -85,6 +89,33 @@ test.describe("on a computer", () => {
     await expect(mark).toHaveAttribute("data-text", "Stara napomena. Dopuna.");
     await page.keyboard.press("Control+z");
     await expect(mark).toHaveAttribute("data-text", "Stara napomena.");
+  });
+
+  test("hovering a mark says what it holds, without a click (ED-POB-02)", async ({ page }) => {
+    const editor = await openWork(page);
+    const card = page.getByRole("tooltip");
+    for (const [selector, said] of [["[data-footnote]", "Stara napomena."], [".cite", "Ogledna knjiga"],
+      ["[data-cross-reference]", "Prvi vrt"], ["a[href]", "https://primjer.invalid/"]] as const) {
+      await editor.locator(selector).first().hover();
+      await expect(card.filter({ hasText: said })).toBeVisible();
+    }
+    await page.mouse.move(0, 0);
+    await expect(card).toHaveCount(0);
+    // Keyboard focus says the same.
+    await page.keyboard.press("Shift");
+    await editor.locator("[data-footnote]").focus();
+    await expect(card.filter({ hasText: "Stara napomena." })).toBeVisible();
+  });
+
+  test("a double click on a footnote and a citation goes straight to editing (ED-POB-02)", async ({ page }) => {
+    const editor = await openWork(page);
+    await editor.locator("[data-footnote]").dblclick();
+    const note = popover(page, "Fusnota 1");
+    await expect(note.getByLabel("Tekst fusnote")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(note).toHaveCount(0);
+    await editor.locator("[data-citation]").dblclick();
+    await expect(popover(page, "Navod je povezan s izvorom").getByLabel("Stranica")).toBeFocused();
   });
 
   test("the citation takes another source and a page beside its place", async ({ page }) => {
@@ -143,6 +174,78 @@ test.describe("on a computer", () => {
     await expect(link).toHaveAttribute("href", "https://drugi.invalid/vrt");
   });
 
+  async function toolbarLink(page: Page) {
+    const editor = await openWork(page, true);
+    const links = editor.locator("a[href]");
+    await editor.locator("h2").first().click();
+    await expect(editor).toBeFocused();
+    await editor.evaluate(el => {
+      const { editor } = el as unknown as { editor: Editor };
+      editor.view.focus();
+      editor.commands.setTextSelection(editor.view.posAtDOM(el.querySelector("a[href]")!, 0) + 2);
+    });
+    await editor.press("Control+Shift+K");
+    const dialog = page.getByRole("dialog", { name: "Poveznica", exact: true });
+    const address = dialog.locator('input[type="url"]');
+    await expect(address).toHaveValue("https://primjer.invalid/");
+    return { editor, links, dialog, address };
+  }
+
+  test("toolbar link refuses a stale draft when the same range now belongs to another address", async ({ page }) => {
+    const { editor, links, dialog, address } = await toolbarLink(page);
+    await address.fill("nacrt.invalid");
+    await editor.evaluate(el => {
+      const { editor } = el as unknown as { editor: Editor };
+      const link = el.querySelector("a[href]")!;
+      const from = editor.view.posAtDOM(link, 0);
+      const mark = editor.schema.marks.link!.create({ href: "https://nova.invalid/" });
+      editor.view.dispatch(editor.state.tr.addMark(from, from + link.textContent!.length, mark));
+    });
+    await expect(links.first()).toHaveAttribute("href", "https://nova.invalid/");
+    await dialog.getByRole("button", { name: "Umetni" }).click();
+    await expect(links.first()).toHaveAttribute("href", "https://nova.invalid/");
+    await expect(address).toHaveValue("nacrt.invalid");
+    await expect(dialog).toContainText("Rad se promijenio");
+    await dialog.getByRole("button", { name: "Ukloni poveznicu" }).click();
+    await expect(links).toHaveCount(2);
+    await expect(address).toHaveValue("nacrt.invalid");
+  });
+
+  for (const remove of [true, false]) test("toolbar link retries a refused " + (remove ? "removal" : "edit") + " on the original span", async ({ page }) => {
+    const { editor, links, dialog, address } = await toolbarLink(page);
+    if (!remove) await address.fill("nacrt.invalid");
+    await editor.evaluate(el => {
+      const { editor } = el as unknown as { editor: Editor };
+      // Move the selection onto the other link without changing the work.
+      editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+      const Filter = editor.state.plugins[0]!.constructor as typeof Plugin;
+      let refused = false;
+      editor.registerPlugin(new Filter({ filterTransaction(tr) {
+        if (!tr.docChanged || refused) return true;
+        refused = true;
+        return false;
+      } }));
+    });
+    const action = dialog.getByRole("button", { name: remove ? "Ukloni poveznicu" : "Umetni" });
+    await action.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(address).toHaveValue(remove ? "https://primjer.invalid/" : "nacrt.invalid");
+    await expect(links.first()).toHaveAttribute("href", "https://primjer.invalid/");
+    await action.click();
+    await expect(dialog).toHaveCount(0);
+    if (remove) {
+      await expect(links).toHaveCount(1);
+      await expect(editor).toContainText("poveznicu za kraj.");
+    } else await expect(links.first()).toHaveAttribute("href", "https://nacrt.invalid");
+    await expect(links.last()).toHaveAttribute("href", "https://druga.invalid/");
+    await editor.locator("h2").first().click();
+    await page.keyboard.press("Control+z");
+    await expect(links).toHaveCount(2);
+    await expect(links.first()).toHaveAttribute("href", "https://primjer.invalid/");
+    await expect(links.last()).toHaveAttribute("href", "https://druga.invalid/");
+  });
+
   test("the cross-reference is pointed to another chapter where it stands", async ({ page }) => {
     const editor = await openWork(page);
     const reference = editor.locator("[data-cross-reference]");
@@ -159,6 +262,23 @@ test.describe("on a computer", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  test("a long press shows what a mark holds and opens nothing (ED-POB-02)", async ({ page }) => {
+    const editor = await openWork(page);
+    const touch = await page.context().newCDPSession(page);
+    for (const [selector, said] of [["[data-footnote]", "Stara napomena."], [".cite", "Ogledna knjiga"]] as const) {
+      const mark = editor.locator(selector).first();
+      await mark.scrollIntoViewIfNeeded();
+      const box = (await mark.boundingBox())!;
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await expect(page.getByRole("tooltip").filter({ hasText: said })).toBeVisible();
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(page.getByRole("tooltip").filter({ hasText: said })).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+  });
+
   test("the note and the link change in a sheet, above the keyboard", async ({ page }) => {
     const editor = await openWork(page);
     await editor.locator("[data-footnote]").tap();
@@ -168,5 +288,30 @@ test.describe("on a phone", () => {
     await editor.locator("a[href]").tap();
     await popover(page, "Poveznica").getByRole("button", { name: "Uredi" }).tap();
     await expect(page.locator("dialog[open]").getByLabel("Tekst")).toBeVisible();
+  });
+});
+
+test.describe("the right-click menu on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("stands whole above the bottom dock (NAR-5)", async ({ page }) => {
+    const editor = await openWork(page);
+    const dock = page.locator('[data-student-dock=""]');
+    await expect(dock).toBeVisible();
+    const foot = (await dock.boundingBox())!.y;
+    const menu = page.getByRole("menu");
+    const openAt = async (y: number) => {
+      await editor.locator("p").first().evaluate((el, clientY) => el.dispatchEvent(new MouseEvent("contextmenu",
+        { bubbles: true, cancelable: true, clientX: 100, clientY })), y);
+      await expect(menu).toBeVisible();
+      await menu.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+      return (await menu.boundingBox())!;
+    };
+    // Opened where it would fit in the window but not above the dock.
+    const { height } = await openAt(100);
+    await page.keyboard.press("Escape");
+    const box = await openAt(foot - height + 20);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(foot);
   });
 });

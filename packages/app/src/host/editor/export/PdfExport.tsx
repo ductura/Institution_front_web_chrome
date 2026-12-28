@@ -8,6 +8,7 @@ import { Button } from "@ductura/ui";
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { docxFileName } from "../../../../../../src/components/editor/print-export/docx-download/DocxDownload";
+import { requestUncitedPdf } from "../../../../../../src/client/work-export";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { PdfPagePreview } from "./PdfPagePreview";
@@ -21,7 +22,13 @@ const defaultCall = (): PdfCall => {
   return (id, input) => api(id, input);
 };
 
-export type PdfExportVersion = { readonly documentId: string; readonly versionId: string; readonly title: string };
+export type PdfExportVersion = {
+  readonly documentId: string;
+  readonly versionId: string;
+  readonly title: string;
+  /** ED-POB-106: the uncited sources the PDF also lists ("all" or ids). */
+  readonly uncited?: string;
+};
 
 type Shown = { readonly kind: "idle" } | { readonly kind: "loading" } | Exclude<PdfResult, { kind: "signed-out" }>;
 
@@ -30,6 +37,7 @@ const FAILURE: Partial<Record<Shown["kind"], string>> = {
   forbidden: t.forbidden,
   mismatch: t.mismatch,
   unavailable: t.unavailable,
+  refused: t.uncitedRefused,
 };
 
 type Props = {
@@ -43,7 +51,7 @@ type Props = {
 
 export default function PdfExport(props: Props) {
   // A preview belongs to this open dialog and work, never to the next version.
-  const key = JSON.stringify([props.assignmentId, props.version.documentId, props.version.versionId]);
+  const key = JSON.stringify([props.assignmentId, props.version.documentId, props.version.versionId, props.version.uncited]);
   return <PdfActions key={key} {...props} />;
 }
 
@@ -86,7 +94,9 @@ function PdfActions({ assignmentId, version, here, call = defaultCall }: Props) 
     setPreview(action === "preview");
     setShown({ kind: "loading" });
     try {
-      const result = await readPdf(call(), assignmentId, version.documentId);
+      const { uncited } = version;
+      const result = await readPdf(call(), assignmentId, version.documentId,
+        uncited === undefined ? undefined : () => requestUncitedPdf(assignmentId, version.documentId, uncited));
       if (!mounted.current) return;
       if (result.kind === "signed-out") {
         goToSignIn(appHref(base, here));
@@ -106,6 +116,7 @@ function PdfActions({ assignmentId, version, here, call = defaultCall }: Props) 
   return (
     <div className={styles.export}>
       <p>{t.source}</p>
+      {version.uncited !== undefined && <p>{t.uncitedIn}</p>}
       <div className={styles.controls}>
         <Button onClick={() => void request("preview")} aria-expanded={expanded} disabled={shown.kind === "loading"}>
           {expanded ? t.hide : failure && preview ? t.retry : t.preview}

@@ -2,6 +2,7 @@
 // "Otkaži termin" through work.consultation-slot-close.post. The student in the editor's Mentor card,
 // the mentor on the work's N-12 page. The server is the VIZ "puno" scenario over the contract's vectors,
 // with the slot writes answered per test. Every person, text and identifier is invented.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { axe, setTheme } from "./a11y/check";
 import { ASSIGNMENT_ID } from "./a11y/fake-server";
 import { expect, test, type Page } from "./fixtures/test";
@@ -70,6 +71,7 @@ async function skipGuide(page: Page) {
 
 /** Opens the "Mentor" tab by keyboard; on a phone first the panel's drawer. */
 async function studentSlots(page: Page, width: number) {
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   if (width <= 640) {

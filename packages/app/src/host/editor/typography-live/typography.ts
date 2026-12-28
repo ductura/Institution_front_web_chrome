@@ -17,7 +17,7 @@ export type TypographyBlock = { readonly kind: "heading" | "paragraph" | "quote"
 
 /** One exact change: in `block`, the text from `from` to `to` becomes `replacement`. */
 export type TypographyEdit = {
-  readonly kind: "percent-space" | "sentence-space";
+  readonly kind: "percent-space" | "unit-space" | "page-space" | "sentence-space";
   readonly block: number;
   readonly from: number;
   readonly to: number;
@@ -30,6 +30,11 @@ export type TypographyNoteKind = "cyrillic" | "decimal" | "bracket";
 export type TypographyNote = { readonly block: number; readonly kind: TypographyNoteKind; readonly excerpt: string };
 
 const NBSP = "\u00a0";
+// EF-267. Only units that are not also words: "s", "a" and "u" after a number are too often Croatian words.
+const UNIT_SPACE = /(?<=\d)( +)(?=(?:mm|cm|dm|km|m|mg|dag|kg|g|ml|dl|hl|l|ms|min|h|Hz|kHz|MHz|GHz|kB|MB|GB|TB|kW|MW|kWh|Pa|kPa|°C|€|EUR|kn)(?![\p{L}\p{N}_]))/gu;
+// The page of a citation: "str. 12", "s. 12", "p. 12", "pp. 12".
+const PAGE_SPACE = /(?<![\p{L}\p{N}])((?:str|s|pp|p)\.)( +)(?=\d)/gu;
+
 const NOTE_KINDS: Readonly<Record<string, TypographyNoteKind>> = {
   [KIND_HOMOGLIF_CIRILICA]: "cyrillic", [KIND_DECIMALNI_SEPARATOR]: "decimal", [KIND_RAZMAK_UZ_ZAGRADU]: "bracket",
 };
@@ -54,6 +59,14 @@ export function blockEdits(text: string, block = 0): TypographyEdit[] {
     if (!/^ +$/u.test(gap) || riskyAt(text, start)) return;
     out.push({ kind: "percent-space", block, from, to, replacement: NBSP });
   });
+  // A number keeps its unit, and "str." keeps its page.
+  for (const m of text.matchAll(UNIT_SPACE)) {
+    if (!riskyAt(text, m.index - 1)) out.push({ kind: "unit-space", block, from: m.index, to: m.index + m[0].length, replacement: NBSP });
+  }
+  for (const m of text.matchAll(PAGE_SPACE)) {
+    const from = m.index + m[1]!.length;
+    if (!riskyAt(text, m.index)) out.push({ kind: "page-space", block, from, to: from + m[2]!.length, replacement: NBSP });
+  }
   // A missing space after the end of a sentence.
   categoryForSafe(text, (category, start) => {
     if (category !== "missing-space-after-punctuation" || !".!?".includes(text[start]!) || riskyAt(text, start)) return;

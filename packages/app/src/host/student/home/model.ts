@@ -1,4 +1,5 @@
 import type { MyAssignment, MyCourse } from "../read/assignments";
+import type { WorksProgress } from "../read/progress";
 import type { WorkState } from "../read/works";
 import { deadlineTagOf, extensionText, nearTag, practiceOf, submittedLine, type DeadlineTag, type ExtensionNote, type Submitted } from "../courses/model";
 import { cleanCode } from "../../shared/enrol-code";
@@ -32,6 +33,12 @@ export type TaskRow = {
    * known. Such a row is never "not started", never late and never counted as submitted. Absent when known.
    */
   readonly unknown?: true;
+  /** IDE-T8: the words of a started or submitted work; absent until (and unless) the read answers with a count. */
+  readonly words?: number;
+  /** When the student last wrote; only of a started or submitted work, and only once known. */
+  readonly editedAt?: string;
+  /** The teacher's comments on the work; absent while not known. */
+  readonly feedback?: "none" | "read" | "new";
 };
 
 /** The extra reads of the home, by assignment id. */
@@ -53,13 +60,19 @@ export function kindOf(assignment: MyAssignment, states: States): RowKind {
 }
 
 /** The flat list of every visible assignment, courses in the read's order, each with its course. */
-export function flatRows(courses: readonly MyCourse[], states: States, extras?: Extras): TaskRow[] {
+export function flatRows(courses: readonly MyCourse[], states: States, extras?: Extras, progress: WorksProgress | null = null): TaskRow[] {
   return courses.flatMap((course) =>
     course.assignments.map((assignment): TaskRow => {
       const extended = typeof assignment.extendedDueAt === "string" && assignment.extendedDueAt !== "";
       const kind = kindOf(assignment, states);
+      const known = progress?.get(assignment.id);
+      // A submitted work keeps its count: the row turns into "rad" again when the work is returned (withRevisions).
+      const written = kind === "rad" || kind === "predano" ? known : undefined;
       return {
         ...(states === null && kind === "zadatak" ? { unknown: true as const } : {}),
+        ...(written?.words === undefined ? {} : { words: written.words }),
+        ...(written?.editedAt === undefined ? {} : { editedAt: written.editedAt }),
+        ...(known === undefined ? {} : { feedback: known.feedback }),
         id: assignment.id, title: assignment.title, course: course.name, kind,
         dueAt: extended ? (assignment.extendedDueAt as string) : assignment.dueAt, extended, originalDueAt: assignment.dueAt,
         typeLabel: assignment.workType === undefined ? t.taskFallback : t.workTypes[assignment.workType],
@@ -75,51 +88,8 @@ const dueTime = (row: Pick<TaskRow, "dueAt">): number => {
   return Number.isNaN(due) ? Number.POSITIVE_INFINITY : due;
 };
 
-/**
- * P-4: the "nastavak rada" card is the started, unsubmitted work whose notice is
- * acknowledged and whose deadline is nearest (INVENTAR wins over the HTML's
- * fallback without the notice). Rows of kind `rad` are exactly those, since
- * `obavijest` is checked first. A tie keeps the read's order.
- */
-export function continueRow(rows: readonly TaskRow[]): TaskRow | null {
-  let best: TaskRow | null = null;
-  for (const row of rows) {
-    if (row.kind === "rad" && (best === null || dueTime(row) < dueTime(best))) best = row;
-  }
-  return best;
-}
-
-/** P-4: the order of the list; "rok" is the default, "kolegij" the read's own order. */
-export type Order = "rok" | "kolegij";
-export const ORDERS: readonly Order[] = ["rok", "kolegij"];
-
 /** P-4: a deadline within this many days (or already passed) is "Uskoro". */
 export const SOON_DAYS = 14;
-
-export type SectionKey = "prosao" | "uskoro" | "kasnije" | "predano";
-export type Section = { readonly key: SectionKey; readonly rows: readonly TaskRow[] };
-
-/**
- * P-4 (E-2d, E-2e): the list by deadline, nearest first, in "Rok prošao" (DIZ-ROK-PROSAO: open work whose
- * deadline has passed, a group of its own the desk folds), "Uskoro" (up to SOON_DAYS ahead), "Kasnije" and
- * "Predano" (submitted rows at the bottom). Empty sections are left out; a stable sort keeps the read's order
- * for equal deadlines. Order "kolegij" is one section of the rows as read, so the list is only reordered
- * when the student does not ask for the old order.
- */
-export function sections(rows: readonly TaskRow[], now: number, order: Order = "rok"): Section[] {
-  if (order === "kolegij") return rows.length === 0 ? [] : [{ key: "uskoro", rows }];
-  const byDue = (a: TaskRow, b: TaskRow) => (dueTime(a) === dueTime(b) ? 0 : dueTime(a) < dueTime(b) ? -1 : 1);
-  const open = rows.filter((row) => row.kind !== "predano").sort(byDue);
-  const horizon = now + SOON_DAYS * 86_400_000;
-  const groups: Section[] = [
-    // DIZ-ZADACI-STATUS: a row whose state is not known is never put among the passed ones; it stays in "Uskoro".
-    { key: "prosao", rows: open.filter((row) => dueTime(row) < now && row.unknown !== true) },
-    { key: "uskoro", rows: open.filter((row) => (dueTime(row) < now && row.unknown === true) || (dueTime(row) >= now && dueTime(row) <= horizon)) },
-    { key: "kasnije", rows: open.filter((row) => dueTime(row) > horizon) },
-    { key: "predano", rows: rows.filter((row) => row.kind === "predano").sort(byDue) },
-  ];
-  return groups.filter((group) => group.rows.length > 0);
-}
 
 /**
  * P-12 (E-2g): the courses without any visible assignment, all of them (not only
@@ -159,34 +129,6 @@ export function enrollRoute(code: string): string {
   return normal === "" ? "/student/upis-u-kolegij" : `/student/upis-u-kolegij?kod=${encodeURIComponent(normal)}`;
 }
 
-/** The button label of a row (btn()): "Otvori rad", "Pročitaj upute" or "Otvori zadatak". */
-export function rowAction(kind: RowKind, unknown = false, revision?: ReturnedWork): { label: string; primary: boolean } {
-  // DIZ-ZADACI-SREDINA: the button says what the state allows; an unknown state promises neither "Nastavi" nor "Potvrda".
-  if (unknown && (kind === "rad" || kind === "predano")) return { label: t.openTask, primary: true };
-  if (kind === "rad" && revision) return { label: t.next.revise, primary: true };
-  if (kind === "predano") return { label: t.receipt, primary: false };
-  if (kind === "obavijest") return { label: t.readNotice, primary: false };
-  return { label: kind === "rad" ? t.resume : t.openTask, primary: true };
-}
-
-/**
- * DIZ-ZADACI-SREDINA: "Sljedeći rok", the open row with the nearest deadline still ahead. A passed deadline
- * (unknown state or not) never leads, and neither does a submitted row.
- */
-export function nextDeadline(rows: readonly TaskRow[], now: number): TaskRow | null {
-  let best: TaskRow | null = null;
-  for (const row of rows) {
-    if (row.kind === "predano" || !Number.isFinite(dueTime(row)) || dueTime(row) < now) continue;
-    if (best === null || dueTime(row) < dueTime(best)) best = row;
-  }
-  return best;
-}
-
-/** NF-1 P-6: "Predano {vrijeme}" or "Predano {vrijeme}, nakon roka"; plain "Predano" while no time is known. */
-export function submittedText(row: Pick<TaskRow, "submitted">, format: (iso: string) => string): string {
-  return submittedLine(row.submitted, format);
-}
-
 /** NF-1 P-7: the history line of an extended, unsubmitted row, or null when the history is not known. */
 export function extensionLine(row: Pick<TaskRow, "kind" | "extended" | "extension">, format: (iso: string) => string): string | null {
   if (row.kind === "predano" || !row.extended || !row.extension) return null;
@@ -197,43 +139,22 @@ export function extensionLine(row: Pick<TaskRow, "kind" | "extended" | "extensio
  * IDE-F3-WEB-POCETNA-SLJEDECE (idea 19): a teacher's return of a work for revision, by assignment, as
  * notifications.returned-for-revision.list.get gives it (the newest return of each assignment).
  */
-export type ReturnedWork = { readonly dueAt: string | null; readonly createdAt: string };
-
-/** An unread line of the student's bell, as much of it as the home needs (shell/notifications/inbox.ts). */
-export type UnreadNotice = {
-  readonly route: string;
-  readonly createdAt: string;
-};
+export type ReturnedWork = { readonly dueAt: string | null; readonly createdAt: string; /** What the teacher wrote with the return. */ readonly comment?: string };
 
 /**
- * Why the home leads with this step, in the order the rule checks them: an open revision first, then open
- * work whose deadline has passed, then a deadline within SOON_DAYS, then unread notifications, then a later
- * deadline. A row whose state is not known never counts as late, nor as an open revision ("nepoznato" when nothing
- * else leads); a known open row whose deadline does not parse leads last as "otvoreno".
+ * Why the home opens on this task, in the order the rule checks them: an open revision first, then open work whose
+ * deadline has passed, then a deadline within SOON_DAYS, then a later one. A row whose state is not known never counts
+ * as late, nor as an open revision ("nepoznato" when nothing else leads); a known open row whose deadline does not
+ * parse leads last as "otvoreno".
  */
-export type NextReason = "dorada" | "rokProsao" | "uskoro" | "obavijesti" | "kasnije" | "otvoreno" | "nepoznato" | "svePredano" | "nema";
-
-export type NextStep = {
-  readonly reason: NextReason;
-  /** The assignment the step is about; null for notifications and for the two states without one. */
-  readonly row: TaskRow | null;
-  /** Where the one action leads, relative to the app's base; null when there is nothing to do. */
-  readonly route: string | null;
-  /** The action's label; null when there is nothing to do. */
-  readonly label: string | null;
-  /** The deadline the step is under: the revision's for "dorada", else the row's. */
-  readonly dueAt: string | null;
-  /** For "obavijesti": how many unread lines there are. */
-  readonly count?: number;
-};
+export type NextReason = "dorada" | "rokProsao" | "uskoro" | "kasnije" | "otvoreno" | "nepoznato";
+export type NextStep = { readonly reason: NextReason; readonly row: TaskRow };
 
 export type NextInput = {
   readonly rows: readonly TaskRow[];
   readonly now: number;
   /** null or absent while the returns are not known: no step then claims a revision. */
   readonly returns?: ReadonlyMap<string, ReturnedWork> | null;
-  /** null or absent while the bell is not known: no step then claims notifications. */
-  readonly unread?: readonly UnreadNotice[] | null;
 };
 
 const instant = (iso: string | null | undefined): number => {
@@ -271,14 +192,11 @@ function first<T>(items: readonly T[], key: (item: T) => number): T | null {
   return best;
 }
 
-const rowStep = (reason: NextReason, row: TaskRow): NextStep =>
-  ({ reason, row, route: rowRoute(row), label: rowAction(row.kind, row.unknown === true).label, dueAt: row.dueAt });
-
 /**
- * Idea 19, "što mi je sljedeće": the one main action of the home, from the state of the works, their
- * deadlines, the open revisions and the unread notifications. Pure: the same input gives the same step.
+ * Idea 19, "što mi je sljedeće": the task the home opens on, from the state of the works, their deadlines
+ * and the open revisions; null when there is nothing to do. Pure: the same input gives the same step.
  */
-export function nextStep({ rows, now, returns, unread }: NextInput): NextStep {
+export function nextStep({ rows, now, returns }: NextInput): NextStep | null {
   const revisions = rows.flatMap((row) => {
     const returned = row.revision ?? returns?.get(row.id.toLowerCase());
     return returned !== undefined && openRevision(row, returned) ? [{ row, returned }] : [];
@@ -287,29 +205,21 @@ export function nextStep({ rows, now, returns, unread }: NextInput): NextStep {
   const soonestDue = first(revisions, ({ returned }) => instant(returned.dueAt));
   const revision = soonestDue === null ? null
     : first(revisions.filter(({ returned }) => instant(returned.dueAt) === instant(soonestDue.returned.dueAt)), ({ returned }) => instant(returned.createdAt));
-  if (revision !== null) {
-    const { row, returned } = revision;
-    return { reason: "dorada", row, route: `/student/radni-prostor/${encodeURIComponent(row.id)}`, label: t.next.revise, dueAt: returned.dueAt };
-  }
+  if (revision !== null) return { reason: "dorada", row: revision.row };
   const open = rows.filter((row) => row.kind !== "predano");
   const known = open.filter((row) => row.unknown !== true);
   // Of the passed deadlines the most recent leads: the work most likely still to be handed in late.
   const passed = first(known.filter((row) => dueTime(row) < now), (row) => -dueTime(row));
-  if (passed !== null) return rowStep("rokProsao", passed);
+  if (passed !== null) return { reason: "rokProsao", row: passed };
   const horizon = now + SOON_DAYS * 86_400_000;
   const ahead = open.filter((row) => Number.isFinite(dueTime(row)) && dueTime(row) >= now);
   const soon = first(ahead.filter((row) => dueTime(row) <= horizon), dueTime);
-  if (soon !== null) return rowStep("uskoro", soon);
-  const lines = unread ?? [];
-  if (lines.length > 0) {
-    const newest = first(lines, (line) => -instant(line.createdAt)) ?? lines[0]!;
-    return { reason: "obavijesti", row: null, route: newest.route, label: t.next.notifications, dueAt: null, count: lines.length };
-  }
+  if (soon !== null) return { reason: "uskoro", row: soon };
   const later = first(ahead, dueTime);
-  if (later !== null) return rowStep("kasnije", later);
+  if (later !== null) return { reason: "kasnije", row: later };
   const unknown = open.find((row) => row.unknown === true);
-  if (unknown !== undefined) return rowStep("nepoznato", unknown);
+  if (unknown !== undefined) return { reason: "nepoznato", row: unknown };
   const rest = open[0];
-  if (rest !== undefined) return rowStep("otvoreno", rest);
-  return { reason: rows.length > 0 ? "svePredano" : "nema", row: null, route: null, label: null, dueAt: null };
+  if (rest !== undefined) return { reason: "otvoreno", row: rest };
+  return null;
 }

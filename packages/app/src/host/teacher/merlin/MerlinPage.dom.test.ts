@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // N-18 when the roster cannot be read: said as such, never shown as a task without students or submissions.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +27,7 @@ describe("MerlinExportPage with a failed read", () => {
     document.body.append(host);
     root = createRoot(host);
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(MerlinExportPage, { assignmentId: ASSIGNMENT }))); });
-    await vi.waitFor(() => expect(host.textContent).toContain(t.unavailable));
+    await vi.waitFor(() => expect(host.textContent).toContain(besideRetry(t.unavailable)));
     for (const claim of [t.emptyTitle, t.rosterEmpty]) expect(host.textContent).not.toContain(claim);
 
     const asked = fetchMock.mock.calls.length;

@@ -5,6 +5,7 @@
 // kind (paste, deletion, replacement) grouped into packs by the width there is, a preview of the text under the pointer, and
 // the legend. Nothing here speaks of time or of who wrote: the track runs over changes.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { editText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { annotationLabel } from "@/components/replay/replay-view";
 
@@ -22,6 +23,8 @@ const LEGEND_NAME: Record<RailMarkKind, string> = { paste: r.legendPaste, delete
 const DOT: Record<RailMarkKind, string> = { paste: styles.paste!, delete: styles.delete!, replace: styles.replace!, restore: styles.restore!, suggestion: styles.suggestion!, studio: styles.studio! };
 const SHORT_BELOW_PX = 56;
 const TRACK_H = 32;
+const TAP_MS = 400;
+const TAP_SLOP = 7;
 const clamp = (x: number, low: number, high: number): number => Math.max(low, Math.min(x, high));
 
 /** The label of one mark: by its change and its characters only. */
@@ -35,8 +38,8 @@ export const markLabel = (mark: RailMark): string => {
 
 type Preview = { x: number; head: string; removed: string; inserted: string; list: string[] };
 
-export function Rail({ steps, place, n, total, held, spans, histories, changes = [], percent, session, onSeek }: {
-  steps: readonly number[]; place: number; n: number; total: number; held: boolean;
+export function Rail({ steps, place, n, total, held, baseline = held ? n : null, spans, histories, changes = [], percent, session, onSeek }: {
+  steps: readonly number[]; place: number; n: number; total: number; held: boolean; baseline?: number | null;
   spans: readonly SessionSpan[]; histories: Histories; percent: number; session: number | null;
   changes?: readonly ReplayPlayerChange[];
   onSeek: (to: number | null) => void;
@@ -48,6 +51,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
   const [opened, setOpened] = useState<number | null>(null);
   const [legend, setLegend] = useState<RailMarkKind | null>(null);
   const drag = useRef<{ id: number; x: number; moved: boolean; tag: Element } | null>(null);
+  const touch = useRef<{ id: number; x: number; y: number; start: number; tag: Element | null; moved: boolean } | null>(null);
   const after = useRef<Element | null>(null);
   const dragging = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -63,28 +67,45 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
     return () => watch.disconnect();
   }, [steps.length]);
 
+  // The baseline is a state the selection starts from, not a change made in it.
+  useEffect(() => {
+    setPreview(null);
+    setOpened(null);
+    setLegend(null);
+  }, [steps, baseline]);
+
   const railMarks = useMemo(() => railMarksOf(histories, changes), [histories, changes]);
   const last = Math.max(1, steps.length - 1);
   const points = useMemo<Point[]>(() => railMarks.flatMap((mark) => {
+    if (mark.index === baseline) return [];
     const at = markPercent(steps, mark.index);
     return at === null ? [] : [{ at: at / 100, index: mark.index, mark }];
-  }), [railMarks, steps]);
+  }), [railMarks, steps, baseline]);
   const size = coarse || width <= 900 ? 44 : 34;
   const packs = useMemo<Pack<Point>[]>(() => packMarks(points, width, size + 4), [points, width, size]);
 
   // The track: one paper per session, the words of its changes as short strokes (a miniature of the text, not a measure).
   const bands = useMemo(() => railBands(steps, spans), [steps, spans]);
-  const wordLengths = useMemo(() => {
+  const { wordLengths, formatOnly } = useMemo(() => {
     const lengths = new Map<number, number[]>();
     const selected = new Set(steps);
+    if (baseline !== null) selected.delete(baseline);
+    // Share the preview decision with the slider without reading histories on every playback step.
+    const formatOnly = new Set<number>();
+    for (const change of changes) {
+      if (change.kind === "format" && selected.has(change.index)) formatOnly.add(change.index);
+    }
+    for (const mark of railMarks) if (annotationLabel(mark) !== null) formatOnly.delete(mark.index);
     for (const history of histories.values()) for (const e of history) {
       if (e.entry !== "change" || !selected.has(e.index)) continue;
       const words = lengths.get(e.index) ?? [];
-      for (const word of (e.inserted || e.removed).split(/\s+/)) if (word) words.push(word.length);
+      const text = editText(e, " ");
+      if (text.inserted || text.removed) formatOnly.delete(e.index);
+      for (const word of (text.inserted || text.removed).split(/\s+/)) if (word) words.push(word.length);
       lengths.set(e.index, words);
     }
-    return lengths;
-  }, [steps, histories]);
+    return { wordLengths: lengths, formatOnly };
+  }, [steps, histories, baseline, changes, railMarks]);
 
   const track = useMemo(() => {
     const papers: { a: number; length: number }[] = [];
@@ -125,34 +146,80 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
   const previewAt = (index: number, pack: Pack<Point> | null = null) => {
     const j = clamp(Math.round(index), 0, steps.length - 1);
     const change = steps[j];
+    if (change === undefined) return;
     const out: Preview = { x: pack?.x ?? (j * width) / last, head: r.previewStart, removed: "", inserted: "", list: [] };
     if (pack !== null && pack.entries.length > 1) {
       out.head = r.previewNear(pack.entries.length);
       out.list = pack.entries.map((e) => markLabel(e.mark));
-    } else if (change !== undefined && !held) {
+    } else if (change > 0 && change === baseline) {
+      out.head = r.previewBaseline;
+    } else if (change > 0) {
       out.head = r.previewChange(change);
       Object.assign(out, excerptOf(histories, change));
-      const mark = railMarks.find((entry) => entry.index === change);
-      const annotation = mark === undefined ? null : annotationLabel(mark);
-      if (annotation !== null && out.removed === "" && out.inserted === "") out.list = [annotation];
+      if (out.removed === "" && out.inserted === "") {
+        const mark = railMarks.find((entry) => entry.index === change);
+        const annotation = mark === undefined ? null : annotationLabel(mark);
+        out.list = [annotation ?? (formatOnly.has(change) ? r.previewFormat : r.previewNoText)];
+      }
     }
     setPreview(out);
   };
 
   const seekPlace = (j: number) => { const to = steps[j]; if (to !== undefined) onSeek(to); };
 
+  // The native range can seek on touchstart, before a tap can be distinguished from a preview.
+  // Leave keyboard, mouse and assistive input on the native control.
+  useEffect(() => {
+    const range = barRef.current?.querySelector("input");
+    const preventSeek = (ev: TouchEvent) => ev.preventDefault();
+    range?.addEventListener("touchstart", preventSeek, { passive: false });
+    return () => range?.removeEventListener("touchstart", preventSeek);
+  }, [steps.length]);
+
+  const previewTarget = (tag: Element | null, x: number) => {
+    const pack = tag && packs[Number(tag.getAttribute("data-pack"))];
+    if (pack) previewAt(steps.indexOf(pack.entries[0]!.index), pack);
+    else previewAt(placeAt(x));
+  };
+
   const onPointerDown = (ev: ReactPointerEvent<HTMLDivElement>) => {
     if (!ev.isPrimary || ev.button !== 0) return;
     after.current = null;
     const tag = (ev.target as Element).closest("[data-pack]");
+    if (ev.pointerType === "touch") {
+      ev.preventDefault();
+      touch.current = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, start: ev.timeStamp, tag, moved: false };
+      setOpened(null);
+      setLegend(null);
+      previewTarget(tag, ev.clientX);
+      return;
+    }
     if (tag === null) { dragging.current = true; return; }
     drag.current = { id: ev.pointerId, x: ev.clientX, moved: false, tag };
     try { tag.setPointerCapture(ev.pointerId); } catch { /* a pointer that is gone */ }
   };
+  const onPointerUp = (ev: ReactPointerEvent<HTMLDivElement>) => {
+    const t = touch.current;
+    if (!t || t.id !== ev.pointerId) return;
+    touch.current = null;
+    setPreview(null);
+    const tap = !t.moved && ev.timeStamp - t.start < TAP_MS && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < TAP_SLOP;
+    // A short tap on a mark still goes through its accessible button's click.
+    if (!tap) after.current = t.tag;
+    else if (!t.tag) seekPlace(placeAt(t.x));
+  };
   const onPointerMove = (ev: ReactPointerEvent<HTMLDivElement>) => {
+    if (ev.pointerType === "touch") {
+      const t = touch.current;
+      if (!t || t.id !== ev.pointerId) return;
+      if (!t.moved && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < TAP_SLOP) return;
+      t.moved = true;
+      previewAt(placeAt(ev.clientX));
+      return;
+    }
     const d = drag.current;
     if (d !== null && d.id === ev.pointerId) {
-      if (!d.moved && Math.abs(ev.clientX - d.x) < (ev.pointerType === "touch" ? 7 : 4)) return;
+      if (!d.moved && Math.abs(ev.clientX - d.x) < 4) return;
       d.moved = true;
       dragging.current = true;
       setOpened(null);
@@ -161,18 +228,14 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
       previewAt(j);
       return;
     }
-    if (ev.pointerType === "touch" && !dragging.current) return;
-    if (opened !== null) return;
-    const tag = (ev.target as Element).closest("[data-pack]");
-    if (tag !== null) {
-      const pack = packs[Number((tag as HTMLElement).dataset.pack)];
-      if (pack !== undefined) { const j = steps.indexOf(pack.entries[0]!.index); previewAt(j, pack); return; }
-    }
-    previewAt(placeAt(ev.clientX));
+    if (opened === null && !touch.current) previewTarget((ev.target as Element).closest("[data-pack]"), ev.clientX);
   };
 
   useEffect(() => {
     const end = (ev: PointerEvent) => {
+      if (touch.current && touch.current.id !== ev.pointerId) return;
+      if (touch.current) after.current = touch.current.tag;
+      touch.current = null;
       const d = drag.current;
       if (d !== null && d.id === ev.pointerId) {
         if (d.moved && ev.type === "pointerup") after.current = d.tag;
@@ -196,6 +259,8 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
     return () => { window.removeEventListener("pointerdown", away); window.removeEventListener("keydown", key); };
   }, [opened, legend]);
 
+  const position = steps[place] === undefined ? "" : m.sliderValue(steps[place], total);
+  const sliderValue = n > 0 && !held && steps[place] === n && formatOnly.has(n) ? r.formatValue(position) : position;
   const progress = steps.length <= 1 ? 0 : place / (steps.length - 1);
   const pw = Math.min(330, width * 0.9);
   // The legend offers what is drawn: with the replay narrowed to one paragraph, only the marks that are on the track.
@@ -235,7 +300,14 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
             })}
           </div>
           <div ref={barRef} className={styles.rail} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
-            onPointerLeave={() => { if (!dragging.current) setPreview(null); }}
+            onPointerUp={onPointerUp}
+            onLostPointerCapture={(ev) => {
+              if (touch.current?.id !== ev.pointerId) return;
+              after.current = touch.current.tag;
+              touch.current = null;
+              setPreview(null);
+            }}
+            onPointerLeave={() => { if (!dragging.current && !touch.current) setPreview(null); }}
             onClickCapture={(ev) => {
               if (after.current !== null && ev.detail > 0 && after.current.contains(ev.target as Node)) { ev.stopPropagation(); ev.preventDefault(); }
               after.current = null;
@@ -258,7 +330,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
             </div>
             <div className={styles.head} aria-hidden="true" />
             <label htmlFor="rp-r" className="visually-hidden">{m.slider}</label>
-            <input type="range" id="rp-r" className={styles.seek} min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, total)}
+            <input type="range" id="rp-r" className={styles.seek} min={0} max={steps.length - 1} value={place} aria-valuetext={sliderValue}
               list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => { seekPlace(e.currentTarget.valueAsNumber); }} />
             {packs.length > 0 && (
               <ul className={styles.marks} aria-label={m.marksLabel}>
@@ -292,8 +364,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
               <small>{preview.head}</small>
               <div className={styles.tipline}>
                 {preview.list.length > 0 ? preview.list.map((line, i) => <span key={i} className={styles.tipRow}>{line}</span>)
-                  : preview.removed === "" && preview.inserted === "" ? r.previewStart
-                    : <>{preview.removed !== "" && <del>{preview.removed}</del>}{preview.removed !== "" && preview.inserted !== "" ? " " : ""}{preview.inserted !== "" && <mark>{preview.inserted}</mark>}</>}
+                  : <>{preview.removed !== "" && <del>{preview.removed}</del>}{preview.removed !== "" && preview.inserted !== "" ? " " : ""}{preview.inserted !== "" && <mark>{preview.inserted}</mark>}</>}
               </div>
             </div>
           )}

@@ -4,6 +4,7 @@
  * that leans on one source, incomplete and doubled sources and the overview of
  * the literature. Pure functions; the document is read, never written.
  */
+import { titleKey } from "./duplicates";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { HELP_CHAPTER_LEVEL, helpDocumentOf } from "../../left/chapter-help";
 
@@ -160,7 +161,7 @@ export function possibleDuplicates(sources: readonly BibSource[]): { source: Bib
   const seen = new Map<string, BibSource>();
   const out: { source: BibSource; of: BibSource }[] = [];
   for (const source of sources) {
-    const key = fold(source.title).replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 40);
+    const key = titleKey(source.title).slice(0, 40);
     if (!key) continue;
     const first = seen.get(key);
     if (first) out.push({ source, of: first }); else seen.set(key, source);

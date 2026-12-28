@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, RouteLoading } from "@ductura/ui";
 
+import { LoadAlert } from "../../../states/States";
 import { StudentConfirmation } from "../../StudentConfirmation";
 import ReceiptSection from "../history/ReceiptSection";
 import StepLink from "../steps/StepLink";
@@ -98,9 +99,8 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
     return (
       <ReceiptSection title={t.title}>
         {note !== null && note.tone === "status" && <p role="status">{note.text}</p>}
-        <p role="alert">{t.unavailable}</p>
+        <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setRead(null); setAttempt((n) => n + 1); } }} />
         <Receipts receipts={shownReceipts} />
-        <p><Button tone="quiet" onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>{t.retry}</Button></p>
       </ReceiptSection>
     );
   }

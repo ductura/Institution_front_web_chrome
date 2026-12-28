@@ -25,7 +25,7 @@ export function OglViewsHost({ workId }: { workId: string }) {
   useDialogRequest("variant", () => setVariant(true), editor !== null && editor !== undefined);
   return (
     <>
-      {view === "defense" && editor && !editor.isDestroyed ? <DefenseDialog editor={editor} onClose={() => setView(null)} /> : null}
+      {view === "defense" && editor && !editor.isDestroyed ? <DefenseDialog editor={editor} assignmentId={workId} onClose={() => setView(null)} /> : null}
       {view && view !== "defense" && editor && !editor.isDestroyed ? <TextViewsDialog editor={editor} view={view} onClose={() => setView(null)} /> : null}
       {panels ? <PanelsDialog open onClose={() => setPanels(false)} /> : null}
       {stash && editor && !editor.isDestroyed ? <StashDialog editor={editor} workId={workId} onClose={() => setStash(false)} /> : null}

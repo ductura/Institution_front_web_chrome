@@ -371,6 +371,29 @@ export async function writeDraft(call: Call, session: DeclarationSession, assign
 
 export type DeclarationTarget = { readonly assignmentId: string; readonly studentId: string };
 
+/** Reads the current declaration only. A caller that just needs its status
+ * must not open the attached conversations. */
+export async function readTeacherDeclarationState(call: Call, target: DeclarationTarget, current: () => boolean) {
+  const input = { params: { assignmentId: target.assignmentId, studentId: target.studentId }, query: undefined, body: undefined };
+  let result: ApiResult<typeof TEACHER_GET> | ApiResult<typeof TEACHER_WITHHELD_GET>;
+  const ended = { kind: "signedOut" } as const;
+  const unavailable = { kind: "unavailable" } as const;
+  if (!current()) return ended;
+  try {
+    result = await call(TEACHER_GET, input);
+    if (!current()) return ended;
+    // A server without the route answers 404 here, which reads as the 503 did.
+    if (!result.ok && result.status === 503) {
+      result = await call(TEACHER_WITHHELD_GET, input);
+      if (!current()) return ended;
+    }
+  } catch {
+    return current() ? unavailable : ended;
+  }
+  if (!result.ok) return result.status === 401 ? ended : unavailable;
+  return { kind: "ok", body: result.body } as const;
+}
+
 export type DeclarationPortOptions = {
   /** Which student's declaration a teacher's submission id names; without it the teacher read is unavailable. */
   readonly teacherTarget?: (submissionId: string) => DeclarationTarget | null;
@@ -426,16 +449,8 @@ export function createDeclarationPort(call: Call = createApi(), options: Declara
     async readTeacher(submissionId) {
       const target = options.teacherTarget?.(submissionId) ?? null;
       if (target === null) return { kind: "unavailable" };
-      const input = { params: { assignmentId: target.assignmentId, studentId: target.studentId }, query: undefined, body: undefined };
-      let result: ApiResult<typeof TEACHER_GET> | ApiResult<typeof TEACHER_WITHHELD_GET>;
-      try {
-        result = await call(TEACHER_GET, input);
-        // A server without the route answers 404 here, which reads as the 503 did.
-        if (!result.ok && result.status === 503) result = await call(TEACHER_WITHHELD_GET, input);
-      } catch {
-        return { kind: "unavailable" };
-      }
-      if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
+      const result = await readTeacherDeclarationState(call, target, () => true);
+      if (result.kind !== "ok") return result;
       // Present only when the server gives them, so a read without a question is what it was before PR-20.
       const asked = result.body.question ?? null;
       const answered = result.body.questionAnswer ?? null;

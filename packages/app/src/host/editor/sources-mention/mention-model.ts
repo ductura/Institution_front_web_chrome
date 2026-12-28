@@ -8,6 +8,7 @@ import type { Source } from "@/components/editor/triggers/items";
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { plainCitePlaces } from "../marks/marks-model";
+import { changeFootnoteCitations, footnoteCitations } from "./footnote-citations";
 
 /** What the "@" menu needs of one note of a source: only a note with a page can become a citation. */
 export type MentionNote = { readonly sourceId: string; readonly id: string; readonly page: string | null; readonly text: string };
@@ -144,25 +145,33 @@ export function linkPlaceTransaction(state: EditorState, pos: number, sourceId: 
   return tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1))).scrollIntoView();
 }
 
-/** How many citations of the work point at the source. */
+/** How many citations of the work, those in footnotes too, point at the source. */
 export function citationCount(doc: EditorState["doc"], sourceId: string): number {
   let count = 0;
-  doc.descendants((node) => { if (node.type.name === "citation" && node.attrs.sourceId === sourceId) count += 1; });
+  doc.descendants((node) => {
+    if (node.type.name === "citation" && node.attrs.sourceId === sourceId) count += 1;
+    count += footnoteCitations(node, sourceId).length;
+  });
   return count;
 }
 
 /**
  * Removes the source from the work (prototype `srcDel`): every citation of it becomes "[izvor]",
- * so the place stays visible for checking. Null when the source is not in the work.
+ * in a footnote too, so the place stays
+ * visible for checking. Null when the source is not in the work or a footnote has no room left for the words.
  */
 export function removeSourceTransaction(state: EditorState, sourceId: string): Transaction | null {
   const sources: unknown = state.doc.attrs.sources;
   if (!Array.isArray(sources) || !sources.some((s) => (s as { id?: unknown } | null)?.id === sourceId)) return null;
   const places: number[] = [];
+  const tr = state.tr;
+  let fits = true;
   state.doc.descendants((node, pos) => {
     if (node.type.name === "citation" && node.attrs.sourceId === sourceId) places.push(pos);
+    // A footnote keeps its size, so the positions stay valid.
+    fits = changeFootnoteCitations(tr, pos, node, sourceId, () => ({ type: "text", text: PLAIN, marks: [] })) && fits;
   });
-  const tr = state.tr;
+  if (!fits) return null;
   // From the end, so the earlier positions stay valid.
   for (const pos of places.reverse()) tr.replaceWith(pos, pos + 1, state.schema.text(PLAIN));
   // "[izvor]" is the application's placeholder, as the trigger's: it keeps no kind of origin (ORIG-PREMJESTI-WEB).

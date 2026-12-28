@@ -64,17 +64,21 @@ const SEVERITY_ORDER = ["error", "warning", "info"] as const;
 const severityOf = (s: string): FindingRow["severity"] => (s === "error" || s === "warning" ? s : "info");
 const STAT_KEYS = ["words", "paragraphs", "headings", "references", "footnotes", "tables", "images"] as const;
 
+/** Lekta joins the parts of a sentence with a middle dot, which Ductura's pages do not use. */
+const DOT = String.fromCharCode(0xb7);
+const plain = (text: string): string => text.split(DOT).map((part) => part.trim()).reduce((all, part) => `${all}${/[.!?:;]$/.test(all) ? "" : ","} ${part}`);
+
 /** Lekta's report as the page shows it: findings grouped worst first (the order within a group is Lekta's own). */
 export function toView(report: LektaReport): View {
   const issues: ReportIssue[] = Array.isArray(report.issues) ? report.issues : [];
   const findings = SEVERITY_ORDER.flatMap((severity) => issues.filter((i) => severityOf(i.severity) === severity)
-    .map((i): FindingRow => ({ severity, title: i.title, detail: i.detail, where: i.where ?? "" })));
+    .map((i): FindingRow => ({ severity, title: plain(i.title), detail: plain(i.detail), where: plain(i.where ?? "") })));
   const checks = (Array.isArray(report.checks) ? report.checks : []).map((c): CheckRow => ({
-    title: c.title, status: c.status, earned: c.earned, max: c.max, scored: c.scored === true, detail: c.detail,
+    title: plain(c.title), status: c.status, earned: c.earned, max: c.max, scored: c.scored === true, detail: plain(c.detail),
   }));
   return {
     fileName: report.file.name,
-    profile: report.profile,
+    profile: plain(report.profile),
     score: report.score,
     categories: Object.entries(report.categories ?? {}).map(([key, v]) => ({ key, earned: v.earned, max: v.max })),
     stats: STAT_KEYS.map((key) => ({ key, value: Number(report.stats?.[key] ?? 0) })),

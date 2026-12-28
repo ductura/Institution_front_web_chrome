@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { promptFor } from "../assistant-chat/defense-prompts";
+import { MAX_STASH, storageKey } from "../left/left-model";
+import { leftHr as left } from "../left/messages.hr";
 import { OglViewsHost } from "./OglViewsHost";
 import { StashDialog } from "./StashDialog";
 import { TextViewsDialog } from "./TextViewsDialog";
@@ -85,6 +87,18 @@ describe("Osobni isječak", () => {
     act(() => button("Potvrdi").click());
     expect(host.textContent).toContain("Dodaj tekst isječka.");
     expect(kept()).toBe("");
+    expect(closed()).toBe(0);
+  });
+
+  // One above the limit is what the undo of "Vrati" may leave on a list filled up since.
+  it.each([MAX_STASH, MAX_STASH + 1])("with %i snippets says the list is full and evicts none", (count) => {
+    const saved = JSON.stringify(Array.from({ length: count }, (_, i) => ({ id: String(i), text: `Isječak ${i}`, at: "t" })));
+    localStorage.setItem(storageKey("stash", "stash-w"), saved);
+    const { host, button, closed } = snippet();
+    act(() => button("Potvrdi").click());
+    expect(localStorage.getItem(storageKey("stash", "stash-w"))).toBe(saved);
+    expect(host.textContent).toContain(left.stash.full);
+    expect(host.querySelector("textarea")!.value).toBe("Ogledna rečenica.");
     expect(closed()).toBe(0);
   });
 });

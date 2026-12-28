@@ -77,20 +77,27 @@ export function formatActions(doc: Node, read: RulesRead | null) {
   return [...titles, ...fixes];
 }
 
-/** Apply exactly one reviewed change. An edit, a lock or a rule change invalidates the suggestion. */
-export function applyFormatAction(editor: Editor, snapshot: Node, read: RulesRead | null, fix: Fix) {
-  if (editor.isDestroyed || !editor.isEditable || editor.view.composing || editor.state.doc !== snapshot) return false;
+/** Prepare exactly one reviewed change without dispatching it. */
+export function formatActionTransaction(editor: Editor, snapshot: Node, read: RulesRead | null, fix: Fix) {
+  if (editor.isDestroyed || !editor.isEditable || editor.view.composing || editor.state.doc !== snapshot) return null;
   const valid = formatActions(snapshot, read).some((item) => item.pos === fix.pos && item.kind === fix.kind);
-  if (!valid) return false;
+  if (!valid) return null;
   const original = snapshot.nodeAt(fix.pos);
-  if (!original) return false;
+  if (!original) return null;
   const heading = fix.kind === "heading";
   const type = heading ? editor.schema.nodes.heading : original.type;
-  if (!type) return false;
+  if (!type) return null;
   const attrs = heading ? { nodeId: original.attrs.nodeId, level: 2 } : { ...original.attrs, align: "justify" };
-  const tr = closeHistory(editor.state.tr).setNodeMarkup(fix.pos, type, attrs);
-  editor.view.dispatch(tr);
+  return closeHistory(editor.state.tr).setNodeMarkup(fix.pos, type, attrs);
+}
+
+/** Apply one reviewed change in an editor without a checkpoint writer. */
+export function applyFormatAction(editor: Editor, snapshot: Node, read: RulesRead | null, fix: Fix) {
+  const transaction = formatActionTransaction(editor, snapshot, read, fix);
+  if (!transaction) return false;
+  editor.view.dispatch(transaction);
   const changed = editor.state.doc.nodeAt(fix.pos);
-  return !!changed && changed.type === type && changed.content.eq(original.content) &&
-    (heading ? changed.attrs.level === 2 : changed.attrs.align === "justify");
+  const expected = transaction.doc.nodeAt(fix.pos);
+  return !!changed && !!expected && changed.type === expected.type && changed.content.eq(expected.content) &&
+    (fix.kind === "heading" ? changed.attrs.level === 2 : changed.attrs.align === "justify");
 }

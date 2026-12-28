@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -8,6 +8,7 @@ import { Zbirka, ostaciUzora, precaci, primijeniOdstupanja, spari, usporediPokre
 import { ocisti, zakljucak } from "./izvjestaj.mjs";
 import { mete } from "./pravila.mjs";
 import { posluzi } from "./posluzitelj.mjs";
+import { jeNasa, jeRazvojna, pokreni } from "./aplikacija.mjs";
 import { izborPreglednika, nadjiOpise, otporan, procitajNaredbu, provjeriOpis, skupniIzlaz } from "./usporedi.mjs";
 
 let broj = 0;
@@ -215,4 +216,49 @@ test("the server of the original does not follow a link out of its folder", asyn
     const stanje = async (put) => (await fetch(new URL(put, p.osnova))).status;
     assert.deepEqual([await stanje("/a/x.html"), await stanje("/unutra/x.html"), await stanje("/van/t.txt")], [200, 200, 404]);
   } finally { await p?.zatvori(); rmSync(mapa, { recursive: true }); }
+});
+
+test("an expected answer names one exact request and says why", () => {
+  const osnova = { uzor: { adresa: "a" }, nas: { adresa: "b" } };
+  const x = { metoda: "GET", putanja: "/api/v1/rad/1/osvrt?v=2", status: 404, razlog: "osvrt nije objavljen" };
+  const greske = (...ocekivaniOdgovori) => provjeriOpis({ ...osnova, ocekivaniOdgovori });
+  assert.deepEqual(greske(x), []);
+  assert.deepEqual(greske(x, { ...x, metoda: "POST" }), []);
+  for (const [polje, vrijednosti, uzorak] of [
+    ["metoda", [undefined, "*", "get"], /metoda/],
+    ["putanja", [undefined, "", "osvrt", "/api/*", "/api/{id}", "//drugi.hr/x", "https://drugi.hr/x"], /točna putanja/],
+    ["status", [undefined, "404", 200, 4040], /status/],
+    ["razlog", [undefined, "  "], /razlog/],
+    ["bilo", [1], /bez polja „bilo”/],
+  ]) for (const v of vrijednosti) { const g = greske({ ...x, [polje]: v }); assert.equal(g.length, 1, polje + " " + v); assert.match(g[0], uzorak); }
+  assert.match(greske(x, x)[0], /samo jedan unos/);
+  assert.match(provjeriOpis({ ...osnova, ocekivaniOdgovori: x })[0], /potreban je popis/);
+  assert.equal(greske(null).length, 4);
+});
+
+test("our app is built and started for a path of its own, and a development server is recognised", () => {
+  for (const x of ["/aplikacija", "/aplikacija/student?a=1", "/aplikacija#b"]) assert.ok(jeNasa(x), x);
+  for (const x of ["/aplikacijax", "/home/aplikacija/a.html", "http://127.0.0.1:5191/aplikacija/"]) assert.ok(!jeNasa(x), x);
+  for (const x of ["ws://127.0.0.1:5173/aplikacija/_next/hmr?id=a", "ws://127.0.0.1:5173/_next/webpack-hmr", "http://127.0.0.1:5174/@vite/client"]) assert.ok(jeRazvojna(x), x);
+  for (const x of ["http://127.0.0.1:5191/aplikacija/_next/static/chunks/turbopack-3uvq.js", "wss://a.hr/api/v1/hmr"]) assert.ok(!jeRazvojna(x), x);
+  assert.deepEqual(procitajNaredbu(["a.usporedba.json", "--bez-izgradnje"]), { putanje: ["a.usporedba.json"], z: { "bez-izgradnje": true }, greske: [] });
+});
+
+test("a description may not point at a module's class, whose name a finished build shortens", () => {
+  const opis = (selektor) => ({ uzor: { adresa: "a.html" }, nas: { adresa: "/aplikacija" }, odstupanja: [{ selektor, svojstvo: "pokret", razlog: "r" }] });
+  for (const x of ["[class*=RouteLoading]", ".a, [ class ^= 'Forms-module' ]", "[class~=x]"]) assert.match(provjeriOpis(opis(x))[0] ?? "", /gotovoj izgradnji/, x);
+  assert.deepEqual(provjeriOpis(opis("[aria-busy=true], [data-ulaz], .fr-logo")), []);
+  const par = (uzor, nas) => ({ uzor: { adresa: "a.html", cekaj: uzor }, nas: { adresa: "/aplikacija", cekaj: nas }, korijeni: [[uzor, nas]], stanja: [{ ime: "a", koraci: [["klik", uzor]], koraciNas: [["klik", nas]] }] });
+  assert.equal(provjeriOpis(par(".a", "[class*=Reader]")).length, 3, "cekaj, korijeni and koraciNas on our side");
+  assert.deepEqual(provjeriOpis(par("[class*=reader]", "[data-citac]")), [], "the original's classes are stable");
+});
+
+test("a stopped program takes its children with it", async () => {
+  const dijete = "setInterval(()=>{},1000)";
+  const { p, zatvori } = pokreni(["-e", `const c=require("node:child_process").spawn(process.execPath,["-e",${JSON.stringify(dijete)}]);console.log(c.pid);${dijete}`], { stdio: ["ignore", "pipe", "inherit"] });
+  const pid = Number(await new Promise((r) => { p.stdout.once("data", (x) => { r(String(x)); }); }));
+  const zivi = () => { try { process.kill(pid, 0); return !existsSync(`/proc/${pid}/status`) || !/^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, "utf8")); } catch { return false; } };
+  try { assert.ok(zivi()); } finally { zatvori(); }
+  for (const kraj = Date.now() + 5000; zivi() && Date.now() < kraj;) await new Promise((r) => { setTimeout(r, 50); });
+  assert.ok(!zivi());
 });

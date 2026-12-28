@@ -64,7 +64,7 @@ export const reviewMessages = {
   recordHeading: "Stanje zapisa",
   recordComplete: "Zapis je cjelovit.",
   recordGaps: (n: number): string => `Zapis ima praznine (${n}). Pročitajte to prije nego što zaključite bilo što o tom dijelu.`,
-  recordEmpty: "Rad još nije započet, pa sažetka procesa nema.",
+  recordEmpty: "Nedovoljno zapisa za sažetak procesa. Poslužitelj za ovaj rad nije primio promjene, pa se ništa ne ističe.",
   sessions: "Sesije",
   pastes: (n: number, above: number): string => `Lijepljenja dulja od ${above} znakova: ${n}`,
 

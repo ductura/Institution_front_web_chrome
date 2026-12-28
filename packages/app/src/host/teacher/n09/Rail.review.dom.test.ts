@@ -20,11 +20,12 @@ let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 function mount(steps: number[], onWindowKey = vi.fn()) {
+  const onSeek = vi.fn();
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   act(() => root!.render(h("div", { onKeyDown: onWindowKey },
-    h(Rail, { steps, place: 0, n: 0, total: 2, held: false, spans: [], histories, percent: 0, session: null, onSeek: () => {} }))));
-  return { host, onWindowKey };
+    h(Rail, { steps, place: 0, n: 0, total: 2, held: false, spans: [], histories, percent: 0, session: null, onSeek }))));
+  return { host, onWindowKey, onSeek };
 }
 const legendButton = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === r.legendPaste)!;
 const items = (host: HTMLElement) => host.querySelectorAll('[data-picker="legend"] button');
@@ -96,5 +97,174 @@ describe("Rail: review threads", () => {
     expect(onWindowKey).not.toHaveBeenCalled();
     act(() => { button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
     expect(onWindowKey).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Rail: the preview describes the pointed step", () => {
+  function setup(steps: number[], n = 0, held = false, history: Histories = new Map()) {
+    const onSeek = vi.fn();
+    const changes: ReplayPlayerChange[] = [
+      { index: 1, source: "editor", kind: "structure", segment: 0, blockIds: [] },
+      { index: 2, source: "editor", kind: "format", segment: 0, blockIds: ["a"] },
+      { index: 3, source: "unattributed", kind: "format", segment: 0, blockIds: [], restore: { revision: 8, restoredFromRevision: 3 } },
+    ];
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(h(Rail, { steps, place: Math.max(0, steps.indexOf(n)), n, total: 3, held, spans: [], histories: history, changes, percent: 0, session: null, onSeek })));
+    const range = host.querySelector("input")!;
+    vi.spyOn(range.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 40));
+    function preview(x: number, pointerType = "mouse") {
+      const event = new MouseEvent(pointerType === "touch" ? "pointerdown" : "pointermove", { bubbles: true, clientX: x });
+      Object.defineProperties(event, { pointerType: { value: pointerType }, pointerId: { value: 1 }, isPrimary: { value: true } });
+      act(() => { range.dispatchEvent(event); });
+      return Array.from(host.querySelector("small")!.parentElement!.children, child => child.textContent).filter(Boolean);
+    }
+    return { preview, onSeek, range };
+  }
+
+  it("names the same formatting in the accessible slider value as in the preview", () => {
+    const { range, preview } = setup([1, 2, 3], 2);
+    expect(range.getAttribute("aria-valuetext")).toBe("Promjena 2 od 3, Oblikovanje");
+    expect(preview(150)).toEqual(["Promjena 2", "Oblikovanje"]);
+  });
+
+  it("never adds document content or a formatting label when the preview contains text", () => {
+    const { range, preview } = setup([1, 2, 3], 2, false, histories);
+    expect(preview(150)).toContain("pasted text");
+    expect(range.getAttribute("aria-valuetext")).toBe("Promjena 2 od 3");
+  });
+
+  it.each([[0, false], [2, true], [3, false]] as const)(
+    "does not announce formatting for the initial position, baseline or restoration at %s", (n, held) => {
+      const { range } = setup([2, 3], n, held);
+      expect(range.getAttribute("aria-valuetext")).not.toContain("Oblikovanje");
+    },
+  );
+
+  it.each(["touch", "mouse"])("names formatting without claiming the initial state on %s", pointer => {
+    const { preview, onSeek } = setup([1, 2, 3]);
+    expect(preview(150, pointer)).toEqual(["Promjena 2", "Oblikovanje"]);
+    expect(onSeek).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes the start, an unavailable excerpt and a recorded annotation", () => {
+    const { preview } = setup([0, 1, 2, 3]);
+    expect(preview(0)).toEqual([r.previewStart]);
+    expect(preview(100)).toEqual(["Promjena 1", "Nema tekstualnog isječka."]);
+    expect(preview(300)).toContain("Vraćena verzija 3 kao verzija 8");
+  });
+
+  it("holds only the baseline of a later selection", () => {
+    const { preview } = setup([1, 2, 3], 1, true);
+    expect(preview(0)).toEqual(["Stanje prije odabranog dijela"]);
+    expect(preview(150)).toEqual(["Promjena 2", "Oblikovanje"]);
+  });
+
+  it("keeps the previous change out of a selection after playback and drops a stale preview", () => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(70);
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const steps = [1, 2, 3];
+    function render(baseline: number | null, n: number) {
+      act(() => root!.render(h(Rail, { steps, baseline, place: steps.indexOf(n), n, total: 3, held: n === baseline,
+        spans: [], histories, percent: 0, session: null, onSeek: vi.fn() })));
+    }
+    render(null, 1);
+    const range = host.querySelector("input")!;
+    const hover = () => act(() => { range.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 0 })); });
+    hover();
+    expect(host.querySelector("small")!.parentElement!.textContent).toContain("pasted text");
+
+    render(1, 1);
+    expect(host.querySelector("small")).toBeNull();
+    render(1, 3);
+    hover();
+    expect(host.querySelector("small")!.parentElement!.textContent).toBe(r.previewBaseline);
+    const mark = host.querySelector("[data-pack]")!;
+    expect(mark.getAttribute("aria-label")).toContain("promjena 2");
+    expect(mark.getAttribute("aria-label")).not.toContain("promjena 1");
+    act(() => legendButton(host).click());
+    expect(items(host)).toHaveLength(1);
+    expect(items(host)[0]!.textContent).toContain("promjena 2");
+  });
+
+  it("keeps a pack of close changes together", () => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(70);
+    const { host } = mount([0, 1, 2]);
+    const tag = host.querySelector("[data-pack]")!;
+    act(() => { tag.dispatchEvent(new MouseEvent("pointermove", { bubbles: true })); });
+    const preview = host.querySelector("small")!.parentElement!.textContent;
+    expect(preview).toContain(r.previewNear(2));
+    expect(preview).not.toContain(r.previewStart);
+    expect(preview).toContain("promjena 1");
+    expect(preview).toContain("promjena 2");
+  });
+});
+
+describe("Rail: touch preview", () => {
+  function setup() {
+    const { host, onSeek } = mount([0, 1, 2]);
+    const range = host.querySelector("input")!;
+    const tag = host.querySelector<HTMLButtonElement>("[data-pack]")!;
+    vi.spyOn(range.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 40));
+    function touch(type: string, x: number, timeStamp: number, target: Element = range, pointerId = 1) {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x });
+      Object.defineProperties(event, {
+        pointerId: { value: pointerId }, isPrimary: { value: pointerId === 1 },
+        pointerType: { value: "touch" }, timeStamp: { value: timeStamp },
+      });
+      act(() => { target.dispatchEvent(event); });
+    }
+    return { host, onSeek, range, tag, touch };
+  }
+
+  it("previews on contact and across the range, without seeking on release", () => {
+    const { host, onSeek, range, touch } = setup();
+    const start = new Event("touchstart", { cancelable: true, bubbles: true });
+    range.dispatchEvent(start);
+    expect(start.defaultPrevented).toBe(true);
+    touch("pointerdown", 150, 1);
+    expect(host.querySelector("small")?.textContent).toBe(r.previewChange(1));
+    expect(host.querySelector("mark")?.textContent).toBe("pasted text");
+    touch("pointermove", 300, 50);
+    expect(host.querySelector("small")?.textContent).toBe(r.previewChange(2));
+    touch("pointerup", 300, 100);
+    expect(host.querySelector("small")).toBeNull();
+    expect(range.value).toBe("0");
+    expect(onSeek).not.toHaveBeenCalled();
+  });
+
+  it.each(["pointercancel", "lostpointercapture"])("clears on %s and accepts the next tap", (end) => {
+    const { host, onSeek, touch, tag } = setup();
+    touch("pointerdown", 150, 1, tag);
+    touch("pointerup", 150, 10, undefined, 2);
+    expect(host.querySelector("small")).not.toBeNull();
+    touch(end, 150, 50, tag);
+    expect(host.querySelector("small")).toBeNull();
+    touch("pointerup", 150, 60, tag);
+    act(() => { tag.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    expect(onSeek).not.toHaveBeenCalled();
+    touch("pointerdown", 300, 100);
+    touch("pointerup", 300, 180);
+    expect(onSeek.mock.calls).toEqual([[2]]);
+  });
+
+  it("keeps a held range or mark in preview and allows keyboard and tap activation", () => {
+    const { tag, touch, onSeek } = setup();
+    touch("pointerdown", 150, 1);
+    touch("pointerup", 150, 600);
+    const click = () => act(() => { tag.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    touch("pointerdown", 150, 700, tag);
+    touch("pointerup", 150, 1300, tag);
+    click();
+    touch("pointerdown", 150, 1400, tag);
+    touch("pointermove", 300, 1450, tag);
+    touch("pointerup", 300, 1500, tag);
+    expect(onSeek).not.toHaveBeenCalled();
+    act(() => tag.click());
+    touch("pointerdown", 150, 1600, tag);
+    touch("pointerup", 150, 1700, tag);
+    click();
+    expect(onSeek.mock.calls).toEqual([[1], [1]]);
   });
 });

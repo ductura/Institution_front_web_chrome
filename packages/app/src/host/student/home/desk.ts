@@ -15,9 +15,19 @@ export function courseSlot(name: string): number {
   return hash % COURSE_SLOTS;
 }
 
-export type DeskFilter = "all" | "week" | "late" | "submitted";
-
-const WEEK_MS = 7 * 86_400_000;
+/** The hue of each course on one page: its own one, or the next free one while another course already has it. */
+export function courseSlots(names: Iterable<string>): ReadonlyMap<string, number> {
+  const slots = new Map<string, number>();
+  const taken = new Set<number>();
+  for (const name of names) {
+    if (slots.has(name)) continue;
+    let slot = courseSlot(name);
+    if (taken.size < COURSE_SLOTS) while (taken.has(slot)) slot = (slot + 1) % COURSE_SLOTS;
+    slots.set(name, slot);
+    taken.add(slot);
+  }
+  return slots;
+}
 
 /** Search across title, course and kind, regardless of word order. */
 export function taskMatcher(query: string) {
@@ -26,86 +36,10 @@ export function taskMatcher(query: string) {
     match(`${row.title} ${row.course} ${row.typeLabel}`);
 }
 
-/**
- * "Ovaj tjedan": not submitted, deadline from now to seven days ahead. A passed deadline is not this week
- * (STU-TJEDAN-ISTI: the filter and the summary above it count the same week). A deadline that does not
- * parse is not this week.
- */
-export function inWeek(row: Pick<TaskRow, "kind" | "dueAt">, now: number): boolean {
-  if (row.kind === "predano") return false;
-  const due = Date.parse(row.dueAt);
-  return !Number.isNaN(due) && due >= now && due <= now + WEEK_MS;
-}
-
 /** DIZ-ROK-PROSAO: "Rok prošao": not submitted and the deadline has passed. A deadline that does not parse has not. */
 export function isLate(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, now: number): boolean {
   // DIZ-ZADACI-STATUS: a work whose state is not known may well be submitted, so it is not called late.
   if (row.kind === "predano" || row.unknown === true) return false;
   const due = Date.parse(row.dueAt);
   return !Number.isNaN(due) && due < now;
-}
-
-export function matchesFilter(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, filter: DeskFilter, now: number): boolean {
-  if (filter === "week") return inWeek(row, now);
-  if (filter === "late") return isLate(row, now);
-  if (filter === "submitted") return row.kind === "predano";
-  return true;
-}
-
-export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unknown">[], now: number): Record<DeskFilter, number> {
-  const result = { all: rows.length, week: 0, late: 0, submitted: 0 };
-  for (const row of rows) {
-    if (row.kind === "predano") result.submitted++;
-    else {
-      const tag = urgency(row, now);
-      if (tag === "late") result.late++;
-      else if (tag === "near" || tag === "week") result.week++;
-    }
-  }
-  return result;
-}
-
-/**
- * How near an open deadline is, for the row's colour: passed, within two days, within the week. The words
- * stay those of `nearTag` and `deadlineTag`; a submitted row, a far or unreadable deadline has none.
- */
-export type Urgency = "late" | "near" | "week";
-
-const NEAR_MS = 2 * 86_400_000;
-
-export function urgency(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, now: number): Urgency | null {
-  if (row.kind === "predano") return null;
-  const due = Date.parse(row.dueAt);
-  if (Number.isNaN(due)) return null;
-  // DIZ-ZADACI-STATUS: a passed deadline of a work whose state is not known is not coloured as late.
-  if (due < now) return row.unknown === true ? null : "late";
-  if (due <= now + NEAR_MS) return "near";
-  return due <= now + WEEK_MS ? "week" : null;
-}
-
-/** A course in the overview: its hue, how many tasks it has and how many of them are submitted. */
-export type CourseStat = { readonly course: string; readonly slot: number; readonly total: number; readonly submitted: number };
-
-export function courseStats(rows: readonly Pick<TaskRow, "course" | "kind">[]): CourseStat[] {
-  const stats = new Map<string, { total: number; submitted: number }>();
-  for (const row of rows) {
-    const stat = stats.get(row.course) ?? { total: 0, submitted: 0 };
-    stat.total += 1;
-    if (row.kind === "predano") stat.submitted += 1;
-    stats.set(row.course, stat);
-  }
-  return [...stats].map(([course, stat]) => ({ course, slot: courseSlot(course), ...stat }));
-}
-
-export type CourseGroup ={ readonly course: string; readonly slot: number; readonly rows: readonly TaskRow[] };
-
-/** The rows by course, courses in the order the read gives them (first appearance), rows in their own order. */
-export function groupByCourse(rows: readonly TaskRow[]): CourseGroup[] {
-  const groups = new Map<string, TaskRow[]>();
-  for (const row of rows) {
-    const list = groups.get(row.course);
-    if (list === undefined) groups.set(row.course, [row]);
-    else list.push(row);
-  }
-  return [...groups].map(([course, list]) => ({ course, slot: courseSlot(course), rows: list }));
 }

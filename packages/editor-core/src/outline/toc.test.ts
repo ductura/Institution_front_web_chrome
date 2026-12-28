@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -88,9 +88,9 @@ describe("moveChapter: a move never changes an id", () => {
     expect(moveChapter(gap, id(3), "up")).toBeNull();
   });
 
-  it("any move keeps the multiset of ids, the preamble, and down after up is the start again", () => {
+  it("any move keeps the multiset of ids, the preamble, and down after up is the start again", async () => {
     const block = fc.oneof(fc.constant(0), fc.constant(1), fc.constant(2), fc.constant(3));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(block, { minLength: 1, maxLength: 14 }), fc.nat(), fc.boolean(), (kinds, pick, up) => {
         const d = doc(...kinds.map((k, i) => (k === 0 ? p(i + 1) : h(i + 1, k as HeadingLevel))));
         const chapters = deriveChapters(d).chapters;

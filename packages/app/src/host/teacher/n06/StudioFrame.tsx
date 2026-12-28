@@ -2,9 +2,11 @@
 
 import { HIDDEN_TIME } from "@/client/hidden-time";
 import { DucturaMark } from "@ductura/ui";
+import { useRouter } from "next/navigation";
 import { appHref } from "@/components/shell/nav";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import { useHost } from "../../context";
+import { routerPath } from "../../../bases";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
@@ -36,6 +38,7 @@ import StudioDialog from "./StudioDialog";
 import { PlanContext, usePlanChoices } from "./PlanContext";
 import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
+import type { StudioView } from "./studio-views";
 import { studioReturn } from "./StudioReplay";
 import { focusGrading, gradingTarget } from "./grading-keys";
 import type { N11Version } from "../n11/model";
@@ -71,6 +74,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const scroll = useRef<HTMLDivElement>(null);
   const manuscript = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const [dialog, setDialog] = useState<"search" | "appearance" | "studio" | "native" | "plan" | "versions" | null>(null);
   const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
   const [showSubmission, setShowSubmission] = useState(() => typeof window !== "undefined" &&
@@ -203,10 +207,10 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   // The "Predani rad" reader sends here for what it does not have: a conversation by its number, or the tools of the review.
   const sent = useRef(false);
   useEffect(() => {
-    if (sent.current || !submitted || !readable) return;
+    if (sent.current || !readable) return;
     const params = new URLSearchParams(window.location.search), number = Number(params.get("komentar"));
-    if (params.get("alat") === "kriteriji") { sent.current = true; reveal("tools"); }
-    else if (placed.some(({ thread }) => thread.number === number)) { sent.current = true; reveal("comments", number); }
+    if (params.get("alat") === "kriteriji") { sent.current = true; reveal("criteria"); }
+    else if (submitted && placed.some(({ thread }) => thread.number === number)) { sent.current = true; reveal("comments", number); }
   });
 
   const focusComment = useRef(false);
@@ -256,6 +260,14 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     const beside = (id: string | null) => { const href = liveWorkHref(id); return href === null ? null : appHref(base, href) + "?prikaz=predano"; };
     return <TeacherSubmitted previousHref={beside(facts.previousId)} nextHref={beside(facts.nextId)} key={documentId + ":" + confirmed.version} documentId={documentId} assignmentId={facts.assignmentId} document={reviewDocument}
       receipt={facts.receipt} studentName={facts.studentName} context={context} placed={placed} workHref={workHref} backHref={backHref} />;
+  }
+  // The views the Studio window offers are the ones this page already links to for this role (same conditions as the links).
+  const studioWindowViews: StudioView[] = ["remarks", ...(submitted ? ["diff" as const] : []), ...(predano ? ["receipt" as const] : [])];
+  function openStudioView(view: StudioView) {
+    if (view === "remarks") reveal("comments");
+    // workHref carries the basePath (as a link's href does); router.push adds it itself.
+    else if (view === "diff") router.push(routerPath(workHref + "/usporedba"));
+    else if (view === "receipt") router.push(routerPath(workHref + "/predaja"));
   }
   const togglePreview = () => { setFocus(false); setPreview(!preview); hide(); };
   const overview = confirmed && <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
@@ -403,7 +415,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       {studioAvailable && <StudioWorkspace workHref={workHref} replayParagraph={replayParagraph} documentId={documentId} assignmentId={facts.assignmentId} key={"studio:" + workHref + ":" + studioEdition} visible={dialog === "studio"}
         wheelEnabled={!!readable && !preview && !selection && !drawer && !dialog} onWheel={() => reveal("studio")}
         manuscript={manuscript} title={context?.title} version={replayRevision} sources={sources} versions={versions}
-        selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }} />}
+        selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }}
+        views={studioWindowViews} onView={openStudioView} />}
       {dialog === "native" && <StudioDialog voice={!!readable} workHref={workHref} submitted={submitted} title={context?.title}
         version={replayRevision} onClose={close} onTool={reveal} />}
     </div>

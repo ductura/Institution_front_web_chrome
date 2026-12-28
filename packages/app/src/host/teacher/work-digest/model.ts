@@ -10,9 +10,11 @@
 import type { LiveBlock, LiveTextDocument } from "../../../../../../src/components/teacher/comment-place";
 import { blockText, commentBlocks } from "../../../../../../src/components/teacher/comment-place";
 import { runCore } from "../../editor/lekta-core/report";
+import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { bodyWords } from "../../../../../lekta/ductura/jezgra.mjs";
 import type { CoreBlock, CoreBlockKind, CoreDoc, CoreReport } from "../../editor/lekta-core/types";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
+import { gapCount } from "../../../../../../src/components/summary/steps-not-received";
 import { duration, period, sessionsCount, at, type SummaryDetails } from "../n10/model";
 import type { Facts } from "../n06/model";
 import { workDigestMessages as t } from "./messages.hr";
@@ -60,10 +62,10 @@ export function sourcesOf(doc: LiveTextDocument): SourceCount {
   const cited = new Set<string>();
   let citations = 0, open = 0;
   for (const node of commentBlocks(doc)) {
-    for (const child of node.children) {
+    for (const child of withFootnoteContent<{ readonly type: string }>(node.children)) {
       if (child.type !== "citation" || !("sourceId" in child)) continue;
       citations += 1;
-      if (listed.has(child.sourceId)) cited.add(child.sourceId);
+      if (listed.has(String(child.sourceId))) cited.add(String(child.sourceId));
       else open += 1;
     }
   }
@@ -111,7 +113,7 @@ function lektaRow(doc: LiveTextDocument | null, range: WordRange | null): Indica
 }
 
 function recordRow(summary: ProcessSummaryV1, receipt: Facts["receipt"] | undefined): Indicator {
-  const gaps = summary.gaps.items.length;
+  const gaps = gapCount(summary);
   const value = gaps === 0 ? t.record.complete : t.record.gaps(gaps);
   const detail = receipt === undefined ? t.record.receiptUnknown
     : receipt === null ? t.record.noReceipt
@@ -123,6 +125,26 @@ function recordRow(summary: ProcessSummaryV1, receipt: Facts["receipt"] | undefi
 export function digestOf(input: DigestInput): readonly Indicator[] {
   const { document, summary, details, range, receipt } = input;
   return [wordsRow(document, range), timeRow(summary, details), sourcesRow(document), lektaRow(document, range), recordRow(summary, receipt)];
+}
+
+/** What the small pictures are drawn from; a part that was not read is null and has no picture. */
+export type Glance = {
+  readonly words: { readonly count: number; readonly min: number | null; readonly max: number | null } | null;
+  /** The length of each session in minutes, in order. */
+  readonly sessions: readonly number[];
+  readonly sources: SourceCount | null;
+  readonly deviations: number | null;
+  readonly gaps: number;
+};
+
+export function glanceOf({ document, summary, range }: DigestInput): Glance {
+  return {
+    words: document === null ? null : { count: bodyWords(coreDocOfLive(document)), min: range?.wordMin ?? null, max: range?.wordMax ?? null },
+    sessions: summary.sessions.items.map((s) => Math.max(1, Math.round((Date.parse(s.to) - Date.parse(s.from)) / 60_000))),
+    sources: document === null ? null : sourcesOf(document),
+    deviations: document === null ? null : lektaOf(document, range).deviations,
+    gaps: gapCount(summary),
+  };
 }
 
 /** The plain text of the page, for "Stavi sažetak u međuspremnik": the same rows and explanations as on the screen. */

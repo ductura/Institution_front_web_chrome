@@ -2,20 +2,23 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
+import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 
 import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
+import { equationNumbers } from "../../../../../../editor-core/src/editor/equation-numbers";
 import { listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
-import { FormulaHtml } from "../../../editor/formula/FormulaHtml.tsx";
-import { renderTex } from "../../../editor/formula/render.ts";
-import { v4ViewMessages as text } from "./messages.hr";
+import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
+import { Formula } from "../../../shared/work-paper/Formula";
+import { v4ViewMessages as text } from "../../../shared/work-paper/messages.hr";
+import "../../../editor/table/table-sheet.css";
 import { MISSING_SOURCE } from "../../../editor/sources-mention/citation-text";
 import { NO_REFERENCES, referencesOf, type References } from "./references";
 import type { ReferenceStyle } from "../work-style";
 import { FootnoteList, LiteratureList } from "./Notes";
-import V4Image from "./V4Image";
+import V4Image from "../../../shared/work-paper/V4Image";
 
 /**
  * A submitted v4 document for the teacher, read only (WEB-V21-STEM-NASTAVNIK-PRIKAZ): formula (KaTeX,
@@ -42,23 +45,26 @@ export default function V4Blocks({ document, marks = [], style }: {
   // ED-OGL-POPISI: a v5 list counts per level (1., a), i.), with the editor's and the export's one function.
   const numbers = orderedListNumbers(document.nodes, { levels: document.schemaVersion === 5 });
   let figureNumber = 0;
+  const equation = equationNumbers();
   const references = referencesOf(document, style);
   return (
     <ReferencesContext.Provider value={references}>
       <article data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
-          : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} marks={byBlock} />)}
-        <FootnoteList notes={references.footnotes} />
+          : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node.type)} marks={byBlock} />)}
+        <FootnoteList notes={references.footnotes} formatted={new Map([...references.formatted].map(([place, note]) =>
+          [place, <FootnoteWords key={place} note={note} cite={(cited) => references.citations.get(cited) ?? MISSING_SOURCE} />]))} />
         <LiteratureList entries={references.literature} style={style} />
       </article>
     </ReferencesContext.Provider>
   );
 }
 
-function Block({ node, number, marks }: {
+function Block({ node, number, equation, marks }: {
   node: Exclude<DocumentNodeV4, { type: "image" }>;
   number: string | null;
+  equation?: string | undefined;
   marks: MarksByBlock;
 }): ReactNode {
   const ranges = marks.get(node.id) ?? [];
@@ -69,7 +75,7 @@ function Block({ node, number, marks }: {
     // The number is derived from the block order (never stored), as the editor and the export do.
     case "orderedItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
     case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
-    case "formula": return <Formula tex={node.tex} display itemId={node.id} />;
+    case "formula": return <Formula tex={node.tex} display itemId={node.id} number={equation} />;
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
@@ -81,20 +87,6 @@ function Block({ node, number, marks }: {
 function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { marginInlineStart: string } } {
   const level = listLevelOf(node.level);
   return level === 0 ? {} : { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } };
-}
-
-export function Formula({ tex, display, itemId }: { tex: string; display: boolean; itemId?: string }) {
-  const item = itemId ? { "data-studio-item": itemId, "data-kind": "formula", "data-caption": tex } : {};
-  const out = renderTex(tex, display);
-  if (out.html === "") return <code {...item}>{tex}</code>;
-  const body = <FormulaHtml html={out.html} />;
-  if (out.ok) // No role/aria-label on the wrapper: it would hide the MathML that KaTeX writes for screen readers.
-  return display ? <div {...item}>{body}</div> : body;
-  return (
-    <span data-invalid="true" {...item}>
-      <code>{tex}</code> <small role="note">{text.formulaInvalid}</small>
-    </span>
-  );
 }
 
 export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
@@ -178,10 +170,10 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
   const [head, ...rest] = node.rows;
   const body = node.header ? rest : node.rows;
   return (
-    <table>
-      <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${text.source}: ${node.source}` : ""}</caption>
+    <div data-rich="table"><table>
+      <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${sourceLine(node.source)}` : ""}</caption>
       {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
       <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
-    </table>
+    </table></div>
   );
 }

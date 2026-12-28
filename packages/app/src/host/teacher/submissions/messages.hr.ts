@@ -18,6 +18,9 @@ export const submissionsMessages = {
   open: "Otvori verziju",
   /** The card's link to the teacher's work page (comments and revision) of this student. */
   openWork: "Otvori rad",
+  openShort: "Otvori",
+  more: (student: string | number): string => `Više radnji: ${student}`,
+  side: "Postavke i izvoz zadatka",
   pending: "Potvrda predaje još nije vezana.",
   empty: "Još nema predaja.",
   loading: "Učitavam predaje.",

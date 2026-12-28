@@ -143,7 +143,7 @@ for (const templateVersion of [1, Math.max(...NOTICE_TEMPLATE_VERSIONS) + 1]) {
       return route.fulfill({ json: { acknowledgedAt: TIME } });
     });
     await page.goto(`/aplikacija${PATH}`);
-    await expect(page.getByText("Zadatak trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
+    await expect(page.getByText("Zadatak trenutačno nije moguće učitati.")).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /Pročitao/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Potvrdi i otvori editor" })).toHaveCount(0);
     expect(writes).toBe(0);
@@ -210,7 +210,7 @@ test("a server error shows a message and retry can load the notice", async ({ pa
     ? route.fulfill({ json: { ...notice, readAt: TIME } })
     : route.fulfill({ status: 503, json: { code: "unavailable" } }));
   await page.goto(`/aplikacija${PATH}`);
-  await expect(page.getByText("Zadatak trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
+  await expect(page.getByText("Zadatak trenutačno nije moguće učitati.")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Pročitao/ })).toHaveCount(0);
   available = true;
   await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
