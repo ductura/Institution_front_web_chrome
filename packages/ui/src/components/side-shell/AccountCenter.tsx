@@ -36,8 +36,8 @@ export function AccountCenter({profile,links,name,role,preview,close}:{profile:L
  const [online,setOnline]=useState(navigator.onLine);
  const [format,setFormat]=useState<"12"|"24">("24");
  const [now,setNow]=useState(()=>new Date());
- const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
- const time=now.toLocaleTimeString("hr-HR",{hour:"2-digit",minute:"2-digit",hour12:format==="12"});
+ const zone="Europe/Zagreb";
+ const time=now.toLocaleTimeString("hr-HR",{hour:"2-digit",minute:"2-digit",timeZone:zone,hour12:format==="12"});
  const initials=name.trim().split(/\s+/).filter((_,i,a)=>!i||i===a.length-1).map(word=>word[0]).join("").toLocaleUpperCase("hr");
  useEffect(()=>{
    const d=ref.current!;

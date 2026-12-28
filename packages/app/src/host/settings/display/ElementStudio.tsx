@@ -1,4 +1,5 @@
 "use client";
+import {usePrivateStorage} from "./private-storage";
 import {useElementNotes,usePanelPosition} from "./ElementTools";
 import {watchScreen} from "./screen-changes";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
@@ -388,7 +389,7 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
         <button type="button" onClick={cancel}>{target||many?"Odustani":"Natrag"}</button>
         {target&&<button className="elementDone" type="button" onClick={()=>{if(draft.trim()&&draft.trim()!==note?.text&&!write(selected,draft))return;if(dirty)save(rules);reset();}}>Gotovo</button>}</header>
       {journal?<div data-unfold="" className="studioJournal">
-        <small>{account?"Privatne bilješke ovog zaslona":"Na ovom zaslonu, samo na ovom uređaju"}</small>
+        <small>{account?"Privatne bilješke ovog zaslona":"Dok je alat otvoren"}</small>
         {!notes.length&&<p>Odaberi jedan ili više elemenata pa klikni „Dodaj bilješku”.</p>}
         {notes.map(n=>{
           const matches=spots.filter(s=>n.ids.includes(s.id));
@@ -432,7 +433,7 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
         <button type="button" className="studioNote" aria-expanded={writing&&!mini} onClick={()=>{fold(false);compose(mini||!writing);}}>{note?"Uredi bilješku":draft?"Bilješka u pripremi":"Dodaj bilješku"}</button>
         {writing&&!mini&&<div data-unfold="" className="studioDraft">
           <textarea ref={noteInput} maxLength={600} rows={3} value={draft} aria-label="Bilješka uz odabir" placeholder="Što želiš promijeniti?" onChange={e=>edit(e.currentTarget.value)}/>
-          <small>{account?"Uz uključenu sinkronizaciju sprema se i na račun. Ne dijeli se s izgledom.":"Samo na ovom uređaju. Bilješka se ne dijeli s izgledom."}</small>
+          <small>{account?"Uz uključenu sinkronizaciju sprema se i na račun. Ne dijeli se s izgledom.":"Bez potvrđene prijave bilješka ostaje samo dok je alat otvoren."}</small>
           <button type="button" disabled={!draft.trim()&&!note} onClick={()=>{if(write(selected,draft))compose(false);}}>{!draft.trim()&&note?"Izbriši bilješku":"Spremi bilješku"}</button>
           {failed&&<small role="alert">Spremanje nije uspjelo.</small>}
         </div>}
@@ -483,6 +484,7 @@ export function useElementStudio({storage,route,role,light}:{storage:string;rout
   const screen=key(identify(route,role).key||role||"page");
   const owner=storage+(light?".light":"")+".elements";
   const [state,set]=useState(()=>({owner,rules:read(owner)}));
+  const pickerOwner=usePrivateStorage(owner);
   const [picking,start]=useState(false);
   const [warn,notice]=useState(false);
   const rules=state.owner===owner?state.rules:read(owner);
@@ -501,7 +503,7 @@ export function useElementStudio({storage,route,role,light}:{storage:string;rout
   const count=Object.keys(rules).length;
   return {hint:count?String(count)+" stilova":"Na zaslonu",layers:<>
     {!picking&&<LiveRules rules={rules} screen={screen}/>}
-    {picking&&<Picker notebook={storage+".elementNotes."+screen} key={owner+screen+"."+key(route)} initial={rules} screen={screen} save={save} exit={()=>{start(false);window.dispatchEvent(new Event("ductura:appearance"));}}/>}
+    {picking&&<Picker notebook={storage+".elementNotes."+screen} key={(pickerOwner??owner)+screen+"."+key(route)} initial={rules} screen={screen} save={save} exit={()=>{start(false);window.dispatchEvent(new Event("ductura:appearance"));}}/>}
   </>,control:<div className="accountDisplay elementEntry">
     <p>Popis se osvježava dok se zaslon mijenja. Stil se sprema na ovom uređaju za aktivnu temu.</p>
     <button type="button" onClick={e=>{e.currentTarget.closest(".appearancePanel")?.querySelector<HTMLButtonElement>(".close")?.click();start(true);}}>Odaberi element na zaslonu</button>

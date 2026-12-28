@@ -62,6 +62,11 @@
     @starting-style { opacity: 0; }
   }
 
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .dialog:not(.inline)[open]:has([role="combobox"]) {
+    transition: translate var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+    @starting-style { translate: 0 5px; }
+  }
+
   :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .sheetClose svg {
     transition: scale var(--motion-press, 180ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
   }

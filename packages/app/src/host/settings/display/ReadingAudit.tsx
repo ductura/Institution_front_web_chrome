@@ -118,7 +118,7 @@ export function ReadingAudit({value,change}:{value?:Reading;change:(next:Reading
               {key&&!value?.[key]&&<button type="button" onClick={()=>change({...value,[key]:true})}>{action}</button>}
             </div>
             {active&&visible&&marked===issue&&createPortal(<div aria-hidden="true" className="auditMarks">
-              {boxes.map((r,i)=><i key={i} style={{width:r.width,height:r.height,left:r.left,top:r.top}}/>)}
+              {boxes.map((r,i)=><i key={i} style={{width:r.width,height:r.height,left:r.left,insetBlockStart:r.top}}/>)}
             </div>,document.body)}
           </>}
         </div>;

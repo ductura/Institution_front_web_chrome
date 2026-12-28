@@ -1778,7 +1778,7 @@ html dialog.changeSplit::backdrop{background:transparent!important;backdrop-filt
 .changeSplit .splitHint{left:50%;top:calc(50% + 59px);padding:8px 14px}
 .splitSurface:active~.splitHint{opacity:0}
 .changeSplit .splitBar{top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:4px 4px 4px 15px;gap:14px;pointer-events:auto}
-.splitBar span+span{border-left:1px solid #ffffff40;padding-left:14px}
+.splitBar span+span{box-shadow:inset 1px 0 #ffffff40;padding-left:14px}
 html .changeSplit .splitBar button{background:#fafafa;color:#151618;font:inherit;border:0;min-height:38px;cursor:pointer;border-radius:24px;padding:0 16px}
 .changeSplit[data-moved] .splitHint{display:none}
 .changeSplit .splitBar{max-width:calc(100% - 24px);box-sizing:border-box}
@@ -1806,9 +1806,22 @@ html:root .appearancePanel>header,html:root[data-window-glass] .appearancePanel>
 html:root .appearancePanel>header small{font-size:11px;letter-spacing:.09em;text-transform:uppercase;opacity:.72}
 html:root .appearancePanel>header h2{font-size:23px;margin-top:1px}
 html:root .appearancePanel>header button.close{
-  background:var(--bar-ink);color:var(--bar-base);border-radius:12px;min-height:40px;padding-inline:14px;cursor:pointer;box-shadow:0 2px 6px #0001
+  background:var(--bar-ink);color:var(--bar-base);border-radius:12px;min-height:44px;padding-inline:14px;cursor:pointer;box-shadow:0 2px 6px #0001
 }
 html:root .appearancePanel>header button.close:hover{filter:brightness(.88)}
 html:root .appearancePanel>.inner{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:12px;margin:6px 3px 12px 0;padding-top:10px;scrollbar-width:thin;scrollbar-color:transparent transparent}
 html:root .appearancePanel>.inner:is(:hover,:focus-within){scrollbar-color:color-mix(in srgb,currentColor 22%,transparent) transparent}
 @media(forced-colors:active){html:root .appearancePanel>.inner{scrollbar-color:auto}}
+
+/* Leave the editor's bottom controls and navigation available. */
+.quickAppearance.standaloneAppearance {
+  bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+/* Keep touch targets usable in the expanded settings panel in either orientation. */
+@media (max-width: 800px), (pointer: coarse) {
+  html body .appearancePanel :is(button, select) {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}

@@ -102,7 +102,7 @@ export function useScreenLooks({accounts,storage,route,role,names,active,choose,
   return {hint:linked===undefined?"Opći izgled":names[linked]??"Opći izgled",
     control:<div className="screenLooks">
       {screen.key ? <>
-        <strong>{screen.role} · {storage.endsWith(".light")?"Svijetla tema":"Tamna tema"}</strong>
+        <strong>{screen.role} – {storage.endsWith(".light")?"Svijetla tema":"Tamna tema"}</strong>
         <label>Pri otvaranju
           <select disabled={!ready} value={assigned??""} onChange={event=>bind(event.target.value===""?undefined:Number(event.target.value))}>
             <option value="">Opći izgled ({names[base]})</option>
@@ -111,10 +111,10 @@ export function useScreenLooks({accounts,storage,route,role,names,active,choose,
         </label>
         <label style={{order:-1}}>Zaslon
           <select aria-label="Zaslon" value={target} onChange={e=>pick({origin:screen.key,key:e.target.value})}>
-            <option value={screen.key}>{screen.label} · ovdje</option>
+            <option value={screen.key}>{screen.label} – ovdje</option>
             {catalog.filter(p=>screen.space+":"+p.path!==screen.key).sort((a,b)=>a.label.localeCompare(b.label,"hr")).map(p=>{
               const id=screen.space+":"+p.path;
-              return <option key={id} value={id}>{p.label}{stored?.links[id]!==undefined?" · "+names[stored.links[id]!]: ""}</option>;
+              return <option key={id} value={id}>{p.label}{stored?.links[id]!==undefined?" – "+names[stored.links[id]!]: ""}</option>;
             })}
           </select>
         </label>

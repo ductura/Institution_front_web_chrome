@@ -524,7 +524,7 @@ function PageAppearance({ storage, light, route,account,role,accounts }: { accou
             const target=targetLight?pale:dark;
             save({...target,items:target.items.map((row,i)=>i===target.selected?
               {...row,reading:parseReading({...row.reading,...changes})}:row)},targetLight);
-          }}/> : <div className="accountLocal"><strong>Na ovom uređaju</strong><p>Aktivan izgled · {current.name}</p><p>Spremljeni izgledi · {pair.items.length} / 10</p><p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Za prijenos datotekom otvori Moje izglede.</p></div>],
+          }}/> : <div className="accountLocal"><strong>Na ovom uređaju</strong><p>Aktivan izgled – {current.name}</p><p>Spremljeni izgledi – {pair.items.length} / 10</p><p>Prijenos putem računa dostupan je u prijavljenoj aplikaciji. Za prijenos datotekom otvori Moje izglede.</p></div>],
       ["Radni prostori",current.name,"M3 5h18v14H3zM3 10h18M10 10v9",
         <Workspaces names={pair.items.map(row=>row.name)} active={pair.selected} choose={activate} storage={storage+(light?".light":"")}
           preview={kind=>compare(kind?workspace(kind,current.name):undefined)}

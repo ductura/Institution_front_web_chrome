@@ -8,11 +8,15 @@ function subscribe(refresh:()=>void){
   window.addEventListener("storage",refresh);
   return ()=>{window.removeEventListener(eventName,refresh);window.removeEventListener("storage",refresh);};
 }
-export function AppearanceLock({storage,runtime=false}:{storage:string;runtime?:boolean}){
+export function useAppearanceLock(storage:string){
   const key=storage+".protect";
-  const locked=useSyncExternalStore(subscribe,()=>{
+  return useSyncExternalStore(subscribe,()=>{
     try{return localStorage.getItem(key)==="1";}catch{return temporary.get(key)??false;}
   },()=>false);
+}
+export function AppearanceLock({storage,runtime=false}:{storage:string;runtime?:boolean}){
+  const key=storage+".protect";
+  const locked=useAppearanceLock(storage);
   useEffect(()=>{
     if(!runtime||!locked)return;
     const root=document.documentElement;

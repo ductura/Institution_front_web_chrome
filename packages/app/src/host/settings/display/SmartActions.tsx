@@ -161,7 +161,7 @@ function Control({route,id,runtime,editor}:Props&{id:string}){
     if(!runtime)return;
     function start(e:Event){
       if(!(e instanceof CustomEvent)||e.detail.id!==id)return;
-      if(e.detail.action==="play"){write(null);step(0);}
+      if("play"===e.detail.action){write(null);step(0);}
       else{step(null);write([]);}
     }
     window.addEventListener(operate,start);
@@ -193,14 +193,14 @@ function Control({route,id,runtime,editor}:Props&{id:string}){
     write(null);step(null);show(undefined);
   },[route,runtime]);
   if(runtime)return typeof document==="undefined"?null:createPortal(<>
-    {point&&<div className="smartContext" role="group" aria-label="Brze radnje" ref={menu} style={{left:point.x,top:point.y}}>
+    {point&&<div className="smartContext" role="group" aria-label="Brze radnje" ref={menu} style={{left:point.x,insetBlockStart:point.y}}>
       {prefs.menu.map(name=><button type="button" key={name} onClick={()=>{
         show(undefined);window.dispatchEvent(new Event("ductura:appearance"));
         requestAnimationFrame(()=>requestAnimationFrame(()=>openSection(name)));
       }}>{name}</button>)}
     </div>}
     {(record||play!==null)&&<div className="smartRun" role="group" aria-label="Slijed postavki">
-      <span aria-live="polite">{record?"Snimanje · "+record.length+" / 12":prefs.steps[play??0]}</span>
+      <span aria-live="polite">{record?"Snimanje – "+record.length+" / 12":prefs.steps[play??0]}</span>
       {record&&<button type="button" disabled={!record.length} onClick={()=>{save({steps:record});write(null);}}>Spremi</button>}
       <button type="button" onClick={()=>{write(null);step(null);}}>{record?"Odustani":"Zaustavi"}</button>
     </div>}
@@ -221,12 +221,12 @@ function Control({route,id,runtime,editor}:Props&{id:string}){
       <label>Aktivnost<select value={rule.screen} onChange={e=>draft({...rule,screen:e.target.value})}>
         <option value="">Sve stranice</option>{screen.key&&<option value={screen.key}>{screen.label||"Ova stranica"}</option>}</select></label>
       <label>Učinak<select value={rule.effect} onChange={e=>draft({...rule,effect:+e.target.value})}>{effects.map((d,i)=><option value={i} key={d}>{d}</option>)}</select></label>
-      <output className="ruleResult">{effects[rule.effect]} · {rule.from===rule.to?"Cijeli dan":rule.from+" – "+rule.to} · {devices[rule.device]}</output>
+      <output className="ruleResult">{effects[rule.effect]} – {rule.from===rule.to?"Cijeli dan":rule.from+" – "+rule.to} – {devices[rule.device]}</output>
       <button type="button" disabled={!clock(rule.from)||!clock(rule.to)||prefs.rules.length>=6||prefs.rules.some(r=>JSON.stringify(r)===JSON.stringify(rule))}
-        onClick={()=>save({rules:[...prefs.rules,rule]})}>Dodaj pravilo · {prefs.rules.length} / 6</button>
+        onClick={()=>save({rules:[...prefs.rules,rule]})}>Dodaj pravilo – {prefs.rules.length} / 6</button>
       {prefs.rules.map((r,i)=><div className="smartRule" key={i}>
-        <span><strong>{effects[r.effect]}</strong>{matched(r)?" · Aktivno":""}<br/>
-        {r.from===r.to?"Cijeli dan":r.from+" – "+r.to} · {devices[r.device]} · {r.screen?identify(r.screen.slice(r.screen.indexOf(":")+1),null).label||"Odabrana stranica":"Sve stranice"}</span>
+        <span><strong>{effects[r.effect]}</strong>{matched(r)?" – Aktivno":""}<br/>
+        {r.from===r.to?"Cijeli dan":r.from+" – "+r.to} – {devices[r.device]} – {r.screen?identify(r.screen.slice(r.screen.indexOf(":")+1),null).label||"Odabrana stranica":"Sve stranice"}</span>
         <button type="button" onClick={()=>save({rules:prefs.rules.filter((_,k)=>k!==i)})}>Ukloni</button>
       </div>)}
     </details>

@@ -1,7 +1,7 @@
 "use client";
-import {useLayoutEffect,useRef,useState,type RefObject} from "react";
+import {useLayoutEffect,useSyncExternalStore,useRef,useState,type RefObject} from "react";
 
-import {pagePerson} from "@/client/page-person";
+import {pagePerson,subscribePagePerson} from "@/client/page-person";
 import {bookKey,readBook,type Note} from "./element-notes";
 import {placePanel} from "./panel-placement";
 
@@ -84,42 +84,37 @@ export function usePanelPosition(sheet:RefObject<HTMLElement|null>,view:string,t
 }
 
 
-function readNotes(storage:string):Note[]{
-  try {
-    const data=JSON.parse(localStorage.getItem(storage)??"[]");
-    if(Array.isArray(data))return data.filter(row=>row&&typeof row.text==="string"&&row.text.length<=600&&
-      Array.isArray(row.ids)&&row.ids.length>0&&row.ids.every((id:unknown)=>typeof id==="string"&&/^[a-z0-9]+$/.test(id)));
-  } catch { /* Browser storage is optional. */ }
-  return [];
-}
 export function useElementNotes(storage:string,screen:string){
-  const [scope]=useState(pagePerson);
-  const key=scope?bookKey(scope):storage;
-  const load=()=>scope?(readBook(key)[screen]??[]):readNotes(storage);
-  const [notes,set]=useState(()=>{try{return load();}catch{return [];}});
-  const [failed,warn]=useState(false);
+  const scope=useSyncExternalStore(subscribePagePerson,pagePerson,()=>null);
+  const key=scope?bookKey(scope):null;
+  const [state,set]=useState<{key:string|null;screen:string;notes:Note[];failed:boolean}>({key,screen,notes:[],failed:false});
+  const current=state.key===key&&state.screen===screen;
+  const notes=current?state.notes:[];
   useLayoutEffect(()=>{
-    const refresh=(event:StorageEvent)=>{
-      if(event.key&&event.key!==key)return;
-      try{set(load());}catch{warn(true);}
-    };
+    function load(){
+      try{set({key,screen,notes:key?readBook(key)[screen]??[]:[],failed:false});}
+      catch{set({key,screen,notes:[],failed:true});}
+    }
+    load();
+    if(!key)return;
+    const refresh=(event:StorageEvent)=>{if(!event.key||event.key===key)load();};
     window.addEventListener("storage",refresh);
     return ()=>window.removeEventListener("storage",refresh);
-  },[key,screen]);
+  },[key,screen,storage]);
   function write(ids:string[],text:string){
     const signature=[...ids].sort().join(".");
     try{
       if(scope!==pagePerson())throw Error();
-      const book=scope?readBook(key):null;
-      const next=(book?book[screen]??[]:readNotes(storage)).filter(note=>note.ids.join(".")!==signature);
+      const book=key?readBook(key):null;
+      const next=(book?book[screen]??[]:notes).filter(note=>note.ids.join(".")!==signature);
       if(text.trim())next.unshift({ids:[...ids].sort(),text:text.trim()});
-      if(book){
+      if(book&&key){
         if(next.length)book[screen]=next;
         else delete book[screen];
+        localStorage.setItem(key,JSON.stringify(book));
       }
-      localStorage.setItem(key,JSON.stringify(book??next));
-      set(next);warn(false);return true;
-    } catch {warn(true);return false;}
+      set({key,screen,notes:next,failed:false});return true;
+    } catch {set({key,screen,notes,failed:true});return false;}
   }
-  return {notes,write,failed,account:!!scope};
+  return {notes,write,failed:current&&state.failed,account:!!scope};
 }

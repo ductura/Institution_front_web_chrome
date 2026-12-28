@@ -40,7 +40,7 @@ export function useRailPreferences(owner:string|undefined,role:string|null,items
   const [temporary,warn]=useState(false);
   const prefs=key&&data.key===key?data.prefs:defaults;
   const last=useRef("");
-  const here=items.find(item=>item.href===current);
+  const here=items.find(item=>current === item.href);
   const active=here?code(here):"";
   function save(next:Model){
     if(!key)return;
@@ -71,7 +71,7 @@ export function useRailPreferences(owner:string|undefined,role:string|null,items
   const smart=(prefs.smart==="off"?[]:prefs.smart==="recent"?prefs.visits:[...prefs.visits].sort((a,b)=>b[1]-a[1]))
     .flatMap(([id])=>ordered.filter(item=>code(item)===id&&id!==active&&!favorite(item)&&!prefs.hidden.includes(id)&&!item.href.endsWith("/student/nastavi-pisati"))).slice(0,3);
   const edit=(patch:Partial<Model>)=>save({...prefs,...patch});
-  const focus=ordered.find(item=>item.href===chosen);
+  const focus=ordered.find(item=>chosen === item.href);
   const toggleStar=(item:SideShellItem)=>edit({stars:flip(prefs.stars,code(item))});
   const toggleSection=(item:SideShellItem)=>{
     const field=item.group==="more"?"promoted":"hidden";

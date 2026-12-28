@@ -214,7 +214,7 @@ export function SideShell({
   const moreItems = prefs.more;
   const mainItems = prefs.primary;
   const [groupOpen, setGroupOpen] = useState(() => groupStartsOpen(moreItems.map((item) => item.href), current));
-  const insideMore=moreItems.some(item=>item.href===current);
+  const insideMore=moreItems.some(item=>current === item.href);
   useEffect(()=>{
     if(prefs.loaded)setGroupOpen(moreItems.length>0&&(prefs.savedGroup?prefs.prefs.more:insideMore));
   },[prefs.loaded,current,insideMore,role,railOwner]);

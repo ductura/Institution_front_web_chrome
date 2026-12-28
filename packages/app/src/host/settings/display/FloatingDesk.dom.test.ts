@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import {it,expect} from "vitest";
+import {notePagePerson} from "@/client/page-person";
+import {beforeEach,afterEach,it,expect} from "vitest";
 import {createRoot} from "react-dom/client";
 import {createElement as h,act} from "react";
 import {FloatingDesk,moveWidgets} from "./FloatingDesk";
+beforeEach(()=>notePagePerson("a".repeat(64)));
+afterEach(()=>notePagePerson(null));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
 it("keeps a group together at the viewport edge without moving unrelated widgets",()=>{
   const board={clock:{x:30,y:100,linked:true},notes:{x:100,y:160,linked:true},timer:{x:60,y:200}};

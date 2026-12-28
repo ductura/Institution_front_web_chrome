@@ -6,7 +6,7 @@
 }
 .appearancePanel .floatSettings>div button{flex:1;display:flex;justify-content:space-between;align-items:center}
 .appearancePanel .floatSettings>div button[aria-pressed=true]{background:color-mix(in srgb,currentColor 16%,transparent)}
-.appearancePanel .floatSettings>div label{display:flex;gap:5px;align-items:center;font-size:.92em;cursor:pointer}
+.appearancePanel .floatSettings>div label{display:flex;gap:5px;align-items:center;font-size: var(--fs-ui);cursor:pointer}
 .floatLabel{position:absolute;clip-path:inset(100%);height:1px;width:1px}
 .floatBox{
   position:fixed;width:min(240px,calc(100vw - 16px));max-width:100%;
@@ -16,7 +16,7 @@
   color:var(--ink,#eee);box-shadow:0 12px 32px #0002;
   backdrop-filter:var(--window-filter,var(--glass-blur,blur(16px)));
   -webkit-backdrop-filter:var(--window-filter,var(--glass-blur,blur(16px)));
-  font:500 14px/1.45 var(--page-type-body,"Ductura UI",sans-serif);font-variant-numeric:tabular-nums
+  font-size:var(--fs-ui);font-weight:500;line-height:1.45;font-family:var(--page-type-body,var(--ff-ui,system-ui));font-variant-numeric:tabular-nums
 }
 .floatBox button:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 14%,transparent)}
 .floatBox button:focus-visible,.floatBox textarea:focus-visible{outline:2px solid currentColor;outline-offset:1px}
@@ -24,23 +24,23 @@
 .floatHead .floatDrag{flex:1;text-align:left;touch-action:none;user-select:none;cursor:grab;font-weight:600;overflow-wrap:anywhere}
 .floatHead .floatDrag:active{cursor:grabbing}
 .floatContent{padding:4px 9px 10px}
-.floatContent time{font-size:30px;font-weight:500;line-height:1.15;letter-spacing:-.03em}
+.floatContent time{font-size: var(--fs-page);font-weight:500;line-height:1.15;letter-spacing:-.03em}
 .floatContent textarea{width:100%;resize:vertical;cursor:text}
 .floatContent input{width:65px;cursor:text}
 .floatMonth{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;line-height:1.8}
-.floatMonth [aria-current=date]{background:color-mix(in srgb,currentColor 16%,transparent);border-radius:10px;font-weight:700}
+.floatMonth [aria-current=date]{background:color-mix(in srgb,currentColor 16%,transparent);border-radius:10px;font-weight: 600}
 @media print{.floatLayer{display:none}}
 html .appearancePanel .floatSettings>div{flex-wrap:wrap;gap:9px}
 html .appearancePanel .floatSettings>div button[aria-pressed]{min-height:48px;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:8px 13px;border-radius:14px;flex:1 1 152px;text-align:left}
-.floatSettings button[aria-pressed] span{margin-left:auto;font-size:1.32em;font-weight:400}
+.floatSettings button[aria-pressed] span{margin-left:auto;font-size: var(--fs-title);font-weight:400}
 .floatSettings button[aria-pressed] svg{flex-shrink:0;opacity:.77}
 html .appearancePanel .floatSettings>div label{border:0;min-height:34px}
 html .appearancePanel .floatSettings p,html .appearancePanel .protectLook p{margin:0 0 7px;line-height:1.55;opacity:.8}
 .floatBox .floatContent time{font-variant-numeric:tabular-nums;letter-spacing:-.04em}
-.floatHead button:not(.floatDrag){font-size:18px;border-radius:50%}
+.floatHead button:not(.floatDrag){font-size: var(--fs-title-sm);border-radius:50%}
 .floatBox[data-tone="1"]{background:linear-gradient(130deg,#658bed33,transparent),var(--surface-ui,#202024)}
 .floatBox[data-tone="2"]{background:linear-gradient(130deg,#57ba9538,transparent),var(--surface-ui,#202024)}
-.floatBox[data-large=true] .floatContent{font-size:1.2em}
+.floatBox[data-large=true] .floatContent{font-size: var(--fs-title-sm)}
 .floatLayer .floatBox{display:flex;flex-direction:column;overflow:hidden;padding:5px;border-radius:20px;box-shadow:0 12px 40px #0002,0 2px 6px #0001}
 .floatBox .floatHead{flex:none;gap:1px;padding:1px;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:15px}
 .floatBox .floatHead button:not(.floatDrag){width:32px;min-width:32px;padding:0;display:grid;place-items:center}
@@ -49,15 +49,15 @@ html .appearancePanel .floatSettings p,html .appearancePanel .protectLook p{marg
 .floatContent>article:not([hidden]){display:grid;gap:10px;min-width:0}
 .floatContent>article>div:not(.floatMonth){display:flex;align-items:center;gap:4px;justify-content:space-between;flex-wrap:wrap}
 .floatBox button.widgetGrip{position:absolute;right:1px;bottom:1px;cursor:nwse-resize;touch-action:none;width:26px;min-height:24px;padding:2px;background:none;opacity:.72}
-.floatBox .floatContent time{font-size:clamp(24px,2.1em,46px)}
+.floatBox .floatContent time{font-size: var(--fs-page)}
 .floatBox .floatContent textarea{min-height:94px}
-.widgetEdit{position:fixed;z-index:2147483641;width:min(302px,100vw - 20px);max-height:calc(100dvh - 20px);display:flex;flex-direction:column;box-sizing:border-box;border-radius:20px;overflow:hidden;padding:15px;gap:14px;outline:none;border:1px solid var(--dialog-rim,#8885);background:color-mix(in srgb,var(--card,#212226) 96%,transparent);backdrop-filter:blur(24px);color:var(--ink,#eee);box-shadow:0 12px 50px #0004;font:500 14px/1.4 var(--page-type-body,system-ui)}
-.widgetEdit strong{font-size:17px}
+.widgetEdit{position:fixed;z-index:2147483641;width:min(302px,100vw - 20px);max-height:calc(100dvh - 20px);display:flex;flex-direction:column;box-sizing:border-box;border-radius:20px;overflow:hidden;padding:15px;gap:14px;outline:none;border:1px solid var(--dialog-rim,#8885);background:color-mix(in srgb,var(--card,#212226) 96%,transparent);backdrop-filter:blur(24px);color:var(--ink,#eee);box-shadow:0 12px 50px #0004;font-size:var(--fs-ui);font-weight:500;line-height:1.4;font-family:var(--page-type-body,system-ui)}
+.widgetEdit strong{font-size: var(--fs-md)}
 .widgetChoices{display:grid;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:15px;padding:3px}
 .widgetEdit fieldset{margin:0;border:0;padding:0;min-width:0}
-.widgetEdit legend{padding:0 0 7px;opacity:.78;font-size:13px}
+.widgetEdit legend{padding:0 0 7px;opacity:.78;font-size: var(--fs-sm)}
 .widgetEdit fieldset div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:color-mix(in srgb,currentColor 6%,transparent);border-radius:14px}
-.widgetEdit button{font:inherit;font-size:13px;cursor:pointer;padding:7px 3px;border:0;min-height:36px;border-radius:11px;background:transparent;color:inherit;overflow-wrap:anywhere}
+.widgetEdit button{font:inherit;font-size: var(--fs-sm);cursor:pointer;padding:7px 3px;border:0;min-height:36px;border-radius:11px;background:transparent;color:inherit;overflow-wrap:anywhere}
 .widgetEdit button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
 .widgetEdit button[aria-pressed=true]{background:color-mix(in srgb,currentColor 15%,transparent);box-shadow:0 2px 6px #0002}
 .widgetEdit button span{display:block;width:17px;height:17px;margin:0 auto 5px;border-radius:50%;background:linear-gradient(120deg,#ddd 50%,#555 50%);box-shadow:0 0 0 1px #8886}

@@ -46,9 +46,9 @@ export function InteractiveGrid({sections,grid,editing,locked,optional,titles,co
   const pointer=useRef<{id:number;x:number;y:number;width:number;height:number;unit:number;draft?:Cell}|undefined>(undefined);
   function start(e:PointerEvent<HTMLButtonElement>){
     if(e.button!==0||!e.isPrimary||!host.current)return;
-    const parent=e.currentTarget.closest<HTMLElement>("[data-grid-key]")!;
-    const box=parent.getBoundingClientRect();
-    pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,width:box.width,height:parent.querySelector<HTMLElement>(".gridBody")!.offsetHeight,unit:(host.current.getBoundingClientRect().width+16)/12};
+    const grid=e.currentTarget.closest<HTMLElement>("[data-grid-key]")!;
+    const box=grid.getBoundingClientRect();
+    pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,width:box.width,height:grid.querySelector<HTMLElement>(".gridBody")!.offsetHeight,unit:(host.current.getBoundingClientRect().width+16)/12};
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function drag(e:PointerEvent<HTMLButtonElement>,cell:Cell,kind:"move"|"width"|"height"){
@@ -63,11 +63,11 @@ export function InteractiveGrid({sections,grid,editing,locked,optional,titles,co
       const raw=state.height+e.clientY-state.y;
       let height=raw;
       if(kind==="height"){
-        const self=e.currentTarget.parentElement!.querySelector<HTMLElement>(".gridBody")!;
-        const top=self.getBoundingClientRect().top;
+        const currentCell=e.currentTarget.parentElement!.querySelector<HTMLElement>(".gridBody")!;
+        const top=currentCell.getBoundingClientRect().top;
         let delta=11;
         for(const peer of host.current.querySelectorAll<HTMLElement>(":scope > [data-grid-key] > .gridBody")){
-          if(peer===self)continue;
+          if(peer===currentCell)continue;
           const aligned=peer.getBoundingClientRect().bottom-top;
           if(aligned>=130&&Math.abs(raw-aligned)<delta){height=aligned;delta=Math.abs(raw-aligned);}
         }

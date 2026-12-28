@@ -1969,6 +1969,6 @@ button.brand {
 .izb[data-center] .izbOut{margin-top:7px;box-shadow:none;padding:0}
 .izb[data-center] .izbOut .izbItem{background:color-mix(in srgb,currentColor 6%,transparent)}
 .izb[data-center] .izbOut .izbItem:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
-.izb[data-center] .accountArrow{margin-inline-start:auto;font-size:17px}
+.izb[data-center] .accountArrow{margin-inline-start:auto;font-size: var(--fs-md)}
 .accountHeading{color:var(--ink-2);font-size:var(--fs-2xs);letter-spacing:.04em;font-weight:600;padding:11px 12px 5px}
 .accountStatus{color:var(--ink)}

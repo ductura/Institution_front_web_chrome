@@ -98,12 +98,12 @@ export function RegionGrid({regions,change,move,lock,close,undo,redo}:Props){
       const area=boxes[token(row)];
       if(!area)return null;
       return <div key={token(row)} className="regionBox" data-current={current===row||undefined}
-        style={{left:area.x,top:area.y,width:area.width,height:area.height}}>
+        style={{left:area.x,insetBlockStart:area.y,width:area.width,height:area.height}}>
         {row.locked?<button type="button" className="regionGrip move" onClick={()=>lock(row)}>Otključaj – {row.label}</button>:
           <>{grip(row,area,"move")}{grip(row,area,"width")}{grip(row,area,"height")}</>}
       </div>;
     })}
-    {guide&&<div className="regionGuide" style={{left:guide.box.x,top:guide.box.y,width:guide.box.width,height:guide.box.height}}><span>{guide.label}</span></div>}
+    {guide&&<div className="regionGuide" style={{left:guide.box.x,insetBlockStart:guide.box.y,width:guide.box.width,height:guide.box.height}}><span>{guide.label}</span></div>}
     <div className="regionBar" role="group" aria-label="Uređivanje mreže" data-top={box&&box.y>innerHeight/2||undefined}>
       <button type="button" onClick={()=>close(true)}>Raspored</button>
       <button type="button" disabled={!undo} onClick={undo}>Poništi</button>

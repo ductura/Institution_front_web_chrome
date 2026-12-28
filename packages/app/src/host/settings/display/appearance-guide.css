@@ -1,20 +1,20 @@
 html .quickAppearance .lookPopover button.quickGuide,.appearancePanel button.guideStart:not([hidden]){
  display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:10px 0;min-height:38px;border-radius:12px;
- background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;font:inherit;font-size:.93em;cursor:pointer
+ background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;font:inherit;font-size: var(--fs-ui);cursor:pointer
 }
 html .quickAppearance .lookPopover button.quickGuide{
  display:grid;grid-template-columns:30px minmax(0,1fr) 16px;box-sizing:border-box;
  padding:10px 12px;text-align:left;line-height:1.35;border:0;border-radius:15px;
- font-size:var(--fs-ui);font-weight:550;white-space:normal;
+ font-size:var(--fs-ui);font-weight: 600;white-space:normal;
  background:linear-gradient(110deg,color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 3%,transparent));
 }
 html .quickAppearance .lookPopover button.quickGuide svg{color:inherit;opacity:.92}
-html .quickAppearance .lookPopover button.quickGuide small{display:block;font:inherit;font-size:.86em;font-weight:400;opacity:.74;margin-top:2px}
+html .quickAppearance .lookPopover button.quickGuide small{display:block;font:inherit;font-size: var(--fs-sm);font-weight:400;opacity:.74;margin-top:2px}
 html .quickAppearance .lookPopover button.quickGuide:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 13%,transparent)}
 .appearancePanel button.guideStart[hidden],.lockedHint{display:none}
-html[data-appearance-locked] .lockedHint{display:block;text-align:center;margin:8px auto;font-size:.91em}
+html[data-appearance-locked] .lockedHint{display:block;text-align:center;margin:8px auto;font-size: var(--fs-ui)}
 html[data-appearance-locked] .lookPopover .quickBody,html[data-appearance-locked] .lookPopover .lookTop{opacity:.55;pointer-events:none}
-.appearancePanel button:is(.resumeGuide,.explainSetting){display:block;color:inherit;background:transparent;font:inherit;font-size:.9em;min-height:34px;padding:4px 8px;cursor:pointer;margin:0 auto 8px;border:0}
+.appearancePanel button:is(.resumeGuide,.explainSetting){display:block;color:inherit;background:transparent;font:inherit;font-size: var(--fs-ui);min-height:34px;padding:4px 8px;cursor:pointer;margin:0 auto 8px;border:0}
 .appearancePanel button:is(.resumeGuide,.explainSetting):hover{text-decoration:underline}
 .appearancePanel:has(.guideCard) button.explainSetting{display:none}
 .appearancePanel .inner .guideHost{display:block!important;scroll-margin-block-start:64px;min-width:0;margin:6px 0 16px}
@@ -25,14 +25,14 @@ html .appearancePanel .inner .guideCard{
 }
 html[data-theme=light] .appearancePanel .inner .guideCard{--tour-ink:#202124;--tour-fill:#0000000c;--tour-bg:#f3f4f6}
 html .appearancePanel .guideCard>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
-html .appearancePanel .guideCard strong{font-size:.84em;color:inherit;opacity:.77;letter-spacing:.025em}
-html .appearancePanel .guideCard p{margin:0;line-height:1.5;font-size:.96em;color:inherit;text-align:left;overflow-wrap:anywhere}
+html .appearancePanel .guideCard strong{font-size: var(--fs-sm);color:inherit;opacity:.77;letter-spacing:.025em}
+html .appearancePanel .guideCard p{margin:0;line-height:1.5;font-size: var(--fs-md);color:inherit;text-align:left;overflow-wrap:anywhere}
 html .appearancePanel .guideCard :is(select,button){min-width:0;max-width:100%;min-height:32px;margin:0;padding:4px 8px;font:inherit;color:inherit;background:transparent;border:0;cursor:pointer;border-radius:10px;box-shadow:none}
 html .appearancePanel .guideCard option{color:var(--tour-ink);background:var(--tour-bg)}
-html .appearancePanel .guideCard>select{width:100%;font-size:1.14em;font-weight:600;padding-inline:0}
-html .appearancePanel .guideCard .guideBar button{font-size:1.3em;width:32px}
+html .appearancePanel .guideCard>select{width:100%;font-size: var(--fs-title-sm);font-weight:600;padding-inline:0}
+html .appearancePanel .guideCard .guideBar button{font-size: var(--fs-title-sm);width:32px}
 html .appearancePanel .guideCard button:disabled{opacity:.4;cursor:default}
-html .appearancePanel .guideCard .guidePlayback{justify-content:flex-start;font-size:.88em}
+html .appearancePanel .guideCard .guidePlayback{justify-content:flex-start;font-size: var(--fs-ui)}
 html .appearancePanel .guideCard .guidePlayback small{margin-left:auto;color:inherit;white-space:nowrap;opacity:.8}
 html .appearancePanel .guideCard .guidePlayback select{width:auto}
 html .appearancePanel .guideCard button:enabled:hover,html .appearancePanel .guideCard .guidePlayback :is(button,select){background:var(--tour-fill)}
@@ -61,22 +61,22 @@ html .appearancePanel .guideEntry button:is(.resumeGuide,.guideStart):not([hidde
 html .appearancePanel .guideEntry button.resumeGuide{margin-inline-start:auto;background:var(--appearance-wash)!important;border-radius:20px}
 html .appearancePanel .guideEntry button:hover{background:var(--appearance-wash)!important}
 html .appearancePanel .inner .guideCard{outline:none;padding:10px 16px 14px;gap:5px;border-radius:21px;box-shadow:0 12px 32px #0002,inset 0 1px 0 #ffffff0f;background:linear-gradient(145deg,#ffffff06,transparent),var(--tour-bg)}
-html .appearancePanel .guideCard .guideBar strong{font:600 .79em/1.2 var(--ff-display,sans-serif);text-transform:uppercase;letter-spacing:.1em;opacity:.88}
+html .appearancePanel .guideCard .guideBar strong{font-size:var(--fs-xs);font-weight:600;line-height:1.2;font-family:var(--ff-display,sans-serif);text-transform:uppercase;letter-spacing:.1em;opacity:.88}
 .guideBar strong span,.guideBar small{font-variant-numeric:tabular-nums;letter-spacing:.03em}
 .guideBar strong span{margin-left:5px;opacity:.76}
-html .appearancePanel .guideBar small{margin-left:auto;color:inherit;font-size:.81em;opacity:.72}
-html .appearancePanel .guideCard .guideBar button{background:var(--tour-fill);border-radius:50%;font-size:19px;line-height:1;padding:0}
+html .appearancePanel .guideBar small{margin-left:auto;color:inherit;font-size: var(--fs-sm);opacity:.72}
+html .appearancePanel .guideCard .guideBar button{background:var(--tour-fill);border-radius:50%;font-size: var(--fs-title-sm);line-height:1;padding:0}
 .guideTitle{position:relative}
-html .appearancePanel .guideCard .guideTitle select{width:100%;padding:0 22px 0 0;appearance:none;font:600 1.32em/1.28 var(--ff-display,sans-serif);letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:3px}
+html .appearancePanel .guideCard .guideTitle select{width:100%;padding:0 22px 0 0;appearance:none;font-size:var(--fs-title);font-weight:600;line-height:1.28;font-family:var(--ff-display,sans-serif);letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:3px}
 .guideTitle svg{position:absolute;right:2px;pointer-events:none}
-html .appearancePanel .guideCard p{opacity:.86;min-height:3em;font-size:.96em;text-wrap:pretty}
+html .appearancePanel .guideCard p{opacity:.86;min-height:3em;font-size: var(--fs-md);text-wrap:pretty}
 html .appearancePanel .guideCard .guideControls{flex-wrap:wrap;gap:6px}
 html .appearancePanel .guideCard .guideControls :is(div,button){display:flex;align-items:center;justify-content:center;gap:4px}
 html .appearancePanel .guideCard .guideControls button{min-height:36px;border-radius:20px}
-html .appearancePanel .guideCard .guideControls .guidePlayback{background:var(--tour-fill);border-radius:20px;font-size:.87em;padding-inline:2px;gap:0}
+html .appearancePanel .guideCard .guideControls .guidePlayback{background:var(--tour-fill);border-radius:20px;font-size: var(--fs-ui);padding-inline:2px;gap:0}
 html .appearancePanel .guideCard .guideControls .guidePlayback :is(button,select){background:none;color:inherit;min-height:36px;padding:4px 6px}
-html .appearancePanel .guideCard .guideControls .guidePlayback select{max-width:65px;font-size:.96em;opacity:.82}
-html .appearancePanel .guideCard .guideControls .guideNav{margin-left:auto;font-size:.91em}
+html .appearancePanel .guideCard .guideControls .guidePlayback select{max-width:65px;font-size: var(--fs-md);opacity:.82}
+html .appearancePanel .guideCard .guideControls .guideNav{margin-left:auto;font-size: var(--fs-ui)}
 html .appearancePanel .guideCard .guideControls .guideNav button:last-child{padding-inline:13px}
 html .appearancePanel .guideCard .guideControls .guideNav button:first-child{width:36px;background:var(--tour-fill)}
 html .appearancePanel .guideCard .guideControls button:enabled:hover{box-shadow:inset 0 0 0 1px currentColor}

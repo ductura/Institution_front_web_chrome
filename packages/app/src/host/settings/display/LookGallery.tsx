@@ -3,6 +3,8 @@ import {useEffect,useState} from "react";
 import {communityCode,decodeSharedLook} from "./ShareLook";
 import {selected} from "./PagePalette";
 
+declare global { interface Window { ducturaGallery?: GalleryApi } }
+
 const designs=[
   ["Midnight","night","blue","Geist","Smooth",22,20],
   ["Obsidian","obsidian","pearl","Manrope","Minimal",10,28],
@@ -35,7 +37,7 @@ export function LookGallery({storage,light,full,exportLook,importLook,preview,ba
   const [only,filter]=useState(false);
   const [receive,enter]=useState(false);
   const [community,browse]=useState(false);
-  const adapter=document.documentElement.dataset.gallery==="true"?(window as Window&{ducturaGallery?:GalleryApi}).ducturaGallery:undefined;
+  const adapter=document.documentElement.dataset.gallery==="true"?window.ducturaGallery:undefined;
   const [code,edit]=useState("");
   const [received,show]=useState<string>();
   const [active,pick]=useState<Design>();

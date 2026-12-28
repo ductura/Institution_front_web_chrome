@@ -154,9 +154,9 @@ export function ArtTools({owner,slot,vector}:{owner:string;slot:string;vector:bo
         document.documentElement.matches("[data-focus-session],[data-display-motion=reduce],[data-animation=off],[data-animation=less]"))return;
       const pseudo=slot.startsWith("tool-")?"::before":slot.startsWith("next-")?"::after":null;
       for(const node of document.querySelectorAll('[data-icon-art="'+slot+'"]')){
-        const frames=art.motion==="twist"?{rotate:["0deg","-18deg","10deg","0deg"]}:
+        const keyframes=art.motion==="twist"?{rotate:["0deg","-18deg","10deg","0deg"]}:
           art.motion==="lift"?{translate:["0","0 -5px","0"]}:{opacity:[1,.32,1]};
-        node.animate?.(frames,{duration:520,easing:"ease-in-out",pseudoElement:pseudo});
+        node.animate?.(keyframes,{duration:520,easing:"ease-in-out",pseudoElement:pseudo});
       }
     }}>Ponovi animaciju</button>}
     <button type="button" onClick={()=>save(slot)}>Vrati izvorni stil</button>

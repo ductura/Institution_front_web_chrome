@@ -1,4 +1,5 @@
 "use client";
+import {useAppearanceLock} from "./AppearanceLock";
 import {AppearanceIcon} from "./AppearanceIcon";
 import {useGuideHints} from "./GuideHints";
 import {AppearanceGuide} from "./AppearanceGuide";
@@ -20,6 +21,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
   shortcuts:ReturnType<typeof useSectionShortcuts>;
   storage:string; sections:Section[]; motion:ReactNode;
 }) {
+  const locked=useAppearanceLock(storage);
   const key = storage + ".layout";
   const [all, setAll] = useState(() => {
     try { return localStorage.getItem(key) === "all"; } catch { return false; }
@@ -103,7 +105,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
     try { localStorage.setItem(key, next ? "all" : "single"); } catch { /* Session only. */ }
   }
   return <>
-    <button type="button" className="lockedHint" onClick={()=>jump("Zaključavanje izgleda")}>Izgled je zaključan · Otključaj</button>
+    {locked&&<button type="button" className="lockedHint" onClick={()=>jump("Zaključavanje izgleda")}>Izgled je zaključan – Otključaj</button>}
     <div className="settingsLayout" data-all={all || undefined} role="group" aria-label="Prikaz postavki">
       <button type="button" aria-pressed={!all} onClick={() => layout(false)}>Po kategorijama</button>
       <button type="button" aria-pressed={all} onClick={() => layout(true)}>Sve zajedno</button>

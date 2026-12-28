@@ -1,4 +1,5 @@
 "use client";
+import {usePrivateStorage} from "./private-storage";
 import {useEffect,useRef,useState} from "react";
 import "./personal-media.css";
 
@@ -15,7 +16,7 @@ const changed="ductura:personal-media";
 const maxFont=1024*1024;
 type Kind="image"|"font";
 const formats=["wOFF","wOF2","OTTO","\x00\x01\x00\x00"];
-const bytes=(url:string)=>Uint8Array.from(atob(url.slice(url.indexOf(",")+1)),c=>c.charCodeAt(0));
+const bytes=(url:string)=>Uint8Array.from(atob(url),c=>c.charCodeAt(0));
 export function readTokens(raw:string|null):Tokens{
   try{
     const obj=JSON.parse(raw??"null");
@@ -33,8 +34,8 @@ function asset(raw:string|null,kind:Kind):Picture|undefined{
     if(!raw||raw.length>1500000)return;
     const {url,name}=JSON.parse(raw);
     if(typeof name!=="string"||typeof url!=="string")return;
-    const prefix=kind==="image"?"data:image/jpeg;base64,":"data:application/octet-stream;base64,";
-    if(!url.startsWith(prefix)||!/^[a-zA-Z0-9+/]+=*$/.test(url.slice(prefix.length)))return;
+    const format=kind==="image"?/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+={0,2}$/:/^[a-zA-Z0-9+/]+={0,2}$/;
+    if(!format.test(url))return;
     return {url,name:name.slice(0,90)};
   }catch{return;}
 }
@@ -52,7 +53,7 @@ async function encode(file:File,kind:Kind){
     const data=new Uint8Array(buffer);
     let s="";
     for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));
-    return "data:application/octet-stream;base64,"+btoa(s);
+    return btoa(s);
   }
   if(file.size>12*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("Odaberi JPG, PNG ili WebP do 12 MB.");
   const bitmap=await createImageBitmap(file);
@@ -103,7 +104,9 @@ function paint({colors:c,shade}:Tokens,image:boolean,font:boolean){
 }
 
 export function PersonalMedia({storage,runtime=false}:{storage:string;runtime?:boolean}){
-  return <Media key={storage} runtime={runtime} owner={storage+".personalMedia"}/>;
+  const key=usePrivateStorage(storage);
+  if(!key)return runtime?null:<p>Prijavi se za korištenje osobnih datoteka.</p>;
+  return <Media key={key} runtime={runtime} owner={key+".personalMedia"}/>;
 }
 function Media({owner,runtime}:{owner:string;runtime:boolean}){
   const [{tokens,image,font},set]=useState(()=>read(owner));

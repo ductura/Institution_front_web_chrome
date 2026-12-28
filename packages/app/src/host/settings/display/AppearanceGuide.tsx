@@ -196,7 +196,7 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
   return <>
     <div className="guideEntry" hidden={!!title}>
     <button type="button" className="guideStart" ref={button} hidden={!!title} onClick={()=>go(0)}><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" fill="none" strokeWidth="1.6"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>Vodič kroz izgled</button>
-    {!title&&pending&&<button type="button" className="resumeGuide" title={"Nastavi · "+last} aria-label={"Nastavi vodič · "+last} onClick={()=>go(list.indexOf(last),lastStep)}>Nastavi</button>}
+    {!title&&pending&&<button type="button" className="resumeGuide" title={"Nastavi – "+last} aria-label={"Nastavi vodič – "+last} onClick={()=>go(list.indexOf(last),lastStep)}>Nastavi</button>}
     </div>
     {title&&host&&createPortal(<section tabIndex={-1} className="guideCard" aria-label="Vodič kroz izgled">
       <div className="guideBar"><strong>Vodič <span>{String(index+1).padStart(2,"0")} / {list.length}</span></strong>

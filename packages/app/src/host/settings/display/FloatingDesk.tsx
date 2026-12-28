@@ -1,4 +1,6 @@
 "use client";
+import {zagrebWall} from "@/lib/i18n/zagreb";
+import {usePrivateStorage} from "./private-storage";
 import {useLayoutEffect,useEffect,useRef,useState,type PointerEvent} from "react";
 import {createPortal} from "react-dom";
 import "./floating-desk.css";
@@ -64,7 +66,9 @@ function readBoard(key:string):Board{
 }
 const eventName="ductura:widgets";
 export function FloatingDesk({storage,windows=false}:{storage:string;windows?:boolean}){
-  return <Desk key={storage} owner={storage+".widgets"} windows={windows}/>;
+  const key=usePrivateStorage(storage);
+  if(!key)return windows?null:<p>Prijavi se za korištenje osobnih bilježaka i widgeta.</p>;
+  return <Desk key={key} owner={key+".widgets"} windows={windows}/>;
 }
 function Desk({owner,windows}:{owner:string;windows:boolean}){
   const [board,set]=useState<Board>({});
@@ -144,7 +148,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
         if(commit){grip.current=undefined;save(next);}else set(next);
       };
       return <section key={id} className="floatBox" data-tone={b.tone} data-large={b.large} aria-label={names[id]} onPointerDown={()=>raise(id)}
-        onFocus={()=>raise(id)} style={{width:Math.min(b.width??264,size.width-16),height:b.small?undefined:b.height,left:b.x,top:b.y,zIndex:id===front?28:27,maxHeight:size.height-b.y-8}}>
+        onFocus={()=>raise(id)} style={{width:Math.min(b.width??264,size.width-16),height:b.small?undefined:b.height,left:b.x,insetBlockStart:b.y,zIndex:id===front?28:27,maxHeight:size.height-b.y-8}}>
         <div className="floatHead">
           <button type="button" className="floatDrag" aria-label={"Pomakni – "+names[id]}
             onPointerDown={e=>{
@@ -162,7 +166,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
               const by=e.shiftKey?40:8;
               save(moveWidgets(board,id,move[0]*by,move[1]*by,size));
             }}>
-            <span aria-hidden="true">⠿</span> {names[id]}{b.linked&&<small> · Grupa</small>}
+            <span aria-hidden="true">⠿</span> {names[id]}{b.linked&&<small> – Grupa</small>}
           </button>
           {!b.small&&<button type="button" title="Prilagodi" aria-label={"Prilagodi – "+names[id]} aria-expanded={editing===id} onClick={e=>{anchor.current=e.currentTarget;edit(editing===id?undefined:id);}}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>}
@@ -218,16 +222,17 @@ function Time({calendar}:{calendar:boolean}){
     const interval=window.setInterval(()=>set(new Date()),calendar?30000:1000);
     return ()=>clearInterval(interval);
   },[calendar]);
-  if(!calendar)return <><time>{now.toLocaleTimeString("hr-HR")}</time><small>{now.toLocaleDateString("hr-HR",{weekday:"long",day:"numeric",month:"long"})}</small></>;
-  const month=new Date(now.getFullYear(),now.getMonth()+shift,1);
-  const days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
+  if(!calendar)return <><time>{now.toLocaleTimeString("hr-HR",{timeZone:"Europe/Zagreb"})}</time><small>{now.toLocaleDateString("hr-HR",{timeZone:"Europe/Zagreb",weekday:"long",day:"numeric",month:"long"})}</small></>;
+  const date=zagrebWall(now.getTime());
+  const month=new Date(Date.UTC(date.year,date.month-1+shift,1));
+  const days=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,0)).getUTCDate();
   return <>
     <div><button type="button" aria-label="Prethodni mjesec" onClick={()=>move(shift-1)}>‹</button>
-      <button type="button" title="Danas" onClick={()=>move(0)}>{month.toLocaleDateString("hr-HR",{month:"long",year:"numeric"})}</button>
+      <button type="button" title="Danas" onClick={()=>move(0)}>{month.toLocaleDateString("hr-HR",{timeZone:"UTC",month:"long",year:"numeric"})}</button>
       <button type="button" aria-label="Sljedeći mjesec" onClick={()=>move(shift+1)}>›</button></div>
     <div className="floatMonth">
       {["Po","Ut","Sr","Če","Pe","Su","Ne"].map(d=><small key={d}>{d}</small>)}
-      {Array.from({length:days},(_,i)=><span key={i} style={i?undefined:{gridColumn:(month.getDay()+6)%7+1}} aria-current={!shift&&now.getDate()===i+1?"date":undefined}>{i+1}</span>)}
+      {Array.from({length:days},(_,i)=><span key={i} style={i?undefined:{gridColumn:(month.getUTCDay()+6)%7+1}} aria-current={!shift&&date.day===i+1?"date":undefined}>{i+1}</span>)}
     </div>
   </>;
 }
