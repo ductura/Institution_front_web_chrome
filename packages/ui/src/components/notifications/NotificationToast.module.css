@@ -156,4 +156,4 @@
   background: var(--notice-fill, var(--dialog-fill)), var(--notice-base, var(--dialog-base));
   box-shadow: var(--notice-edge, inset 0 0 transparent), inset 0 0 0 1px var(--dialog-rim), var(--dialog-sheen), var(--glass-float);
 }
-.toast :is(.text,.about) { font-size:calc(var(--fs-ui) * var(--notice-scale,1)); }
+.toast :is(.text,.about) { font-size:var(--fs-notice); }
