@@ -194,14 +194,42 @@ export function EditorGlass({ owner,route="",role }: { owner:string;route?:strin
         ["Uredi element",elements.hint,"M4 3l15 9-7 1-3 7zM13 14a1 1 0 0 0 1 1l5 6",elements.control],
         ["Fokus",focus.hint,"M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",focus.control],
       ]}/>
-    </>,slot):<div className="quickAppearance standaloneAppearance">
+    </>,slot):<EditorAppearanceButton/>}
+  </>;
+}
+// A body:has() selector for this button forces the browser to recalculate
+// styles for every paragraph on each keystroke. Only watch changes to overlays.
+const overlay="dialog[open]:not(.savedLooks dialog,.iconStudio), [role=dialog]:not([hidden],[inert],[data-open=false],[aria-hidden=true]), aside[data-open=true], [data-shell] aside [role=group][data-open=true]";
+const candidate="dialog, [role=dialog], aside, [role=group]";
+function EditorAppearanceButton(){
+  const [covered,setCovered]=useState(false);
+  useEffect(()=>{
+    const refresh=()=>setCovered(!!document.querySelector(overlay));
+    const observer=new MutationObserver(records=>{
+      for(const row of records){
+        if(row.type==="attributes"){
+          if(row.attributeName==="role"||row.target instanceof Element&&row.target.matches(candidate)){
+            refresh();return;
+          }
+        }else for(const node of [...row.addedNodes,...row.removedNodes]){
+          if(node instanceof Element&&(node.matches(candidate)||node.querySelector(candidate))){
+            refresh();return;
+          }
+        }
+      }
+    });
+    observer.observe(document.body,{subtree:true,childList:true,attributes:true,
+      attributeFilter:["role","open","data-open","aria-hidden","inert","hidden"]});
+    refresh();
+    return ()=>observer.disconnect();
+  },[]);
+  return <div hidden={covered} className="quickAppearance standaloneAppearance">
       <button className="lookToggle" type="button" aria-label="Izgled" title="Izgled" onClick={()=>window.dispatchEvent(new Event("ductura:appearance"))}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
           <path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>
         </svg>
       </button>
-    </div>}
-  </>;
+    </div>;
 }
 function subscribeGlass(refresh: () => void) {
   window.addEventListener("storage", refresh);

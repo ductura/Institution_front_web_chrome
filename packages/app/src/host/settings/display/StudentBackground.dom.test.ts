@@ -258,3 +258,28 @@ it("previews eight styles and shared codes without overwriting the active look",
     if(theme===undefined)delete html.dataset.theme;else html.dataset.theme=theme;
   }
 });
+
+it("hides the editor appearance shortcut while an overlay is active and restores it afterwards", async () => {
+  const host = document.createElement("div");
+  const dialog = document.createElement("div");
+  const root = createRoot(host);
+  document.body.append(host);
+  try {
+    await act(async () => root.render(h(EditorGlass, { owner: "editing", role: "student", route: "/student/radni-prostor/a" })));
+    const shortcut = host.querySelector<HTMLElement>(".standaloneAppearance")!;
+    expect(shortcut.hidden).toBe(false);
+    dialog.setAttribute("role", "dialog");
+    await act(async () => { document.body.append(dialog); });
+    expect(shortcut.hidden).toBe(true);
+    await act(async () => { dialog.hidden = true; });
+    expect(shortcut.hidden).toBe(false);
+    await act(async () => { dialog.hidden = false; });
+    expect(shortcut.hidden).toBe(true);
+    await act(async () => { dialog.remove(); });
+    expect(shortcut.hidden).toBe(false);
+  } finally {
+    act(() => root.unmount());
+    dialog.remove();
+    host.remove();
+  }
+});

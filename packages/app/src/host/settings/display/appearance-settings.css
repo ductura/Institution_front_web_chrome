@@ -734,7 +734,7 @@ html[data-theme="light"] .quickAppearance {
   --on-picked-ui: #fff;
   color-scheme: light;
 }
-body:has(dialog[open]:not(.savedLooks dialog,.iconStudio), [role="dialog"]:not([hidden],[inert],[data-open="false"],[aria-hidden="true"]), aside[data-open="true"], [data-shell] aside [role="group"][data-open="true"]) .quickAppearance,
+body:has(dialog[open]:not(.savedLooks dialog,.iconStudio), [role="dialog"]:not([hidden],[inert],[data-open="false"],[aria-hidden="true"]), aside[data-open="true"], [data-shell] aside [role="group"][data-open="true"]) .quickAppearance:not(.standaloneAppearance),
 html[data-appearance-open] .quickAppearance { display: none; }
 .quickAppearance :is(.lookToggle,.lookPopover) {
   border: 1px solid var(--line-ui);
