@@ -195,6 +195,11 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
           cancel.current?.();cancel.current=previewOnPage(active.el,part,i,tuning);
         }}} onClick={() => preview(i)}>{i === value[part] && "✓ "}{name}</button>)}
     </div>
+    <div className="extraRow" role="group" aria-label="Predlošci animacije">
+      {([["Suptilno",55,85],["Prirodno",100,100],["Živahno",145,125]] as const).map(([name,strength,speed])=>
+        <button type="button" key={name} aria-pressed={tuning.strength===strength&&tuning.speed===speed}
+          onClick={()=>{const preset={strength,speed};tune(preset);preview(index,active,preset);}}>{name}</button>)}
+    </div>
     <div className="motionTune">{slider("strength","Intenzitet",200)}{slider("speed","Brzina",150)}</div>
     <small aria-live="polite">Pregled: {group.effects[index]?.[0]} / Spremljeno: {group.effects[value[part] ?? -1]?.[0] ?? "Zadano"}</small>
     <div className="motionActions">

@@ -1,26 +1,15 @@
 "use client";
-import { useEffect, useState, useContext, createContext, useId, useRef, type ReactNode } from "react";
+import { useEffect, useState, useContext, useId, useRef, type ReactNode } from "react";
 import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
 import { useLocale } from "../../../i18n";
 import { Row } from "../pane/Pane";
 import pane from "../pane/settings.module.css";
 import { IconStudio } from "./IconStudio";
-import { DeskProvider } from "./DeskSettings";
+import { DeskProvider,useDesk } from "./DeskSettings";
 import { BackgroundSlot } from "./StudentBackground";
 import { useLockedTheme, type LockedTheme } from "./theme-lock";
-export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
-export const faces = [
-  "Ductura",
-  "Newsreader",
-  "Instrument Sans",
-  "Literata",
-  "Sustav",
-  "Geist",
-  "Manrope",
-  "IBM Plex Sans",
-  "Source Serif 4",
-  "DM Sans",
-] as const;
+import {Appearance,SetAppearance,choices,defaults,faces,looks,parseAppearance,type Preferences} from "./LookState";
+export {faces,looks,parseAppearance} from "./LookState";
 const symbols = [
   "M4 5h16M4 12h3m4 0h9M4 19h3m4 0h9",
   "M4 8h16M4 16h10",
@@ -46,32 +35,6 @@ function Icon({ d }: { d: string }) {
   );
 }
 const key = "ductura.appearance.v1";
-const defaults = { glide:"smooth", look: "Original", face: "Ductura", theme: "dark", motion: "normal", surface: "normal", size: 1 };
-type Preferences = typeof defaults;
-const choices = {
-  glide:["smooth","spring","fast","slow","off"],
-  look: looks,
-  face: faces,
-  theme: ["system", "dark", "light"],
-  motion: ["normal", "less", "off"],
-  surface: ["normal", "less", "off"],
-  size: [0.9, 1, 1.1, 1.2, 1.3],
-};
-export function parseAppearance(raw: string | null, previousTheme: string | null = null): Preferences {
-  const out = { ...defaults };
-  if (previousTheme === "light" || previousTheme === "dark") out.theme = previousTheme;
-  try {
-    const input: unknown = JSON.parse(raw ?? "null");
-    if (input && typeof input === "object")
-      for (const name of Object.keys(choices) as (keyof Preferences)[]) {
-        const value = (input as Record<string, unknown>)[name];
-        if ((choices[name] as readonly unknown[]).includes(value)) Object.assign(out, { [name]: value });
-      }
-  } catch {
-    /* Invalid browser preference. */
-  }
-  return out;
-}
 const themeKey = "ductura.theme";
 function keptTheme(): string | null {
   try {
@@ -80,8 +43,6 @@ function keptTheme(): string | null {
     return null; // Storage blocked, or the page is drawn on the server.
   }
 }
-const Appearance = createContext(defaults);
-const SetAppearance = createContext<((prefs: Preferences) => void) | null>(null);
 export function ProfileAppearance() {
   const prefs = useAppearance();
   const set = useContext(SetAppearance);
@@ -232,9 +193,19 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       ),
     [],
   );
+  function applyProfile(next:Preferences){
+    if(next.motion!==prefs.motion || next.size!==prefs.size){
+      const current=readDisplay(browserStorage);
+      saveDisplay({...current,
+        textSize:next.size===prefs.size?current.textSize:"100",
+        motion:next.motion===prefs.motion?current.motion:next.motion==="normal"?"system":"reduce"
+      },browserStorage);
+    }
+    set(next);
+  }
   return (
     <DeskProvider><IconStudio/><Appearance.Provider value={prefs}>
-      <SetAppearance.Provider value={set}><BackgroundSlot.Provider value={slot}>{children}</BackgroundSlot.Provider></SetAppearance.Provider>
+      <SetAppearance.Provider value={applyProfile}><BackgroundSlot.Provider value={slot}>{children}</BackgroundSlot.Provider></SetAppearance.Provider>
       {open && <Panel slot={slot} setSlot={setSlot} prefs={prefs} set={set} close={close} locked={locked} />}
     </Appearance.Provider></DeskProvider>
   );
@@ -309,7 +280,21 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
       );
     set({ ...prefs, ...patch });
   }
+  const {owner}=useDesk();
+  const askKey=owner+".skipReset";
+  const [skip,omit]=useState(false);
+  const [unchanged,inform]=useState(false);
+  useEffect(()=>{if(!unchanged)return;const id=window.setTimeout(()=>inform(false),2200);return ()=>window.clearTimeout(id);},[unchanged]);
+  useEffect(()=>{
+    try{omit(localStorage.getItem(askKey)==="1");}catch{omit(false);}
+  },[askKey]);
+  function skipQuestion(next:boolean){
+    omit(next);
+    try{if(next)localStorage.setItem(askKey,"1");else localStorage.removeItem(askKey);}catch{/* current panel only */}
+  }
   const reset = () => {
+    restore.current?.();
+    if(slot && !slot.dispatchEvent(new CustomEvent("request-reset",{cancelable:true,detail:{skip,disable:()=>skipQuestion(true),unchanged:()=>inform(true)}})))return;
     slot?.dispatchEvent(new Event("reset"));
     change(locked === null ? defaults : { ...defaults, theme: prefs.theme });
   };
@@ -407,8 +392,10 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
           ["less", "Smanjena"],
           ["off", "Isključena"],
         ])}
+        {custom && <label className="askReset"><input type="checkbox" checked={!skip} onChange={e=>skipQuestion(!e.target.checked)}/>Pitaj prije vraćanja izgleda</label>}
         </details>
         <p>Postavke vrijede za sve uloge. Osobni izgledi čuvaju se u ovom pregledniku do odjave.</p>
+        {unchanged && <small role="status">Već koristiš zadani izgled.</small>}
         <button className="reset" onClick={() => reset()}>
           Vrati zadani izgled
         </button>

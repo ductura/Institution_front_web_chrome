@@ -1,4 +1,5 @@
 "use client";
+import {preload} from "react-dom";
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 
 const names = { header:"Naslov i pretraga", timeline:"Vremenska crta", tasks:"Popis zadataka" };
@@ -21,7 +22,7 @@ export function deskSettings(raw:string|null):Settings {
   } catch { return original; }
 }
 const Owner = createContext<(key:string)=>void>(()=>{});
-const Context = createContext({ owner:"", value:original, trial:original.icons, preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
+const Context = createContext({ returning:false, back:(_on:boolean)=>{}, owner:"", value:original, trial:original.icons, preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
 export const useDesk = () => useContext(Context);
 export function useDeskOwner(key:string,slot:HTMLElement|null) {
   const set = useContext(Owner);
@@ -37,12 +38,13 @@ export function DeskProvider({children}:{children:ReactNode}) {
   const [key,set] = useState("");
   const [trial,stage]=useState<Settings["icons"]>({});
   const preview=(slot?:Slot,n?:number)=>stage(slot && n!==undefined ? {[slot]:n} : {});
+  const [returning,back]=useState(false);
   const [editing,edit] = useState(false);
   const [temporary,warn] = useState(false);
   const [data,save] = useState({key:"",value:original});
   const value = data.key===key ? data.value : original;
   useEffect(()=>{
-    edit(false);stage({});
+    edit(false);back(false);stage({});
     warn(false);
     function load() {
       try { save({key,value:key ? deskSettings(localStorage.getItem(key)) : original}); }
@@ -53,6 +55,14 @@ export function DeskProvider({children}:{children:ReactNode}) {
     window.addEventListener("storage",sync);
     return ()=>window.removeEventListener("storage",sync);
   },[key]);
+  useEffect(()=>{
+    if(!key || data.key!==key)return;
+    const sheets=new Set([0,2]);
+    for(const n of Object.values(value.icons))if(n!==undefined)sheets.add(Math.floor(n/405));
+    for(const sheet of sheets){
+      preload("/aplikacija/ikone-"+sheet+".webp",{as:"image",fetchPriority:sheet===0||sheet===2?"auto":"high"});
+    }
+  },[key,data.key,value.icons]);
   function update(patch:Partial<Settings>) {
     stage({});
     const next={...value,...patch};
@@ -60,7 +70,7 @@ export function DeskProvider({children}:{children:ReactNode}) {
     try { if(key)localStorage.setItem(key,JSON.stringify(next)); warn(false); }
     catch { warn(true); }
   }
-  return <Owner.Provider value={set}><Context.Provider value={{owner:key,value,trial,preview,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
+  return <Owner.Provider value={set}><Context.Provider value={{returning,back,owner:key,value,trial,preview,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
 }
 export function movePart(order:Part[],from:number,to:number) {
   const next=order.slice();
@@ -87,16 +97,26 @@ function Handle({index}:{index:number}) {
   </div>;
 }
 export function DeskParts({header,timeline,tasks}:{header:ReactNode;timeline:ReactNode;tasks:ReactNode}) {
-  const {value,editing,edit}=useDesk();
+  const {value,editing,edit,update,back}=useDesk();
+  const [before,remember]=useState(value.order);
+  useEffect(()=>{if(!editing)remember(value.order);},[editing,value.order]);
   const blocks={header,timeline,tasks};
   return <>
-    {editing && <div className="deskEdit"><strong>Uredi raspored</strong><button type="button" onClick={()=>edit(false)}>Gotovo</button></div>}
+    {editing && <div className="deskEdit"><button type="button" className="backToLayout" onClick={()=>{
+      edit(false);back(true);window.dispatchEvent(new Event("ductura:appearance"));
+    }}>← Raspored</button>
+    <button type="button" disabled={before.join()===value.order.join()} onClick={()=>update({order:before})}>Poništi pomake</button>
+    <button type="button" onClick={()=>edit(false)}>Gotovo</button></div>}
     {value.order.map((key,i)=><Fragment key={key}>{editing && <Handle index={i}/>}{blocks[key]}</Fragment>)}
   </>;
 }
 export function LayoutSettings() {
   const {value,update,edit,temporary}=useDesk();
   return <div className="layoutEditor">
+    <div className="extraRow" role="group" aria-label="Predlošci rasporeda">
+      {([["Rokovi","header","timeline","tasks"],["Zadaci","tasks","header","timeline"],["Plan","timeline","tasks","header"]] as const).map(([title,...order])=>
+        <button type="button" key={title} aria-pressed={order.join()===value.order.join()} onClick={()=>update({order})}>{title}</button>)}
+    </div>
     <p>Povuci redak ili ga pomakni strelicama.</p>
     {value.order.map((key,i)=><Handle key={key} index={i}/>)}
     <label>Detalji na računalu

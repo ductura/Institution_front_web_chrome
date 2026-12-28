@@ -1348,7 +1348,10 @@ html[data-window-glass=glass] .appearancePanel :is(header,.glassSettings label,.
 }
 html[data-window-glass=glass] .appearancePanel .glassSettings { display:grid; gap:4px; }
 html[data-window-glass=glass] .glassSettings label { padding:0 6px; }
-html[data-window-glass=glass] .appearancePanel > header { border-radius:0; }
+html:root[data-window-glass=glass] .appearancePanel > header {
+  border-radius:0; background:color-mix(in srgb,var(--window-ground,var(--dialog-ground)) 94%,transparent);
+}
+.appearancePanel { scroll-padding-block-start:78px; }
 html[data-window-glass=glass] .glassExample :is(strong,span) {
   background:color-mix(in srgb,var(--dialog-ground) var(--window-guard,0%),transparent);
   width:fit-content;
@@ -1510,3 +1513,45 @@ html dialog.iconStudio {
 .iconStudio .iconRows { max-height:clamp(92px,21dvh,180px); }
 .iconStudio .iconRows button { font-size:14px; }
 @media (max-width:350px) { .iconStudio .iconGrid { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+html[data-type-spacing="3"] { --custom-tracking:.03em; }
+html[data-type-spacing="6"] { --custom-tracking:.06em; }
+html[data-type-spacing] :is(main[data-page],.appearancePanel) :is(p,h1,h2,h3,button,label,input,li,a,small,strong) { letter-spacing:var(--custom-tracking); }
+html .noticeSample { font-size:calc(1em * var(--notice-scale,1)); }
+html :is(.appearancePanel,.iconStudio,.lookPopover) .extraRow {
+  display:flex; flex-wrap:wrap; gap:6px; min-width:0; align-items:center;
+}
+html :is(.appearancePanel,.iconStudio,.lookPopover) .extraRow button,html .appearancePanel .hexRow button,html .appearancePanel .extraToggle {
+  min-height:44px; padding:6px 9px; font-size:13px; flex:1 1 auto; background:var(--appearance-wash); border-radius:12px;
+}
+html .appearancePanel .pageZoom .extraRow { background:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+html :is(.appearancePanel,.iconStudio,.lookPopover) :is(.extraRow button,.extraToggle)[aria-pressed=true] {
+  background:var(--appearance-active); box-shadow:inset 0 0 0 1px var(--panel-accent,currentColor);
+}
+html .appearancePanel .hexRow { display:flex; align-items:center; gap:12px; }
+html .appearancePanel .hexRow label { flex:1; min-width:0; }
+html .appearancePanel .hexRow input { width:100%; min-width:0; font:inherit; border:1px solid var(--appearance-line); background:none; border-radius:10px; height:44px; color:inherit; padding:0 10px; }
+html .appearancePanel .hexRow button { flex:none; }
+html .appearancePanel .pageType > small { display:block; margin-top:10px; }
+.iconChooser .iconHeading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.iconChooser .iconHeading button { font-size:21px; min-width:44px; min-height:44px; }
+html .iconChooser .iconRows { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; max-height:182px; }
+html .iconChooser .iconRows button { flex-direction:column; text-align:center; justify-content:center; font-size:13px; gap:6px; padding:10px 6px; min-height:82px; overflow-wrap:anywhere; }
+html .iconChooser .iconRows p { grid-column:1/-1; }
+html .iconChooser .iconTabs button { padding:4px 6px; font-size:12px; }
+html [data-task-desk]>.deskEdit { cursor:default; flex-wrap:wrap; gap:6px; justify-content:space-between; }
+.deskEdit .backToLayout { background:color-mix(in srgb,var(--page-accent,var(--accent)) 14%,transparent); padding-inline:12px; }
+.deskEdit button:disabled { opacity:.45; }
+html .resetWindow dialog { width:min(402px,calc(100vw - 24px)); max-height:calc(100dvh - 40px); overflow:auto; }
+html .resetWindow .savedInner { display:grid; gap:12px; }
+html .resetWindow .savedInner label,html .appearancePanel .askReset {
+  display:flex; flex-direction:row; align-items:center; justify-content:flex-start; min-height:44px;
+  padding:0; margin:0; gap:10px; font-size:14px; cursor:pointer; border:0;
+}
+html .resetWindow .savedInner input[type=checkbox],html .appearancePanel .askReset input {
+  flex:none; width:18px; height:18px; margin:0; padding:0; accent-color:var(--panel-accent); appearance:auto;
+}
+.resetWindow .keepOptions { display:grid; grid-template-columns:repeat(auto-fit,minmax(144px,1fr)); gap:4px 10px; }
+.resetWindow details { padding:4px 10px; background:var(--appearance-wash); border-radius:12px; }
+.resetWindow summary { padding:12px 0; cursor:pointer; }
+html .resetWindow .savedInner :is(button,input[type=text]) { min-height:44px; margin:0; }
+html .resetWindow .savedInner input[type=text] { padding:8px 12px; border:1px solid var(--appearance-line); color:inherit; border-radius:12px; width:100%; box-sizing:border-box; background:var(--appearance-wash); }
