@@ -26,5 +26,6 @@ export const preSubmitMessages = {
     + `Vrijeme zahtjeva studenta (${requestedAt}) je zabilježeno i ostaje vrijeme predaje. `
     + "Fakultet nastavlja predaju zamjenskim postupkom; student je upućen Vama.",
   // No server state for the fallback procedure exists yet (FPZG Q-3): "nedostupno", nothing invented.
+  fallbackUnavailableTitle: "Zamjenski postupak",
   fallbackUnavailable: "Stanje zamjenskog postupka trenutačno nije dostupno.",
 };

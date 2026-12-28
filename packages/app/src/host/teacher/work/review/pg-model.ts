@@ -54,7 +54,8 @@ export function importantPlaces(summary: ProcessSummaryV1, details: SummaryDetai
       key: `event:${i}`, at: e.at.from, when: minute(e.at.from, stamp), what: e.kind === "import" ? t.importFile : t.transfer,
     })),
   ];
-  return places.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.key.localeCompare(b.key)));
+  // Equal timestamps give no further chronology. Stable sort keeps each source's order.
+  return places.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
 // ---- PG-7 ----
