@@ -43,6 +43,7 @@
   --fs-xs: 11.5px;
   --fs-sm: 12.5px;
   --fs-ui: 13.5px;
+  --fs-notice: calc(var(--fs-ui) * var(--notice-scale, 1));
   --fs-md: 15px;
   --fs-title-sm: 19px;
   --fs-title: 20px;

@@ -9,7 +9,7 @@ import { DeskProvider,useDesk } from "./DeskSettings";
 import { BackgroundSlot } from "./StudentBackground";
 import { useLockedTheme, type LockedTheme } from "./theme-lock";
 import {Appearance,SetAppearance,choices,defaults,faces,looks,parseAppearance,type Preferences} from "./LookState";
-export {faces,looks,parseAppearance} from "./LookState";
+export {parseAppearance} from "./LookState";
 const symbols = [
   "M4 5h16M4 12h3m4 0h9M4 19h3m4 0h9",
   "M4 8h16M4 16h10",
