@@ -22,14 +22,25 @@ for (const role of ["student", "teacher"] as const) {
     await page.getByRole("heading", { name: "Crta promjena s oznakama", exact: true }).click();
     const slider = page.locator("#rp-r");
     await expect(slider).toHaveAttribute("max", "2"); // Three playable changes, indexed from zero.
-    await slider.press("Home");
+    // While the timeline unfolds the summary still owns Home and opens the full replay.
+    // Focus the range once and send the rest of the keys without moving focus for it.
+    await settle(page);
+    await slider.focus();
+    await expect(slider).toBeFocused();
+    await page.keyboard.press("Home");
     const live = page.locator("[data-said]");
     await expect(slider).toHaveAttribute("aria-valuetext", "Promjena 1 od 3");
+    const fullReplay = page.locator("[data-rp-window]");
+    await expect(fullReplay).toBeHidden();
+    await expect(slider).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(slider).toBeFocused();
     await expect(slider).toHaveAttribute("aria-valuetext", "Promjena 2 od 3, Oblikovanje");
+    await expect(fullReplay).toBeHidden();
     await expect(live).toHaveText("");
     await page.keyboard.press("ArrowLeft");
+    await expect(slider).toBeFocused();
+    await expect(fullReplay).toBeHidden();
     await expect(slider).toHaveAttribute("aria-valuetext", "Promjena 1 od 3");
     await expect(live).toHaveText("");
     await slider.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
