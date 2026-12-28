@@ -45,3 +45,19 @@
 .plus:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
 .plus > svg { width: 22px; height: 22px; }
 @media (pointer: coarse) { .plus { width: 44px; height: 44px; } }
+
+/* ED-POB-82: keep the grip in the margin, outside the writing area. */
+.grip, .dropLine { position: fixed; z-index: 37; }
+.grip {
+  width: 28px; height: 28px; border-radius: 50%; color: var(--ink);
+  background: var(--menu-ground); box-shadow: var(--lift); cursor: grab; touch-action: none; user-select: none;
+}
+.grip::before {
+  content: ""; display: block; position: absolute; inset: 5px 8px;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 1.6px) 0 0 / 6px 6px;
+}
+.grip:hover { background: var(--hover); }
+.grip:active { cursor: grabbing; }
+.dropLine { height: 3px; border-radius: 2px; background: var(--ink); pointer-events: none; }
+@media (pointer: coarse) { .grip { width: 44px; height: 44px; } }
+@media print { .grip, .dropLine { display: none; } }

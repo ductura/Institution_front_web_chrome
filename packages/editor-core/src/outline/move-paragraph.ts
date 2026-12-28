@@ -13,6 +13,7 @@ import { NodeSelection, Selection, TextSelection, type EditorState, type Transac
 import { rotateBlocks, withoutNodeIds } from "../editor/identity";
 import { asMovedText } from "../editor/moved-text";
 
+import type { beginBlockDrag } from "./block-drop";
 import type { MoveDirection } from "./move";
 
 export type ParagraphMoveRefusal = "read-only" | "edge" | "outside";
@@ -69,8 +70,47 @@ export function moveParagraphInEditor(editor: Editor, direction: MoveDirection):
   const start = up ? offsetOf(doc, first - 1) : from;
   const stop = up ? to : offsetOf(doc, end + 1);
   const at = up ? start : from + (stop - to);
-  const tr = closeHistory(rotateBlocks(state, start, up ? from : to, stop));
-  editor.view.dispatch(selectAgain(tr, state, from, at, to).scrollIntoView());
+  return applyRotation(editor, { start, middle: up ? from : to, stop, at }, { from, to, selected: true });
+}
+
+type Drag = NonNullable<ReturnType<typeof beginBlockDrag>>;
+type Rotation = NonNullable<ReturnType<Drag["plan"]>>;
+
+/** Recheck both the drag and its destination at release. A preview is never permission to edit. */
+export function dropBlocksInEditor(editor: Editor, drag: Drag, target: number): boolean {
+  if (!writable(editor)) return false;
+  const plan = drag.plan(editor.state, target);
+  return plan !== null && applyRotation(editor, plan, drag);
+}
+
+function applyRotation(editor: Editor, { start, middle, stop, at }: Rotation,
+  { from, to, selected }: Pick<Drag, "from" | "to" | "selected">): boolean {
+  const { state } = editor;
+  const { doc, selection } = state;
+  const tr = closeHistory(rotateBlocks(state, start, middle, stop));
+  if (selected) {
+    selectAgain(tr, state, from, at, to).scrollIntoView();
+  } else {
+    // A separate handle must not take the caret with it. Follow the original endpoints
+    // through the rotation, including when the block lands between them.
+    const follow = (pos: number) => pos < start || pos >= stop ? pos
+      : pos < middle ? pos + stop - middle : pos - (middle - start);
+    if (selection instanceof NodeSelection) tr.setSelection(NodeSelection.create(tr.doc, follow(selection.from)));
+    if (selection instanceof TextSelection) {
+      const { $to } = selection;
+      const endpoint = (pos: number) => {
+        // The first position in a following paragraph can end the range without
+        // selecting that paragraph. If separated, keep the end with the preceding text.
+        if (pos === $to.pos && !selection.empty && $to.depth === 1 && !$to.parentOffset && $to.index(0)) {
+          const prior = follow($to.before(1) - 1);
+          if (prior + 2 !== follow(pos)) return tr.doc.resolve(prior + 1);
+        }
+        return tr.doc.resolve(follow(pos));
+      };
+      tr.setSelection(TextSelection.between(endpoint(selection.anchor), endpoint(selection.head)));
+    }
+  }
+  editor.view.dispatch(tr);
   if (editor.state.doc === doc) return false;
   if (writable(editor)) editor.view.dispatch(closeHistory(editor.state.tr));
   return true;
