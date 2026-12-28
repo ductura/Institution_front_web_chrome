@@ -1591,3 +1591,12 @@ html .iconStudio .iconRows { max-height:172px; }
 @media (prefers-reduced-transparency:reduce) {
   .iconVeil { backdrop-filter:none; background:rgb(8 9 12 / .78); }
 }
+
+/* Preserve a 44px target even when a narrow panel reserves space for the scrollbar. */
+html .appearancePanel .iconTabs button { min-width:44px; }
+@media (max-width:370px) {
+  html .appearancePanel .iconGrid,
+  html .appearancePanel .sectionContents .pagePalette .tones {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
