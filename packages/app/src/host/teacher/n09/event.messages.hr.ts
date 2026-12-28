@@ -16,6 +16,12 @@ export const eventMessages = {
       : "Bez promjene teksta.",
   moment: (session: string | null, step: number) => `Promjena ${step}` + (session ? `, ${session.toLowerCase()}` : "") + ".",
   firstStep: (sequence: number, segment: number) => `Prvi korak pripada događaju broj ${sequence} u odsječku ${segment}.`,
+  lateTitle: "Naknadno primljeni odsječci",
+  lateScope: "Poslužitelj je ove odsječke označio kao naknadno primljene. Ovdje su samo odsječci s promjenama u reprodukciji, neovisno o filtrima.",
+  lateTimes: "Kraj odsječka bilježi uređaj, a primitak poslužitelj. Iz tih vremena ne vidi se razlog razlike.",
+  lateStep: (step: number, segment: number) => `Prikaži promjenu ${step} iz odsječka ${segment}`,
+  latePrevious: "Prethodni odsječci",
+  lateNext: "Sljedeći odsječci",
   arrival: (recorded: string, received: string, late: boolean) =>
     `Zabilježeni kraj odsječka: ${recorded}. Primitak na poslužitelju: ${received}.` +
     (late ? " Odsječak je stigao naknadno." : ""),
