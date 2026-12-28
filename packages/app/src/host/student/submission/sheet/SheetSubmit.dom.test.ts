@@ -165,3 +165,38 @@ it("does not submit if the browser goes offline while the dialog is open", async
     expect(send).not.toHaveBeenCalled();
   } finally { status.mockRestore(); }
 });
+
+it("keeps the confirmed dialog locked during revalidation without announcing a transfer", async () => {
+  await mount();
+  await press();
+  let resolve!: (ok: boolean) => void;
+  current.mockReturnValueOnce(new Promise<boolean>((done) => { resolve = done; }));
+  const dialog = document.querySelector("dialog")!;
+  const confirm = button(true)!;
+  await act(async () => { confirm.click(); confirm.click(); });
+  expect(confirm.textContent).toBe("Provjeravam tablicu…");
+  expect(dialog.querySelector("[role=status]")?.textContent).toContain("Provjeravam tablicu…");
+  expect(document.body.textContent).not.toContain("Predaja u tijeku");
+  await act(async () => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); confirm.click(); });
+  expect(dialog.open).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => { resolve(true); });
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each(["lock", "session", "submission"])("distinguishes a failure in %s after consent", async (step) => {
+  await mount();
+  await press();
+  const failure = new Error("unavailable");
+  if (step === "lock") lock.mockRejectedValueOnce(failure);
+  if (step === "session") current.mockRejectedValueOnce(failure);
+  if (step === "submission") send.mockRejectedValueOnce(failure);
+  await press(true);
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(send).toHaveBeenCalledTimes(step === "submission" ? 1 : 0);
+  if (step === "submission") expect(document.body.textContent).toContain("Rad je možda predan.");
+  else {
+    expect(document.body.textContent).not.toContain("Rad je možda predan.");
+    expect(document.body.textContent).toContain("Nije moguće provjeriti");
+  }
+});

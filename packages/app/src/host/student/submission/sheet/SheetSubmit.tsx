@@ -43,11 +43,12 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   const go = (step: string) => router.push(routerPath(steps + step));
   const [read, setRead] = useState<SheetRead | null>(null);
   const target = read?.kind === "ready" ? read : null;
-  const [error, setError] = useState<Hold | "changed" | null>(null);
+  const [error, setError] = useState<Hold | "changed" | "unverified" | null>(null);
   const [dialog, setDialog] = useState(false);
   const [lateOk, setLateOk] = useState(false);
   const [phase, setPhase] = useState<"review" | "sending" | null>(null);
-  const sending = phase === "sending";
+  const working = phase !== null;
+  const action = phase === "review" ? s.review : phase === "sending" ? t.inProgress : t.submit;
   const [next, setNext] = useState<Line | null>(null);
   const [checking, setChecking] = useState(false);
   const live = useRef(false);
@@ -99,14 +100,15 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   const why = !online ? s.offline : timing.kind === "forbidden" ? lateLine(timing)
     : timing.kind === "unavailable" || timing.kind === "submitted" ? t.stageUnavailable
     : !opensSending(gate) ? declarationText(gate) : null;
-  const enabled = target !== null && !why && phase === null && !error && (!next || next.retry);
+  const enabled = target !== null && !why && !working && !error && (!next || next.retry);
 
   // The dialog names one exact server version. Neither a newer save nor an earlier
   // declaration is consent to a different submission. A second click cannot reuse it.
   async function proceed(confirm: boolean) {
     if (!target || !enabled || busy.current || confirm !== dialog || (confirm && late && !lateOk)) return;
     busy.current = true;
-    setPhase(confirm ? "sending" : "review");
+    setPhase("review");
+    let started = false;
     const session = halt.current;
     try {
       const result = await withSettledSheet(target.documentId, async () => {
@@ -122,6 +124,8 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
         };
         if (!session || !(await valid())) return "changed" as const;
         const { documentId, revision } = target;
+        setPhase("sending");
+        started = true;
         return forTarget(target, await submitWork({ assignmentId, documentId, revision }, {
           local, api: { fetchImpl: bounded }, current: session.current, signal: session.signal,
           sameSession: valid, onWait: retry.onWait,
@@ -135,15 +139,16 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
       } else await follow(result);
     } catch {
       if (!live.current) return;
-      if (!confirm) setError("unknown");
-      else { setDialog(false); await follow({ kind: "nepoznato" }); }
+      setDialog(false);
+      if (started) await follow({ kind: "nepoznato" });
+      else setError(confirm ? "unverified" : "unknown");
     } finally {
       busy.current = false;
       if (live.current) setPhase(null);
     }
   }
   const back = () => go("pregled");
-  const progress = retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />;
+  const progress = phase === "review" || retry.seconds === null ? action : <RetryWaitText seconds={retry.seconds} />;
   const problem = error ?? (read?.kind === "empty" || read?.kind === "unavailable" ? read.kind : null);
   const confirmDisabled = !enabled || (late && !lateOk);
   return (
@@ -156,7 +161,7 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
       {next && !next.retry && <OutcomePanel page line={next} workHref={work} declarationHref={steps + "izjava"} onBack={back}
         onReload={onReload} onRetry={onReload} onCheck={() => void check()} checking={checking} recheck={recheck.state} saved={saved} />}
       {target && !problem && (!next || next.retry) && (
-        <FlowStep title={s.title} current={4} busy={phase !== null} tag={online ? timingTag(timing) : t.offlineTag}><FlowNote>
+        <FlowStep title={s.title} current={4} busy={working} tag={online ? timingTag(timing) : t.offlineTag}><FlowNote>
           {due && <TimeLeft dueAt={due} />}
           {late && <p>{lateLine(timing)}</p>}
           <dl className={look.facts}>
@@ -174,24 +179,24 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
           <FlowFoot>
             <Button tone="secondary" onClick={back}>{t.back}</Button>
             <Button aria-disabled={!enabled || undefined} aria-describedby={why ? "sheet-why" : undefined}
-              onClick={() => void proceed(false)}>{phase === "review" ? s.review : t.submit}</Button>
+              onClick={() => void proceed(false)}>{dialog ? t.submit : action}</Button>
           </FlowFoot>
         </FlowNote></FlowStep>
       )}
-      <Dialog open={dialog} title={s.title} dismissible={!sending} onClose={() => { if (!busy.current) setDialog(false); }}
+      <Dialog open={dialog} title={s.title} dismissible={!working} onClose={() => { if (!busy.current) setDialog(false); }}
         actions={<>
-          <Button aria-disabled={confirmDisabled || undefined} busy={sending} onClick={() => void proceed(true)}>{sending ? t.inProgress : t.submit}</Button>
-          <Button tone="secondary" busy={sending} onClick={() => { if (!busy.current) setDialog(false); }}>{t.cancel}</Button>
+          <Button aria-disabled={confirmDisabled || undefined} busy={working} onClick={() => void proceed(true)}>{action}</Button>
+          <Button tone="secondary" busy={working} onClick={() => { if (!busy.current) setDialog(false); }}>{t.cancel}</Button>
         </>}>
         {target && <p className="note">{fill(s.confirm, { title, revision: target.revision })}{gate.kind === "confirmed" ? t.dialogWithDeclaration : ""}.</p>}
         <p className="note">{s.final}</p>
         {late && <>
           <p className="note">{dialogLateLine(timing)}</p>
-          <StepCheck id="sheet-late" checked={lateOk} onChange={setLateOk} disabled={sending}>{t.lateConfirm}</StepCheck>
+          <StepCheck id="sheet-late" checked={lateOk} onChange={setLateOk} disabled={working}>{t.lateConfirm}</StepCheck>
           {!lateOk && <p className="meta">{t.lateConfirmWhy}</p>}
         </>}
         {!online && <p role="alert">{s.offline}</p>}
-        {sending && <p className="note" role="status"><StepSpinner /> {progress}</p>}
+        {working && <p className="note" role="status"><StepSpinner /> {progress}</p>}
       </Dialog>
     </div>
   );

@@ -6,6 +6,7 @@ export const sheetSubmit = {
   empty: "Poslužitelj još nije primio nijednu izmjenu tablice.",
   pending: "Na ovom uređaju ima nepotvrđenih izmjena. Vratite se u tablicu i provjerite jesu li sve izmjene stigle na poslužitelj.",
   busy: "Tablica je otvorena u drugoj kartici. Spremite izmjene i zatvorite tu karticu prije predaje.",
+  unverified: "Nije moguće provjeriti sve uvjete za predaju tablice. Pokušajte ponovno.",
   unknown: "Nije moguće provjeriti ima li na ovom uređaju nepotvrđenih izmjena tablice.",
   changed: "Stanje rada se promijenilo. Prije predaje ponovno provjerite verziju tablice i izjavu.",
   offline: "Nema veze s poslužiteljem. Predaja traži vezu.",
