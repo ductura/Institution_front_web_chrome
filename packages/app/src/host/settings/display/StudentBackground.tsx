@@ -110,6 +110,7 @@ function read(key: string, light: boolean, snapshot?: string | null): Collection
 
 // The editor owns its layout. Only carry the active window material into it.
 export function EditorGlass({ owner }: { owner: string }) {
+  useDeskOwner("ductura.student.background.v1." + owner,null);
   const light = useSyncExternalStore(observeTheme, () => document.documentElement.dataset.theme === "light", () => false);
   const key = "ductura.student.background.v1." + owner + (light ? ".light" : "");
   const raw = useSyncExternalStore(subscribeGlass, () => {
