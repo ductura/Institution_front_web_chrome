@@ -107,7 +107,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     if (outcome === "done") setOpen(false);
     // "not-holder" is said in the place of the choice it takes away.
     else if (outcome !== "not-holder") setError(outcomeMessage(outcome, t));
-    if (choice === "mine" && outcome === "refused") {
+    if ((choice === "mine" || choice === "both") && outcome === "refused") {
       // A newer revision needs a fresh comparison and another explicit choice.
       setShown({ kind: "loading" });
       setAttempt((n) => n + 1);
