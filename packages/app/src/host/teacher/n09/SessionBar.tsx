@@ -124,7 +124,7 @@ export function SessionBar({ steps, kinds, spans, n, total, held, session, alone
       <input type="range" min={from + 1} max={Math.max(from + 1, to)} value={Math.max(from + 1, at)} disabled={steps.length === 0}
         aria-label={only === null ? tm.slider : tm.sliderSession(only.span!.number)}
         aria-valuetext={tm.valueText(n, total, session === null ? null : { number: session.number, date: sessionDate(session.startedAt) }, kind === null ? null : kindTitle(kind))}
-        onChange={(e) => { const step = steps[Number(e.currentTarget.value) - 1]; if (step !== undefined) onSeek(step); }} />
+        onInput={(e) => { const step = steps[Number(e.currentTarget.value) - 1]; if (step !== undefined) onSeek(step); }} />
     </div>
   );
 }
