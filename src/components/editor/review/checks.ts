@@ -13,7 +13,7 @@
 import type { ReviewBlock, ReviewDoc } from "./model";
 // PERF-12: not from ./model, which imports the editor; the checks also run in a worker.
 import { CITATION_MARK, wordCount } from "./words";
-import { runAdvice, type AdviceKind } from "../../../../packages/app/src/host/editor/lekta-core/advice";
+import { adviceSteps, type AdviceBlock, type AdviceKind } from "../../../../packages/app/src/host/editor/lekta-core/advice";
 
 // ED-CIJELI D60: claim, term, abbr and trans are the prototype's review2 kinds that were missing.
 export const CHECK_IDS = ["hole", "num", "claim", "long", "colloq", "absolute", "first", "passive", "term", "abbr", "trans", "short", "fix", "ref", "str",
@@ -349,11 +349,17 @@ export function* checkSteps(doc: ReviewDoc, enabled: readonly string[] | null, o
   raw.push(...documentChecks(doc, kinds));
   if (kinds.has("str")) raw.push(...structureChecks(doc, options));
   yield;
-  const adviceBlocks = doc.blocks.map((b) => ({ kind: b.kind, text: b.text.replaceAll(CITATION_MARK, " "), level: b.level }));
-  for (const h of runAdvice(adviceBlocks, new Set<AdviceKind>(ADVICE_IDS.filter((k) => kinds.has(k))), options.currentYear ?? new Date().getFullYear())) {
-    raw.push({ kind: h.kind, block: h.block, hit: { excerpt: h.excerpt, note: h.note } });
+  const advice = new Set<AdviceKind>(ADVICE_IDS.filter((k) => kinds.has(k)));
+  if (advice.size > 0) {
+    const adviceBlocks: AdviceBlock[] = [];
+    for (const b of doc.blocks) {
+      adviceBlocks.push({ kind: b.kind, text: b.text.replaceAll(CITATION_MARK, " "), level: b.level });
+      if (adviceBlocks.length % 16 === 0) yield;
+    }
+    const hits = yield* adviceSteps(adviceBlocks, advice, options.currentYear ?? new Date().getFullYear());
+    for (const h of hits) raw.push({ kind: h.kind, block: h.block, hit: { excerpt: h.excerpt, note: h.note } });
+    yield;
   }
-  yield;
   raw.sort((a, b) => a.block - b.block || CHECK_IDS.indexOf(a.kind) - CHECK_IDS.indexOf(b.kind));
 
   const seen = new Map<string, number>();
