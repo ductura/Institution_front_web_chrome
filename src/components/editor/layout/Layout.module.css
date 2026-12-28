@@ -238,10 +238,10 @@
   .app.framed [data-above-sheet] button[data-side-toggle="right"] { width: 44px; height: 44px; padding: 0; }
 }
 @media (max-width: 640px) {
-  /* The sample's menu glyph stands 22.5 px from the edge and the logo starts at 42 px. The button keeps 44 px of height and ends
+  /* The menu has a 44 px square target and ends
      where the logo begins, so a touch on the logo never opens the contents. */
-  .app.framed > .top.top.top.top:has([data-one-bar]) > button[data-side-toggle="left"] { inset-inline-start: .5px; inline-size: 42px; padding-inline-start: 2px; }
-  .app.framed > .top:has(> button[data-side-toggle="left"]) > header[data-one-bar] { padding-inline: 42px 10px; }
+  .app.framed > .top.top.top.top:has([data-one-bar]) > button[data-side-toggle="left"] { inset-inline-start: 0; inline-size: 44px; padding-inline-start: 1px; }
+  .app.framed > .top:has(> button[data-side-toggle="left"]) > header[data-one-bar] { padding-inline: 44px 10px; }
 }
 
 /* Short screens keep a full touch target in each row and leave the rest of the height for the document. */

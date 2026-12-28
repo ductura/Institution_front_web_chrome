@@ -4,6 +4,8 @@
 // node into the text. The source labels of a paste are asserted in izvor-unosa-napadi.spec.ts and the file import in
 // import.spec.ts, so they are not repeated here. Every value is invented; evidence/open is answered with the shared v4
 // fixture as in editor-table-bar.spec.ts, and the attachment routes (the shared fake server has none) are answered here.
+import { writeFile } from "node:fs/promises";
+import { openClipboardWork } from "./fixtures/clipboard-work";
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -171,8 +173,7 @@ const PNG = Buffer.from(
 );
 const ATTACHMENT = "33333333-3333-4333-8333-333333333333";
 
-test("Umetni, Slika uploads the picture and puts an image into the text", async ({ page }) => {
-  const editor = await openWork(page);
+async function serveImage(page: Page) {
   const posts: { path: string; bytes: Buffer }[] = [];
   let stored = PNG;
   await page.route("**/api/v1/student/assignments/*/attachments", (route) => {
@@ -190,6 +191,12 @@ test("Umetni, Slika uploads the picture and puts an image into the text", async 
     imageBase64: stored.toString("base64"), mediaType: "image/png", byteSize: stored.length, pixelWidth: 1, pixelHeight: 1,
   } }));
 
+  return posts;
+}
+
+test("Umetni, Slika uploads the picture and puts an image into the text", async ({ page }) => {
+  const editor = await openWork(page);
+  const posts = await serveImage(page);
   const figures = editor.locator("figure[data-image]");
   const before = await figures.count();
   await editor.locator("p").first().click();
@@ -327,3 +334,53 @@ test("a Word picture inside a cell keeps its marker and explains where a picture
   await expect(hint).toHaveCount(0);
   await expect(editor.locator("table")).toHaveCount(before);
 });
+
+for (const source of ["paste", "drop"] as const) {
+  test(`ED-POB-91: a trusted picture ${source} stays one recorded insertion through replay and undo`, async ({ page, context }, info) => {
+    test.slow();
+    const { editor, stored, replayed, seen } = await openClipboardWork(page, context);
+    const posts = await serveImage(page);
+    const initial = stored();
+    const paragraph = editor.locator("p").first();
+    await paragraph.click();
+    await page.keyboard.press("End");
+    if (source === "paste") {
+      await page.evaluate(async (data) => {
+        const image = new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: "image/png" });
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
+      }, PNG.toString("base64"));
+      await page.keyboard.press("Control+v");
+    } else {
+      const file = info.outputPath("uzorak.png");
+      await writeFile(file, PNG);
+      const box = (await paragraph.boundingBox())!;
+      const session = await context.newCDPSession(page);
+      try {
+        for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+          await session.send("Input.dispatchDragEvent", { type, x: box.x + 2, y: box.y + box.height / 2,
+            data: { items: [], files: [file], dragOperationsMask: 1 } });
+        }
+      } finally { await session.detach(); }
+    }
+    const dialog = page.getByRole("dialog", { name: "Umetni sliku", exact: true });
+    await expect(dialog).toBeVisible();
+    expect(posts).toHaveLength(0);
+    await dialog.getByRole("button", { name: "Umetni", exact: true }).click();
+    await expect(page.locator("[data-image-message]")).toHaveText("Slika je umetnuta.");
+    expect(posts).toHaveLength(1);
+    await expect.poll(() => seen.map(event => event.source), { timeout: 30_000 }).toEqual([source]);
+    expect(seen[0]!.json).toContain(ATTACHMENT);
+    expect(stored()).toContain(ATTACHMENT);
+    // The caret was at the end, but the file was dropped at the beginning.
+    const { nodes } = JSON.parse(stored()) as { nodes: { type: string; attachmentId?: string }[] };
+    const position = nodes.findIndex(node => node.attachmentId === ATTACHMENT);
+    const first = nodes.findIndex(node => node.type === "paragraph");
+    expect(position).toBe(first + (source === "paste" ? 1 : -1));
+    expect(seen[0]!.external).toBe(source === "paste" ? "other" : undefined);
+    expect(await replayed()).toBe(stored());
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => seen.map(event => event.source), { timeout: 30_000 }).toEqual([source, "unattributed"]);
+    expect(stored()).toBe(initial);
+    expect(await replayed()).toBe(initial);
+  });
+}

@@ -324,3 +324,69 @@ it("another person signing in without a sign-out ends it the same way, and an un
     localStorage.clear();
   }
 });
+
+it.each(["before jump", "while following", "missing", "unknown at open", "invalid mark", "same owner"])(
+  "IDE-S9: checks who owns the place before restoring, following and resuming (%s)", (change) => {
+    vi.useFakeTimers();
+    sessionStorage.clear();
+    localStorage.clear();
+    if (change !== "unknown at open") claimDevice(ANA);
+    if (change === "invalid mark") localStorage.setItem(DEVICE_OWNER_KEY, "broken");
+    const key = "ductura.editor.edit-place.example";
+    localStorage.setItem(key, JSON.stringify({ block: "body", offset: 4 }));
+    const stage = document.createElement("div");
+    stage.dataset.workScroll = "";
+    const dom = document.createElement("div");
+    stage.append(dom);
+    document.body.append(stage);
+    const root = createRoot(document.createElement("div"));
+    const coordsAtPos = vi.fn(() => ({ top: 100, bottom: 116 }));
+    const focus = vi.fn();
+    const setTextSelection = vi.fn();
+    const chain = { focus, setTextSelection, scrollIntoView: () => chain, run: () => true };
+    focus.mockReturnValue(chain);
+    setTextSelection.mockReturnValue(chain);
+    let state = EditorState.create({ doc });
+    const dispatch = vi.fn((tr: typeof state.tr) => { state = state.apply(tr); });
+    const editor = {
+      get state() { return state; },
+      view: { dom, coordsAtPos, dispatch }, isEditable: true, isFocused: false, chain: () => chain,
+      on: () => {}, off: () => {},
+    };
+    let resume = () => false;
+    function Fixture() {
+      resume = useLastEdit(editor as unknown as Editor, "example", true);
+      return null;
+    }
+    try {
+      flushSync(() => root.render(createElement(Fixture)));
+      if (change === "before jump") claimDevice(BOR);
+      if (change === "missing") localStorage.removeItem(DEVICE_OWNER_KEY);
+      vi.advanceTimersToNextFrame();
+      const same = change === "same owner";
+      expect(dispatch).toHaveBeenCalledTimes(same || change === "while following" ? 1 : 0);
+      if (change === "while following") {
+        claimDevice(BOR);
+        window.dispatchEvent(new StorageEvent("storage"));
+        claimDevice(ANA); // Restoring the original account must not reactivate this pending scroll.
+      }
+      vi.advanceTimersToNextFrame();
+      expect(coordsAtPos).toHaveBeenCalledTimes(same ? 1 : 0);
+      expect(resume()).toBe(same);
+      expect(focus).toHaveBeenCalledTimes(same ? 1 : 0);
+      if (same) {
+        expect(setTextSelection).toHaveBeenCalledWith(5);
+        // The user can invoke the command before the other tab's storage event arrives.
+        claimDevice(BOR);
+        expect(resume()).toBe(false);
+        expect(focus).toHaveBeenCalledOnce();
+      }
+    } finally {
+      flushSync(() => root.unmount());
+      stage.remove();
+      sessionStorage.clear();
+      localStorage.clear();
+      vi.useRealTimers();
+    }
+  },
+);

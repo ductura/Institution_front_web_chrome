@@ -7,6 +7,8 @@ export const imageHostHr = {
   disabledSchema: "Slike traže rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
   disabledNoWork: "Slika se može umetnuti tek kad je rad otvoren.",
+  oneImage: "Umetnite jednu sliku odjednom.",
+  place: "Odaberite mjesto u odlomku za umetanje slike.",
   uploading: "Slika se učitava…",
   uploaded: "Slika je umetnuta.",
   insertRefused: "Slika je učitana, ali je nije moguće umetnuti na ovo mjesto.",
