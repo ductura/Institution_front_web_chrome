@@ -1,4 +1,5 @@
 // Match the drawing and action, never a row number, URL or person's name.
+export const pickIconEvent="ductura:pick-icon";
 export const tool = '[data-editor-chrome] :is(button[data-tool],[data-tool] button[aria-haspopup])';
 const symbols=':is(span,i,b)[aria-hidden="true"]';
 export const targets = 'svg,[data-icon-slot],'+symbols+','+tool+',button[data-rail-lead],button[data-start-wizard]';

@@ -1,5 +1,6 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useDesk } from "./DeskSettings";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Section = [title:string, hint:string, icon:string, content:ReactNode];
 export function AppearanceSections({ storage, sections, motion }: {
@@ -9,7 +10,19 @@ export function AppearanceSections({ storage, sections, motion }: {
   const [all, setAll] = useState(() => {
     try { return localStorage.getItem(key) === "all"; } catch { return false; }
   });
-  const [active, pick] = useState("");
+  const {returning,back}=useDesk();
+  const first=useRef<HTMLButtonElement>(null);
+  const [active, pick] = useState(returning&&!all?"Raspored":"");
+  useEffect(()=>{
+    if(!returning)return;
+    if(!all)pick("Raspored");
+    back(false);
+    requestAnimationFrame(()=>{
+      const el=all?first.current?.parentElement?.querySelector<HTMLButtonElement>(".layoutEditor button"):first.current;
+      el?.focus({preventScroll:true});
+      first.current?.scrollIntoView?.({block:"start"});
+    });
+  },[returning,all,back]);
   function layout(next:boolean) {
     setAll(next);
     pick("");
@@ -23,7 +36,7 @@ export function AppearanceSections({ storage, sections, motion }: {
     {sections.map(([title,hint,icon,content]) => {
       const current = title === active;
       return <div key={title} className="settingsPart" data-current={current || undefined} data-inline={all || undefined}>
-        <button type="button" className="sectionLink" aria-expanded={all || current} disabled={all}
+        <button ref={title==="Raspored"?first:undefined} type="button" className="sectionLink" aria-expanded={all || current} disabled={all}
           onClick={event => {
             pick(current ? "" : title);
             const panel = event.currentTarget.closest(".appearancePanel");

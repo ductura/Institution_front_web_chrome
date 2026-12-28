@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { slots, useDesk } from "./DeskSettings";
 import { IconSelection } from "./IconSelection";
-import { control, excluded, identify, paintIcon, targets, type Target } from "./icon-targets";
+import { pickIconEvent, control, excluded, identify, paintIcon, targets, type Target } from "./icon-targets";
 
 function Editor({target,close}:{target:Target;close:()=>void}) {
   const ref=useRef<HTMLDialogElement>(null);
@@ -111,7 +111,7 @@ export function IconStudio(){
       if(picking && e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();setPicking(false);}
       if(picking && (e.key==="Enter"||e.key===" "))pick(e);
     };
-    window.addEventListener("ductura:pick-icon",begin);
+    window.addEventListener(pickIconEvent,begin);
     window.addEventListener("click",click,true);
     window.addEventListener("keydown",key,true);
     return ()=>{
@@ -120,7 +120,7 @@ export function IconStudio(){
       window.removeEventListener("pointerup",cancel,true);
       window.removeEventListener("pointercancel",cancel,true);
       window.removeEventListener("scroll",cancel,true);
-      window.removeEventListener("ductura:pick-icon",begin);
+      window.removeEventListener(pickIconEvent,begin);
       window.removeEventListener("click",click,true);
       window.removeEventListener("keydown",key,true);
     };

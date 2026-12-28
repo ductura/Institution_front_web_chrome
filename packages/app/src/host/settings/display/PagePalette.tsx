@@ -86,6 +86,9 @@ export function PagePalette({ value, light, change, preview=()=>{} }: {
 }) {
   const index = light ? 3 : 2;
   const active = selected(value);
+  const [draft,setDraft]=useState("");
+  const input=draft.trim().replace(/^#/,"");
+  const valid=/^[a-f0-9]{6}$/i.test(input);
   const [family, browse] = useState(() => Math.max(0, collections.findIndex(rows => rows.includes(active))));
   return <fieldset className="pagePalette">
     <legend>Boje i akcenti</legend>
@@ -110,6 +113,12 @@ export function PagePalette({ value, light, change, preview=()=>{} }: {
       <input type="color" value={hex(active[index]) ? active[index] : light ? "#76551e" : "#e3c285"}
         onChange={event => change({ ...value, id:event.target.value })} />
     </label>
+    <div className="hexRow">
+      <label>HEX<input type="text" value={draft} placeholder={active[index].toUpperCase()} spellCheck={false} maxLength={7}
+        onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&valid){e.preventDefault();change({...value,id:"#"+input});setDraft("");}}}/></label>
+      <button type="button" disabled={!valid} onPointerEnter={e=>{if(e.pointerType==="mouse"&&valid)preview("#"+input);}} onPointerLeave={()=>preview()}
+        onClick={()=>{change({...value,id:"#"+input});setDraft("");}}>Primijeni</button>
+    </div>
     <label>Nijansa površina<input type="range" min="0" max="100" value={value.tint}
       aria-valuetext={value.tint + " %"} onChange={e => change({ ...value, tint: e.target.valueAsNumber })} /></label>
     <small className="contrastNote">Pojačani kontrast ima prednost pred paletom.</small>

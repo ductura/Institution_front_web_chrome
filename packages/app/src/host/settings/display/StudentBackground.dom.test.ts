@@ -50,6 +50,11 @@ it("keeps the student's choices apart, restores per-preset tuning and clears the
     render("one");
     expect(slider().value).toBe("76");
     act(() => host.querySelector<HTMLButtonElement>(".reset")!.click());
+    expect(select().value).toBe("onyx");
+    act(() => host.querySelector<HTMLButtonElement>(".cancelReset")!.click());
+    expect(slider().value).toBe("76");
+    act(() => host.querySelector<HTMLButtonElement>(".reset")!.click());
+    act(() => host.querySelector<HTMLButtonElement>(".confirmReset")!.click());
     expect(select().value).toBe("black");
     expect(background()).toContain("#000000ff");
     render();
@@ -109,8 +114,11 @@ it("shares quick controls with settings, isolates themes and restores legacy cho
     click(".appearanceButton");
     expect(host.querySelector<HTMLSelectElement>(".pageType select")!.value).toBe("Manrope");
     click(".appearancePanel .reset");
+    expect(face()).toContain("Manrope");
+    click(".confirmReset");
     expect(face()).toBe("");
-    expect(localStorage.getItem("ductura.student.background.v1.user.light")).toBeNull();
+    const pale=JSON.parse(localStorage.getItem("ductura.student.background.v1.user.light")!);
+    expect(pale.items[pale.selected].background.id).toBe("onyx");
   } finally {
     act(() => root.unmount());
     if (theme) html.dataset.theme = theme;

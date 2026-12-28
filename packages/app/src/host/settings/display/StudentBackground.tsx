@@ -5,13 +5,15 @@ import { createPortal } from "react-dom";
 
 import { originalType, PageTypePicker, parseType, usePageType, type PageType } from "./PageType";
 import { defaultPalette, PagePalette, parsePalette, usePalette, type Palette } from "./PagePalette";
-import { usePageZoom } from "./PageZoom";
+import { usePageZoom, zoomLevel } from "./PageZoom";
 import { MotionPicker, useMotion } from "./MotionPicker";
 import { parseMotion, type Motion } from "./motion-catalogue";
 import { SavedLooks } from "./SavedLooks";
 import { NoticeSettings, readGlass, useWindowGlass, WindowGlass, type Glass } from "./WindowGlass";
 import { LiveSelect } from "./LiveSelect";
-import { LayoutSettings, useDeskOwner } from "./DeskSettings";
+import {Appearance,SetAppearance,defaults,parseAppearance,type Preferences} from "./LookState";
+import {ResetLook,type Keep,type Request} from "./ResetLook";
+import { LayoutSettings, useDeskOwner, useDesk, deskSettings } from "./DeskSettings";
 import { IconSelection } from "./IconSelection";
 import { AppearanceSections } from "./AppearanceSections";
 import { QuickAppearance } from "./QuickAppearance";
@@ -19,7 +21,7 @@ import { QuickAppearance } from "./QuickAppearance";
 // The panel lives outside the signed-in subtree. Only a regular signed-in page fills this slot.
 export const BackgroundSlot = createContext<HTMLElement | null>(null);
 type Tune = { depth: number; texture: number };
-type Choice = { id: string; color: string; settings: Record<string, Tune> };
+type Choice = { mirror?: boolean; id: string; color: string; settings: Record<string, Tune> };
 const presets = [
   ["black", "Crna", "linear-gradient(125deg,#393a40,transparent 86%)", 0, 0],
   ["graphite", "Grafit", "linear-gradient(125deg,#222326,#111214 49%,#090a0b)", 50, 36],
@@ -46,7 +48,7 @@ export function parseBackground(raw: string | null): Choice {
       if (percent(tune?.depth) && percent(tune?.texture)) settings[id] = { depth: tune.depth, texture: tune.texture };
     }
     const color = typeof value.color === "string" && /^#[0-9a-f]{6}$/i.test(value.color) ? value.color : initial.color;
-    return { id: value.id, color, settings };
+    return { id: value.id, color, settings, ...(value.mirror===true?{mirror:true}:{}) };
   } catch {
     return initial;
   }
@@ -81,7 +83,8 @@ function observeTheme(changed: () => void) {
   return () => observer.disconnect();
 }
 
-type Variant = Glass & { motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
+type Snapshot = {profile:Preferences;desk:ReturnType<typeof deskSettings>;zoom:number};
+type Variant = Glass & {snapshot?:Snapshot; motion: Motion; palette: Palette; name: string; background: Choice; type: PageType };
 type Collection = { items: Variant[]; selected: number };
 function fresh(light: boolean): Collection {
   return { items: [{ motion: {}, palette: defaultPalette, name: "A", background: light ? white : initial, type: originalType }], selected: 0 };
@@ -100,7 +103,9 @@ function read(key: string, light: boolean, snapshot?: string | null): Collection
       const row = entry as Partial<Variant> | null;
       if (!row?.background) continue;
       const name = typeof row.name === "string" ? row.name.trim().slice(0, 28) : "";
-      items.push({ ...readGlass(row), motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
+      const snapshot=row.snapshot ? {profile:parseAppearance(JSON.stringify(row.snapshot.profile)),
+        desk:deskSettings(JSON.stringify(row.snapshot.desk)),zoom:zoomLevel(row.snapshot.zoom)} : undefined;
+      items.push({ snapshot,...readGlass(row), motion: parseMotion(row.motion), palette: parsePalette(row.palette), name: name || String.fromCharCode(65 + items.length),
         background: parseBackground(JSON.stringify(row.background)), type: parseType(row.type) });
     }
     const selected = saved.selected === "b" ? 1 : saved.selected;
@@ -135,6 +140,10 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   const slot = useContext(BackgroundSlot);
   useDeskOwner(storage,slot);
   const zoom = usePageZoom(storage, slot);
+  const desk=useDesk();
+  const profile=useContext(Appearance);
+  const setProfile=useContext(SetAppearance);
+  const [request,ask]=useState<Request>();
   const [dark, setDark] = useState(() => read(storage, false));
   const [pale, setPale] = useState(() => read(storage + ".light", true));
   const pair = light ? pale : dark;
@@ -163,13 +172,83 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     save({ ...pair, items: pair.items.map((row, i) => i === pair.selected ? { ...row, ...changes } : row) });
   }
   const update = (background: Choice) => patch({ background });
+  const snapshot={profile,desk:desk.value,zoom:zoom.level};
+  function activate(selected:number){
+    const row=pair.items[selected];
+    if(!row||selected===pair.selected)return;
+    const items=pair.items.map((v,i)=>i===pair.selected?{...v,snapshot}:v);
+    save({items,selected});
+    restoreSnapshot(row);
+  }
+  function restoreSnapshot(row:Variant){
+    if(row.snapshot){
+      desk.update(row.snapshot.desk);
+      zoom.save(row.snapshot.zoom);
+      setProfile?.({...row.snapshot.profile,theme:profile.theme});
+    }
+  }
+  function reset(keep:Keep[],name:string,skip:boolean){
+    const base=fresh(light).items[0]!;
+    const original=deskSettings(null);
+    const next:Variant={...base,name:current.name};
+    if(keep.includes("Pozadina"))next.background=current.background;
+    if(keep.includes("Tipografija"))next.type=current.type;
+    if(keep.includes("Boje i akcenti"))next.palette=current.palette;
+    if(keep.includes("Animacije"))next.motion=current.motion;
+    if(keep.includes("Stakleni prozori"))Object.assign(next,{solid:current.solid,blur:current.blur,transparency:current.transparency});
+    if(keep.includes("Obavijesti"))Object.assign(next,{notice:current.notice,noticeSize:current.noticeSize});
+    const items=pair.items.map((v,i)=>i===pair.selected?next:v);
+    if(name){
+      if(items.length>=10)return false;
+      items.push({...current,name,snapshot});
+    }
+    const result={items,selected:pair.selected};
+    try{localStorage.setItem(storage+(light?".light":""),JSON.stringify(result));}
+    catch{if(name)return false;warn(true);}
+    (light?setPale:setDark)(result);
+    desk.update({...(keep.includes("Raspored")?desk.value:original),icons:keep.includes("Ikone")?desk.value.icons:{}});
+    if(!keep.includes("Uvećanje"))zoom.save(100);
+    setProfile?.({...defaults,theme:profile.theme,
+      ...(keep.includes("Stil sučelja")?{look:profile.look}:{}),
+      ...(keep.includes("Stakleni prozori")?{surface:profile.surface}:{}),
+      ...(keep.includes("Tipografija")?{face:profile.face,size:profile.size}:{}),
+      ...(keep.includes("Animacije")?{motion:profile.motion,glide:profile.glide}:{})});
+    if(skip)request?.disable();
+    ask(undefined);stage({});
+    return true;
+  }
+  useEffect(()=>{
+    const listener=(e:Event)=>{
+      e.preventDefault();
+      const detail=(e as CustomEvent<Request>).detail;
+      const bg=current.background;
+      const clean=bg.id==="black" && !bg.mirror && !Object.keys(bg.settings).length &&
+        !current.type.face && !current.type.spacing && current.type.size===100 && current.type.weight===400 &&
+        !current.solid && current.blur===undefined && current.transparency===undefined &&
+        (!current.notice || current.notice==="Usklađene") && (!current.noticeSize||current.noticeSize===100) &&
+        current.palette.id==="original" && !current.palette.tint && !Object.keys(current.motion).length &&
+        zoom.level===100 && JSON.stringify(desk.value)===JSON.stringify(deskSettings(null)) &&
+        (Object.keys(defaults) as (keyof Preferences)[]).every(k=>k==="theme"||defaults[k]===profile[k]);
+      if(clean){detail.unchanged();return;}
+      if(detail.skip)reset([],"",false);
+      else ask(detail);
+    };
+    slot?.addEventListener("request-reset",listener);
+    return ()=>slot?.removeEventListener("request-reset",listener);
+  });
+  useEffect(()=>ask(undefined),[slot,light]);
   const saved = <SavedLooks key={String(light)} names={pair.items.map(row => row.name)} active={pair.selected}
-    choose={selected => save({ ...pair, selected })} rename={name => patch({ name })}
+    choose={activate} rename={name => patch({ name })}
     copy={name => {
-      if (pair.items.length < 10) save({ items: [...pair.items, { ...current, name }], selected: pair.items.length });
+      if (pair.items.length < 10) save({ items: [...pair.items.map((v,i)=>i===pair.selected?{...v,snapshot}:v), { ...current, name, snapshot }], selected: pair.items.length });
     }}
     remove={() => {
-      if (pair.items.length > 1) save({ items: pair.items.filter((_, i) => i !== pair.selected), selected: Math.max(0, pair.selected - 1) });
+      if(pair.items.length>1){
+        const items=pair.items.filter((_,i)=>i!==pair.selected);
+        const selected=Math.max(0,pair.selected-1);
+        save({items,selected});
+        restoreSnapshot(items[selected]!);
+      }
     }} />;
   useEffect(() => {
     const sync = (e: StorageEvent) => {
@@ -196,7 +275,8 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
   useEffect(() => {
     const root = document.documentElement;
     const base = id === "custom" ? (light ? paleColor : darkColor)(choice.color) : light ? "#ffffff" : "#000000";
-    const wash = light ? gradient.replace(/#[0-9a-f]{6}/g, paleStop) : gradient;
+    const direction=choice.mirror ? gradient.replace(/(\d+)deg/,(_,v)=>360-Number(v)+"deg").replace(/at (\d+)%/,(_,v)=>"at "+(100-Number(v))+"%") : gradient;
+    const wash = light ? direction.replace(/#[0-9a-f]{6}/g, paleStop) : direction;
     root.dataset.pageAppearance = "true";
     const strength = id === "black" || id === "custom" ? tune.depth / 100 : Math.min(tune.depth / 50, 1);
     const veil = base + Math.round(255 * (1 - strength)).toString(16).padStart(2, "0");
@@ -212,7 +292,7 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
       root.style.removeProperty("--student-background");
       root.style.removeProperty("--student-light");
     };
-  }, [choice.color, light, id, gradient, tune.depth, tune.texture]);
+  }, [choice.color, choice.mirror, light, id, gradient, tune.depth, tune.texture]);
 
 
   const slider = (field: keyof Tune, label: string) => (
@@ -234,14 +314,16 @@ function PageAppearance({ storage, light, route }: { route: string; storage: str
     </>}
     {slider("depth", "Prijelaz")}
     {slider("texture", "Tekstura")}
+    <button type="button" className="extraToggle" disabled={!tune.depth} aria-pressed={!!choice.mirror} onClick={()=>update({...choice,mirror:!choice.mirror})}>Zrcali smjer prijelaza</button>
     <div>
       <button type="button" onClick={() => update({ ...choice, id: "black", settings: { ...choice.settings, black: { depth: 0, texture: 0 } } })}>{light ? "Čista bijela" : "Čista crna"}</button>
-      <button type="button" onClick={() => update({ ...choice, color: id === "custom" ? (light ? white : initial).color : choice.color, settings: { ...choice.settings, [id]: { depth, texture } } })}>Vrati podlogu</button>
+      <button type="button" onClick={() => update({ ...choice, mirror:false, color: id === "custom" ? (light ? white : initial).color : choice.color, settings: { ...choice.settings, [id]: { depth, texture } } })}>Vrati podlogu</button>
     </div>
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
   return slot ? createPortal(<>{saved}
+    {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
     <AppearanceSections storage={storage} sections={[
       ["Raspored", "Moji zadaci", "M3 4h18v16H3zM3 10h18M12 10v10", <LayoutSettings />],
       ["Ikone", "173 × 27", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],

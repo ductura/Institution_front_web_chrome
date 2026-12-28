@@ -16,22 +16,24 @@ const fonts = [
   ["Sustav", "system-ui, sans-serif"],
 ] as const;
 
-export type PageType = { face: string; size: number; weight: number };
+export type PageType = { spacing?:number; face: string; size: number; weight: number };
 export const originalType: PageType = { face: "", size: 100, weight: 400 };
 
 export function parseType(value: unknown): PageType {
   if (!value || typeof value !== "object") return originalType;
-  const { face, size, weight } = value as Partial<PageType>;
+  const { face, size, weight, spacing } = value as Partial<PageType>;
   return {
+    ...(spacing===3||spacing===6 ? {spacing} : {}),
     face: face && fonts.some(([name]) => face === name) ? face : "",
     size: typeof size === "number" && Number.isInteger(size) && size >= 90 && size <= 130 ? size : 100,
     weight: typeof weight === "number" && Number.isInteger(weight) && weight >= 350 && weight <= 600 ? weight : 400,
   };
 }
 
-export function usePageType({ face, size, weight }: PageType) {
+export function usePageType({ face, size, weight, spacing }: PageType) {
   useEffect(() => {
     const root = document.documentElement;
+    if(spacing)root.dataset.typeSpacing=String(spacing);
     const font = fonts.find(([name]) => name === face);
     if (font) {
       root.dataset.pageFace = face;
@@ -48,13 +50,14 @@ export function usePageType({ face, size, weight }: PageType) {
       root.style.setProperty("--page-type-size", String(size / 100));
     }
     return () => {
+      delete root.dataset.typeSpacing;
       delete root.dataset.pageFace;
       if (root.dataset.profileFace) root.dataset.face = root.dataset.profileFace;
       delete root.dataset.pageWeight;
       delete root.dataset.pageSize;
       for (const key of ["body", "head", "weight", "size"]) root.style.removeProperty("--page-type-" + key);
     };
-  }, [face, size, weight]);
+  }, [face, size, weight, spacing]);
 }
 
 export function PageTypePicker({ value, change, preview=()=>{} }: { preview?:(id?:string)=>void; value: PageType; change: (next: PageType) => void }) {
@@ -76,6 +79,9 @@ export function PageTypePicker({ value, change, preview=()=>{} }: { preview?:(id
       <input type="range" min="350" max="600" step="5" value={value.weight}
         onChange={event => change({ ...value, weight: event.target.valueAsNumber })} />
     </label>
+    <small>Razmak slova</small>
+    <div className="extraRow" role="group" aria-label="Razmak slova">{["Zadano","Šire","Najšire"].map((name,i)=>
+      <button key={name} type="button" aria-pressed={(value.spacing??0)===i*3} onClick={()=>change({...value,spacing:i*3})}>{name}</button>)}</div>
     <button type="button" onClick={() => change(originalType)}>Vrati tipografiju</button>
   </fieldset>;
 }

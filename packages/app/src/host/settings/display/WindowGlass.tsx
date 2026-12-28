@@ -6,9 +6,10 @@ import { selected, type Palette } from "./PagePalette";
 
 const notices = ["Usklađene", "Istaknute", "Neutralne"] as const;
 type Notice = typeof notices[number];
-export type Glass = { notice?: Notice; solid?: boolean; transparency?: number; blur?: number };
+export type Glass = { noticeSize?:number; notice?: Notice; solid?: boolean; transparency?: number; blur?: number };
 const valid = (n: unknown, max: number) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max ? n : undefined;
 export const readGlass = (row: Glass): Glass => ({
+  ...(row.noticeSize===90||row.noticeSize===115 ? {noticeSize:row.noticeSize} : {}),
   notice: row.notice && notices.includes(row.notice) ? row.notice : undefined,
   solid: row.solid === true, transparency: valid(row.transparency, 100), blur: valid(row.blur, 48),
 });
@@ -21,7 +22,7 @@ function paint(transparency:number,blur:number) {
   style.setProperty("--window-shine", String(Math.min(1,(100-transparency)/50)));
 }
 export function useWindowGlass(value: Glass & {palette:Palette}, light: boolean) {
-  const {palette,notice} = value;
+  const {palette,notice,noticeSize} = value;
   const color = selected(palette)[light ? 3 : 2];
   useEffect(()=>{
     const root=document.documentElement;
@@ -29,13 +30,15 @@ export function useWindowGlass(value: Glass & {palette:Palette}, light: boolean)
       root.style.setProperty("--window-color",color);
       root.style.setProperty("--window-tone",(5+palette.tint*.09)+"%");
     }
+    if(noticeSize && noticeSize!==100)root.style.setProperty("--notice-scale",String(noticeSize/100));
     root.dataset.notice=notice ?? notices[0];
     return ()=>{
+      root.style.removeProperty("--notice-scale");
       delete root.dataset.notice;
       root.style.removeProperty("--window-color");
       root.style.removeProperty("--window-tone");
     };
-  },[palette.id,palette.tint,color,notice]);
+  },[palette.id,palette.tint,color,notice,noticeSize]);
   const { solid, transparency = light ? 12 : 18, blur = 22 } = value;
   useEffect(() => {
     const root = document.documentElement;
@@ -105,6 +108,10 @@ export function WindowGlass({ value, light, change }: { value: Glass; light: boo
       Stakleni prozori<span aria-hidden="true" />
     </button>
     {!value.solid && <>
+      <section className="extraRow" role="group" aria-label="Predlošci stakla">
+        {([["Bistro",65,6],["Matirano",30,34],["Gusto",8,18]] as const).map(([name,t,b])=>
+          <button type="button" key={name} aria-pressed={transparency===t&&blur===b} onClick={()=>change({transparency:t,blur:b})}>{name}</button>)}
+      </section>
       <label><span>Prozirnost <span aria-hidden="true">{transparency}%</span></span>
         {slider("transparency",100," %")}
       </label>
@@ -130,6 +137,10 @@ export function NoticeSettings({value,change,preview}:{value:Glass;change:(v:Gla
         aria-pressed={(value.notice ?? notices[0])===notice}
         onPointerEnter={e=>{if(e.pointerType==="mouse")preview(notice);}}
         onPointerLeave={()=>preview()} onClick={()=>{preview();change({notice});}}>{notice}</button>)}
+    </div>
+    <small>Veličina teksta obavijesti</small>
+    <div className="extraRow" role="group" aria-label="Veličina teksta obavijesti">
+      {[90,100,115].map(n=><button type="button" key={n} aria-pressed={(value.noticeSize??100)===n} onClick={()=>change({noticeSize:n})}>{n}%</button>)}
     </div>
     <div className="noticeSample"><strong>Primjer obavijesti</strong><span>Rad je spremljen.</span></div>
   </div>;
