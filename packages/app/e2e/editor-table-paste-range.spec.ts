@@ -1,3 +1,4 @@
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { openClipboardWork, putOnClipboard } from "./fixtures/clipboard-work";
 import { expect, test } from "./fixtures/test";
 
@@ -66,4 +67,31 @@ test("ED-POB-86: cancelling leaves B3 intact, accepting expands the table in one
   expect(changes().map(event => event.external)).toStrictEqual(["other", undefined, undefined]);
   expect(stored()).toBe(accepted);
   expect(await replayed()).toBe(accepted);
+});
+
+test("ED-POB-86: a Word HTML column without plain text is one signed v5 paste", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const nodes = FIXTURE_V4.nodes.filter(node => node.type === "table" || (node.type === "paragraph" && !node.children.length));
+  const { editor, seen, stored, replayed } = await openClipboardWork(page, context, nodes);
+  const initial = stored();
+  const table = editor.locator('[data-atom="table"]').first();
+  const cell = table.locator('[data-row="2"][data-col="1"]');
+  const changes = () => seen.filter(event => event.json.includes('"rows"'));
+  await cell.click();
+  await page.evaluate(async () => {
+    const html = '<table xmlns:w="urn:schemas-microsoft-com:office:word"><tr><td><p>Žito</p></td></tr><tr><td>Mlin</td></tr></table>';
+    await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }) })]);
+  });
+  page.once("dialog", dialog => dialog.accept());
+  await page.keyboard.press("Control+v");
+  await expect(table.locator('[data-row="2"][data-col]')).toHaveText(["Drugi Grad", "Žito", "9 %"]);
+  await expect(table.locator('[data-row="3"][data-col]')).toHaveText(["", "Mlin", ""]);
+  await expect.poll(() => changes().map(event => event.source), { timeout: 30_000 }).toEqual(["paste"]);
+  expect(changes()[0]!.external).toBe("word");
+  expect(stored()).toContain("Mlin");
+  expect(await replayed()).toBe(stored());
+  await page.keyboard.press("Control+z");
+  await expect.poll(stored, { timeout: 30_000 }).toBe(initial);
+  expect(changes().map(event => event.source)).toEqual(["paste", "unattributed"]);
+  expect(await replayed()).toBe(initial);
 });
