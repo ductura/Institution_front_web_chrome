@@ -16,10 +16,30 @@
 .center p{opacity:.78;line-height:1.65;margin:6px 0 18px}
 .center section button,.center section a{width:100%;padding:16px;margin:9px 0;background:color-mix(in srgb,currentColor 6%,transparent)}
 .center :is(button,a):hover,.center button[aria-current]{background:color-mix(in srgb,currentColor 13%,transparent)}
+.center nav select{display:none}
+.center .body{grid-template-columns: minmax(246px,32%) minmax(0,1fr)}
+.center nav{padding:10px;display:flex;flex-direction:column;gap:2px}
+.center nav button{min-height:42px}
+.center section button,.center section a{padding:14px 16px}
+.center section button span,.center section a span{font-size:17px;opacity:.7}
+.center .identity,.center .preview{display:flex;align-items:center;gap:14px;padding:18px;margin-bottom:18px;border-radius:18px;background:linear-gradient(125deg,color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 3%,transparent))}
+.identity b{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:50%;font-size:17px;letter-spacing:-.03em;color:var(--card);background:var(--ink)}
+.center section small{display:block;color:var(--ink-2);font-size:13px}
+.center .preview{flex-wrap:wrap;justify-content:space-between}
+.center .preview strong{font-size:28px;font-variant-numeric:tabular-nums}
+.center .preview button{display:inline-flex;width:auto;margin:0;padding:9px 12px}
+.center .preview button[aria-pressed=true]{color:var(--card);background:var(--ink)}
+.center summary{cursor:pointer;padding:12px 0}
+.center section p[role=status]{padding:12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent)}
+@media(prefers-reduced-motion:no-preference){
+:global(html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce])) .center section{animation:appear .21s ease both}
+@keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
 @media(max-width:680px){
-.body{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
-.center nav{display:flex;gap:6px;padding:10px;overflow-x:auto;scrollbar-width:thin}
-.center nav input{display:none}
-.center nav button{flex:none;width:auto;white-space:nowrap}
+.center .body{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+.center nav{display:block;padding:10px 16px}
+.center nav input,.center nav button,.center nav p{display:none}
+.center nav select{display:block;width:100%;min-height:42px;border:0;border-radius:12px;font:inherit;background:var(--card);color:var(--ink);padding:8px 12px}
 .center section{padding:18px}
+.center section h2{margin-bottom:16px;font-size:20px}
 }

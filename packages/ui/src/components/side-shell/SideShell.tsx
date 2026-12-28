@@ -1,5 +1,6 @@
 "use client";
 
+import {useRailPreferences} from "./RailPreferences";
 import {AccountCenter} from "./AccountCenter";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
@@ -77,6 +78,8 @@ export type SideShellProps = {
   context?: string | null;
   /** The profile settings ("Postavke profila"): the first row of the account menu, a quiet link in the phone's foot. */
   profile?: SideShellItem | null;
+  railOwner?:string;
+  writing?:ReactNode;
   settingsCenter?: "preview"|"account";
   /** Quiet links of the foot ("Kako Ductura radi", "Izjava o pristupačnosti"). */
   links?: readonly SideShellItem[];
@@ -188,7 +191,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, settingsCenter, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -207,9 +210,14 @@ export function SideShell({
   }, []);
   const [hint, setHint] = useState(false);
   const [move, setMove] = useState<"widen" | "narrow">("widen");
-  const moreItems = items.filter((item) => item.group === "more");
-  const mainItems = items.filter((item) => item.group !== "more");
+  const prefs=useRailPreferences(railOwner,role,items,current);
+  const moreItems = prefs.more;
+  const mainItems = prefs.primary;
   const [groupOpen, setGroupOpen] = useState(() => groupStartsOpen(moreItems.map((item) => item.href), current));
+  const insideMore=moreItems.some(item=>item.href===current);
+  useEffect(()=>{
+    if(prefs.loaded)setGroupOpen(moreItems.length>0&&(prefs.savedGroup?prefs.prefs.more:insideMore));
+  },[prefs.loaded,current,insideMore,role,railOwner]);
   const shellRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const avatarRef = useRef<HTMLDivElement>(null);
@@ -373,6 +381,28 @@ export function SideShell({
     writeMemory(localStore(), modeRef.current, { width: last, wide: isWide(next) });
   };
 
+  useEffect(()=>{
+    if(!prefs.prefs.fold||mode!=="desktop"||dragging||menuOpen||prefs.modal||center)return;
+    const side=shellRef.current?.querySelector("aside");
+    if(!side)return;
+    let timer:number|undefined;
+    function enter(){window.clearTimeout(timer);if(!isWide(widthRef.current))apply(lastWideRef.current);}
+    function leave(){
+      window.clearTimeout(timer);
+      timer=window.setTimeout(()=>{
+        if(!side?.matches(":hover,:focus-within")&&!document.querySelector("dialog[open]"))apply(RAIL_MIN);
+      },450);
+    }
+    leave();
+    side.addEventListener("mouseenter",enter);side.addEventListener("focusin",enter);
+    side.addEventListener("mouseleave",leave);side.addEventListener("focusout",leave);
+    return ()=>{
+      window.clearTimeout(timer);
+      side.removeEventListener("mouseenter",enter);side.removeEventListener("focusin",enter);
+      side.removeEventListener("mouseleave",leave);side.removeEventListener("focusout",leave);
+    };
+  },[prefs.prefs.fold,mode,dragging,menuOpen,!!prefs.modal,center,apply]);
+
   // "[" folds or widens the rail, like the fold button (Daniel 3. 12.). Only while the focus is in the side
   // bar (WCAG 2.1.4: a one-key shortcut must not fire from the page), and never while the person is typing.
   const onSideKey = (event: ReactKeyboardEvent<HTMLElement>) => {
@@ -525,7 +555,7 @@ export function SideShell({
     if (event.key === "Escape" && groupOpen) {
       event.preventDefault();
       hideFlyout();
-      setGroupOpen(false);
+      setGroupOpen(false);prefs.remember(false);
       event.currentTarget.querySelector<HTMLElement>(`.${styles.groupTitle}`)?.focus();
       return;
     }
@@ -625,7 +655,7 @@ export function SideShell({
     nav.dataset.glow = "on";
     const frame = window.requestAnimationFrame(() => { nav.dataset.settled = "true"; });
     return () => window.cancelAnimationFrame(frame);
-  }, [current, items, pins, groupOpen, ready, rail, wide]);
+  }, [current, items, pins, groupOpen, ready, rail, wide, prefs.prefs]);
   // Daniel 3. 12.: when the places scroll, the edge they scroll past fades, so the rail stays quiet.
   const fadeEdges = () => {
     const nav = navRef.current;
@@ -659,10 +689,17 @@ export function SideShell({
   // The scrollbar shows while the places move (variant 2, Daniel 3. 12.) and fades a moment after.
   const scrollQuiet = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(scrollQuiet.current), []);
+  const scrollKey=prefs.loaded?prefs.scope+".scroll."+(groupOpen?"more":"main"):"";
+  useLayoutEffect(()=>{
+    const nav=navRef.current;
+    if(!scrollKey||!nav)return;
+    try{nav.scrollTop=Number(sessionStorage.getItem(scrollKey))||0;}catch{ /* Navigation still works. */ }
+  },[scrollKey]);
   const onNavScroll = () => {
     fadeEdges();
     const nav = navRef.current;
     if (!nav) return;
+    if(scrollKey)try{sessionStorage.setItem(scrollKey,String(nav.scrollTop));}catch{ /* Session storage unavailable. */ }
     nav.dataset.moving = "true";
     clearTimeout(scrollQuiet.current);
     scrollQuiet.current = setTimeout(() => { delete nav.dataset.moving; }, 700);
@@ -718,10 +755,11 @@ export function SideShell({
 
   // A pin wears its own letters on its own tone (variant C, Daniel 3. 12.), so five works tell apart at a glance.
   const renderItem = (item: SideShellItem, pin?: number) => {
+    if(pin===undefined&&writing&&(wide||mobile)&&item.href.endsWith("/student/nastavi-pisati"))return <div key={item.href} onContextMenu={e=>{if(railOwner&&!e.shiftKey){e.preventDefault();prefs.select(item.href);}}}>{writing}</div>;
     const count = item.count ?? 0;
     const text = badgeText(count);
     return (
-      <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined} data-pin={pin}
+      <a key={item.href} href={item.href} onContextMenu={railOwner&&pin===undefined?e=>{if(!e.shiftKey){e.preventDefault();hideFlyout();prefs.select(item.href);}}:undefined} aria-current={current === item.href ? "page" : undefined} data-pin={pin}
         aria-describedby={pin !== undefined && (onPinMove || onPinRemove) ? pinHintId : undefined}
         style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label, railIconFor(item.href), text)}>
         <span className={styles.ico}>
@@ -737,6 +775,12 @@ export function SideShell({
       </a>
     );
   };
+  const extraGroup=(title:string,list:readonly SideShellItem[])=>list.length?<div className={styles.pins} role="group" aria-label={title}>
+    <span className={styles.pinsTitle} aria-hidden="true">{title}</span>
+    {list.map(item=>renderItem(item))}
+  </div>:null;
+  const primaryRows=<>{mainItems.map((item)=>renderItem(item))}{extraGroup("Favoriti",prefs.stars)}
+    {(wide||mobile)&&extraGroup(prefs.prefs.smart==="recent"?"Nedavno otvoreno":"Najčešće",prefs.smart)}</>;
   // The places of one section form a group under its name, the way the pinned places do.
   const renderPlaces = (list: readonly SideShellItem[]) => {
     const rows: ReactNode[] = [];
@@ -817,6 +861,7 @@ export function SideShell({
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
+      {prefs.modal}
       {center&&settingsCenter&&profile&&<AccountCenter profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
       <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
@@ -868,19 +913,22 @@ export function SideShell({
                 <>
                   {/* Daniel 3. 12. (O3): "Ostalo" swaps the places; "Natrag" stays where "Ostalo" was, under a thin line. */}
                   <div className={styles.views}>
-                    <div className={styles.view} data-view="main" data-shown={showMore ? "false" : "true"} inert={showMore}>{mainItems.map((item) => renderItem(item))}</div>
+                    <div className={styles.view} data-view="main" data-shown={showMore ? "false" : "true"} inert={showMore}>{primaryRows}</div>
                     <div id={groupId} className={styles.view} data-view="more" data-shown={showMore ? "true" : "false"} inert={!showMore}>{renderPlaces(moreItems)}</div>
                   </div>
                   {pinRows}
                   <span className={styles.sep} aria-hidden="true" />
                   <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId} aria-label={groupOpen ? railText.back : railText.more}
-                    onClick={() => { hideFlyout(); setGroupOpen((was) => !was); }} {...flyoutEvents(groupOpen ? railText.back : railText.more, groupOpen ? "back" : "more")}>
+                    onClick={() => { hideFlyout(); setGroupOpen(!groupOpen);prefs.remember(!groupOpen); }} {...flyoutEvents(groupOpen ? railText.back : railText.more, groupOpen ? "back" : "more")}>
                     <RailArt name={groupOpen ? "back" : "more"} className={styles.art} />
                     <span className={styles.label}>{groupOpen ? railText.back : railText.more}</span>
                     {groupOpen ? null : <RailIcon name="chevron" className={styles.chev} />}
                   </button>
                 </>
-              ) : <>{mainItems.map((item) => renderItem(item))}{pinRows}</>}
+              ) : <>{primaryRows}{pinRows}</>}
+              {railOwner&&<button type="button" className={styles.groupTitle} aria-label="Uredi navigaciju" aria-haspopup="dialog" onClick={()=>{hideFlyout();prefs.select("");}} {...flyoutEvents("Uredi navigaciju","settings")}>
+                <RailArt name="settings" className={styles.art}/><span className={styles.label}>Uredi navigaciju</span>
+              </button>}
             </nav>
           ) : null}
           <div className={styles.foot}>
@@ -900,27 +948,33 @@ export function SideShell({
                       </span>
                     </button>
                     {/* M3 C (Daniel 3. 12.): the person on top, the rows with their icons, "Odjava" at the bottom. */}
-                    <div id={menuId} className={styles.izb} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen} onKeyDown={onMenuKey}>
+                    <div id={menuId} className={styles.izb} data-center={settingsCenter} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen} onKeyDown={onMenuKey}>
                       {person !== null ? (
                         <div className={styles.izbFace}>
                           <Face person={person} large />
                           <span className={styles.izbName}>{person.name}</span>
                           <span className={styles.izbRole}>
-                            {person.role}
+                            {person.role}{person.status&&settingsCenter?<span className={styles.accountStatus}> · {person.status.label}</span>:null}
                             {context ? <><br />{context}</> : null}
                           </span>
                           <span className={styles.izbLine} aria-hidden="true" />
                         </div>
                       ) : null}
                       {profile !== null ? (
-                        <>{settingsCenter&&<button type="button" className={styles.izbItem} aria-haspopup="dialog" onClick={openCenter}><svg className={styles.izbArt} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6"/></svg>Sve postavke</button>}
+                        <>{settingsCenter&&<button type="button" className={styles.izbItem} aria-haspopup="dialog" onClick={openCenter}><RailArt name="settings" className={styles.izbArt} /><span>Sve postavke</span><span className={styles.accountArrow} aria-hidden="true">→</span></button>}
                         <a className={styles.izbItem} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>
                           <RailArt name={railIconFor(profile.href)} className={styles.izbArt} />
                           <span>{profile.label}</span>
                         </a></>
                       ) : null}
+                      {settingsCenter&&<button type="button" className={styles.izbItem} onClick={()=>{
+                        setMenuOpen(false);
+                        setOpen(false);
+                        window.dispatchEvent(new CustomEvent("ductura:appearance",{detail:"Radni prostori"}));
+                      }}><RailArt name="workspace" className={styles.izbArt}/><span>Radni prostori</span></button>}
                       {/* TEMA-1: the replay prototype's "Okvir" choice, Grafit or Svijetli, in place of the old "Tema: tamna" row. */}
                       <ThemeSwitch showLabel text={railText} className={styles.izbTheme} />
+                      {settingsCenter&&links.length>0&&<span className={styles.accountHeading}>Pomoć i informacije</span>}
                       {links.map((link) => (
                         <a key={link.href} className={styles.izbItem} href={link.href}
                           aria-current={current === link.href ? "page" : undefined}>

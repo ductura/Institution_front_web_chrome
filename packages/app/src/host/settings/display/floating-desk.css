@@ -71,3 +71,8 @@ html .appearancePanel .floatSettings p,html .appearancePanel .protectLook p{marg
 .widgetEdit input:checked:before{background:var(--card);transform:translateX(14px)}
 .widgetEdit footer button{padding-inline:13px}
 @media(prefers-reduced-motion:no-preference){.widgetEdit input:before{transition:transform .18s ease}}
+.widgetEdit .widgetScale{display:grid;justify-items:center;gap:4px;transition:background .16s ease}
+.widgetEdit .widgetScale svg{max-width:100%}
+.widgetEdit .widgetScale[aria-pressed=true]{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 42%,transparent)}
+.widgetEdit button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.widgetEdit .widgetScale{transition:none}}

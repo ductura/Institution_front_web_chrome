@@ -43,6 +43,8 @@ import { statusLabel } from "./settings/profile/ProfileFaceSettings";
 import { EditorGlass, StudentBackground } from "./settings/display/StudentBackground";
 import { AppearanceButton } from "./settings/display/Appearance";
 import { useRememberWorkspace } from "./student/courses/WorksPage.resume";
+import { WritingMenu } from "./student/work/WritingMenu";
+import { studentPlaces } from "./student/work/writing-places";
 import { ReturnContext, ShellReturnScroll, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
@@ -191,6 +193,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground accounts={accounts} account key={owner} owner={owner} route={screenRoute} role={bar ?? role ?? "operator"} />}
         <WithPins>{(pins) => (
         <SideShell settingsCenter={ended||ownMain||ownsSearch?undefined:"account"}
+          railOwner={ended?undefined:owner}
+          writing={!ended&&role==="student"&&owner?<WritingMenu key={owner} owner={owner} base={base} workspace={link("/student/nastavi-pisati")} current={current==="/student/nastavi-pisati"}/>:undefined}
           role={role}
           name={t.app.name}
           homeHref={link(homeHref(role))}
@@ -198,7 +202,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={places.map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
+          items={(bar==="student"?studentPlaces(places,catalogues.app.pages.conversations):places).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
           pins={ended ? [] : pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           onPinMove={pins.move}
           onPinRemove={pins.remove}

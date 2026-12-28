@@ -1,4 +1,5 @@
 "use client";
+import {AppearanceIcon} from "./AppearanceIcon";
 import {useGuideHints} from "./GuideHints";
 import {AppearanceGuide} from "./AppearanceGuide";
 import {AppearanceFinder} from "./AppearanceFinder";
@@ -118,9 +119,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       return [label,<div key={title} className="settingsPart" tabIndex={all?-1:undefined} data-current={current || undefined} data-inline={all || undefined}>
         <button ref={title==="Raspored"?first:undefined} type="button" className="sectionLink" data-section={title} aria-expanded={all || current} disabled={all}
           onClick={()=>openPart(current ? "" : title)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d={current ? "M20 12H4m7-7-7 7 7 7" : icon}/>
-          </svg>
+          <AppearanceIcon title={current?"Natrag":title} fallback={icon}/>
           <span>{title}</span>
           {!all && <span className="sectionHint">{current ? "Natrag" : hint}</span>}
           {!all && !current && <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>}

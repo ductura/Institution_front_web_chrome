@@ -1307,7 +1307,7 @@ html .appearancePanel input[type=range], html .quickAppearance .lookPopover inpu
 .extraAppearance[open] summary::after { content:"−"; }
 .extraAppearance summary::-webkit-details-marker { display:none; }
 .appearancePanel .inner > p { font-size:12px; line-height:1.55; margin:18px 0 4px; }
-.appearancePanel .motionCatalogue:not([open]) summary::before { content:""; width:20px; height:20px; background:var(--panel-accent); clip-path:polygon(15% 12%,85% 50%,15% 88%,15% 12%,24% 28%,24% 72%,67% 50%,24% 28%); }
+.appearancePanel .motionCatalogue summary > svg { flex:none; color:var(--panel-accent); }
 @media(max-width:370px) {
   .appearancePanel .sectionLink { gap:7px; }
   .appearancePanel .sectionContents .glassSettings label { flex-wrap:wrap; }

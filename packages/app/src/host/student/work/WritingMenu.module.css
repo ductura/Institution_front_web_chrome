@@ -1,0 +1,11 @@
+.writing{min-width:0;width:100%;color:var(--ink-2)}
+.writing>button{display:flex;width:100%;align-items:center;text-align:left;gap:var(--gap,10px);min-height:var(--row,38px);padding:var(--space-1,4px) var(--pad-x,12px);border:0;border-radius:var(--radius-control,12px);background:none;color:inherit;font:400 var(--fs-ui)/1.2 var(--ff-ui);cursor:pointer}
+.writing>button:hover,.writing>button[aria-current]{background:var(--hover);color:var(--ink)}
+.writing>button span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.writing>button svg{flex:none}
+.icon{width:21px;height:21px}
+.writing>button[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+.writing .options{margin:2px 0 6px;padding:4px 5px 4px 20px;display:grid;min-width:0;background:color-mix(in srgb,currentColor 4%,transparent);border-radius:14px}
+.writing .options a{display:grid;justify-content:start;gap:3px;white-space:normal;overflow-wrap:anywhere;min-width:0;font-size:var(--fs-ui)}
+.options small{opacity:.76;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.writing>button svg:last-child{transition:transform .2s ease}}

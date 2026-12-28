@@ -47,7 +47,7 @@ export function useSectionShortcuts(storage:string,editor=false) {
   const [temporary,warn] = useState(false);
   const [target,jump] = useState("");
   useEffect(()=>{
-    const visit=(e:Event)=>{if(e instanceof CustomEvent&&typeof e.detail==="string"&&!editor&&["Obavijesti","Pristupačnost","Pametne radnje","Sinkronizacija","Tipografija","Pozadina","Widgeti i prozori","Moj račun"].includes(e.detail))jump(e.detail);};
+    const visit=(e:Event)=>{if(e instanceof CustomEvent&&typeof e.detail==="string"&&!editor&&["Obavijesti","Pristupačnost","Pametne radnje","Radni prostori","Zaključavanje izgleda","Pametne teme","Uvećanje prikaza","Boje i akcenti","Sinkronizacija","Tipografija","Pozadina","Widgeti i prozori","Moj račun"].includes(e.detail))jump(e.detail);};
     window.addEventListener("ductura:appearance",visit);
     return ()=>window.removeEventListener("ductura:appearance",visit);
   },[editor]);

@@ -320,7 +320,12 @@ function WidgetOptions({button,title,box,patch,close}:{button:HTMLButtonElement;
     <div className="widgetChoices">
       <fieldset><legend>Veličina prozora</legend>
         <div>{([["Mala",240,200],["Srednja",310,300],["Velika",420,410]] as const).map(([label,width,height])=>
-          <button type="button" key={label} aria-pressed={box.width===width&&box.height===height} onClick={()=>patch({width,height})}>{label}</button>)}</div>
+          <button type="button" key={label} aria-pressed={box.width===width&&box.height===height} onClick={()=>patch({width,height})} className="widgetScale">
+          <svg aria-hidden="true" viewBox="0 0 48 34" width="48" height="34" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="2" y="2" width="44" height="30" rx="5" opacity=".23"/>
+            <rect x="6" y={28-height/18} width={width/12} height={height/18} rx="3" fill="currentColor" fillOpacity=".14"/>
+            <path d={`M10 ${32-height/18}h${width/12-8}`} strokeLinecap="round"/>
+          </svg>{label}</button>)}</div>
       </fieldset>
       <fieldset><legend>Ton prozora</legend>
         <div>{["Tema","Plava","Kadulja"].map((tone,i)=><button type="button" key={tone} aria-pressed={(box.tone??0)===i} onClick={()=>patch({tone:i})}><span aria-hidden="true"/>{tone}</button>)}</div>

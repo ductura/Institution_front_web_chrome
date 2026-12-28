@@ -7,7 +7,7 @@ const paths={
   rename:"m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4",copy:"M9 8h11v13H9zM15 5V3H4v13h2",
 };
 export function LibraryIcon({name}:{name:keyof typeof paths}){
-  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.65"><path d={paths[name]}/></svg>;
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75"><path d={paths[name]}/></svg>;
 }
 export function LookSwatch({tone}:{tone?:string}){
   return <span className="lookSample" aria-hidden="true" style={{color:tone}}>
