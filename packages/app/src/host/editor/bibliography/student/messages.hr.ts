@@ -114,6 +114,7 @@ export const bibliographyStudentHr = {
   importMore: (n: number) => `Još ${n} zapisa`,
   importRun: "Uvezi",
   importCancel: "Odustani",
+  importRefused: "Izvori nisu dodani. Unos je ostao u prozoru. Pokušajte ponovno.",
   importNone: "Nema prepoznatih izvora. Provjerite oblik zapisa.",
   imported: (n: number, skipped: number) => `Uvezeno: ${n}, preskočeno duplikata: ${skipped}.`,
   importedIncomplete: (n: number) => ` Čeka vašu odluku: ${n}.`,
