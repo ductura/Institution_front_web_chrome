@@ -111,11 +111,11 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
       const result = await withSettledSheet(target.documentId, async () => {
         if (!confirm) return "show" as const;
         const valid = async () => {
-          if (!session || !session.current() || !readOnline(window)) return false;
+          if (!session || !session.current() || !readOnline(globalThis.window)) return false;
           const [current, fresh, declaration, same] = await Promise.all([
             readTarget(assignmentId), refreshTiming(), serverGate(assignmentId), session.sameSession(),
           ]);
-          return live.current && same && session.current() && readOnline(window)
+          return live.current && same && session.current() && readOnline(globalThis.window)
             && unchanged(target, current) && opensSending(declaration) && declaration.kind === gate.kind
             && fresh.kind === timing.kind && deadlineNow(fresh, dueAt) === due && (!due || Date.parse(due) >= Date.now());
         };
