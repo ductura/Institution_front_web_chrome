@@ -7,6 +7,7 @@ import "./appearance-settings-reading.css";
 const options = [
   ["focus", "Istaknuti fokus", "Deblji okvir pri kretanju tipkom Tab."],
   ["links", "Podcrtane poveznice", "Prepoznaj poveznice i bez boje."],
+  ["targets", "Veći gumbi", "Osiguraj najmanje 44 px za dodir glavnih kontrola."],
   ["contrast", "Jači kontrast teksta", "Jasnije pročitaj datume i sitne opise."],
 ] as const;
 export type Reading = Partial<Record<typeof options[number][0], boolean>>;
@@ -41,12 +42,12 @@ export function ReadingSettings({value,change,preview}:{
       const next = parseReading({...value,[key]:!value?.[key]});
       return <button type="button" role="switch" aria-label={title} aria-checked={!!value?.[key]}
         data-reading-option={key} key={key}
-        onPointerEnter={e=>{if(e.pointerType==="mouse"){area.show(key);preview(next??{});}}}
-        onPointerLeave={()=>{area.show();preview();}} onClick={()=>{area.show(key,true);change(next);}}>
+        onPointerEnter={e=>{if(e.pointerType==="mouse"){area.show(key==="targets"?"focus":key);preview(next??{});}}}
+        onPointerLeave={()=>{area.show();preview();}} onClick={()=>{area.show(key==="targets"?"focus":key,true);change(next);}}>
         <span>{title}<small>{description}</small></span><i aria-hidden="true"/>
       </button>;
     })}
-    <ReadingAudit />
+    <ReadingAudit value={value} change={change}/>
     <small className="readingContrastNote">Pojačani kontrast iz profila ostaje uključen.</small>
     <button className="extraToggle" type="button" disabled={!value} onClick={()=>change()}>Vrati zadanu čitljivost</button>
   </fieldset>;

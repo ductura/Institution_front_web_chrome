@@ -255,6 +255,7 @@ export function useCardFields(props:Props){
     try{
       if(Object.keys(data).length)localStorage.setItem(key,JSON.stringify(data));
       else localStorage.removeItem(key);
+      window.dispatchEvent(new CustomEvent("ductura:visual-change",{detail:key}));
       warn(false);
     }catch{warn(true);}
   }

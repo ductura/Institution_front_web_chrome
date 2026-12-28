@@ -7,3 +7,8 @@ html .iconChooser .artTools button {min-width:0;min-height:44px;border-radius:12
 @keyframes icon-lift {50%{translate:0 -3px}}
 @keyframes icon-twist {35%{rotate:-14deg}70%{rotate:8deg}}
 @keyframes icon-pulse {50%{opacity:.45}}
+html .iconChooser .artTools .artColors {display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:4px}
+html .iconChooser .artTools .artColors button{padding:0;display:grid;place-items:center}
+html .iconChooser .artTools .artColors i {display:block;width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1px var(--appearance-line)}
+html .iconChooser .artTools label:has(input[type=checkbox]){display:grid;grid-template-columns:24px minmax(0,1fr)}
+html .iconChooser .artTools input[type=checkbox]{appearance:auto;width:20px;height:20px;min-height:20px;accent-color:var(--panel-accent);margin:0}

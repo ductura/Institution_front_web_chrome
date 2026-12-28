@@ -161,3 +161,11 @@ html .deskGridFrame [data-grid-key=filters] .gridBody [role=group]{flex-wrap:wra
 html .deskGridFrame [data-grid-key=filters] .gridBody [role=group] button{white-space:normal;overflow-wrap:anywhere}
 html .deskGridFrame .gridBody{overflow-wrap:anywhere;max-inline-size:100%}
 html .deskGridFrame .gridHead button:focus-visible{outline-offset:-3px}
+.deskGrid[data-guides]{
+  position:relative;overflow:clip;overflow-clip-margin:8px;
+  background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--page-accent,currentColor) 16%,transparent) 0 1px,transparent 1px calc((100% + 16px) / 12));
+}
+.deskGrid[data-guides] [data-grid-key]:is([data-guide],[data-drop])::before{
+  content:"";position:absolute;right:0;bottom:0;pointer-events:none;width:200vw;height:200vh;
+  border-right:1px dashed var(--page-accent,currentColor);border-bottom:1px dashed var(--page-accent,currentColor);
+}

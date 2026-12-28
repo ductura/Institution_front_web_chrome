@@ -42,6 +42,7 @@ export function IconSelection({target}:{target?:{key:string;label:string}}={}){
   const [slot,pick]=useState<Slot>(target?.key ?? "find");
   const [row,browse]=useState(Math.floor((value.icons[slot] ?? (target?related[0]??0:presets[slot]??0)*27)/27));
   const [query,filter]=useState("");
+  const [allMarks,applyAll]=useState(false);
   const source=query.trim()||tab==="Sve"?glyphs.map((_,i)=>i):tab===home?related:tab==="Omiljene"?favorites:recent;
   const found=source.map(i=>({i,name:glyphs[i]![0],group:glyphs[i]![1]})).filter(x=>
     (x.name+" "+x.group).toLocaleLowerCase("hr").includes(query.trim().toLocaleLowerCase("hr")));
@@ -93,8 +94,10 @@ export function IconSelection({target}:{target?:{key:string;label:string}}={}){
       <details className="artTools">
         <summary>Kompleti za brze radnje</summary>
         <small>Primijeni isti stil na pet ikona brzog odabira.</small>
+        <label><input type="checkbox" checked={allMarks} onChange={e=>applyAll(e.currentTarget.checked)}/> Uključi i ostale promijenjene ikone</label>
         <div>{[1,2,7,21].map(i=><button type="button" key={i} onClick={()=>{
           const icons={...value.icons};
+          if(allMarks)for(const [id,n] of Object.entries(icons))if(n!==undefined)icons[id]=Math.floor(n/27)*27+i;
           for(const [id,n] of Object.entries(presets))icons[id]=Math.floor((icons[id]??n*27)/27)*27+i;
           update({icons});
         }}>{treatments[i]}</button>)}</div>

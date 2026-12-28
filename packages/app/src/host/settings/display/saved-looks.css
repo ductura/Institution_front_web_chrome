@@ -126,3 +126,14 @@ html .savedLooks .lookLibrary .galleryCode textarea {
   border:0;border-radius:12px;background:var(--libraryWash);color:inherit;padding:12px;
 }
 html .savedLooks .lookLibrary button.galleryReceived {background:var(--libraryWash)}
+html .savedLooks .lookLibrary .galleryCommunity {background:var(--libraryWash);color:var(--libraryAccent)}
+.sharedGallery,.sharedTiles {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.sharedTiles {overflow:auto;overscroll-behavior:contain;max-height:40dvh}
+.sharedTiles>div {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;align-items:center}
+html .savedLooks .sharedTiles button:first-child {display:flex;align-items:center;text-align:start;padding:10px;gap:12px;background:var(--libraryWash)}
+.sharedTiles button:first-child>span:first-child {width:24px;height:24px;border-radius:50%;flex:none}
+.sharedTiles button:first-child>span:last-child {display:grid;min-width:0;overflow-wrap:anywhere}
+.sharedTiles button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--libraryAccent);color:var(--libraryAccent)}
+html .savedLooks .sharedGallery label {height:auto;white-space:normal;margin:0}
+html .savedLooks .sharedGallery .publishConsent {display:flex;align-items:center;gap:12px}
+html .savedLooks .sharedGallery .publishConsent input {width:22px;height:22px;min-height:0;flex:none;appearance:auto;accent-color:var(--libraryAccent)}

@@ -39,3 +39,19 @@ html .appearancePanel .readingSettings [role=switch] {
 html .appearancePanel .readingAudit {min-width:0;padding:12px;border-radius:14px;background:var(--appearance-wash);line-height:1.45}
 html .appearancePanel .readingAudit summary {cursor:pointer;overflow-wrap:anywhere}
 html .appearancePanel .readingAudit [role=status] {display:grid;gap:6px;padding-top:12px}
+html .appearancePanel .auditSummary,html .appearancePanel .auditSummary>div {
+  display:grid;gap:6px;min-width:0;overflow-wrap:anywhere;
+}
+html .appearancePanel .auditSummary>div{padding-block:5px}
+html .appearancePanel .auditActions {display:flex;flex-wrap:wrap;gap:5px}
+html .appearancePanel .auditActions button {
+  min-height:44px;white-space:normal;flex:auto;background:var(--appearance-active);border-radius:12px;padding:6px 9px;
+}
+html .appearancePanel .auditActions button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--panel-accent,currentColor)}
+.auditMarks {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:85}
+.auditMarks i {position:absolute;outline:2px solid var(--page-accent,var(--ink));outline-offset:2px;box-shadow:0 0 0 5px #0005;border-radius:6px}
+@media screen {
+  html[data-reading~="targets"] main :is(button,[role=button],select,input[type=search]):not(aside *,nav *,[data-sidebar] *,[data-side-shell-nav] *,[data-editor-chrome] *,[data-work-scroll] *,[contenteditable] *,.appearancePanel *,[data-element-editor] *){
+    min-inline-size:min(44px,100%);min-block-size:44px;
+  }
+}

@@ -102,3 +102,61 @@ it("round-trips private notes for different screens and roles without sending an
     expect(JSON.parse(remote.data).notes).toEqual({});
   }finally{act(()=>root.unmount());localStorage.clear();}
 });
+
+it("syncs private notes between two independent devices and asks before a divergent edit is replaced",async()=>{
+  const {bookKey}=await import("./element-notes");
+  const devices=[new Map<string,string>(),new Map<string,string>()];
+  const rows={items:[{background:{id:"black"}}],selected:0};
+  const capture=()=>({dark:rows,pale:rows,snapshot:{desk:{},profile:{},zoom:100}});
+  function Probe(){return useLookSync({storage:"library",account:true,ready:true,capture,apply:vi.fn()}).control;}
+  let remote={revision:0,data:""};
+  call.mockImplementation(async (op:string,{body})=>{
+    if(op==="profile.me.get")return {ok:true,body:{journalScope:"confirmed"}};
+    if(op==="profile.appearance.put"){
+      if(body.revision!==remote.revision)return {ok:false,status:409};
+      remote={revision:remote.revision+1,data:body.data};
+    }
+    return {ok:true,body:remote};
+  });
+  const switchTo=async(index:number,run:(device:{
+    read:()=>string;write:(value:string)=>void;click:(caption:string)=>Promise<void>;host:HTMLElement;
+  })=>Promise<void>)=>{
+    const values=devices[index]!;
+    vi.stubGlobal("localStorage",{
+      getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,value),
+      removeItem:(key:string)=>values.delete(key),
+    });
+    const key=bookKey("confirmed");
+    const host=document.createElement("div"),root=createRoot(host);
+    try{
+      await act(async()=>root.render(h(Probe)));
+      await run({host,read:()=>JSON.parse(values.get(key)??"{}").tasks?.[0]?.text,
+        write:text=>values.set(key,JSON.stringify({tasks:[{ids:["a"],text}]})),
+        click:async caption=>{await act(async()=>{Array.from(host.querySelectorAll("button")).find(b=>b.textContent?.includes(caption))!.click();});}});
+    }finally{act(()=>root.unmount());vi.unstubAllGlobals();}
+  };
+  await switchTo(0,async({write,click})=>{
+    write("Prva");await click("Provjeri račun");await click("Zadrži izgled");
+  });
+  await switchTo(1,async({read,write,click})=>{
+    expect(read()).toBeUndefined();
+    await click("Provjeri račun");await click("Zamijeni lokalne");
+    expect(read()).toBe("Prva");
+    write("Druga");await click("Uskladi sada");
+  });
+  await switchTo(0,async({read,write,click})=>{
+    if(read()==="Prva")await click("Uskladi sada");
+    expect(read()).toBe("Druga");
+    write("Treća");await click("Uskladi sada");
+  });
+  const notebook=Array.from(devices[1]!.keys()).find(k=>k.startsWith("ductura.elementNotes.v1."))!;
+  devices[1]!.set(notebook,JSON.stringify({tasks:[{ids:["a"],text:"Lokalna"}]}));
+  await switchTo(1,async({read,click,host})=>{
+    if(!host.textContent?.includes("Zamijeni lokalne"))await click("Uskladi sada");
+    expect(read()).toBe("Lokalna");
+    expect(JSON.parse(remote.data).notes.tasks[0].text).toBe("Treća");
+    expect(host.textContent).toContain("Odaberi koju kopiju");
+    await click("Zamijeni lokalne");
+    expect(read()).toBe("Treća");
+  });
+});

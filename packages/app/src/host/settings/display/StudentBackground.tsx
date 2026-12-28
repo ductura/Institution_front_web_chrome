@@ -13,6 +13,7 @@ import {useScreenLooks} from "./ScreenLooks";
 import {useLookSync} from "./LookSync";
 import {useSectionShortcuts} from "./SectionShortcuts";
 import {useSmartTheme} from "./SmartTheme";
+import {useChangeTools,useVisualChanges} from "./ChangeTools";
 import {LookHistory,useLookHistory} from "./LookHistory";
 import {Workspaces,spaceTemplates} from "./Workspaces";
 import {AccountDisplay} from "./AccountDisplay";
@@ -149,7 +150,7 @@ export function EditorGlass({ owner,route="",role }: { owner:string;route?:strin
   const layout=editor.hint?editor:universal;
   const shortcuts=useSectionShortcuts(storage,true);
   if(!route)return null;
-  return <>{focus.indicator}{elements.layers}
+  return <>{focus.indicator}{elements.layers}{universal.layer}
     {slot?createPortal(<><span hidden data-standalone-tools=""/>
       <AppearanceSections storage={storage} shortcuts={shortcuts} motion={null} sections={[
         ["Raspored",layout.hint,"M3 4h18v16H3zM3 10h18M12 10v10",layout.control],
@@ -269,6 +270,17 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     try{return read(storage,light,JSON.stringify({items:[JSON.parse(raw)]})).items[0]!;}
     catch{return fresh(light).items[0]!;}
   };
+  const visual=useVisualChanges(storage,light);
+  const tools=useChangeTools(storage+String(light),ready,JSON.stringify({pair,snapshot,extras:visual.values}),raw=>{
+    const value=JSON.parse(raw);
+    visual.restore(value.extras);
+    save(value.pair);
+    restoreSnapshot({...value.pair.items[value.pair.selected],snapshot:value.snapshot});
+  },raw=>{
+    if(!raw){compare(undefined);return;}
+    const {pair,snapshot}=JSON.parse(raw);
+    compare({...pair.items[pair.selected],snapshot});
+  });
   function activate(selected:number){
     const row=pair.items[selected];
     if(!row||selected===pair.selected)return;
@@ -444,9 +456,9 @@ function PageAppearance({ storage, light, route,account,role }: { role?:string|n
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker compact={!slot} previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
-  return <>{focus.indicator}{elements.layers}<LiveSurface current={comparison??current} light={light} handle={surface}/>
+  return <>{focus.indicator}{elements.layers}{universal.layer}<LiveSurface current={comparison??current} light={light} handle={surface}/>
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
-    {slot ? createPortal(<>{saved}
+    {slot ? createPortal(<>{saved}{tools}
     <AppearanceSections shortcuts={shortcuts} storage={storage} sections={[
       ["Raspored", desk.available?desk.boardTitle:universal.hint, "M3 4h18v16H3zM3 10h18M12 10v10", desk.available?<LayoutSettings />:universal.control],
       ["Ikone", glyphs.length+" oblika", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", <IconSelection />],

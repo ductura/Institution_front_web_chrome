@@ -16,6 +16,31 @@ const fonts=["Izvorno","Manrope","Geist","Lora","Inter"] as const;
 const motion=["Izvorno","Podizanje","Povećanje","Sjaj"] as const;
 type Style=Partial<Record<keyof typeof limits,number>>&{ink?:string;paper?:string;edge?:string;face?:number;effect?:number};
 type Rules=Record<string,Style>;
+
+// Only copy supported appearance properties. Never copy text, a URL, a note or
+// a screen identifier. Reading computed values happens only on an explicit click.
+function copyStyle(el:HTMLElement,overrides:Style){
+  const css=getComputedStyle(el);
+  const result:Style={};
+  const color=(raw:string)=>{
+    const parts=raw.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/);
+    if(!parts)return;
+    const alpha=Number(parts[4]??1);
+    if(!alpha)return;
+    return {hex:"#"+parts.slice(1,4).map(n=>Number(n).toString(16).padStart(2,"0")).join(""),alpha};
+  };
+  const ink=color(css.color),paper=color(css.backgroundColor),edge=color(css.borderTopColor);
+  if(ink)result.ink=ink.hex;
+  if(paper){result.paper=paper.hex;result.opacity=Math.round(paper.alpha*100);}
+  for(const [key,value] of [["size",css.fontSize],["pad",css.paddingTop],["radius",css.borderTopLeftRadius],["border",css.borderTopWidth]] as const){
+    const number=parseFloat(value);
+    if(value?.endsWith("px")&&Number.isFinite(number))result[key]=Math.max(limits[key][0],Math.min(limits[key][1],Math.round(number)));
+  }
+  if(result.border&&edge)result.edge=edge.hex;
+  const face=fonts.findIndex((font,i)=>i>0&&css.fontFamily.includes(font));
+  if(face>0)result.face=face;
+  return {...result,...overrides};
+}
 type Target={el:HTMLElement;kind:Kind;id:string;name:string};
 const roots='main,[role=main],[data-page=true],[data-editor-chrome],[data-student-tools]';
 const groupSelector='fieldset,[role=radiogroup],[role=group]:is([aria-label],[aria-labelledby])';
@@ -214,6 +239,9 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
   const [scope,choose]=useState(0);
   const [rules,update]=useState(initial);
   const [dirty,mark]=useState(false);
+  const [copied,copy]=useState<Style>();
+  const [positionToo,includePosition]=useState(false);
+  const [feedback,announce]=useState("");
   const [list,expand]=useState(false);
   const [topSide,position]=useState(false);
   const [query,search]=useState("");
@@ -295,7 +323,7 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
     return ()=>{connected=false;changes.disconnect();observer?.disconnect();window.clearTimeout(after);cancelAnimationFrame(frame);window.removeEventListener("resize",schedule);window.removeEventListener("scroll",scroll,true);};
   },[target,scope,screen,selected]);
   const begin=(item:Spot,ids:string[])=>{
-    select(ids);message(false);inspect("");fold(false);original(false);choose(0);pick(item);
+    announce("");select(ids);message(false);inspect("");fold(false);original(false);choose(0);pick(item);
     position(item.y+item.h/2>innerHeight/2);expand(false);search("");filterBy("");browse(false);compose(false);
     edit(notes.find(n=>n.ids.join(".")===[...ids].sort().join("."))?.text??"");
   };
@@ -417,6 +445,21 @@ function Picker({screen,initial,save,exit,notebook}:{notebook:string;screen:stri
           <button type="button" onClick={()=>change({radius:18,pad:12,shadow:12,blur:0})}>Meko</button>
           <button type="button" onClick={()=>change({radius:16,pad:10,shadow:14,blur:12,paper:document.documentElement.dataset.theme==="light"?"#ffffff":"#15171a",opacity:38})}>Staklo</button>
         </div>
+        <div className="studioTransfer">
+          <button type="button" className="studioCopy" disabled={group} onClick={()=>{
+            const style=copyStyle(target.el,{...rules[target.kind],...rules[screen+"."+target.kind],...rules[screen+"."+target.kind+"."+target.id]});
+            copy(style);announce("Stil je kopiran. Odaberi Gotovo pa drugi element.");
+          }}>Kopiraj stil</button>
+          <button type="button" className="studioPaste" disabled={!copied} onClick={()=>{
+            if(!copied)return;
+            const patch={...copied};
+            if(!positionToo){delete patch.offsetX;delete patch.offsetY;delete patch.width;delete patch.height;}
+            change(patch);announce("Stil je zalijepljen. Odaberi Gotovo za spremanje.");
+          }}>Zalijepi stil</button>
+          {copied&&["width","height","offsetX","offsetY"].some(k=>Object.hasOwn(copied,k))&&
+            <label><input type="checkbox" checked={positionToo} onChange={e=>includePosition(e.currentTarget.checked)}/> Prenesi i dimenzije i položaj</label>}
+          {feedback&&<small role="status">{feedback}</small>}
+        </div>
         <div className="elementSwatches">
           <label>Tekst<input type="color" value={current.ink??"#e7e7e5"} onChange={e=>change({ink:e.target.value})}/></label>
           <label>Podloga<input type="color" value={current.paper??"#242424"} onChange={e=>change({paper:e.target.value})}/></label>
@@ -452,7 +495,8 @@ export function useElementStudio({storage,route,role,light}:{storage:string;rout
   },[owner]);
   function save(next:Rules){
     set({owner,rules:next});
-    try{localStorage.setItem(owner,JSON.stringify(next));notice(false);}catch{notice(true);}
+    try{localStorage.setItem(owner,JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent("ductura:visual-change",{detail:owner}));notice(false);}catch{notice(true);}
   }
   const count=Object.keys(rules).length;
   return {hint:count?String(count)+" stilova":"Na zaslonu",layers:<>

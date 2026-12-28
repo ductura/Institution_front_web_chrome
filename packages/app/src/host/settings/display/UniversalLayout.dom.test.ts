@@ -173,3 +173,36 @@ it("keeps mentor collection settings while conditional sections disappear, and s
     expect(localStorage.getItem("mentor.regions")).not.toMatch(/Osoba|Naslov|Etape|Bilješke/);
   }finally{act(()=>root.unmount());localStorage.removeItem("mentor.regions");document.body.innerHTML="";}
 });
+
+it("edits a secondary grid in place, snaps via the keyboard, preserves actions and restores on undo",()=>{
+  document.body.innerHTML='<aside><section>Nav</section></aside><main><div><section data-appearance-block="week"><h2>Tjedan</h2></section><section data-appearance-block="actions"><button>Predaja</button></section></div></main>';
+  const host=document.createElement("div"),root=createRoot(host);
+  const first=document.querySelector<HTMLElement>("main section")!;
+  const second=first.nextElementSibling as HTMLElement;
+  first.getBoundingClientRect=()=>new DOMRect(30,40,360,120);
+  second.getBoundingClientRect=()=>new DOMRect(30,180,360,120);
+  function Probe(){
+    const view=useUniversalLayout({storage:"grid",route:"/student/moji-kolegiji",role:"student",enabled:true});
+    return h("div",{},view.control,view.layer);
+  }
+  const click=(selector:string)=>act(()=>host.querySelector<HTMLButtonElement>(selector)!.click());
+  try{
+    act(()=>root.render(h(Probe)));
+    click(".regionPresets button:nth-child(2)");
+    expect(first.style.getPropertyValue("--region-span")).toBe("6");
+    expect(host.querySelectorAll(".regionRow button")).toHaveLength(7);
+    click(".regionLaunch");
+    const grip=document.querySelector<HTMLButtonElement>(".regionOverlay .regionGrip.width")!;
+    act(()=>{grip.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));});
+    expect(first.style.getPropertyValue("--region-span")).toBe("7");
+    expect(second.style.getPropertyValue("--region-span")).toBe("6");
+    expect(document.querySelector("aside [data-region-tile]")).toBeNull();
+    expect(localStorage.getItem("grid.regions")).not.toMatch(/Tjedan|Predaja/);
+    click(".regionLayout > .regionControls button");
+    expect(first.style.getPropertyValue("--region-span")).toBe("6");
+    act(()=>document.querySelector<HTMLButtonElement>(".regionBar button:last-child")!.click());
+    expect(document.querySelector(".regionOverlay")).toBeNull();
+    click(".regionLayout > .regionControls button:last-child");
+    expect(first.style.getPropertyValue("--region-span")).toBe("");
+  }finally{act(()=>root.unmount());localStorage.removeItem("grid.regions");document.body.innerHTML="";}
+});

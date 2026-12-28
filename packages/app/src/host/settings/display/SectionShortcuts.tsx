@@ -91,7 +91,8 @@ export function useSectionShortcuts(storage:string,editor=false) {
   },[key,prefs,editor,enabled]);
   function save(next:Prefs) {
     setPrefs(next);
-    try { localStorage.setItem(key,JSON.stringify(next)); warn(false); }
+    try { localStorage.setItem(key,JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent("ductura:visual-change",{detail:key})); warn(false); }
     catch { warn(true); }
   }
   return {prefs,temporary,save,target,jump,enabled,editor};

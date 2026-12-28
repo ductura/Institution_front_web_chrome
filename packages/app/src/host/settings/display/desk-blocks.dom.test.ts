@@ -104,7 +104,7 @@ it("arranges seven independent grid cells, resizes, restores, and never hides th
     expect(desk.forDevice("mobile").value.canvas).toBeUndefined();
     act(()=>Array.from(cell("stats")!.querySelectorAll("button")).find(b=>b.textContent==="Sakrij")!.click());
     expect(cell("stats")).toBeNull();
-    click(".gridRestore");
+    click(".deskGridFrame > .gridRestore");
     expect(cell("stats")).toBeTruthy();
     expect(deskSettings(localStorage.getItem("interactive.desk")).canvas).toEqual(desk.value.canvas);
   }finally{act(()=>root.unmount());localStorage.removeItem("interactive.desk");}
