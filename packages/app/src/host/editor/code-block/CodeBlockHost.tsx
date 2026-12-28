@@ -2,7 +2,7 @@
 
 // WEB-V21-STEM-KOD-BLOK: blok koda u studentskom editoru. `useCodeBlockHost` crta blokove (brojevi redaka,
 // naslov ispisa, bojenje lokalnom bibliotekom), otvara dijalog za „Blok koda…” i primjenjuje rezultat kroz
-// code-commands. Samo prikaz i uređivanje teksta; ništa se ne izvršava i ništa ne ide na poslužitelj.
+// code-commands. Kod ostaje tekst. Uvoz odabranih redaka prolazi kroz kontrolnu točku rada.
 // Akcije uz blok (npr. „Pokreni testove”) dolaze preko prop-a `actions`, koji puni zadatak 13.
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -73,7 +73,7 @@ export function useCodeBlockHost(editor: Editor | null, schemaVersion: number | 
     return applied;
   };
   const dialog = session
-    ? <CodeBlockDialog open initial={session.initial} onConfirm={confirm} onClose={() => { setSession(null); editor?.commands.focus(); }} />
+    ? <CodeBlockDialog open newBlockEditor={session.pos === null && availability.enabled ? editor : null} initial={session.initial} onConfirm={confirm} onClose={() => { setSession(null); editor?.commands.focus(); }} />
     : null;
   return { availability, open, inBlock: live && codeBlockPos(editor) !== null, dialog };
 }
