@@ -94,9 +94,12 @@ export function onlyTable(root: ParentNode & Node): HTMLTableElement | null {
  * Never mount clipboard markup or turn a merged cell into a set of empty targets. */
 export function htmlCellRange(html: string): string[][] | null {
   if (html.length > 2_000_000 || !/<table[\s>]/iu.test(html) || html.includes("\0")) return null;
-  const template = document.createElement("template");
-  template.innerHTML = html;
-  const root = template.content;
+  // Parse only in an inert template in a separate document. Reject clipboard template tags
+  // before parsing so the input cannot close the wrapper and start loading resources.
+  if (/<\/?template/iu.test(html)) return null;
+  const page = new DOMParser().parseFromString(`<!doctype html><template>${html}`, "text/html");
+  const root = page.head.querySelector("template")?.content;
+  if (!root) return null;
   if (root.querySelector("table table, [data-atom], svg, math, iframe, object, embed, video, audio, input, select, textarea")) return null;
   const table = root.querySelector("table");
   const width = table?.rows[0]?.cells.length;

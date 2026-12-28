@@ -200,6 +200,8 @@ describe("HTML ranges pasted into existing cells", () => {
   });
 
   it.each([
+    `</TeMpLaTe >${cells([["A"]])}`, `${cells([["A"]])}</template/>`, cells([["<template>Other</template>"]]),
+    cells([['<iframe src="https://invalid.example/frame"></iframe>']]),
     "<table></table>", cells([["", "&nbsp;"], ["", ""]]), "Top<br>Bottom", WORD, WEB, cells([["A"], ["B", "C"]]), cells([[cells([["nested"]])]]),
     cells([["a"]]) + cells([["b"]]), cells([["a"]]) + "after", "<table><tr></tr></table>",
     '<table><tr><td colspan="2">A</td></tr></table>', '<table><tr><td rowspan="0">A</td></tr></table>',
