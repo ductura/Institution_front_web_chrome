@@ -123,3 +123,29 @@ test("practice follows the real sheet and a before view ends the hunt", async ({
   await expect(pop.getByRole("document")).not.toContainText("anketi");
   await expect(pop.locator("[data-hunt]")).toHaveCount(0);
 });
+
+test("End on the focused slider after widening the replay updates the sheet and spoken position", async ({ page }) => {
+  const b = await buildRecordV4([[s => s.tr.insertText("Uvod", 1)], [s => s.tr.delete(1, 5)], [s => s.tr.insertText("Uvod!", 1)]]);
+  const { path } = await serveReplay(page, "student", { workId: V4_DOCUMENT_ID, total: 3,
+    record: { startDocument: V4_START_JCS, segments: b.segments, head: b.head, resumeDocuments: {} } });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(path + "?promjena=3");
+  const pop = page.locator("[data-rp-window]");
+  const sheet = pop.getByRole("document");
+  const scope = pop.locator("[data-rp-scope]");
+  const slider = pop.getByLabel("Položaj u zapisu");
+  await expect(sheet).toContainText("Uvod!");
+  await scope.press("Enter");
+  await pop.getByRole("button", { name: /^Ono što je odbačeno/ }).press("Enter");
+  await expect(slider).toHaveAttribute("max", "1");
+  await expect(sheet).not.toContainText("!");
+  await scope.press("Enter");
+  await pop.getByRole("button", { name: "Cijeli rad", exact: true }).press("Enter");
+  await expect(slider).toHaveAttribute("max", "3");
+  await expect(slider).toHaveValue("1");
+  await slider.press("End");
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue("3");
+  await expect(slider).toHaveAttribute("aria-valuetext", /^Promjena 3 od 3/);
+  await expect(sheet).toContainText("Uvod!");
+});

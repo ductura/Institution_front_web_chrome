@@ -114,13 +114,23 @@ const remembered = new WeakMap<EditorView, EditorState>();
 function rememberSizes(view: EditorView): void {
   if (remembered.get(view) === view.state) return;
   remembered.set(view, view.state);
-  const kept = view.dom.querySelector(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`) !== null;
+  // Only a real paragraph can wrap around a page end. Hiding the ends in
+  // empty boxes alone would force a layout of the whole chapter for nothing.
+  const elements = controllers.get(view)?.elements;
+  if (!elements) return;
+  let kept = false;
+  for (const [el, { drawn }] of elements) {
+    if (drawn && el.childElementCount && el.querySelector(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`)) {
+      kept = true;
+      break;
+    }
+  }
   const { minHeight } = view.dom.style;
   if (kept) {
     view.dom.style.minHeight = `${view.dom.offsetHeight}px`;
     view.dom.setAttribute(LONG_CHAPTER_READING_ATTRIBUTE, "");
   }
-  for (const [el, { drawn }] of controllers.get(view)?.elements ?? []) if (drawn) rememberSize(drawn(), el as HTMLElement);
+  for (const [el, { drawn }] of elements) if (drawn) rememberSize(drawn(), el as HTMLElement);
   if (kept) {
     view.dom.removeAttribute(LONG_CHAPTER_READING_ATTRIBUTE);
     view.dom.style.minHeight = minHeight;

@@ -13,7 +13,7 @@ it("reaches the server only through the generated client, and only the named ope
   }
   const guidance = readFileSync(new URL("guidance.ts", import.meta.url), "utf8");
   expect([...guidance.matchAll(/call\("([^"]+)"/g)].map((m) => m[1]).sort()).toEqual([
-    "teacher.literature-seen.put", "teacher.source-guidance.get", "teacher.source-proof-request.delete", "teacher.source-proof-request.put",
+    "teacher.literature-seen.put", "teacher.source-guidance-records.get", "teacher.source-proof-request.delete", "teacher.source-proof-request.put",
     "teacher.source-proofs.get", "teacher.source-recommendation.delete", "teacher.source-recommendation.put",
   ]);
   const reader = readFileSync(new URL("literature-read.ts", import.meta.url), "utf8");

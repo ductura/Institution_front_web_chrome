@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { runChecks } from "./checks";
 import { answerChecksRequest, checksHandler, checksRunner, type ChecksMessage, type ChecksRequest, type ChecksResponse, type ChecksWorker } from "./checks-runner";
 import { reviewDocOf } from "./model";
+import * as lekta from "../../../../packages/app/src/host/editor/lekta-core/lekta-advice.mjs";
+
+vi.mock("../../../../packages/app/src/host/editor/lekta-core/lekta-advice.mjs", { spy: true });
 
 // PERF-12: the checks worker gives the same findings as the checks here, and any failure of it falls back to here.
 const doc = reviewDocOf([
@@ -148,6 +151,38 @@ describe("checksRunner slots (PERF-12B)", () => {
     expect(await newest).toEqual(runChecks(doc, enabled, {}));
     expect(read.size).toBe(count);
     expect(received.map((m) => "cancel" in m ? `cancel ${m.cancel}` : m.id)).toEqual([1, 2, "cancel 1", 4]);
+    expect(worker.terminate).not.toHaveBeenCalled();
+  });
+
+  it.each(["grammar", "numbers"])("stops advice after the first %s batch, then answers the edited work", async (phase) => {
+    const paragraphs = Array.from({ length: 65 }, (_, i) => ({
+      kind: "paragraph" as const, text: `Primjer ${phase === "grammar" ? i : i + 100} sa autorom.`, id: `p${i}`,
+    }));
+    const enabled = ["lang", "numcons", "cite"];
+    const worker = fakeWorker();
+    vi.mocked(lekta.grammarLint).mockClear();
+    vi.mocked(lekta.analyzeNumericConsistency).mockClear();
+    vi.mocked(lekta.submissionLint).mockClear();
+    // Only the first batch of the chosen phase exceeds the worker's time budget.
+    const reached = phase === "grammar" ? lekta.grammarLint : lekta.analyzeNumericConsistency;
+    const handle = checksHandler(worker.respond, () => vi.mocked(reached).mock.calls.length ? 20 : 0);
+    worker.postMessage = (message: ChecksMessage) => { void handle(message); };
+    const runner = checksRunner(() => asWorker(worker));
+    const obsolete = new AbortController();
+    const first = runner.run(reviewDocOf(paragraphs), enabled, {}, "pregled", obsolete.signal);
+    expect(reached).toHaveBeenCalledTimes(1);
+    obsolete.abort();
+    expect(await first).toEqual([]);
+    if (phase === "grammar") {
+      expect(vi.mocked(lekta.grammarLint).mock.calls[0]![0].length).toBeLessThan(paragraphs.length);
+      expect(lekta.analyzeNumericConsistency).not.toHaveBeenCalled();
+    }
+    expect(lekta.submissionLint).not.toHaveBeenCalled();
+    const edited = reviewDocOf([{ kind: "paragraph", text: "Novi uvod." }, ...paragraphs.slice(1).reverse()]);
+    const findings = await runner.run(edited, enabled, {}, "pregled");
+    expect(lekta.submissionLint).toHaveBeenCalledTimes(1);
+    expect(findings).toEqual(runChecks(edited, enabled, {}));
+    expect(findings.filter((f) => f.kind === "lang").map((f) => f.blockId)).toEqual(edited.blocks.slice(1).map((b) => b.id));
     expect(worker.terminate).not.toHaveBeenCalled();
   });
 

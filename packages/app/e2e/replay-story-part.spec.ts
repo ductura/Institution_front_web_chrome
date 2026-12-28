@@ -98,6 +98,33 @@ test("a short whole story prints on one sheet", async ({ page }) => {
 });
 
 for (const [role, width, height] of [["student", 390, 844], ["teacher", 1440, 900]] as const) {
+  test(`the ${role} can tab straight past a closing story`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width, height });
+    const { path } = await serveReplay(page, role, await notReceivedReplay());
+    await page.goto(path);
+    const story = page.locator("details[data-replay-story]");
+    const summary = story.locator(":scope > summary");
+    const limits = page.locator("summary").filter({ hasText: "Što zapis ne vidi i ne pokazuje" });
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(story.getByRole("button", { name: "Ispiši odabrani dio" })).toBeVisible();
+    await settle(page);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(story).not.toHaveAttribute("open", "");
+    await expect(limits).toBeFocused();
+    await settle(page);
+    await expect(limits).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(summary).toBeFocused();
+    await page.keyboard.press("Enter");
+    const print = story.getByRole("button", { name: "Ispiši odabrani dio" });
+    await expect(print).toBeVisible();
+    await print.focus();
+    await expect(print).toBeFocused();
+  });
+
   test(`the ${role} prints the browser report at the start of the chosen part`, async ({ page }) => {
     await page.addInitScript(() => { window.print = () => {}; });
     await page.setViewportSize({ width, height });

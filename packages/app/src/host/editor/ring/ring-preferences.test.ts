@@ -79,3 +79,15 @@ it("keeps five choices plus All per place, resolving cell shortcuts only from th
   expect(ids(fullCell)).not.toContain("table-remove");
   expect(firstRing(fullCell, prefs).at(-1)?.items?.map(x => x.id)).toEqual(["row-add", "column-add", "remove", CUSTOMISE]);
 });
+
+it("offers the table grid among all tools and allows pinning it only on an empty line", () => {
+  const full = { ...line, items: ["heading", "table", "image", "formula", "list", "table-grid"].map(item) };
+  const initial = firstRing(full, {});
+  expect(favourites({ ...line, items: [...line.items, item("table-grid")] }, {})).toEqual(line.items);
+  expect(initial.map(x => x.id)).toEqual(["heading", "table", "image", "formula", "list", ALL]);
+  expect(initial.at(-1)?.items?.map(x => x.id)).toContain("table-grid");
+  const prefs = cleanPreferences({ line: ["table-grid"], text: ["table-grid"], cell: ["table-grid"] });
+  expect(prefs).toEqual({ line: ["table-grid"] });
+  expect(firstRing(full, prefs).map(x => x.id)).toEqual(["table-grid", ALL]);
+  expect(favourites(line, prefs)).toEqual(line.items);
+});

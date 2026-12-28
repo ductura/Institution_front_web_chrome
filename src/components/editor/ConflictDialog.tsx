@@ -107,7 +107,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     if (outcome === "done") setOpen(false);
     // "not-holder" is said in the place of the choice it takes away.
     else if (outcome !== "not-holder") setError(outcomeMessage(outcome, t));
-    if (choice === "mine" && outcome === "refused") {
+    if ((choice === "mine" || choice === "both") && outcome === "refused") {
       // A newer revision needs a fresh comparison and another explicit choice.
       setShown({ kind: "loading" });
       setAttempt((n) => n + 1);
@@ -151,11 +151,13 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
           </>
         ) : null}
         {/* ED-86: the choices stay visible, and cannot be made, until the server's version is read. */}
+        {offer.bothOffered && (
+          <OglEntry className={`${oglStyles.entry} ${styles.both}`} icon="Columns2" title={t.keepBoth}
+            small={t.keepBothHelp} onClick={() => void choose("both")} disabled={working || !ready} />
+        )}
         <OglEntry icon="CloudCheck" title={t.takeServer} small={t.takeServerHelp} onClick={() => void choose("server")} disabled={working || !ready} />
         <OglEntry icon="FileText" title={t.keepLocal} small={t.keepLocalHelp} onClick={() => void choose("mine")} disabled={working || !ready} />
-        {offer.bothOffered
-          ? <OglEntry icon="Columns2" title={t.keepBoth} small={t.keepBothHelp} onClick={() => void choose("both")} disabled={working || !ready} />
-          : <p role="alert" className={oglStyles.note}>{t.notHolder}</p>}
+        {!offer.bothOffered && <p role="alert" className={oglStyles.note}>{t.notHolder}</p>}
         {working ? <p role="status" className={oglStyles.note}>{t.working}</p> : null}
         {error ? <p role="alert" className={oglStyles.error}>{error}</p> : null}
         {/* The sheet's own "Zatvori" in its head closes the dialog (not while a choice is being made); a second one in the foot would repeat it. */}

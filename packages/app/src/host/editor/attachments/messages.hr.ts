@@ -79,7 +79,7 @@ export const attachmentsHr = {
   existing: "Ista datoteka već je priložena; zadržan je postojeći prilog.",
   package: {
     title: "Prilozi u predaji",
-    none: "Predaja još nije zabilježena, pa paket priloga nije zaključen.",
+    none: "Potvrđeni paket priloga nije dostupan.",
     pending: "Predaja čeka potvrdu. Prilozi ispod zaključani su u zahtjevu za predaju.",
     confirmed: (at: string) => `Paket priloga zaključan je predajom ${at}.`,
     manifest: "Otisak popisa priloga (SHA-256)",

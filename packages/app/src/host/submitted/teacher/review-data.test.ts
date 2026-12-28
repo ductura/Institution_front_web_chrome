@@ -18,6 +18,17 @@ describe("what a teacher keeps about a submitted version", () => {
       expect.objectContaining({ kind: "personal", state: "draft" }), expect.objectContaining({ kind: "sugg", state: "draft" })]);
   });
 
+  it("refuses a missing submission and never retries a conflict on an unguarded route", async () => {
+    const api = fake(() => ({ok:false,status:409}));
+    const missing = reviewData({documentId:"d1",revision:3},api as unknown as Api);
+    expect(await missing.saveLetter("Nacrt",4)).toEqual({ok:false,fault:"conflict"});
+    expect(await missing.publishLetter(4)).toEqual({ok:false,fault:"conflict"});
+    expect(api).not.toHaveBeenCalled();
+    expect(await data(api).saveLetter("Nacrt",4)).toEqual({ok:false,fault:"conflict"});
+    expect(await data(api).publishLetter(4)).toEqual({ok:false,fault:"conflict"});
+    expect(api.mock.calls.map(([id])=>id)).toEqual(["teacher.work-conclusion-draft.put","teacher.work-conclusion-packages.post"]);
+  });
+
   it("takes a changed note back to a draft", async () => {
     const api = fake(() => ({ ok: true, status: 200, body: { id: "b1", kind: "sugg", state: "draft", anchor, text: "Novo", rev: 3 } }));
     await data(api).changeNote(note("b1", { shared: true, rev: 2 }), { type: "feedback", text: "Novo" });

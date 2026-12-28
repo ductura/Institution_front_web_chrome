@@ -56,15 +56,24 @@ const formulasOf = (nodes: Nodes) => JSON.stringify(nodes.flatMap((node) => {
 }));
 
 // A repeated id anywhere in the work, even on a different kind of block, is ambiguous.
-// Inline formulas have no block id of their own.
+// A standalone formula has its own id. For a single inline formula the rest of the
+// paragraph, including the position of its slot, must also agree between versions.
 function uniqueFormulas(nodes: Nodes) {
   const seen = new Set<string>();
-  const formulas = new Map<string, string>();
+  const formulas = new Map<string, { tex: string; context: string | null }>();
   for (const node of nodes) {
     if (seen.has(node.id)) { formulas.delete(node.id); continue; }
     seen.add(node.id);
     const block = replayRichBlock(node);
-    if (block?.type === "formula" && node.id && block.id === node.id) formulas.set(node.id, block.tex);
+    if (!node.id || block?.id !== node.id) continue;
+    if (block.type === "formula") {
+      formulas.set(node.id, { tex: block.tex, context: null });
+    } else if (block.type === "paragraph") {
+      const inline = block.children.filter(child => child.type === "inlineFormula");
+      if (inline.length !== 1) continue;
+      const children = block.children.map(child => child.type === "inlineFormula" ? null : child);
+      formulas.set(node.id, { tex: inline[0]!.tex, context: JSON.stringify({ ...block, children }) });
+    }
   }
   return formulas;
 }
@@ -118,8 +127,10 @@ export function chapterDifferences(before: Nodes, after: Nodes, differences: Ret
     const formulas = edited ? b.flatMap(({ id }) => {
       const first = firstFormulas.get(id);
       const second = secondFormulas.get(id);
-      return first !== undefined && second !== undefined && first !== second
-        ? [{ id, first, second, sameChapter: originalIds.has(id) }] : [];
+      if (!first || !second || first.tex === second.tex || first.context !== second.context) return [];
+      const sameChapter = originalIds.has(id);
+      if (first.context !== null && !sameChapter) return [];
+      return [{ id, first: first.tex, second: second.tex, sameChapter }];
     }) : [];
     const extraAdded = characters(b, extras.right, extraText);
     const extraRemoved = characters(a, extras.left, extraText);

@@ -370,6 +370,12 @@ export const PAGES: readonly Page[] = [
   { path: TEACHER_GUIDE, label: teacherGuideHr.title, kind: "pending", roles: ["teacher"], current: TEACHER_GUIDE },
   { path: ADMIN_GUIDE, label: adminGuideHr.title, kind: "pending", roles: ["admin"], current: ADMIN_GUIDE },
   // NF-7 OA-5: "Moja prava", static help for everyone signed in.
+  { path: "/student/moji-materijali", label: "Moji materijali", kind: "pending", roles: ["student"], current: "/student/moji-kolegiji" },
+  { path: "/student/moji-zahtjevi", label: "Moji zahtjevi", kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  { path: "/moje-prijave", label: "Moje prijave problema", kind: "pending", roles: [] },
+  { path: "/nastavnik/moji-kolegiji/[courseId]/radne-ocjene", label: "Knjiga radnih ocjena", kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
+  { path: "/ustanova/pravila-ai", label: "Pravila umjetne inteligencije", kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
+  { path: "/operater/izlazak-ustanove", label: "Izlazak ustanove", kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INSTITUTIONS },
   { path: "/moja-prava", label: myRightsMessages.title, kind: "pending", roles: [], current: "/moja-prava" },
   // PORUKE-WEB: the conversations of everyone signed in (any role of the institution), reached from the bell; the server decides who may read and write.
   { path: MESSAGES_PATH, label: pageLabelsHr.conversations, kind: "pending", roles: [], current: MESSAGES_PATH },

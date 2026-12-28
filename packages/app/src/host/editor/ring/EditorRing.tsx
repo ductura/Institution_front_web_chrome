@@ -17,19 +17,22 @@ import { createPortal, flushSync } from "react-dom";
 import { besidePointer, cssZoomOf, ToolRing, type RingItem, type RingOpen, type RingPlace } from "@ductura/ui";
 
 import { OglButton, OglField, OglFoot, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
+import { onlyChapterKey } from "../left/only-chapter";
+import { atObjectEdge, GAP_INSERTION, writeAtObjectEdge } from "../../../../../editor-core/src/editor/block-gap";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { DELAY_MS, QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import type { Span } from "../selection-bubble/selection-unit";
+import { QuickTableGrid, quickTableOrigin, type TableOrigin } from "../table/QuickTableGrid";
 import { cellOfTarget, tableInUse } from "../table/table-edit";
 import { ringHr as t } from "./messages.hr";
 import { ALL, CUSTOMISE, MAX_FAVOURITES, choices, chooseSlot, favourites, firstRing, readPreferences, ringContext, savePreferences, type RingPreferences } from "./ring-preferences";
 import { ringPreview, shade, type RingPreview } from "./ring-preview";
-import { applyCellTool, applyTool, cellTools, ringRange, ringTools, type RingTools, type RingWork } from "./ring-tools";
+import { applyCellTool, applyTool, cellTools, insertRingTable, ringRange, ringTools, type RingTools, type RingWork } from "./ring-tools";
 
 type Point = { readonly x: number; readonly y: number };
 /** `x` and `y` are from the sheet's corner in its own px, so the place holds when the sheet scrolls or is zoomed. */
-type Spot = Point & { readonly id: number; readonly press: Press | null } & RingTools;
+type Spot = Point & { readonly id: number; readonly gapInsertion: boolean; readonly press: Press | null } & RingTools;
 /** Where the pointer was pressed: the place in the document (null outside of it), whether by a finger, and whether in a cell. */
 type Press = { readonly pos: number | null; readonly touch: boolean; readonly cell: boolean };
 /** Opens the ring for a right click of the mouse in the text; false for any other way to the menu, or when no ring stands there. */
@@ -71,6 +74,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   const toast = useStudentToast();
   const [spot, setSpot] = useState<Spot | null>(null);
   const [prefs, setPrefs] = useState(() => readPreferences());
+  const [gridOrigin, setGridOrigin] = useState<TableOrigin | null>(null);
   const [settings, setSettings] = useState<RingTools | null>(null);
   const items = useMemo(() => spot ? firstRing(spot, prefs) : [], [spot, prefs]);
   const [looked, setLooked] = useState<RingItem | null>(null);
@@ -104,7 +108,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     return press.pos !== null && press.pos >= tools.range.from - 1 && press.pos <= tools.range.to + 1 ? tools : null;
   };
   /** The dot at a place of the window; `same` keeps it where it is and only reads the text again. */
-  const put = (at: Point, press: Press | null, same = false): boolean => {
+  const put = (at: Point, press: Press | null, same = false, gapInsertion = false): boolean => {
     const tools = toolsAt(press);
     if (!tools) { clear(); return false; }
     setSaid("");
@@ -114,7 +118,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     // Counted here, not from the old dot: React may draw this one before it takes the old one away, and a number that
     // then changed would make a new button, without the focus.
     const next = count.current += 1;
-    setSpot((old) => ({ ...tools, press, x: (at.x - sheet.x) / zoom, y: (at.y - sheet.y) / zoom, id: same && old ? old.id : next }));
+    setSpot((old) => ({ ...tools, press, gapInsertion, x: (at.x - sheet.x) / zoom, y: (at.y - sheet.y) / zoom, id: same && old ? old.id : next }));
     return true;
   };
   const change = (next: RingOpen) => {
@@ -129,6 +133,15 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     if (!spot) return;
     preview.current?.show(spot.range, null);
     setLooked(null);
+    if (item.id === "table-grid") {
+      const current = toolsAt(spot.press);
+      const origin = current && current.range.from === spot.range.from && current.range.to === spot.range.to
+        && current.items.some(tool => tool.id === item.id) && quickTableOrigin(editor);
+      if (origin) setGridOrigin(origin);
+      else toast(t.gone, "error");
+      clear();
+      return;
+    }
     if (item.id === CUSTOMISE) {
       const current = toolsAt(spot.press);
       if (current && ringContext(current) === ringContext(spot)) {
@@ -202,6 +215,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     let mouse = false;
     /** The caret was moved by a key and nothing was written by it: Enter alone brings no dot. */
     let keyed = false;
+    let gapInsertion = false;
     openAt.current = (event) => {
       if (!mouse) return false;
       stop();
@@ -210,6 +224,38 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       return byRightClick(pointer, press);
     };
 
+    // Only the bare margin beside the first/last object. Never a footer action,
+    // a table control, an image or its grip. Interior gaps belong to ProseMirror.
+    const article = dom.closest<HTMLElement>("article");
+    const bareEdge = (event: MouseEvent) => {
+      if (!(event.target instanceof HTMLElement) || event.defaultPrevented || event.button !== 0 ||
+          event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || editor.isDestroyed) return null;
+      const first = event.target.matches(".ductura-page-gap__h");
+      if (!first && event.target !== dom.parentElement) return null;
+      const box = dom.getBoundingClientRect();
+      return event.clientX >= box.left && event.clientX < box.right && !onlyChapterKey(editor.state) ? first : null;
+    };
+    // A drag from text to the margin sends click to their common ancestor (the surface).
+    // Only a press at the same edge that stayed there can create a line.
+    let edge: { start: PointerEvent; first: boolean; doc: typeof editor.state.doc } | null = null;
+    const movedAway = (start: PointerEvent, event: MouseEvent) =>
+      Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 4;
+    article?.addEventListener("pointerdown", event => {
+      const first = bareEdge(event);
+      edge = event.isPrimary && first !== null && atObjectEdge(editor.view, first, event.clientY)
+        ? { start: event, first, doc: editor.state.doc } : null;
+    }, { signal, capture: true });
+    article?.addEventListener("pointermove", event => {
+      if (edge && movedAway(edge.start, event)) edge = null;
+    }, { signal, capture: true });
+    article?.addEventListener("pointercancel", () => { edge = null; }, { signal });
+    article?.addEventListener("click", event => {
+      const pending = edge;
+      edge = null;
+      if (!pending || event.target !== pending.start.target || movedAway(pending.start, event) ||
+          bareEdge(event) !== pending.first || pending.doc !== editor.state.doc) return;
+      writeAtObjectEdge(editor.view, pending.first, event.clientY);
+    }, { signal });
     dom.addEventListener("pointerdown", (event) => {
       stop();
       pointer = null;
@@ -280,13 +326,15 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       if (pointer) { putNow(pointer, press, hasSpot()); return; }
       clearNow();
       const { empty, $from } = editor.state.selection;
-      if (empty && !(keyed && $from.parent.content.size === 0)) return;
+      const gap = gapInsertion;
+      gapInsertion = false;
+      if (empty && !((keyed || gap) && $from.parent.content.size === 0)) return;
       due = () => {
         due = null;
         if (editor.isDestroyed || !editor.view.hasFocus()) return;
         try {
           const end = editor.view.coordsAtPos(editor.state.selection.to, -1);
-          putNow({ x: end.right + 16, y: end.bottom + 16 }, null);
+          putNow({ x: end.right + 16, y: end.bottom + 16 }, null, false, gap);
         } catch { /* not drawn yet: no dot */ }
       };
       timer = setTimeout(due, DELAY_MS);
@@ -298,6 +346,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       stop();
       pointer = null;
       keyed = false;
+      gapInsertion = transaction.getMeta(GAP_INSERTION) === true;
       clearNow();
     };
     const blur = ({ event }: { event: FocusEvent }) => {
@@ -345,6 +394,8 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
 
   const status = <p role="status" style={{ position: "fixed", insetBlockStart: 0, inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{said}</p>;
   if (editor.isDestroyed) return null;
+  if (gridOrigin) return <QuickTableGrid origin={gridOrigin} editor={editor} enabled={editor.isEditable}
+    insert={(rows, columns) => insertRingTable(editor, rows, columns)} onClose={() => setGridOrigin(null)} />;
   if (settings) return <RingSettings tools={settings} prefs={prefs} onClose={() => setSettings(null)}
     onSave={ids => {
       setPrefs(savePreferences(ringContext(settings), ids, prefs));
@@ -358,7 +409,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     {spot && <div ref={host} data-editor-ring=""
       // The ring opened with the keyboard holds the focus: when that goes to another part of the page, the ring goes too.
       onBlur={({ relatedTarget: to }) => { if (to instanceof Node && !host.current?.contains(to) && !editor.view.dom.contains(to)) clear(); }}>
-      <ToolRing key={spot.id} label={t.label} items={items} place={place} touch={spot.press?.touch} open={open} onOpenChange={change} onPreview={item => setLooked(item?.id === ALL || item?.id === CUSTOMISE ? null : item)} onPick={pick}
+      <ToolRing key={spot.id} gapInsertion={spot.gapInsertion} label={t.label} items={items} place={place} touch={spot.press?.touch} open={open} onOpenChange={change} onPreview={item => setLooked(item?.id === ALL || item?.id === CUSTOMISE ? null : item)} onPick={pick}
         makeRoom={(px) => { const box = scrollBoxOf(editor.view.dom); if (box) box.scrollTop += px; else window.scrollBy(0, px); }} />
     </div>}
   </>, document.body,

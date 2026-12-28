@@ -98,7 +98,7 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide === "paper" ? styles.paper : wide ? styles.wide : "", page ? styles.page : "", sheet || bare ? styles.sheet : "", bare ? styles.bare : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
+    <dialog ref={ref} data-window={modal ? "dialog" : undefined} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide === "paper" ? styles.paper : wide ? styles.wide : "", page ? styles.page : "", sheet || bare ? styles.sheet : "", bare ? styles.bare : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId} aria-modal={modal || undefined}
       onCancel={onCancel} onKeyDown={onKeyDown} onPointerDown={backdrop.onPointerDown} onClick={onBackdropClick}>
       {sheet ? (

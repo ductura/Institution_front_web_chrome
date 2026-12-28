@@ -22,8 +22,18 @@ import { apartPieces, blockPieces, WORD, type Origin, type SheetPiece } from "./
 export type SheetLook = Partial<Record<"caption" | "typed" | "replaced" | "pasted" | "gone" | "caret" | "changeNo", string>> & {
   readonly jumpToChange?: (change: number) => string;
   readonly omissionLabel?: string;
+  readonly importLabel?: string;
 };
 const NO_LOOK: SheetLook = {};
+
+function inlineContent(rich: DocumentNodeV4 | undefined) {
+  return rich?.type === "box" ? rich.children.flatMap(p => p.children)
+    : rich && "children" in rich ? rich.children : undefined;
+}
+
+export function hasImportedText(node: DocumentNodeV3): boolean {
+  return inlineContent(replayRichBlock(node))?.some(child => child.type === "text" && child.marks.includes("imported")) ?? false;
+}
 
 type Focus = "on" | "dim" | "off";
 
@@ -67,8 +77,7 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
   cuts?: readonly PageCut[]; align?: "center" | "right"; look?: SheetLook | undefined;
 }) {
   const rich = replayRichBlock(node);
-  const inline = rich?.type === "box" ? rich.children.flatMap(p => p.children)
-    : rich && "children" in rich ? rich.children : undefined;
+  const inline = inlineContent(rich);
   // A paragraph emptied by the shown change has no text left to carry what was taken out, so an empty one stands in for it.
   const texts = node.children.length === 0 && edit !== null ? NO_TEXT : node.children;
   const all = blockPieces(texts.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
@@ -149,17 +158,20 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
         // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
         : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Mark>{i === texts.length - 1 && atAtom(i + 1)}</Fragment>;
     }
-    const wrap = (inner: ReactNode): ReactNode => {
+    const importLabel = original?.type === "text" && original.marks.includes("imported") ? look.importLabel : undefined;
+    const wrap = (inner: ReactNode, removed: boolean): ReactNode => {
       let out = original?.type === "text" ? markedRun(original.marks, inner) : inner;
       if (child.marks.includes("italic")) out = <em>{out}</em>;
       if (child.marks.includes("bold")) out = <strong>{out}</strong>;
+      // A deletion may be drawn inside the next run. Its letters do not carry that run's marks of origin.
+      if (importLabel && !removed) out = <span data-imported="" role="group" aria-label={importLabel}>{out}</span>;
       return out;
     };
     return (
       <span key={i}>{(all[i] ?? []).map((p, k) => {
         if (p.kind === "caret") return <span key={k} aria-hidden="true" className={look.caret} />;
         const Tag = pieceTag(p, pasteNow);
-        const part = (text: string, from: number) => <Tag key={`${k}-${from}`} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(look, p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined} data-apart={from === 0 && apart.has(p) ? "" : undefined}>{wrap(p.kind === "removed" ? text : highlight(text, Tag !== "span"))}</Tag>;
+        const part = (text: string, from: number) => <Tag key={`${k}-${from}`} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(look, p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined} data-apart={from === 0 && apart.has(p) ? "" : undefined}>{wrap(p.kind === "removed" ? text : highlight(text, Tag !== "span"), p.kind === "removed")}</Tag>;
         const parts: ReactNode[] = [];
         let from = 0;
         for (let gap = gapBefore(p.text.length); gap !== null; gap = gapBefore(p.text.length)) {

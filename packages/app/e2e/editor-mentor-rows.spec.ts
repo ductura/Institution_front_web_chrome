@@ -1,5 +1,6 @@
 // The Mentor tab: the voice notes and the progress portfolio are rows like "Plan dorade", and an empty or failed
 // list of comments stays calm, in both themes, on a desktop and on a phone.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
@@ -20,6 +21,7 @@ async function open(page: Page, state: State, theme: "light" | "dark", width: nu
     const result = server.answer("student", req.method(), path, req.postData());
     return result === "hang" ? undefined : route.fulfill(result);
   });
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);

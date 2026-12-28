@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { groups, parts, play, reduced, type Motion, type Part } from "./motion-catalogue";
+import { targets, previewOnPage, toggles } from "./LiveMotion";
+import { groups, parts, play, reduced, standard, type Tuning, type Motion, type Part } from "./motion-catalogue";
 
 const page = '[data-shell] > [data-page="true"]';
 const excluded = '.quickAppearance,.appearancePanel,.editor-surface,[contenteditable=true],[data-shell] > aside,[data-shell] > nav';
@@ -18,30 +19,40 @@ export function useMotion(value: Motion, route: string) {
   useEffect(() => {
     const changed = last.current !== route;
     last.current = route;
-    if (!Object.keys(value).length) return;
+    if (!parts.some(key => value[key] !== undefined)) return;
     const run = (el: Element | null, part: Part) => {
       const index = value[part];
       if (index === undefined || !el || el.closest(excluded) || !el.isConnected) return;
       if (!el.closest(page) && !el.closest(entries.dialog)) return;
-      play(el, part, index);
+      play(el, part, index, value.tuning?.[part]);
     };
     const frame = changed && value.page !== undefined ? requestAnimationFrame(() => run(document.querySelector(page), "page")) : null;
     const interact = (e: Event) => {
       if (!(e.target instanceof Element)) return;
+      if (e.type === "focusin") {
+        run(e.target.closest('input:not([type=checkbox],[type=radio]),select,textarea'), "focus");
+        return;
+      }
+      if (e.type === "change") {
+        run(e.target.closest('input[type=checkbox],input[type=radio]'), "check");
+        return;
+      }
       if (e.type === "drop" || e.type === "dragend") {
         run(e.target.closest('[draggable=true],[role=listitem],li,[data-drop-target]'), "drop");
         return;
       }
-      const el = e.target.closest('button,a[href],[role=button],[role=tab],summary');
+      const el = e.target.closest('button,a[href],[role=button],[role=tab],summary,' + toggles);
       if (!el) return;
       if (e.type === "pointerover" && "pointerType" in e && e instanceof MouseEvent) {
         if (e.pointerType === "touch" || (e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) return;
         run(el, "hover");
       } else {
+        if (value.check !== undefined && el.matches(toggles)) return run(el, "check");
+        if (value.expand !== undefined && el.matches('[aria-expanded],summary')) return run(el, "expand");
         run(el, value.tabs !== undefined && el.matches('[role=tab],[aria-pressed],[aria-selected]') ? "tabs" : "press");
       }
     };
-    const events = ["pointerover", "click", "drop", "dragend"];
+    const events = ["pointerover", "click", "drop", "dragend", "focusin", "change"];
     for (const event of events) document.addEventListener(event, interact, true);
     const observer = new MutationObserver(records => {
       const seen = new Set<Element>();
@@ -77,47 +88,124 @@ export function useMotion(value: Motion, route: string) {
 }
 
 export function MotionPicker({ value, change }: { value: Motion; change: (next: Motion) => void }) {
-  const [part, setPart] = useState<Part>("page");
+  const [part, setPart] = useState<Part>("tabs");
   const [trial, setTrial] = useState<number>();
   const [blocked, warn] = useState(false);
-  const sample = useRef<HTMLDivElement>(null);
+  const [items, list] = useState<ReturnType<typeof targets>>([]);
+  const [which, pick] = useState(0);
+  const cancel = useRef<(() => void) | undefined>(undefined);
+  const [opened, open] = useState(false);
+  const [custom, tune] = useState<Tuning>();
+  const tuning = custom ?? value.tuning?.[part] ?? standard;
+  const [cycling, cycle] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const stop = () => { window.clearTimeout(timer.current); cycle(false); };
   const group = groups[part];
   const index = trial ?? value[part] ?? 0;
-  const preview = (i: number) => {
+  useEffect(() => {
+    if (!opened) return;
+    const update = () => {
+      const next = targets(part);
+      list(old => old.length === next.length && old.every((item,i) => item.el === next[i]?.el && item.name === next[i]?.name) ? old : next);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    const main = document.querySelector("[data-shell] > [data-page]");
+    if (main) observer.observe(main, {childList:true,subtree:true,attributes:true,attributeFilter:["open","aria-busy","hidden"]});
+    window.addEventListener("resize",update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize",update);
+      window.clearTimeout(timer.current);
+      cancel.current?.();
+    };
+  }, [opened, part]);
+  const active = items[which] ?? items[0];
+  const preview = (i: number, target = active, settings = tuning, series = false) => {
+    if (!series) stop();
+    cancel.current?.();
     setTrial(i);
     warn(reduced());
-    if (sample.current) play(sample.current, part, i);
+    if (!reduced() && target?.el.isConnected) cancel.current = previewOnPage(target.el, part, i, settings);
   };
+  const sequence = () => {
+    if (cycling) { stop(); cancel.current?.(); return; }
+    if (!active || reduced()) { warn(reduced()); return; }
+    cycle(true);
+    function step(n: number) {
+      if (n === 3 || reduced() || !active?.el.isConnected) { stop(); return; }
+      const i = (index + n) % group.effects.length;
+      preview(i, active, tuning, true);
+      const option = document.querySelectorAll<HTMLElement>(".motionOptions button")[i];
+      const row = option?.parentElement;
+      if (row && option) {
+        const a = option.getBoundingClientRect(), b = row.getBoundingClientRect();
+        row.scrollBy(a.left - b.left + (a.width - b.width) / 2, a.top - b.top + (a.height - b.height) / 2);
+      }
+      timer.current = window.setTimeout(() => step(n + 1), group.duration * 100 / tuning.speed + 950);
+    }
+    step(0);
+  };
+  const slider = (key: keyof Tuning, caption: string, max: number) =>
+    <label>{caption}
+      <input type="range" min="50" max={max} step="5" value={tuning[key]} aria-valuetext={tuning[key] + " %"}
+        onChange={event => {
+          const next = { ...tuning, [key]:event.target.valueAsNumber };
+          tune(next);
+          preview(index, active, next);
+        }} />
+    </label>;
   return <details className="motionCatalogue" onToggle={event => {
-    if (event.currentTarget.open) event.currentTarget.scrollIntoView?.({ block: "start" });
+    stop(); open(event.currentTarget.open);
+    const panel = event.currentTarget.closest(".appearancePanel");
+    if (panel && !panel.querySelector(".settingsLayout[data-all]")) panel.scrollTop = 0;
   }}>
-    <summary>Animacije <span>100 efekata</span></summary>
+    <summary>Animacije <span>{opened ? "Zatvori" : parts.reduce((sum,key) => sum + groups[key].effects.length, 0) + " efekata"}</span></summary>
+    {opened && <div className="motionBody">
     <label>Dio sučelja
-      <select value={part} onChange={e => { setPart(e.target.value as Part); setTrial(undefined); warn(false); }}>
+      <select value={part} onChange={e => {
+        const next = e.target.value as Part;
+        stop(); tune(undefined); setPart(next); list(targets(next)); pick(0); setTrial(undefined); warn(false);
+      }}>
         {parts.map(key => <option key={key} value={key}>{groups[key].title} ({groups[key].effects.length})</option>)}
       </select>
     </label>
-    <div className="motionStage">
-      <div ref={sample} data-example={part}>
-        {part === "status" && "✓ "}{group.sample}
-        {part === "loading" && <progress max={100} value={68} />}
-      </div>
+    {active ? <label>Prikaži na
+      <select value={items.indexOf(active)} onChange={e => {
+        const next = Number(e.target.value);
+        pick(next);
+        preview(index,items[next]);
+      }}>
+        {items.map(({name},i) => <option key={i} value={i}>{name}</option>)}
+      </select>
+    </label> : <p role="status">Ovaj dio trenutačno nije prikazan. Otvori ga za pregled ili odaberi drugu skupinu.</p>}
+    {active && part === "dialog" && active.el.matches("[aria-haspopup=dialog]") &&
+      <small>Za pregled otvaranja odaberi efekt pa otvori dijalog na stranici.</small>}
+    <div className="motionPlay">
+    <button className="repeatMotion" type="button" disabled={!active} onClick={() => preview(index)}>
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6Z"/></svg>
+      Ponovi na stranici
+    </button>
+    <button className="cycleMotion" type="button" disabled={!active} onClick={sequence}>{cycling ? "Zaustavi" : "Isprobaj 3"}</button>
     </div>
-    <button className="repeatMotion" type="button" onClick={() => preview(index)}>Ponovi pregled</button>
     {blocked && <p role="status">Animacije su ograničene u postavkama uređaja, kretanja ili stila Fokus.</p>}
     <div className="motionOptions" role="group" aria-label="Isprobaj efekt">
       {group.effects.map(([name], i) => <button key={name} type="button" aria-pressed={i === index}
         onClick={() => preview(i)}>{i === value[part] && "✓ "}{name}</button>)}
     </div>
-    <small aria-live="polite">Aktivno za ovu skupinu: {group.effects[value[part] ?? -1]?.[0] ?? "Zadano"}</small>
+    <div className="motionTune">{slider("strength","Intenzitet",200)}{slider("speed","Brzina",150)}</div>
+    <small aria-live="polite">Pregled: {group.effects[index]?.[0]} / Spremljeno: {group.effects[value[part] ?? -1]?.[0] ?? "Zadano"}</small>
     <div className="motionActions">
-      <button type="button" onClick={() => change({ ...value, [part]: index })}>Primijeni efekt</button>
+      <button type="button" onClick={() => { stop(); change({ ...value, [part]: index, tuning:{ ...value.tuning, [part]:tuning } }); }}>Primijeni efekt</button>
       <button type="button" onClick={() => {
-        const next = { ...value };
+        stop(); cancel.current?.(); tune(undefined);
+        const next = { ...value, tuning:{ ...value.tuning } };
+        delete next.tuning[part];
         delete next[part];
         change(next);
         setTrial(undefined);
       }}>Vrati zadano</button>
     </div>
+    </div>}
   </details>;
 }

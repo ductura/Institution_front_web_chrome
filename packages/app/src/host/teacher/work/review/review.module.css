@@ -5,6 +5,12 @@
 }
 
 @media print {
+  /* Switching to paper can start the shell's slide from the desktop position.
+     Override its animated transform so the print captures the final position. */
+  :global([data-page]):has(.review) {
+    transform: none !important;
+  }
+
   .printOnly {
     display: block;
   }

@@ -30,8 +30,8 @@
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
 }
 
 .dialog[open] {
@@ -181,21 +181,9 @@
   margin: 0 auto;
   padding: 20px;
   gap: 0;
-  border-color: var(--raised-rule);
   border-radius: var(--radius-lg);
-  background: var(--raised);
-  box-shadow: var(--shadow);
   font-size: var(--fs-ui);
   line-height: 1.5;
-}
-
-:global(:root[data-editor-look]) .dialog[aria-modal="true"]::before {
-  content: none;
-}
-
-:global(:root[data-editor-look]) .dialog[aria-modal="true"]::backdrop {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 :global(:root[data-editor-look]) .dialog[aria-modal="true"] > .body {
@@ -260,8 +248,8 @@
 
 :global(:root[data-editor-look]) .dialog.sheet[aria-modal="true"]::backdrop {
   background: rgb(8 11 12 / 52%);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: var(--glass-scrim-blur);
+  backdrop-filter: var(--glass-scrim-blur);
 }
 
 /* Package #modal tokens, measured with getComputedStyle (light, then dark). Children read them as var(--pk-*). */
@@ -281,10 +269,7 @@
   max-height: calc(100dvh / var(--shell-zoom, 1) - 80px);
   line-height: 1.48;
   font-size: 15px;
-  border-color: var(--pk-edge);
   border-radius: 19px;
-  background: var(--menu-ground);
-  box-shadow: 0 22px 70px rgb(0 0 0 / 33.3%);
 }
 
 :global(:root[data-editor-look]) .dialog.sheet.wide[aria-modal="true"] {

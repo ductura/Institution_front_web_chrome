@@ -29,7 +29,9 @@ for (const [path, grouping] of [
     await openAccountMenu(page);
     await page.getByRole("button", { name: "Postavke izgleda", exact: true }).click();
     const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
+    await panel.getByRole("button", {name:/^Tipografija/}).click();
     await panel.getByRole("combobox", { name: "Font", exact: true }).selectOption("Manrope");
+    await panel.getByRole("button", {name:/^Tipografija/}).click();
     for (const look of ["Minimal", "Compact", "Focus", "Original", "Glass"]) {
       await panel.getByRole("button", { name: look, exact: true }).click();
       await expect(page.locator("html")).toHaveAttribute("data-look", look);
@@ -56,6 +58,8 @@ test("appearance and profile keep disabled animations after changing contrast on
   await open.click();
   const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
   await expect(panel).toBeVisible();
+  await panel.getByRole("button", {name:"Sve zajedno"}).click();
+  await panel.getByText("Dodatne postavke", {exact:true}).click();
   for (const [width, height] of [[320, 740], [740, 320]] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => panel.evaluate(root =>

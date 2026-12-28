@@ -41,6 +41,8 @@ export type ToolRingProps = {
   makeRoom?: (px: number) => void;
   /** The dot came from a finger: it feels a wider place than its drawing. A mouse gets the drawing alone, so the text beside it can be clicked. */
   touch?: boolean | undefined;
+  /** Mark the insertion point between non-text blocks. */
+  gapInsertion?: boolean | undefined;
   open: RingOpen;
   onOpenChange: (open: RingOpen) => void;
   /** The tool under the pointer or the focus; null takes the preview back. Not called after `onPick`. */
@@ -89,7 +91,7 @@ export function ToolRing(props: ToolRingProps) {
   const shown = !!spot?.visible && !open;
   return (
     <>
-      <button ref={dot} type="button" className={styles.dot} data-on={shown || undefined} data-touch={touch || undefined} data-moves={moving || undefined} aria-label={t.open} aria-haspopup="menu" aria-expanded={!!open}
+      <button ref={dot} type="button" className={styles.dot} data-gap-insertion={props.gapInsertion || undefined} data-on={shown || undefined} data-touch={touch || undefined} data-moves={moving || undefined} aria-label={t.open} aria-haspopup="menu" aria-expanded={!!open}
         style={{ left: spot?.x ?? 0, insetBlockStart: spot?.y ?? 0, "--n": items.length } as CSSProperties}
         onMouseDown={(e) => e.preventDefault()}
         onPointerDown={(e) => {
@@ -106,7 +108,9 @@ export function ToolRing(props: ToolRingProps) {
           <circle className={styles.wave} r="16" />
           <circle className={styles.plate} r="16.5" />
           {items.map((item, i) => <path key={item.id} className={styles.petal} style={{ "--i": i } as CSSProperties} d={petalPath(i, items.length)} />)}
-          <circle className={styles.core} r="3.4" />
+          {props.gapInsertion
+            ? <path className={styles.plus} d="M-5 0H5M0 -5V5" />
+            : <circle className={styles.core} r="3.4" />}
         </svg>
       </button>
       {open ? <OpenRing {...props} dot={dot} drag={drag} onClosed={() => { setDrag(null); onOpenChange(false); }} /> : null}
