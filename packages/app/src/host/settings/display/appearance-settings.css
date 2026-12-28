@@ -1516,7 +1516,7 @@ html dialog.iconStudio {
 html[data-type-spacing="3"] { --custom-tracking:.03em; }
 html[data-type-spacing="6"] { --custom-tracking:.06em; }
 html[data-type-spacing] :is(main[data-page],.appearancePanel) :is(p,h1,h2,h3,button,label,input,li,a,small,strong) { letter-spacing:var(--custom-tracking); }
-html .noticeSample { font-size:calc(1em * var(--notice-scale,1)); }
+html .noticeSample { font-size:var(--fs-notice); }
 html :is(.appearancePanel,.iconStudio,.lookPopover) .extraRow {
   display:flex; flex-wrap:wrap; gap:6px; min-width:0; align-items:center;
 }
