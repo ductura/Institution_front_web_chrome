@@ -734,7 +734,7 @@ html[data-theme="light"] .quickAppearance {
   --on-picked-ui: #fff;
   color-scheme: light;
 }
-body:has(dialog[open]:not(.savedLooks dialog), [role="dialog"]:not([hidden],[inert],[data-open="false"],[aria-hidden="true"]), aside[data-open="true"], [data-shell] aside [role="group"][data-open="true"]) .quickAppearance,
+body:has(dialog[open]:not(.savedLooks dialog,.iconStudio), [role="dialog"]:not([hidden],[inert],[data-open="false"],[aria-hidden="true"]), aside[data-open="true"], [data-shell] aside [role="group"][data-open="true"]) .quickAppearance,
 html[data-appearance-open] .quickAppearance { display: none; }
 .quickAppearance :is(.lookToggle,.lookPopover) {
   border: 1px solid var(--line-ui);
@@ -1407,11 +1407,6 @@ html:is([data-glide=off],[data-animation=off],[data-animation=less],[data-displa
 }
 .appearancePanel .themes:has(button:nth-child(2)[aria-pressed=true]) { --at:100%; }
 .appearancePanel .themes:has(button:nth-child(3)[aria-pressed=true]) { --at:200%; }
-@media(hover:hover) {
- .appearancePanel .themes:has(button:nth-child(1):hover:enabled) {--at:0%}
- .appearancePanel .themes:has(button:nth-child(2):hover:enabled) {--at:100%}
- .appearancePanel .themes:has(button:nth-child(3):hover:enabled) {--at:200%}
-}
 html .appearancePanel .themes button[aria-pressed=true] { background:none; box-shadow:none; border-color:transparent; }
 .appearancePanel .themes button { min-width:0; font-size:min(1em,14px); }
 .themeStyles { display:grid; gap:4px; margin:12px 0; }
@@ -1555,3 +1550,44 @@ html .resetWindow .savedInner input[type=checkbox],html .appearancePanel .askRes
 .resetWindow summary { padding:12px 0; cursor:pointer; }
 html .resetWindow .savedInner :is(button,input[type=text]) { min-height:44px; margin:0; }
 html .resetWindow .savedInner input[type=text] { padding:8px 12px; border:1px solid var(--appearance-line); color:inherit; border-radius:12px; width:100%; box-sizing:border-box; background:var(--appearance-wash); }
+.iconSpotlight {
+  position:fixed; inset:0; z-index:2147483600; width:100%; height:100%; padding:0; margin:0;
+  background:none; border:none; pointer-events:none; overflow:hidden; color:var(--ink);
+  --spot:var(--page-accent,var(--accent,#e7e7e5));
+}
+.iconVeil {
+  position:absolute; inset:0; background:rgb(8 9 12 / .36);
+  -webkit-backdrop-filter:blur(7px) saturate(.55); backdrop-filter:blur(7px) saturate(.55);
+  -webkit-mask-composite:source-in; mask-composite:intersect;
+}
+html[data-theme=light] .iconVeil { background:rgb(240 242 245 / .42); }
+html body .iconSpotlight .spotRing {
+  box-sizing:border-box; position:absolute; display:block; min-width:0; min-height:0;
+  transform:translate(-50%,-50%); border:1.5px dashed var(--spot);
+  background:none; padding:0; border-radius:50%; color:var(--spot); cursor:pointer;
+  pointer-events:auto; box-shadow:0 0 0 3px #0002;
+}
+.iconSpotlight .spotRing span {
+  position:absolute; top:-5px; right:-5px; display:grid; place-items:center;
+  height:17px; width:17px; border-radius:50%; color:var(--dialog-ground); background:var(--spot);
+  font:600 15px/1 system-ui; box-shadow:0 1px 5px #0004;
+}
+html body .iconSpotlight .spotRing:is(:hover,:focus-visible,.selected) {
+  border-style:solid; box-shadow:0 0 0 5px color-mix(in srgb,var(--spot) 22%,transparent);
+}
+html body .iconSpotlight .spotRing.selected { pointer-events:none; }
+.iconSpotlight .iconPrompt { pointer-events:auto; background:var(--window-ground,var(--dialog-ground)); white-space:nowrap; }
+.iconSpotlight .iconPrompt[data-top] { top:max(12px,env(safe-area-inset-top)); bottom:auto; }
+body[data-picking-icon] [data-pickable],body[data-picking-icon] [data-pickable]:hover { outline:none; }
+html dialog.iconStudio::backdrop { background:transparent; backdrop-filter:none; }
+html dialog.iconStudio { scroll-padding-top:82px; }
+html dialog.iconStudio header {
+  position:sticky; top:0; margin-inline:-16px; padding:12px 16px; z-index:2;
+  background:var(--window-ground,var(--dialog-ground)); border-bottom:1px solid var(--dialog-rim); margin-bottom:12px;
+}
+.iconStudio header strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.iconStudio header > div { min-width:0; }
+html .iconStudio .iconRows { max-height:172px; }
+@media (prefers-reduced-transparency:reduce) {
+  .iconVeil { backdrop-filter:none; background:rgb(8 9 12 / .78); }
+}

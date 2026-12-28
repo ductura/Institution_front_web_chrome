@@ -3,7 +3,7 @@ export const pickIconEvent="ductura:pick-icon";
 export const tool = '[data-editor-chrome] :is(button[data-tool],[data-tool] button[aria-haspopup])';
 const symbols=':is(span,i,b)[aria-hidden="true"]';
 export const targets = 'svg,[data-icon-slot],'+symbols+','+tool+',button[data-rail-lead],button[data-start-wizard]';
-export const excluded = '[data-shell] > aside,.iconChooser,.iconStudio,.iconPrompt,[contenteditable=true],.ProseMirror,svg svg,figure [role=img],math';
+export const excluded = '[data-shell] > aside,.iconChooser,.iconStudio,.iconSpotlight,.iconPrompt,[contenteditable=true],.ProseMirror,svg svg,figure [role=img],math';
 export const control = 'button,a,[role=button],[role=menuitem],summary,label';
 export type Target = {key:string; label:string; el:Element};
 function fingerprint(value:string) {
