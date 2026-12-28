@@ -1,5 +1,6 @@
 // Exercise the real student workspace against synthetic institution data. In particular,
 // the overflow menu and the save dialog must not bypass the submitted-work boundary.
+import { startWithEditorPanel } from "./open-editor-panel";
 import { expect, test, type Page } from "./fixtures/test";
 import { clickBarTool, pickAllTool } from "./fixtures/bar-tool";
 import { openDraft, studentPath as path } from "./fixtures/editor-draft";
@@ -23,6 +24,7 @@ for (const width of [1440, 390, 320]) {
   test.describe(`Student draft controls at ${width}px`, () => {
     test.use({ viewport: { width, height: 844 }, hasTouch: phone });
     test("style, save history, shortcuts and mentor comments preserve the draft", async ({ page }) => {
+      await startWithEditorPanel(page);
       const { editor, submissions } = await openDraft(page);
       const before = await editor.innerText();
       await test.step("Open paragraph styles, then cancel", async () => {

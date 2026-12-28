@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 
 import { originOfText } from "@/components/editor/origin/origin-query";
 import { useEscLayer } from "@/components/editor/esc-layers";
+import { BelowBar } from "@/components/editor/layout-prefs/below-bar";
 import { SEPARATORS, convertTargets, currentKind, planConversion, type Blocked, type ConvertTarget, type Loss, type Separator, type TableSplit } from "../../../../../editor-core/src/editor/convert-block";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { askForCaption } from "../caption/caption-edit";
@@ -96,13 +97,13 @@ export function ConvertHost({ editor }: { editor: Editor }) {
   const leave = () => { close(); requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus(); }); };
   return <>
     <p role="status" className="visually-hidden">{said}</p>
-    <ContextMenu anchor={menu?.at ?? null} entries={menu?.entries ?? []} label={t.menuLabel} onClose={() => setMenu(null)}
+    <BelowBar><ContextMenu anchor={menu?.at ?? null} entries={menu?.entries ?? []} label={t.menuLabel} onClose={() => setMenu(null)}
       onSelect={(id) => {
         setTimeout(() => {
           if (id !== BOXES) convert(id as ConvertTarget, null);
           else if (writable()) setMenu({ at: caretPoint(editor), entries: entriesOf(editor, true) });
         }, 0);
-      }} />
+      }} /></BelowBar>
     {asked && (
       <Dialog open sheet title={asked.blocked !== null ? t.blockedTitle : asked.split ? t.toTable : t.lossTitle} onClose={leave}
         actions={asked.blocked === null ? undefined : <Button onClick={leave}>{t.close}</Button>}>

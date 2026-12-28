@@ -12,8 +12,9 @@ import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createEditStepsV1Replayer } from "../document/forensics/replay/edit-steps-v1-replayer";
 
 import { changeOf, EvidenceRecorder, type BuiltSegment, type SegmentContext } from "./capture";
+import { imageFileSource } from "./image-file-source";
 import { tiptapToCanonical } from "./interop";
-import { createEditorExtensions } from "./schema";
+import { createEditorExtensions, createEditorExtensionsV4 } from "./schema";
 import { asCitationForm, asDictation, asOrdinaryImport, changeOrigin, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
 
 /**
@@ -1071,4 +1072,30 @@ describe("F-132 regression", () => {
     t.view.dispatch(t.editor.state.tr.insertText("é", 1, 8));
     expect(t.sources).toEqual(["keyless-input"]);
   });
+});
+
+it.each(["paste", "drop"] as const)("binds a delayed image %s only to the same file and one new attachment", async (type) => {
+  const file = new File(["example"], "example.png", { type: "image/png" });
+  const data = { files: [file] };
+  const event = (trusted: boolean) => domEvent<ClipboardEvent | DragEvent>(type, trusted,
+    type === "paste" ? { clipboardData: data } : { dataTransfer: data });
+  expect(imageFileSource(event(false), file)).toBeNull();
+  expect(imageFileSource(event(true), new File(["other"], file.name, { type: file.type }))).toBeNull();
+  const bind = imageFileSource(event(true), file)!;
+  await endTask();
+  const editor = new Editor({ element: null, extensions: createEditorExtensionsV4(), content: paragraphs(["Primjer"]) });
+  try {
+    const node = editor.schema.nodes.image!.create({ widthPercent: 100, align: "center", landscape: false, attachmentId: IDS[0], attachmentSha256: "1".repeat(64) });
+    const insert = () => editor.state.tr.insert(0, node);
+    const tr = insert();
+    expect(bind(editor.state.tr.insertText("a", 1), 0, IDS[0]!)).toBe(false);
+    expect(bind(tr, 0, IDS[1]!)).toBe(false);
+    expect(bind(tr, 0, IDS[0]!)).toBe(true);
+    expect(changeOrigin([tr], NO_OBSERVATION, T0)).toEqual({
+      alone: true, source: type, at: T0, ...(type === "paste" ? { paste: { kind: "external", external: "other" } } : {}),
+    });
+    const another = insert();
+    expect(bind(another, 0, IDS[0]!)).toBe(false);
+    expect(sourceOfChange([another], NO_OBSERVATION)).toBe("unattributed");
+  } finally { editor.destroy(); }
 });

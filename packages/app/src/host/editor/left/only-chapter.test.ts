@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { createTocStore } from "../../../../../editor-core/src/outline/index.ts";
+import { jumpToNextHole } from "../right/jump";
+import { holePositions } from "../praznine/holes";
 import { chapterRange, onlyChapterKey, onlyChapterPlugin, showOnlyChapter } from "./only-chapter";
 
 const heading = (level: number, text: string): JSONContent => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
@@ -18,8 +20,8 @@ const WORK: JSONContent = {
 let current: Editor | null = null;
 afterEach(() => { current?.destroy(); current = null; });
 
-function editorWith(): Editor {
-  current = new Editor({ element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), content: WORK });
+function editorWith(content = WORK): Editor {
+  current = new Editor({ element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), content });
   current.registerPlugin(onlyChapterPlugin());
   return current;
 }
@@ -60,6 +62,40 @@ describe("only one chapter on screen", () => {
     showOnlyChapter(editor, null);
     expect(onlyChapterKey(editor.state)).toBeNull();
     expect(hiddenTexts(editor)).toEqual([]);
+  });
+
+  it("wraps inside the visible chapter and never selects a hidden place", () => {
+    const editor = editorWith({ type: "doc", content: [
+      heading(1, "Uvod"), para("Prvo [?]."), heading(2, "Pitanje"), para("Drugo [izvor]."),
+      heading(1, "Zaključak"), para("Treće [?]."),
+    ] });
+    const [main, sub] = keys(editor);
+    const doc = editor.state.doc;
+    const [first, second, third] = holePositions(doc);
+    const visit = () => {
+      expect(jumpToNextHole(editor)).toBe(true);
+      return editor.state.selection.from;
+    };
+    editor.commands.setTextSelection(1);
+    showOnlyChapter(editor, main);
+    expect([visit(), visit(), visit()]).toEqual([first, second, first]);
+    showOnlyChapter(editor, sub);
+    expect([visit(), visit()]).toEqual([second, second]);
+    showOnlyChapter(editor, null);
+    expect(visit()).toBe(third);
+    expect(editor.state.doc).toBe(doc);
+    expect(editor.can().undo()).toBe(false);
+  });
+
+  it("leaves the selection alone when all unresolved places are hidden", () => {
+    const editor = editorWith({ type: "doc", content: [
+      heading(1, "Uvod"), para("Prvo [?]."), heading(2, "Pitanje"), para("Riješeno."),
+      heading(1, "Zaključak"), para("Treće [izvor]."),
+    ] });
+    showOnlyChapter(editor, keys(editor)[1]);
+    const before = editor.state;
+    expect(jumpToNextHole(editor)).toBe(false);
+    expect(editor.state).toBe(before);
   });
 
   it("does nothing when the plugin is not registered", () => {

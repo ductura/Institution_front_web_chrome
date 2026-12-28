@@ -22,6 +22,19 @@ const html = `<html><body><!--StartFragment--><div class="WordSection1">
   <p class="MsoQuote">Navod</p>
 </div><!--EndFragment--></body></html>`;
 
+const ref = '<a name="_ftnref1" href="#_ftn1"><span class="MsoFootnoteReference">[1]</span></a>';
+const back = '<a name="_ftn1" href="#_ftnref1"><span class="MsoFootnoteReference">[1]</span></a>';
+const withNote = (note: string) => `<p class="MsoNormal">Prije${ref}Poslije</p><div id="ftn1"><p class="MsoFootnoteText">${back} ${note}</p></div>`;
+const annotated = withNote('Vidi <b>Vrt</b> <i>&amp; voće</i>.<o:p></o:p>');
+
+const ref2 = ref.replaceAll("1", "2");
+const back2 = back.replaceAll("1", "2");
+const pair = `<p class="MsoNormal">Prije${ref}Između${ref2}Poslije</p>
+  <div style="mso-element:footnote-list">
+    <div id="ftn2"><p class="MsoFootnoteText">${back2} Druga <i>bilješka</i>.</p></div>
+    <div id="ftn1"><p class="MsoFootnoteText">${back} Prva <b>bilješka</b>.</p></div>
+  </div>`;
+
 let editor: Editor;
 afterEach(() => editor?.destroy());
 
@@ -259,14 +272,106 @@ describe("pasting from Word", () => {
     }
   });
 
-  it.each([4, 5] as const)("replays one trusted paste as one source on v%i", async version => {
+  it.each([
+    ["repeated reference", annotated.replace(ref, ref + ref)],
+    ["repeated target", annotated + '<p id="_ftn1">Drugo</p>'],
+    ["external link", annotated.replace("#_ftn1", "https://example.org/#_ftn1")],
+    ["missing backlink", annotated.replace(back, "")],
+    ["wrong number", annotated.replace("[1]", "[2]")],
+    ["duplicate pair", annotated + annotated],
+    ["duplicate label", pair.replace(ref2, ref2.replace("[2]", "[1]"))],
+    ["duplicate second target", pair + '<span id="_ftn2">Ostaje</span>'],
+    ["missing second backlink", pair.replace(back2, "")],
+    ["orphan second note", pair.replace(ref2, "")],
+    ["conflicting note container", pair.replace('id="ftn2"', 'id="ftn1"')],
+    ["crossed backlinks", pair.replace("#_ftnref2", "#_ftnref1")],
+    ["second note too long", pair.replace("Druga", "a".repeat(2001))],
+    ["extra paragraph in second note", pair.replace("</div>", "<p>Još</p></div>")],
+    ["second paragraph", annotated.replace("</div>", '<p class="MsoFootnoteText">Dalje</p></div>')],
+    ["unmarked continuation", annotated.replace("</div>", "<p>Još</p></div>")],
+    ["extra content", annotated.replace(back, "Važno " + back)],
+    ["line break", withNote("Vrt<br>i polje")],
+    ["long note", withNote("Vrt" + "a".repeat(1998))],
+  ])("leaves all text in place for %s", (_name, fragment) => {
+    const box = document.createElement("template");
+    box.innerHTML = fragment;
+    const before = box.content.textContent;
+    box.innerHTML = wordPaste(fragment, true);
+    expect(box.content.querySelector("[data-footnote]")).toBeNull();
+    expect(box.content.textContent).toBe(before);
+  });
+
+  it.each([4, 5] as const)("keeps incomplete pairs readable in one undoable paste on v%i", version => {
+    const seen = open(version);
+    const before = editor.getJSON();
+    editor.view.pasteHTML(pair.replace(back2, ""), { type: "paste", isTrusted: true } as ClipboardEvent);
+    expect(editor.state.doc.textContent).toBe("Prije[1]Između[2]Poslije Druga bilješka.[1] Prva bilješka.");
+    expect(seen).toEqual(["paste"]);
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.getJSON()).toEqual(before);
+  });
+
+  it("keeps both pairs when each paragraph is followed by its own note", () => {
+    const box = document.createElement("template");
+    box.innerHTML = wordPaste(annotated + annotated.replaceAll("1", "2"), true);
+    expect(box.content.querySelectorAll("[data-footnote]")).toHaveLength(2);
+    expect(box.content.textContent).toBe("PrijePoslijePrijePoslije");
+  });
+
+  it("accepts exactly 2000 code points and keeps longer notes readable in the document", () => {
+    open(5);
+    const limit = "č".repeat(1999) + "🙂";
+    const note = document.createElement("template");
+    note.innerHTML = wordPaste(withNote(limit), true);
+    expect(note.content.querySelector("[data-footnote]")?.getAttribute("data-text")).toBe(limit);
+    editor.view.pasteHTML(withNote(limit + "!"), new Event("paste") as ClipboardEvent);
+    expect(editor.state.doc.textContent).toBe("Prije[1]Poslije[1] " + limit + "!");
+  });
+
+  it("uses only validated note attributes and escapes text without interpreting it as markup", () => {
+    const box = document.createElement("template");
+    box.innerHTML = wordPaste(withNote('&lt;b&gt; &amp; "čaj"<script>bad()</script>').replace("<a ", '<a data-content="bad" onclick="bad()" '), true);
+    const note = box.content.querySelector("[data-footnote]")!;
+    expect(note.getAttribute("data-text")).toBe('<b> & "čaj"');
+    expect(note.getAttributeNames()).toEqual(["data-footnote", "data-text"]);
+    expect(box.content.textContent).toBe("PrijePoslije");
+  });
+
+  it.each([
+    [4, "paired notes", pair], [5, "paired notes", pair],
+    [4, "blocks", html], [5, "blocks", html], [4, "footnote", annotated], [5, "footnote", annotated],
+  ] as const)("replays one trusted paste as one source on v%i for %s", async (version, _kind, fragment) => {
     const seen = open(version);
     const recorder = new EvidenceRecorder(undefined, version);
     editor.on("transaction", ({ transaction, appendedTransactions }) => {
       if (transaction.docChanged) recorder.record(changeOf([transaction, ...appendedTransactions], "paste", 1000));
     });
-    editor.view.pasteHTML(html, { type: "paste", isTrusted: true } as ClipboardEvent);
+    const before = editor.getJSON();
+    editor.view.pasteHTML(fragment, { type: "paste", isTrusted: true } as ClipboardEvent);
     expect(seen).toEqual(["paste"]);
+    if (fragment === pair) {
+      expect(editor.getJSON().content).toMatchObject([{ type: "paragraph", content: [
+        { type: "text", text: "Prije" },
+        { type: "footnote", attrs: { text: "Prva bilješka.", content: [
+          { text: "Prva ", marks: [] }, { text: "bilješka", marks: ["bold"] }, { text: ".", marks: [] },
+        ] } },
+        { type: "text", text: "Između" },
+        { type: "footnote", attrs: { text: "Druga bilješka.", content: [
+          { text: "Druga ", marks: [] }, { text: "bilješka", marks: ["italic"] }, { text: ".", marks: [] },
+        ] } },
+        { type: "text", text: "Poslije" },
+      ] }]);
+    }
+    if (fragment === annotated) {
+      expect(editor.getJSON().content).toMatchObject([{ type: "paragraph", content: [
+        { type: "text", text: "Prije" },
+        { type: "footnote", attrs: { text: "Vidi Vrt & voće.", content: [
+          { text: "Vidi ", marks: [] }, { text: "Vrt", marks: ["bold"] }, { text: " ", marks: [] },
+          { text: "& voće", marks: ["italic"] }, { text: ".", marks: [] },
+        ] } },
+        { type: "text", text: "Poslije" },
+      ] }]);
+    }
     recorder.close();
     const built = (await recorder.takeSegment({
       documentId: "rad", sessionId: "sesija", segmentId: "segment",
@@ -278,5 +383,11 @@ describe("pasting from Word", () => {
     expect(replay).toMatchObject({ ok: true, canonicalDocument: new TextDecoder().decode(built.document) });
     const final = version === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
     expect(final.ok && final.doc).toEqual(JSON.parse(new TextDecoder().decode(built.document)));
+    const after = editor.getJSON();
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.getJSON()).toEqual(before);
+    expect(editor.commands.redo()).toBe(true);
+    expect(editor.getJSON()).toEqual(after);
+    expect(seen).toEqual(["paste", "unattributed", "unattributed"]);
   });
 });

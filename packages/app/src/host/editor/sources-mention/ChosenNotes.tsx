@@ -10,10 +10,16 @@ import { sourcesMentionHr } from "./messages.hr";
 const t = sourcesMentionHr.citeWindow;
 const SHOWN = 3;
 
-export function ChosenNotes({ documentId, sourceId }: { readonly documentId: string; readonly sourceId: string }) {
+type Props = { readonly documentId: string; readonly sourceId: string };
+
+export function ChosenNotes(props: Props) {
+  // A source id can recur in another work. Drop the old notes before the next request starts.
+  return props.documentId === "" ? null : <Notes key={JSON.stringify([props.documentId, props.sourceId])} {...props} />;
+}
+
+function Notes({ documentId, sourceId }: Props) {
   const [read, setRead] = useState<SourceNotesRead | null>(null);
   useEffect(() => {
-    if (documentId === "") return;
     const controller = new AbortController();
     void readSourceNotes(documentId, sourceId, controller.signal).then((result) => { if (!controller.signal.aborted) setRead(result); });
     return () => controller.abort();

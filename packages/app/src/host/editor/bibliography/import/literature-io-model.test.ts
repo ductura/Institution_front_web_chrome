@@ -114,7 +114,7 @@ const callOf = (a: ReturnType<typeof answer>) => vi.fn(async () => a) as unknown
 it("sends the whole text and reports what the server added, skipped and refused", async () => {
   const call = callOf(answer(200, { imported: [{}, {}], duplicates: [{ index: 2, of: "x", by: "title" }], rejected: [{ index: 3, reason: "missing_author" }, { index: 4, reason: "missing_field", field: "year" }] }));
   const out = await importLiterature(call, "a-1", "ris", RIS);
-  expect(call).toHaveBeenCalledWith("student.work-sources.import.post", { params: { assignmentId: "a-1" }, query: undefined, body: { format: "ris", text: RIS } });
+  expect(call).toHaveBeenCalledWith("student.work-source-records.import.post", { params: { assignmentId: "a-1" }, query: undefined, body: { format: "ris", text: RIS } });
   expect(out).toEqual({ kind: "done", report: { imported: 2, duplicates: 1, rejected: [{ index: 3, reason: "missing_author" }, { index: 4, reason: "missing_field", field: "year" }] } });
 });
 

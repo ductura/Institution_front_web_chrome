@@ -2,6 +2,7 @@
 // Tab in a list item never moves the focus out of the sheet, where what is typed next would be lost: without levels
 // (v4) it does nothing, with them (v5) it moves the item. The same before the first letter of a paragraph. Every value is invented.
 import { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
@@ -33,6 +34,34 @@ describe("Tab in a list item", () => {
     expect(taken()).toBe(true);
     expect(editor.state.doc.eq(before)).toBe(true);
     expect(taken(true)).toBe(false);
+  });
+
+  it.each([false, true])("v5: Tab and Shift+Tab respect the start of the next item (backward: %s)", (backward) => {
+    open(5, "bulletItem");
+    const { schema } = editor;
+    const items = ["bulletItem", "orderedItem", "bulletItem"].map(type =>
+      schema.node(type, { level: 1 }, schema.text("Isto")));
+    editor.view.dispatch(editor.state.tr.replaceWith(0, editor.state.doc.content.size, items));
+    const { doc } = editor.state;
+    const third = doc.child(0).nodeSize + doc.child(1).nodeSize + 1;
+    const levels = () => editor.state.doc.children.map(node => node.attrs.level);
+    const select = (end: number) => {
+      const current = editor.state.doc;
+      const selection = TextSelection.create(current, backward ? end : 1, backward ? 1 : end);
+      editor.view.dispatch(editor.state.tr.setSelection(selection));
+      return selection;
+    };
+    const selected = select(third);
+    expect(taken()).toBe(true);
+    expect(levels()).toEqual([2, 2, 1]);
+    expect(editor.state.selection.toJSON()).toEqual(selected.toJSON());
+    expect(taken(true)).toBe(true);
+    expect(editor.state.doc.eq(doc)).toBe(true);
+    expect(taken(true)).toBe(true);
+    expect(levels()).toEqual([null, null, 1]);
+    select(third + 1);
+    expect(taken()).toBe(true);
+    expect(levels()).toEqual([1, 1, 2]);
   });
 
   it.each(["bulletItem", "orderedItem"])("v5: still moves a %s one level", (type) => {

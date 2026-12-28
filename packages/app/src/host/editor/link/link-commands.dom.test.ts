@@ -63,6 +63,35 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
     expect(e.getText()).toBe("Ogledni novi izvor na mreži.");
     expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
   });
+  it.each(["<b>X</b>", "<p>čaj</p>", "A &amp; B < 2 > 1 🙂", "<br>"])(
+    "ED-POB-96: the label %s replaces only the selection as literal text in one undo", (text) => {
+      const e = make();
+      const range = { from: 9, to: 14 };
+      e.commands.setTextSelection(range);
+      const before = e.getJSON();
+      expect(applyLink(e, "primjer.invalid", range, text)).toBe("done");
+      expect(e.getText()).toBe(`Ogledni ${text} na mreži.`);
+      expect(listLinks(e)).toEqual([{ from: 9, to: 9 + text.length, text }]);
+      expect(e.state.selection.from).toBe(9 + text.length);
+      expect(e.state.selection.empty).toBe(true);
+      expect(e.commands.undo()).toBe(true);
+      expect(e.getJSON()).toEqual(before);
+    },
+  );
+
+  it("keeps literal markup at a caret and leaves the original range intact on refusal", () => {
+    const e = make();
+    const text = "<i>čaj</i>";
+    const before = e.getJSON();
+    expect(applyLink(e, "javascript:alert(1)", { from: 9, to: 14 }, text)).toBe("invalid");
+    expect(e.getJSON()).toEqual(before);
+    expect(applyLink(e, "primjer.invalid", { from: 9, to: 9 }, text)).toBe("done");
+    expect(e.getText()).toBe(`Ogledni ${text}izvor na mreži.`);
+    expect(listLinks(e)).toEqual([{ from: 9, to: 9 + text.length, text }]);
+    expect(e.commands.undo()).toBe(true);
+    expect(e.getJSON()).toEqual(before);
+  });
+
   it("ED-OGL-4: with nothing selected the typed text is written at the caret as a link", () => {
     const e = make();
     expect(applyLink(e, "primjer.invalid", { from: 5, to: 5 }, "poveznica")).toBe("done");
