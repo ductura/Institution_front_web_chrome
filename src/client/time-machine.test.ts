@@ -10,6 +10,19 @@ const versionsBody = { versions: [
 ], nextBeforeRevision: null };
 
 describe("time machine client", () => {
+  it("accepts a checkpoint precondition only for a positive safe revision", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ outcome: "saved", revision: 2 }));
+    const api = createApi({ baseUrl, fetchImpl });
+    const checkpoint = (expectedRevision: number) => api("work.checkpoints.post", {
+      params: { documentId: "d" }, query: undefined, body: { name: "Prije uvoza", expectedRevision },
+    });
+    for (const invalid of [-1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect((await checkpoint(invalid)).ok).toBe(false);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect((await checkpoint(2)).ok).toBe(true);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ name: "Prije uvoza", expectedRevision: 2 });
+  });
   it("reads versions through the generated client only, and drops everything but kind, revision and minute", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(versionsBody));
     const read = await readTimeMachineVersions("ogledni rad/1", createApi({ baseUrl, fetchImpl }));
