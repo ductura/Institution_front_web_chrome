@@ -8,6 +8,8 @@ import { me } from "./fixtures/me";
 import { skicaText as t } from "../src/host/student/skica/messages.hr";
 
 test("a new skica opens, keeps its text over a reload and is listed on the home page", async ({ page }) => {
+  // A full sheet and both panels fit together at this width.
+  await page.setViewportSize({ width: 1920, height: 1000 });
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
@@ -100,6 +102,10 @@ test("the frame's own actions work in a skica: the three-step start, the export 
   await expect(page.getByRole("dialog")).not.toContainText("Word");
   await page.keyboard.press("Escape");
 
+  const tools = page.locator('[data-side-toggle="right"]');
+  await expect(tools).toHaveAttribute("aria-expanded", "false");
+  await tools.click();
+  await expect(tools).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("tab", { name: "Pregled" }).click();
   await page.getByRole("button", { name: /^Opseg/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
