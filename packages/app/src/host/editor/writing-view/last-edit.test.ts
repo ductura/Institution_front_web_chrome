@@ -65,6 +65,7 @@ it("forgets the previous paragraph after typing in an atom cell or an unaddressa
     return null;
   }
   try {
+    claimDevice(ANA);
     flushSync(() => root.render(createElement(Fixture)));
     update();
     expect(sessionStorage.getItem(key)).toBe(JSON.stringify({ block: "body", offset: 4 }));
@@ -88,6 +89,7 @@ it("forgets the previous paragraph after typing in an atom cell or an unaddressa
     root.unmount();
     dom.remove();
     sessionStorage.removeItem(key);
+    localStorage.clear();
   }
 });
 
@@ -178,6 +180,59 @@ const BOR = "b".repeat(64);
 const elsewhere = { length: 0, key: () => null, removeItem: () => {} };
 const open = () => Object.keys(localStorage).filter((key) => key.startsWith("ductura.editor.edit-place."));
 
+it("ED-POB-10: leaving the route before the timer keeps the final offset on the device", () => {
+  vi.useFakeTimers();
+  sessionStorage.clear();
+  localStorage.clear();
+  claimDevice(ANA);
+  const tab = openTab();
+  try {
+    tab.write();
+    tab.type("abc");
+    vi.advanceTimersByTime(900);
+    const latest = JSON.stringify({ block: "body", offset: 7 });
+    expect(sessionStorage.getItem(tab.key)).toBe(latest);
+    expect(localStorage.getItem(tab.key)).toBe(JSON.stringify({ block: "body", offset: 4 }));
+    tab.close(); // A route change has no pagehide. The tab can then disappear.
+    sessionStorage.clear();
+    expect(localStorage.getItem(tab.key)).toBe(latest);
+    localStorage.removeItem(tab.key);
+    vi.advanceTimersByTime(1000);
+    expect(localStorage.getItem(tab.key)).toBeNull();
+  } finally {
+    tab.close();
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.useRealTimers();
+  }
+});
+
+it.each(["sign-out", "other account", "other tab", "missing", "malformed"])(
+  "leaving with a pending offset never writes through %s", (change) => {
+    sessionStorage.clear();
+    localStorage.clear();
+    if (change === "malformed") localStorage.setItem(DEVICE_OWNER_KEY, "broken");
+    else if (change !== "missing") claimDevice(ANA);
+    const tab = openTab();
+    try {
+      tab.write();
+      tab.type("abc");
+      if (change === "sign-out") forgetPersonOnDevice(localStorage, elsewhere);
+      if (change === "other account") claimDevice(BOR);
+      if (change === "other tab") localStorage.setItem(tab.key, JSON.stringify({ block: "other", offset: 2 }));
+      const before = localStorage.getItem(tab.key);
+      if (change !== "other tab") expect(before).toBeNull();
+      tab.close();
+      expect(localStorage.getItem(tab.key)).toBe(before);
+      if (change !== "other tab") expect(sessionStorage.getItem(tab.key)).toBeNull();
+    } finally {
+      tab.close();
+      sessionStorage.clear();
+      localStorage.clear();
+    }
+  },
+);
+
 it.each([true, false])("a sign-out in another tab leaves no place for the next person (heard at once: %s)", (heard) => {
   sessionStorage.clear();
   localStorage.clear();
@@ -219,7 +274,7 @@ it.each([true, false])("a sign-out in another tab leaves no place for the next p
   }
 });
 
-it("a page closed before it sees the other tab's change to the storage writes nothing back", () => {
+it.each([true, false])("a page closed before it sees the other tab's change writes nothing back (pagehide first: %s)", (hideFirst) => {
   sessionStorage.clear();
   localStorage.clear();
   claimDevice(ANA);
@@ -230,6 +285,7 @@ it("a page closed before it sees the other tab's change to the storage writes no
     forgetPersonOnDevice(localStorage, elsewhere);
     // The message about the sign-out is faster than the storage: this page still reads the old mark.
     localStorage.setItem(DEVICE_OWNER_KEY, ANA);
+    if (hideFirst) tab.leave();
     tab.close();
     tab.leave();
     expect(open()).toEqual([]);
