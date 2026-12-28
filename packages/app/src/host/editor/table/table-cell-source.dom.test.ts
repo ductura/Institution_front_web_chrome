@@ -4,11 +4,11 @@
 // says otherwise; the real browser is in e2e/izvor-unosa-napadi.spec.ts. Invented cells.
 import { Editor } from "@tiptap/core";
 import { Plugin, type Transaction } from "@tiptap/pm/state";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { DUCTURA_CLIPBOARD_TYPE } from "../../../../../editor-core/src/editor/paste-claim";
-import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { SourceObserver, sourceOfChange } from "../../../../../editor-core/src/editor/source";
 import { TABLE_CHOOSE_EVENT } from "../../../../../editor-core/src/editor/table-range";
 
@@ -23,7 +23,7 @@ let seen: string[] = [];
 let claims: unknown[] = [];
 afterEach(() => { editor.destroy(); document.body.innerHTML = ""; });
 
-function open(rows: string[][] = [["ab", "cd"], ["", "e"]]) {
+function open(rows: string[][] = [["ab", "cd"], ["", "e"]], version = 4) {
   trusted = true;
   seen = [];
   claims = [];
@@ -37,7 +37,7 @@ function open(rows: string[][] = [["ab", "cd"], ["", "e"]]) {
   const element = document.createElement("div");
   document.body.append(element);
   const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-  editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: [...createEditorExtensionsV4(), observer.extension],
+  editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: [...(version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4()), observer.extension],
     content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: id(1) }, content: [{ type: "text", text: "Odlomak" }] },
       { type: "table", attrs: { nodeId: id(2), rows, header: true, stripes: false, landscape: false } }, { type: "paragraph", attrs: { nodeId: id(3) } }] } });
   editor.on("transaction", ({ transaction, appendedTransactions }) => {
@@ -368,6 +368,68 @@ describe("the clipboard and a drag", () => {
     await endTask();
     fire(at(1, 1), "keydown", { key: "y", ctrlKey: true });
     expect(seen).toEqual(["paste", "unattributed", "unattributed"]);
+  });
+
+  it.each([4, 5])("records a Word HTML column exactly once with its own claim and history in v%i", async version => {
+    open([["", "B"], ["", "D"]], version);
+    select(at(0, 0));
+    const refId = "11111111-1111-4111-8111-111111111111";
+    const html = "<table class=MsoTableGrid><tr><td><p>Žito</p></td></tr><tr><td>Mlin</td></tr></table>";
+    await paste(at(0, 0), "", { "text/html": html, [DUCTURA_CLIPBOARD_TYPE]: refId });
+    expect(rowsNow()).toEqual([["Žito", "B"], ["Mlin", "D"]]);
+    expect(claims).toEqual([{ kind: "ductura-document", refId }]);
+    fire(at(0, 0), "keydown", { key: "z", ctrlKey: true });
+    await endTask();
+    expect(rowsNow()).toEqual([["", "B"], ["", "D"]]);
+    fire(at(0, 0), "keydown", { key: "y", ctrlKey: true });
+    expect(rowsNow()).toEqual([["Žito", "B"], ["Mlin", "D"]]);
+    expect(seen).toEqual(["paste", "unattributed", "unattributed"]);
+  });
+
+  it("uses quoted Excel text only once when both formats are present", async () => {
+    open([["", ""]]);
+    select(at(0, 0));
+    const html = '<table><tr><td class="xl1">Vrt</td><td>12,5</td></tr></table>';
+    await paste(at(0, 0), '"  Vrt  "\t12,5', { "text/html": html });
+    expect(rowsNow()).toEqual([["  Vrt  ", "12,5"]]);
+    expect(seen).toEqual(["paste"]);
+    expect(claims).toEqual([{ kind: "external", external: "web" }]);
+  });
+
+  it("refuses an ambiguous table instead of inserting just the fallback text", async () => {
+    open([["", ""]]);
+    select(at(0, 0));
+    await paste(at(0, 0), "dio", { "text/html": "<table><tr><td colspan=2>dio</td></tr></table>" });
+    expect(rowsNow()).toEqual([["", ""]]);
+    expect(seen).toEqual([]);
+  });
+
+  it("discards a changed HTML clipboard after confirmation without partial overwrite", () => {
+    open([["A", "B"]]);
+    const cell = at(0, 0);
+    select(cell);
+    const data = clipboard({ "text/html": "<table><tr><td>X</td><td>Y</td></tr></table>" });
+    const answer = vi.spyOn(window, "confirm").mockImplementation(() => {
+      data.kept["text/html"] = "<table><tr><td>Drugo</td></tr></table>";
+      return true;
+    });
+    try {
+      fire(cell, "paste", { clipboardData: data });
+      expect(answer).toHaveBeenCalledOnce();
+      expect(rowsNow()).toEqual([["A", "B"]]);
+      expect(seen).toEqual([]);
+    } finally { answer.mockRestore(); }
+  });
+
+  it("never attributes a rewritten HTML range to the trusted original", () => {
+    open([["", ""]]);
+    const cell = at(0, 0);
+    select(cell);
+    const data = clipboard({ "text/html": "<table><tr><td>A</td><td>B</td></tr></table>" });
+    cell.addEventListener("paste", () => { data.kept["text/html"] = "<table><tr><td>A</td><td>C</td></tr></table>"; }, { once: true });
+    fire(cell, "paste", { clipboardData: data });
+    expect(rowsNow()).toEqual([["A", "C"]]);
+    expect(seen).toEqual(["unattributed"]);
   });
 
   it("gives an untrusted range no source, even with a clipboard claim", async () => {

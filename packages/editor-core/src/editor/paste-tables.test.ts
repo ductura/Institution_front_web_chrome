@@ -4,7 +4,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MAX_TABLE_CELL_CODE_POINTS, type CanonicalDocumentV4 } from "../document/document/schema";
+import { MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS, type CanonicalDocumentV4 } from "../document/document/schema";
 import { FIXTURE_V4 } from "../document/document/fixture-v4";
 import { revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../document/document/revision-zero";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
@@ -13,7 +13,7 @@ import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit
 import { EvidenceRecorder, changeOf } from "./capture";
 import { V4_CORE_EXTENSIONS, validBlockAtom } from "./extensions-v4";
 import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
-import { onlyTable, pastedTables, rowsOfTable } from "./paste-tables";
+import { htmlCellRange, onlyTable, pastedTables, rowsOfTable } from "./paste-tables";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 import { SourceObserver, sourceOfChange } from "./source";
 import { StorableInput } from "./storable-input";
@@ -174,5 +174,47 @@ describe("pasting text with tables", () => {
     open(4);
     paste(`<p class="MsoNormal">Prije.</p>${cells([['<span data-atom="image">a</span>', "b"]])}`);
     expect(outline()).toEqual(["paragraph:Prije.", "table:a|b"]);
+  });
+});
+
+describe("HTML ranges pasted into existing cells", () => {
+  it("keeps a Word column including an empty middle and final row", () => {
+    const html = cells([["Top"], ["&nbsp;"], ["<b>Bottom</b><br>line"], [""]]);
+    expect(htmlCellRange(`<html><body><!--StartFragment-->${html}<!--EndFragment--></body></html>`))
+      .toEqual([["Top"], [""], ["Bottom line"], [""]]);
+  });
+
+  it("keeps headers, interior blanks and trailing cells in their Excel positions", () => {
+    expect(htmlCellRange(`<style>.xl1{color:red}</style><table>
+      <tr><th>Grad</th><th>Broj</th><th></th></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td class="xl1">A &amp; B</td><td x:num="12.5">12,5</td><td></td></tr></table>`))
+      .toEqual([["Grad", "Broj", ""], ["", "", ""], ["A & B", "12,5", ""]]);
+  });
+
+  it("keeps a picture marker as text and leaves the document alone", () => {
+    const before = document.body.innerHTML;
+    expect(htmlCellRange(cells([['Prije<img src="file:///C:/Temp/image.png" alt="Mlin">poslije']])))
+      .toEqual([["Prije[Slika nije umetnuta – Mlin]poslije"]]);
+    expect(document.body.innerHTML).toBe(before);
+  });
+
+  it.each([
+    "<table></table>", cells([["", "&nbsp;"], ["", ""]]), "Top<br>Bottom", WORD, WEB, cells([["A"], ["B", "C"]]), cells([[cells([["nested"]])]]),
+    cells([["a"]]) + cells([["b"]]), cells([["a"]]) + "after", "<table><tr></tr></table>",
+    '<table><tr><td colspan="2">A</td></tr></table>', '<table><tr><td rowspan="0">A</td></tr></table>',
+    cells([["ok", "<script>unsafe()</script>"]]), cells([["ok", '<span data-atom="image">x</span>']]),
+    cells([["ok", "a\u200bb"]]), cells([["ok", "a\0b"]]),
+  ])("rejects an ambiguous or unsafe rectangle as a whole (case %#)", html => {
+    expect(htmlCellRange(html)).toBeNull();
+  });
+
+  it("limits the whole rectangle and counts Unicode code points in each cell", () => {
+    const edge = "🌊".repeat(MAX_TABLE_CELL_CODE_POINTS);
+    expect(htmlCellRange(cells([["", edge]]))).toEqual([["", edge]]);
+    expect(htmlCellRange(cells([["", edge + "a"]]))).toBeNull();
+    const row = (n: number) => `<table><tr>${"<td></td>".repeat(n)}</tr></table>`;
+    expect(htmlCellRange(row(MAX_TABLE_CELLS + 1))).toBeNull();
+    expect(htmlCellRange(" ".repeat(2_000_000) + cells([["a"]]))).toBeNull();
   });
 });

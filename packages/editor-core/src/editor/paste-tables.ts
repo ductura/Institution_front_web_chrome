@@ -1,4 +1,5 @@
-import { MAX_TABLE_CELLS } from "../document/document/schema";
+import { isAllowedText } from "../document/document/forbidden";
+import { MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS } from "../document/document/schema";
 import { missingPicture } from "./word-paste";
 
 /** Accepts the fields of a table block when the document would (`validBlockAtom("table", …)` of extensions-v4). */
@@ -86,6 +87,35 @@ export function onlyTable(root: ParentNode & Node): HTMLTableElement | null {
   const rest = root.cloneNode(true) as ParentNode & Node;
   rest.querySelectorAll(`${OUTER_TABLE}, style, script, title, xml, template`).forEach((el) => el.remove());
   return squash(rest.textContent) === "" && !rest.querySelector("img, svg, [data-atom]") ? tables[0]! : null;
+}
+
+/** A clipboard rectangle for existing cells. Unlike a new table block, one column is
+ * meaningful, and dropping a blank row or padding a short one would overwrite neighbours.
+ * Never mount clipboard markup or turn a merged cell into a set of empty targets. */
+export function htmlCellRange(html: string): string[][] | null {
+  if (html.length > 2_000_000 || !/<table[\s>]/iu.test(html) || html.includes("\0")) return null;
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const root = template.content;
+  if (root.querySelector("table table, [data-atom], svg, math, iframe, object, embed, video, audio, input, select, textarea")) return null;
+  const table = root.querySelector("table");
+  const width = table?.rows[0]?.cells.length;
+  if (!table || !width || table.rows.length * width > MAX_TABLE_CELLS) return null;
+  if (table.querySelector("caption, script, style, template, [hidden]") || onlyTable(root) !== table) return null;
+  const rows: string[][] = [];
+  for (const tr of table.rows) {
+    if (tr.cells.length !== width) return null;
+    const row: string[] = [];
+    for (const cell of tr.cells) {
+      if (cell.rowSpan !== 1 || cell.colSpan !== 1) return null;
+      const text = cellText(cell);
+      if (text && !isAllowedText(text, MAX_TABLE_CELL_CODE_POINTS)) return null;
+      row.push(text);
+    }
+    rows.push(row);
+  }
+  // An empty HTML shell alone must not offer to clear the destination.
+  return rows.some(row => row.some(text => text !== "")) ? rows : null;
 }
 
 /**
