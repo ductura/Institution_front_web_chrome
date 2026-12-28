@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Dialog, type SourceDraft, type SourceFormAction } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
@@ -16,7 +16,7 @@ import { ImportTextHost } from "../import-text/ImportTextHost";
 import { readLocally } from "../quick-citation/read-entry";
 import { ProofMarksHost } from "../proof-marks/ProofMarksHost";
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
-import { mentionCommands } from "./mention-commands";
+import { mentionCommands, offerWorkOrigin } from "./mention-commands";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
@@ -72,6 +72,16 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
   // LM-N4-WEB: what stands in the search field now, so the Hrčak and CROSBI links follow the student's edits.
   const [claimText, setClaimText] = useState("");
   const [problem, setProblem] = useState<"addFailed" | "limit" | null>(null);
+
+  // WorkEditorPage passes an inline callback. Keep it current without revoking an
+  // open palette on every render of the same work.
+  const origin = useRef(openOrigin);
+  useLayoutEffect(() => { origin.current = openOrigin; }, [openOrigin]);
+  const hasOrigin = !!openOrigin && !signedOut;
+  useLayoutEffect(() => {
+    if (!editor || !hasOrigin) return;
+    return offerWorkOrigin(editor, () => { if (!editor.isDestroyed) origin.current?.(); });
+  }, [editor, documentId, assignmentId, hasOrigin]);
 
   const offered = useSlashCommands(editor);
   const read = useRead(editor);

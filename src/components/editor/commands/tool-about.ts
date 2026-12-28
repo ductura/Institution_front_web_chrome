@@ -34,6 +34,7 @@ export const TOOL_ABOUT: Readonly<Record<string, readonly [about: string, action
   specialChar: ["Navodnici, crtice, matematički i drugi znakovi kojih nema na tipkovnici.", "Odaberi znak"],
   "sample:link": ["Riječi u tekstu vode na mrežnu adresu.", "Umetni poveznicu"],
   "sample:pageBreak": ["Ono što slijedi počinje na novoj stranici.", "Umetni prijelom"],
+  sourceHole: ["Ostavlja oznaku [izvor] na mjestu kojemu treba dodati izvor.", "Označi mjesto za izvor"],
   hole: ["Ostavlja vidljivu oznaku na mjestu na koje se želite vratiti.", "Označi mjesto"],
   phrase: ["Vaše spremljene rečenice i izrazi koje često pišete.", "Otvori fraze"],
   dictate: ["Govorite, a tekst se upisuje na mjesto kursora.", "Diktiraj"],
