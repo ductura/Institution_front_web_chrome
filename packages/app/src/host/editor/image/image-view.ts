@@ -104,6 +104,16 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const source = document.createElement("small");
   // As in the sample paper (tools.js putImage): the picture first, its caption under it.
   dom.append(box, caption, status, source);
+  // A description is for the reader, not another printed caption. Only its editor is shown on selection.
+  if ("alt" in initial.attrs) {
+    const place = document.createElement("span");
+    place.setAttribute("data-image-alt", "");
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.setAttribute("aria-label", captionHr.alt);
+    place.append(edit);
+    dom.append(place);
+  }
   let cancel: (() => void) | undefined;
   // As in Word: the handle belongs to a picture that is drawn and chosen. It stays while it has the focus or is dragged.
   const chosen = () => view.state.selection instanceof NodeSelection && view.state.selection.from === getPos();
@@ -293,7 +303,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     update: (next) => { if (next.type !== node.type) return false; if (node !== next) cancel?.(); node = next; paint(); return true; },
     // The handle's own keys and gestures: ProseMirror would read a press on it as a click beside the picture.
     // And the keys of a caption being written belong to that line.
-    stopEvent: (event) => (event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}]`) !== null)
+    stopEvent: (event) => (event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}], [data-image-alt]`) !== null)
       || (event.target === handle && /^(?:keydown|click|dblclick|contextmenu|(?:pointer|mouse|touch).*)$/u.test(event.type)),
     ignoreMutation: () => true,
     destroy: () => { grips.delete(grip); cancel?.(); run++; release(); },
