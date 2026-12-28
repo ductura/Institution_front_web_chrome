@@ -3,16 +3,14 @@
  * them, delete them. It works on every top-level block the selection touches: a paragraph with the cursor, a selected
  * table, picture, formula, code or page break, and several blocks at once.
  *
- * As with a chapter (editor.ts dispatchChapterMove) a move is a cut and an insert of the same nodes in two transactions
- * that undo as one, so the identity plugin restores the blocks' ids and the evidence sees a move, not a deletion and a
- * paste. The text keeps where it came from (`asMovedText`).
+ * A move swaps two adjacent ranges in one transaction so a filter cannot accept only the deletion.
  */
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
-import { withoutNodeIds } from "../editor/identity";
+import { rotateBlocks, withoutNodeIds } from "../editor/identity";
 import { asMovedText } from "../editor/moved-text";
 
 import type { MoveDirection } from "./move";
@@ -41,10 +39,15 @@ function offsetOf(doc: PmNode, index: number): number {
 const writable = (editor: Editor): boolean => editor.view.isDestroyed !== true && editor.isEditable;
 
 /** The selection of `state`, which touches the blocks at `from`, over the same blocks now at `at` of `tr`. */
-function selectAgain(tr: Transaction, { selection }: EditorState, from: number, at: number): Transaction {
+function selectAgain(tr: Transaction, { selection }: EditorState, from: number, at: number, to = selection.to): Transaction {
   const by = at - from;
   if (selection instanceof NodeSelection) return tr.setSelection(NodeSelection.create(tr.doc, selection.from + by));
-  if (selection instanceof TextSelection) return tr.setSelection(TextSelection.create(tr.doc, selection.anchor + by, selection.head + by));
+  if (selection instanceof TextSelection) {
+    // A drag ending at the next block's start excludes that block. Its first text
+    // position may be beyond the end of the document after a move down.
+    const shifted = (pos: number) => tr.doc.resolve(Math.min(pos, to) + by);
+    return tr.setSelection(TextSelection.between(shifted(selection.anchor), shifted(selection.head)));
+  }
   return tr.setSelection(Selection.near(tr.doc.resolve(at + 1)));
 }
 
@@ -62,16 +65,14 @@ export function moveParagraphInEditor(editor: Editor, direction: MoveDirection):
   const { state } = editor;
   const { doc } = state;
   const { first, end, from, to } = selectedBlocks(state)!;
-  const nodes = doc.slice(from, to).content;
-  // Undo takes the move back alone, not together with what was typed just before it.
-  const cut = closeHistory(state.tr.delete(from, to));
-  // Up: in front of the previous block (positions before the cut are unchanged). Down: after the next block.
-  const at = direction === "up" ? offsetOf(doc, first - 1) : cut.mapping.map(offsetOf(doc, end + 1));
-  editor.view.dispatch(cut);
-  const insert = editor.state.tr.insert(at, nodes);
-  selectAgain(insert, state, from, at);
-  insert.setMeta("appendedTransaction", cut);
-  editor.view.dispatch(asMovedText(insert, [{ from, to, at }], cut).scrollIntoView());
+  const up = direction === "up";
+  const start = up ? offsetOf(doc, first - 1) : from;
+  const stop = up ? to : offsetOf(doc, end + 1);
+  const at = up ? start : from + (stop - to);
+  const tr = closeHistory(rotateBlocks(state, start, up ? from : to, stop));
+  editor.view.dispatch(selectAgain(tr, state, from, at, to).scrollIntoView());
+  if (editor.state.doc === doc) return false;
+  if (writable(editor)) editor.view.dispatch(closeHistory(editor.state.tr));
   return true;
 }
 

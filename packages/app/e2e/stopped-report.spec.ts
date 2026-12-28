@@ -1,5 +1,5 @@
 // ED-07 (NF2-P18): next to "Slanje na poslužitelj je zaustavljeno" the student can "Javi problem". The report names
-// the state and the kind only; the text of the work never goes into it. Invented assignment, invented server; the
+// the technical details and includes the description, without attaching the work. Invented assignment, invented server; the
 // stop is set in this device's journal (meta.evidenceStopped), as the recorder leaves it after a gap.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
@@ -105,22 +105,29 @@ test.describe("ED-07 Javi problem", () => {
     await openStopped(page, []);
     await reportButton(page).click();
     await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).toContainText("vrstu i opis problema, stanje slanja, inačicu aplikacije");
+    await expect(dialog(page)).toContainText("vrstu i glavnu inačicu preglednika te vrstu stranice ako je poznata");
     await expect(dialog(page)).toContainText("Tekst rada se ne šalje.");
+    await expect(dialog(page)).toContainText("U opis ne unosite tekst rada ni osobne podatke.");
     await expect(dialog(page)).toContainText("Slanje zaustavljeno");
     await expect(dialog(page)).toContainText("Tehnički problem");
     await expect(dialog(page).getByLabel("Što ste radili (neobavezno)")).toBeFocused();
   });
 
-  test("sending posts the state only, never the text, and says so", async ({ page }) => {
+  test("sending posts the disclosed details and the default description without the work", async ({ page }) => {
     const reports: unknown[] = [];
     await openStopped(page, reports);
     await reportButton(page).click();
     await page.getByRole("button", { name: "Pošalji prijavu" }).click();
-    await expect(page.getByText("Prijava je poslana. U nju je ušla samo oznaka stanja, ne tekst rada.")).toBeVisible();
+    await expect(page.getByText("Prijava je poslana podršci. Rad nije priložen.")).toBeVisible();
     await expect(dialog(page)).toBeHidden();
     expect(reports).toHaveLength(1);
     const body = reports[0] as Record<string, unknown>;
-    expect(body).toMatchObject({ category: "technical", syncState: "ERROR", route: null });
+    expect(body).toMatchObject({
+      category: "technical", syncState: "ERROR", route: null,
+      description: "Slanje na poslužitelj je zaustavljeno.", appVersion: expect.any(String),
+    });
+    expect(body.browser).toEqual({ family: expect.any(String), major: expect.any(Number) });
     expect(Object.keys(body).sort()).toEqual(["appVersion", "browser", "category", "description", "route", "syncState"]);
     expect(JSON.stringify(body)).not.toContain(SENTENCE);
   });
@@ -133,6 +140,7 @@ test.describe("ED-07 Javi problem", () => {
     await page.getByRole("button", { name: "Pošalji prijavu" }).click();
     await expect.poll(() => reports.length).toBe(1);
     expect((reports[0] as { description: string }).description).toBe("Veza je pala.");
+    expect(JSON.stringify(reports[0])).not.toContain(SENTENCE);
   });
 
   test("a failed send keeps the dialog open and says why", async ({ page }) => {
@@ -144,13 +152,15 @@ test.describe("ED-07 Javi problem", () => {
   });
 
   test("keyboard: Escape closes, focus returns to Javi problem", async ({ page }) => {
-    await openStopped(page, []);
+    const reports: unknown[] = [];
+    await openStopped(page, reports);
     await reportButton(page).focus();
     await page.keyboard.press("Enter");
     await expect(dialog(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
     await expect(reportButton(page)).toBeFocused();
+    expect(reports).toHaveLength(0);
   });
 
   for (const width of [390, 1280]) {

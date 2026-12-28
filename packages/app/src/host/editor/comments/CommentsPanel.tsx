@@ -32,7 +32,7 @@ import { StudentPlan } from "./StudentPlan";
 import { CommentsWalk, type WalkState } from "./walk";
 import { StudentResponse, hintRequest, initialResponse, studentBody, studentTopic, type ExamplePosition, type ResponseDraft } from "./StudentResponse";
 import {
-  KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, isNew, messageFor, openForPrint, printText, quickReply,
+  KINDS, abilities, applyFilters, bodyText, byRound, commentExcerpt, countsFor, groupWalkList, isMine, isNew, messageFor, openForPrint, printText, quickReply,
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
   type Comment, type CommentsPort, type Kind, type Place, type Read, type Role, type Selection, type TurnFilter,
 } from "./model";
@@ -577,7 +577,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
             <ThreadCard view={viewOf(c)} onOpen={{ label: t.openCard(c.text), run: () => openCard(c) }} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
               state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
               chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
-              quote={c.general ? null : oneByOne && c.suggestion?.state === "pending" ? <><del>{c.place.quote}</del> <ins>{c.suggestion.text}</ins></> : `„${c.place.quote}”`} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
+              quote={c.general ? null : oneByOne && c.suggestion?.state === "pending" ? <><del>{c.place.quote}</del> <ins>{c.suggestion.text}</ins></> : commentExcerpt(c)} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
               foot={replyFor === c.id && can.reply ? null : (
                 <>
                   {solveNow && <Button size="dense" data-act="resolve" data-main="" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
@@ -598,7 +598,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                   {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
                   {can.addPlace && <Button tone="ghost" size="dense" onClick={() => void addHere(c)}>{t.alsoAdd}</Button>}
                   {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} inMenu />}
-                  {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
+                  {c.general || c.subject ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
                 </>
               )}>
               {c.general ? <p className={styles.muted}>{t.generalNote}</p> : null}

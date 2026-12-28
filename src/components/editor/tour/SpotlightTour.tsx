@@ -75,7 +75,7 @@ export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { ste
     if (!shown) return;
     const before = document.activeElement as HTMLElement | null;
     return () => {
-      if (before && before !== document.body && before.isConnected) before.focus();
+      if (before && before !== document.body && before.isConnected) before.focus({ preventScroll: true });
       else if (!window.matchMedia?.(PHONE).matches) intoText.current?.();
     };
   }, [shown]);

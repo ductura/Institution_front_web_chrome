@@ -60,6 +60,8 @@ describe("useCodeBlockHost", () => {
     expect(api().availability.enabled).toBe(true);
     await act(async () => { api().open(); });
     await choose("select", "javascript", HTMLSelectElement.prototype);
+    // A standalone editor has no verified work for the pre-import checkpoint.
+    expect(button("Iz datoteke")).toBeUndefined();
     await choose("input", "Zbroj", HTMLInputElement.prototype);
     await act(async () => { button("Spremi")!.click(); });
     expect(JSON.stringify(editor!.getJSON())).toContain('"language":"javascript"');

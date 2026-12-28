@@ -13,11 +13,11 @@ import { codeBlockHr } from "../code-block/messages.hr";
 import { captionPlace, captionValues, isSheetCleared, saveCaption, type CaptionKind, type CaptionValues } from "./caption-edit";
 import { captionHr as t } from "./messages.hr";
 
-export type InlineField = "title" | "source" | "caption";
-/** Where each field that is written on the sheet stands; a picture's description is not drawn, so it stays in the window. */
+export type InlineField = "title" | "source" | "caption" | "alt";
+/** Where each field that is written on the sheet stands; the description has a temporary place on selected pictures. */
 const DRAWN: Record<CaptionKind, Partial<Record<InlineField, string>>> = {
   table: { title: "caption", source: "[data-table-source]" },
-  image: { title: "figcaption", source: "small" },
+  image: { title: "figcaption", source: "small", alt: "[data-image-alt]" },
   codeBlock: { caption: "[data-code-title]" },
 };
 const drawnAs = (node: PmNode, field: string): string | undefined => DRAWN[node.type.name as CaptionKind]?.[field as InlineField];
@@ -30,6 +30,7 @@ type Point = { readonly x: number; readonly y: number };
 
 /** What the sheet writes before the words, and the words as they are shown. */
 function partsOf(place: HTMLElement, field: InlineField, value: string): { before: string; words: string } {
+  if (field === "alt") return { before: "", words: value };
   if (field === "source") return { before: "Izvor: ", words: value.replace(/^\s*izvor\s*:\s*/iu, "") };
   if (field === "caption") return { before: `${place.querySelector("b")?.textContent ?? ""} `, words: value };
   const shown = place.textContent ?? "";
@@ -57,7 +58,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   if (!node || !isInlineField(node, field) || !place || !(block instanceof HTMLElement) || !place.matches(drawnAs(node, field)!)) return false;
   if (place.querySelector(`[${CAPTION_EDIT}]`)) return true;
   const kind = node.type.name as CaptionKind;
-  const label = field === "source" ? t.source : t.title[kind];
+  const label = field === "alt" ? t.alt : field === "source" ? t.source : t.title[kind];
   const page = place.ownerDocument, drawn = [...place.childNodes], first = captionValues(node)[field] ?? "";
   // The words the line started from and the stored text they stand for; another hand can change both.
   let stored = first, { before, words } = partsOf(place, field, stored);
@@ -91,6 +92,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   const showAgain = () => {
     const now = captionValues(table()?.node ?? last)[field] ?? "";
     const number = (line.previousSibling?.textContent ?? "").trimEnd();
+    if (field === "alt") { place.replaceChildren(...drawn); return; }
     if (now === first) {
       place.replaceChildren(...drawn);
       // The text above may have gained or lost a numbered block meanwhile.

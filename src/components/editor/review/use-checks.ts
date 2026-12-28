@@ -28,9 +28,11 @@ export function useChecksOf(
   const [found, setFound] = useState<Finding[] | undefined>(undefined);
   useEffect(() => {
     if (inThread || !model) return;
-    let live = true;
-    void runner().run(model, enabled, { wordRange }, slot).then((findings) => { if (live) setFound(findings); });
-    return () => { live = false; };
+    const request = new AbortController();
+    void runner().run(model, enabled, { wordRange }, slot, request.signal).then((findings) => {
+      if (!request.signal.aborted) setFound(findings);
+    });
+    return () => request.abort();
   }, [inThread, model, enabled, wordRange, slot]);
   if (!model) return null;
   return inThread ? here : found;

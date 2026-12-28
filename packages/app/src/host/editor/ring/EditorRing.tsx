@@ -23,7 +23,7 @@ import { DELAY_MS, QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import type { Span } from "../selection-bubble/selection-unit";
 import { cellOfTarget, tableInUse } from "../table/table-edit";
 import { ringHr as t } from "./messages.hr";
-import { ALL, CUSTOMISE, chooseSlot, defaultTools, favourites, firstRing, readPreferences, ringContext, savePreferences, type RingPreferences } from "./ring-preferences";
+import { ALL, CUSTOMISE, MAX_FAVOURITES, choices, chooseSlot, favourites, firstRing, readPreferences, ringContext, savePreferences, type RingPreferences } from "./ring-preferences";
 import { ringPreview, shade, type RingPreview } from "./ring-preview";
 import { applyCellTool, applyTool, cellTools, ringRange, ringTools, type RingTools, type RingWork } from "./ring-tools";
 
@@ -41,10 +41,10 @@ type Props = { editor: Editor; work: RingWork; open: RingOpen; onOpenChange: (op
 function RingSettings({ tools, prefs, onSave, onClose }: {
   tools: RingTools; prefs: RingPreferences; onSave: (ids: string[]) => void; onClose: () => void;
 }) {
-  const defaults = defaultTools(tools);
+  const offer = choices(tools);
   const [slots, setSlots] = useState(() => {
     const current = favourites(tools, prefs);
-    return defaults.map((_, i) => current[i]?.id ?? "");
+    return offer.slice(0, MAX_FAVOURITES).map((_, i) => current[i]?.id ?? "");
   });
   const chosen = slots.filter(Boolean);
   return (
@@ -54,7 +54,7 @@ function RingSettings({ tools, prefs, onSave, onClose }: {
         <OglField key={i} name={t.slot(i + 1)}>
           <select value={id} onChange={event => setSlots(chooseSlot(slots, i, event.currentTarget.value))}>
             <option value="">{t.unused}</option>
-            {tools.items.map(item => <option key={item.id} value={item.id}>{item.name ?? item.label}</option>)}
+            {offer.map(item => <option key={item.id} value={item.id}>{item.name ?? item.label}</option>)}
           </select>
         </OglField>
       ))}

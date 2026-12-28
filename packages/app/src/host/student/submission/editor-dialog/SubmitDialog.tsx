@@ -33,6 +33,7 @@ import { dialogLateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import type { RequirementsRead } from "../length/use-requirements";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr";
+import { checkGroups } from "./check-groups.hr";
 import { editorSubmitText as t } from "./messages.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
 import { OglIcon, OglNote, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
@@ -224,12 +225,18 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           {s.requirements !== null && s.requirements.kind !== "ready" && <p>{rehearsal.rangeUnavailable}</p>}
         </div>
         <p ref={intro} tabIndex={-1} className={styles.intro} aria-live="polite" aria-atomic="true">
-          {verdict === "blocked" ? <><b>{t.blocked}</b> {t.blockedRest}</> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
+          {verdict === "blocked" ? <b>{t.blocked}</b> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
         </p>
         {loading && <div id={LOADING_ID}><StepLoading message={st.loading} /></div>}
         <section aria-label={t.checksLabel}>
-          {[...blocks, ...warns, ...rest].map((row, i) => <Row key={row.id} row={row} onGo={go}
-            descriptionId={i === 0 && row.severity === "block" ? BLOCK_ID : undefined} />)}
+          {([["block", blocks], ["warn", warns], ["other", rest]] as const).map(([kind, rows]) =>
+            rows.length > 0 && (
+              <div key={kind} role="group" aria-labelledby={`sb-checks-${kind}`}>
+                <h3 id={`sb-checks-${kind}`} className={og.group}>{checkGroups[kind]}</h3>
+                {rows.map((row, i) => <Row key={row.id} row={row} onGo={go}
+                  descriptionId={kind === "block" && i === 0 ? BLOCK_ID : undefined} />)}
+              </div>
+            ))}
         </section>
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
         {s.work.kind === "ready" && !s.offline && <RetentionNotice assignmentId={assignmentId} documentId={s.work.documentId} />}
