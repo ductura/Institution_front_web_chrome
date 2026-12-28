@@ -13,6 +13,7 @@ export const linkHr = {
   keep: "Spremi",
   cancel: "Odustani",
   noSelection: "Najprije označite tekst koji će biti poveznica.",
+  stale: "Rad se promijenio. Kopiraj unos koji želiš zadržati pa ponovno otvori poveznicu.",
   invalid: "Upiši cijelu poveznicu s https:// ili http://.",
   unavailable: "Poveznica radi u radovima s novim oblikom dokumenta.",
   done: "Poveznica je dodana.",
