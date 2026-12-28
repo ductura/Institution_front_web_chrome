@@ -361,6 +361,20 @@ describe("WEB-LEKTA-SAVJETI: Lekta's advice stays in Pregled", () => {
   ]);
   const ADVICE = ["lang", "numcons", "cite"];
 
+  it("does not prepare advice blocks for checks that do not use them", () => {
+    const model = readReviewDoc(doc);
+    let reads = 0;
+    const observed = { ...model, blocks: model.blocks.map((block) => ({
+      ...block, get level() { reads++; return block.level; },
+    })) };
+    for (const enabled of [null, [], ["hole"]]) {
+      expect(runChecks(observed, enabled)).toEqual(runChecks(model, enabled));
+    }
+    expect(reads).toBe(0);
+    runChecks(observed, ["cite"]);
+    expect(reads).toBeGreaterThan(0);
+  });
+
   it("Pregled's list finds all three kinds in this text", () => {
     const kinds = new Set(runChecks(readReviewDoc(doc), withAdvice(["num"])).map((f) => f.kind));
     for (const kind of ADVICE) expect(kinds.has(kind as never), kind).toBe(true);

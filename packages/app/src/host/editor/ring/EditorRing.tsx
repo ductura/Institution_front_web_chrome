@@ -21,11 +21,12 @@ import { useStudentToast } from "../../student/toast/StudentToasts";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { DELAY_MS, QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import type { Span } from "../selection-bubble/selection-unit";
+import { QuickTableGrid, quickTableOrigin, type TableOrigin } from "../table/QuickTableGrid";
 import { cellOfTarget, tableInUse } from "../table/table-edit";
 import { ringHr as t } from "./messages.hr";
 import { ALL, CUSTOMISE, MAX_FAVOURITES, choices, chooseSlot, favourites, firstRing, readPreferences, ringContext, savePreferences, type RingPreferences } from "./ring-preferences";
 import { ringPreview, shade, type RingPreview } from "./ring-preview";
-import { applyCellTool, applyTool, cellTools, ringRange, ringTools, type RingTools, type RingWork } from "./ring-tools";
+import { applyCellTool, applyTool, cellTools, insertRingTable, ringRange, ringTools, type RingTools, type RingWork } from "./ring-tools";
 
 type Point = { readonly x: number; readonly y: number };
 /** `x` and `y` are from the sheet's corner in its own px, so the place holds when the sheet scrolls or is zoomed. */
@@ -71,6 +72,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   const toast = useStudentToast();
   const [spot, setSpot] = useState<Spot | null>(null);
   const [prefs, setPrefs] = useState(() => readPreferences());
+  const [gridOrigin, setGridOrigin] = useState<TableOrigin | null>(null);
   const [settings, setSettings] = useState<RingTools | null>(null);
   const items = useMemo(() => spot ? firstRing(spot, prefs) : [], [spot, prefs]);
   const [looked, setLooked] = useState<RingItem | null>(null);
@@ -129,6 +131,15 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     if (!spot) return;
     preview.current?.show(spot.range, null);
     setLooked(null);
+    if (item.id === "table-grid") {
+      const current = toolsAt(spot.press);
+      const origin = current && current.range.from === spot.range.from && current.range.to === spot.range.to
+        && current.items.some(tool => tool.id === item.id) && quickTableOrigin(editor);
+      if (origin) setGridOrigin(origin);
+      else toast(t.gone, "error");
+      clear();
+      return;
+    }
     if (item.id === CUSTOMISE) {
       const current = toolsAt(spot.press);
       if (current && ringContext(current) === ringContext(spot)) {
@@ -345,6 +356,8 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
 
   const status = <p role="status" style={{ position: "fixed", insetBlockStart: 0, inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{said}</p>;
   if (editor.isDestroyed) return null;
+  if (gridOrigin) return <QuickTableGrid origin={gridOrigin} editor={editor} enabled={editor.isEditable}
+    insert={(rows, columns) => insertRingTable(editor, rows, columns)} onClose={() => setGridOrigin(null)} />;
   if (settings) return <RingSettings tools={settings} prefs={prefs} onClose={() => setSettings(null)}
     onSave={ids => {
       setPrefs(savePreferences(ringContext(settings), ids, prefs));
