@@ -28,7 +28,7 @@ const failed = (status: number | null): "signedOut" | "notFound" | "unavailable"
   status === 401 ? "signedOut" : status === 404 || status === 403 ? "notFound" : "unavailable";
 
 // A write whose answer was lost, or is not the promised one, may be written: "unconfirmed", never "failed".
-function outcomeOf(result: AnyAnswer & { readonly status: number }, success: number): ActionOutcome {
+export function outcomeOf(result: AnyAnswer & { readonly status: number }, success: number): ActionOutcome {
   if (result.ok) return result.status === success ? "ok" : "unconfirmed";
   if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
   switch (result.status) {

@@ -115,6 +115,7 @@ export const profileEn: ProfileMessages = {
 export const pageLabelsEn = {
   originComposition: "Origin of the text",
   studentInterview: "Conversation about the work",
+  similarity: "Similarity check",
   studentFeedbackHistory: "Feedback",
   consultations: "Consultations",
   versionComparison: "Version comparison",

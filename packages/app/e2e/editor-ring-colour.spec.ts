@@ -18,10 +18,17 @@ for (const theme of ["light", "dark"] as const) {
   test("ED-KRUG-04: ring, dot and selection keep the toolbar colour after reopening in " + theme, async ({ page, context }) => {
     await page.addInitScript(value => localStorage.setItem("ductus.sheetTheme", value), theme);
     const text = "Mlin radi uz potok.";
-    const { editor, reopen } = await openClipboardWork(page, context, [{
+    const { editor } = await openClipboardWork(page, context, [{
       type: "paragraph", id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       children: [{ type: "text", text, marks: [] }],
     }]);
+    // The first visit already dismissed the tour. Reload the same work and check
+    // that the editor is ready without waiting for the first-visit prompt again.
+    const reopen = async () => {
+      await page.reload();
+      await expect(editor).toBeVisible();
+      await expect(page.getByRole("button", { name: "Preskoči vodič" })).toHaveCount(0);
+    };
     await setTheme(page, theme);
     const { dialog, colour } = await customise(page);
     await expect(colour).toHaveValue("black");

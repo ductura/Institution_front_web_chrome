@@ -1,0 +1,158 @@
+/* PODUDARNOST. The work is a white sheet in both themes; the marks on it are fixed ink on paper, not shell colours. */
+.report,.waiting{--on:#f4d774;--on-2:#f9e9b4;--own:#cfdff0;--chosen:#e9b820;margin-top:20px}
+.quiet,.facts p,.note{color:var(--ink-3)}
+.quiet{font-size:var(--fs-sm)}
+
+/* The share first, then what it is made of. */
+.head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 28px;align-items:center}
+.share strong{display:block;font:600 var(--fs-hero)/1 var(--head);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.share span{color:var(--ink-3);font-size:var(--fs-sm)}
+.facts{display:grid;gap:6px}
+.facts p:first-child{color:var(--ink)}
+.bar{display:flex;gap:2px;height:22px;border-radius:4px;background:var(--well);overflow:hidden}
+.bar button{min-width:18px;padding:0;border:0;background:var(--accent);color:var(--accent-ink);font-size:var(--fs-sm);font-weight:600}
+.bar button:hover{background:var(--accent-hover)}
+.actions{display:flex;flex-direction:column;align-items:flex-end}
+.act,.main{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font:inherit;font-weight:500}
+.act:hover{text-decoration:underline;text-underline-offset:.25em}
+.main{padding:0 22px;border-radius:8px;background:var(--main-btn);color:var(--main-btn-ink);font-weight:600}
+.main:hover{background:var(--main-btn-h)}
+.main:disabled,.act:disabled{opacity:.6;cursor:default}
+.note{margin:14px 0 0;font-size:var(--fs-sm)}
+.none{margin-top:20px}
+.first{margin:0 0 18px;font-weight:600}
+
+.changed{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px}
+.facts .changed p{color:var(--ink)}
+.settings{margin-top:14px;border-block:1px solid var(--line)}
+.settings summary{display:list-item;min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}
+.settings p,.assignment p{margin:0 0 10px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.presets button{min-height:44px;padding:0 14px;border:1px solid var(--field-rule);border-radius:8px;background:none;font:inherit;font-weight:500}
+.presets button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.presets span{color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
+.settings fieldset{display:flex;gap:0 24px;min-width:0;margin:14px 0 0;padding:0;border:0;border-radius:0}
+/* The assignment sits in a card. Its fieldset and legend already have those rules. */
+.assignment fieldset{--card-fieldset-display:flex;--card-fieldset-gap:0 24px;--card-fieldset-margin:14px 0 0;--card-fieldset-padding:0;--card-fieldset-border:0;--card-fieldset-radius:0;--card-legend-padding:0}
+.settings fieldset,.assignment fieldset{flex-wrap:wrap;background:none;box-shadow:none}
+.settings legend{padding:0;font-weight:600}
+.settings legend,.assignment legend{color:var(--ink-3);font-size:var(--fs-sm)}
+.settings fieldset label,.assignment fieldset label{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer}
+.settings small,.assignment small{display:block;color:var(--ink-3);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.limits{display:flex;flex-wrap:wrap;gap:8px 24px;padding:14px 0}
+
+.lead{margin-top:18px}
+.lead h2{font:600 var(--fs-ui)/1.5 var(--ff-ui)}
+.lead ol{margin:6px 0 0;padding:0;list-style:none}
+.lead li{border-bottom:1px solid var(--line)}
+.lead button{display:flex;gap:10px;align-items:start;width:100%;min-height:52px;padding:8px 0;border:0;background:none;font:inherit;text-align:left}
+.lead button>span:last-child{min-width:0;overflow-wrap:anywhere}
+.lead small{display:block;color:var(--ink-3);font-size:var(--fs-sm)}
+.lead button[aria-pressed=true]{font-weight:600}
+.lead button:hover{text-decoration:underline;text-underline-offset:.25em}
+.why h3,.fix h3{margin:10px 0 4px;font:600 var(--fs-sm)/1.5 var(--ff-ui);color:var(--ink-3)}
+.why ul{margin:0;padding:0;list-style:none}
+.why li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:4px 0;overflow-wrap:anywhere}
+.why mark{background:var(--well);color:inherit;padding:0 4px;border-radius:3px}
+.fix{margin:10px 0}
+.fix summary{display:list-item;min-height:44px;padding:10px 0;font-weight:500;cursor:pointer}
+.record{padding:10px 12px;border-radius:6px;background:var(--well);overflow-wrap:anywhere}
+
+.tools{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:18px;border-bottom:1px solid var(--line);background:var(--ground)}
+.filters{display:flex;flex-wrap:wrap;gap:0 4px;flex:1 1 auto}
+.filters button{min-height:44px;padding:0 10px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--ink-3);font:inherit;font-weight:500}
+.filters button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
+.filters button span{color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
+.length{display:flex;align-items:center;gap:8px;color:var(--ink-3);font-size:var(--fs-sm)}
+.length select{min-height:36px;padding:0 8px;border:1px solid var(--field-rule);border-radius:6px;background:var(--field);color:var(--ink);font:inherit}
+.steps{display:flex;align-items:center;gap:2px}
+.steps button{width:44px;height:44px;border:0;border-radius:8px;background:none;font-size:var(--fs-title-sm)}
+.steps button:hover:not(:disabled){background:var(--hover)}
+.steps output{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+
+.map{position:relative;height:14px;margin-top:14px;border-radius:3px;background:var(--well);overflow:hidden}
+.map span{position:absolute;inset-block:0;min-width:3px;background:var(--on);cursor:pointer}
+.map [data-category=own-earlier]{background:var(--own)}
+.map [data-category=correctly-cited]{background:var(--ink-3);opacity:.6}
+.map [data-chosen]{background:var(--error);z-index:1;opacity:1}
+
+.columns{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:32px;margin-top:16px;align-items:start}
+.columns>:only-child{grid-column:1/-1}
+.sheet{padding:44px clamp(20px,5vw,60px);border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade);font:17px/1.75 var(--ff-manuscript)}
+.sheet p{margin:0 0 .75em;content-visibility:auto;contain-intrinsic-size:auto 90px;overflow-wrap:anywhere}
+.skipped{color:#6b6962}
+.place{cursor:pointer;background:var(--on-2);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.place[data-same]{background:var(--on)}
+.place[data-category=own-earlier]{background:var(--own)}
+.place[data-category=correctly-cited]{background:none;text-decoration:underline #85827a;text-underline-offset:.25em}
+.place[data-chosen]{background:var(--on);box-shadow:0 2px 0 #9c3f33}
+.place[data-category=correctly-cited][data-chosen]{background:#ecebe5}
+.place sup{margin-right:2px;padding:1px 4px;border-radius:3px;background:#242422;color:#fcfbf8;font:600 var(--fs-2xs)/1 var(--ff-ui);vertical-align:.45em}
+.sheet .place:focus-visible{outline-color:#242422}
+
+.side{position:sticky;top:60px;display:grid;gap:26px;max-height:calc(100vh - 80px);overflow:auto}
+.chosen{padding-bottom:20px;border-bottom:1px solid var(--line)}
+.chosen h2{display:flex;gap:10px;margin:10px 0 2px;font:600 var(--fs-md)/1.35 var(--ff-ui)}
+.kind span{color:var(--ink-3)}
+.number{flex:none;display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:4px;background:var(--ink);color:var(--ground);font:600 var(--fs-xs)/1 var(--ff-ui)}
+.pair{display:grid;gap:12px;margin:14px 0}
+.pair dt{color:var(--ink-3);font-size:var(--fs-sm);font-weight:600}
+.pair dd{margin:4px 0 0;padding:12px 14px;border-radius:3px;background:var(--paper);color:var(--paper-ink);font:16px/1.6 var(--ff-manuscript);max-height:240px;overflow:auto;overflow-wrap:anywhere}
+.pair mark{background:var(--on);color:inherit}
+/* The same red as on the kept copy of the source. */
+.pair [data-source] mark{background:#f7e4dd;color:#9c2f22;font-weight:600}
+.around{color:#6b6962}
+.open{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--main-btn);color:var(--main-btn-ink);font-weight:600;text-decoration:none}
+.open:hover{background:var(--main-btn-h)}
+.sources h2 span{color:var(--ink-3);font-weight:400}
+.sources ol{margin:6px 0 10px;padding:0;list-style:none}
+.sources li{border-bottom:1px solid var(--line);background:linear-gradient(var(--accent),var(--accent)) 0 100%/calc(var(--n)*1%) 2px no-repeat}
+.sources button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;width:100%;min-height:56px;padding:10px 0;border:0;background:none;font:inherit;text-align:left}
+.sources button:hover .name{text-decoration:underline;text-underline-offset:.25em}
+.sources button[aria-pressed=true] .name{font-weight:600}
+.sources h2,.excluded h2,.references h2{font:600 var(--fs-ui)/1.5 var(--ff-ui)}
+.excluded h2 span{color:var(--ink-3);font-weight:400}
+.excluded ul,.references ul{margin:6px 0 0;padding:0;list-style:none}
+.excluded li,.references li{padding:8px 0 12px;border-bottom:1px solid var(--line)}
+.excluded li p{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+.excluded li small,.references li small{display:block;color:var(--ink-3);font-size:var(--fs-sm)}
+.references p{margin:6px 0}
+.references li{overflow-wrap:anywhere}
+.excluded .act{text-align:left}
+.excluded summary{display:list-item;min-height:44px;padding:10px 0;cursor:pointer}
+.reason{display:grid;gap:12px;padding:12px 0}
+.reason p{margin:0}
+.done{margin:16px 0 0;padding:10px 14px;border-radius:8px;background:var(--well);font-weight:500}
+.name small{display:block;color:var(--ink-3);font-size:var(--fs-sm);font-weight:400}
+.part{font-variant-numeric:tabular-nums}
+
+.waiting{display:grid;justify-items:start;gap:12px;max-width:60ch}
+.running::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;background:var(--accent);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.running::before{animation:none}}
+.problem{color:var(--error)}
+
+/* On a phone the chosen place stands right under the tools, before the text, and the sources come last. */
+@media(max-width:860px){
+  .head{grid-template-columns:auto minmax(0,1fr)}
+  .facts{grid-column:1/-1;grid-row:2}
+  .columns{grid-template-columns:minmax(0,1fr);gap:20px}
+  .side{display:contents}
+  .chosen{order:-1}
+  .sheet{padding:24px 18px}
+  .tools{position:static;gap:0 10px}
+  .filters{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto}
+  .filters button{flex:none;white-space:nowrap}
+  .settings fieldset{display:grid}
+  .assignment fieldset{--card-fieldset-display:grid}
+  .length{flex-wrap:wrap}
+}
+@media print{
+  .tools,.settings,.lead,.changed button,.map,.actions,.open,.reason,.done{display:none}
+  .columns{display:block}
+  .side{position:static;max-height:none;overflow:visible}
+  .sheet{padding:0;box-shadow:none}
+  .sheet p{content-visibility:visible}
+  .chosen{display:none}
+  .place,.bar button{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}

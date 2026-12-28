@@ -886,17 +886,17 @@ html:not([data-look="Glass"]) [data-page="true"] .card:not(.sheet *, .editor-sur
 }
 
 .card fieldset {
-  display: grid;
-  gap: var(--space-0);
+  display: var(--card-fieldset-display, grid);
+  gap: var(--card-fieldset-gap, var(--space-0));
   min-width: 0;
-  margin: 0;
-  padding: var(--space-2h) var(--space-3);
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius);
+  margin: var(--card-fieldset-margin, 0);
+  padding: var(--card-fieldset-padding, var(--space-2h) var(--space-3));
+  border: var(--card-fieldset-border, 1px solid var(--rule-2));
+  border-radius: var(--card-fieldset-radius, var(--radius));
 }
 
 .card legend {
-  padding: 0 var(--space-1);
+  padding: var(--card-legend-padding, 0 var(--space-1));
   font-weight: 600;
 }
 

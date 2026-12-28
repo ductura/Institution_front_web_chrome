@@ -71,6 +71,9 @@ import type { N10Port } from "../n10/model";
 import WorkDigest from "../work-digest/WorkDigest";
 import { workDigestPort } from "../work-digest/port";
 import WorkShare from "../n06/WorkShare";
+import SimilarityLink from "../../shared/similarity/SimilarityLink";
+import SimilarityPage from "../../similarity/SimilarityPage";
+import { similarityMessages } from "../../shared/similarity/messages.hr";
 import TextOrigin from "../work-origin/TextOrigin";
 import Talk from "../work-origin/Talk";
 import { momentsOf, unlistedOf } from "../work-origin/moments";
@@ -115,6 +118,8 @@ const VIEWS = {
   interview: { suffix: "/priprema-razgovora", title: interviewMessages.title },
   // WEB-NUZ-PG (NF-5 PG-1): one review of the work, the views as tabs.
   review: { suffix: "/pregled", title: reviewMessages.title },
+  // PODUDARNOST (D-260): the similarity report of a submitted work, the same one the student sees.
+  similarity: { suffix: "/podudarnost", title: similarityMessages.title },
 } as const;
 
 type View = keyof typeof VIEWS;
@@ -185,6 +190,9 @@ function OpenWork({ documentId, path, view, session }: {
   }
   if (view === "review") {
     return <ReviewPage key={documentId} documentId={documentId} current={current} />;
+  }
+  if (view === "similarity") {
+    return <SimilarityPage key={documentId} documentId={documentId} workHref={workHref} role="teacher" onSignedOut={() => setEnded(true)} />;
   }
   if (view === "receipt") {
     // N-07 "Što je student predao" (WEB-2155).
@@ -391,6 +399,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
             {showingSubmission && <>
               <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}<LinkArrow /></a></li>
               <li><a href={receiptHref}>{VIEWS.receipt.title}<LinkArrow /></a></li>
+              <SimilarityLink documentId={documentId}><li><a href={`${workHref}${VIEWS.similarity.suffix}`}>{VIEWS.similarity.title}<LinkArrow /></a></li></SimilarityLink>
             </>}
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
             <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
