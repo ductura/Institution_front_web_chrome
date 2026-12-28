@@ -2,12 +2,16 @@
 // R-48: an ordinary import is one event, apart from the program changes beside it.
 // Its local kind is imported_file. Only the Studio path binds a receipt to the event.
 import { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
-import { revisionZeroDocumentV4 } from "@/domain/document/revision-zero";
+import { revisionZeroDocumentV4, REVISION_ZERO_V4_JCS } from "@/domain/document/revision-zero";
 import { asStudioImport, canonicalToTiptapV4, createEditorExtensionsV4, EvidenceRecorder, NO_OBSERVATION, recordWithSource, sourceOfChange } from "@/editor";
 
+import { FIXTURE_V4 } from "../../../../../editor-core/src/document/document/fixture-v4";
 import { importTextContent } from "../import-text/import-text-content";
 import { editorContent, notebookContent } from "./import-model";
 import { insertImported } from "./insert-imported";
@@ -38,17 +42,63 @@ function recorded(strict = false) {
     if (recordWithSource(recorder, change, NO_OBSERVATION, clock.at) === null) return;
     kinds.push(originOfChange(change, sourceOfChange(change, NO_OBSERVATION)));
   });
-  const events = async () => {
+  const segment = async () => {
     recorder.close();
-    const built = await recorder.takeSegment({
+    return recorder.takeSegment({
       documentId: "rad", sessionId: "sesija", segmentId: "odsjecak", evidenceProfileId: "standard-v1", sequenceFrom: 1, predecessorSegmentHash: null,
     });
-    return built?.segment.events ?? [];
   };
-  return { editor, clock, kinds, events };
+  const events = async () => (await segment())?.segment.events ?? [];
+  return { editor, clock, kinds, events, segment };
 }
 
 describe("ordinary imports in the signed writing record", () => {
+  it("fills the sole initial blank paragraph without adding a blank line", () => {
+    const { editor } = recorded();
+    const before = editor.state.doc;
+    expect(insertImported(editor, served)).toBe(true);
+    expect(editor.state.doc.childCount).toBe(1);
+    expect(editor.state.doc.firstChild!.textContent).toBe(TEXT);
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.eq(before)).toBe(true);
+  });
+
+  it.each(["image", "table", "formula"])("keeps the final %s through import, undo, redo and replay", async (type) => {
+    const { editor, clock, kinds, segment } = recorded();
+    const last = canonicalToTiptapV4(FIXTURE_V4).content.find((node) => node.type === type)!;
+    const atom = editor.schema.nodeFromJSON({ ...last, attrs: { ...last.attrs, nodeId: null } });
+    const at = editor.state.doc.content.size;
+    editor.view.dispatch(editor.state.tr.insert(at, atom));
+    editor.commands.setNodeSelection(at);
+    const before = editor.state.doc;
+    expect(before.lastChild!.type.name).toBe(type);
+
+    clock.at++;
+    const content = notebookContent([{ type: "paragraph", text: TEXT, imported: true }]);
+    expect(insertImported(editor, content)).toBe(true);
+    const after = editor.state.doc;
+    expect(after.childCount).toBe(before.childCount + 1);
+    expect(after.child(before.childCount - 1).eq(before.lastChild!)).toBe(true);
+    expect(after.lastChild!.textContent).toBe(TEXT);
+    expect(after.lastChild!.firstChild!.marks.map((mark) => mark.type.name)).toEqual(["imported"]);
+    expect(kinds.at(-1)).toBe("imported_file");
+    clock.at++;
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.eq(before)).toBe(true);
+    clock.at++;
+    expect(editor.commands.redo()).toBe(true);
+    expect(editor.state.doc.eq(after)).toBe(true);
+
+    const built = await segment();
+    if (!built) throw new Error("Missing import record");
+    const player = await buildReplayPlayer({
+      startDocument: REVISION_ZERO_V4_JCS, segments: [new TextDecoder().decode(built.bytes)],
+      head: { segmentCount: 1, segmentHash: built.sha256 }, resumeDocuments: {},
+    }, createBrowserReplayStepsV4());
+    if (!player.ok) throw new Error(player.reason);
+    expect(player.documentAt(player.total)).toEqual(editor.getJSON());
+  });
+
   it.each(imports)("%s: the text is recorded, its source is unattributed and nothing links it to an import", async (_name, content, marked) => {
     const { editor, kinds, events } = recorded();
     expect(insertImported(editor, content)).toBe(true);
@@ -75,6 +125,33 @@ describe("ordinary imports in the signed writing record", () => {
     expect(all.map(event => event.source)).toEqual(["unattributed", "unattributed", "unattributed"]);
     expect(all.map(event => ["Prije.", TEXT, "Poslije."].filter(text => JSON.stringify(event.steps).includes(text))))
       .toEqual([["Prije."], [TEXT], ["Poslije."]]);
+  });
+
+  it("reports a filtered import as refused and records only the accepted retry", async () => {
+    const { editor, kinds, events } = recorded();
+    const before = editor.state.doc;
+    let attempts = 0;
+    editor.registerPlugin(new Plugin({
+      filterTransaction(tr) {
+        if (!tr.docChanged) return true;
+        attempts++;
+        return attempts > 1;
+      },
+    }));
+
+    expect(insertImported(editor, served)).toBe(false);
+    expect(attempts).toBe(1);
+    expect(editor.state.doc).toBe(before);
+    expect(kinds).toEqual([]);
+
+    expect(insertImported(editor, served)).toBe(true);
+    expect(editor.state.doc.textContent).toBe(TEXT);
+    expect(kinds).toEqual(["imported_file"]);
+    const all = await events();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.source).toBe("unattributed");
+    expect(all[0]).not.toHaveProperty("importId");
+    expect(JSON.stringify(all[0]!.steps)).toContain(TEXT);
   });
 
   it("a rejected insertion leaves the sheet and the record untouched", async () => {
