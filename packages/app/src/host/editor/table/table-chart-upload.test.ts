@@ -14,7 +14,7 @@ import { chartLink } from "./chart-link";
 import { chartPng } from "./table-chart";
 import { uploadWorkImage } from "../image/upload-work-image";
 import { tableHr } from "./messages.hr";
-import { chartSourceTable, chartTableNumber, useTableChart } from "./useTableChart";
+import { chartSourceTable, chartTableNumber, linkedChartTable, useTableChart } from "./useTableChart";
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("../../student/toast/StudentToasts", () => ({ useStudentToast: () => toast }));
@@ -228,7 +228,9 @@ it.each(["insert", "replace"])("reports a rejected chart %s even after upload", 
 
 it("refreshes the linked table despite renumbering and preserves the author's image fields", () => withV5(async (editor, draw) => {
   const before = editor.state.doc;
-  await draw("line", linkedId, { node: before.child(2), at: 2 });
+  const target = linkedChartTable(before, before.child(2).attrs.chartSource);
+  expect(target).toEqual({ id: linkedId, number: 2, at: 1 });
+  await draw("line", target!.id, { node: before.child(2), at: 2 });
   expect(toast).toHaveBeenCalledWith(tableHr.chartRedrawn);
   expect(vi.mocked(chartPng).mock.calls[0]?.[1]).toMatchObject({ labels: ["Ogledni"], series: [{ values: [7] }] });
   expect(uploadWorkImage).toHaveBeenCalledOnce();
