@@ -44,7 +44,7 @@ function submitted(long: boolean) {
   return doc;
 }
 
-async function openDialog(page: Page, width: number, long = false) {
+async function openWork(page: Page, width: number, long = false) {
   await page.setViewportSize({ width, height: 900 });
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   const server = generatedServer("prototip");
@@ -65,6 +65,14 @@ async function openDialog(page: Page, width: number, long = false) {
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
+}
+
+async function openDialog(page: Page, width: number, long = false) {
+  await openWork(page, width, long);
+  return showChanges(page);
+}
+
+async function showChanges(page: Page) {
   await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Izmjene od zadnje predaje", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Izmjene od zadnje predaje" });
@@ -72,8 +80,33 @@ async function openDialog(page: Page, width: number, long = false) {
   return dialog;
 }
 
+test("a submitted change reveals a hidden chapter only when the jump leaves the visible one", async ({ page }) => {
+  await openWork(page, 1600);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  const original = await editor.textContent();
+  const conclusion = editor.locator("p[data-node-id]").filter({ hasText: "Zaključno, pregledani izvori" });
+  await page.getByRole("button", { name: /^Radnje za poglavlje: .*Uvod/u }).click();
+  await page.getByRole("menuitem", { name: "Prikaži samo ovo poglavlje" }).click();
+  await expect(conclusion).toHaveAttribute("aria-hidden", "true");
+
+  const first = await showChanges(page);
+  await first.getByRole("button", { name: "Pokaži u radu" }).click();
+  await expect(editor.locator("[data-submitted-change-jump]")).toContainText("jednostavna i jeftina praksa");
+  await expect(conclusion).toHaveAttribute("aria-hidden", "true");
+
+  const second = await showChanges(page);
+  await second.getByRole("button", { name: "Sljedeća izmjena" }).click();
+  await expect(second.getByRole("heading", { name: "Zaključak" })).toBeVisible();
+  await second.getByRole("button", { name: "Pokaži u radu" }).click();
+  await expect(conclusion).toBeInViewport();
+  await expect(conclusion).toHaveAttribute("data-submitted-change-jump", "");
+  expect(await conclusion.evaluate((el) => el.contains(document.getSelection()?.anchorNode ?? null))).toBe(true);
+  expect(await editor.textContent()).toBe(original);
+});
+
 for (const width of [400, 1050, 1250, 1440]) {
   test(`the changes since the last submission, one at a time, at ${width}px`, async ({ page }, info) => {
+    if (width === 400) await page.emulateMedia({ reducedMotion: "reduce" });
     const dialog = await openDialog(page, width);
     const text = dialog.locator("[data-submitted-change]");
     await expect(dialog.getByRole("heading", { name: "Uvod" })).toBeVisible();
@@ -95,7 +128,16 @@ for (const width of [400, 1050, 1250, 1440]) {
     await expect(dialog).toHaveCount(0);
     const place = page.locator(".ProseMirror p[data-node-id]").filter({ hasText: "Zaključno, pregledani izvori" });
     await expect(place).toBeInViewport();
+    await expect(place).toHaveAttribute("data-submitted-change-jump", "");
     expect(await place.evaluate((el) => el.contains(document.getSelection()?.anchorNode ?? null))).toBe(true);
+    expect(await place.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return style.animationName !== "none" || style.outlineStyle !== "none";
+    })).toBe(true);
+    if (width === 400) await expect(place).not.toHaveAttribute("data-submitted-change-jump", "");
+    await page.keyboard.type("X");
+    await expect(place).toContainText("XZaključno");
+    await expect(page.locator(".ProseMirror [data-submitted-change-jump]")).toHaveCount(0);
   });
 }
 
@@ -122,6 +164,6 @@ for (const width of [400, 1440]) {
 test("the paragraph has the paper of the dark sheet", async ({ page }, info) => {
   await page.addInitScript(() => { localStorage.setItem("ductura.theme", "dark"); localStorage.setItem("ductus.sheetTheme", "dark"); });
   const dialog = await openDialog(page, 1440);
-  for (const sheet of await dialog.locator("[data-submitted-change]").all()) await expect(sheet).toHaveCSS("background-color", "rgb(45, 46, 44)");
+  for (const sheet of await dialog.locator("[data-submitted-change]").all()) await expect(sheet).toHaveCSS("background-color", "rgb(34, 35, 35)");
   await axe(page, info, "izmjene-tamno");
 });

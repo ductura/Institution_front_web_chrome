@@ -53,6 +53,7 @@ import {
 import { isAllowedText } from "../document/document/forbidden";
 import { isSourceId, MAX_CITATION_LOCATOR_CODE_POINTS } from "../document/document/schema";
 import { createCitationPage } from "./citation-page";
+import { stepParts } from "./step-parts";
 
 export const CITATION = "citation";
 
@@ -138,7 +139,7 @@ function unmarked(doc: PmNode): PmNode {
 
 /** True for a transaction of mark steps that marks or unmarks only citations. */
 function marksOnlyCitations(tr: Transaction): boolean {
-  if (!tr.docChanged || !tr.steps.every(isMarkStep)) return false;
+  if (!tr.docChanged || !tr.steps.flatMap(stepParts).every(isMarkStep)) return false;
   return unmarked(tr.doc).eq(unmarked(tr.before));
 }
 
@@ -210,7 +211,7 @@ export function createCitationGuard(): Plugin {
       !(marksOnlyCitations(tr) || headingTakesCitation(tr)),
     appendTransaction: (transactions, _old, state) => {
       const touched = transactions.some(
-        (tr) => tr.getMeta(CITATION_UNMARK_META) !== true && tr.steps.some(canMarkCitation),
+        (tr) => tr.getMeta(CITATION_UNMARK_META) !== true && tr.steps.flatMap(stepParts).some(canMarkCitation),
       );
       return touched ? unmarkCitations(state) : null;
     },

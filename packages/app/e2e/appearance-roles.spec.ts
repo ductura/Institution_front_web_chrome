@@ -29,7 +29,9 @@ for (const [path, grouping] of [
     await openAccountMenu(page);
     await page.getByRole("button", { name: "Postavke izgleda", exact: true }).click();
     const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
+    await panel.getByRole("button", {name:/^Tipografija/}).click();
     await panel.getByRole("combobox", { name: "Font", exact: true }).selectOption("Manrope");
+    await panel.getByRole("button", {name:/^Tipografija/}).click();
     for (const look of ["Minimal", "Compact", "Focus", "Original", "Glass"]) {
       await panel.getByRole("button", { name: look, exact: true }).click();
       await expect(page.locator("html")).toHaveAttribute("data-look", look);
@@ -50,12 +52,14 @@ for (const [path, grouping] of [
 
 test("appearance and profile keep disabled animations after changing contrast on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await otvori(page, SCREENS.find(screen => screen.path === "/profil" && screen.role === "student")!, "puno");
+  await otvori(page, { ...SCREENS.find(screen => screen.path === "/profil" && screen.role === "student")!, path: "/profil#postavke-izgled" }, "puno");
   const main = page.getByRole("main");
   const open = main.getByRole("button", { name: "Postavke izgleda" });
   await open.click();
   const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
   await expect(panel).toBeVisible();
+  await panel.getByRole("button", {name:"Sve zajedno"}).click();
+  await panel.getByText("Dodatne postavke", {exact:true}).click();
   for (const [width, height] of [[320, 740], [740, 320]] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => panel.evaluate(root =>
@@ -99,74 +103,42 @@ test("appearance and navigation keep the same pinned task in two tabs", async ({
   await expect(page.getByRole("main").getByRole("button", { name: label!, exact: true }).first()).toBeVisible();
 });
 
-test("the task sorting menu stays inside the page when its button wraps below the filters", async ({ page }) => {
-  await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
-  const toggle = page.getByRole("button", { name: /^Poredak:/ });
-  const menu = page.getByRole("group", { name: "Poredak", exact: true });
-  for (const width of [320, 390, 640, 641, 720, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await toggle.click();
-    await expect(menu).toBeInViewport({ ratio: 1 });
-    const first = page.locator("main details").first();
-    await expect.poll(async () => {
-      const [panel, group] = await Promise.all([menu.boundingBox(), first.boundingBox()]);
-      return !!panel && !!group && group.y >= panel.y + panel.height;
-    }).toBe(true);
-    await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
-    await expect(toggle).toBeFocused();
-  }
-});
-
-test("the selected task filter stays aligned after search and phone rotation", async ({ page }) => {
+test("the chosen view of the tasks stays chosen after search and phone rotation, inside the page", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
-  const filters = page.getByRole("group", { name: "Prikaz zadataka", exact: true });
-  const week = filters.getByRole("button", { name: /^Idućih 7 dana/ });
-  await week.click();
+  const views = page.getByRole("group", { name: "Prikaz zadataka", exact: true });
+  const sent = views.getByRole("button", { name: /^Predano/ });
+  await sent.click();
   const search = page.getByRole("searchbox", { name: "Traži zadatke" });
-  for (const width of [320, 720, 390]) {
+  for (const width of [320, 390, 640, 641, 720, 1440]) {
     await page.setViewportSize({ width, height: width === 720 ? 320 : 720 });
     await search.fill(width === 720 ? "Kolegij A" : "");
-    await expect(week).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(() => filters.evaluate(root => {
-      const pad = root.querySelector(":scope > span[aria-hidden]")?.getBoundingClientRect();
-      const active = root.querySelector('button[aria-pressed="true"]')?.getBoundingClientRect();
-      if (!pad || !active) return Infinity;
-      return Math.max(Math.abs(pad.x - active.x), Math.abs(pad.y - active.y),
-        Math.abs(pad.width - active.width), Math.abs(pad.height - active.height));
-    })).toBeLessThanOrEqual(1.5);
+    await expect(sent).toHaveAttribute("aria-pressed", "true");
+    for (const button of await views.getByRole("button").all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
 
-test("task filters keep their labels with counts, aligned group counts and the last rapid selection", async ({ page }) => {
+test("the views keep their labels with counts and the last rapid selection", async ({ page }) => {
   await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
-  const filters = page.getByRole("group", { name: "Prikaz zadataka", exact: true });
-  await expect(filters.getByRole("button")).toHaveText(["Sve5", "Idućih 7 dana1", "Predano1"]);
-  const results = page.locator('main [data-order="rok"]');
-  const counts = results.locator('summary h3 span[aria-hidden="true"]');
-  await expect(counts).toHaveText(["1", "3", "1"]);
-  for (const width of [320, 390, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect.poll(() => counts.evaluateAll(nodes => {
-      const centres = nodes.map(node => {
-        const rect = node.getBoundingClientRect();
-        return rect.left + rect.width / 2;
-      });
-      return Math.max(...centres) - Math.min(...centres);
-    })).toBeLessThan(1);
-  }
-  await filters.evaluate(root => {
+  const views = page.getByRole("group", { name: "Prikaz zadataka", exact: true });
+  await expect(views.getByRole("button")).toHaveText(["Za predaju4", "Predano1", "Skice0"]);
+  const rows = page.getByRole("region", { name: "Popis zadataka" }).locator("li[data-kind]");
+  await views.evaluate(root => {
     const buttons = root.querySelectorAll("button");
     buttons[1]!.click();
     buttons[0]!.click();
-    buttons[2]!.click();
+    buttons[1]!.click();
   });
-  await expect(results.locator("li[data-kind]")).toHaveCount(1);
-  await expect(results.locator('li[data-kind="predano"]')).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAttribute("data-kind", "predano");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await filters.getByRole("button", { name: "Sve" }).click();
-  await expect(results.locator("li[data-kind]")).toHaveCount(5);
-  expect(await results.evaluate(node => node.getAnimations().length)).toBe(0);
+  await views.getByRole("button", { name: /^Za predaju/ }).click();
+  await expect(rows).toHaveCount(4);
+  expect(await page.getByRole("main").evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
 });

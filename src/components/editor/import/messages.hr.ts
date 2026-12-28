@@ -8,6 +8,7 @@ export const importMessages = {
   file: "Ili datoteka (.txt, .md)",
   declaration: "Potvrđujem da je ovo moj tekst, nastao prije prelaska na Ducturu.",
   submit: "Umetni tekst",
+  importing: "Uvozim…",
   cancel: "Odustani",
   done: (count: number) => `Uvezeno ${count} riječi, označeno kao uvezeno.`,
   empty: "Nema teksta za uvoz.",

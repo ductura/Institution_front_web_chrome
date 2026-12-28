@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Button, Card, Select } from "@ductura/ui";
+import { Button, Card, LinkArrow, Select } from "@ductura/ui";
 
 import { messagesHr } from "../../../../../../locales/hr";
 import type { MentoredWork, MentoredWorkType } from "../../../../../../src/components/teacher/mentored-works-read";
@@ -44,7 +44,7 @@ export function MyStudents({ works, call, base, now = Date.now, fallback }:
   const shown = ofType(rows, type);
 
   return (
-    <div data-testid="my-students" data-state={progress === null ? "loading" : outcome}>
+    <div className={styles.mine} data-testid="my-students" data-state={progress === null ? "loading" : outcome}>
       <Card level={2} title={t.title} busy={progress === null}
         error={outcome === "none" ? t.unavailable : outcome === "signedOut" ? t.signedOut : undefined}>
 
@@ -78,7 +78,7 @@ function StudentRow({ row, base }: { row: OverviewRow; base: string }) {
         </div>
       </div>
       {row.href !== null && <a className={styles.open} href={appHref(base, row.href)}
-        aria-label={t.openFor(row.name)} aria-describedby={id}>{t.open}</a>}
+        aria-label={t.openFor(row.name)} aria-describedby={id}>{t.open}<LinkArrow /></a>}
     </li>
   );
 }

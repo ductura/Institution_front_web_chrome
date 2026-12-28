@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V19-RECENZIJA-STUDENT: the three screens mounted in jsdom with a test double for the client. Invented text only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,7 +82,7 @@ describe("peer review in the browser", () => {
       await render(h(TasksPage, { assignmentId: A, call: tasks("none", []).call }));
       expect(host.querySelector("[data-testid=peer-review-none]")).not.toBeNull();
       await render(h(TasksPage, { assignmentId: A, call: apiOf({ "student.peer-review-tasks.get": () => fail(503, "unavailable") }).call }));
-      expect(text()).toContain(t.unavailable);
+      expect(text()).toContain(besideRetry(t.unavailable));
       expect(host.querySelector("[data-testid=peer-review-none]")).toBeNull();
       await render(h(TasksPage, { assignmentId: A, call: apiOf({ "student.peer-review-tasks.get": () => fail(404, "not_found") }).call }));
       expect(text()).toContain(t.gone);
@@ -100,7 +101,7 @@ describe("peer review in the browser", () => {
     });
     it("V19: an unavailable read is a role=alert frame with a retry link, not a button", async () => {
       await render(h(TasksPage, { assignmentId: A, call: apiOf({ "student.peer-review-tasks.get": () => fail(503, "unavailable") }).call }));
-      expect(host.querySelector("[role=alert]")!.textContent).toContain(t.unavailable);
+      expect(host.querySelector("[role=alert]")!.textContent).toContain(besideRetry(t.unavailable));
       expect(text()).toContain(t.retry);
     });
     it("a lost session goes to the sign-in", async () => {
@@ -206,7 +207,7 @@ describe("peer review in the browser", () => {
       expect(host.querySelector("[data-testid=received-none]")).not.toBeNull();
       await render(h(ReceivedPage, { assignmentId: A, call: apiOf({ "student.peer-reviews-received.get": () => fail(503, "unavailable") }).call }));
       expect(host.querySelector("[data-testid=received-none]")).toBeNull();
-      expect(text()).toContain(t.unavailable);
+      expect(text()).toContain(besideRetry(t.unavailable));
     });
   });
 

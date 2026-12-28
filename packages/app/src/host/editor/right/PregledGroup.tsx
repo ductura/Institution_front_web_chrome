@@ -4,29 +4,29 @@
 // its three views, Nacrt (with "Poslušaj"), Pojmovnik and Provjere, and the
 // scope "Ovo poglavlje" / "Cijeli rad" (prototype right.js, INVENTAR §3.1).
 // Provjere is the existing ReviewPanel (it keeps its own chapter picker and
-// "nije greška" marks). Nothing here edits the work or sends text anywhere.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// "nije greška" marks). Institutional text fixes use the confirmed writer boundary.
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Button, Chip, Dialog, TextField } from "@ductura/ui";
 import { OglScope } from "@/components/editor/ogl-dialog/parts";
 import { Row } from "@/components/editor/panels/parts";
-import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalIsolatedEditIfAny, type useLocalEditor } from "@/components/editor/LocalDocument";
+import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
+import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { jumpToBlock as jumpInEditor, jumpToNextHole } from "./jump";
-import { ReviewPanel } from "../../../../../../src/components/editor/review/ReviewPanel";
 import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
-import { TextFixesPanel } from "../../../../../../src/components/editor/text-fixes/TextFixesPanel";
 import { createReadAloud, READ_ALOUD_MAX_RATE, READ_ALOUD_MIN_RATE, type ReadAloudController, type ReadAloudState } from "../read-aloud/controller";
 import { readAloudSupported } from "../read-aloud/support";
 import { readAloudHr } from "../read-aloud/messages.hr";
 import { readAloudRate } from "../reading-settings/rate-store";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { listProofs } from "../../../../../../src/client/source-proofs";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5.ts";
-import QuoteReviewCard from "../stem/QuoteReviewCard";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
 import { onPregledView, onPregledWholeWork, takePregledView, takePregledWholeWork, type PregledView } from "./pregled-view";
@@ -40,7 +40,6 @@ import v from "./PregledViews.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
 import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
-import { LektaDocxCheckLive } from "../lekta-docx/LektaDocxCheck";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
@@ -50,6 +49,13 @@ import {
 } from "./pregled-model";
 import { blockTextAt, sentenceShape } from "./sentence-shape";
 
+// IDE-B1: keep the detailed checks out of the initial Pregled view.
+const PersonalDataCheck = lazy(() => import("./PersonalDataCheck"));
+const ReviewPanel = lazy(() => import("../../../../../../src/components/editor/review/ReviewPanel").then((m) => ({ default: m.ReviewPanel })));
+const TextFixesPanel = lazy(() => import("../../../../../../src/components/editor/text-fixes/TextFixesPanel").then((m) => ({ default: m.TextFixesPanel })));
+const QuoteReviewCard = lazy(() => import("../stem/QuoteReviewCard"));
+const LektaDocxCheckLive = lazy(() => import("../lekta-docx/LektaDocxCheck").then((m) => ({ default: m.LektaDocxCheckLive })));
+
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
 type View = PregledView | "pocetak" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
@@ -58,10 +64,29 @@ const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provj
 // As in the sample work, going to a place closes the window the list is in, then the cursor goes there: a modal window keeps
 // the page behind it inert, and closing it hands the focus back to its opener, so the jump has to come after the close.
 let closeWindow: (() => void) | null = null;
-function jumpToBlock(editor: Editor, pos: number): boolean {
+function leaveWindow(): void {
   const close = closeWindow;
   if (close) flushSync(close);
+}
+/** The same for a list that puts the cursor itself: on a phone the panel under the window covers the sheet too. */
+function toSheet(): void {
+  leaveWindow();
+  closeDrawer();
+}
+function jumpToBlock(editor: Editor, pos: number): boolean {
+  leaveWindow();
   return jumpInEditor(editor, pos);
+}
+
+function ReviewFixes({ editor, documentId, enabledCheckIds, personal }: {
+  editor: Editor; documentId: string; enabledCheckIds: readonly string[] | null; personal: boolean;
+}) {
+  const isolated = useLocalIsolatedEditIfAny();
+  // Only personal documents may dispatch directly. A missing writer must stop an institutional fix.
+  const commitFix = useMemo(() => personal ? undefined : commitFixWithPoint(editor, documentId, isolated),
+    [personal, editor, documentId, isolated]);
+  return <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds}
+    commitFix={commitFix} onJump={(pos) => { jumpToBlock(editor, pos); }} />;
 }
 
 const openGroup = (id: ProvjeraGroup): void => {
@@ -165,11 +190,16 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "navodi" && <Navodi editor={editor} doc={doc} scope={scope} />}
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
       {view === "provjere" && <div className={v.view}>
-        <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
-        <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} onJump={(pos) => { jumpToBlock(editor, pos); }} />
-        {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
-        {/* It reads the Word file of a saved work, which a text on this device does not have. */}
-        {!personal && <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />}
+        <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
+          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} />
+          <PersonalDataCheck key={documentId} doc={snapshot.doc} onJump={pos => {
+            if (!editor.isDestroyed && editor.state.doc === snapshot.doc) jumpToBlock(editor, pos);
+          }} />
+          <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />
+          {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
+          {/* It reads the Word file of a saved work, which a text on this device does not have. */}
+          {!personal && <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />}
+        </Suspense>
       </div>}
       {!own && <CountersFold doc={doc} scope={scope} wordRange={wordRange} />}
         </div>}

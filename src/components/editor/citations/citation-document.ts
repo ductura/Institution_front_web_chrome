@@ -44,3 +44,11 @@ export function insertCitation(state: EditorState, saved: NonNullable<ReturnType
   const tr = asAppChange(state.tr.replaceWith(range.from, range.to, content));
   return tr.setSelection(TextSelection.create(tr.doc, range.from + content.size)).scrollIntoView();
 }
+
+/** `insertCitation` at a place of its own, wherever the caret stands; null where a citation cannot stand. */
+export function insertCitationAt(state: EditorState, at: number, sourceId: string, page = "", spaced = false) {
+  if (at < 0 || at > state.doc.content.size || !state.doc.resolve(at).parent.inlineContent) return null;
+  const placed = state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
+  const range = citationRange(placed);
+  return range && insertCitation(placed, range, sourceId, page, "", spaced);
+}

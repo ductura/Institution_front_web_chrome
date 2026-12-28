@@ -31,5 +31,6 @@ export function usePasteThreshold(documentId: string, replayRead: boolean, curre
       else if (current()) setAbove({ id: documentId, value: read.summary.pastes.listedAboveCharacters });
     });
   }, [documentId, replayRead, current]);
-  return above?.id === documentId ? above.value : null;
+  // R-203: a threshold of an earlier reading does not outlive a record that can no longer be read.
+  return replayRead && above?.id === documentId ? above.value : null;
 }

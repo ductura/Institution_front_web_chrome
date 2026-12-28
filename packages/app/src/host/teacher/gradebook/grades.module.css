@@ -1,0 +1,4 @@
+.stack {display:grid;gap:var(--space-4,16px);min-width:0}
+.filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:var(--space-3,12px)}
+.list {list-style:none;padding:0;margin:0}
+.list li {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-3,12px);padding-block:var(--space-4,16px);overflow-wrap:anywhere;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}

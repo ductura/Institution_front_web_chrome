@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
-import { allTools, openAllTools } from "./fixtures/bar-tool";
+import { allTools, openAllTools, pressTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -138,7 +138,7 @@ test("Više applies underline on a phone and undo and redo keep the original bol
 
   await line.click({ clickCount: 3 });
   await more.click();
-  await item.click();
+  await pressTool(page, item);
   await expect(menu).toBeHidden();
   await expect(line.locator("u")).toHaveText(text);
   await expect(line.locator("strong, b")).toHaveText(text);

@@ -454,6 +454,22 @@
 .rowLink small { grid-column: 2; }
 .ordinal { font-weight: 650; text-align: center; }
 
+/* The student's own words in the session's note tab. */
+.said { display: grid; justify-items: start; gap: 8px; min-width: 0; padding: 16px; }
+.said > p, .said details p { margin: 0; color: var(--rp-ink); font: 400 0.96875rem/1.45 var(--rp-serif); white-space: pre-line; overflow-wrap: anywhere; }
+.said p small, .said .by, .said details, .noteStatus { color: var(--rp-dim); font: 400 0.875rem/1.45 var(--rp-ui); }
+.said details p { margin-top: 4px; }
+.noteStatus { margin: 0; padding: 16px; }
+
+.noteForm { display: grid; gap: 8px; padding: 12px 0; }
+.noteForm label { font-weight: 600; }
+.noteForm textarea { width: 100%; padding: 8px; border: 1px solid var(--line2); border-radius: 7px; background: var(--field); color: inherit; font: inherit; resize: vertical; }
+.noteForm p { margin: 0; font-family: inherit; color: var(--sub); font-size: 0.875rem; }
+.noteForm [role="alert"] { color: var(--text); }
+.noteForm [role="alert"]:empty { display: none; }
+.noteForm :global(.izb) { flex-wrap: wrap; }
+.noteForm [data-save] { background: var(--text); color: var(--panel); }
+
 /* The share of each kind in the session's changes; the same numbers stand in words under it. */
 .mix { display: flex; grid-column: 2 / 4; gap: 2px; height: 5px; margin: 6px 0 3px; }
 .mix i { flex: 0 1 0; min-width: 3px; border-radius: 1px; background: var(--tone); }

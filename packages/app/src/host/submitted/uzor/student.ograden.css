@@ -34,9 +34,10 @@
 :root[data-theme=light] [data-predani-rad]{--btn:var(--cta-fill);--btn-hover:var(--cta-fill-hover);--btn-text:var(--cta-fill-ink)}
 /* Razdjelnik u zaglavlju: ista siva crta 1 px, kao pozadina umjesto lijevog obruba (crta-lint). */
 [data-predani-rad] .fr-brand i{width:1px;background:var(--line2)}
-/* Globalni stil aplikacije (tokens/prototype.css) daje naslovima svoj prored i pismo; ovdje vraćamo vrijednosti uzora. */
+/* Globalni stil aplikacije (tokens/prototype.css) daje naslovima svoj prored i pismo, a poveznicama razmak crte; ovdje vraćamo vrijednosti uzora. */
 [data-predani-rad] h1, [data-predani-rad] h2, [data-predani-rad] h3{line-height:inherit}
-:root[data-theme=light] [data-predani-rad] :is(.fr-proof h2,.fr-dtop h2,.fr-dbody>.fr-stack>h3){font-family:var(--ui)}
+:root [data-predani-rad] :is(.fr-proof h2,.fr-dtop h2,.fr-dbody>.fr-stack>h3){font-family:var(--ui)}
+[data-predani-rad] a{text-underline-offset:auto}
 /* Kontrast oznake „Predano” u svijetloj temi: u uzoru je ispod 4,5 : 1 (WCAG 1.4.3). */
 :root[data-theme=light] [data-predani-rad] .fr-status{color:color-mix(in srgb,var(--green) 85%,#000)}
 /* Aplikacija na pritisak smanji svaki gumb (scale), pa se zastor ladice izmakne ispod prsta; uzor ima svoj pomak od 0,5 px. */

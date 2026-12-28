@@ -1,4 +1,6 @@
 // ED-OGL-3b: the texts of the sample's overviews, as the sample words them (ogledni-rad tools.js, review.js, app.js).
+import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
+
 export const oglViewsHr = {
   close: "Zatvori",
   empty: "Nema stavki za ovaj pregled.",
@@ -7,6 +9,6 @@ export const oglViewsHr = {
   titles: { outline: "Prve rečenice", seams: "Prijelazi u tekstu", terms: "Česti pojmovi", holes: "Mjesta za dopunu", helpWriting: "Smjernice za pisanje" },
   outlineSmall: (heading: string, words: number, citations: number) => `${heading}, ${words} riječi, ${citations} navoda`,
   abbreviations: "Pronađene kratice",
-  hole: "Mjesto za dopunu",
+  hole: names.hole,
   termCount: (n: number) => String(n),
 } as const;

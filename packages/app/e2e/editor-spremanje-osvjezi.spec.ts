@@ -11,6 +11,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page, type Worker } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { pressTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -205,7 +206,7 @@ for (const width of [1440, 390]) {
     const show = async () => {
       if (width === 390) {
         await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
-        await page.getByRole("listbox", { name: "Svi alati" }).getByRole("option", { name: "Lekta", exact: true }).first().click();
+        await pressTool(page, page.getByRole("listbox", { name: "Svi alati" }).getByRole("option", { name: "Lekta", exact: true }).first());
       } else {
         await page.locator('[data-status-act="lekta"]').click();
       }

@@ -1,5 +1,5 @@
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
-import { clickBarTool } from "./fixtures/bar-tool";
+import { clickBarTool, enterTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -43,7 +43,7 @@ for (const width of [1440, 390]) {
 
     await page.keyboard.press("Control+k");
     await page.getByRole("dialog").getByRole("combobox").fill("Novo poglavlje");
-    await page.keyboard.press("Enter");
+    await enterTool(page);
     await title.fill(intro);
     await dialog.getByRole("combobox", { name: "Položaj" }).selectOption({ index: 1 });
     await add.click();

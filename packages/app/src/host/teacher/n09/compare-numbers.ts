@@ -1,7 +1,7 @@
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import { characters, editOf } from "@/components/replay/replay-view";
 
-import type { Highlight } from "./comparison";
+import type { Highlight } from "../../shared/work-paper/comparison";
 
 const NONE = 0;
 /** One entry a UTF-16 unit, so the numbers line up with the ranges of a highlight. */

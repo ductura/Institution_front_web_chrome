@@ -42,6 +42,8 @@ export type StepChecks = {
   readonly places: readonly Place[] | null;
   /** IDE-F3-WEB-PREDAJA-BLOK: words of that same text, as the server counts them; absent when it was not read. */
   readonly words?: number;
+  /** That same text, for the sheet of paper beside the checks; absent when it was not read. */
+  readonly nodes?: readonly TextNode[];
   /** NF-3 PR-10: the revision the server confirmed, which step 4 submits; null when it was not read. */
   readonly confirmed?: { readonly documentId: string; readonly revision: number } | null;
 };
@@ -56,8 +58,8 @@ export async function readStepChecks(assignmentId: string, ports: SummaryPorts):
   const words = work.nodes === undefined ? undefined : wordCount(work.nodes);
   const confirmed = Number.isInteger(work.revision) ? { documentId: work.documentId, revision: work.revision as number } : null;
   const outcome: SummaryOutcome = await ports.readSummary(work.documentId).catch(() => UNREACHED);
-  if (outcome.kind === "ok") return { summary: { kind: "ready", summary: outcome.summary, documentId: work.documentId }, places, words, confirmed };
-  return { summary: outcome.kind === "signedOut" ? { kind: "signIn" } : { kind: "error" }, places, words, confirmed };
+  if (outcome.kind === "ok") return { summary: { kind: "ready", summary: outcome.summary, documentId: work.documentId }, places, words, confirmed, nodes: work.nodes };
+  return { summary: outcome.kind === "signedOut" ? { kind: "signIn" } : { kind: "error" }, places, words, confirmed, nodes: work.nodes };
 }
 
 /** The summary sections whose items are events a student can supplement or dispute (WEB-1305). */

@@ -6,6 +6,7 @@
 import type { ShortcutListGroup } from "@ductura/ui";
 
 import { DEFAULT_SHORTCUT_SETTINGS, shellShortcutKeys, type ShellShortcutSettings } from "../../../../packages/app/src/host/shell/shortcuts/shell-shortcuts";
+import { commandNamesHr as names } from "./command-names.hr";
 
 export type ShortcutDefinition = {
   id: string;
@@ -37,6 +38,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "bold", group: "writing", label: "Podebljano", keys: "Mod+B", writes: true },
   { id: "italic", group: "writing", label: "Kurziv", keys: "Mod+I", writes: true },
   { id: "underline", group: "writing", label: "Podcrtano", keys: "Mod+U", writes: true, v4: true },
+  { id: "pastePlain", group: "writing", label: "Zalijepi kao običan tekst", keys: "Mod+Shift+V", writes: true },
   { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
   { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },
   { id: "citePage", group: "writing", label: "Stranica u navodu, odmah iza navoda", keys: ":14 pa razmak", writes: true },
@@ -56,8 +58,9 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "find", group: "moving", label: "Traži i zamijeni", keys: "Mod+F", app: true },
   { id: "moveSentence", group: "moving", label: "Premjesti rečenicu", keys: "Alt+↑ ili ↓", writes: true },
   { id: "moveChapter", group: "moving", label: "Premjesti poglavlje", keys: "Alt+Shift+↑ ili ↓", writes: true },
-  { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M ili Alt+M", macKeys: "Cmd+Alt+M", writes: true, app: true },
-  { id: "rightClick", group: "moving", label: "Komentar uz označeni tekst", keys: "desni klik", writes: true },
+  { id: "comment", group: "moving", label: names.comment, keys: "Mod+Alt+M ili Alt+M", macKeys: "Cmd+Alt+M", writes: true, app: true },
+  // ED-KRUG-01: a right click in the text opens the ring; the menu with the comment is on Shift+F10.
+  { id: "rightClick", group: "moving", label: "Krug alata uz tekst", keys: "desni klik", writes: true },
   { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
   // ED-POB-128: after a jump from a reference or from the list of mentions (crossref/jump-trail.ts).
   { id: "jumpBack", group: "moving", label: "Natrag na mjesto prije skoka", keys: "Alt+←", macKeys: "Ctrl+-", app: true },

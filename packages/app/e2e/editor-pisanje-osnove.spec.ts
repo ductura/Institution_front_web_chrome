@@ -7,6 +7,7 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { clickBarTool } from "./fixtures/bar-tool";
+import { filler, openInEditor } from "./fixtures/long-work";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -82,11 +83,12 @@ test("typing goes on under a page break and a table, not in the title", async ({
   await page.keyboard.press("Enter");
   await command(page, "tablica");
   const dialog = page.getByRole("dialog", { name: "Tablica" });
-  await dialog.getByLabel("Naslov tablice").fill("Ogledne cijene");
-  await dialog.getByText("Ćelije i izvor", { exact: true }).click();
-  await dialog.locator("[data-table-cells]").fill("A");
-  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+  await dialog.getByRole("button", { name: "Umetni", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // The writing starts in the first cell; the empty line under the table takes the text that follows it.
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]').first()).toBeFocused();
+  await page.keyboard.type("Cijena");
+  await page.locator('.ProseMirror [data-atom="table"] + p').first().click();
   await page.keyboard.type("Ispod tablice");
   await expect(page.locator('.ProseMirror [data-atom="table"] + p').first()).toHaveText("Ispod tablice");
   await expect(title(page)).toHaveText("Kućno kompostiranje");
@@ -108,6 +110,9 @@ test("a new comment takes what is typed, and the text of the work stays", async 
   await newLine(page);
   await page.keyboard.type("Ogledna tvrdnja");
   await page.keyboard.press("Control+Shift+ArrowLeft");
+  // Wait for the browser selection to reach the editor before invoking the comment command.
+  await expect.poll(() => page.evaluate(() => String(getSelection()).trim())).toBe("tvrdnja");
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   await page.keyboard.press("Control+Alt+m");
   const field = page.getByRole("dialog", { name: "Novi komentar" }).getByRole("textbox");
   await expect(field).toBeFocused();
@@ -173,14 +178,15 @@ test("what is written on after a version of a paragraph stays when that version 
 });
 
 test("a table is moved, duplicated and deleted from Uredi, and Ctrl+Z brings it back", async ({ page }) => {
-  await newLine(page);
+  const editor = await newLine(page);
   await page.keyboard.type("Ogledni redak");
   await page.keyboard.press("Enter");
   await command(page, "tablica");
   const dialog = page.getByRole("dialog", { name: "Tablica" });
-  await dialog.getByLabel("Naslov tablice").fill("Ogledne cijene");
-  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+  await dialog.getByRole("button", { name: "Umetni", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]:focus')).toHaveCount(1);
+  await page.keyboard.type("Ogledne cijene");
   const mine = page.locator('.ProseMirror [data-atom="table"]', { hasText: "Ogledne cijene" });
   const act = async (name: RegExp) => {
     await mine.last().locator("td, th").first().click();
@@ -191,11 +197,17 @@ test("a table is moved, duplicated and deleted from Uredi, and Ctrl+Z brings it 
   await expect(page.locator('.ProseMirror [data-atom="table"] + p', { hasText: /^Ogledni redak$/u })).toHaveCount(1);
   await act(/^Dupliciraj odlomak/u);
   await expect(mine).toHaveCount(2);
+  const tableIds = () => mine.evaluateAll(tables => tables.map(table => table.getAttribute("data-node-id")));
+  const before = await tableIds();
+  expect(before.every(Boolean)).toBe(true);
+  expect(new Set(before).size).toBe(2);
   await act(/^Obriši odlomak/u);
   await expect(mine).toHaveCount(1);
   await expect(page.getByText("Obrisano. Ctrl+Z vraća.")).toBeVisible();
+  await expect(editor).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect(mine).toHaveCount(2);
+  expect(await tableIds()).toEqual(before);
 });
 
 // A table, a picture and a page break stand one after another in this work.
@@ -312,6 +324,43 @@ test("ED-POB-100: Prenesi oblikovanje gives the look to one word, or to more unt
   await expect(line).toHaveCount(1);
 });
 
+test("ED-POB-97: a click on a list marker, a heading number or a box name changes it", async ({ page }) => {
+  const editor = await newLine(page);
+  // The marker stands left of where the text starts, on its first line.
+  const marker = async (selector: string, hasText: RegExp) => {
+    const at = await editor.locator(selector, { hasText }).first().evaluate((el) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const node = walk.nextNode()!;
+      const range = document.createRange();
+      range.setStart(node, 0); range.setEnd(node, 1);
+      const r = range.getBoundingClientRect();
+      return { x: r.x - 9, y: r.y + r.height / 2 };
+    });
+    await page.mouse.click(at.x, at.y);
+  };
+  const choose = (dialog: string, name: string) => page.getByRole("dialog", { name: dialog }).getByRole("button", { name, exact: true }).click();
+
+  await page.keyboard.type("- stavka");
+  await marker('p[data-block="bullet-item"]', /^stavka$/u);
+  await choose("Vrsta popisa", "Numerirani popis");
+  await expect(editor.locator("p.ordered-item", { hasText: /^stavka$/u })).toHaveAttribute("data-number", "1.");
+  await marker("p.ordered-item", /^stavka$/u);
+  await choose("Vrsta popisa", "Običan tekst");
+  await expect(editor.locator('p:not(.ordered-item):not([data-block])', { hasText: /^stavka$/u })).toHaveCount(1);
+
+  await editor.locator("h2").first().scrollIntoViewIfNeeded();
+  await marker("h2[data-chapter-number]", /Kućno/u);
+  await choose("Razina naslova", "Naslov 3");
+  await expect(editor.locator("h3", { hasText: "Kućno kompostiranje" })).toHaveCount(1);
+
+  // The box of the work carries its kind as a button.
+  const box = editor.locator("[data-box]").first();
+  await box.getByRole("button", { name: /^Vrsta okvira: / }).click();
+  await choose("Okvir", "Lema");
+  await expect(box).toHaveAttribute("data-box", "lemma");
+  await expect(box.getByRole("button", { name: "Vrsta okvira: Lema" })).toBeVisible();
+});
+
 // The quoted sentence is selected with its marks; the three ways must give the same sheet.
 for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
   test(`ED-POB-76: U blok-citat leaves the quote in its place without its marks (${way})`, async ({ page }) => {
@@ -330,13 +379,13 @@ for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
     await expect.poll(() => page.evaluate(() => String(getSelection()))).toBe(quoted);
     if (way === "Uredi") {
       await clickBarTool(page, "convert", /^Uredi$/u);
-      await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
+      await page.getByRole("menuitem", { name: /^U blok-citat/u }).click();
     } else if (way === "desni klik") {
       await page.keyboard.press("Shift+F10");
       await page.getByRole("menuitem", { name: "U blok-citat" }).click();
     } else {
       await page.keyboard.press("Control+k");
-      await page.getByRole("combobox").last().fill("U blok-citat");
+      await page.getByRole("dialog").getByRole("combobox").fill("U blok-citat");
       await page.getByRole("option", { name: /^U blok-citat/u }).click();
     }
     const quote = page.locator('.ProseMirror [data-block="quote"]').filter({ hasText: /^Vrt je mali svijet\.$/u });
@@ -347,5 +396,62 @@ for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
     await page.keyboard.press("Control+z");
     await expect(line).toHaveCount(1);
     await expect(quote).toHaveCount(0);
+  });
+}
+
+// The browser can report a moved caret only after the next key. A work of 200 or more blocks is also drawn in parts.
+for (const [size, paragraphs] of [["short", 24], ["long", 260]] as const) for (const width of [390, 1440]) {
+  test(`what is typed right after Ctrl+End, Ctrl+Home or a click lands there, in a ${size} work at ${width}px`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 844 });
+    const texts = Array.from({ length: paragraphs }, (_, n) => filler(30, n + 1));
+    const nodes = texts.map((text, n) => ({ type: "paragraph", id: `eeeeeeee-eeee-4eee-8eee-${String(n + 1).padStart(12, "0")}`, children: [{ type: "text", text, marks: [] }] }));
+    const editor = await openInEditor(page, Buffer.from(canonicalizeJcs({ schemaVersion: 4, sources: [], nodes })));
+    // Read from the work itself: in a long one a paragraph far from the caret is an empty box on the sheet.
+    const written = () => editor.evaluate((el) => {
+      const all: string[] = [];
+      (el as unknown as { editor: { state: { doc: { forEach: (f: (node: { textContent: string }) => void) => void } } } }).editor.state.doc.forEach((node) => { all.push(node.textContent); });
+      return all;
+    });
+    let expected = await written();
+    expect(expected).toEqual(texts);
+    // In the middle of a paragraph there may be the gap between two pages, and a press there leaves the caret where it was.
+    const firstLine = { x: 100, y: 8 };
+    // The late report comes only now and then, so every move is made several times.
+    for (let i = 1; i <= 4; i++) {
+      // Enter splits the paragraph the caret is in, so the two halves show where it was.
+      const at = paragraphs / 2 + i;
+      const paragraph = editor.locator("p, .long-chapter-placeholder").nth(at + 2 * (i - 1));
+      await paragraph.click({ position: firstLine });
+      // By its place in the work: the sheet draws page numbers inside the paragraph a page ends in.
+      const place = await paragraph.evaluate((el) => {
+        const { state, view } = (el.closest(".ProseMirror") as unknown as { editor: { state: { doc: { resolve: (pos: number) => { index: (depth: number) => number } } }; view: { posAtDOM: (node: Node, offset: number) => number } } }).editor;
+        return state.doc.resolve(view.posAtDOM(el, 0)).index(0);
+      });
+      expect(place).toBeGreaterThan(0);
+      const whole = expected[place]!;
+      await page.keyboard.press("Control+End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.insertText(`Kraj ${i}.`);
+      expected = [...expected, `Kraj ${i}.`];
+      await expect.poll(written).toEqual(expected);
+      await expect(editor.locator("p").last()).toHaveText(`Kraj ${i}.`);
+
+      await paragraph.click({ position: firstLine });
+      await page.keyboard.press("Enter");
+      await page.keyboard.insertText(`Klik ${i}.`);
+      await expect(editor.locator("p", { hasText: new RegExp(`^Klik ${i}\\.`) })).toHaveCount(1);
+      const [head, tail] = (await written()).slice(place, place + 2) as [string, string];
+      expect(head + tail.replace(`Klik ${i}.`, "")).toBe(whole);
+      expected = [...expected.slice(0, place), head, tail, ...expected.slice(place + 1)];
+      expect(await written()).toEqual(expected);
+
+      await page.keyboard.press("Control+Home");
+      await page.keyboard.press("Enter");
+      await page.keyboard.insertText(`Početak ${i}.`);
+      expected = ["", `Početak ${i}.${expected[0]}`, ...expected.slice(1)];
+      await expect.poll(written).toEqual(expected);
+      await expect(editor.locator("p").nth(1)).toHaveText(new RegExp(`^Početak ${i}\\.`));
+    }
   });
 }

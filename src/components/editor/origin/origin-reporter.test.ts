@@ -303,6 +303,20 @@ describe("OriginReporter (PM1-R01)", () => {
     ]);
   });
 
+  it("ED-POB-37: a revision with ranges of notes alone is not one without ranges", async () => {
+    const s = sheet();
+    const doc = s.state().doc;
+    const originAfter = async (stored: OriginStoredAnswer) => {
+      const reporter = new OriginReporter(fakePort(stored).port, DOCUMENT);
+      await reporter.seed(8, s.confirmedDoc());
+      return reporter.originIn(doc, 1, s.endOf(A));
+    };
+    // Ranges of an earlier revision say nothing certain of this sheet, wherever they stand.
+    await expect(originAfter({ kind: "ready", revision: 7, segments: [], inNotes: 1 })).resolves.toBe("unknown");
+    await expect(originAfter({ kind: "ready", revision: 7, segments: [{ blockId: A, start: 0, end: 10, kind: "pasted_known" }] })).resolves.toBe("unknown");
+    await expect(originAfter({ kind: "ready", revision: null, segments: [] })).resolves.toBe("typed");
+  });
+
   it("ignores the server's ranges of another revision, or of a load that owed rows", async () => {
     const s = sheet();
     const stored: OriginStoredAnswer = { kind: "ready", revision: 8, segments: [{ blockId: A, start: 0, end: 10, kind: "pasted_known" }] };

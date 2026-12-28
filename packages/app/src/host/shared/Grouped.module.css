@@ -2,7 +2,7 @@
   min-width: 0;
   container-type: inline-size;
   color: var(--ink);
-  font: 500 calc(14px * var(--appearance-zoom, 1)) / 1.4 var(--ff-ui);
+  font: 500 var(--fs-ui) / 1.4 var(--ff-ui);
 }
 .pager,
 .heading {
@@ -50,7 +50,7 @@
   overflow-wrap: anywhere;
 }
 .heading strong {
-  font-size: 1.1em;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 .heading span {
@@ -61,7 +61,7 @@
   flex: none;
   order: 1;
   font-variant-numeric: tabular-nums;
-  font: 600 12px/1 var(--ff-ui);
+  font: 600 var(--fs-sm)/1 var(--ff-ui);
   border-radius: 6px;
   padding: 0 3px;
   background: rgb(228 191 119 / 11%);

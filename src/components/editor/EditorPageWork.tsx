@@ -100,6 +100,8 @@ export type HostSections = {
   sheetBottom?: (ctx: HostSectionContext) => ReactNode;
   /** ED-CIJELI D38: the notes of the chapter under the cursor, in the "Uz tekst" layout of the right panel. */
   hints?: (ctx: HostSectionContext) => ReactNode;
+  /** ED-POB-71: the second, read-only view of the same work beside the place of writing; none without it. */
+  split?: (ctx: HostSectionContext) => ReactNode;
 };
 
 export type OpenRead =
@@ -348,13 +350,16 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     return () => { withdraw(); document.removeEventListener(PRINT_PREVIEW_EVENT, asked); };
   }, [signedOut]);
   const ctx: HostSectionContext = { editor, assignmentId, documentId, session, submitted, signedOut, scope };
-  const { phase, state, receiptVerified } = useLocalSaveRead();
+  const { phase, state, receiptVerified, awaitingReply } = useLocalSaveRead();
   const savingLocally = useLocalSavingOnDevice();
   const online = useOnline();
   // DIKTAT-GOVOR-WEB-LOGIKA: while the microphone is on, the notice above the text says so and stops it.
   const stopDictation = useSyncExternalStore(watchDictationRunning, dictationRunning, () => null);
   const pending = useLocalPending(online);
-  const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified));
+  // A refused commit leaves pending edits on the device even though sending has stopped.
+  const canSend = phase === "ready" && state !== null && state !== "CONFLICT" && state !== "RECOVERY_REQUIRED"
+    && (state !== "ERROR" || awaitingReply);
+  const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified)) && canSend;
   const help = useEditorHelp();
   const [view, setView] = useState<EditorHelpView | null>(null);
   // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
@@ -372,7 +377,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   }
   const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
   const trailingTools = <>
-    <EditorHelpMenu editor={editor} onSelect={setView} />
+    <EditorHelpMenu key={signedOut ? "signed-out" : scope} scope={signedOut ? null : scope} editor={editor} onSelect={setView} />
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} course={course} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
@@ -397,7 +402,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
         {trailingTools}
       </div></EditorCommands>}
-      status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
+      status={<StatusBarLive evidence lastSignedAt={lastSignedAt} length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
         onRecorded={() => setView("recorded")}
         zoom={statusZoom} profile={statusProfile}
         trailing={submitted || signedOut ? null : statusTrailing}>{statusExtra}</StatusBarLive>}
@@ -406,6 +411,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         review: hostSections?.review?.(ctx),
         assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,
         footer: hostSections?.footer?.(ctx), hints: hostSections?.hints?.(ctx) }}
+      split={hostSections?.split?.(ctx)}
       renderWork={(closeDrawer) => phase === "loading" ? <SheetNote>{t.workspace.openLoading}</SheetNote> : <>
         <WorkHead assignmentId={assignmentId} title={title} readOnly={submitted || signedOut} />
         {!signedOut && <SubmissionRehearsal editor={editor} assignmentId={assignmentId} documentId={documentId}
@@ -417,7 +423,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         {hostSections?.work?.(ctx)}
       </>}>
       <EditorNotices notices={!online
-        ? [{ kind: "offline", savingLocally, resumesSync: true, waiting: pending ? offlineWaitingText(pending) : null }]
+        ? [{ kind: "offline", savingLocally, waiting: pending ? offlineWaitingText(pending) : null }]
         : [...(reconnected ? [{ kind: "reconnected" as const, sending: reconnectText(pending) }] : []),
           ...(stopDictation ? [{ kind: "dictation" as const, stop: stopDictation }] : [])]} />
       <span id="tekst-rada" tabIndex={-1} />

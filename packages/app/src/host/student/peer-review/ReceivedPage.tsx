@@ -1,17 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Card } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
 import { AuthorResponse } from "./AuthorResponse";
 import { Denied, Lines, Marks, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
 import { dayLabel, inSentOrder } from "./model";
 import { readReceived, type Read, type ReceivedView } from "./read";
+import styles from "./Peer.module.css";
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -52,34 +54,37 @@ function ReceivedReviews({ assignmentId, call = defaultCall }: Props) {
     <PeerFrame title={t.received.title} lede={t.received.lead}
       back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`), label: t.received.linkToList }}>{children}</PeerFrame>
   );
-  const pending = notAnswer(read, t.received.review, retry);
+  const pending = notAnswer(read, retry);
   if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
   const reviews = inSentOrder(read.view.reviews);
 
   return frame(
-    <>
-      {reviews.length === 0 && <Card level={2} title={t.received.review}><Marks anonymous={false} /><p data-testid="received-none">{t.received.none}</p></Card>}
-      {reviews.map((review, i) => (
-        <Card key={review.reviewId} level={2} title={t.received.review}>
-          {i === 0 && <Marks anonymous={false} />}
-          <p>{t.received.submittedAt.replace("{date}", dayLabel(review.submittedAt, region))}</p>
-          <div data-testid="received-review">
-            {review.byRubric.map((rubric) => (
-              <section key={rubric.key}>
-                <h3>{rubric.label}</h3>
-                <Lines text={rubric.text} />
-              </section>
-            ))}
-            {review.general !== null && (
-              <section>
-                <h3>{t.received.general}</h3>
-                <Lines text={review.general} />
-              </section>
-            )}
-          </div>
+    <div className={styles.stack}>
+      {reviews.length === 0 && <p className={look.quiet} data-testid="received-none">{t.received.none}</p>}
+      {reviews.map((review) => (
+        <section key={review.reviewId} className={styles.received} aria-labelledby={`recenzija-${review.reviewId}`}>
+          <article className={sheet.sheet}>
+            <h2 id={`recenzija-${review.reviewId}`} className={sheet.title}>{t.received.review}</h2>
+            <p className={sheet.over}>{t.received.submittedAt.replace("{date}", dayLabel(review.submittedAt, region))}</p>
+            <div className={styles.own} data-testid="received-review">
+              {review.byRubric.map((rubric) => (
+                <section key={rubric.key}>
+                  <h3>{rubric.label}</h3>
+                  <Lines text={rubric.text} />
+                </section>
+              ))}
+              {review.general !== null && (
+                <section>
+                  <h3>{t.received.general}</h3>
+                  <Lines text={review.general} />
+                </section>
+              )}
+            </div>
+          </article>
           {review.moderated && <AuthorResponse assignmentId={assignmentId} review={review} call={call} here={here} onReread={retry} />}
-        </Card>
+        </section>
       ))}
-    </>,
+      <Marks anonymous={false} />
+    </div>,
   );
 }

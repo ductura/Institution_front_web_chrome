@@ -47,6 +47,13 @@ describe("rhythm texts", () => {
   });
 });
 
+describe("the words beside pauses and rhythm (R-124)", () => {
+  it("compare the student with nobody and name nothing normal, suspicious or average", () => {
+    expect(t.usual).not.toMatch(/normaln|sumnj|prosje|drugi|odstup|neobičn|studen/i);
+    expect(t.usual).toMatch(/ništa se ne zaključuje|se ništa ne zaključuje/);
+  });
+});
+
 describe("rhythm read port over work.input-rhythm.get", () => {
   let fetchImpl: typeof fetch = async () => { throw new TypeError("not set"); };
   const reader = () => rhythmReader({ baseUrl: "http://localhost", fetchImpl: (...args) => fetchImpl(...args) });
@@ -56,14 +63,26 @@ describe("rhythm read port over work.input-rhythm.get", () => {
     return fetcher;
   };
 
+  it("tells a rhythm that is off from one with nothing recorded, by the setting of the work", async () => {
+    const serve = (setting: Response) => { fetchImpl = async (input) => (String(input instanceof Request ? input.url : input).endsWith("/setting") ? setting : Response.json({ bursts: [] })); };
+    serve(Response.json({ enabled: false, changedBy: null, changedAt: null }));
+    expect(await reader()(DOC)).toEqual({ kind: "off" });
+    serve(Response.json({ error: "unavailable" }, { status: 503 }));
+    expect(await reader()(DOC)).toEqual({ kind: "unavailable" });
+    serve(Response.json({ error: "unauthorized" }, { status: 401 }));
+    expect(await reader()(DOC)).toEqual({ kind: "signedOut" });
+  });
+
   it("reads the bursts of the work by its id", async () => {
     const fetcher = answer(200, { bursts: [burst(1)] });
     expect(await reader()(DOC)).toEqual({ kind: "ready", bursts: [burst(1)] });
+    expect(fetcher).toHaveBeenCalledTimes(1);
     expect(String((fetcher.mock.calls[0] as unknown[])[0])).toContain(`/api/v1/works/${DOC}/input-rhythm`);
   });
 
-  it("an empty answer is ready with no bursts, not an error", async () => {
-    answer(200, { bursts: [] });
+  it("an empty answer is ready with no bursts when recording is enabled", async () => {
+    answer(200, { bursts: [] }).mockResolvedValueOnce(Response.json({ bursts: [] }))
+      .mockResolvedValueOnce(Response.json({ enabled: true, changedBy: null, changedAt: null }));
     expect(await reader()(DOC)).toEqual({ kind: "ready", bursts: [] });
   });
 

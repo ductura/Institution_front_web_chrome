@@ -21,7 +21,7 @@ for (const role of ["student", "teacher"] as const) {
       for (const [origin, suffix] of Object.entries(routes[role])) {
         await test.step(origin, async () => {
           await page.goto(path + "?iz=" + origin);
-          await expect(page.locator("[data-tracks]")).toBeVisible();
+          await expect(page.locator("[data-session-panel]")).toBeVisible();
           const back = page.locator('a[href="' + work + suffix + '"]:visible').last();
           await expect(back).toBeVisible();
           await expect(back).toHaveAccessibleName(/.+/);

@@ -13,7 +13,7 @@
   border: 1px solid var(--rule);
   border-left: 2px solid var(--cmt);
   border-radius: var(--radius);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 
 .thread[data-state="resolved"] {
@@ -24,17 +24,17 @@
   display: flex;
   align-items: baseline;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .number {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--cmt-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .who {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--ink);
 }
@@ -63,7 +63,7 @@
 .note,
 .notPlaced {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--ink-3);
 }
@@ -86,7 +86,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
   cursor: pointer;
 }
@@ -109,7 +109,7 @@
   background: var(--ground);
   color: var(--ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   resize: vertical;
 }
 
@@ -121,7 +121,7 @@
   border-radius: var(--radius-sm);
   background: var(--cta-fill, var(--accent));
   color: var(--cta-fill-ink, var(--accent-ink));
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -131,7 +131,7 @@
 
 .error {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink);
 }
 

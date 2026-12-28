@@ -13,7 +13,7 @@
   align-items: center;
 }
 .navigation { justify-content: center; }
-.status { color: var(--ink-2); font-size: 14px; }
+.status { color: var(--ink-2); font-size: var(--fs-ui); }
 .paper {
   margin: 0;
   padding: clamp(6px, 1.5vw, 14px);
@@ -40,7 +40,7 @@
   align-items: end;
   gap: 8px 16px;
 }
-.tools label { display: grid; gap: 4px; font-size: 0.875rem; color: var(--ink-2); }
+.tools label { display: grid; gap: 4px; font-size: var(--fs-ui); color: var(--ink-2); }
 .tools select {
   min-height: 44px;
   padding-inline: 8px;

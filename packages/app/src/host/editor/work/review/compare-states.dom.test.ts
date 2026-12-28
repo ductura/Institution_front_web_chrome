@@ -44,6 +44,7 @@ describe("comparison row of the Rad tab", () => {
   const open = async (route: (url: string) => Response | null, replayHref?: string) => {
     const host = await mount(route, replayHref);
     await act(async () => { row(host).click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     return document.querySelector("dialog")?.textContent ?? "";
   };
@@ -66,6 +67,7 @@ describe("comparison row of the Rad tab", () => {
     row(host).focus();
     expect(document.activeElement).toBe(row(host));
     await act(async () => { row(host).click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(document.querySelector("dialog[open]")).not.toBeNull();
   });

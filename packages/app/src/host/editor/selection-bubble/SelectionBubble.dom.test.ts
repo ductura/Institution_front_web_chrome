@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV3 } from "@/editor";
 
+import { MAX_STASH, storageKey } from "../left/left-model";
 import { QUIET_SELECTION } from "./bubble-model";
+import { selectionBubbleHr as t } from "./messages.hr";
 import { SelectionBubble } from "./SelectionBubbleHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -130,6 +132,32 @@ describe("SelectionBubble", () => {
     expect(link?.getAttribute("href")).toBe(href + "?odlomak=00000000-0000-4000-8000-000000000001");
     expect(link?.getAttribute("target")).toBe("_blank");
     expect(editor!.getText()).toBe(TEXT);
+  });
+
+  it.each(["full", "quota"])("keeps the work, selection and snippets on %s", async reason => {
+    await mount();
+    await select();
+    const before = editor!.state;
+    const key = storageKey("stash", WORK);
+    const saved = JSON.stringify(Array.from({ length: reason === "full" ? MAX_STASH : 1 },
+      (_, i) => ({ id: String(i), text: "Isječak " + i, at: "t" })));
+    localStorage.setItem(key, saved);
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    if (reason === "quota") write.mockImplementation(() => { throw new Error("quota"); });
+    try {
+      await act(async () => { button("Odloži").click(); });
+      expect(editor!.state.doc.eq(before.doc)).toBe(true);
+      expect(editor!.state.selection.eq(before.selection)).toBe(true);
+      expect(localStorage.getItem(key)).toBe(saved);
+    } finally { write.mockRestore(); }
+  });
+
+  it("EF-192: says what a button does in its tip, only where the name does not", async () => {
+    await mount();
+    await select();
+    expect(button(t.actions.stash).title).toBe(t.help.stash);
+    expect(button(t.actions.comment).title).toBe(t.help.comment);
+    expect(button(t.actions.bold).title).toBe("");
   });
 
   it("stashes the selection on this device and takes it out of the text", async () => {

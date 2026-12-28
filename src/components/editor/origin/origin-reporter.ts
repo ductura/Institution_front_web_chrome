@@ -78,7 +78,7 @@ export class OriginReporter {
   private async readSeed(revision: number | null, document: unknown): Promise<void> {
     if (revision === null) { this.tracker.dropSeed(); return; }
     const stored = await this.port.stored(this.documentId);
-    if (stored.kind === "ready" && stored.segments.length === 0) { this.tracker.dropSeed(true); return; }
+    if (stored.kind === "ready" && stored.segments.length === 0 && stored.inNotes === undefined) { this.tracker.dropSeed(true); return; }
     if (stored.kind !== "ready" || stored.revision !== revision) { this.tracker.dropSeed(); return; }
     this.lastSent = Math.max(this.lastSent, revision);
     this.tracker.seedWith(canonicalTextBlocks(document), stored.segments);

@@ -32,7 +32,7 @@ test("24,000 words, 42 sessions and a rewritten chapter", async ({ page }) => {
   await page.setViewportSize({width:1440,height:900});
   const started = Date.now();
   await page.goto(path);
-  const tracks = page.locator("[data-tracks]");
+  const tracks = page.locator("[data-session-panel]");
   await expect(tracks).toBeVisible({timeout:60_000});
   console.log("Tracks ready (ms)", Date.now() - started);
   await tracks.getByRole("button", {name:"Istraži promjene"}).click();

@@ -53,3 +53,20 @@ export async function readAttachment(call: Call, attachmentId: string): Promise<
     return { kind: "unavailable" };
   }
 }
+
+/** SL-1: how much of the work's room for pictures is taken; deleted pictures count too, so only the server knows. */
+export type AttachmentUsage = { readonly usedBytes: number; readonly count: number; readonly maxBytes: number; readonly maxCount: number };
+
+/** Null whenever the numbers are not certain: no route, no answer, or an answer of another shape. Never an estimate. */
+export async function readAttachmentUsage(call: Call, assignmentId: string): Promise<AttachmentUsage | null> {
+  try {
+    const read = await call("work.attachments-usage.get", { params: { assignmentId }, query: undefined, body: undefined });
+    if (!read.ok) return null;
+    const { usedBytes, count, maxBytes, maxCount } = read.body;
+    const whole = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+    return whole(usedBytes) && whole(count) && whole(maxBytes) && whole(maxCount) && maxBytes > 0 && maxCount > 0
+      ? { usedBytes, count, maxBytes, maxCount } : null;
+  } catch {
+    return null;
+  }
+}

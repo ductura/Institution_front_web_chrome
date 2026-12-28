@@ -1,6 +1,7 @@
 export const addonsMessages = {
   markerTitle: "Marker",
   markerColor: (name: string) => `Marker: ${name}`,
+  markerLast: "Zadnja boja",
   markerRemove: "Ukloni marker",
   // ED-107 (prototype pages.js menu-hl).
   markerOther: "Druga boja…",

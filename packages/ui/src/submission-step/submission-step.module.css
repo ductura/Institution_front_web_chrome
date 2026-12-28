@@ -3,7 +3,7 @@
 .wrap {
   --ff-ui: "Ductura UI", sans-serif;
   --ff-display: var(--ff-heading, "Ductura Display", Georgia, serif);
-  font: 400 .9375rem/1.45 var(--ff-ui);
+  font: 400 var(--fs-ui)/1.45 var(--ff-ui);
   letter-spacing: normal;
   min-height: 100%; display: grid; grid-template-rows: auto 1fr; }
 
@@ -15,7 +15,7 @@
 /* Glass, VIZ-STAKLO 5/5: the work scrolls blurred under the bar; the blur is on a layer, not the bar. */
 .bar::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 .bar :global(.btn) { letter-spacing: normal; font-weight: 500; min-height: 44px; padding: 0 10px; }
-.crumb { margin: 0; color: var(--ink-3); font-size: 12.5px; min-width: 0; overflow-wrap: anywhere; }
+.crumb { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); min-width: 0; overflow-wrap: anywhere; }
 .crumb b { color: var(--ink-2); font-weight: 600; }
 
 .page {
@@ -30,7 +30,7 @@
 .steps {
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
   width: fit-content; max-width: 100%; min-width: 0; box-sizing: border-box;
-  margin: 0; padding: 3px; list-style: none; font-size: 12.5px; color: var(--ink-2);
+  margin: 0; padding: 3px; list-style: none; font-size: var(--fs-sm); color: var(--ink-2);
   background: color-mix(in srgb, var(--ink) 4%, transparent);
   border-radius: 999px;
 }
@@ -59,7 +59,7 @@
   flex-wrap: nowrap;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 6%, transparent);
-  font: 500 13px/1.2 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.2 var(--ff-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -84,7 +84,7 @@
 }
 
 @container (min-width: 25em) and (max-width: 34em) {
-  .steps[data-receipt] li { padding-inline: 3px; font-size: 12.5px; }
+  .steps[data-receipt] li { padding-inline: 3px; font-size: var(--fs-sm); }
   .steps[data-receipt] li[aria-current="step"] { padding-inline: 10px; }
   .stepNumber { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
   .stepLabel { margin: 0; }
@@ -144,34 +144,34 @@
   display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap;
   padding: 12px 16px; border-bottom: 1px solid var(--rule-2);
 }
-.top h1, .top h2 { font: var(--fw-heading, 500) 1.45rem/1.25 var(--ff-display); letter-spacing: -.02em; min-width: 0; margin: 0; }
+.top h1, .top h2 { font: 600 var(--fs-md)/1.25 var(--ff-display); letter-spacing: -.02em; min-width: 0; margin: 0; }
 .body { padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; }
 .panel a:not(:global(.btn)) { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-self: start; }
 .panel ul a:not(:global(.btn)) { min-height: 32px; }
-.body > h2, .body > h3.sub, .sub { font: var(--fw-heading, 500) 16px/1.3 var(--ff-display); margin: 0; }
+.body > h2, .body > h3.sub, .sub { font: 600 var(--fs-title-sm)/1.3 var(--ff-display); margin: 0; }
 .body textarea { min-height: 88px; resize: vertical; width: 100%; }
 .body select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .body details summary { cursor: pointer; padding: 10px 0; }
 
 .state { display: grid; gap: 2px; border-top: 1px solid var(--rule-2); padding-top: 8px; min-width: 0; }
 .state > .label { font-weight: 600; }
-.state h3 { font: 600 13.5px/1.4 var(--ff-ui); letter-spacing: 0; margin: 0; }
+.state h3 { font: 600 var(--fs-ui)/1.4 var(--ff-ui); letter-spacing: 0; margin: 0; }
 .places { margin: 0; padding-left: 18px; }
 .places a { display: inline-flex; align-items: center; min-height: 32px; }
 
 .kv { display: flex; justify-content: space-between; gap: 12px; }
-.kv b { font: 500 13.5px/1.4 var(--ff-ui); font-variant-numeric: tabular-nums; text-align: right; }
+.kv b { font: 500 var(--fs-ui)/1.4 var(--ff-ui); font-variant-numeric: tabular-nums; text-align: right; }
 .ev { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.mono { font: 12.5px/1.5 var(--ff-mono); overflow-wrap: anywhere; margin: 0; }
+.mono { font: var(--fs-sm)/1.5 var(--ff-mono); overflow-wrap: anywhere; margin: 0; }
 
 .decl { border: 1px solid var(--rule-2); border-radius: 6px; padding: 10px 12px; display: grid; gap: 6px; background: var(--card); min-width: 0; }
 .decl.own { border-style: dashed; border-color: var(--rule); background: transparent; }
 .decl h2,
-.decl h3 { font: 600 13.5px/1.4 var(--ff-ui); letter-spacing: 0; margin: 0; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.decl h3 { font: 600 var(--fs-ui)/1.4 var(--ff-ui); letter-spacing: 0; margin: 0; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
 .entry { padding: 6px 10px; border-radius: var(--radius-control); background: color-mix(in oklch, var(--ink) 5%, transparent); display: grid; gap: 2px; }
-.who { font-size: 12.5px; color: var(--ink-3); }
+.who { font-size: var(--fs-sm); color: var(--ink-3); }
 .quote { margin: 0; padding: 6px 10px; border-radius: var(--radius-control); background: color-mix(in oklch, var(--ink) 5%, transparent); color: var(--ink-2); font-family: var(--ff-display); }
 .check { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
 .qr { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -192,7 +192,7 @@
 }
 
 @media (min-width: 761px) {
-  .steps:not([data-receipt]) { margin-inline: auto; font: 500 .85rem/1.35 "Ductura UI", sans-serif; letter-spacing: normal; }
+  .steps:not([data-receipt]) { margin-inline: auto; font: 500 var(--fs-ui)/1.35 var(--ff-ui); letter-spacing: normal; }
   .steps:not([data-receipt]) li { padding-inline: clamp(5px, .75vw, 11px); }
   .two .stick .steps:not([data-receipt]) li { padding-inline: 5px; }
 }

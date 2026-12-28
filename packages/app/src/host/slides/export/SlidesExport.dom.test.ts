@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V13-IZVOZ: the export buttons mounted in jsdom with a test double for the request. Invented data only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,7 +69,7 @@ describe("SlidesExport in the browser", () => {
     await render(true, { kind } as ExportResult);
     await click(button(t.pdf));
     const alert = host.querySelector("[role=alert]")!;
-    expect(alert.textContent).toBe(message); // the frame holds only the message (N13) ...
+    expect(alert.textContent).toBe(besideRetry(message)); // the frame holds only the message (N13) ...
     const retry = [...host.querySelectorAll("button")].find((b) => b.textContent === t.retry)!;
     expect(retry.closest("[role=alert]")).toBeNull(); // ... and "Pokušaj ponovno" is a link under it
     expect(download).not.toHaveBeenCalled();

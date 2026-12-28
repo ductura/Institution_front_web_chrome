@@ -110,7 +110,7 @@ export function RulesHost({ assignmentId, readOnly = false, readReal = readRealR
       <Suspense fallback={<p role="status">{workRulesHr.loading}</p>}>
         {view === "rules" ? (
           <RulesView real={real} format={format} work={work} tools={realTools} onAgain={again} onLeave={close}
-            head={workRules && inForce ? (notice) => <WorkRulesSection notice={notice} rules={workRules} inForce={inForce} locked={readOnly} busy={saving} onChoose={choose} onOther={() => setView("other")} /> : null} />
+            head={workRules && inForce ? (notice, recorded) => <WorkRulesSection notice={notice} recorded={recorded} rules={workRules} inForce={inForce} locked={readOnly} busy={saving} onChoose={choose} onOther={() => setView("other")} /> : null} />
         ) : (
           <OtherFaculty chosen={inForce?.profileId ?? null} busy={saving} onChoose={choose} onBack={() => setView("rules")} />
         )}

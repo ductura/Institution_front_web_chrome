@@ -11,7 +11,7 @@ async function review(page: Page) {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts", "allow-downloads");
-    frame.src = "/aplikacija/studio60/review.html";
+    frame.src = "/aplikacija/studio60/studio.html";
     window.addEventListener("message", event => {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;
@@ -50,7 +50,7 @@ async function review(page: Page) {
   };
   async function go(index: number) {
     const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
-    if (!await search.isVisible() && await frame.locator(".d-logo").isVisible()) await frame.locator(".d-logo").click();
+    if (!await search.isVisible() && await frame.locator(".su-alati").isVisible()) await frame.locator(".su-alati").click();
     await search.fill(String(index));
     await search.press("Enter");
   }
@@ -186,7 +186,7 @@ test("an unanswered closed round preserves the teacher's private answer and allo
   });
   await click("meaning-next");
   await expect(field("meaning")).toHaveValue("");
-  await frame.getByText("Raniji krugovi · 1").click();
+  await frame.getByText("Raniji krugovi, 1").click();
   await expect(frame.locator("details").getByText("Moje čitanje.")).toBeVisible();
   await expect(field("meaning")).toHaveCount(1);
 });
@@ -289,7 +289,9 @@ test("phones keep the student example in place and expose comment transfer throu
   await expect(page.locator("body")).not.toHaveAttribute("data-comment");
   await page.setViewportSize({ width: 400, height: 900 });
   await menu.press("Enter");
-  await menu.press("Tab");
+  // The window opens with focus inside it; its rows come after the close button and the replay rows, so the transfer is reached by Tab.
+  await expect(frame.locator("dialog.su-vise")).toHaveAttribute("open", "");
+  for (let step = 0; step < 8 && !(await transfer.evaluate(button => button === document.activeElement)); step++) await page.keyboard.press("Tab");
   await expect(transfer).toBeFocused();
   await transfer.press("Enter");
   await expect(transfer).toBeHidden();

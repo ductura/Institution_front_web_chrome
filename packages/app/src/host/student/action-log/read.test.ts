@@ -20,7 +20,7 @@ describe("readActionLog", () => {
   });
   it("gives rows newest first and the next cursor", async () => {
     const r = await readActionLog(api({ ok: true, status: 200, body: { entries: [entry(1), entry(2, { action: "grade_changed" })], next: 1 } }), NOW, null);
-    expect(r).toMatchObject({ kind: "ok", next: 1, rows: [{ seq: 2, action: "Ocjena promijenjena", actor: "Ana Ogledna (nastavnik)" }, { seq: 1, action: "Otvoren vaš rad" }] });
+    expect(r).toMatchObject({ kind: "ok", next: 1, rows: [{ seq: 2, action: "Ocjena promijenjena", actor: "Ana Ogledna (nastavnik)" }, { seq: 1, action: "Otvoren Vaš rad" }] });
   });
   it("an empty page is ok with no rows, not an error", async () => {
     expect(await readActionLog(api({ ok: true, status: 200, body: { entries: [], next: null } }), NOW, null)).toMatchObject({ kind: "ok", rows: [], next: null });

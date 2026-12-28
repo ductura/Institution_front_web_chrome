@@ -1,5 +1,5 @@
 import { SCREENS } from "./a11y/screens";
-import { openAllTools, pickAllTool } from "./fixtures/bar-tool";
+import { openAllTools, pickAllTool, pressTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test } from "./fixtures/test";
 import { otvori } from "./viz/otvori";
@@ -72,7 +72,7 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
       const openMarks = async () => {
         await openAllTools(page, "Oznake");
         await expect(moreMenu).toBeVisible();
-        await moreMenu.getByRole("listbox", { name: "Svi alati", exact: true }).getByRole("option", { name: /^Oznake\b/u }).first().click();
+        await pressTool(page, moreMenu.getByRole("listbox", { name: "Svi alati", exact: true }).getByRole("option", { name: /^Oznake\b/u }).first());
       };
 
       await openMarks();

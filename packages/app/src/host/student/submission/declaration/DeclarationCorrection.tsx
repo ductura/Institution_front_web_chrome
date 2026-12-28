@@ -4,13 +4,16 @@
 // student may add a note to it, which the teacher sees with the summary; the confirmed declaration
 // itself never changes. Withdrawing and submitting again stays the way to change it while the
 // deadline runs (E-11b). The text waits for legal review, so the section carries that tag.
-import { LinkArrow, StepActions, StepPanel } from "@ductura/ui";
+import { LinkArrow } from "@ductura/ui";
 import { useState } from "react";
 
 import type { SubmissionNote } from "../../../../../../../src/client/submission.ts";
 import { saveNote } from "../../../../../../../src/components/predaja/BeforeSubmit.tsx";
 import type { NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 import { useOnline } from "../../../../../../../src/client/online-status.ts";
+import look from "../../look/look.module.css";
+import { FlowPart } from "../steps/Flow";
+import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
 import NoteForm from "../summary/NoteForm";
 import { NOTES } from "../summary/notes-port";
@@ -38,13 +41,13 @@ export default function DeclarationCorrection({ assignmentId, receiptHref, add =
   const [added, setAdded] = useState<readonly SubmissionNote[]>([]);
   if (!DECLARATION_NOTE_AFTER_SUBMISSION) return null;
   return (
-    <StepPanel id="sb-correction-h" level={2} title={t.title} tag={t.tag}>
-      <p className="meta">{t.legal}</p>
-      <p className="note">{t.lead}</p>
+    <FlowPart id="sb-correction-h" title={t.title} tag={t.tag}>
+      <p className={flow.fine}>{t.legal}</p>
+      <p>{t.lead}</p>
       {added.length > 0 && (
         <>
-          <p className="note" role="status">{t.added}</p>
-          <ul className="facts">{added.map((note) => <li key={note.id}>{note.text}</li>)}</ul>
+          <p role="status">{t.added}</p>
+          <ul className={flow.lines}>{added.map((note) => <li key={note.id}>{note.text}</li>)}</ul>
         </>
       )}
       {open
@@ -54,9 +57,9 @@ export default function DeclarationCorrection({ assignmentId, receiptHref, add =
             onAdded={(note) => { setAdded((list) => [...list, note]); setOpen(false); }}
             onCancel={() => setOpen(false)} />
         )
-        : <StepActions><StepLink href="#sb-correction-h" onClick={() => setOpen(true)}>{t.open}</StepLink></StepActions>}
-      <p className="note">{t.withdraw}</p>
+        : <StepLink className={look.btn} href="#sb-correction-h" onClick={() => setOpen(true)}>{t.open}</StepLink>}
+      <p>{t.withdraw}</p>
       <StepLink href={receiptHref}>{t.toWithdraw}<LinkArrow /></StepLink>
-    </StepPanel>
+    </FlowPart>
   );
 }

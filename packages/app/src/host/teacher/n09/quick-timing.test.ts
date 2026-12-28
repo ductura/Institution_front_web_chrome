@@ -8,9 +8,23 @@ it("keeps required checkpoints and explicit stops even in a dense review", () =>
   expect(frames.reduce((sum, f) => sum + f.ms, 0)).toBeCloseTo(30000);
 });
 
-it("does not stretch short records to three minutes", () => {
-  expect(schedule(1, 180, [], [], new Set())).toEqual([{ index: 1, ms: 1200 }]);
-  expect(schedule(0, 60, [], [], new Set())).toEqual([]);
+it.each([120, 600])("uses the full %i-second budget for a long record", (seconds) => {
+  const frames = schedule(10000, seconds, [], [], new Set());
+  expect(frames[0]?.index).toBe(1);
+  expect(frames.at(-1)?.index).toBe(10000);
+  expect(frames.reduce((sum, f) => sum + f.ms, 0)).toBeCloseTo(seconds * 1000);
+});
+
+it("does not stretch short records to ten minutes", () => {
+  expect(schedule(1, 600, [], [], new Set())).toEqual([{ index: 1, ms: 1200 }]);
+  expect(schedule(0, 120, [], [], new Set())).toEqual([]);
+});
+
+it.each([30, 120, 600])("never plays longer than %i seconds and ends sooner for a short record", (seconds) => {
+  for (const total of [1, 5, 100, 1000, 10000]) {
+    const frames = schedule(total, seconds, [{ index: 2, weight: 5 }], [total], new Set([Math.ceil(total / 2)]));
+    expect(frames.reduce((sum, f) => sum + f.ms, 0)).toBeCloseTo(Math.min(seconds, total * 1.2) * 1000);
+  }
 });
 
 it("leaves typing alone but adds reading time for larger edits and revisions", () => {

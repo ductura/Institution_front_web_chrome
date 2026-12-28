@@ -6,12 +6,13 @@ import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref
 
 import type { ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import replayStyles from "@/components/replay/ReplayView.module.css";
-import { gapWords } from "@/components/replay/replay-view";
+import { fill, gapWords } from "@/components/replay/replay-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { Bookmarks } from "./bookmarks";
 import type { Submissions } from "./submissions";
 import { kindCounts, kindFilter, type LookKind } from "./kinds";
+import type { ChartEvent } from "./chart-event";
 import { KindIcon } from "./KindIcon";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { SessionSpan } from "./model";
@@ -40,6 +41,7 @@ export type PanelProps = {
   children?: ReactNode;
   /** The change the replay stands on, or null before the first one (and while a session waits at its start). */
   current: number | null;
+  chart?: ChartEvent | null | undefined;
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
   gaps: readonly { gap: ReplayGap; beforeIndex: number }[];
@@ -101,6 +103,7 @@ export function Panel(p: PanelProps) {
 
   const marked = current !== null && bookmarks.has(current);
   const resolved = current !== null && p.changes.some((change) => change.index === current && change.resolution !== undefined);
+  const notReceived = current !== null && p.changes.some((change) => change.index === current && change.stepsNotReceived === true);
   const where = (index: number) => {
     const id = p.changes[index - 1]?.blockIds[0];
     return pm.place(id === undefined ? null : p.chapterOf?.(id) ?? null, id === undefined ? null : p.ordinalAt(index, id));
@@ -148,6 +151,10 @@ export function Panel(p: PanelProps) {
           })}
         </div>
       )}
+      {/* The text goes on over the same document, so this is no gap of the chain; it is said in the same words and place. */}
+      {notReceived && <div className={replayStyles.gap} role="note" data-replay-steps-not-received="">
+        <strong>{t.gapTitle}</strong><span>{fill(t.stepsNotReceivedText, { n: current })}</span><span>{t.stepsNotReceivedNote}</span>
+      </div>}
       {resolved && <div className={replayStyles.gap} role="note" data-replay-resolution="">
         <strong>{t.resolutionTitle}</strong><span>{t.resolutionText}</span><span>{t.resolutionNote}</span>
       </div>}
@@ -171,7 +178,7 @@ export function Panel(p: PanelProps) {
           </div>
         )}
         {tab === "changes" && (
-          <PanelChanges groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
+          <PanelChanges chart={p.chart} groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
             kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} sent={p.sent} />
         )}
         {tab === "words" && <PanelWords sessions={hereWords} n={current} onJump={p.onJump} />}

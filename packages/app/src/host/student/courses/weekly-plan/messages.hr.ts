@@ -18,6 +18,11 @@ export const weeklyPlanText = {
   assignments: "Zadaci tog tjedna",
   noAssignments: "Nema zadataka.",
   due: "rok {when}",
+  // The student's rows: the ruler of the semester and the week that runs.
+  now: "Ovaj tjedan",
+  untitled: "Bez naslova",
+  materialsOf: "Materijali, {week}",
+  task: "Zadatak",
   kind: { presentation: "Prezentacija", literature: "Literatura" },
   open: "Otvori",
   openNamed: "Otvori: {title}",

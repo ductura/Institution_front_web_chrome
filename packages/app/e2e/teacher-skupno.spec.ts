@@ -65,7 +65,7 @@ test("submissions: keyboard-only selection, dialog with the names, outcome per s
   await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
   const count = page.getByTestId("skupno-count");
   await expect(count).toHaveText("Nitko nije odabran.");
-  await expect(page.getByRole("button", { name: "Objavi komentare" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Objavi komentare" })).toHaveCount(0);
   await axeClean(page);
 
   const box = page.getByRole("checkbox", { name: "Odaberi: Šime Novak" });
@@ -110,7 +110,9 @@ for (const width of [1440, 1250, 1050, 400]) {
     // Both outer edges select: neither the name nor the phone's back swipe covers the target.
     await page.mouse.click(area.x + 1, area.y + area.height / 2);
     await expect(box).toBeChecked();
-    await page.mouse.click(area.x + area.width - 1, area.y + area.height / 2);
+    // The bulk actions appear with the first choice and move the rows down.
+    const moved = (await target.boundingBox())!;
+    await page.mouse.click(moved.x + moved.width - 1, moved.y + moved.height / 2);
     await expect(box).not.toBeChecked();
   });
 }

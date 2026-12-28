@@ -2,7 +2,7 @@
  * The shared dialog (WEB-04) on the prototype's .dialog (VIZ-0): a raised
  * surface on a --rule edge, 10 px corners, 16 px inside with 12 px between
  * its parts, the --lift shadow, centred on the curtain; 480 px wide for the
- * student, 520 px for the teacher (--dialog-w). The title is Newsreader 19 px
+ * student, 520 px for the teacher (--dialog-w). The title is in the display face at --fs-md
  * (.sb-dlg-host .dialog h2). Inline (not modal) it sits on --card, which both
  * sheets set under their own ink.
  */
@@ -30,8 +30,8 @@
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--window-filter, var(--glass-blur));
+  backdrop-filter: var(--window-filter, var(--glass-blur));
 }
 
 .dialog[open] {
@@ -108,7 +108,7 @@
 .title {
   margin: 0;
   font-family: var(--ff-display);
-  font-size: var(--fs-title-sm);
+  font-size: var(--fs-md);
   font-weight: 500;
   line-height: var(--lh-heading);
   letter-spacing: var(--tracking-display);
@@ -131,13 +131,13 @@
   padding-top: var(--space-1);
 }
 
-/* A weighty confirmation (Daniel 21 Dec 2026): 28 px inside, 22 px on a phone, and a 25 px title. */
+/* A weighty confirmation (Daniel 21 Dec 2026): 28 px inside, 22 px on a phone, and the window title size. */
 :global(:root:not([data-editor-look])) .roomy {
   padding: 28px;
 }
 
 :global(:root:not([data-editor-look])) .roomy .title {
-  font-size: 25px;
+  font-size: var(--fs-md);
 }
 
 @media (max-width: 640px) {
@@ -181,21 +181,9 @@
   margin: 0 auto;
   padding: 20px;
   gap: 0;
-  border-color: var(--raised-rule);
   border-radius: var(--radius-lg);
-  background: var(--raised);
-  box-shadow: var(--shadow);
-  font-size: 13.5px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
-}
-
-:global(:root[data-editor-look]) .dialog[aria-modal="true"]::before {
-  content: none;
-}
-
-:global(:root[data-editor-look]) .dialog[aria-modal="true"]::backdrop {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 :global(:root[data-editor-look]) .dialog[aria-modal="true"] > .body {
@@ -203,7 +191,7 @@
 }
 
 :global(:root[data-editor-look]) .dialog[aria-modal="true"] > .body > .title {
-  font-size: 22px;
+  font-size: var(--fs-md);
   line-height: 1.5;
   letter-spacing: normal;
 }
@@ -221,7 +209,7 @@
 
 :global(:root[data-editor-look]) .dialog[aria-modal="true"] > .actions > button[data-tone] {
   padding-inline: var(--space-3);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   box-shadow: none;
   transform: none;
@@ -245,7 +233,7 @@
     inset: 16px 8px auto;
     width: calc(100vw - 16px);
     max-height: calc(100dvh / var(--shell-zoom, 1) - 32px);
-    font-size: 14px;
+    font-size: var(--fs-ui);
   }
 }
 
@@ -260,8 +248,8 @@
 
 :global(:root[data-editor-look]) .dialog.sheet[aria-modal="true"]::backdrop {
   background: rgb(8 11 12 / 52%);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: var(--glass-scrim-blur);
+  backdrop-filter: var(--glass-scrim-blur);
 }
 
 /* Package #modal tokens, measured with getComputedStyle (light, then dark). Children read them as var(--pk-*). */
@@ -273,20 +261,28 @@
   --pk-soft: #fffefa;
   --pk-note: #63645b;
   --pk-focus: #996222;
+  --pk-top: 19px;
+  --pk-side: 24px;
   width: min(528px, calc(100vw - 28px));
   inset: 0 14px;
   margin: auto;
   max-height: calc(100dvh / var(--shell-zoom, 1) - 80px);
   line-height: 1.48;
   font-size: 15px;
-  border-color: var(--pk-edge);
   border-radius: 19px;
-  background: var(--menu-ground);
-  box-shadow: 0 22px 70px rgb(0 0 0 / 33.3%);
 }
 
 :global(:root[data-editor-look]) .dialog.sheet.wide[aria-modal="true"] {
   width: min(690px, calc(100vw - 28px));
+}
+:global(:root[data-editor-look]) .dialog.sheet.page[aria-modal="true"] {
+  width: min(1120px, calc(100vw - 28px));
+}
+
+/* A4 (794 px) with the ground at its sides. The height is a variable, so the sample's own height rule (ogl-dialog) takes it too. */
+:global(:root[data-editor-look]) .dialog.sheet.paper[aria-modal="true"] {
+  width: min(900px, calc((100vw - 28px) / var(--shell-zoom, 1)));
+  --sheet-height: calc(100dvh / var(--shell-zoom, 1) - 32px);
 }
 
 :global(:root[data-editor-look][data-theme="dark"]) .dialog.sheet[aria-modal="true"] {
@@ -297,6 +293,32 @@
   --pk-soft: #292a29;
   --pk-note: #a9aaa5;
   --pk-focus: #efc888;
+}
+
+/* PickWindow: one size whatever is listed, so the window never jumps; from the bottom edge on a phone. */
+:global(:root) .dialog.sheet.bare[aria-modal="true"] {
+  width: min(940px, calc(100vw - 28px));
+  height: min(660px, calc(100dvh / var(--shell-zoom, 1) - 48px));
+  max-height: none;
+}
+
+.bareBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (max-width: 760px) {
+  :global(:root) .dialog.sheet.bare[aria-modal="true"] {
+    inset: auto 0 var(--modalBottom, 0) 0;
+    width: 100%;
+    height: min(90dvh, var(--vvh, 100dvh));
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
 }
 
 .sheetHead {
@@ -312,7 +334,7 @@
 .sheetTitle {
   margin: 0;
   font-family: var(--ff-ui);
-  font-size: 1.18rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.48;
@@ -330,7 +352,7 @@
   border-radius: 8px;
   background: transparent;
   color: var(--pk-icon, inherit);
-  font-size: 15px;
+  font-size: var(--fs-ui);
   font-weight: 500;
   line-height: 19.2px;
   cursor: pointer;
@@ -339,9 +361,12 @@
 .sheetClose:hover { background: var(--hover); }
 .sheetClose:focus-visible { outline: 2px solid var(--pk-focus, var(--accent)); outline-offset: 2px; box-shadow: none; }
 
+/* Positioned, so the visually hidden text in it scrolls with it: placed on the dialog, that text lets the whole sheet
+   scroll and the head with its X leave the view. */
 :global(:root[data-editor-look]) .dialog.sheet[aria-modal="true"] > .body {
+  position: relative;
   display: block;
-  padding: 19px 24px 23px;
+  padding: var(--pk-top) var(--pk-side) 23px;
   overflow: auto;
   min-height: 0;
 }
@@ -351,7 +376,22 @@
   padding: 8px 24px 20px;
 }
 
+/* Outside the editor the width of a dialog is one value, so a page of figures only raises it. */
+.page {
+  --dialog-w: 1120px;
+}
+:global(:root:not([data-editor-look])) .page > .sheetHead {
+  padding: 0 0 10px;
+}
+
 .wide {
   /* Marker class: the width applies in the editor look only. */
   --dialog-wide: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .bare[open] {
+    transition: translate var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1)), opacity var(--motion-press, 180ms) var(--motion-ease, ease-out);
+    @starting-style { opacity: .4; translate: 0 14px; }
+  }
 }

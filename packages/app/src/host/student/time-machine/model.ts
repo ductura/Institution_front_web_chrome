@@ -28,6 +28,7 @@ export type VersionRead =
 
 export interface TimeMachinePort {
   versions(documentId: string): Promise<VersionsRead>;
+  older?(documentId: string, beforeRevision: number): Promise<VersionsRead>;
   compare(documentId: string, from: number, to: number): Promise<CompareRead>;
   /** One saved version's canonical document, only for reading (PIL-D7-POVIJEST). */
   version(documentId: string, revision: number): Promise<VersionRead>;
@@ -58,7 +59,10 @@ function citationText(node: Record<string, unknown>, sources: readonly unknown[]
 function inlineText(node: unknown, sources: readonly unknown[]): string {
   if (!isObject(node)) return "";
   if (node.type === "text") return str(node.text);
-  if (node.type === "footnote") return text.footnote(str(field(node, "text")));
+  if (node.type === "footnote") {
+    const content = field(node, "content");
+    return text.footnote(Array.isArray(content) ? content.map((part) => inlineText(part, sources)).join("") : str(field(node, "text")));
+  }
   if (node.type === "citation") return citationText(node, sources);
   return childrenOf(node).map((child) => inlineText(child, sources)).join("");
 }

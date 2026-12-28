@@ -1,22 +1,24 @@
 "use client";
 
-import { Card, Notice, PageFrame } from "@ductura/ui";
+import { Notice } from "@ductura/ui";
 
+import { LookPage } from "../../student/look/Look";
 import { myRightsMessages as t } from "./messages.hr";
+import styles from "./rights.module.css";
 
-/** NF-7 OA-5: "Moja prava", static help for any signed-in account; no read, no write. Wave 4: the shared page frame. */
+/** NF-7 OA-5: "Moja prava", static help for any signed-in account; no read, no write. Each right beside what to do for it. */
 export default function MyRightsPage() {
   return (
-    <section className="page">
-      <PageFrame title={t.title} lede={t.lead}>
-        <Notice tone="info">{t.pendingReview}</Notice>
+    <LookPage title={t.title} sub={t.lead}>
+      <div className={styles.rights}>
         {t.sections.map((section) => (
-          <Card key={section.id} level={2} title={section.heading}>
+          <section key={section.id} aria-labelledby={`prava-${section.id}`}>
+            <h2 id={`prava-${section.id}`}>{section.heading}</h2>
             <p>{section.text}</p>
-          </Card>
+          </section>
         ))}
-        <p>{t.contact}</p>
-      </PageFrame>
-    </section>
+        <footer><p>{t.contact}</p><Notice tone="info">{t.pendingReview}</Notice></footer>
+      </div>
+    </LookPage>
   );
 }

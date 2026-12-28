@@ -1,0 +1,26 @@
+.check {
+  display: grid;
+  gap: 1rem;
+}
+
+.facts {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts dt {
+  color: var(--ink-2);
+}
+
+.facts dt:not(:first-child) {
+  margin-block-start: .5rem;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.compare {
+  display: grid;
+  gap: .75rem;
+}

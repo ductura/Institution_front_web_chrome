@@ -1,6 +1,6 @@
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .form p, .form .list { margin: 0; padding: 0; min-width: 0; border: 0; }
-.form small { display: block; color: var(--ink-3); font-size: 0.875rem; line-height: 1.5; }
+.form small { display: block; color: var(--ink-3); font-size: var(--fs-ui); line-height: 1.5; }
 .form legend { padding: 0 0 8px; font-weight: 600; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
 .row { border-top: 1px solid var(--rule-2); padding: 4px 0; }
@@ -10,7 +10,7 @@
 .form select { border: 1px solid var(--rule); border-radius: 8px; padding: 6px 12px; background: var(--sheet); }
 .form summary { display: list-item; inline-size: fit-content; min-height: 44px; line-height: 44px; cursor: pointer; }
 .form details img { display: block; width: auto; max-width: 100%; max-height: min(22dvh, 156px); object-fit: contain; margin: 4px auto; border-radius: 8px; }
-.form pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9375rem; line-height: 1.5; margin: 0 0 8px; }
+.form pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-ui); line-height: 1.5; margin: 0 0 8px; }
 .form :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (min-width: 350px) {
   .row { position: relative; }
@@ -21,6 +21,6 @@
   .preview summary { margin-inline-start: 32px; }
 }
 .ai { margin-inline-start: 32px; }
-.ai summary { font-size: 0.875rem; }
+.ai summary { font-size: var(--fs-ui); }
 .ai pre { max-height: 30dvh; overflow: auto; }
 .form legend span { color: var(--ink-3); font-weight: 400; white-space: nowrap; }

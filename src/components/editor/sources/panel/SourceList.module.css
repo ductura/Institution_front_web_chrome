@@ -12,18 +12,18 @@
    opt out of those rules with data-bare. */
 :global(:root[data-editor-look]) .sources { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr); }
 :global(:root[data-editor-look]) .sources .source { padding: 13px 6px; border-block-end: 1px solid var(--rule-2); overflow-wrap: anywhere; min-width: 0; }
-:global(:root[data-editor-look]) .sources .source small { color: var(--ink-3); font-size: .855rem; }
-:global(:root[data-editor-look] [data-panel-scroll]) .sources.sources .source.source.source h4 { margin: 6px 0; font: 600 15px/1.48 var(--ff-ui); letter-spacing: 0; text-transform: none; color: var(--ink); }
-:global(:root[data-editor-look]) .sources .source p { font-size: .9rem; line-height: 1.5; color: var(--ink-2); margin: 4px 0; white-space: pre-wrap; }
+:global(:root[data-editor-look]) .sources .source small { color: var(--ink-3); font-size: var(--fs-ui); }
+:global(:root[data-editor-look] [data-panel-scroll]) .sources.sources .source.source.source h4 { margin: 6px 0; font: 600 var(--fs-ui)/1.48 var(--ff-ui); letter-spacing: 0; text-transform: none; color: var(--ink); }
+:global(:root[data-editor-look]) .sources .source p { font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); margin: 4px 0; white-space: pre-wrap; }
 :global(:root[data-editor-look]) .sourceActions { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-width: 0; }
 @media (any-pointer: coarse) { :global(:root[data-editor-look]) .sources .sourceActions.sourceActions button { min-block-size: 44px; } }
 .rpsX { padding-top: 6px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
 /* ED-132: the card "Pokaži u literaturi" brought into view, marked for a moment. */
 .source[data-flash] { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; }
-.tag { font-size: 11.5px; border-radius: 999px; padding: 1px 8px; background: var(--well); color: var(--ink-2); white-space: nowrap; }
-.cite { flex: none; font: inherit; font-size: 12px; font-weight: 500; padding: 0 9px; height: 28px; border: 1px solid var(--rule); border-radius: var(--radius-control, 6px); background: transparent; color: inherit; cursor: pointer; }
+.tag { font-size: var(--fs-xs); border-radius: 999px; padding: 1px 8px; background: var(--well); color: var(--ink-2); white-space: nowrap; }
+.cite { flex: none; font: inherit; font-size: var(--fs-sm); font-weight: 500; padding: 0 9px; height: 28px; border: 1px solid var(--rule); border-radius: var(--radius-control, 6px); background: transparent; color: inherit; cursor: pointer; }
 .cite[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 .review { border-top: 1px solid var(--rule-2); margin-top: 10px; }
 .review summary { cursor: pointer; }
 .review[open] { padding-bottom: 6px; }
-.review p { margin: 0 0 6px; font-size: 12.5px; color: var(--ink-2); }
+.review p { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--ink-2); }

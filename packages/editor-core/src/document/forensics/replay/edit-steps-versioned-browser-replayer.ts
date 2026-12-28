@@ -16,10 +16,11 @@ import {
   type EditStepV4,
 } from "../../document/edit-step";
 import { validateDocumentV4, validateDocumentV5 } from "../../document/validate-v4";
-import { MAX_DOCUMENT_SOURCES, type DocumentSource } from "../../document/schema";
+import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, type DocumentSource } from "../../document/schema";
 import { sha256WebCrypto } from "../crypto";
 import { EvidenceContentNotSupportedV2, type AsyncEvidenceStepReplayerV2 } from "../evidence-replay-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
+import { settleBlocks } from "./block-cache";
 import { applyPmStep, checkContentStep, namesUnknownType, refuse, type RemovedRangeClaim } from "./edit-steps-v1-rules";
 import { checkBlockIdentity, checkContentStepV4, coverCanonical } from "./edit-steps-v4-rules";
 
@@ -129,33 +130,35 @@ async function applyCoverStep(doc: PmNode, step: Extract<EditStepV4, { stepType:
   return doc.type.create({ ...doc.attrs, cover: step.cover ?? null }, doc.content);
 }
 
-/** The atom fields v5 gained while works in v5 were already written (contract v5 §2.4 to §2.7). */
-const ADDED_ATOM_FIELDS_V5 = [["image", "alt"], ["image", "chartSource"], ["image", "wrap"], ["table", "columnWidths"]] as const;
+/**
+ * The atom fields v5 gained while works in v5 were already written (contract v5 §2.4 to §2.11), as editors got them:
+ * the fields of one group came into the schema together.
+ */
+const ADDED_ATOM_FIELDS_V5: readonly (readonly ["image" | "table", readonly string[]])[] = [
+  ["image", ["alt"]], ["image", ["chartSource"]], ["image", ["wrap"]], ["table", ["columnWidths"]], ["table", TABLE_LOOK_FIELDS],
+];
 
 /**
  * The forms a removed range of v5 may have been signed in besides `canonical`,
  * as on the server (contract v5 §11.1). ProseMirror writes every attribute its
  * schema knows, so an editor from before a field signed the range without the
  * key where this schema writes `null`. One schema wrote the whole range: a
- * field is left out of every atom or of none, and only while it is `null` on
+ * group is left out of every atom or of none, and only while it is `null` on
  * all of them, so a value the document holds is never dropped from the claim.
  */
 export function* olderRemovedRangeForms(canonical: string): Generator<string, void, void> {
   const { content } = JSON.parse(canonical) as { content?: { type?: unknown; attrs?: Record<string, unknown> }[] };
   if (!Array.isArray(content)) return;
   // The atoms are blocks of the top level: a box holds only paragraphs.
-  const absent = ADDED_ATOM_FIELDS_V5
-    .map(([type, field]) => ({
-      field,
-      atoms: content.flatMap((node) => (node.type === type && node.attrs && Object.hasOwn(node.attrs, field) ? [node.attrs] : [])),
-    }))
-    .filter(({ field, atoms }) => atoms.length > 0 && atoms.every((attrs) => attrs[field] === null));
+  const absent = ADDED_ATOM_FIELDS_V5.filter(([type, fields]) => {
+    const atoms = content.filter((node) => node.type === type && node.attrs);
+    return atoms.length > 0 && atoms.every(({ attrs }) => fields.every((field) => attrs![field] === null));
+  });
   for (let form = 1; form < 2 ** absent.length; form += 1) {
     const range = JSON.parse(canonical) as { content: { type?: unknown; attrs?: Record<string, unknown> }[] };
-    ADDED_ATOM_FIELDS_V5.forEach(([type, field]) => {
-      const bit = absent.findIndex((entry) => entry.field === field);
-      if (bit < 0 || !(form & (1 << bit))) return;
-      for (const node of range.content) if (node.type === type) delete node.attrs?.[field];
+    absent.forEach(([type, fields], bit) => {
+      if (!(form & (1 << bit))) return;
+      for (const node of range.content) if (node.type === type) for (const field of fields) delete node.attrs?.[field];
     });
     yield canonicalizeJcs(range as unknown as JcsJsonValue);
   }
@@ -213,8 +216,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         const json: Record<string, unknown> = { ...step };
         delete json.removedSha256;
         if ("slice" in json) json.slice = mapStepAtoms(schema, json.slice, true);
-        doc = unmarkInlineAtoms(applyPmStep(doc, json));
-        doc.check();
+        doc = settleBlocks(applyPmStep(doc, json), unmarkInlineAtoms);
       }
       return doc;
     },

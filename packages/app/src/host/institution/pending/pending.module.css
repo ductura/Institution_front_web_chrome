@@ -8,12 +8,13 @@
   border-block-end: 1px solid var(--rule-2);
 }
 .row:last-child { border-block-end: 0; }
-.kind { color: var(--ink-2, inherit); font-size: 0.875rem; }
+.kind { color: var(--ink-2, inherit); font-size: var(--fs-ui); }
 .what { min-width: 0; overflow-wrap: anywhere; }
-.age { color: var(--ink-2, inherit); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.age { color: var(--ink-2, inherit); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; }
 .action { color: var(--accent); font-weight: 600; text-underline-offset: 0.2em; }
 .empty { margin: 0; color: var(--ink-2, inherit); }
 @media (max-width: 40rem) {
   .row { grid-template-columns: 1fr max-content; }
   .what { grid-column: 1 / -1; grid-row: 2; }
 }
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-block-end: var(--space-3); }

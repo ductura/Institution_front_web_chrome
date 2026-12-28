@@ -50,6 +50,7 @@ describe("Ritam unosa (raw rhythm)", () => {
     expect(el.querySelector("[data-gaps]")?.textContent).toBe("210, 0, 1999 ms");
     expect(el.textContent).toContain("nije dokaz autorstva");
     expect(el.textContent).toContain(t.part);
+    expect(el.textContent).toContain(t.usual);
     expect(el.textContent).not.toMatch(/medijan|prosje|brzin|sumnj|neobičn|za pregled/i);
   });
 
@@ -57,8 +58,24 @@ describe("Ritam unosa (raw rhythm)", () => {
     const { el, part } = await mount([{ kind: "ready", bursts: [] }]);
     expect(part().dataset.state).toBe("ready");
     expect(el.textContent).toContain(t.empty);
+    expect(el.textContent).not.toContain(t.usual);
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(el.querySelector("table")).toBeNull();
+  });
+
+  it("switched off leaves nothing on the page, not even its frame (R-124)", async () => {
+    const { el } = await mount([{ kind: "off" }]);
+    expect(el.innerHTML).toBe("");
+  });
+
+  it("drops the rows and their explanation while another work is being read", async () => {
+    const { el } = await mount([{ kind: "ready", bursts: [burst(1)] }]);
+    expect(el.textContent).toContain(t.usual);
+    const call: RhythmCall = () => new Promise(() => {});
+    await act(async () => { root!.render(h(RhythmSection, { documentId: "drugi-rad", call })); });
+    expect(el.querySelector("table")).toBeNull();
+    expect(el.textContent).not.toContain(t.usual);
+    expect(el.textContent).not.toContain(t.empty);
   });
 
   it("loading says it is loading, never that nothing is recorded", async () => {

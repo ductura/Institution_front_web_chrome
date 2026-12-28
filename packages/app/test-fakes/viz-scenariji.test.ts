@@ -146,3 +146,13 @@ it("remembers course rhythm changes, isolates courses and respects task override
   expect(set(course(a.id), false).enabled).toBe(false);
   expect(read(task).enabled).toBe(false);
 });
+
+it("public status follows the scenario without opening authenticated pages", () => {
+  for (const scenario of SCENARIJI) {
+    const server = generatedServer(scenario);
+    const answer = server.answer(null, "GET", "/api/v1/status");
+    if (scenario === "ucitavanje") expect(answer).toBe("hang");
+    else expect((answer as Answer).status).toBe(scenario === "greska" ? 503 : 200);
+    expect((server.answer(null, "GET", "/api/v1/me") as Answer).status).toBe(401);
+  }
+});

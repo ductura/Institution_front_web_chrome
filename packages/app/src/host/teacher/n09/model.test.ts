@@ -35,7 +35,7 @@ describe("N-09 model", () => {
   });
   it("keeps the prototype wording", () => {
     expect(m.intro).toBe("Ovo je nastanak rada, promjenu po promjenu. Služi razgovoru o radu, ne ocjeni. Bez vremenske osi i bez trajanja.");
-    expect(m.foot).toContain("Reprodukciju smijete gledati i prije predaje; student to zna iz obavijesti o zadatku.");
+    expect(m.foot).toContain("Reprodukciju smijete gledati i prije predaje. Student to zna iz obavijesti o zadatku.");
     expect([m.play, m.stop, m.previous, m.next]).toEqual(["Pokreni", "Zaustavi", "Prethodna promjena", "Sljedeća promjena"]);
     expect(m.sliderValue(3, 12)).toBe("Promjena 3 od 12");
     expect(m.empty).toBe("Nema promjena za prikaz: rad još nije započet.");
@@ -118,16 +118,20 @@ describe("N-09 model", () => {
       expect(stepsIn([1, 2, 3, 4, 5], spans[0]!)).toEqual([1, 2]);
       expect(stepsIn([1, 2, 3, 4, 5], null)).toEqual([1, 2, 3, 4, 5]);
       expect(stepsIn([4], spans[0]!)).toEqual([]);
+      const gaps = [1, 3, 3, 5, 8].map(beforeIndex => ({ beforeIndex }));
+      expect(stepsIn([2, 5, 7], null, gaps)).toEqual([2, 3, 5, 7]);
+      expect(stepsIn([2, 5, 7], spans[0]!, gaps)).toEqual([2]);
       expect(sessionAt(spans, 3)?.number).toBe(2);
       expect(sessionAt(spans, 99)).toBeNull();
     });
-    it("gives whole minutes from the server minutes, and the day in UTC", () => {
+    it("gives whole minutes from the server minutes, and the day in Zagreb", () => {
+      expect(sessionDate("2026-12-31T23:15:00Z")).toBe("1. 1. 2027.");
       expect(sessionMinutes(sessions[0]!)).toBe(41);
       expect(sessionMinutes(sessions[1]!)).toBeNull();
       expect(sessionMinutes(sessions[2]!)).toBe(100);
       expect(sessionDate(sessions[0]!.startedAt)).toBe("14. 10. 2026.");
-      expect(sessionDate(sessions[2]!.startedAt)).toBe("16. 10. 2026.");
-    expect(sessionDay(sessions[2]!.startedAt)).toBe("16. 10.");
+      expect(sessionDate(sessions[2]!.startedAt)).toBe("17. 10. 2026.");
+      expect(sessionDay(sessions[2]!.startedAt)).toBe("17. 10.");
     });
     it("words a row of the list, and keeps the old note for a record with no sessions", () => {
       expect(m.sessionRow(2, "15. 10. 2026.", "manje od minute, promjena 3")).toBe("Sesija 2: 15. 10. 2026., manje od minute, promjena 3");

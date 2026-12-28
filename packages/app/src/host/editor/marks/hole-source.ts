@@ -7,6 +7,7 @@ import type { Editor } from "@tiptap/core";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { appChange } from "@/components/editor/origin/origin-tracker";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
+import { chapterSourceIds } from "../sources-mention/chapter-sources";
 import type { Place } from "./marks-model";
 
 const ASKS_SOURCE = /^\[(?:izvor|citat|stranica)/iu;
@@ -27,19 +28,20 @@ const MAX_RECENT = 3;
 /**
  * ED-CIJELI (r.525, prototype text2.js holePop): "Zadnje korišteni" are the sources cited last on this device, then those
  * cited before the hole (nearest first), up to three; "Svi izvori" are the others. Nothing is invented: a source that is
- * no longer in the work is left out.
+ * no longer in the work is left out. IDE-R2: the sources already cited in the chapter of the hole stand before both.
  */
 export function holeSourceGroups(doc: PmNode, place: Place, recentIds: readonly string[]): {
-  recent: { id: string; label: string }[]; rest: { id: string; label: string }[];
+  chapter: { id: string; label: string }[]; recent: { id: string; label: string }[]; rest: { id: string; label: string }[];
 } {
   const all = sourcesOf(doc);
+  const chapter = chapterSourceIds(doc, place.from).flatMap((id) => all.filter((s) => s.id === id)).slice(0, MAX_RECENT);
   const near: string[] = [];
   doc.nodesBetween(0, place.from, (node) => {
     if (node.type.name === "citation" && typeof node.attrs.sourceId === "string") near.push(node.attrs.sourceId);
   });
   const ids = [...new Set([...recentIds, ...near.reverse()])];
-  const recent = ids.flatMap((id) => all.filter((s) => s.id === id)).slice(0, MAX_RECENT);
-  return { recent, rest: all.filter((s) => !recent.includes(s)) };
+  const recent = ids.flatMap((id) => all.filter((s) => s.id === id && !chapter.includes(s))).slice(0, MAX_RECENT);
+  return { chapter, recent, rest: all.filter((s) => !chapter.includes(s) && !recent.includes(s)) };
 }
 
 /** Replaces the hole (or a citation typed as text, prototype text2.js t2Link) with a citation of `sourceId`; false when the text cannot be written or the source is gone. */

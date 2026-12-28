@@ -48,6 +48,14 @@ test.describe("ED-36 writing help of a chapter", () => {
     const group = page.locator('aside[aria-label="Struktura rada"] details[data-rail-group="structure"]:not([open]) > summary');
     if (await group.count()) await group.click();
     await page.locator('aside[aria-label="Struktura rada"] details[data-rail-section="chapter"] > summary').click();
+    // The help under the chapter's own row, and its deadline and tasks.
+    const coach = page.locator('aside[aria-label="Struktura rada"] [data-chapter-coach]');
+    await expect(coach).toHaveCount(1);
+    await expect(coach.getByLabel("Uloga poglavlja")).toHaveValue("uvod");
+    await coach.getByRole("tab", { name: "Plan" }).click();
+    await coach.getByLabel("Novi zadatak").fill("Provjeriti razdoblje");
+    await coach.getByLabel("Novi zadatak").press("Enter");
+    await expect(coach.getByText("Provjeriti razdoblje")).toBeVisible();
     const help = page.locator("[data-chapter-help]");
     await expect(help).toBeVisible();
     await expect(help.getByLabel("Uloga poglavlja")).toHaveValue("uvod");

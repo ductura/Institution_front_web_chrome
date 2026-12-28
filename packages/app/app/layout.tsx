@@ -35,6 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="hr" data-theme="dark" {...(editorLook ? { [EDITOR_LOOK_ATTRIBUTE]: "" } : {})} suppressHydrationWarning>
       <head>
+        <link rel="preload" href="/aplikacija/ikone-mini.webp" as="image" />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>

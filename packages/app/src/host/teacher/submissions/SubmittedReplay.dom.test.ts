@@ -2,9 +2,14 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 import type { ReplayOutcome } from "@/client/replay";
 import type { SummaryOutcome } from "@/client/process-summary";
 import type { SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
+import { damageWords } from "@/components/replay/replay-view";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import SubmittedReplay from "./SubmittedReplay";
 import { submissionsMessages as text } from "./messages.hr";
 
@@ -15,10 +20,11 @@ vi.mock("@/client/replay-record/submitted-replay", () => ({ loadSubmittedReplay:
 vi.mock("@/client/process-summary", () => ({ fetchProcessSummary: reads.summary }));
 vi.mock("@/client/session-end", () => ({ watchSessionEnd: reads.watch }));
 vi.mock("../n09/ReplayPage", () => ({ N09Player: (props: { pasteAbove?: number | null }) => {
-  reads.player(props);
-  return h("output", { "data-replay-player": true }, props.pasteAbove === null ? "none" : String(props.pasteAbove));
+  return reads.player(props) ?? h("output", { "data-replay-player": true }, props.pasteAbove === null ? "none" : String(props.pasteAbove));
 } }));
 
+const { N09Player } = await vi.importActual<typeof import("../n09/ReplayPage")>("../n09/ReplayPage");
+const { replay } = messagesHr;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const target: SubmittedReplayTarget = {
   documentId: "invented-submitted-work", assignmentId: "invented-assignment", studentId: "invented-student", revision: 3, document: "invented-document",
@@ -100,6 +106,22 @@ describe("the submitted revision shares the verified replay's paste threshold", 
     expect(host.querySelector("button")).toBeNull();
   });
 
+  it("a record that does not agree says where, and is not called a missing one (R-73)", async () => {
+    const damaged = { kind: "damaged", part: 2, parts: 3 } as const;
+    reads.replay.mockResolvedValue(damaged);
+    mount(); await open();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(damageWords(damaged));
+    expect(host.querySelector("[data-replay-player]")).toBeNull();
+    expect(host.querySelector("button")?.textContent).toContain(text.retry);
+  });
+
+  it.each([["offline", replay.offline], ["later", replay.unavailable]] as const)("a reading that failed (%s) does not say that the record is not of this submission (R-203)", async (cause, words) => {
+    reads.replay.mockResolvedValue({ kind: "unavailable", cause });
+    mount(); await open();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(words);
+    expect(host.querySelector("button")?.textContent).toContain(text.retry);
+  });
+
   it("a record that is not there for another reason still says so", async () => {
     reads.replay.mockResolvedValue({ kind: "notFound" });
     mount(); await open();
@@ -151,6 +173,20 @@ describe("the submitted revision shares the verified replay's paste threshold", 
     expect(reads.player.mock.calls.every(([props]) => props.submitted === target.revision)).toBe(true);
     mount({ ...target, documentId: "another-invented-work", revision: 7 }); await open();
     expect(reads.player.mock.lastCall![0].submitted).toBe(7);
+  });
+
+  it("ends an opened record with what it does not see, as the student's replay does (R-32)", async () => {
+    const { segments, head } = await buildRecordV4([[typeAtV4(1, "Ogledni tekst.")]]);
+    const player = await buildReplayPlayer({ startDocument: V4_START_JCS, segments, head, resumeDocuments: {} }, createBrowserReplayStepsV4());
+    if (!player.ok) throw new Error(player.reason);
+    reads.replay.mockResolvedValue({ kind: "ok", sessions: [], player });
+    reads.player.mockImplementation((props) => h(N09Player, props));
+    act(() => root.render(h(SubmittedReplay, { target, work: "Ogledni rad" })));
+    expect(document.querySelector("[data-record-limits]")).toBeNull();
+    await open();
+    expect(reads.player.mock.lastCall![0].work).toBe("Ogledni rad");
+    expect(host.querySelectorAll("[data-replay-story]")).toHaveLength(1);
+    expect(host.querySelectorAll("details[data-record-limits]:not([open])")).toHaveLength(1);
   });
 
   it("keeps the verified player usable when the optional summary is unavailable", async () => {

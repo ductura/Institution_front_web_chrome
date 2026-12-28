@@ -11,6 +11,25 @@ const rezip = (files: Map<string, Uint8Array>) =>
   storedZip(["manifest.json", ...[...files.keys()].filter((n) => n !== "manifest.json").sort()].map((name) => ({ name, data: files.get(name)! })));
 
 describe("readStoredZip", () => {
+  it("refuses more files than the caller's format holds", () => {
+    const zip = storedZip(["a.json", "b.json", "c.json"].map((name) => ({ name, data: encoder.encode(name) })));
+    expect(readStoredZip(zip, 3)?.size).toBe(3);
+    expect(readStoredZip(zip, 2)).toBeNull();
+  });
+
+  it("refuses entries that share bytes of the archive", () => {
+    const data = encoder.encode("{}");
+    const header = 30 + "b.json".length;
+    const inner = storedZip([{ name: "b.json", data }]).slice(0, header + data.length);
+    const zip = storedZip([{ name: "a.json", data: inner }, { name: "b.json", data }]);
+    expect(readStoredZip(zip)?.size).toBe(2);
+    // The second file now names the copy of itself inside the first one: every size and CRC-32 still agrees.
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    const second = view.getUint32(zip.byteLength - 6, true) + 46 + "a.json".length;
+    view.setUint32(second + 42, header, true);
+    expect(readStoredZip(zip)).toBeNull();
+  });
+
   it("reads every file of the server's stored ZIP by name", async () => {
     const { files, zip } = await exportFixture();
     const read = readStoredZip(zip);

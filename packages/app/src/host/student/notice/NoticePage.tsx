@@ -2,17 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, LinkArrow, PageFrame, RouteLoading } from "@ductura/ui";
 
 import { goToSignIn } from "@/client/api";
 import { readStudentNotice, type StudentNoticeRead } from "@/client/student-notice";
 import { appHref } from "@/components/shell/nav";
+import sheet from "../sheet/sheet.module.css";
 import styles from "./Notice.module.css";
 import { noticeWindow } from "./window";
 import { studentHostHr as t } from "../i18n/messages.hr";
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { ICONS, LookPage } from "../look/Look";
+import look from "../look/look.module.css";
 import HostNotice from "../enrol/HostNotice";
 import { editorPath } from "../enrol/model";
 import NoticeSummary from "./NoticeSummary";
@@ -57,57 +60,43 @@ function AssignmentNotice({ assignmentId }: { assignmentId: string }) {
     if (viewId) router.push(nextPath(base, editorPath(viewId)));
   }, [router, base, viewId]);
 
-  const backLink = { href: appHref(base, "/student/moji-kolegiji"), label: t.student.backToAssignments };
-  // Loading and refusals use the shared student frame; the notice itself keeps its own hero (HostNotice).
+  const backLink = { href: appHref(base, "/student/moji-kolegiji"), label: t.student.backToAssignments, inBar: true } as const;
   // G4: a 401 goes straight to AAI@EduHr and back (returnTo), as on /rad; until then it shows loading, no sign-in card.
   if (notice === null || notice.kind !== "available") {
     return (
-      <section className="page" data-role="student">
-        <PageFrame title={t.student.title} back={backLink}>
-          {notice === null || notice.kind === "signedOut" ? <RouteLoading label={t.student.loading} /> : (
-            <Card level={2} title={t.student.title}>
-              {notice.kind === "unavailable" ? (
-                // G2: the shared role=alert frame in the error colour; the button below stays, so no extra link.
-                <>
-                  <LoadAlert body={t.student.unavailable} />
-                  <Button onClick={retry}>{t.auth.retry}</Button>
-                </>
-              ) : (
-                <p className={styles.status} role="status">{t.student[notice.kind]}</p>
-              )}
-              {notice.kind === "notFound" ? <a className="btn" href={appHref(base, "/student/upis-u-kolegij")}>{t.student.enroll.title}<LinkArrow /></a> : null}
-            </Card>
-          )}
-        </PageFrame>
-      </section>
+      <LookPage title={t.student.title} back={backLink}>
+        <div className={`${look.state} ${sheet.full}`}>
+          {notice === null || notice.kind === "signedOut" ? <ListSkeleton label={t.student.loading} />
+            : notice.kind === "unavailable" ? <LoadAlert body={t.student.unavailable} retry={{ label: t.auth.retry, onRetry: retry }} />
+            : <p role="status">{t.student[notice.kind]}</p>}
+          {notice?.kind === "notFound" ? <p className={look.act}><a className={look.btn} href={appHref(base, "/student/upis-u-kolegij")}>{t.student.enroll.title}{ICONS.arrow}</a></p> : null}
+        </div>
+      </LookPage>
     );
   }
+  // E-6 `nijeotvoren`: only the assignment, no summary and no ways into the work.
+  const open = timing !== "notOpen";
   return (
-    <div className="page" data-role="student">
-      <HostNotice
-        view={notice.view}
-        timing={timing ?? "open"}
-        editorHref={appHref(base, editorPath(notice.view.assignmentId))}
-        backHref={appHref(base, "/student/moji-kolegiji")}
-        onReload={retry}
-        onOpenWork={openWork}
-        // E-6 BACK: "Moji kolegiji i zadaci" leads to E-3 (R-22).
-        back={backLink}
-        // E-6 `nijeotvoren`: only the card, no summary and no ways into the work.
-        extras={timing === "notOpen" ? null : (
-          <>
-            <NoticeSummary view={notice.view} />
-            <ul className={styles.ways}>
-              {/* WEB-V19-GRUPA: the way into the student's team on this assignment. */}
-              <li><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/moj-tim`)} data-testid="work-team-link">{workTeamText.title}<LinkArrow /></a></li>
-              {/* PROC-DODATAK-WORD: the way to link one Word document to this assignment. */}
-              <li><a href={appHref(base, addinWordPath(assignmentId))} data-testid="addin-word-link">{addinWordText.title}<LinkArrow /></a></li>
-              {/* WEB-V19-RECENZIJA-STUDENT: the way into the anonymous peer review of this assignment. */}
-              <li><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`)} data-testid="peer-review-link">{peerReviewText.title}<LinkArrow /></a></li>
-            </ul>
-          </>
-        )}
-      />
-    </div>
+    <HostNotice
+      view={notice.view}
+      timing={timing ?? "open"}
+      editorHref={appHref(base, editorPath(notice.view.assignmentId))}
+      backHref={appHref(base, "/student/moji-kolegiji")}
+      onReload={retry}
+      onOpenWork={openWork}
+      // E-6 BACK: "Moji kolegiji i zadaci" leads to E-3 (R-22).
+      back={backLink}
+      summary={open ? <NoticeSummary view={notice.view} /> : null}
+      ways={open ? (
+        <ul className={styles.ways}>
+          {/* WEB-V19-GRUPA: the way into the student's team on this assignment. */}
+          <li><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/moj-tim`)} data-testid="work-team-link">{workTeamText.title}{ICONS.arrow}</a></li>
+          {/* PROC-DODATAK-WORD: the way to link one Word document to this assignment. */}
+          <li><a href={appHref(base, addinWordPath(assignmentId))} data-testid="addin-word-link">{addinWordText.title}{ICONS.arrow}</a></li>
+          {/* WEB-V19-RECENZIJA-STUDENT: the way into the anonymous peer review of this assignment. */}
+          <li><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`)} data-testid="peer-review-link">{peerReviewText.title}{ICONS.arrow}</a></li>
+        </ul>
+      ) : null}
+    />
   );
 }

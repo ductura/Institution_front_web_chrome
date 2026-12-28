@@ -5,13 +5,14 @@
 // before sending. The list changes only after the server confirmed the post (B-6). A signed-out answer keeps the
 // text and offers AAI@EduHr sign-in; an answer that does not prove the post says so and does not resend by itself.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, Dialog, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Dialog, RowAction, Select, TextArea, TextField } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { AnnouncementList, type AnnouncementsReader } from "../../../student/courses/AnnouncementList";
 import { MAX_BODY, MAX_TITLE, type Announcement } from "../../../student/courses/announcements";
 import { EMPTY_DRAFT, problemOf, releasePosted, saysOneOf, serverPort, sortedGroups, type AnnouncementsPort, type Draft, type Group, type Problem } from "./model";
 import { newAnnouncementText as t } from "./messages.hr";
+import { useUnsentSource } from "../../../shared/unsent/unsent-source";
 import ui from "./CourseAnnouncements.module.css";
 
 type Note = { readonly tone: "status" | "alert"; readonly bold: string; readonly rest: string | null };
@@ -24,6 +25,8 @@ export type CourseAnnouncementsProps = {
   /** The group's page: the announcement is for this group, found by name among the course's groups. */
   readonly groupName?: string;
   readonly groupOverview?: boolean;
+  /** The page's title row carries "Nova objava" (a link to this section), so the section offers no second one. */
+  readonly openerElsewhere?: boolean;
   readonly port?: AnnouncementsPort;
   readonly read?: AnnouncementsReader;
   /** Where the browser goes to sign in; the page's own address by default. */
@@ -32,7 +35,8 @@ export type CourseAnnouncementsProps = {
 
 // Keep unsent text only while this page is mounted. A filter change must not transfer
 // a draft or an open confirmation to another recipient.
-export function useAnnouncementDraft(courseId: string | undefined, groupName?: string) {
+/** `from`: the page alone does not say the recipient, so a text kept from here is named after the course and not put back by itself. */
+export function useAnnouncementDraft(courseId: string | undefined, groupName?: string, from?: { courseName: string | undefined }) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(() => new Map());
   const key = JSON.stringify([courseId, groupName]);
   const setDraft = useCallback((draft: Draft) => {
@@ -43,6 +47,8 @@ export function useAnnouncementDraft(courseId: string | undefined, groupName?: s
       return next;
     });
   }, [key]);
+  useUnsentSource((text) => [...drafts.values()].some(({ title, body }) => title === text || body === text)
+    ? { fill: from === undefined, about: from?.courseName } : null);
   return { draftKey: key, draft: drafts.get(key) ?? EMPTY_DRAFT, setDraft };
 }
 
@@ -51,7 +57,7 @@ export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
   return <AnnouncementComposer key={draftKey} {...props} draft={draft} setDraft={setDraft} />;
 }
 
-export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseName, groupName, groupOverview, port = serverPort, read, signIn, draft, setDraft }:
+export function AnnouncementComposer({ openerElsewhere, closeComposer, onBusyChange, courseId, courseName, groupName, groupOverview, port = serverPort, read, signIn, draft, setDraft }:
   CourseAnnouncementsProps & { draft: Draft; setDraft: (draft: Draft) => void }) {
   const [groups, setGroups] = useState<readonly Group[] | null | undefined>(undefined);
   const [open, setOpen] = useState(Boolean(closeComposer));
@@ -89,7 +95,7 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     shownIds.current = new Set([...(shownIds.current ?? []), ...announcements.map((a) => a.announcementId)]);
     settleLost();
   }, [settleLost]);
-  const opener = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLSpanElement>(null);
   const id = useId();
   const surface = useRef<HTMLElement>(null);
   const previewTitle = useRef<HTMLHeadingElement>(null);
@@ -117,7 +123,9 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     const view = !open ? "closed" : previewing ? "preview" : "edit";
     if (lastView.current === view) return;
     lastView.current = view;
-    if (view === "closed") opener.current?.focus();
+    // With the opener elsewhere, focus returns to the page's own link to this composer.
+    if (view === "closed") (opener.current?.querySelector("button")
+      ?? document.querySelector<HTMLElement>(`a[href="${groupName === undefined ? "#nova-objava" : "#objava-grupi"}"]`))?.focus();
     else if (previewing) previewTitle.current?.focus();
     else titleField.current?.focus();
   }, [groupName, open, previewing]);
@@ -153,6 +161,8 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     setProblem(null);
     closeComposer?.();
   };
+
+  const openComposer = () => { setOpen(true); setNote(null); };
 
   const toPreview = () => {
     const found = groupPageBlocked || missingTarget ? "needGroup" : problemOf(effective, groupName !== undefined);
@@ -243,9 +253,13 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
       {!open && <div className={ui.heading}>
         {!closeComposer && groupName === undefined && <h2>{t.communication}</h2>}
         {groupOverview && <h2>{t.groupHeading}</h2>}
-        <Button ref={opener} tone={groupName === undefined || groupOverview ? "primary" : "secondary"}
-          aria-haspopup={closeComposer ? undefined : "dialog"} disabled={groupPageBlocked}
-          onClick={() => { setOpen(true); setNote(null); }}>{t.open}</Button>
+        {/* One filled button on a screen: beside a page title the opener above it is the filled one. */}
+        {!openerElsewhere && <span ref={opener}>
+          {groupOverview || closeComposer
+            ? <Button tone={groupName === undefined || groupOverview ? "primary" : "secondary"}
+                aria-haspopup={closeComposer ? undefined : "dialog"} disabled={groupPageBlocked} onClick={openComposer}>{t.open}</Button>
+            : <RowAction disabled={groupPageBlocked} onClick={openComposer}>{t.open}</RowAction>}
+        </span>}
       </div>}
       {groupPageBlocked && <p ref={groupWarning} tabIndex={-1} className="note" role="status">{groups === undefined ? t.groupsLoading : t.groupUnavailable}</p>}
       {!open && feedback}

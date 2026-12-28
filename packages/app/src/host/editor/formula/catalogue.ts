@@ -33,6 +33,7 @@ const SHAPE_OFFERS = {
     ["determinant", "matrix", { env: "vmatrix", rows: 2, cols: 2 }],
     ["system", "cases", { rows: 2, conditions: false }],
     ["piecewise", "cases", { rows: 2, conditions: true }],
+    ["aligned", "aligned", { rows: 2, text: false }],
     ["calculation", "calculation", { rows: 2, numbers: true }],
   ],
   science: [

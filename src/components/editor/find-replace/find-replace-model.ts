@@ -30,10 +30,10 @@ export function inSourceQuote(doc: ProseMirrorNode, match: SearchMatch): boolean
   return doc.resolve(match.from).parent.type.name === QUOTE;
 }
 
-/** The literal matches of `text`, or null for a query that cannot be stored. */
+/** The matches of `text` (literal unless `wildcards`), or null for a query that cannot be stored. */
 export function findMatches(doc: ProseMirrorNode, text: string, matchCase: boolean,
-  include?: (match: SearchMatch) => boolean, wholeWord = false, ignoreDiacritics = false): SearchResult | null {
-  return searchDocument(doc, { text, matchCase, ...(wholeWord && { wholeWord }), ...(ignoreDiacritics && { ignoreDiacritics }) }, include);
+  include?: (match: SearchMatch) => boolean, wholeWord = false, ignoreDiacritics = false, wildcards = false): SearchResult | null {
+  return searchDocument(doc, { text, matchCase, ...(wholeWord && { wholeWord }), ...(ignoreDiacritics && { ignoreDiacritics }), ...(wildcards && { wildcards }) }, include);
 }
 
 /** A line of the document around a match, for a hit list: up to `radius` characters each side of it, on one line. */

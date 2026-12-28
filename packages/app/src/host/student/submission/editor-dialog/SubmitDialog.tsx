@@ -11,6 +11,7 @@
 import { Button, Dialog, StepCheck, StepKv, StepLoading, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
+import { RetentionNotice } from "../submit/RetentionNotice";
 import { RevisionReview } from "../revision-review/RevisionReview";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import StudentStatement from "../../statement/StudentStatement";
@@ -26,11 +27,13 @@ import outcome from "../submit/Outcome.module.css";
 import OutcomePanel, { OUTCOME_ID } from "../submit/OutcomePanel";
 import type { PageMarkRead } from "../submit/retry-halt";
 import { RetryWaitText } from "../submit/retry-wait";
-import { dialogSentence } from "../submit/SubmitStep";
+import { dialogSentence, type SubmitStepProps } from "../submit/SubmitStep";
+import { TextChoice, UnkeptText, UnknownText } from "../submit/TextChoice";
 import { dialogLateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import type { RequirementsRead } from "../length/use-requirements";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr";
+import { checkGroups } from "./check-groups.hr";
 import { editorSubmitText as t } from "./messages.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
 import { OglIcon, OglNote, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
@@ -55,6 +58,12 @@ export type SubmitDialogProps = {
   readonly sessionMark?: PageMarkRead;
   /** The assignment's word range; the server's by default, a recorded one in tests. */
   readonly readRequirements?: RequirementsRead;
+  /** OPORAVAK-SLANJA: puts the text of this device over the version named, and where the deadline stands after a choice. */
+  readonly takeText?: SubmitStepProps["takeText"];
+  readonly keepText?: SubmitStepProps["keepText"];
+  /** Downloads the text of the open sheet as a file. */
+  readonly exportText?: () => void;
+  readonly refreshTiming?: SubmitStepProps["refreshTiming"];
 };
 
 export const EDITOR_CONFIRM_ID = "sb-editor-confirm";
@@ -125,9 +134,9 @@ function Row({ row, onGo, descriptionId }: { readonly descriptionId: string | un
   );
 }
 
-function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements }:
+function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, takeText, keepText, exportText, refreshTiming }:
   Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
-  const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark, readRequirements });
+  const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark, readRequirements, takeText, keepText, refreshTiming });
   const { submit } = s;
   const signIn = () => goToSignIn(s.href(s.here));
   const decl = useDeclarationConfirm(assignmentId, declarationGate, signIn, ports);
@@ -138,6 +147,14 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
 
   // A confirmation the server now holds is read into step 4's gate too, so "Predaj rad" opens.
   useEffect(() => { if (decl.confirm === "saved") s.readGate(); }, [decl.confirm]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The declaration belongs to one version: after another one was sent, it is read again.
+  const revision = s.ready?.revision;
+  const readFor = useRef(revision);
+  useEffect(() => {
+    if (revision === undefined) return;
+    if (readFor.current !== undefined && readFor.current !== revision) decl.reload();
+    readFor.current = revision;
+  }, [revision]); // eslint-disable-line react-hooks/exhaustive-deps
   // PD-3 closed without sending (the newer version left unchosen): back on "Izjava".
   useEffect(() => {
     if (step === 2 && !s.dialog && !s.sending && s.next === null && s.newer === null) setStep(0);
@@ -147,10 +164,11 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   useEffect(() => {
     if (!opened.current) { opened.current = true; return; }
     if (step === 2) {
+      if (s.asked !== null) return;
       const lateBox = document.getElementById("sb-late-ok");
       (s.late && lateBox instanceof HTMLElement ? lateBox : submitButton.current)?.focus();
     } else intro.current?.focus();
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [step, s.asked === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { blocks, warns, rest } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks, length: s.length,
     words: s.work.kind === "ready" && s.requirements?.kind === "ready"
@@ -170,8 +188,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   const proceed = s.canSend && (notRequired ? decl.confirm !== "sending" : canProceed(decl.view, decl.confirm));
   const toConfirm = () => {
     if (!proceed) return;
-    s.openDialog();
-    setStep(2);
+    void s.openDialog().then((opens) => { if (opens) setStep(2); });
   };
   const back = () => {
     if (s.sending) return;
@@ -193,9 +210,9 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     };
     const ready = notRequired && decl.ready?.declared === null ? null : decl.ready;
     const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
-    const blockedNow = stop || !proceed;
+    const blockedNow = stop || !proceed || s.opening;
     // Keep the reason attached even when a long revision review puts it off screen.
-    const reason = blocks.length ? BLOCK_ID : loading ? LOADING_ID : proceed ? undefined
+    const reason = blocks.length ? BLOCK_ID : loading || s.opening ? LOADING_ID : proceed ? undefined
       : s.canSend && ready ? CONFIRM_LINE_ID : s.describedBy;
     return (
       <Dialog open sheet wide title={st.submit} onClose={close} initialFocus={intro} dismissible={!held}
@@ -208,14 +225,21 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           {s.requirements !== null && s.requirements.kind !== "ready" && <p>{rehearsal.rangeUnavailable}</p>}
         </div>
         <p ref={intro} tabIndex={-1} className={styles.intro} aria-live="polite" aria-atomic="true">
-          {verdict === "blocked" ? <><b>{t.blocked}</b> {t.blockedRest}</> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
+          {verdict === "blocked" ? <b>{t.blocked}</b> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
         </p>
         {loading && <div id={LOADING_ID}><StepLoading message={st.loading} /></div>}
         <section aria-label={t.checksLabel}>
-          {[...blocks, ...warns, ...rest].map((row, i) => <Row key={row.id} row={row} onGo={go}
-            descriptionId={i === 0 && row.severity === "block" ? BLOCK_ID : undefined} />)}
+          {([["block", blocks], ["warn", warns], ["other", rest]] as const).map(([kind, rows]) =>
+            rows.length > 0 && (
+              <div key={kind} role="group" aria-labelledby={`sb-checks-${kind}`}>
+                <h3 id={`sb-checks-${kind}`} className={og.group}>{checkGroups[kind]}</h3>
+                {rows.map((row, i) => <Row key={row.id} row={row} onGo={go}
+                  descriptionId={kind === "block" && i === 0 ? BLOCK_ID : undefined} />)}
+              </div>
+            ))}
         </section>
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
+        {s.work.kind === "ready" && !s.offline && <RetentionNotice assignmentId={assignmentId} documentId={s.work.documentId} />}
         {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
         <h3 className={og.group}>{t.tools}</h3>
         {decl.view === "loading" && <StepLoading message={dt.dialogLoading} />}
@@ -255,11 +279,13 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {!s.offline && s.gate.kind === "unavailable" && (
           <Button tone="secondary" size="small" onClick={() => { s.readGate(); decl.reload(); }}>{st.declarationRetry}</Button>
         )}
+        {/* The open sheet and the server are read before the confirmation: said beside the button that waits for them. */}
+        {s.opening && !loading && <p id={LOADING_ID} className="note" role="status"><StepSpinner /> {st.loading}</p>}
         {/* The sample's `footer(...)`: .foot with the quiet "Odustani" and the one gold .primary, at the end of the body. */}
         <div className={og.foot}>
           <button type="button" className={og.quiet} onClick={close}>{t.cancel}</button>
           <button type="button" className={`${og.primary} ${blockedNow ? styles.held : ""}`} aria-disabled={blockedNow || undefined}
-            aria-describedby={reason} onClick={() => { if (!stop) toConfirm(); }}>
+            aria-busy={s.opening || undefined} aria-describedby={reason} onClick={() => { if (!stop) toConfirm(); }}>
             <OglIcon name="Send" />{t.confirmSubmit}
           </button>
         </div>
@@ -268,6 +294,9 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     );
   }
 
+  if (s.asked !== null) {
+    return <TextChoice asked={s.asked} busy={s.sending} sendingMine={s.sendingLatest} onChoose={(choice) => void s.chooseText(choice)} onBack={back} onClose={close} />;
+  }
   // "Potvrda": PD-3 (PR-7) as on step 4, with the newer version on this device (INT-16) and the outcome.
   if (s.newer !== null) {
     const newer = s.newer;
@@ -315,6 +344,8 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
       >
       <span ref={anchor} className={og.scope} hidden />
       <div className={styles.stack} data-submit-stage="confirm">
+        {s.unknown && s.ready !== null && <UnknownText revision={s.ready.revision} />}
+        {s.unkept && s.ready !== null && <UnkeptText revision={s.ready.revision} onExport={exportText} />}
         {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
         <p id={REVIEW_ID} className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
         {s.length !== null && <p id={LENGTH_ID} className="note" data-word-range={s.length.kind}><b>{s.length.title}.</b> {s.length.text}</p>}
@@ -330,13 +361,15 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           <p key={line} className={isErrorLine(next) ? `note ${outcome.error}` : "note"} id={i === 0 ? OUTCOME_ID : undefined}
             tabIndex={i === 0 ? -1 : undefined} role={i === s.lines.length - 1 ? "alert" : undefined}>{line}</p>
         ))}
-        {s.sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {s.retry.seconds === null ? st.inProgress : <RetryWaitText seconds={s.retry.seconds} />}</p>}
+        {s.sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
         <div className={og.foot}>
           <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} onClick={back}>{t.back}</button>
+          {s.unknown && <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} onClick={close}>{st.device.openWork}</button>}
           <button type="button" ref={submitButton} className={`${og.primary} ${s.sending || (s.lateHold && !s.sending) || !s.canConfirm ? styles.held : ""}`}
             aria-busy={s.sending || undefined} aria-disabled={s.sending || (s.lateHold && !s.sending) || !s.canConfirm || undefined}
             aria-describedby={s.sending ? WHY_ID : s.lateHold ? LATE_WHY_ID : `${REVIEW_ID}${s.length === null ? "" : ` ${LENGTH_ID}`} ${LOCK_ID}`}
-            onClick={() => { if (!s.sending && !s.lateHold && s.canConfirm) void submit(); }}><OglIcon name="Send" />{s.sending ? st.inProgress : st.submit}</button>
+            onClick={() => { if (!s.sending && !s.lateHold && s.canConfirm) void submit(); }}>{(s.unknown || s.unkept) && s.ready !== null ? (s.sending ? st.inProgress : fill(st.device.submitVersion, { n: s.ready.revision }))
+              : <><OglIcon name="Send" />{s.sending ? st.inProgress : st.submit}</>}</button>
         </div>
       </div>
     </Dialog>

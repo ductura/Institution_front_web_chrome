@@ -23,6 +23,8 @@ const phoneNow = () => window.matchMedia?.(PHONE_QUERY).matches ?? false;
 const phoneServer = () => false;
 
 export type ToolbarBehaviourInput = {
+  /** ED-POB-14: what the next undo takes back; the general sentence of the tool when absent. */
+  undoText?: string;
   prefs: ToolbarPrefs;
   onPrefs: (next: ToolbarPrefs) => void;
   collapsed?: readonly string[];

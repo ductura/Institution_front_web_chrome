@@ -1,12 +1,15 @@
 // WEB-2104 (E-5, E-6): the texts of the prototype (INVENTAR-student.md E-5/E-6)
 // that the shared catalogue does not carry; everything else is read from it.
 export const enrolText = {
-  cardTitle: "Upis kodom",
   // STU-UPIS-GRESKE: the field's example, the same as on the home page's code form.
   codePlaceholder: "KOD-KOLEGIJA",
+  sub: "Kod Vam daje nastavnik.",
   sendingStatus: "Upisivanje u kolegij…",
   alreadyEnrolled: "Već ste upisani u ovaj kolegij.",
   openAssignment: "Otvori zadatak",
+  // IDN-17: a person who is not a student yet; "already" then means another part in the course.
+  staffEntry: "Upis u kolegij kao student",
+  staffAlready: "Već sudjelujete u ovom kolegiju, pa novi upis nije napravljen.",
   noAssignment: "Upisani ste u kolegij, ali u njemu zasad nema otvorenog zadatka. Kad ga nastavnik objavi, vratite se na ovu stranicu.",
   another: "Upiši drugi kolegij",
   // STE-UPS-1: the confirmation before the enrolment names the course.
@@ -29,7 +32,7 @@ export const noticeText = {
   ruleByMentor: "Pravilo je postavio {mentor}.",
   course: "Kolegij: {course}.",
   differsFromFaculty: "Razlikuje se od pravila fakulteta.",
-  eyebrow: "Prije pisanja",
+  lede: "Obavijest o tome što se bilježi dok pišete i što vidi nastavnik.",
   heroBefore: "Prije prve",
   heroAccent: "rečenice",
 };
@@ -58,5 +61,3 @@ export const enrolErrors = {
   offline: "Nema veze s poslužiteljem. Provjerite mrežu i pokušajte ponovno.",
   tooManyAttempts: "Previše pokušaja. Pričekajte malo i pokušajte ponovno ili se javite nastavniku.",
 } as const;
-
-// E-6 hero of the prototype (`hero()`): the eyebrow is the shared s.step ("Prije pisanja").

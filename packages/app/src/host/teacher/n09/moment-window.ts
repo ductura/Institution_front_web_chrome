@@ -3,7 +3,6 @@
  * minutes, with the record's own gaps where they fall. It only selects from the record and leaves it as it is.
  */
 import { groupIndexAt, type ChangeGroup } from "./panel-model";
-import type { Histories } from "./video";
 
 /** How many entries are shown on each side; the reader widens step by step. */
 export const WINDOW_SIZES = [3, 10, 30] as const;
@@ -19,10 +18,9 @@ export type MomentWindow = {
   atEnd: boolean;
 };
 
-/** Every paragraph history carries all the gaps of the record, so one is enough. */
-export function recordGaps(histories: Histories): number[] {
-  const [history] = histories.values();
-  return [...new Set((history ?? []).flatMap((e) => (e.entry === "gap" ? [e.beforeIndex - 1] : [])))];
+/** The shown record includes gaps even when no change names a paragraph. */
+export function recordGaps(gaps: readonly { beforeIndex: number }[]): number[] {
+  return [...new Set(gaps.map((gap) => gap.beforeIndex - 1))];
 }
 
 export function momentWindow(

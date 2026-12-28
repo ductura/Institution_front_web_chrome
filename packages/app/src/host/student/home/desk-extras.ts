@@ -11,6 +11,7 @@ import { hrCount } from "@ductura/ui";
 
 import { homeText as t } from "./messages.hr";
 import type { TaskRow } from "./model";
+import { addDays, weekStart, zagrebDayOf } from "./week";
 
 export const TASKS_KEY_PREFIX = "ductura.tasks.v1:";
 const SEEN_KEY = `${TASKS_KEY_PREFIX}seen`;
@@ -68,6 +69,25 @@ export function withoutDone<R extends Pick<TaskRow, "kind">>(rows: readonly R[],
 
 /** "7 gotovih": the one line in place of the hidden submitted works; nothing when none is hidden. */
 export const hiddenLine = (hidden: number): string | null => (hidden > 0 ? hrCount(hidden, t.desk.doneForms) : null);
+
+// STE-ZAD-1: the filter "Samo ovaj tjedan / Sve"; "Sakrij gotove" is remembered the same way.
+
+const flag = (name: string) => ({
+  read: (store: Store | null = local()): boolean => { try { return store?.getItem(`${TASKS_KEY_PREFIX}${name}`) === "1"; } catch { return false; } },
+  write: (on: boolean, store: Store | null = local()): void => { try { store?.setItem(`${TASKS_KEY_PREFIX}${name}`, on ? "1" : "0"); } catch { /* kept for this visit only */ } },
+});
+export const weekOnly = flag("week");
+export const hideDone = flag("hide-done");
+
+/**
+ * The open tasks of this week: due by its Sunday in Zagreb. A passed deadline still waits for the student and a task
+ * without a deadline cannot be placed, so both stay.
+ */
+export function ofThisWeek(row: Pick<TaskRow, "dueAt">, now: number): boolean {
+  const due = Number.isNaN(Date.parse(row.dueAt)) ? null : zagrebDayOf(Date.parse(row.dueAt));
+  const today = zagrebDayOf(now);
+  return due === null || today === null || due <= addDays(weekStart(today), 6);
+}
 
 // The own order
 

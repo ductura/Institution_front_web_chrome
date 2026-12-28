@@ -1,3 +1,4 @@
+import { startWithEditorPanel } from "./open-editor-panel";
 import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-09 (NF2-P9): "Pravila za ovaj zadatak" under the Asistent card and the assignment's instructions in
 // "Prije prve rečenice". Invented assignment, invented server: the notice route answers with the policy.
@@ -41,6 +42,7 @@ async function server(page: Page, notice: { status?: number; json?: unknown }) {
 
 async function openRules(page: Page, notice: { status?: number; json?: unknown } = { json: noticeBody() }) {
   await server(page, notice);
+  await startWithEditorPanel(page);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);

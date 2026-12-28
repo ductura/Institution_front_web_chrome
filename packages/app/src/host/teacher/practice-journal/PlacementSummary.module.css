@@ -14,7 +14,7 @@
   flex-wrap: wrap;
   gap: 2px 16px;
   color: var(--ink);
-  font-weight: 550;
+  font-weight: 500;
 }
 .count { color: var(--mentor-mark, var(--accent)); }
 .period { font-size: var(--fs-sm); text-wrap: pretty; }
@@ -34,7 +34,7 @@
   align-items: center;
   gap: 16px;
 }
-.placement h3 { font: 590 var(--fs-md)/1.4 var(--ff-ui); }
+.placement h3 { font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
 .totals {
   display: flex;
   flex-wrap: wrap;

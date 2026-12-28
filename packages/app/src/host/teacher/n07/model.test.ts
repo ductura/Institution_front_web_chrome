@@ -37,7 +37,7 @@ describe("N-07 receipt view", () => {
     expect(receiptView({ kind: "unavailable" })).toEqual({ kind: "error" });
     expect(receiptView({ kind: "notFound" })).toEqual({ kind: "notFound" });
   });
-  it("puno: title, rows with offsets, one version row, UTC values by their names", () => {
+  it("puno: title, rows with offsets, separate task and work versions, UTC values by their names", () => {
     const v = receiptView(signed());
     if (v.kind !== "submitted") throw new Error(v.kind);
     expect(v.title).toBe("Predano 5. 11. 2026. u 21:14");
@@ -45,13 +45,26 @@ describe("N-07 receipt view", () => {
       ["Vrijeme predaje", "5. 11. 2026. u 21:14 (UTC+1)"],
       ["Rok", "5. 11. 2026. u 23:59 (UTC+1)"],
       ["Potpisivanje potvrde započelo", "5. 11. 2026. u 21:14 (UTC+1)"],
-      ["Verzija", "verzija 2 (predana)"],
+      ["Verzija zadatka", "3"],
+      ["Revizija rada", "2"],
     ]);
     expect(v.utc.map((r) => `${r.label} ${r.value}`)).toEqual([
       "requestedAt 2026-11-05T20:14:07.482Z", "dueAt 2026-11-05T22:59:59.000Z", "signedAt 2026-11-05T20:14:09.106Z",
     ]);
     expect(v.groups.split(" ")).toHaveLength(16);
     expect(v.verifyPath).toBe(`/provjera#r=${SUBMISSION}&o=${SHA}`);
+  });
+  it("keeps the assignment version of each submission even when the work revision is unchanged", () => {
+    const versions = (over: Partial<Record<string, unknown>>) => {
+      const view = receiptView(signed(over));
+      if (view.kind !== "submitted") throw new Error(view.kind);
+      return view.rows.filter(row => row.id === "assignmentVersion" || row.id === "revision").map(row => [row.id, row.value]);
+    };
+    expect(versions({})).toEqual([["assignmentVersion", "3"], ["revision", "2"]]);
+    expect(versions({ submissionId: "00000000-0000-4000-8000-0000000000c8", assignmentVersion: 4 }))
+      .toEqual([["assignmentVersion", "4"], ["revision", "2"]]);
+    expect(versions({ assignmentVersion: undefined })).toEqual([["revision", "2"]]);
+    expect(versions({ revision: 0 })).toEqual([["assignmentVersion", "3"]]);
   });
   it("nakon roka in the title", () => {
     const v = receiptView(signed({ afterDeadline: true }));
@@ -112,7 +125,7 @@ describe("N-07 confirmation code (S-08, as N-04)", () => {
     const v = receiptView(signed(), "DK7M-4Q9P-X2HT-R8VN");
     expect(v.kind === "submitted" && v.rows[0]).toEqual({ id: "code", label: "Kod potvrde", value: "DK7M-4Q9P-X2HT-R8VN" });
     const bare = receiptView(signed());
-    expect(bare.kind === "submitted" && bare.rows.map((r) => r.id)).toEqual(["requested", "due", "signed", "version"]);
+    expect(bare.kind === "submitted" && bare.rows.map((r) => r.id)).toEqual(["requested", "due", "signed", "assignmentVersion", "revision"]);
   });
   it("a receipt waiting for its signature has no code row (K3)", () => {
     const v = receiptView(ready({ kind: "ceka", revision: 1, requestedAt: "2026-11-05T20:14:07.482Z" }), "DK7M-4Q9P-X2HT-R8VN");

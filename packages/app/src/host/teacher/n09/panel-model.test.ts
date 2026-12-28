@@ -72,6 +72,32 @@ describe("groupChanges", () => {
     expect(g[4]!.removed).toBe("xy");
   });
 
+  it("keeps recorded segment, source and evidence boundaries even within one session", () => {
+    const run: ReplayPlayerChange[] = [1, 2, 3, 4, 5].map(index => ({
+      ...change(index, index < 4 ? "keyless-input" : "composition"),
+      segment: index < 3 ? 0 : 1, evidenceKind: index < 5 ? "observed" : "imported",
+    }));
+    for (const spans of [[], [span(1, 1, 5)]]) {
+      const groups = groupChanges(run, texts, spans);
+      expect(groups.map(g => [g.first, g.last, g.inserted])).toEqual([[1, 2, "ab"], [3, 3, "c"], [4, 4, "pasted"], [5, 5, "d"]]);
+    }
+  });
+
+  it("does not group edits by the first paragraph alone", () => {
+    const run = [change(1), change(2, "editor", ["a", "b"]), change(3)];
+    expect(groupChanges(run, texts, []).map(g => g.first)).toEqual([1, 2, 3]);
+  });
+
+  it("does not let Studio continuations hide a submission, a separate row or an attribution", () => {
+    const run: ReplayPlayerChange[] = [1, 2, 3, 4, 5].map(index => ({
+      ...change(index, "unattributed"), segment: 0, studio: index === 1 ? "insert" : "continuation",
+    }));
+    run[3]!.suggestion = { beforeRevision: 3, authorRole: "teacher" };
+    const groups = groupChanges(run, texts, [], new Set([3]), new Map([[1, 1]]));
+    expect(groups.map(g => [g.first, g.last])).toEqual([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]]);
+    expect(groups[3]?.annotation).toContain("prijedlog nastavnika");
+  });
+
   it("does not merge across sessions", () => {
     const g = groupChanges(changes.slice(0, 3), texts, [span(1, 1, 1), span(2, 2, 3)]);
     expect(g.map((x) => [x.first, x.last, x.session])).toEqual([[1, 1, 1], [2, 2, 2], [3, 3, 2]]);

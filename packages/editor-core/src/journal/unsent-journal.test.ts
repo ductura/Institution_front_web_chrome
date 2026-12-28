@@ -238,13 +238,23 @@ describe("11, 12: sign-out, submission and the works on this device", () => {
 
   it("the author's click after a submission clears this work's rows and no other's", async () => {
     const journal = kit.open();
-    const ana = await tab(new WorkServer(), journal);
+    const server = new WorkServer();
+    const ana = await tab(server, journal);
     ana.type("neposlano ");
     await ana.keep();
+    // A copy from a previous client must survive the same cleanup that clears the new tables.
+    const { meta, snapshot } = await legacy(journal);
+    const document = snapshot.document;
+    await raw(journal).table("salvage").add({
+      documentId: DOC, document, localSeq: meta.localSeq - 1, decidedAt: UTC, keep: { document, revision: snapshot.revision },
+    });
+    expect((await AtomicDexieJournal.peekDocumentText(scope(journal), DOC, idb)).held).toBe(true);
     const other = { ...(await raw(journal).table("unsentChanges").toCollection().first()), documentId: "drugi" };
     await raw(journal).table("unsentChanges").put(other);
     await journal.discardAfterSubmission(DOC);
     expect(await raw(journal).table("unsentChanges").toArray()).toEqual([other]);
+    expect(await journal.readSalvage(DOC, (await server.opening()).work)).toMatchObject([{ kept: true, unreceived: document }]);
+    expect(await hold(journal)).toBe(false);
     for (const name of NEW_TABLES.slice(0, 3)) expect(await raw(journal).table(name).count()).toBe(0);
   });
 });

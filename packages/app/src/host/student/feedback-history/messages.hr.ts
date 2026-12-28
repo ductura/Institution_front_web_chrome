@@ -10,7 +10,7 @@ export const feedbackHistoryText = {
   empty: "Rad još nije predan i nastavnik još nije poslao povratnu informaciju.",
   version: "Verzija {n}, predana {date}",
   afterDeadline: "Predano nakon roka.",
-  withdrawn: "Predaja povučena {date}.",
+  withdrawn: "Predaja povučena {date}",
   noFeedback: "Za ovu verziju još nema povratne informacije.",
   beforeFirst: "Prije prve predaje",
   returned: "Vraćeno na doradu {date}",

@@ -13,12 +13,15 @@ import {
   MAX_TABLE_CELLS,
   MAX_TABLE_CELL_CODE_POINTS,
   MIN_COLUMN_WIDTH,
+  TABLE_LOOK_FIELDS,
   type NodeId,
   type TableCellFill,
+  type TableLook,
   type TableMerge,
   type TableNode,
 } from "./schema";
 import { checkUnknownFields } from "./validate-sources";
+import { validateTableLook } from "./validate-table-look";
 import type { ValidationError, ValidationErrorCode } from "./validate";
 
 export type Raw = Record<string, unknown>;
@@ -36,8 +39,9 @@ export const TABLE_FIELDS = new Set([
   "title",
   "source",
 ]);
-/** The table of document v5: v4 and the widths of its columns. */
-export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, "columnWidths"]);
+/** What a table has only in v5. */
+export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS] as const;
+export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, ...TABLE_ADDED_FIELDS_V5]);
 const COLOR = /^#[0-9a-f]{6}$/;
 
 /** A JSON integer: safe, and never -0 (contract §1). */
@@ -105,7 +109,8 @@ export function validateTable(
   }
   let merges: TableMerge[] | undefined;
   let cellFills: TableCellFill[] | undefined;
-  // `columnWidths` reaches here only from v5: the caller refuses the key in v4.
+  // These reach here only from v5: the caller refuses the keys in v4, and drops what this returns.
+  let look: TableLook = {};
   const hasWidths = Object.hasOwn(raw, "columnWidths");
   if (rows !== null) {
     const covered = new Set<string>();
@@ -115,9 +120,9 @@ export function validateTable(
     cellFills = Object.hasOwn(raw, "cellFills")
       ? validateCellFills(raw.cellFills, `${path}.cellFills`, rows, covered, errors)
       : undefined;
-    if (hasWidths && !areColumnWidths(raw.columnWidths, rows[0]!.length)) {
-      errors.push({ path: `${path}.columnWidths`, code: "TABLE_COLUMN_WIDTHS_INVALID" });
-    }
+    const widths = areColumnWidths(raw.columnWidths, rows[0]!.length) ? raw.columnWidths : undefined;
+    if (hasWidths && !widths) errors.push({ path: `${path}.columnWidths`, code: "TABLE_COLUMN_WIDTHS_INVALID" });
+    look = validateTableLook(raw, path, rows, widths, errors);
   }
   if (id === null || rows === null || errors.length > before) return null;
   return {
@@ -132,6 +137,7 @@ export function validateTable(
     ...(merges ? { merges } : {}),
     ...texts,
     ...(hasWidths ? { columnWidths: [...(raw.columnWidths as number[])] } : {}),
+    ...look,
   };
 }
 

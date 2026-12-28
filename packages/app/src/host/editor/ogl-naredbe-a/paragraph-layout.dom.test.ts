@@ -3,23 +3,29 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Editor } from "@tiptap/core";
 import { afterEach, expect, it, vi } from "vitest";
-import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
+import {
+  createEditorExtensions, createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5,
+} from "../../../../../editor-core/src/editor/schema";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
-import { ParagraphLayout } from "./ParagraphLayout";
+import { alignmentOf, alignSelection, ParagraphLayout } from "./ParagraphLayout";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 let editor: Editor;
 const host = document.createElement("div");
-function mount(version = 5, to?: number) {
+const extensions = {
+  1: createEditorExtensions, 2: createEditorExtensionsV2, 3: createEditorExtensionsV3,
+  4: createEditorExtensionsV4, 5: createEditorExtensionsV5,
+};
+function mount(version: keyof typeof extensions = 5, to?: number) {
   const block = (n: number) => ({
     type: "paragraph",
     attrs: { nodeId: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa${n}`, align: n === 1 ? "right" : null, indent: n },
     content: [{ type: "text", text: "Tekst", marks: [{ type: "italic" }] }],
   });
-  editor = new Editor({ element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS,
-    extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(),
+  editor = new Editor({ element: document.createElement("div"), enableCoreExtensions: version >= 4 ? V4_CORE_EXTENSIONS : true,
+    extensions: extensions[version](),
     content: { type: "doc", content: [block(1), block(2), block(3)] } });
   editor.commands.setTextSelection({ from: 2, to: to ?? 2 });
   const onClose = vi.fn();
@@ -35,10 +41,20 @@ const choose = (index: number, value: string) => act(() => {
 });
 const apply = () => act(() => host.querySelector("button")!.click());
 
-it("keeps older works free of v5 commands", () => {
-  mount(4);
+it.each([1, 2, 3, 4] as const)("explains missing strike and paragraph tools in a v%i work", (version) => {
+  mount(version);
+  expect(editor.schema.marks.strike).toBeUndefined();
   expect(host.querySelector("select")).toBeNull();
+  const note = host.querySelector<HTMLElement>("[data-layout-older]");
+  expect(note?.hidden).toBe(false);
+  expect(note?.textContent).toContain("ne sprema precrtavanje teksta, poravnanje ni uvlaku odlomaka");
   expect(editor.view.dom.querySelector("p[data-align]")).toBeNull();
+});
+
+it("says nothing about older works in a v5 work", () => {
+  mount();
+  expect(editor.schema.marks.strike).toBeDefined();
+  expect(host.querySelector("[data-layout-older]")).toBeNull();
 });
 
 it("applies both fields in one undo step and omits defaults in the saved document", () => {
@@ -82,4 +98,20 @@ it.each(["selection", "content", "locked"])("rejects a stale change after %s", (
   expect(close).not.toHaveBeenCalled();
   expect(editor.getJSON()).toEqual(before);
   expect(host.querySelector("[role=alert]")).not.toBeNull();
+});
+
+it("aligns every selected paragraph from the toolbar in one undo step and leaves older works alone", () => {
+  mount(5, 10);
+  const before = editor.getJSON();
+  expect(alignmentOf(editor)).toBe("");
+  expect(alignSelection(editor, "justify")).toBe(true);
+  expect(alignmentOf(editor)).toBe("justify");
+  editor.commands.undo();
+  expect(editor.getJSON()).toEqual(before);
+  editor.setEditable(false);
+  expect(alignSelection(editor, "center")).toBe(false);
+  act(() => root.unmount()); editor.destroy();
+  mount(4);
+  expect(alignmentOf(editor)).toBeNull();
+  expect(alignSelection(editor, "center")).toBe(false);
 });

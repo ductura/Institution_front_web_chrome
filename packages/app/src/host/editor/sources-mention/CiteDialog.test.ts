@@ -11,7 +11,7 @@ import { CiteDialog } from "./CiteDialog";
 const insertCitation = vi.fn();
 vi.mock("@/components/editor/citations/citation-document", async (actual) => ({
   ...(await actual<object>()),
-  citationRange: () => ({ from: 3, to: 3 }),
+  citationRange: () => ({ doc: { forEach: () => {} }, from: 3, to: 3 }),
   insertCitation: (...a: unknown[]) => insertCitation(...a),
 }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };

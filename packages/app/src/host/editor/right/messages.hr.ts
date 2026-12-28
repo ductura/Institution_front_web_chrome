@@ -52,7 +52,7 @@ export const pregledHr = {
   definitionLabel: "Značenje",
   add: "Dodaj pojam",
   remove: "Ukloni",
-  noTerms: "Još nema upisanih pojmova.",
+  noTerms: "Još nema upisanih pojmova. Upišite prvi u polje iznad.",
   termsTitle: "Vaši pojmovi",
   termCount: (n: number) => `Pojam se pojavljuje u tekstu: ${n}`,
   termAbsent: "Pojam se još ne pojavljuje u tekstu.",
@@ -144,7 +144,8 @@ export const countersHr = {
 export const provjeraHr = {
   title: "Provjera",
   rules: "Pravila profila",
-  toReview: (n: number) => `Za pregled ${n}`,
+  /** The heading while something is open. */
+  left: (n: number) => `Još ${n} ${plural(n, "stvar", "stvari", "stvari")} prije predaje`,
   nothingOpen: "Nema otvorenih upozorenja",
   cardText: "Usporedba s odabranim profilom i uputama zadatka.",
   chapters: "Poglavlja",

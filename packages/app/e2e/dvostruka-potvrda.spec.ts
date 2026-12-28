@@ -52,7 +52,7 @@ async function fakeSecondFactor(page: Page, role: string, start: State) {
 
 test("after sign-in the administrator gives the code before any page, and a wrong code is refused", async ({ page }) => {
   const sent = await fakeSecondFactor(page, "institution_admin", { required: true, totp: "active", webauthn: false, confirmed: false, recoveryCodesLeft: 9, locked: false });
-  await page.goto("/aplikacija/profil");
+  await page.goto("/aplikacija/profil#postavke-potvrda");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dvostruka potvrda");
   await expect(page.getByRole("heading", { name: "Profil" })).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
@@ -68,7 +68,7 @@ test("after sign-in the administrator gives the code before any page, and a wron
 
 test("a teacher switches TOTP on in the profile: QR code, first code, ten recovery codes shown once", async ({ page }) => {
   const sent = await fakeSecondFactor(page, "teacher", { required: false, totp: "none", webauthn: false, confirmed: false, recoveryCodesLeft: 0, locked: false });
-  await page.goto("/aplikacija/profil");
+  await page.goto("/aplikacija/profil#postavke-potvrda");
   const section = page.locator("#dvostruka-potvrda");
   await expect(section).toContainText("Isključena");
   await section.getByRole("button", { name: "Uključi dvostruku potvrdu" }).click();
@@ -89,7 +89,7 @@ test("a teacher switches TOTP on in the profile: QR code, first code, ten recove
 
 test("new recovery codes wait for the extra confirmation, and cancelling makes none", async ({ page }) => {
   const sent = await fakeSecondFactor(page, "institution_admin", { required: true, totp: "active", webauthn: false, confirmed: true, recoveryCodesLeft: 1, locked: false });
-  await page.goto("/aplikacija/profil");
+  await page.goto("/aplikacija/profil#postavke-potvrda");
   const section = page.locator("#dvostruka-potvrda");
   await expect(section).toContainText("Ostalo je malo rezervnih kodova");
   await section.getByRole("button", { name: "Izradi nove rezervne kodove" }).click();
@@ -108,7 +108,7 @@ test("new recovery codes wait for the extra confirmation, and cancelling makes n
 
 test("a locked second factor says so, with no code field, and sign-out stays", async ({ page }) => {
   await fakeSecondFactor(page, "institution_admin", { required: true, totp: "active", webauthn: false, confirmed: false, recoveryCodesLeft: 9, locked: true });
-  await page.goto("/aplikacija/profil");
+  await page.goto("/aplikacija/profil#postavke-potvrda");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dvostruka potvrda privremeno je zaključana");
   await expect(page.getByLabel("Kod iz aplikacije")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Odjava" })).toBeVisible();

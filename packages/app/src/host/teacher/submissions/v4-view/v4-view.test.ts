@@ -9,7 +9,7 @@ import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms
 import { FIXTURE_V4 } from "../../../../../../editor-core/src/document/document/fixture-v4.ts";
 import { documentBlocks } from "../model";
 import V4Blocks from "./V4Blocks";
-import { v4ViewMessages } from "./messages.hr";
+import { v4ViewMessages } from "../../../shared/work-paper/messages.hr";
 
 const json = (doc: unknown) => JSON.stringify(doc);
 const html = (document: string) => {

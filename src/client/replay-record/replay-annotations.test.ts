@@ -39,11 +39,66 @@ function pageOf(value: ReplayRecord, from = 0, size = value.segments.length) {
     startDocument: from === 0 ? value.startDocument : null, segments, resumeDocuments: value.resumeDocuments,
     ...("restores" in value ? { restores: value.restores } : {}),
     ...("suggestions" in value ? { suggestions: value.suggestions } : {}),
+    ...("arrivals" in value ? { arrivals: value.arrivals } : {}),
+    ...("stepsNotReceived" in value ? { stepsNotReceived: value.stepsNotReceived } : {}),
     ...("resolutions" in value ? { resolutions: value.resolutions } : {}) };
 }
 const load = (value: ReplayRecord) => loadReplay(V4_DOCUMENT_ID, () => true,
   vi.fn<typeof fetch>().mockResolvedValue(Response.json(pageOf(value))));
 const play = (value: ReplayRecord) => buildReplayPlayer(value, createBrowserReplayStepsV4());
+
+describe("changes keep the minutes of their own segment (R-132, R-169)", () => {
+  const RECEIVED = "2026-12-24T18:30:00.000Z";
+  const changesOf = (player: Awaited<ReturnType<typeof play>>) => {
+    if (!player.ok) throw new Error(player.reason);
+    return player.entries.flatMap(entry => entry.entry === "change" ? [entry.change] : []);
+  };
+  const arrivals = () => Object.fromEntries(built.hashes.map((hash, i) => [hash, { receivedAt: RECEIVED, late: i === 1 }]));
+
+  it("keeps event order and distinct late flags even when all receipt minutes coincide", async () => {
+    const outcome = await load({ ...record, arrivals: arrivals() });
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    const changes = changesOf(outcome.player);
+    const ends = built.segments.map(text => (JSON.parse(text) as { observedEndedAt: string }).observedEndedAt);
+    expect(changes.map(c => c.sequence)).toEqual([1, 2, 3, 4, 5, 5]);
+    expect(changes.map(c => c.arrival)).toEqual([0, 1, 1, 2, 2, 2].map(segment => ({
+      recorded: ends[segment], received: RECEIVED, late: segment === 1,
+    })));
+    expect(changes.map(({ arrival: _arrival, ...rest }) => rest)).toEqual(changesOf(await play(record)));
+  });
+
+  it("collects the marks over the pages and leaves out those past an earlier head", async () => {
+    const all = { ...record, arrivals: arrivals(),
+      stepsNotReceived: { [built.hashes[0]!]: { statedBy: "client" as const }, [built.hashes[2]!]: { statedBy: "client" as const } } };
+    const page = (from: number, size: number) => {
+      const of = pageOf(all, from, size);
+      const on = built.hashes.slice(from, from + size);
+      const only = (marks: object | undefined) => Object.fromEntries(Object.entries(marks ?? {}).filter(([hash]) => on.includes(hash)));
+      return Response.json({ ...of, arrivals: only(all.arrivals), restores: only(all.restores), suggestions: only(all.suggestions), stepsNotReceived: only(all.stepsNotReceived) });
+    };
+    const pages = () => vi.fn<typeof fetch>().mockResolvedValueOnce(page(0, 1)).mockResolvedValueOnce(page(1, 2));
+    const whole = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, pages());
+    expect(whole.kind === "ok" && whole.record.arrivals).toEqual(all.arrivals);
+    expect(whole.kind === "ok" && whole.record.stepsNotReceived).toEqual(all.stepsNotReceived);
+    const earlier = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, pages(), undefined, undefined, built.hashes[1]);
+    expect(earlier.kind === "ok" && Object.keys(earlier.record.arrivals ?? {}).sort()).toEqual(built.hashes.slice(0, 2).sort());
+    expect(earlier.kind === "ok" && Object.keys(earlier.record.stepsNotReceived ?? {})).toEqual([built.hashes[0]]);
+  });
+
+  it("refuses a mark of another shape, of no real minute or of a segment that is not there", async () => {
+    const good = { receivedAt: RECEIVED, late: true };
+    for (const mark of [null, { ...good, delayMinutes: 5 }, { late: true }, { ...good, late: "true" }, { ...good, receivedAt: "2026-12-24T18:30:07.000Z" },
+      { ...good, receivedAt: "2026-02-29T18:30:00.000Z" }, { ...good, receivedAt: "2026-13-24T18:30:00.000Z" }]) {
+      expect((await load({ ...record, arrivals: { ...arrivals(), [built.hashes[0]!]: mark } } as unknown as ReplayRecord)).kind).toBe("unavailable");
+    }
+    expect((await load({ ...record, arrivals: { [built.hashes[0]!]: good } })).kind).toBe("unavailable");
+    const wrongPage = arrivals();
+    delete wrongPage[built.hashes[0]!];
+    wrongPage["f".repeat(64)] = good;
+    expect((await load({ ...record, arrivals: wrongPage })).kind).toBe("unavailable");
+    expect(await play({ ...record, arrivals: { ["f".repeat(64)]: good } })).toMatchObject({ ok: false, reason: "invalid_segment" });
+  });
+});
 
 describe("server annotations explain verified events without replacing their source", () => {
   it("keeps an accepted suggestion on every event and step of its bound segment", async () => {
@@ -90,6 +145,28 @@ describe("server annotations explain verified events without replacing their sou
     }
   });
 
+  it("marks only the first change of a segment whose client said that steps before it were not received, and breaks nothing", async () => {
+    const marked = { ...record, stepsNotReceived: { [built.hashes[1]!]: { statedBy: "client" as const } } };
+    const [loaded, plain] = [await load(marked), await play(record)];
+    if (loaded.kind !== "ok" || !plain.ok) throw new Error("the record was rejected");
+    for (const player of [await play(marked), loaded.player]) {
+      if (!player.ok) throw new Error("the mark was rejected");
+      const changes = player.entries.flatMap(entry => entry.entry === "change" ? [entry.change] : []);
+      expect(changes.map(change => change.stepsNotReceived)).toEqual([undefined, true, undefined, undefined, undefined, undefined]);
+      // The chain is whole: no gap, and with the mark taken off this is the record of before.
+      expect(player.entries.some(entry => entry.entry === "gap")).toBe(false);
+      expect(player.entries.map(entry => { if (entry.entry === "gap") return entry; const { stepsNotReceived: _, ...change } = entry.change; return { ...entry, change }; }))
+        .toStrictEqual(plain.entries);
+      expect(player.documentAt(player.total)).toEqual(plain.documentAt(plain.total));
+    }
+  });
+
+  it("reads a page without the field as before", async () => {
+    const outcome = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, async () => Response.json(pageOf(record)));
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    expect(outcome.record).not.toHaveProperty("stepsNotReceived");
+  });
+
   it("drops both annotation maps after a 409 and keeps only the restarted record", async () => {
     const extended = await buildRecordV4([...plans, [typeAtV4(1, "Poslije ")]]);
     expect(extended.segments.slice(0, 3)).toEqual(built.segments);
@@ -130,10 +207,16 @@ describe("the direct player and HTTP reader share annotation validation", () => 
       bad({ suggestions: marked({ ...suggestion, beforeRevision: 2, anchor: { ...suggestion.anchor, extra: true } }) }),
       bad({ suggestions: { [built.hashes[1]!]: suggestion, [hash]: { ...suggestion, beforeRevision: 2 } } }),
       bad({ resolutions: marked({ kind: "keep_local", conflictBaseRevision: 1, extra: true }) }),
+      bad({ stepsNotReceived: null }), bad({ stepsNotReceived: marked(true) }), bad({ stepsNotReceived: marked({ statedBy: "server" }) }),
+      bad({ stepsNotReceived: marked({ statedBy: "client", cause: "x" }) }),
+      bad({ stepsNotReceived: { ["f".repeat(64)]: { statedBy: "client" } } }),
     ];
     for (const value of cases) {
       expect(await play(value)).toMatchObject({ ok: false });
-      expect(await load(value)).toEqual({ kind: "unavailable" });
+      // An answer that is not a page at all is `unavailable`; a page whose mark contradicts the record is `damaged` (R-73).
+      const refused = await load(value);
+      expect(["unavailable", "damaged"]).toContain(refused.kind);
+      expect(refused).not.toHaveProperty("player");
     }
   });
 
@@ -172,9 +255,9 @@ describe("the direct player and HTTP reader share annotation validation", () => 
       const value = { ...record, segments: [...built.segments.slice(0, 2), text], head: { segmentCount: 3, segmentHash: hash },
         restores: { [hash]: restore } };
       expect(await play(value)).toMatchObject({ ok: false });
-      expect(await load(value)).toEqual({ kind: "unavailable" });
+      expect(await load(value)).toEqual({ kind: "damaged", part: 3, parts: 3 });
     }
-    expect(await load({ ...record, segments: [built.segments[0]! + " ", ...built.segments.slice(1)] })).toEqual({ kind: "unavailable" });
+    expect(await load({ ...record, segments: [built.segments[0]! + " ", ...built.segments.slice(1)] })).toEqual({ kind: "damaged", part: 1, parts: 3 });
   });
 });
 

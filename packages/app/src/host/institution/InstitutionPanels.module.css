@@ -9,7 +9,7 @@
 .courses > ul { border-block-start: 1px solid var(--rule-2); }
 .courses .course[class] {
   padding: 6px 0;
-  font-size: var(--dens-text, 14px);
+  font-size: var(--dens-text, var(--fs-ui));
 }
 .courses .course:last-child { border-block-end: 0; }
 /* An open row is a small page of its own; a hover wash over its forms would only distract. */
@@ -26,7 +26,7 @@
   border: 0;
   background: none;
   color: var(--ink-2);
-  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
   cursor: pointer;
 }
 .toggle::before {
@@ -49,16 +49,16 @@
   margin: 0;
   padding-block: 10px;
   border-block-start: 1px solid var(--calm-line, var(--rule-2));
-  font-size: var(--dens-text, 14px);
+  font-size: var(--dens-text, var(--fs-ui));
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 .line h3 {
   margin: 0;
-  font: 500 var(--dens-text, 14px)/1.4 var(--ff-ui);
+  font: 500 var(--dens-text, var(--fs-ui))/1.4 var(--ff-ui);
   color: var(--ink);
 }
-.line p { margin: 0; font-size: 13px; }
+.line p { margin: 0; font-size: var(--fs-ui); }
 
 .fields {
   display: grid;
@@ -81,7 +81,7 @@
 }
 .roleResult p, .people > p {
   margin: 0;
-  font-size: var(--dens-text, 14px);
+  font-size: var(--dens-text, var(--fs-ui));
   color: var(--ink-2);
 }
 .people { padding-block-end: var(--dens-gap, 12px); }
@@ -89,7 +89,7 @@
 .duties { justify-self: stretch; }
 .duties h3 {
   margin: 0;
-  font: 500 var(--dens-text, 14px)/1.4 var(--ff-ui);
+  font: 500 var(--dens-text, var(--fs-ui))/1.4 var(--ff-ui);
 }
 .duties ul {
   margin: 0;

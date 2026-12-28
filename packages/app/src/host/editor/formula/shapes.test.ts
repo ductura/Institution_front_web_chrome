@@ -18,6 +18,8 @@ const SETTINGS: Partial<Record<ShapeId, ShapeOptions[]>> = {
   integral: ["int", "iint", "iiint", "oint"].flatMap((kind) => yesNo.map((limits) => ({ kind, limits }))),
   matrix: MATRIX_ENVS.flatMap((env) => [[1, 1], [2, 3], [6, 6]].map(([rows, cols]) => ({ env, rows: rows!, cols: cols! }))),
   cases: yesNo.flatMap((conditions) => [1, 3].map((rows) => ({ rows, conditions }))),
+  // With one row there is no place between rows, so words are a setting only from two rows on.
+  aligned: [{ rows: 1, text: false }, { rows: 3, text: false }, { rows: 2, text: true }, { rows: 3, text: true }],
   calculation: yesNo.flatMap((numbers) => [1, 4].map((rows) => ({ rows, numbers }))),
   reaction: ARROWS.flatMap((arrow) => yesNo.map((over) => ({ arrow, over }))),
 };

@@ -37,7 +37,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks()
 async function show(p: WorkDigestPort) {
   await act(async () => { root.render(h(WorkDigest, { port: p, documentId: "rad-ogledni-a", summary: SUMMARY, details: { activeEditingMinutes: 45, keyEvents: [] } })); });
 }
-const rows = () => [...host.querySelectorAll("li")].map((li) => li.textContent ?? "");
+const rows = () => [...host.querySelectorAll("details li")].map((li) => li.textContent ?? "");
 
 describe("WorkDigest (NTE-RS-1)", () => {
   it("shows the loading state until both reads answer, then five rows with value and explanation", async () => {
@@ -96,4 +96,37 @@ describe("WorkDigest (NTE-RS-1)", () => {
     await act(async () => { button.click(); });
     expect(host.textContent).toContain(t.copyFailed);
   });
+
+  it("draws five figures; a part that was not read has neither a number nor a picture", async () => {
+    const figure = (id: string) => host.querySelector(`[data-figure="${id}"]`)!;
+    await show(port(Promise.resolve({ kind: "ready", document: DOC })));
+    expect(host.querySelectorAll("[data-figure]")).toHaveLength(5);
+    expect(figure("words").textContent).toBe("4riječi, traži se 2 do 10");
+    expect(figure("words").querySelector('[data-part="wanted"]')!.getAttribute("x")).toBe("16");
+    expect(figure("words").querySelector('[data-part="mark"]')!.getAttribute("x")).toBe("32");
+    expect(figure("time").querySelectorAll("[data-long]")).toHaveLength(1);
+    expect(figure("record").textContent).toBe("Cjelovitzapis pisanja");
+    act(() => root.unmount());
+    root = createRoot(host);
+    await show(port(Promise.resolve({ kind: "unavailable" })));
+    for (const id of ["words", "sources", "lekta"]) {
+      expect(figure(id).textContent).toContain(t.glance.missing);
+      expect(figure(id).querySelector("svg, i")).toBeNull();
+    }
+  });
+});
+
+it("R-53: a figure with a place on the page links there, the others stay text", async () => {
+  await act(async () => { root.render(h(WorkDigest, { port: port(Promise.resolve({ kind: "ready", document: DOC })), documentId: "rad-ogledni-a",
+    summary: SUMMARY, details: null, links: { words: "#kako-je-nastao", record: "#sm-praznine" } })); });
+  expect([...host.querySelectorAll("li[data-figure] a[data-jump]")].map((a) => [a.closest("li")!.getAttribute("data-figure"), a.getAttribute("href")]))
+    .toEqual([["words", "#kako-je-nastao"], ["record", "#sm-praznine"]]);
+});
+
+it("R-27: says the writing time is derived only when a time is shown", async () => {
+  await show(port(Promise.resolve({ kind: "ready", document: DOC })));
+  expect(host.textContent).toContain(t.derived);
+  await act(async () => { root.render(h(WorkDigest, { port: port(Promise.resolve({ kind: "ready", document: DOC })), documentId: "rad-ogledni-a",
+    summary: SUMMARY, details: null })); });
+  expect(host.textContent).not.toContain(t.derived);
 });

@@ -22,7 +22,7 @@ export const thresholdMessages = {
   // No "·" in the interface (DIZ-POPR-TEKST): the percent, then the kind after a comma.
   shown: (percent: number, kind: Strictness) => `${String(percent).replace(".", ",")} %, ${strictness[kind].toLowerCase()}`,
   percent: "Prag (%)",
-  hint: "Prag je cijeli broj od 0 do 100. Iznad strogog praga sažetak piše „prekoračeno”, iznad blagog „za pregled”.",
+  hint: "Prag je cijeli broj od 0 do 100. Iznad strogog praga sažetak piše „prekoračeno”, iznad blagog „za pregled”. Udio se računa po znakovima od svih zabilježenih unosa u radu. Zaštitnog pojasa nema, pa i mala razlika preko praga mijenja oznaku.",
   percentInvalid: "Upišite cijeli broj od 0 do 100.",
   strictnessLabel: "Vrsta praga",
   strictnessPick: "Vrsta praga",

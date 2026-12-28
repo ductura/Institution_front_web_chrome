@@ -40,7 +40,7 @@ const grouped = [
   enrolment(WINTER, "Uvod u oglednu povijest medija", "winter", 5),
   enrolment(WINTER_2, "Ogledna retorika", "winter", 5),
   enrolment(YEAR, "Ogledni jezik i stil", "full_year", 8),
-  // One long word: the h3 title must wrap, not push the page sideways (the mobile run checks the width).
+  // One long word: the title must wrap, not push the page sideways (the mobile run checks the width).
   enrolment(LONG, "Oglednaterminologijakomunikacijskihznanostiidruštvenihmedija", "winter", 5),
 ];
 
@@ -49,12 +49,14 @@ for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile"
     await page.setViewportSize(size);
     await session(page, grouped);
     await page.goto("/aplikacija/student/moji-kolegiji");
-    const winter = page.getByRole("region", { name: "Zimski semestar" });
+    const winter = page.locator('[data-semester="winter"]');
+    await expect(winter.getByRole("heading", { level: 3, name: /Zimski semestar/ })).toBeVisible();
     await expect(winter.getByText("3 kolegija, 15 ECTS")).toBeVisible();
-    await expect(winter.getByRole("heading", { level: 3, name: "Ogledna retorika" })).toBeVisible();
-    const year = page.getByRole("region", { name: "Cijela godina" });
-    await expect(year.getByRole("heading", { level: 3, name: "Ogledni jezik i stil" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Ljetni semestar" })).toHaveCount(0);
+    await expect(winter.getByRole("button", { name: /Ogledna retorika/ })).toBeVisible();
+    const year = page.locator('[data-semester="full_year"]');
+    await expect(year.getByRole("heading", { level: 3, name: /Cijela godina/ })).toBeVisible();
+    await expect(year.getByRole("button", { name: /Ogledni jezik i stil/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Ljetni semestar/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await axe(page);
   });
@@ -63,6 +65,6 @@ for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile"
 test("Moji kolegiji without a semester (an older server) stays the flat list", async ({ page }) => {
   await session(page, [enrolment(WINTER, "Uvod u oglednu povijest medija"), enrolment(YEAR, "Ogledni jezik i stil")]);
   await page.goto("/aplikacija/student/moji-kolegiji");
-  await expect(page.getByRole("heading", { level: 2, name: "Ogledni jezik i stil" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Zimski semestar" })).toHaveCount(0);
+  await expect(page.locator("main li").getByRole("button", { name: /Ogledni jezik i stil/ })).toBeVisible();
+  await expect(page.locator("[data-semester]")).toHaveCount(0);
 });

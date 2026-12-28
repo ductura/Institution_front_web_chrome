@@ -107,11 +107,16 @@ test("submissions: state per work, 'Objavi pripremljeno' for the selection, stat
   await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
   const states = page.getByTestId("objava-state");
   await expect(states).toHaveCount(0);
-  await expect(page.getByTestId("objava-napomena")).toHaveText("Uz rad ovdje piše samo objava koju ste poslali s ove stranice.");
-  await expect(page.getByRole("button", { name: "Objavi pripremljeno" })).toBeDisabled();
+  // The rows fade in; a contrast read during the fade measures the animation, not the text.
+  await expect(page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" })).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  // The note is shown with the publishing itself, once a work is picked.
+  await expect(page.getByTestId("objava-napomena")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Objavi pripremljeno" })).toHaveCount(0);
   await axeClean(page);
 
   await page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" }).check();
+  await expect(page.getByTestId("objava-napomena")).toHaveText("Uz rad ovdje piše samo objava koju ste poslali s ove stranice.");
   const open = page.getByRole("button", { name: "Objavi pripremljeno" });
   await open.focus();
   await page.keyboard.press("Enter");

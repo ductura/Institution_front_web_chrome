@@ -6,6 +6,7 @@ import { expect, type Page } from "@playwright/test";
 import { PREDANI_RAD } from "../../test-fakes/viz-nastavnik";
 import { FIKSNI_DATUM, type Scenarij } from "../../test-fakes/viz-scenariji";
 import type { Screen } from "../a11y/screens";
+import { startWithEditorPanel } from "../open-editor-panel";
 import { generatedServer } from "./server";
 
 export async function otvori(page: Page, screen: Screen, scenarij: Scenarij) {
@@ -26,6 +27,8 @@ export async function otvori(page: Page, screen: Screen, scenarij: Scenarij) {
     if (result === "hang") return undefined;
     return route.fulfill(result);
   });
+  // Compare the full desktop editor with the prototype, respecting existing choices.
+  if (screen.name === "student: rad" && (scenarij === "puno" || scenarij === "prototip")) await startWithEditorPanel(page);
   await page.goto(`/aplikacija${screen.path}`);
   if (scenarij === "ucitavanje") {
     await expect(page.locator("main, body").first()).toBeVisible();

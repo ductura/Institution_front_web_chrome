@@ -36,6 +36,10 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   cite: "Označi tekst koji preuzimaš iz izvora i poveži ga s izvorom.",
   quick: "Dodaj izvor i odmah ga citiraj.",
   phrases: "Akademske fraze (ili upiši /fraza).",
+  align: "Poravnaj odlomak lijevo, po sredini, desno ili obostrano.",
+  footnote: "Dodaj bilješku na dnu stranice.",
+  table: "Umetni tablicu na mjesto kursora.",
+  char: "Umetni znak kojeg nema na tipkovnici.",
   comment: "Dodaj komentar ili pitanje uz označeni tekst.",
   hole: "Označi mjesto koje ćeš provjeriti poslije, pa nastavi pisati.",
   marks: "Zabilježi odlomak kojem se želiš vratiti.",
@@ -51,6 +55,8 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   focus: "Sakrij sve osim lista da se lakše skoncentriraš.",
   commands: "Sve naredbe editora na jednom mjestu.",
   help: "Kratke upute za pisanje u editoru.",
+  history: "Ranije spremljene verzije ovog rada.",
+  read: "Čita rad naglas, uz izbor glasa.",
   more: t.moreDescription,
   blockStyle: t.blockStyleDescription,
 };
@@ -60,10 +66,12 @@ export const TOOL_GROUPS: Readonly<Record<string, string>> = {
   undo: "Pisanje", redo: "Pisanje", blockStyle: "Pisanje", paragraph: "Pisanje", heading1: "Pisanje", heading2: "Pisanje",
   heading3: "Pisanje", bold: "Pisanje", italic: "Pisanje", underline: "Pisanje", strike: "Pisanje",
   sub: "Pisanje", sup: "Pisanje", clean: "Pisanje", look: "Pisanje", marker: "Pisanje", bulletList: "Pisanje", numberedList: "Pisanje",
-  quote: "Pisanje",
+  quote: "Pisanje", align: "Pisanje",
+  footnote: "Izvori i bilješke", table: "Umetanje", char: "Umetanje",
   cite: "Izvori i bilješke", quick: "Izvori i bilješke", comment: "Izvori i bilješke", hole: "Izvori i bilješke", marks: "Izvori i bilješke",
   insert: "Umetanje", convert: "Umetanje", phrases: "Umetanje",
   cntHole: "Provjera i slanje", cntCmt: "Provjera i slanje", cntSrc: "Provjera i slanje", send: "Provjera i slanje",
+  history: "Dokument", read: "Dokument",
   find: "Dokument", view: "Dokument", export: "Dokument", focus: "Dokument", commands: "Dokument", help: "Dokument", more: "Dokument",
 };
 

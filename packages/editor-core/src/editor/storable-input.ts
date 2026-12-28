@@ -38,6 +38,7 @@ import { Fragment, Slice, type Mark, type Node as PmNode } from "@tiptap/pm/mode
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, RemoveMarkStep, Step, StepMap, StepResult, type Mappable } from "@tiptap/pm/transform";
 
+import { stepParts } from "./step-parts";
 import { storableText } from "./storable-text";
 
 const storableInputKey = new PluginKey("storableInput");
@@ -244,7 +245,7 @@ function changedRanges(transactions: readonly Transaction[], doc: PmNode): [numb
       const after = tr.mapping.slice(index + 1);
       const add = (from: number, to: number) => ranges.push([after.map(from, -1), after.map(to, 1)]);
       tr.mapping.maps[index]!.forEach((_oldFrom, _oldTo, from, to) => add(from, to));
-      if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) add(step.from, step.to);
+      for (const part of stepParts(step)) if (part instanceof AddMarkStep || part instanceof RemoveMarkStep) add(part.from, part.to);
     });
   }
   const size = doc.content.size;

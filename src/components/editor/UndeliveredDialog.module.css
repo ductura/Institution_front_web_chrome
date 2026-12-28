@@ -1,0 +1,27 @@
+/* OPORAVAK-SLANJA: the text of this device straight in the dialog, then the choices as rows under a rule. */
+.text {
+  margin-block: 35px 27px;
+  font: 1.08rem/1.5 var(--serif, Newsreader, Georgia, serif);
+}
+
+/* The legend is of use only when the server holds something this device does not. */
+.text:not([data-both]) [data-diff-legend] {
+  display: none;
+}
+
+.text ins {
+  background: #66bd844d;
+  text-decoration: none;
+}
+
+.text del {
+  background: #da806b4d;
+}
+
+.choices {
+  border-block-start: 1px solid var(--line);
+}
+
+.choices > button[type="button"] {
+  padding-inline: 0;
+}

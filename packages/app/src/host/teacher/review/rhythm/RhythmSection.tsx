@@ -19,17 +19,19 @@ import styles from "./RhythmSection.module.css";
  */
 export default function RhythmSection({ documentId, call = readRhythm, plain = false }: {
   documentId: string; call?: RhythmCall;
-  /** Inside a window: no card of its own. */
+  /** Inside a window: no card of its own, and one line until it is opened. */
   plain?: boolean;
 }) {
-  const [state, setState] = useState<RhythmState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const request = useMemo(() => ({ documentId, call, attempt }), [documentId, call, attempt]);
+  const [result, setResult] = useState<{ request: typeof request; state: RhythmState } | null>(null);
   useEffect(() => {
     let active = true;
-    setState({ kind: "loading" });
-    void call(documentId).then((read) => { if (active) setState(read); }, () => { if (active) setState({ kind: "unavailable" }); });
+    const finish = (state: RhythmState) => { if (active) setResult({ request, state }); };
+    void request.call(request.documentId).then(finish, () => finish({ kind: "unavailable" }));
     return () => { active = false; };
-  }, [call, documentId, attempt]);
+  }, [request]);
+  const state: RhythmState = result?.request === request ? result.state : { kind: "loading" };
   return <RhythmView plain={plain} state={state} onRetry={() => setAttempt((n) => n + 1)} />;
 }
 
@@ -48,6 +50,7 @@ export function RhythmView({ state, onRetry, plain = false }: { state: RhythmSta
   const [pages, setPages] = useState(1);
   const rows = useMemo(() => (state.kind === "ready" ? rowsOf(state.bursts, region) : []), [state, region]);
   const shown = visibleRows(rows, pages);
+  if (state.kind === "off") return null;
   const body = (
       <div data-part="rhythm" data-state={state.kind}>
         <p className="note">{t.intro}</p>
@@ -61,6 +64,7 @@ export function RhythmView({ state, onRetry, plain = false }: { state: RhythmSta
           </>
           : rows.length === 0 ? <p className="note">{t.empty}</p>
           : <>
+            <p>{t.usual}</p>
             <p className="meta">{t.part}</p>
             <DataTable caption={t.caption(shown.length, rows.length)} columns={COLUMNS} rows={shown} rowKey={(row) => row.id} empty={t.empty} />
             {shown.length < rows.length && <Button tone="secondary" onClick={() => setPages((n) => n + 1)}>{t.more}</Button>}
@@ -68,6 +72,9 @@ export function RhythmView({ state, onRetry, plain = false }: { state: RhythmSta
       </div>
   );
   return plain
-    ? <section aria-labelledby="rhythm-h" aria-busy={state.kind === "loading"}><h2 id="rhythm-h" className={styles.title}>{t.title}</h2>{body}</section>
+    ? <section aria-labelledby="rhythm-h" aria-busy={state.kind === "loading"}><details className={styles.fold}>
+        <summary><h2 id="rhythm-h">{t.title}</h2><span>{t.lead}</span></summary>
+        {body}
+      </details></section>
     : <WorkPanel id="rhythm-h" title={t.title} level={2} busy={state.kind === "loading"}>{body}</WorkPanel>;
 }

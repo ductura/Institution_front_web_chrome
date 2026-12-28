@@ -2,12 +2,16 @@
 
 // ED-102 (prototype toolbar2.js menu-marks): "Oznake" on the bar lists the marked paragraphs, jumps to one, takes one
 // off, and "Označi ovaj odlomak" marks the paragraph at the cursor. Only in this browser, for this work.
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
+import { MARKER_PALETTE } from "@/components/editor/addons/marker-palette";
+import { closeDrawer } from "@/components/editor/layout-prefs/open-panel";
 import { useEscLayer } from "@/components/editor/esc-layers";
 
 import { jumpToBlock } from "../right/jump";
+import { jumpToMarker, markerHits, type MarkerDirection } from "./marker-jump";
+import { markerJumpHr as t } from "./marker-jump.hr";
 import { BOOKMARK_VIEW, bookmarkPlugin } from "./bookmark-decorations";
 import { addBookmark, loadBookmarks, placeBookmarks, removeBookmark, saveBookmarks, type Bookmark } from "./bookmarks";
 import { useToolbarActionRequest } from "./palette-request";
@@ -27,10 +31,23 @@ export function markHere(editor: Editor | null, marks: readonly Bookmark[]): { m
   return { marks: done.marks, text: done.result === "added" ? hr.markAdded : done.result === "already" ? hr.markAlready : hr.markNone };
 }
 
+type MarkerNames = { editor: Editor; work: string; selected: string; names: Record<string, string> };
+const colourName = (value: string) => MARKER_PALETTE.find(entry => entry.value === value)?.name ?? value;
+
 export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | null; work: string; toast: (text: string) => void }) {
   const closeOverflow = useContext(CloseToolbarOverflow);
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  // Unlike paragraph bookmarks these names never leave this toolbar instance.
+  const [labels, setLabels] = useState<MarkerNames>();
+  useEffect(() => { setLabels(undefined); }, [editor, work]);
+  const colours = useMemo(() => {
+    if (!open || !editor || editor.isDestroyed) return [];
+    return Array.from(markerHits(editor.state), ([value, hits]) => ({ value, count: hits.length }));
+  }, [open, editor, work]);
+  const active = labels && labels.editor === editor && labels.work === work ? labels : undefined;
+  const names: Record<string, string> = active?.names ?? {};
+  const colour = colours.find(entry => entry.value === active?.selected)?.value ?? colours[0]?.value;
   const [viaMore, setViaMore] = useState(false);
   useEscLayer(open, () => setOpen(false), { popover: true, returnTo: () => anchor.current });
   const [saved, setSaved] = useState<{ work: string; marks: Bookmark[] }>();
@@ -66,6 +83,13 @@ export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | nul
   // "Označi mjesto" in Svi alati marks in one step, as the sample does; the text is never touched.
   useToolbarActionRequest("bookmark", mark, !!editor?.isEditable);
   const placed = open && editor && !editor.isDestroyed ? placeBookmarks(marks, editor.state.doc) : [];
+  const jump = (direction: MarkerDirection) => {
+    if (!editor || !colour) return;
+    setOpen(false);
+    closeOverflow?.();
+    closeDrawer();
+    if (!jumpToMarker(editor, colour, direction)) toast(t.missing);
+  };
   const go = (mark: Bookmark) => {
     setOpen(false);
     if (!editor || editor.isDestroyed) return;
@@ -98,6 +122,30 @@ export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | nul
             </li>
           ))}</ul>
         ) : <p className={styles.empty}>{hr.marksEmpty}</p>}
+        {colour && editor && (
+          <section aria-label={t.title} style={{ padding: "4px 9px 8px", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
+            <h3 className={styles.title} style={{ padding: 0 }}>{t.title}</h3>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <span aria-hidden="true" style={{ backgroundColor: colour, width: 18, height: 18, border: "1px solid var(--rule)", borderRadius: 3 }} />
+              <select aria-label={t.colour} value={colour} style={{ flex: 1, minWidth: 0, minHeight: "var(--target)", font: "inherit" }}
+                onChange={event => setLabels({ editor, work, selected: event.currentTarget.value, names })}>
+                {colours.map(({ value, count }) => <option key={value} value={value}>
+                  {t.option(names[value]?.trim() || colourName(value), count)}
+                </option>)}
+              </select>
+            </div>
+            <label>{t.name}
+              <input type="text" autoComplete="off" maxLength={48} value={names[colour] ?? ""} placeholder={colourName(colour)}
+                style={{ display: "block", width: "100%", boxSizing: "border-box", minHeight: "var(--target)" }}
+                onChange={event => setLabels({ editor, work, selected: colour, names: { ...names, [colour]: event.currentTarget.value } })} />
+            </label>
+            <small>{t.temporary}</small>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <Button tone="quiet" onClick={() => jump("previous")}>{t.previous}</Button>
+              <Button tone="quiet" onClick={() => jump("next")}>{t.next}</Button>
+            </div>
+          </section>
+        )}
       </Popover>
     </>
   );

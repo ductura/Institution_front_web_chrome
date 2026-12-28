@@ -64,7 +64,7 @@ describe("teacher playback of the opened submission", () => {
     expect(await loadSubmittedReplay(target, () => true, mismatch)).toEqual({ kind: "unavailable" });
     const earlier = jcsOf(startNode);
     const wrong = replies({ ...payload, artifactSha256: sha(earlier) });
-    expect(await loadSubmittedReplay({ ...target, document: earlier }, () => true, wrong)).toEqual({ kind: "unavailable" });
+    expect(await loadSubmittedReplay({ ...target, document: earlier }, () => true, wrong)).toEqual({ kind: "damaged", part: 1, parts: 1 });
     expect(wrong).toHaveBeenCalledTimes(3);
   });
 

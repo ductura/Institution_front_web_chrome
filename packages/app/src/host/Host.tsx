@@ -7,6 +7,7 @@ import { RouteLoading, ThemeSwitch } from "@ductura/ui";
 
 import { BASE, nextPath, type Base } from "../bases";
 import { hostRoute, internalRoute, publicPage, type Page } from "../routes";
+import { leaveWork } from "./leave-work";
 import { useLocale } from "../i18n";
 import { HostContext } from "./context";
 import { useDocumentTitle } from "./document-title";
@@ -42,7 +43,7 @@ function HostInner({ base, detail, children }: { base: Base; detail: string | nu
 
   const navigate = useCallback((to: string, replace = false) => {
     if (replace) router.replace(nextPath(base, to));
-    else router.push(nextPath(base, to));
+    else leaveWork(() => router.push(nextPath(base, to)), to);
   }, [base, router]);
 
   useEffect(() => {

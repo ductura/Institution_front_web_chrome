@@ -137,6 +137,8 @@ describe("N09Player: a session played alone that ends on a mark", () => {
 describe("N09Player: a later session played alone, after a session that ends on a mark", () => {
   it("shows the sheet as the session found it, with nothing of the paste before it marked or said as the change shown", async () => {
     const host = await mount();
+    // The inline session sheet has its own independent highlight.
+    const focusedParagraph = () => host.querySelector('[data-rp-window] [data-focus="on"]');
     const status = () => host.querySelector("[role=status]")!;
     const card = () => host.querySelector(`[aria-label="${m.panelTitle}"] section`);
     const marked = () => host.querySelector(`[aria-label="${m.marksLabel}"] [aria-current]`);
@@ -148,7 +150,7 @@ describe("N09Player: a later session played alone, after a session that ends on 
     expect(shown(host)).toBe(m.sliderValue(2, 3));
     expect(card()!.textContent).toContain(m.eventPaste);
     expect(marked()).not.toBeNull();
-    expect(host.querySelector('[data-focus="on"]')).not.toBeNull();
+    expect(focusedParagraph()).not.toBeNull();
     expect(status().textContent).toContain(m.sourceLead);
     press(bar, "End");
     // Session 2 played alone holds one step before its first change, which is that same change 2.
@@ -158,7 +160,7 @@ describe("N09Player: a later session played alone, after a session that ends on 
     expect(lane(host, 2).getAttribute("aria-label")).toBe(m.laneStop(2));
     expect(card()).toBeNull();
     expect(marked()).toBeNull();
-    expect(host.querySelector('[data-focus="on"]')).toBeNull();
+    expect(focusedParagraph()).toBeNull();
     expect(status().textContent).not.toContain(m.sourceLead);
     expect(status().textContent!.trim()).toBe(m.sliderValue(2, 3));
     // The sheet still holds what session 1 left, the pasted words included.
@@ -166,7 +168,7 @@ describe("N09Player: a later session played alone, after a session that ends on 
     // Paused in the hold it stays so.
     act(() => lane(host, 2).click());
     expect(card()).toBeNull();
-    expect(host.querySelector('[data-focus="on"]')).toBeNull();
+    expect(focusedParagraph()).toBeNull();
     act(() => lane(host, 2).click());
     await run();
     expect(shown(host)).toBe(m.sliderValue(3, 3));
@@ -174,7 +176,7 @@ describe("N09Player: a later session played alone, after a session that ends on 
     press(bar, "ArrowLeft");
     expect(shown(host)).toBe(m.sliderValue(2, 3));
     expect(card()!.textContent).toContain(m.eventPaste);
-    expect(host.querySelector('[data-focus="on"]')).not.toBeNull();
+    expect(focusedParagraph()).not.toBeNull();
     expect(status().textContent).toContain(m.sourceLead);
   });
 });

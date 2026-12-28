@@ -6,7 +6,7 @@ import { EDIT_STEP_FORMAT_V4 } from "../document/document/edit-step";
 import { canonicalizeJcs } from "../document/forensics/jcs";
 import {
   REVISION_ZERO_NODE_ID, REVISION_ZERO_V3_JCS, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_JCS, REVISION_ZERO_V4_SHA256,
-  revisionZeroDocumentV3, revisionZeroDocumentV4,
+  REVISION_ZERO_V5_SHA256, revisionZeroDocumentV3, revisionZeroDocumentV4,
 } from "../document/document/revision-zero";
 import type { CanonicalDocumentV4 } from "../document/document/schema";
 import { v4Of, verifyWorkOpening } from "../serverSync/work-opening";
@@ -107,6 +107,22 @@ describe("KR-V4-WEB part 2: a confirmed v4 work is opened and journalled", () =>
     const meta = await journal.saveUncovered(DOC, writtenV4() as unknown as VersionedDocument, "gap", LATER, 0, work);
     expect(meta.evidenceStopped).toBe("gap");
     expect((await raw(journal).table("snapshots").get(DOC))?.document).toEqual(writtenV4());
+  });
+});
+
+describe("a restored version is still owed its label when the work is opened again", () => {
+  it.each([[4, REVISION_ZERO_V4_SHA256, {}], [5, REVISION_ZERO_V5_SHA256, { align: "center", indent: 2 }]] as const)("in a v%i work", async (version, zero, layout) => {
+    const written = writtenV4();
+    const jcs = canonicalizeJcs({ ...written, schemaVersion: version, nodes: [{ ...written.nodes[0]!, ...layout }] } as never);
+    const opened = opening(jcs, { currentRevision: 3, lastSequenceTo: 5, headSegmentHash: OTHER_HASH });
+    const work = (await verifyWorkOpening(DOC, opened, { documentId: DOC, sha256: zero }))!;
+    expect(work.schemaVersion).toBe(version);
+    const journal = kit.open();
+    await journal.startEvidence(DOC, opened, UTC, work);
+    const intent = { documentId: DOC, segmentHash: OTHER_HASH, fromRevision: 1, confirmedRevision: 3 };
+    await raw(journal).table("timings").put({ segmentHash: OTHER_HASH, documentId: DOC, sequenceFrom: 5, events: [{ sequence: 5, stepOffsetsMs: [0] }] });
+    await raw(journal).table("restoreIntents").put(intent);
+    expect(await journal.readRestoreIntents(DOC, work)).toEqual([intent]);
   });
 });
 

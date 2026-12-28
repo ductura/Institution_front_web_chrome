@@ -12,14 +12,16 @@ const IN = (group: PaletteGroup, ids: readonly string[]): [string, PaletteGroup]
 
 const OURS: Record<string, PaletteGroup> = Object.fromEntries([
   ...IN("Rad", ["history", "replay", "compare", "rules", "importText", "importFile", "aiDeclaration"]),
-  ...IN("Pogled", ["focus", "reading", "shortcuts", "firstSteps", "customise", "stats", "tab:review", "tab:work", "outline", "spellingToggle", "spellingNext", "role"]),
+  ...IN("Pogled", ["focus", "reading", "shortcuts", "firstSteps", "customise", "stats", "tab:review", "tab:work", "outline", "spellingToggle", "spellingNext"]),
   ...IN("Uz tekst", ["find", "findList", "jumpBack", "jumpForward", "comment", "nextComment", "prevComment", "tab:sources", "tab:comments", "tab:assistant", "notes", "timer", "noteSelf", "writingStart", "writingEnd"]),
   ...IN("Pregled", ["nextChange", "prevChange", "textHelp", "defenceSkeleton"]),
-  ...IN("Dokument", ["docx", "print", "copy", "sheetToc"]),
-  ...IN("Pisanje", ["paragraph", "heading1", "heading2", "heading3", "chapter", "stash", "dictate", "phrase"]),
-  ...IN("Umetanje", ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "specialChar"]),
-  ...IN("Oblikovanje", ["undo", "redo", "bold", "italic", "underline", "bulletItem", "numberedList", "quote", "toQuote", "toFootnote", "convert", "toTable", "cleanText",
-    "moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock", "caseUp", "caseLow", "caseFirst"]),
+  ...IN("Dokument", ["docx", "print", "copy", "sheetToc", "saveCopy"]),
+  ...IN("Pisanje", ["paragraph", "heading1", "heading2", "heading3", "chapter", "stash", "dictate", "phrase", "variantKeep", "variantAsk"]),
+  ...IN("Umetanje", ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "specialChar",
+    "findSource", "editCite", "removeCite", "chartBar", "chartLine"]),
+  ...IN("Oblikovanje", ["undo", "redo", "cut", "bold", "italic", "underline", "bulletItem", "numberedList", "quote", "toQuote", "toFootnote", "convert", "toTable", "cleanText",
+    "sortBlocksUp", "sortBlocksDown", "moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock", "caseUp", "caseLow", "caseFirst",
+    "quoteBack", "openLink", "openObject", "removeObject", "caption", "imagePlacement", "imageReplace", "tableToText"]),
 ]);
 
 /** A command the sample has stands in the sample's group (first one, where it lists it twice); our own extras keep the group above. */

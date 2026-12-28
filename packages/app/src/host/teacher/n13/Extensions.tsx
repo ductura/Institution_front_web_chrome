@@ -9,6 +9,7 @@ import { decideDeadlineRequest, readDeadlineRequests, type DeadlineRequest, type
 import { zagrebInstant } from "../../../../../../src/lib/i18n/zagreb";
 import { useHost } from "../../context";
 import { actionsHr } from "../../shared/actions/messages.hr";
+import { LoadAlert } from "../../states/States";
 import { NO_GROUP, personLabels } from "../../shared/person-labels";
 import { leafDate } from "../../student/home/format";
 import { readLateExceptions, type LateExceptionRecord } from "../assignment-facts/late-exception";
@@ -200,7 +201,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
       {data !== null && (
         <>
           {context && deadlinePassed(context, Date.now()) && (
-            <div className="banner" role="status">
+            <div className={styles.passed} role="status">
               <p><b>{text.passedTitle}</b> {text.passedBody}</p>
               <p className="note">{text.exceptionNote}</p>
             </div>
@@ -282,10 +283,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
               )}
             </div>
               {data.extensions === null ? (
-                <>
-                  <p className="note" role="alert">{text.listUnavailable}</p>
-                  <div className="sb-acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
-                </>
+                <LoadAlert body={text.listUnavailable} retry={{ label: text.retry, onRetry: () => setAttempt((n) => n + 1) }} />
               ) : data.extensions.length === 0 ? <p className="note">{text.empty}</p> : (
                 <>
                   {filterByStudent(data.extensions, filter).length === 0 ? <p className="note">{text.filterEmpty}</p> : (
@@ -315,10 +313,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
           <section className={styles.records} aria-label={text.lateTitle}>
             <h2>{text.lateTitle}</h2>
               {late === null ? <p className="note" role="status">{text.loading}</p> : late === "unavailable" ? (
-                <>
-                  <p className="note" role="alert">{text.lateUnavailable}</p>
-                  <div className="sb-acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
-                </>
+                <LoadAlert body={text.lateUnavailable} retry={{ label: text.retry, onRetry: () => setAttempt((n) => n + 1) }} />
               ) : late.length === 0 ? <p className="note">{text.lateEmpty}</p> : (
                 <CalmRows label={text.lateTitle}>
                   {late.map((e) => {

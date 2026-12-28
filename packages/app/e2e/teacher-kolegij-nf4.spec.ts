@@ -211,24 +211,24 @@ test("NZ-11: the roster filters by state, orders by surname or by state and coun
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
   await expect(page.getByText(/poredan po prezimenu ili po stanju rada, nikad po brojevima/)).toBeVisible();
-  await expect(page.getByTestId("n04-not-started")).toHaveText("Nije započelo: 1");
   await expect(shown(page)).toHaveText(["Ana Babić, Grupa 2", "Iva Horvat, Grupa 2", "Luka Zorić, Grupa 2"]);
-  const state = page.getByLabel("Stanje");
-  await expect(state.locator("option")).toHaveText(["Sva stanja (3)", "Nije započelo (1)", "Piše (1)", "Predano (1)", "Nakon roka (1)", "Dorada (0)"]);
-  // By keyboard: the arrow keys on the focused select choose, nothing else moves.
-  await state.focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(state).toHaveValue("notStarted");
+  const states = page.getByRole("group", { name: "Brzi odabir studenata" }).getByRole("button");
+  await expect(states).toHaveText([/^Svi.*3$/, /^Predano.*1$/, /^U pisanju.*1$/, /^Nije započelo.*1$/, /^Nakon roka.*1$/, /^Dorada.*0$/]);
+  // By keyboard: a focused filter is chosen with Enter, nothing else moves.
+  const state = (name: string) => states.filter({ hasText: new RegExp(`^${name}`) });
+  await state("Nije započelo").focus();
+  await page.keyboard.press("Enter");
+  await expect(state("Nije započelo")).toHaveAttribute("aria-pressed", "true");
   await expect(shown(page)).toHaveText(["Luka Zorić, Grupa 2"]);
-  await state.selectOption("late");
+  await state("Nakon roka").click();
   await expect(shown(page)).toHaveText(["Ana Babić, Grupa 2"]);
-  await state.selectOption("revision");
+  await state("Dorada").click();
   await expect(page.getByText("Nijedan student ne odgovara odabranom prikazu.")).toBeVisible();
-  await state.selectOption("");
+  await state("Svi").click();
   await page.getByRole("button", { name: /^Poredak: / }).click();
   await page.getByRole("group", { name: "Poredak", exact: true }).getByRole("button", { name: /^Po stanju/ }).click();
   await expect(shown(page)).toHaveText(["Luka Zorić, Grupa 2", "Iva Horvat, Grupa 2", "Ana Babić, Grupa 2"]);
-  await expect(page.getByTestId("n04-not-started")).toHaveText("Nije započelo: 1");
+  await expect(state("Nije započelo")).toHaveText(/1$/);
 });
 
 test("the roster says that revisions were not read instead of \"Dorada (0)\", and reads them again", async ({ page }) => {
@@ -237,17 +237,17 @@ test("the roster says that revisions were not read instead of \"Dorada (0)\", an
   // An outage closes both versions of the route: a 503 of the first one alone means withheld names (ARH-S8c).
   await page.route(new RegExp(`/api/v1/teacher/assignments/${A2}/follow-up(-v2)?$`), (route) => down ? route.fulfill(json({ code: "unavailable" }, 503)) : route.fallback());
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
-  const state = page.getByLabel("Stanje");
-  await expect(state.locator("option").last()).toHaveText("Dorada: nedostupno");
+  const revision = page.getByRole("group", { name: "Brzi odabir studenata" }).getByRole("button", { name: /^Dorada/ });
+  await expect(revision).toHaveText("Dorada: nedostupno");
   const note = page.getByTestId("n04-unread");
   await expect(note).toContainText("Podaci o doradi nisu učitani. Popis zato možda ne prikazuje sve.");
-  await state.selectOption("revision");
+  await revision.click();
   await expect(page.getByText("Nijedan student ne odgovara odabranom prikazu.")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Studenti", exact: true })).toBeVisible();
   expect(await axe(page)).toEqual([]);
   down = false;
   await note.getByRole("button", { name: "Pokušaj ponovno" }).click();
-  await expect(state.locator("option").last()).toHaveText("Dorada (0)");
+  await expect(revision).toHaveText(/^Dorada.*0$/);
   await expect(note).toHaveCount(0);
   await expect(page.getByText("Nijedan student ne odgovara odabranom prikazu.")).toBeVisible();
 });
@@ -409,7 +409,7 @@ for (const width of [390, 1280]) {
 
       await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
       await setTheme(page, theme);
-      await page.getByLabel("Stanje").selectOption("late");
+      await page.getByRole("group", { name: "Brzi odabir studenata" }).getByRole("button", { name: /^Nakon roka/ }).click();
       await expect(shown(page)).toHaveText(["Ana Babić, Grupa 2"]);
       expect(await axe(page)).toEqual([]);
       await noScroll();

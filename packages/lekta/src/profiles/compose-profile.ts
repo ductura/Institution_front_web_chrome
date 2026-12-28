@@ -17,7 +17,7 @@
  */
 import { BASE_PROFILES, FPZG_PARTIAL } from './profile-registry';
 import { normalizeCheckFlags } from './profile-baseline';
-import { applyBakedAdvisory } from './profile-runtime-maps';
+import { applyBakedAdvisory, sectionInsertRules } from './profile-runtime-maps';
 import { demotionProtectedBy } from './advisory-levers';
 import { citationMeta } from '../citations/citation-meta';
 import { accessDateDependsOnStyle, requiresCitationChoice } from '../citations/choice-policy';
@@ -118,6 +118,8 @@ export function composeAnalysisProfile(input: ComposeProfileInput): Record<strin
       delete base.coverMarginsCm;
     }
     deepMerge(base, overlay);
+    // Nalaz o opsegu kaze "katedarski" samo kad je raspon stvarno propisala katedra.
+    if (overlay.charMin || overlay.charMax) base.charRangeFromDepartment = true;
   }
 
   normalizeCheckFlags(base as never);
@@ -155,6 +157,9 @@ export function composeAnalysisProfile(input: ComposeProfileInput): Record<strin
   // Izuzete su samo vrijednosti koje su zadali katedra ili mentor. Ostale preporuke
   // (npr. format papira ili numeriranje) i dalje ne utječu na ocjenu.
   if (definition) applyBakedAdvisory(base, definition.id, protectedIds);
+
+  // Analiza trci u workeru bez repair unosa, pa joj samo ovo kaze nudi li se umetanje dijelova i gdje ide.
+  if (definition) Object.assign(base, sectionInsertRules(definition.id));
 
   return base;
 }

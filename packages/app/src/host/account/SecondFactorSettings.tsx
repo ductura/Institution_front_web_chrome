@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { Button, Card, KeyValueList, PageState } from "@ductura/ui";
+import { Button, KeyValueList, PageState } from "@ductura/ui";
 
 import { readSession } from "../../../../../src/client/api.ts";
 
 import { secondFactorMessages as auth } from "../auth/messages.hr";
 import { secondFactorPort, type SecondFactorPort, type StateRead } from "../auth/second-factor";
 import { useStepUp } from "../auth/StepUp";
+import { Pane } from "../settings/pane/Pane";
 import { Enrolment } from "./Enrolment";
 import { accountSecondFactorMessages as t } from "./messages.hr";
 import { RecoveryCodes } from "./RecoveryCodes";
@@ -28,7 +29,11 @@ export function showsSection(read: StateRead, studentOnly: boolean): boolean {
  * (Enrolment). On: the state and the recovery codes left, and new recovery codes behind the extra
  * confirmation (useStepUp), shown once. Locked: says so. A server without the routes (404) shows nothing.
  */
-export function SecondFactorSettings({ port, studentOnly }: { port?: SecondFactorPort; studentOnly?: boolean }) {
+export function SecondFactorSettings({ port, studentOnly, onShown }: {
+  port?: SecondFactorPort; studentOnly?: boolean;
+  /** Whether there is anything to show this person, so the settings' index can name the section. */
+  onShown?: (shown: boolean) => void;
+}) {
   const own = useMemo(() => port ?? secondFactorPort(), [port]);
   const stepUp = useStepUp(own);
   const [read, setRead] = useState<StateRead | null>(null);
@@ -75,7 +80,12 @@ export function SecondFactorSettings({ port, studentOnly }: { port?: SecondFacto
     else setError(auth.failure[answer.reason]);
   };
 
-  if (read !== null && onlyStudent !== null && !showsSection(read, onlyStudent)) return null;
+  const shown = read === null || onlyStudent === null ? undefined : showsSection(read, onlyStudent);
+  useEffect(() => {
+    if (shown !== undefined) onShown?.(shown);
+  }, [shown, onShown]);
+
+  if (shown === false) return null;
   const body = () => {
     if (read === null || onlyStudent === null) return <PageState kind="loading" label={t.loading} />;
     if (read.kind !== "ready") {
@@ -107,10 +117,9 @@ export function SecondFactorSettings({ port, studentOnly }: { port?: SecondFacto
   };
   return (
     <div id="dvostruka-potvrda">
-      <Card level={2} title={t.heading}>
-        <p>{t.intro}</p>
+      <Pane title={t.heading} hint={t.intro}>
         {body()}
-      </Card>
+      </Pane>
     </div>
   );
 }

@@ -11,10 +11,10 @@ import { searchMessages as sm } from "./search.messages.hr";
  * taken out afterwards. A click, or Enter on the chosen one (the first until an arrow chooses another), jumps to that change
  * and closes the dialog.
  */
-export function Search({ index, kinds, placeOf, onJump, onClose }: {
-  index: SearchIndex; kinds: ReadonlyMap<number, LookKind>; placeOf: (blockId: string) => string; onJump: (change: number) => void; onClose: () => void;
+export function Search({ initialQuery = "", index, kinds, placeOf, onJump, onClose }: {
+  initialQuery?: string; index: SearchIndex; kinds: ReadonlyMap<number, LookKind>; placeOf: (blockId: string) => string; onJump: (change: number) => void; onClose: () => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);

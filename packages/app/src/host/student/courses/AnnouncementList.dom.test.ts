@@ -89,7 +89,9 @@ describe("AnnouncementList (student)", () => {
     await act(async () => more(host)!.click());
     expect(host.querySelectorAll('[data-testid="objava"]')).toHaveLength(1);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("trenutačno nisu dostupne");
-    expect(more(host)).toBeDefined();
+    // One action, in the same row as the sentence.
+    expect(host.querySelector('[role="alert"]')?.parentElement?.contains(more(host)!)).toBe(true);
+    expect([...host.querySelectorAll("button")].filter((b) => b.textContent?.startsWith("Prikaži starije"))).toHaveLength(1);
   });
 
   it("reads again when the parent's version changes", async () => {

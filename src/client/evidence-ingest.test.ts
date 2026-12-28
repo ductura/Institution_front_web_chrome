@@ -162,6 +162,21 @@ describe("F-8 3c: the commit envelope", () => {
     expect(none.calls).toEqual([]);
   });
 
+  it("sends the mark of steps that were not received only when it is set, and keeps any other value on the device", async () => {
+    const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+    await commitEvidence({ ...INPUT, stepsNotReceived: true }, fetchImpl);
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(Object.keys(body).sort()).toEqual(["baseRevision", "clientTransactionId", "document", "documentId", "segments", "stepsNotReceived"]);
+    expect(body.stepsNotReceived).toBe(true);
+
+    const none = scripted();
+    for (const value of [false, null, 1, "true"]) {
+      const input = { ...INPUT, stepsNotReceived: value } as unknown as Parameters<typeof commitEvidence>[0];
+      expect(await commitEvidence(input, none.fetchImpl)).toEqual({ status: "invalid" });
+    }
+    expect(none.calls).toEqual([]);
+  });
+
   it("a refusal before the body sends the same resolution once more, never a second one (SRV txid_reused)", async () => {
     const resolution = { kind: "keep_local", conflictBaseRevision: 0 } as const;
     const { calls, fetchImpl } = scripted(json(426, { status: "upgrade_required" }), committed("committed", BASE.revision, trusted.sign({})));
@@ -642,6 +657,16 @@ describe("F-8 3c: the open route", () => {
     expect(await openWork(ASSIGNMENT, scripted(json(http, body)).fetchImpl)).toEqual({ status });
   });
 
+  // ED-POB-63: a tab left open while the server moved on. A form this page does not know is never read as another one.
+  it.each([
+    ["a newer version", { workSchemaVersion: 6 }, { status: "upgrade_required" }],
+    ["a newer version of a shape this page cannot read", { workSchemaVersion: 7, document: { parts: [] } }, { status: "upgrade_required" }],
+    ["the version this page knows without its revision zero", { workSchemaVersion: 5 }, { status: "unavailable" }],
+    ["a version that is no number", { workSchemaVersion: "6" }, { status: "unavailable" }],
+  ])("opens nothing for %s", async (_name, fields, outcome) => {
+    expect(await openWork(ASSIGNMENT, scripted(json(200, openBody(fields))).fetchImpl)).toEqual(outcome);
+  });
+
   it("no network is unavailable and says so (ED-01b: the page offers to try again)", async () => {
     expect(await openWork(ASSIGNMENT, scripted(new TypeError("offline")).fetchImpl)).toEqual({ status: "unavailable", offline: true });
   });
@@ -776,7 +801,7 @@ describe("WEB-ER: unreadable commit responses through the drain runner", () => {
       expect((await journal.read(DOC)).pending).toMatchObject([{ tx: { clientTransactionId: INPUT.clientTransactionId } }]);
       expect(protocol).toMatchObject({ version: "2", agreed: false, probe: null });
     }
-    expect(await runner.step(DOC)).toEqual({ kind: "sent", state: "SYNCED", ackedRevision: BASE.revision });
+    expect(await runner.step(DOC)).toEqual({ kind: "sent", state: "SYNCED", ackedRevision: BASE.revision, acceptedAt: "2026-10-03T06:05:00.000Z" });
     expect((await journal.read(DOC)).pending).toEqual([]);
     expect(protocolsOf(calls)).toEqual(["2", "2", "2"]);
     const bodies = calls.map(({ init }) => init.body as string);

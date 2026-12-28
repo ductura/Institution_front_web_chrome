@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // VIZ-UPIS-KODOM: enrolling by code is a quiet fallback. Every place opens the one existing flow (/upis), and
-// the page offers it once at its foot, with no menu that repeats it. Invented data only.
+// the page offers it once beside its title, with no menu that repeats it. Invented data only.
 import axe from "axe-core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -14,10 +14,11 @@ vi.mock("./read", async (original) => ({
   readCourses: vi.fn(),
   readExtensions: vi.fn(async () => new Map()),
 }));
-vi.mock("@/client/api", async (original) => ({ ...(await original<object>()), createApi: () => ({}), goToSignIn: () => undefined }));
+vi.mock("@/client/api", async (original) => ({ ...(await original<object>()), createApi: () => async () => ({ kind: "unavailable" }), goToSignIn: () => undefined }));
 import { HostContext, type HostValue } from "../../context";
 import { MyCoursesPage } from "./CoursesPages";
-import { AddCourseSlot, SyncLine, UnrecognisedNotice } from "./EnrolFallback";
+import look from "../look/look.module.css";
+import { UnrecognisedNotice } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -38,29 +39,8 @@ async function mount(node: ReturnType<typeof h>) {
 const violations = async (host: HTMLElement) =>
   (await axe.run(host, { runOnly: { type: "tag", values: TAGS }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
 
-describe("the other quiet places all open the same flow", () => {
-  it("place 4: says where the courses come from without inventing a time, and the link goes to /upis", async () => {
-    const host = await mount(h(SyncLine, { base: "/aplikacija" }));
-    expect(host.textContent).toContain(t.fromIsvu);
-    expect(host.textContent).not.toMatch(/osvježeno/);
-    await act(async () => { host.querySelector<HTMLButtonElement>("button")!.click(); });
-    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
-  });
-
-  it("place 4: with a time it says when", async () => {
-    const host = await mount(h(SyncLine, { base: "/aplikacija", syncedAt: "danas u 7:14" }));
-    expect(host.textContent).toContain("Iz ISVU-a, osvježeno danas u 7:14.");
-  });
-
-  it("place 5: the dashed slot goes to /upis", async () => {
-    const host = await mount(h(AddCourseSlot, { base: "/aplikacija" }));
-    const slot = host.querySelector<HTMLButtonElement>("button")!;
-    expect(slot.textContent).toBe(t.addSlot);
-    await act(async () => { slot.click(); });
-    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
-  });
-
-  it("place 8: draws nothing without a signal, and with one names it and goes to /upis", async () => {
+describe("the notice about courses ISVU did not recognise", () => {
+  it("draws nothing without a signal, and with one names it and goes to /upis", async () => {
     for (const count of [undefined, null, 0, Number.NaN]) {
       const none = await mount(h(UnrecognisedNotice, { base: "/aplikacija", count }));
       expect(none.textContent).toBe("");
@@ -86,33 +66,16 @@ describe("the courses page", () => {
     return mount(h(HostContext.Provider, { value: HOST }, h(MyCoursesPage, props)));
   }
 
-  it("offers enrolling at the foot with one button, and no menu that holds only the same thing", async () => {
-    const host = await page(read);
-    expect(host.querySelector('[aria-haspopup="menu"]')).toBeNull();
-    const missing = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.missing)!;
-    await act(async () => { missing.click(); });
-    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
-    expect(await violations(host)).toEqual([]);
-  });
-
-  it("has no gold enrol button and no sync line: the slot and \"Nešto nedostaje?\" at the foot, no notice", async () => {
+  it("offers enrolling once, as a quiet button beside the title, with no menu that repeats it", async () => {
     const host = await page(read);
     expect(host.querySelector("h1")).not.toBeNull();
-    // Daniel 6. 12.: no "Kolegiji stižu iz ISVU-a"; the fallback sits after the last course.
-    expect(host.textContent).not.toContain(t.fromIsvu);
-    expect(host.textContent).toContain(t.missing);
-    const course = host.querySelector('section[aria-labelledby="kolegij-c1"]')!;
-    const missing = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.missing)!;
-    expect(course.compareDocumentPosition(missing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(host.querySelector('[data-tone="primary"]')).toBeNull();
-    const slot = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.addSlot);
-    expect(slot).toBeDefined();
+    expect(host.querySelector('[aria-haspopup="menu"]')).toBeNull();
+    const ways = Array.from(host.querySelectorAll("button")).filter((b) => b.textContent === t.enroll);
+    expect(ways).toHaveLength(1);
+    expect(ways[0]!.className).not.toContain(look.main);
     expect(host.textContent).not.toContain(t.unrecognisedOne);
-    // Every place leads to the same flow.
-    for (const button of [slot!, Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.missing)!]) {
-      await act(async () => { button.click(); });
-    }
-    expect(push.mock.calls).toEqual([["/student/upis-u-kolegij"], ["/student/upis-u-kolegij"]]);
+    await act(async () => { ways[0]!.click(); });
+    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
     expect(await violations(host)).toEqual([]);
   });
 
@@ -121,10 +84,49 @@ describe("the courses page", () => {
     expect(host.textContent).toContain(t.unrecognisedOne);
   });
 
-  it("an empty list keeps one quiet (ghost) button, not a gold one", async () => {
+  it("an empty list keeps one quiet button, not a gold one, and no search", async () => {
     const host = await page({ kind: "ready", courses: [], states: null });
-    const enrol = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.enroll)!;
-    expect(enrol.getAttribute("data-tone")).toBe("ghost");
-    expect(host.textContent).not.toContain(t.addSlot);
+    expect(host.textContent).toContain(t.coursesEmpty);
+    const enrol = Array.from(host.querySelectorAll("button")).filter((b) => b.textContent === t.enroll);
+    expect(enrol).toHaveLength(1);
+    expect(enrol[0]!.className).not.toContain(look.main);
+    expect(host.querySelector("input")).toBeNull();
+    expect(await violations(host)).toEqual([]);
+  });
+
+  // VIZ-UPIS-MJESTO-3: the search of the courses; no hit says so and offers the one enrol flow.
+  async function type(host: HTMLElement, text: string) {
+    await act(async () => {
+      const el = host.querySelector<HTMLInputElement>("input")!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, text);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  const names = (host: HTMLElement) => Array.from(host.querySelectorAll("li strong"), (e) => e.textContent);
+
+  it("filters the courses by name without diacritics, opens the hit, and with no hit names the query and opens /upis", async () => {
+    const host = await page({ kind: "ready", states: null, courses: [{ id: "c1", name: "Fonetika i fonologija", assignments: [] }, { id: "c2", name: "Općenito o rječniku", assignments: [] }] });
+    await type(host, "rjecnik");
+    expect(names(host)).toEqual(["Općenito o rječniku"]);
+    expect(host.querySelector("#odabrani-kolegij h2")?.textContent).toBe("Općenito o rječniku");
+    expect(await violations(host)).toEqual([]);
+    await type(host, "Pragmatika");
+    expect(host.textContent).toContain(t.searchNone.replace("{q}", "Pragmatika"));
+    expect(await violations(host)).toEqual([]);
+    const action = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.searchEnrol)!;
+    await act(async () => action.click());
+    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
+  });
+
+  it("tells namesakes apart by their year", async () => {
+    const host = await page({ kind: "ready", states: null, courses: [
+      { id: "c1", name: "Sintaksa hrvatskoga", academicYear: "2024/2025", assignments: [] },
+      { id: "c2", name: "Sintaksa hrvatskoga", academicYear: "2025/2026", assignments: [] },
+    ] });
+    await type(host, "sintak");
+    expect(names(host)).toHaveLength(2);
+    await type(host, "sintak 2025./26.");
+    expect(names(host)).toHaveLength(1);
+    expect(host.querySelector("#odabrani-kolegij")?.textContent).toContain("2025./26.");
   });
 });

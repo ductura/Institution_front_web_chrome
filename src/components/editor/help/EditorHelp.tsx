@@ -91,7 +91,7 @@ export function EditorHelpDialogs({ view, onClose, help, counts, notice, documen
         {notice.instructions}
       </>}
     </Dialog>
-    <Dialog sheet open={view === "recorded"} title={t.recorded} onClose={onClose}>
+    <Dialog sheet page open={view === "recorded"} title={t.recorded} onClose={onClose}>
       <WhatIsRecorded documentId={documentId} assignmentId={assignmentId} />
     </Dialog>
   </>;

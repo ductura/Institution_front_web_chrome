@@ -17,7 +17,8 @@ export type TableChooseDetail = { anchor: GridCell; cell: GridCell } | null;
 
 const CELLS = "td[data-row], th[data-row]";
 const MARK = "data-range-cell";
-const boxOf = (el: HTMLElement): TableRect => ({
+/** The grid lines a drawn cell stands on. */
+export const boxOf = (el: HTMLElement): TableRect => ({
   row: Number(el.getAttribute("data-row")), column: Number(el.getAttribute("data-col")),
   rowSpan: (el as HTMLTableCellElement).rowSpan || 1, columnSpan: (el as HTMLTableCellElement).colSpan || 1,
 });
@@ -56,6 +57,13 @@ export type TableRangeDeps = {
 };
 
 const ARROWS: Partial<Record<string, readonly [number, number]>> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] };
+
+// Only a tab-delimited rectangle is read as TSV. Preserve literal quotes and
+// whitespace that the reader would otherwise interpret as syntax or trim.
+function tsvField(value: string): string {
+  return value.includes('"') || value.trim() !== value || /[\t\r\n]/u.test(value)
+    ? '"' + value.replaceAll('"', '""') + '"' : value;
+}
 
 export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
   let range: Exclude<TableRangeDetail, null> | null = null;
@@ -169,7 +177,7 @@ export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
       if (box.columnSpan > 1) td.colSpan = box.columnSpan;
     }
     event.preventDefault();
-    event.clipboardData.setData("text/plain", lines.map((line) => line.join("\t")).join("\n"));
+    event.clipboardData.setData("text/plain", lines.map(line => line.length === 1 ? line[0] : line.map(tsvField).join("\t")).join("\n"));
     event.clipboardData.setData("text/html", table.outerHTML);
     if (cut) deps.empty(rect);
     dom.dispatchEvent(new CustomEvent<boolean>(TABLE_COPIED_EVENT, { bubbles: true, detail: cut }));
@@ -198,6 +206,7 @@ export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
   return {
     onKey,
     clear,
+    choose,
     /** After the grid is drawn again: the choice stays only while its cells are the same ones and can be changed. */
     redrawn(): void {
       if (range && (!deps.editable() || layout() !== grid)) clear();

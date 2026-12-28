@@ -1,5 +1,7 @@
 "use client";
 
+import { RowAction } from "@ductura/ui";
+
 import step from "../n04/FirstStep.module.css";
 
 import { useEffect, useState } from "react";
@@ -55,10 +57,10 @@ function CourseRow({ course, ports }: { course: TeacherCourse; ports: CourseCode
         <strong data-valid={state?.kind === "valid" || undefined} data-testid="kolegij-kod-stanje">{codeFieldText(role, state)}</strong>
       </div>
       <div className={styles.actions}>
-        <a className={styles.students} href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}
-          aria-label={`${t.students}: ${course.name}`}>{t.students}</a>
+        <RowAction href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}
+          label={`${t.students}: ${course.name}`}>{t.students}</RowAction>
         {role === "holder"
-          ? <a className="btn small" href={appHref(base, issueCodeHref(course))} aria-label={`${t.issueCode}: ${course.name}`}>{t.issueCode}</a>
+          ? <RowAction href={appHref(base, issueCodeHref(course))} label={`${t.issueCode}: ${course.name}`}>{t.issueCode}</RowAction>
           : null}
       </div>
     </li>

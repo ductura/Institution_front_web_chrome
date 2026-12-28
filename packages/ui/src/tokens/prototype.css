@@ -43,6 +43,7 @@
   --fs-xs: 11.5px;
   --fs-sm: 12.5px;
   --fs-ui: 13.5px;
+  --fs-notice: calc(var(--fs-ui) * var(--notice-scale, 1));
   --fs-md: 15px;
   --fs-title-sm: 19px;
   --fs-title: 20px;
@@ -78,7 +79,7 @@
   /* Density by role (decision 3C): airy for students. --dens-row is the min-height of a
      non-interactive list row only; interactive targets stay at --target (44 px). */
   --dens-gap: var(--space-6);
-  --dens-text: 16px;
+  --dens-text: var(--fs-ui);
   --dens-row: var(--space-9);
   --side-w: 64px;
   --radius-card: 10px;
@@ -136,11 +137,8 @@
   --dialog-fill: linear-gradient(165deg, #ffffff14, #ffffff03 38%, #ffffff00);
   --dialog-rim: #ffffff24;
   --dialog-sheen: inset 0 1px 0 #ffffff3d, inset 0 0 40px #ffffff08;
-  /* The light fields behind everything, in the logo's gold and blue. */
-  --ambient:
-    radial-gradient(48vw 48vw at 8% -6%, #c8aa6e38, transparent 70%),
-    radial-gradient(42vw 42vw at 100% 30%, #8fb0e02e, transparent 70%),
-    radial-gradient(38vw 38vw at 45% 110%, #c8aa6e1a, transparent 70%);
+  /* Nothing lies on the ground: one calm colour on every screen, as in the editor (Daniel 26. 12. 2026., look A). */
+  --ambient: linear-gradient(transparent, transparent);
 }
 
 /* TEMA-1: the sign-in and public home page take the light frame too (globals.css). */
@@ -150,7 +148,7 @@
   --p-ai: #a8642a;
   --p-match: #8a7420;
   --p-imp: #6d55a3;
-  /* Glass on paper: a white fill, a graphite rim and a softer float and ambient. */
+  /* Glass on paper: a white fill, a graphite rim and a softer float. */
   --glass-fill: linear-gradient(180deg, #ffffff66, #ffffff26);
   --glass-rim: #2424221c;
   --glass-sheen: inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #2424220a;
@@ -160,10 +158,7 @@
   --dialog-fill: var(--glass-fill);
   --dialog-rim: var(--glass-rim);
   --dialog-sheen: var(--glass-sheen);
-  --ambient:
-    radial-gradient(48vw 48vw at 8% -6%, #c8aa6e24, transparent 70%),
-    radial-gradient(42vw 42vw at 100% 30%, #8fb0e01f, transparent 70%),
-    radial-gradient(38vw 38vw at 45% 110%, #c8aa6e12, transparent 70%);
+  --ambient: linear-gradient(transparent, transparent);
 }
 
 /*
@@ -297,7 +292,9 @@ input[type="radio"] {
 /* VIZ-POLIR-5 (VIZ-PREGLED-MAIN, forms): a bare native control, one with no class of its own,
    looks like .input, so selects, text fields and file pickers match the system and stand at one
    height beside each other. :where() keeps the weight at zero and :not([class]) leaves every
-   styled control alone. The border stays --field-rule (3:1 against the page, WCAG 1.4.11). */
+   styled control alone. The border stays --field-rule (3:1 against the page, WCAG 1.4.11).
+   A select keeps the browser's own arrow, as in the sample paper: a drawn one is a background, and
+   every form that paints its own ground would lose it. */
 :where(
   select:not([class]),
   textarea:not([class]),
@@ -322,17 +319,6 @@ input[type="radio"] {
 :where(textarea:not([class]), input:not([class]))::placeholder {
   color: var(--field-placeholder);
   opacity: 1;
-}
-
-/* Not in the editor's look: there, as in the sample paper, a select keeps the browser's own arrow. */
-:where(select:not([class], [multiple], [size], [data-editor-look] *)) {
-  appearance: none;
-  padding-inline-end: calc(var(--space-2h) + 22px);
-  text-overflow: ellipsis;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: right calc(var(--space-2h) + 6px) center, right var(--space-2h) center;
-  background-size: 6px 6px, 6px 6px;
-  background-repeat: no-repeat;
 }
 
 :where(select:not([class]), textarea:not([class]), input:not([class]))[aria-invalid="true"] {
@@ -432,12 +418,15 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
     block-size: 0;
     overflow: clip;
     overflow-clip-margin: 6px;
-    transition: block-size var(--motion-press) cubic-bezier(0.4, 0, 1, 1), content-visibility var(--motion-press) allow-discrete;
+    transition: block-size var(--motion-press) cubic-bezier(0.4, 0, 1, 1), content-visibility var(--motion-press) allow-discrete, overflow 0s allow-discrete;
   }
 
   :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) details[open]::details-content {
     block-size: auto;
-    transition-duration: var(--motion-feedback);
+    /* A fold that lets its content out (overflow: visible) does so only once it is unfolded. Until then the
+       rows below would slide over the content, and a press would land on the wrong one. */
+    transition-delay: 0s, 0s, var(--motion-feedback);
+    transition-duration: var(--motion-feedback), var(--motion-feedback), 0s;
     transition-timing-function: var(--motion-ease);
   }
 }
@@ -1252,11 +1241,9 @@ fieldset.plain > legend {
 }
 
 /*
- * Glass for the whole app, VIZ-STAKLO 5/5 (owner decision 25 Nov 2026; Figma
- * ambient 228:260-262 on the ground 6:158). The light fields lie on the ground behind everything (fixed, so
- * they stay put while a page scrolls); the sign-in screen and the public
- * home page keep their own ground. Shells that paint the ground over the
- * body (SideShell, the editor's frame) paint the same fields.
+ * One calm ground for the whole app (Daniel 26. 12. 2026., look A; it replaces the light fields of VIZ-STAKLO 5/5);
+ * the sign-in screen and the public home page keep their own. Shells that paint the ground over the body
+ * (SideShell, the editor's frame) paint the same one.
  */
 body:not(:has(#prijava-kartica, #pocetna-naslov)) {
   background: var(--ambient), var(--ground);
@@ -1283,7 +1270,7 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
 /* Density by role (decision 3C): only students (student, peer_reviewer) are airy. Every other role, including any new or unknown one, is compact; there is no list of staff roles. Pages without data-role stay airy. */
 .page[data-role]:not([data-role="student"], [data-role="peer_reviewer"]) {
   --dens-gap: var(--space-3);
-  --dens-text: 14px;
+  --dens-text: var(--fs-ui);
   --dens-row: 40px;
 }
 
@@ -1371,3 +1358,9 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
     box-shadow: var(--glass-sheen);
   }
 }
+
+/* The ladder over globals.css, which stays a byte copy of its source: the page title, and a heading
+   no component styles. The :where rules have zero specificity, so any component rule wins. */
+html .page h1 { font-size: var(--fs-title-lg); }
+:where([data-shell-role] h2:not(.ProseMirror *)) { font-size: var(--fs-title-sm); }
+:where([data-shell-role] h3:not(.ProseMirror *)) { font-size: var(--fs-md); }

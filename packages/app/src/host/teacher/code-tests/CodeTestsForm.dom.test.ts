@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V21-KOD-TESTOVI-OBRAZAC: the form mounted in jsdom over a test double of the port. Invented text only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,7 +49,7 @@ describe("the code-test form in the browser", () => {
   it("503 is 'unavailable' with a retry, not 'no tests'; the retry reads again", async () => {
     const port = stub({ kind: "unavailable" });
     await render(port);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(host.querySelector("[data-testid=no-tests]")).toBeNull();
     port.read.mockResolvedValueOnce({ kind: "ok", view: SAVED });
     await click(button(t.retry));

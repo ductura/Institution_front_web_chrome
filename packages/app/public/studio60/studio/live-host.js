@@ -89,6 +89,10 @@
     label.textContent = labels[saved] || labels.offline;
     const warning = !['ready','saving','saved'].includes(saved);
     label.parentElement.hidden = !warning;
+    // Where notes go is the same in every working state: the private notes on the server. Otherwise nothing is being saved.
+    for (const home of document.querySelectorAll('[data-save-home]')) {
+      home.textContent = ['ready', 'saving', 'saved'].includes(saved) ? 'Bilješke Studija spremaju se privatno na poslužitelju.' : labels[saved] || labels.offline;
+    }
     const menuLabel = document.querySelector('[data-save-label]');
     if (menuLabel) menuLabel.textContent = warning ? '' : label.textContent;
     document.querySelector('[data-sys=retry]').hidden = saved !== 'retry';
@@ -108,6 +112,9 @@
     post('studio-comment', { id: targets.get(id), quote, body });
   }
 
+  // The only views the Studio window may ask the parent to open; the parent decides which of them this role has.
+  const VIEWS = ['diff', 'remarks', 'review', 'preview', 'receipt'];
+  let views = [];
   let model, anchor, visible = false, exitPending = false;
   const targets = new Map();
   const indexTargets = new Map();
@@ -177,7 +184,8 @@
       ? input.offset : 0;
     const quote = text(input.quote);
     anchor = { id: selected?.id || blocks[0]?.id || '', offset, quote: selected?.text.startsWith(quote, offset) ? quote : '' };
-    return work;
+    const author = text(input.author).trim();
+    return author ? Object.freeze({ ...work, author }) : work;
   }
 
   function exit(type, extra) {
@@ -192,7 +200,9 @@
     const original = targets.get(id);
     return original !== undefined && exit('studio-jump', { id: original });
   }
-  let summary = null, summaryTicket = 0, source = null, pendingReturn = null;
+  let summary = null, summaryTicket = 0, source = null, fromMenu = false, menuRow = false, pendingReturn = null;
+  // A row of the Više window closes the window before the action runs; the generated header tells us which action came from it.
+  window.addEventListener('studio-menu-row', () => { menuRow = true; setTimeout(() => { menuRow = false; }); });
   function stopReturn() {
     pendingReturn?.disconnect();
     pendingReturn = null;
@@ -200,6 +210,8 @@
   function remember(trigger) {
     stopReturn();
     source = trigger;
+    fromMenu = menuRow || !!trigger?.closest?.('dialog.su-vise');
+    menuRow = false;
   }
   // The parent can ask before this frame is laid out again. Then focus once it is,
   // unless the user has moved focus meanwhile.
@@ -207,8 +219,11 @@
     stopReturn();
     const focus = () => {
       const previous = ['portfolio','preview','example','replay'].includes(from) ? source : null;
-      source = null;
+      const wasInMenu = ['portfolio','preview','example','replay'].includes(from) && fromMenu;
+      source = null; fromMenu = false;
       if (previous?.isConnected && previous.getClientRects().length) return previous.focus();
+      // The opener was a row of the Više window, which closed with the action: focus goes to the button that opens it.
+      if (wasInMenu) return document.querySelector('[data-sys=teacher]')?.focus();
       const button = from === 'rehearsal' ? '[data-sys=teacher]' :
         from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
         from === 'preview' ? '[data-sys=preview]' :
@@ -217,7 +232,8 @@
         from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
         from === 'peer' ? '[data-do=as-peer-assignment]' :
         document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
-      document.querySelector(button)?.focus();
+      // The replay row lives in the closed Više window (core.js asks for it without a trigger), so the opener of that window gets the focus.
+      (document.querySelector(button) || (from === 'replay' ? document.querySelector('[data-sys=teacher]') : null))?.focus();
     };
     const hidden = () => !innerWidth || !document.documentElement.getClientRects().length;
     if (!hidden() || typeof ResizeObserver !== 'function') return focus();
@@ -279,6 +295,8 @@
     jump: block => jump(block.id), goToWord: jump,
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
     nativeTools: () => exit('studio-tools'),
+    views: () => views,
+    view: kind => views.includes(kind) && exit('studio-view', { view: kind }),
     example: (tool, trigger, selected) => {
       remember(trigger);
       const input = selected && tool !== 'peer' && practice(tool, selected);
@@ -385,6 +403,7 @@
     if (input?.type !== 'studio-init' ||
         !Array.isArray(input.blocks) || visible) return;
     model = snapshot(input);
+    views = Array.isArray(input.views) ? VIEWS.filter(view => input.views.includes(view)) : [];
     acceptDefence(input.defence);
     saved = input.status;
     if (!hydrated && saved !== 'offline') {
@@ -399,7 +418,8 @@
     const paragraph = text(input.replayParagraph);
     const block = paragraph && alias(paragraph);
     const focus = block && targets.has(block) && D30.entries.some(entry => entry.id === 'writing');
-    D30.open(focus ? 'writing' : 'home', focus ? { block } : {});
+    const first = focus ? 'writing' : input.tool === 'live' && D30.entries.some(entry => entry.id === 'live') ? 'live' : 'home';
+    D30.open(first, focus ? { block } : {});
     if (input.wheel) {
       const { id, word, start, x, y } = input.wheel;
       const item = model.blocks.find(b => targets.get(b.id) === id);

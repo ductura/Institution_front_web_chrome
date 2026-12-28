@@ -32,7 +32,7 @@ Adrese (D-318): `basePath` je `/aplikacija`, a stranice su u grupi ruta `app/(ho
 | `app/(host)/nastavnik/brz-put/` | Nastavnička stranica Ductusa iza oznake `TREBA API`. `nastavnik/kolegiji/` preusmjerava na `nastavnik/` pod istom bazom. |
 | `app/(host)/nastavnik/zadatak/{novi,[assignmentId]/uredi,[assignmentId]/rad/[documentId]/jezik}/` | HOST-T2: odabir kolegija i objava zadatka, učitavanje i objava nove verzije te jezik pojedinačnog rada (`src/host/teacher/assignment/`). Jezik pojedinačnog rada ima lažni API u testu. Na poslužitelju treba dodati GET i montirati postojeći POST ugovor. |
 | `app/(host)/ustanova/{,korisnici,kolegiji,pravila}/` | Stranice administratora ustanove (A-01 do A-04) u `src/host/institution/`. „Novi kolegij” koristi `institution.admin-courses.post`. Pregled, popisi i pravila imaju zasebne poruke o nedostupnosti do uvođenja čitanja. |
-| `app/(host)/kako-radi/` | Statični ekran „Kako Ductura radi” za svaku prijavljenu ulogu. Koristi `src/components/how-it-works` i hrvatske poruke iz `locales/hr.ts`. |
+| `app/(host)/kako-radi/` | Statični ekran „Kako Ductura radi” za svaku prijavljenu ulogu. Tekst crta `src/host/public/how-it-works`, a poruke su iz `locales/hr.ts`. |
 | `app/(host)/stanje/` | Javno „Stanje sustava” bez čitanja sesije. `StatusBoard` čita `platform.status.get` kroz `src/client` i prikazuje rezultate, zastarjelost ili grešku s ponovnim pokušajem. |
 | `app/(host)/prijava/` | Javna stranica vodi ravno na prijavu preko AAI@EduHr (D-09) i vraća na traženu stranicu pod istom bazom. |
 | `app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx` | Greška stranice, greška korijenskog layouta i nepostojeća stranica, na hrvatskom. |

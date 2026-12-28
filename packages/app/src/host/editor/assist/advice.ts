@@ -176,3 +176,11 @@ export function threadTable(chapters: readonly AssistChapter[]): ThreadTable {
     rows: labels.map((label) => ({ label, cells: top.map((c) => mentions(ownAndSub(chapters, c.id).text, [label]).length > 0) })),
   };
 }
+
+/** The question the work asks: the recorded one, else the last sentence of the introduction that ends with "?". */
+export function askedInIntro({ chapters, thesis, roles }: AdviceInput): string | null {
+  if (thesis.trim().endsWith("?")) return thesis.trim();
+  const intro = chapters.find((c) => c.parentId === null && roleOf(chapters, c.id, roles) === "uvod");
+  if (!intro) return null;
+  return ownAndSub(chapters, intro.id).text.match(/[^.!?\n]+\?/gu)?.at(-1)?.trim() ?? null;
+}

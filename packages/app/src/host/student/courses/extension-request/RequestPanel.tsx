@@ -16,6 +16,8 @@ import {
   type FileOutcome, type RequestDraft, type StudentDeadlineRequest, type StudentRequestKind, type WithdrawOutcome,
 } from "../../../../../../../src/client/student-deadline-requests";
 import type { Read } from "../../../../../../../src/client/submission";
+import { LoadAlert } from "../../../states/States";
+import { useUnsentSource } from "../../../shared/unsent/unsent-source";
 import { requestText as t } from "./messages.hr";
 import styles from "../coursePage.module.css";
 import { approvalPassed, approvedLine, draftFrom, pendingLine, problemText, type Problem } from "./model";
@@ -40,6 +42,8 @@ type Note = { readonly tone: "status" | "alert"; readonly bold: string; readonly
 
 export type RequestPanelProps = {
   readonly assignmentId: string;
+  /** The task's title, for a page that shows the requests of several tasks. */
+  readonly taskTitle?: string;
   /** "extension" by the deadline, "late_exception" on the step whose deadline has passed. */
   readonly kind: StudentRequestKind;
   /** The deadline in force; what is asked for must lie after it. */
@@ -55,12 +59,14 @@ function Action({ opens = false, busy = false, ...rest }: Omit<ComponentProps<"b
   return <button type="button" className={styles.requestAction} data-opens={opens || undefined} aria-busy={busy || undefined} {...rest} />;
 }
 
-export default function RequestPanel({ assignmentId, kind, dueAt, now, port = serverPort, onChanged }: RequestPanelProps) {
+export default function RequestPanel({ assignmentId, taskTitle, kind, dueAt, now, port = serverPort, onChanged }: RequestPanelProps) {
   const [read, setRead] = useState<RequestsRead | null>(null);
   const [form, setForm] = useState(false);
   const [due, setDue] = useState("");
   const [reason, setReason] = useState("");
   const [reasonId, setReasonId] = useState("");
+  // The reason stays when the form is closed; every task's field has the same label.
+  useUnsentSource((text) => (text === reason ? { fill: false, about: taskTitle } : null));
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState<"send" | "withdraw" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
@@ -174,12 +180,7 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
           <Action onClick={() => goToSignIn(here())} opens>{t.signIn}</Action>
         </>
       )}
-      {read !== null && (read.kind === "greska" || read.kind === "nepoznato") && (
-        <>
-          <p className="note" role="alert">{read.kind === "greska" ? t.notFound : t.unavailable}</p>
-          <Action onClick={reload}>{t.retry}</Action>
-        </>
-      )}
+      {read !== null && (read.kind === "greska" || read.kind === "nepoznato") && <LoadAlert body={read.kind === "greska" ? t.notFound : t.unavailable} retry={{ label: t.retry, onRetry: reload }} />}
       {waiting !== null && (
         <div className={styles.requestState} data-testid="produljenje-stanje" data-state="pending" data-kind={waiting.kind}>
           <p className="note"><b>{t.pending}</b> {pendingLine(waiting)}</p>

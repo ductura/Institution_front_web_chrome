@@ -25,8 +25,12 @@ export async function open(page: Page, screen: Screen) {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 }
 
-/** Switches the theme as the shell's toggle does: the attribute on <html> that the tokens read. */
+/**
+ * Switches the theme as the shell's toggle does: the attribute on <html> that the tokens read. The kept settings come
+ * first (data-face is theirs): applied after the switch they would put the old theme back. As in `settle`, 5 s at most.
+ */
 export async function setTheme(page: Page, theme: Theme) {
+  await page.locator("html[data-face]").waitFor({ state: "attached", timeout: 5_000 }).catch(() => {});
   await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await settle(page);

@@ -1,9 +1,10 @@
 import{canonicalize,type HashFn}from"./integrity";
 function hex(bytes:ArrayBuffer):string{return[...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,"0")).join("");}
-export const sha256WebCrypto:HashFn=async(canonical:string)=>{
+export const sha256BytesWebCrypto=async(bytes:Uint8Array<ArrayBuffer>):Promise<string>=>{
  if(!globalThis.crypto?.subtle)throw new Error("sha256WebCrypto: Web Crypto unavailable");
- return hex(await globalThis.crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical)));
+ return hex(await globalThis.crypto.subtle.digest("SHA-256",bytes));
 };
+export const sha256WebCrypto:HashFn=async(canonical:string)=>sha256BytesWebCrypto(new TextEncoder().encode(canonical));
 /**
  * @deprecated Legacy tree with no caller (DAN-302). It duplicates the last
  * leaf of an odd level and hashes leaves and inner nodes the same way, without

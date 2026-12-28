@@ -2,7 +2,7 @@
   display:flex; align-items:center; gap:9px; width:100%; min-height:44px;
   padding:8px 10px; margin-block:6px; border:1px solid var(--rule-2, var(--line));
   background:transparent; color:inherit; border-radius:10px; cursor:pointer;
-  font:500 .9rem/1.35 var(--ff-ui, sans-serif); text-align:left;
+  font:500 var(--fs-ui)/1.35 var(--ff-ui); text-align:left;
 }
 .open svg:first-child { color:var(--accent, var(--gold)); }
 .open svg:last-child { margin-inline-start:auto; }

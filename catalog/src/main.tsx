@@ -1,4 +1,5 @@
 import "@ductura/ui/fonts.css";
+import "@ductura/ui/editor-fonts.css";
 import "@ductura/ui/tokens.css";
 
 import { createRoot } from "react-dom/client";

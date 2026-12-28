@@ -4,6 +4,8 @@
  * The test beside this module compares the faculties with that catalogue, lists the ones written better here (a missing
  * diacritic, the city), and requires a name for every profile Lekta has.
  */
+import worldCatalog from "../../../../lekta/data/catalog/svijet-catalog.json";
+
 export const FACULTIES: Readonly<Record<string, string>> = {
   adu: "Akademija dramske umjetnosti",
   agr: "Agronomski fakultet",
@@ -117,6 +119,7 @@ export const FACULTIES: Readonly<Record<string, string>> = {
   teho: "Tehnički odjel u Slavonskom Brodu",
   tfpu: "Tehnički fakultet u Puli",
   ttf: "Tekstilno-tehnološki fakultet",
+  tvz: "Tehničko veleučilište u Zagrebu",
   uaos: "Akademija za umjetnost i kulturu u Osijeku",
   ufri: "Učiteljski fakultet u Rijeci",
   ufzg: "Učiteljski fakultet",
@@ -157,6 +160,7 @@ const LEVELS: Readonly<Record<string, string>> = {
   doktorski: "doktorski rad",
   specijalisticki: "specijalistički rad",
   seminarski: "seminarski rad",
+  magistarski: "magistarski rad",
 };
 
 const STUDIES: Readonly<Record<string, string>> = {
@@ -177,6 +181,7 @@ const STUDIES: Readonly<Record<string, string>> = {
   "alu-slikarstvo": "Slikarstvo",
   "arca-ikmp": "Inspekcijski i kadrovski menadžment u pomorstvu",
   "cps-ekoinzenjerstvo": "Ekoinženjerstvo",
+  "efzg-integrirani": "integrirani studiji",
   "ffos-germanistika": "Germanistika",
   "ffos-informatologija": "Informatologija",
   "ffos-jezikoslovlje": "Jezikoslovlje",
@@ -214,6 +219,7 @@ const STUDIES: Readonly<Record<string, string>> = {
   "medri-farmacija": "Farmacija",
   "medri-medicina": "Medicina",
   "medri-menadzment-zdravstvo": "Menadžment u zdravstvu",
+  "medri-mld": "Medicinsko laboratorijska dijagnostika",
   "medri-promocija-zdravlja": "Promocija zdravlja i prevencija ovisnosti",
   "medri-psihijatrija": "Psihijatrija",
   "medri-sanitarno": "Sanitarno inženjerstvo",
@@ -323,6 +329,22 @@ const IRREGULAR: Readonly<Record<string, readonly [string, string | null, string
   "zsem-zavrsni-en": ["zsem", null, "završni rad na engleskom"],
 };
 
+/**
+ * A unit outside Croatia is "<unit>, <university>", as Lekta's catalogue of those countries names them; a whole
+ * university (`-sve`) is named once. Its profile ids are `<unitId>-<level>`, or `<unitId>-diplomski-<variant>` where
+ * the faculty has two kinds of it.
+ */
+export const WORLD: Readonly<Record<string, string>> = Object.fromEntries(
+  worldCatalog.flatMap((u) => u.units.map((f) => [f.id, f.id.endsWith("-sve") || f.name === u.name ? u.name : `${f.name}, ${u.name}`])),
+);
+
+function worldName(id: string): string | null {
+  const [, unitId = "", level = ""] = /^(.+?)(?:-diplomski(?=-))?-([a-z]+)$/.exec(id) ?? [];
+  const unit = WORLD[unitId];
+  const kind = LEVELS[level];
+  return unit === undefined || kind === undefined ? null : `${unit}: ${kind}`;
+}
+
 const compose = (faculty: string, study: string | null, kind: string): string =>
   study === null ? `${faculty}: ${kind}` : `${faculty}, ${study}: ${kind}`;
 
@@ -333,7 +355,7 @@ export function profileName(id: string): string | null {
   const [prefix = "", ...parts] = id.split("-");
   const faculty = FACULTIES[prefix];
   const level = Object.keys(LEVELS).find((l) => id.endsWith(`-${l}`));
-  if (faculty === undefined || level === undefined) return null;
+  if (faculty === undefined || level === undefined) return worldName(id);
   const middle = parts.join("-").slice(0, -level.length).replace(/-$/, "");
   const study = middle === "" ? null : STUDIES[`${prefix}-${middle}`];
   return study === undefined ? null : compose(faculty, study, LEVELS[level] as string);

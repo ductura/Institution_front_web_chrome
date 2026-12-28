@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V19-GRUPA: the teacher's teams page mounted in jsdom with a test double for the client. Invented names only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,7 +82,7 @@ describe("TeamsPage in the browser", () => {
   it("says unavailable, not found and 'no teams yet' as different things for the setting and for the teams", async () => {
     let d = apiOf({ ...BASE, "institution.assignment-team-setting.get": () => fail(503, "unavailable") });
     await render(d.call);
-    expect(text()).toContain(t.setting.unavailable);
+    expect(text()).toContain(besideRetry(t.setting.unavailable));
     expect(text()).toContain(t.teams.title);
     d = apiOf({ "institution.assignment-team-setting.get": () => fail(404, "not_found"), "teacher.work-teams.get": () => fail(404, "not_found") });
     await render(d.call);
@@ -89,7 +90,7 @@ describe("TeamsPage in the browser", () => {
     expect(text()).not.toContain(t.teams.none);
     d = apiOf({ ...BASE, "teacher.work-teams.get": () => fail(503, "unavailable") });
     await render(d.call);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.teams.none);
     d = apiOf({ ...BASE, "teacher.work-teams.get": () => ok({ teams: [], unassigned: [] }) });
     await render(d.call);
@@ -168,7 +169,7 @@ describe("TeamsPage in the browser", () => {
   it("frames an unavailable read as an alert with a retry link and never as a button next to it", async () => {
     const d = apiOf({ ...BASE, "teacher.work-teams.get": () => fail(503, "unavailable") });
     await render(d.call);
-    expect(host.querySelector("[role=alert]")!.textContent).toContain(t.unavailable);
+    expect(host.querySelector("[role=alert]")!.textContent).toContain(besideRetry(t.unavailable));
     expect(text()).not.toMatch(/poslužitelj|·/);
   });
 

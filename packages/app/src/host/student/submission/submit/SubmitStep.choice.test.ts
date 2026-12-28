@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../../context", () => ({ useHost: () => hostContext }));
 vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () => true }));
 const device = vi.hoisted(() => ({ deviceHasNewer: vi.fn(), sendLatestFromDevice: vi.fn() }));
-vi.mock("./local-hold", () => device);
+vi.mock("./local-hold", () => ({ ...device, deviceText: async () => ({ kind: await device.deviceHasNewer() ? "pending" : "clear" }) }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
   readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ children: [{ text: "Ogledni tekst rada." }] }] }),
@@ -45,6 +45,7 @@ async function submitOnce(presses = 1) {
   });
   await settle();
   await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === t.submit && !b.closest("dialog"))?.click(); });
+  await settle();
   await act(async () => {
     const button = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find(b => b.textContent === t.submit)!;
     for (let i = 0; i < presses; i++) button.click();

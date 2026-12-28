@@ -5,9 +5,10 @@ import { useId, useMemo, useRef, useState } from "react";
 import { exportText } from "@/components/editor/EarlierDraft";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import {
-  detectFormat, exportLiterature, FORMATS, importLiterature, isFormat, MAX_TEXT, previewFile,
+  detectFormat, exportLiterature, FORMATS, importLiterature, isFormat, MAX_SOURCES, MAX_TEXT, previewFile,
   type ImportOutcome, type LiteratureCall, type LiteratureFormat, type Preview,
 } from "./literature-io-model";
+import { endNoteToCsl } from "./endnote";
 import styles from "./LiteratureIo.module.css";
 import { literatureIoHr as t } from "./messages.hr";
 
@@ -21,7 +22,7 @@ type Props = {
   call?: LiteratureCall;
 };
 
-type Loaded = { name: string; text: string; format: LiteratureFormat | null; detected: boolean };
+type Loaded = { name: string; text: string; format: LiteratureFormat | null; detected: boolean; endNote?: boolean };
 
 const sharedCall = () => createApi();
 
@@ -61,6 +62,16 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
       setLoading(false);
       if (text.length > MAX_TEXT) return setMessage({ text: t.tooLarge, alert: true });
       const format = detectFormat(file.name, text);
+      if (text.trimStart().startsWith("<") || (!format && /\.xml$/i.test(file.name))) {
+        const result = endNoteToCsl(text, MAX_SOURCES);
+        if ("error" in result) {
+          const message = result.error === "unsupported" ? t.unsupportedEndNote(result.index)
+            : result.error === "limit" ? t.endNoteLimit(MAX_SOURCES) : t.invalidEndNote;
+          return setMessage({ text: message, alert: true });
+        }
+        if (result.text.length > MAX_TEXT) return setMessage({ text: t.tooLarge, alert: true });
+        return setLoaded({ name: file.name, text: result.text, format: "csl-json", detected: true, endNote: true });
+      }
       setLoaded({ name: file.name, text, format, detected: format !== null });
     } catch {
       if (mine !== reading.current) return;
@@ -86,8 +97,9 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
     <h3>{t.importTitle}</h3>
     <p>{t.importIntro}</p>
     <div className={styles.file}><label htmlFor={fileId}>{t.file}</label>
-      <FileInput ref={input} id={fileId} accept=".bib,.ris,.json,.txt" onChange={(e) => void read(e.currentTarget.files?.[0])} /></div>
-    {loaded && <Select label={t.format} value={loaded.format ?? ""} placeholder={t.formatUnknown}
+      <FileInput ref={input} id={fileId} accept=".bib,.ris,.json,.txt,.xml" onChange={(e) => void read(e.currentTarget.files?.[0])} /></div>
+    {loaded?.endNote && <p>{t.endNoteDetected}</p>}
+    {loaded && !loaded.endNote && <Select label={t.format} value={loaded.format ?? ""} placeholder={t.formatUnknown}
       hint={loaded.detected && loaded.format ? t.formatAuto(t.formatNames[loaded.format]) : undefined}
       options={FORMATS.map((f) => ({ value: f, label: t.formatNames[f] }))}
       onChange={(e) => { const v = e.currentTarget.value; setLoaded({ ...loaded, format: isFormat(v) ? v : null, detected: false }); }} />}
