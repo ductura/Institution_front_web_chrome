@@ -39,3 +39,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Only the enabled choice that keeps both versions gets the sheet's primary colours. */
+:global([data-editor-look]) button.both:enabled {
+  --text: var(--btn-text);
+  --gold: var(--btn-text);
+  color: var(--btn-text);
+  background: var(--btn);
+  padding-inline: 13px;
+  border-radius: 8px;
+}
+:global([data-editor-look]) button.both:enabled b { font-weight: 600; }
+:global([data-editor-look]) button.both:enabled:hover { background: var(--btn-hover); }
+:global([data-editor-look]) button.both:enabled:focus-visible { outline-offset: -4px; }
