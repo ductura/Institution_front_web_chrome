@@ -1,5 +1,6 @@
 export const sheetSubmit = {
   title: "Predati tablicu?",
+  review: "Provjeravam tablicu…",
   loading: "Učitavam tablicu s poslužitelja.",
   unavailable: "Stanje tablice trenutačno nije moguće učitati. Prije predaje ponovno provjerite verziju na poslužitelju.",
   empty: "Poslužitelj još nije primio nijednu izmjenu tablice.",

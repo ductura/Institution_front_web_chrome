@@ -46,7 +46,8 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   const [error, setError] = useState<Hold | "changed" | null>(null);
   const [dialog, setDialog] = useState(false);
   const [lateOk, setLateOk] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [phase, setPhase] = useState<"review" | "sending" | null>(null);
+  const sending = phase === "sending";
   const [next, setNext] = useState<Line | null>(null);
   const [checking, setChecking] = useState(false);
   const live = useRef(false);
@@ -98,14 +99,14 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   const why = !online ? s.offline : timing.kind === "forbidden" ? lateLine(timing)
     : timing.kind === "unavailable" || timing.kind === "submitted" ? t.stageUnavailable
     : !opensSending(gate) ? declarationText(gate) : null;
-  const enabled = target !== null && !why && !sending && !error && (!next || next.retry);
+  const enabled = target !== null && !why && phase === null && !error && (!next || next.retry);
 
   // The dialog names one exact server version. Neither a newer save nor an earlier
   // declaration is consent to a different submission. A second click cannot reuse it.
   async function proceed(confirm: boolean) {
     if (!target || !enabled || busy.current || confirm !== dialog || (confirm && late && !lateOk)) return;
     busy.current = true;
-    setSending(true);
+    setPhase(confirm ? "sending" : "review");
     const session = halt.current;
     try {
       const result = await withSettledSheet(target.documentId, async () => {
@@ -133,10 +134,12 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
         if (result !== "show") setError(result);
       } else await follow(result);
     } catch {
-      if (live.current) { setDialog(false); await follow({ kind: "nepoznato" }); }
+      if (!live.current) return;
+      if (!confirm) setError("unknown");
+      else { setDialog(false); await follow({ kind: "nepoznato" }); }
     } finally {
       busy.current = false;
-      if (live.current) setSending(false);
+      if (live.current) setPhase(null);
     }
   }
   const back = () => go("pregled");
@@ -153,7 +156,7 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
       {next && !next.retry && <OutcomePanel page line={next} workHref={work} declarationHref={steps + "izjava"} onBack={back}
         onReload={onReload} onRetry={onReload} onCheck={() => void check()} checking={checking} recheck={recheck.state} saved={saved} />}
       {target && !problem && (!next || next.retry) && (
-        <FlowStep title={s.title} current={4} busy={sending} tag={online ? timingTag(timing) : t.offlineTag}><FlowNote>
+        <FlowStep title={s.title} current={4} busy={phase !== null} tag={online ? timingTag(timing) : t.offlineTag}><FlowNote>
           {due && <TimeLeft dueAt={due} />}
           {late && <p>{lateLine(timing)}</p>}
           <dl className={look.facts}>
@@ -171,7 +174,7 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
           <FlowFoot>
             <Button tone="secondary" onClick={back}>{t.back}</Button>
             <Button aria-disabled={!enabled || undefined} aria-describedby={why ? "sheet-why" : undefined}
-              onClick={() => void proceed(false)}>{sending ? t.inProgress : t.submit}</Button>
+              onClick={() => void proceed(false)}>{phase === "review" ? s.review : t.submit}</Button>
           </FlowFoot>
         </FlowNote></FlowStep>
       )}

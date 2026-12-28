@@ -65,6 +65,47 @@ async function mount(timing: import("../submit/timing").Timing = { kind: "open" 
   })); });
 }
 
+it("announces the local check before consent and submission only after consent", async () => {
+  await mount();
+  let checked!: () => void;
+  lock.mockReturnValueOnce(new Promise((resolve) => { checked = () => resolve("show"); }));
+  const trigger = button()!;
+  trigger.focus();
+  await act(async () => { trigger.click(); trigger.click(); });
+  expect(trigger.textContent).toBe("Provjeravam tablicu…");
+  expect(trigger.getAttribute("aria-disabled")).toBe("true");
+  expect(document.body.textContent).not.toContain("Predaja u tijeku");
+  expect(document.activeElement).toBe(trigger);
+  expect(lock).toHaveBeenCalledTimes(1);
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => { checked(); });
+  expect(trigger.textContent).toBe("Predaj rad");
+  expect(document.querySelector("dialog")).not.toBeNull();
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => { document.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })); });
+  expect(document.activeElement).toBe(trigger);
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+
+  await press();
+  let finish!: () => void;
+  send.mockReturnValueOnce(new Promise((resolve) => { finish = () => resolve({ kind: "nepoznato" }); }));
+  const confirm = button(true)!;
+  await act(async () => { confirm.click(); confirm.click(); });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(confirm.textContent).toBe("Predaja u tijeku…");
+  expect(document.querySelector("dialog [role=status]")?.textContent).toContain("Predaja u tijeku…");
+  await act(async () => { finish(); });
+});
+
+it("reports an unavailable local check without suggesting a submission was attempted", async () => {
+  await mount();
+  lock.mockRejectedValueOnce(new Error("lock unavailable"));
+  await press();
+  expect(document.body.textContent).toContain("Nije moguće provjeriti ima li na ovom uređaju nepotvrđenih izmjena tablice.");
+  expect(send).not.toHaveBeenCalled();
+});
+
 it("requires a second click and submits only the named revision once, even under a double click", async () => {
   await mount();
   await press();
