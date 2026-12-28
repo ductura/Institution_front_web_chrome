@@ -31,10 +31,13 @@
 .presets button{min-height:44px;padding:0 14px;border:1px solid var(--field-rule);border-radius:8px;background:none;font:inherit;font-weight:500}
 .presets button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
 .presets span{color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
-.settings fieldset,.assignment fieldset{display:flex;flex-wrap:wrap;gap:0 24px;min-width:0;margin:14px 0 0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-.settings legend,.assignment legend{padding:0;color:var(--ink-3);font-size:var(--fs-sm);font-weight:600}
+.settings fieldset{display:flex;gap:0 24px;min-width:0;margin:14px 0 0;padding:0;border:0;border-radius:0}
+/* The assignment sits in a card. Its fieldset and legend already have those rules. */
+.assignment fieldset{--card-fieldset-display:flex;--card-fieldset-gap:0 24px;--card-fieldset-margin:14px 0 0;--card-fieldset-padding:0;--card-fieldset-border:0;--card-fieldset-radius:0;--card-legend-padding:0}
+.settings fieldset,.assignment fieldset{flex-wrap:wrap;background:none;box-shadow:none}
+.settings legend{padding:0;font-weight:600}
+.settings legend,.assignment legend{color:var(--ink-3);font-size:var(--fs-sm)}
 .settings fieldset label,.assignment fieldset label{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer}
-.settings input,.assignment input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}
 .settings small,.assignment small{display:block;color:var(--ink-3);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 .limits{display:flex;flex-wrap:wrap;gap:8px 24px;padding:14px 0}
 
@@ -140,7 +143,8 @@
   .tools{position:static;gap:0 10px}
   .filters{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto}
   .filters button{flex:none;white-space:nowrap}
-  .settings fieldset,.assignment fieldset{display:grid}
+  .settings fieldset{display:grid}
+  .assignment fieldset{--card-fieldset-display:grid}
   .length{flex-wrap:wrap}
 }
 @media print{

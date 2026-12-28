@@ -22,6 +22,8 @@ import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import { StudentReplayHref, studentReplayHrefOf } from "../editor/replay-target";
 import { useWorkFigures } from "../editor/work-figures";
 import WorkspaceTopBar from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { OglIcon } from "../../../../../src/components/editor/ogl-dialog/parts.tsx";
+import reviewStyles from "../editor/work/review/Review.module.css";
 import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { openingView, type StudentView } from "../editor/opening/opening-view";
@@ -30,7 +32,7 @@ import { WorksDialog } from "./works-dialog/WorksDialog";
 import { editorFrame, frameSource } from "./work/frame-source";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
-import { LinkArrow, PracticeBadge, SaveState } from "@ductura/ui";
+import { PracticeBadge, SaveState } from "@ductura/ui";
 import { replayLink } from "../shared/replay-entry/entry";
 import { similarityMessages } from "../shared/similarity/messages.hr";
 import SimilarityLink from "../shared/similarity/SimilarityLink";
@@ -374,7 +376,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} assignmentId={assignmentId} replayHref={studentReplay && replayLink(studentReplay, "mentor")} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* PODUDARNOST (D-260): only where the server has the check. */}
-                <SimilarityLink documentId={documentId}><p><a href={appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}/podudarnost`)}>{similarityMessages.title}<LinkArrow /></a></p></SimilarityLink>
+                <SimilarityLink documentId={documentId}>
+                  <a className={reviewStyles.entry} href={appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}/podudarnost`)}>
+                    <OglIcon name="FileCheck2" />
+                    <span><b>{similarityMessages.title}</b></span>
+                    <OglIcon name="ChevronRight" size={15} />
+                  </a>
+                </SimilarityLink>
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
                 <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} useLate={useLate} onNavigate={(href) => leaveWork(() => router.push(href))} />
