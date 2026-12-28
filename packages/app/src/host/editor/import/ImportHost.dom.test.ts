@@ -57,8 +57,24 @@ beforeAll(() => {
 });
 beforeEach(() => {
   inserted = [];
-  const chain = { command: () => chain, focus: () => chain, insertContent: (content: unknown) => { inserted.push(content); return chain; }, run: () => true };
-  editor.value = { isDestroyed: false, isEditable: true, chain: () => chain };
+  // Exercise both the selection-based and explicit end-position import paths.
+  const snapshot = () => ({
+    childCount: 1, firstChild: null, content: { size: 12 },
+    resolve: () => ({ depth: 0 }), forEach: () => {},
+    eq(other: unknown) { return this === other; },
+  });
+  const state = { doc: snapshot(), selection: { to: 0 } };
+  const chain = {
+    command: () => chain,
+    focus: () => chain,
+    insertContent: (content: unknown) => { inserted.push(content); return chain; },
+    insertContentAt: (at: number, content: unknown) => {
+      expect(at).toBe(state.doc.content.size);
+      return chain.insertContent(content);
+    },
+    run: () => { state.doc = snapshot(); return true; },
+  };
+  editor.value = { isDestroyed: false, isEditable: true, state, chain: () => chain };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -444,9 +460,11 @@ describe("ImportHost", () => {
 
     it("keeps the preview without a success notice when insertion returns false", async () => {
       const calls = await preview({});
-      const chain = { command: () => chain, focus: () => chain, insertContent: () => chain, run: () => false };
+      const run = vi.fn(() => false);
+      const chain = { command: () => chain, focus: () => chain, insertContent: () => chain, insertContentAt: () => chain, run };
       editor.value!.chain = () => chain;
       await act(async () => button("Potvrdi uvoz").click());
+      expect(run).toHaveBeenCalledOnce();
       expect(calls.at(-1)).toBe("work.imports.confirm.post");
       expect(host.textContent).not.toContain("Uvezeno 3 riječi");
       expect(document.querySelector("dialog [role=alert]")?.textContent).toContain("nije umetnut");
