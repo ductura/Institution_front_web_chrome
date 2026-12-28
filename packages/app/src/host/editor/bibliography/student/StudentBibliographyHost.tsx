@@ -463,6 +463,10 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
     if (plan.added.length > 0) {
       const all = [...(editor.state.doc.attrs.sources as unknown[]), ...plan.added];
       editor.view.dispatch(editor.state.tr.setDocAttribute("sources", all));
+      // A filter can refuse the entire transaction. Keep the input and any pending rows together for retry.
+      const saved = editor.state.doc.attrs.sources;
+      const savedIds = new Set(Array.isArray(saved) ? saved.map((source) => source.id) : []);
+      if (plan.added.some((source) => !savedIds.has(source.id))) return setResult(t.importRefused);
     }
     const waiting = addHeld(held, plan.held);
     const stored = plan.held.length === 0 || writeHeld(documentId, waiting);
