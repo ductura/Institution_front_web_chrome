@@ -86,19 +86,26 @@ export function Rail({ steps, place, n, total, held, baseline = held ? n : null,
 
   // The track: one paper per session, the words of its changes as short strokes (a miniature of the text, not a measure).
   const bands = useMemo(() => railBands(steps, spans), [steps, spans]);
-  const wordLengths = useMemo(() => {
+  const { wordLengths, formatOnly } = useMemo(() => {
     const lengths = new Map<number, number[]>();
     const selected = new Set(steps);
     if (baseline !== null) selected.delete(baseline);
+    // Share the preview decision with the slider without reading histories on every playback step.
+    const formatOnly = new Set<number>();
+    for (const change of changes) {
+      if (change.kind === "format" && selected.has(change.index)) formatOnly.add(change.index);
+    }
+    for (const mark of railMarks) if (annotationLabel(mark) !== null) formatOnly.delete(mark.index);
     for (const history of histories.values()) for (const e of history) {
       if (e.entry !== "change" || !selected.has(e.index)) continue;
       const words = lengths.get(e.index) ?? [];
       const text = editText(e, " ");
+      if (text.inserted || text.removed) formatOnly.delete(e.index);
       for (const word of (text.inserted || text.removed).split(/\s+/)) if (word) words.push(word.length);
       lengths.set(e.index, words);
     }
-    return lengths;
-  }, [steps, histories, baseline]);
+    return { wordLengths: lengths, formatOnly };
+  }, [steps, histories, baseline, changes, railMarks]);
 
   const track = useMemo(() => {
     const papers: { a: number; length: number }[] = [];
@@ -152,8 +159,7 @@ export function Rail({ steps, place, n, total, held, baseline = held ? n : null,
       if (out.removed === "" && out.inserted === "") {
         const mark = railMarks.find((entry) => entry.index === change);
         const annotation = mark === undefined ? null : annotationLabel(mark);
-        const kind = changes.find((entry) => entry.index === change)?.kind;
-        out.list = [annotation ?? (kind === "format" ? r.previewFormat : r.previewNoText)];
+        out.list = [annotation ?? (formatOnly.has(change) ? r.previewFormat : r.previewNoText)];
       }
     }
     setPreview(out);
@@ -253,6 +259,8 @@ export function Rail({ steps, place, n, total, held, baseline = held ? n : null,
     return () => { window.removeEventListener("pointerdown", away); window.removeEventListener("keydown", key); };
   }, [opened, legend]);
 
+  const position = steps[place] === undefined ? "" : m.sliderValue(steps[place], total);
+  const sliderValue = n > 0 && !held && steps[place] === n && formatOnly.has(n) ? r.formatValue(position) : position;
   const progress = steps.length <= 1 ? 0 : place / (steps.length - 1);
   const pw = Math.min(330, width * 0.9);
   // The legend offers what is drawn: with the replay narrowed to one paragraph, only the marks that are on the track.
@@ -322,7 +330,7 @@ export function Rail({ steps, place, n, total, held, baseline = held ? n : null,
             </div>
             <div className={styles.head} aria-hidden="true" />
             <label htmlFor="rp-r" className="visually-hidden">{m.slider}</label>
-            <input type="range" id="rp-r" className={styles.seek} min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, total)}
+            <input type="range" id="rp-r" className={styles.seek} min={0} max={steps.length - 1} value={place} aria-valuetext={sliderValue}
               list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => { seekPlace(e.currentTarget.valueAsNumber); }} />
             {packs.length > 0 && (
               <ul className={styles.marks} aria-label={m.marksLabel}>

@@ -101,7 +101,7 @@ describe("Rail: review threads", () => {
 });
 
 describe("Rail: the preview describes the pointed step", () => {
-  function setup(steps: number[], n = 0, held = false) {
+  function setup(steps: number[], n = 0, held = false, history: Histories = new Map()) {
     const onSeek = vi.fn();
     const changes: ReplayPlayerChange[] = [
       { index: 1, source: "editor", kind: "structure", segment: 0, blockIds: [] },
@@ -110,7 +110,7 @@ describe("Rail: the preview describes the pointed step", () => {
     ];
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(Rail, { steps, place: 0, n, total: 3, held, spans: [], histories: new Map(), changes, percent: 0, session: null, onSeek })));
+    act(() => root!.render(h(Rail, { steps, place: Math.max(0, steps.indexOf(n)), n, total: 3, held, spans: [], histories: history, changes, percent: 0, session: null, onSeek })));
     const range = host.querySelector("input")!;
     vi.spyOn(range.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 40));
     function preview(x: number, pointerType = "mouse") {
@@ -119,8 +119,27 @@ describe("Rail: the preview describes the pointed step", () => {
       act(() => { range.dispatchEvent(event); });
       return Array.from(host.querySelector("small")!.parentElement!.children, child => child.textContent).filter(Boolean);
     }
-    return { preview, onSeek };
+    return { preview, onSeek, range };
   }
+
+  it("names the same formatting in the accessible slider value as in the preview", () => {
+    const { range, preview } = setup([1, 2, 3], 2);
+    expect(range.getAttribute("aria-valuetext")).toBe("Promjena 2 od 3, Oblikovanje");
+    expect(preview(150)).toEqual(["Promjena 2", "Oblikovanje"]);
+  });
+
+  it("never adds document content or a formatting label when the preview contains text", () => {
+    const { range, preview } = setup([1, 2, 3], 2, false, histories);
+    expect(preview(150)).toContain("pasted text");
+    expect(range.getAttribute("aria-valuetext")).toBe("Promjena 2 od 3");
+  });
+
+  it.each([[0, false], [2, true], [3, false]] as const)(
+    "does not announce formatting for the initial position, baseline or restoration at %s", (n, held) => {
+      const { range } = setup([2, 3], n, held);
+      expect(range.getAttribute("aria-valuetext")).not.toContain("Oblikovanje");
+    },
+  );
 
   it.each(["touch", "mouse"])("names formatting without claiming the initial state on %s", pointer => {
     const { preview, onSeek } = setup([1, 2, 3]);

@@ -1175,7 +1175,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     if (to !== null) {
       setOnly(null);
       revealStep(to);
-      setSaid(m.sliderValue(to, player.total));
+      // A focused native range already announces its value. Other controls still need the live region.
+      setSaid(document.activeElement?.id === "rp-r" ? "" : m.sliderValue(to, player.total));
     }
     jumpFromPanel(to);
   };

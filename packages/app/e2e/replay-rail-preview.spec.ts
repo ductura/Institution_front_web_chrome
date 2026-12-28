@@ -23,6 +23,15 @@ for (const role of ["student", "teacher"] as const) {
     const slider = page.locator("#rp-r");
     await expect(slider).toHaveAttribute("max", "2"); // Three playable changes, indexed from zero.
     await slider.press("Home");
+    const live = page.locator("[data-said]");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Promjena 1 od 3");
+    await page.keyboard.press("ArrowRight");
+    await expect(slider).toBeFocused();
+    await expect(slider).toHaveAttribute("aria-valuetext", "Promjena 2 od 3, Oblikovanje");
+    await expect(live).toHaveText("");
+    await page.keyboard.press("ArrowLeft");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Promjena 1 od 3");
+    await expect(live).toHaveText("");
     await slider.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await settle(page);
     const preview = page.locator("section[aria-labelledby=rp-timeline] small").filter({ hasText: /^Promjena 2$/ }).locator("..");
