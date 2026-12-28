@@ -63,7 +63,7 @@
 .row:hover strong{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:.25em}
 /* The chosen one is bold with the gold arrow on the right, never a line at its edge (Daniel, 26. 12. 2026.); every row keeps the arrow's place. */
 .row[aria-expanded]{position:relative;padding-right:34px}
-.row[aria-expanded=true] strong{font-weight:700}
+.row[aria-expanded=true] strong{font-weight:600}
 .row[aria-expanded=true]::after{content:"";position:absolute;top:calc(50% - 8px);right:8px;width:16px;height:16px;background:var(--accent);clip-path:var(--pick-arrow)}
 .day{text-align:center;line-height:1.1}
 .day b{display:block;font:500 var(--fs-title-lg)/1 var(--serif);font-variant-numeric:lining-nums tabular-nums}

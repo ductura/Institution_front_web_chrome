@@ -8,7 +8,7 @@
 .code:hover { background: var(--lift); }
 .code strong { font-weight: 500; }
 .code:has(:checked)::after { content: ""; position: absolute; top: calc(50% - 8px); right: 8px; width: 16px; height: 16px; background: var(--accent); clip-path: var(--pick-arrow); }
-.code:has(:checked) strong { font-weight: 700; }
+.code:has(:checked) strong { font-weight: 600; }
 .code:has(:checked):hover { background: none; }
 .code:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 8px; }
 .code input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }

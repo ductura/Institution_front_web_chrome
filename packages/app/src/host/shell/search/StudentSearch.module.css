@@ -70,7 +70,7 @@
   background: color-mix(in srgb, var(--search-gold) 12%, transparent);
 }
 /* What Enter opens is bold with the gold arrow, never a line at its edge (Daniel, 26 Dec 2026). */
-.teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"]) > span { font-weight: 650; }
+.teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"]) > span { font-weight: 600; }
 .teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"])::after {
   content: ""; flex: none; align-self: center; width: 16px; height: 16px; background: var(--search-gold);
   clip-path: polygon(3px 7.25px, 11.15px 7.25px, 8.45px 4.55px, 9.5px 3.5px, 14px 8px, 9.5px 12.5px, 8.45px 11.45px, 11.15px 8.75px, 3px 8.75px);

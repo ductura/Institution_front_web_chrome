@@ -9,7 +9,7 @@
 .told { padding: 2px 10px 8px; color: var(--ink-3); font-size: var(--fs-ui); }
 
 .placement { --row-h: 76px; position: relative; }
-.placement[data-open] strong { font-weight: 700; }
+.placement[data-open] strong { font-weight: 600; }
 .arrow { display: block; width: 16px; height: 16px; margin: 4px 0 0 auto; background: var(--accent); clip-path: var(--pick-arrow); }
 .placement > span > span { display: block; }
 .placement .unsaved { color: var(--accent); font-size: var(--fs-ui); font-weight: 600; }
