@@ -1175,12 +1175,13 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     if (to !== null) {
       setOnly(null);
       revealStep(to);
-      setSaid(m.sliderValue(to, player.total));
+      // A focused native range already announces its value. Other controls still need the live region.
+      setSaid(document.activeElement?.id === "rp-r" ? "" : m.sliderValue(to, player.total));
     }
     jumpFromPanel(to);
   };
   const rail = (
-    <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}
+    <Rail steps={steps} place={place} n={n} total={player.total} held={held} baseline={portion?.baseline} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}
       session={hereSession?.number ?? null} onSeek={seekOnPage} />
   );
   const placeOf = (id: string) => pm.place(chapterOf?.(id) ?? null, ordinalIn(finalNodes, id));
