@@ -874,3 +874,94 @@ html[data-theme="light"] .savedLooks dialog { --sheet:#fff; --edge:#2222; --shee
 .savedLooks .saveLook:disabled { opacity:.45; cursor:default; }
 .savedLooks .savedInner label { display:grid; gap:8px; margin:12px 0; border:0; }
 .savedLooks .savedInner input { background:var(--edge); color:inherit; font:inherit; border:0; padding:12px; border-radius:10px; width:100%; box-sizing:border-box; }
+
+.quickAppearance button.openPalette {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  border-top:1px solid var(--line-ui);
+  border-radius:0;
+  padding:0 6px;
+}
+.openPalette span { width:13px; height:13px; border-radius:50%; background:var(--page-accent,#e3c285); }
+html[data-theme="light"] .openPalette span { background:var(--page-accent,#76551e); }
+.appearancePanel .pagePalette {
+  border:0;
+  padding:0 0 8px;
+  margin:18px 0 0;
+  min-width:0;
+  border-bottom:1px solid var(--appearance-line);
+}
+.pagePalette legend { padding:0; font-weight:600; }
+.appearancePanel .pagePalette .tones { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin:10px 0; }
+.appearancePanel .tones button {
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  min-height:66px;
+  padding:4px 0;
+  gap:6px;
+  font:500 12px/1.2 "Ductura UI",sans-serif;
+  border-radius:12px;
+  border:1px solid transparent;
+}
+.tones button span { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; font-size:16px; }
+.appearancePanel .tones button[aria-pressed=true] { border-color:var(--appearance-line); background:var(--appearance-active); }
+.appearancePanel .tones button:hover { background:var(--appearance-wash); }
+.appearancePanel .toneSample {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 14px;
+  background:color-mix(in srgb,var(--page-accent,transparent) var(--page-tint,0%),var(--appearance-wash));
+  border-radius:12px;
+}
+.toneSample strong { display:block; font-size:18px; }
+.toneSample span { padding:8px 18px; border-radius:9px; font-size:17px; }
+.appearancePanel .pagePalette label { display:flex; justify-content:space-between; align-items:center; gap:8px; border:none; }
+.pagePalette input { width:48%; height:36px; margin:0; accent-color:var(--page-accent,currentColor); }
+.appearancePanel .restorePalette { min-height:44px; font-size:14px; padding:0 8px; background:var(--appearance-wash); border-radius:10px; }
+@media (forced-colors:none) {
+  html[data-page-palette]:not([data-display-contrast="more"],[data-editor-look]) [data-shell] > main[data-page] {
+    --accent:var(--page-accent);
+    --accent-hover:color-mix(in srgb,var(--accent) 87%,var(--ink));
+    --accent-ink:#161719;
+    --cta-fill:var(--accent);
+    --cta-fill-hover:var(--accent-hover);
+    --cta-fill-ink:var(--accent-ink);
+    --focus-ring:var(--accent);
+    accent-color:var(--accent);
+    caret-color:var(--accent);
+  }
+  html[data-page-palette][data-theme="light"]:not([data-display-contrast="more"],[data-editor-look]) [data-shell] > main[data-page] { --accent-ink:#fff; }
+  html[data-page-palette]:not([data-display-contrast="more"],[data-editor-look]) main[data-page] :where(*) {
+    --calm-gold:var(--page-accent);
+    --calm-gold-wash:color-mix(in srgb,var(--page-accent) 11%,transparent);
+    --calm-gold-rim:color-mix(in srgb,var(--page-accent) 21%,transparent);
+    --gold:var(--page-accent);
+    --course-gold:var(--page-accent);
+    --detail-accent:var(--page-accent);
+    --stage-gold:var(--page-accent);
+    --mentor-mark:var(--page-accent);
+    --request-gold:var(--page-accent);
+  }
+  html[data-page-tint]:not([data-display-contrast="more"],[data-editor-look]) [data-shell] > main[data-page] {
+    --card:color-mix(in srgb,var(--page-accent) var(--page-tint),#202121);
+    --raised:color-mix(in srgb,var(--page-accent) var(--page-tint),#292a2b);
+    --selected:color-mix(in srgb,var(--page-accent) calc(var(--page-tint) + 10%),transparent);
+    --hover:color-mix(in srgb,var(--page-accent) calc(var(--page-tint) + 4%),transparent);
+    --rule-2:color-mix(in srgb,var(--page-accent) calc(var(--page-tint) + 16%),transparent);
+  }
+  html[data-page-tint][data-theme="light"]:not([data-display-contrast="more"],[data-editor-look]) [data-shell] > main[data-page] {
+    --card:color-mix(in srgb,var(--page-accent) var(--page-tint),white);
+    --raised:var(--card);
+  }
+}
+.appearancePanel .pagePalette input[type=range] { accent-color:var(--page-accent,currentColor); }
+@media (max-width:1100px) {
+  .appearancePanel .pagePalette { margin-top:10px; }
+  .appearancePanel .tones button { min-height:53px; gap:4px; }
+  .appearancePanel .toneSample { display:none; }
+  .appearancePanel .pagePalette label { padding:2px 0; }
+}

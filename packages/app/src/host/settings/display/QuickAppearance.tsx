@@ -56,6 +56,18 @@ export function QuickAppearance({ background, type, saved }: Props) {
         <button type="button" aria-pressed={text} onClick={() => showText(true)}>Tipografija</button>
       </div>
       {text ? type : background}
+      <button className="openPalette" type="button" onClick={() => {
+        window.dispatchEvent(new Event("ductura:appearance"));
+        requestAnimationFrame(() => {
+          const panel = document.querySelector<HTMLElement>(".appearancePanel");
+          const themes = panel?.querySelector<HTMLElement>(".themes");
+          if (panel && themes && window.innerWidth <= 1100) {
+            panel.scrollTop = themes.offsetTop - (panel.querySelector("header")?.offsetHeight ?? 0);
+          }
+        });
+      }}>
+        <span aria-hidden="true" />Boje i postavke izgleda
+      </button>
     </div>}
   </div>;
 }
