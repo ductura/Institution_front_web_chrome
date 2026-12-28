@@ -4,7 +4,7 @@ import { createContext, Fragment, useContext, useEffect, useState, type ReactNod
 const names = { header:"Naslov i pretraga", timeline:"Vremenska crta", tasks:"Popis zadataka" };
 type Part = keyof typeof names;
 const slots = { find:"Pretraga", create:"Novi rad", sort:"Poredaj", clear:"Očisti pretragu", done:"Prikaži sve" };
-type Slot = keyof typeof slots;
+type Slot = string;
 type Settings = { order:Part[]; side:"left"|"right"|"below"; icons:Partial<Record<Slot,number>> };
 const original:Settings = { order:["header","timeline","tasks"], side:"right", icons:{} };
 export function deskSettings(raw:string|null):Settings {
@@ -12,7 +12,8 @@ export function deskSettings(raw:string|null):Settings {
     const data = JSON.parse(raw ?? "null");
     const order = Array.isArray(data.order) && data.order.length === 3 && original.order.every(k=>data.order.includes(k)) ? data.order : original.order;
     const icons:Settings["icons"] = {};
-    for (const k of Object.keys(slots) as Slot[]) {
+    for (const k of Object.keys(data.icons ?? {})) {
+      if(!Object.hasOwn(slots,k) && !/^(?:svg-[a-z0-9]{1,7}-[a-z0-9]{1,7}|(?:tool|next|symbol)-[a-z0-9]{1,7})$/.test(k))continue;
       const n = data.icons?.[k];
       if (Number.isInteger(n) && n >= 0 && n < 173*27) icons[k]=n;
     }
@@ -20,7 +21,7 @@ export function deskSettings(raw:string|null):Settings {
   } catch { return original; }
 }
 const Owner = createContext<(key:string)=>void>(()=>{});
-const Context = createContext({ value:original, trial:original.icons, preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
+const Context = createContext({ owner:"", value:original, trial:original.icons, preview:(_slot?:Slot,_n?:number)=>{}, update:(_patch:Partial<Settings>)=>{}, editing:false, edit:(_on:boolean)=>{}, temporary:false });
 export const useDesk = () => useContext(Context);
 export function useDeskOwner(key:string,slot:HTMLElement|null) {
   const set = useContext(Owner);
@@ -59,7 +60,7 @@ export function DeskProvider({children}:{children:ReactNode}) {
     try { if(key)localStorage.setItem(key,JSON.stringify(next)); warn(false); }
     catch { warn(true); }
   }
-  return <Owner.Provider value={set}><Context.Provider value={{value,trial,preview,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
+  return <Owner.Provider value={set}><Context.Provider value={{owner:key,value,trial,preview,update,editing,edit,temporary}}>{children}</Context.Provider></Owner.Provider>;
 }
 export function movePart(order:Part[],from:number,to:number) {
   const next=order.slice();

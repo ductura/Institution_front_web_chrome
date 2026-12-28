@@ -4,6 +4,7 @@ import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange
 import { useLocale } from "../../../i18n";
 import { Row } from "../pane/Pane";
 import pane from "../pane/settings.module.css";
+import { IconStudio } from "./IconStudio";
 import { DeskProvider } from "./DeskSettings";
 import { BackgroundSlot } from "./StudentBackground";
 import { useLockedTheme, type LockedTheme } from "./theme-lock";
@@ -232,7 +233,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     [],
   );
   return (
-    <DeskProvider><Appearance.Provider value={prefs}>
+    <DeskProvider><IconStudio/><Appearance.Provider value={prefs}>
       <SetAppearance.Provider value={set}><BackgroundSlot.Provider value={slot}>{children}</BackgroundSlot.Provider></SetAppearance.Provider>
       {open && <Panel slot={slot} setSlot={setSlot} prefs={prefs} set={set} close={close} locked={locked} />}
     </Appearance.Provider></DeskProvider>
