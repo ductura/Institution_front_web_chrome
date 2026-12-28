@@ -1,7 +1,7 @@
 // ED-POB-100: the state of "Prenesi oblikovanje". One press takes the look for one place, a second press (so a double
 // click on the bar) keeps it for more, a third or Esc ends it. The place is a click on a word, a selection by mouse, or
 // a selection by keyboard and Enter.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 
@@ -9,14 +9,19 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import { applyLook, readLook, type Look } from "./format-look";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 
-type Carried = { look: Look; keep: boolean };
+type Carried = { editor: Editor; look: Look; keep: boolean };
+
+// Only the student toolbar offers this gesture. Never carry the look to a different work.
+const painters = new WeakMap<Editor, (keep: boolean) => void>();
+export const painterFor = (editor: Editor) => painters.get(editor);
 
 export function useCarryLook(editor: Editor | null, writeOk: boolean, say: (text: string) => void): { active: boolean; press: () => void } {
-  const [carried, setCarried] = useState<Carried | null>(null);
+  const [stored, setCarried] = useState<Carried | null>(null);
+  const carried = stored?.editor === editor ? stored : null;
   const end = () => setCarried(null);
   const active = carried !== null && writeOk;
   useEscLayer(active, end, { returnTo: false });
-  useEffect(() => { if (!writeOk) setCarried(null); }, [writeOk]);
+  useEffect(() => { if (!writeOk || stored?.editor !== editor) setCarried(null); }, [writeOk, stored, editor]);
   const applying = useRef(false);
 
   useEffect(() => {
@@ -72,14 +77,19 @@ export function useCarryLook(editor: Editor | null, writeOk: boolean, say: (text
     };
   }, [active, carried, editor]);
 
-  const press = () => {
+  const press = (keep: boolean) => {
     if (!editor || editor.isDestroyed || !writeOk) return;
     if (carried?.keep) { end(); editor.commands.focus(); return; }
     const look = carried?.look ?? readLook(editor.state);
     if (!look) { say(t.lookNone); return; }
-    setCarried({ look, keep: carried !== null });
+    setCarried({ editor, look, keep: keep || carried !== null });
     editor.commands.focus();
-    say(carried ? t.lookKept : t.lookOnce);
+    say(keep || carried ? t.lookKept : t.lookOnce);
   };
-  return { active, press };
+  useLayoutEffect(() => {
+    if (!editor || !writeOk) return;
+    painters.set(editor, press);
+    return () => { if (painters.get(editor) === press) painters.delete(editor); };
+  });
+  return { active, press: () => press(false) };
 }

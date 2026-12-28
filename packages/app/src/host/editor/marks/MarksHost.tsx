@@ -322,7 +322,7 @@ function deviceStore(): Storage | null {
 }
 
 // Link positions and the original label belong to the immutable document at the click.
-type LinkTarget = { doc: PmNode; rect: ClickRect; href: string; from: number; to: number };
+type LinkTarget = { refused?: boolean; doc: PmNode; rect: ClickRect; href: string; from: number; to: number };
 
 const NO_PLACES: Place[] = [];
 const placesOf = (editor: NonNullable<ReturnType<typeof useLocalEditor>>): Place[] =>
@@ -337,6 +337,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // Prototype acad.js 46: a click on a link says where it goes, with "Otvori", "Uredi" and "Ukloni poveznicu".
   const [linkPick, setLinkPick] = useState<LinkTarget | null>(null);
   const [linkEdit, setLinkEdit] = useState<LinkTarget | null>(null);
+  // A draft belongs to this editor and work, even if a new work reuses the same editor.
+  useLayoutEffect(() => { setLinkPick(null); setLinkEdit(null); }, [editor, workId]);
   useEscLayer(pick !== null, () => setPick(null), { popover: true, returnTo: () => anchor.current });
   useEscLayer(linkPick !== null, () => setLinkPick(null), { popover: true, returnTo: () => anchor.current });
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
@@ -400,6 +402,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     const onClick = (event: MouseEvent) => {
       const hit = editor.view.posAtCoords({ left: event.clientX, "top": event.clientY });
       const anchorEl = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      // An outside press can fail to save the draft. Never rebind its inputs to a second link.
+      if (linkEdit && anchorEl) { event.preventDefault(); return; }
       if (hit && anchorEl && dom.contains(anchorEl) && editor.schema.marks.link) {
         const { doc } = editor.state;
         const href = anchorEl.getAttribute("href") ?? "";
@@ -430,7 +434,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     };
     dom.addEventListener("click", onClick);
     return () => dom.removeEventListener("click", onClick);
-  }, [editor, places]);
+  }, [editor, places, linkEdit]);
   // ED-POB-96: a window that grows (a section opened) is placed again, so its end does not go under the screen's edge.
   const pickBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -519,9 +523,17 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   const canChangeLink = (target: LinkTarget) => !editor.isDestroyed && editor.isEditable && editor.state.doc === target.doc;
   const linkFields = linkEdit && {
     initial: linkEdit.href, initialText: linkEdit.doc.textBetween(linkEdit.from, linkEdit.to, " "), onClose: () => setLinkEdit(null),
-    onSave: (href: string, text: string): boolean | "stale" => {
+    onSave: (href: string, text: string): boolean | "stale" | "refused" => {
       if (!canChangeLink(linkEdit)) return "stale";
-      if (applyLink(editor, href, linkEdit, text) !== "done") return false;
+      // The phone sheet also has a confirm button when nothing was changed.
+      if (href.trim() === linkEdit.href && text === linkEdit.doc.textBetween(linkEdit.from, linkEdit.to, " ")) {
+        setLinkEdit(null);
+        return true;
+      }
+      const outcome = applyLink(editor, href, linkEdit, text);
+      if (outcome === "invalid") return false;
+      // Tiptap may return success when a transaction filter kept the old document.
+      if (outcome !== "done" || editor.state.doc === linkEdit.doc) return "refused";
       setLinkEdit(null);
       return true;
     },
@@ -649,6 +661,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
           <div className={styles.pick}>
             <p><b>{linkHr.title}</b></p>
             <p className={styles.quote}>{linkPick.href}</p>
+            {linkPick.refused && <p role="alert">{linkHr.refused}</p>}
             <div className={styles.actions}>
               {<a className={styles.lnk} href={linkPick.href} target="_blank" rel="noopener noreferrer" onClick={() => setLinkPick(null)}>{linkHr.open}</a>}
               {editor.isEditable && <button type="button" className={styles.lnk} onClick={() => {
@@ -656,8 +669,11 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
                 if (canChangeLink(linkPick)) setLinkEdit(linkPick);
               }}>{linkHr.edit}</button>}
               {editor.isEditable && <button type="button" className={styles.lnk} onClick={() => {
+                if (canChangeLink(linkPick) && (!removeLinkAt(editor, linkPick) || editor.state.doc === linkPick.doc)) {
+                  setLinkPick({ ...linkPick, refused: true });
+                  return;
+                }
                 setLinkPick(null);
-                if (canChangeLink(linkPick)) removeLinkAt(editor, linkPick);
               }}>{linkHr.remove}</button>}
             </div>
           </div>
