@@ -1,0 +1,50 @@
+/*
+ * The light theme on warm paper (Daniel, 26 Dec 2026): a cream ground, brown-black ink, hairlines of the same
+ * paper and one flat gold button. globals.css stays byte for byte the Ductus source (PROVENANCE.md), so its light
+ * values are replaced here, for every page: both the ordinary ones and the sign-in and public home screens, which
+ * globals.css leaves out of its light rule (TEMA-1). It comes before prototype.css, so higher contrast and reduced
+ * transparency still win. tokens.test.ts checks that no light token of globals.css is missing.
+ */
+:root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov),
+:root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --ground: #fbfaf3;
+  --chrome: #fbfaf3;
+  --raised: #fffefb;
+  --hover: #f5eedf;
+  --selected: #f5eedf;
+  --rule: #d9ceb6;
+  --rule-2: #e6decb;
+  --well: #f5efe2;
+  --ink: #26231c;
+  --ink-2: #574f40;
+  --ink-3: #645b49;
+  --accent: #7e5a10;
+  --accent-ink: #ffffff;
+  --accent-soft: #f7ebcf;
+  --warn: #7a5420;
+  --synced: #355b81;
+  --sheet: #ffffff;
+  --ink-muted: #645b49;
+  --accent-hover: #62460b;
+  --error: #9c3f33;
+  --warn-soft: #f3e6cf;
+  --synced-soft: #e3edf6;
+  --cmt: #7a5420;
+  --cmt-ink: #7a5420;
+  --cmt-bg: #e9c58b40;
+  --card: #fffefb;
+  --raised-rule: #8d7a50;
+  --link-rule: #8d7a50;
+  --field: #ffffff;
+  --field-rule: #8d7a50;
+  --field-placeholder: #645b49;
+  --error-soft: #f7e4dd;
+  --p-internal: #4a6fa5;
+  --p-unknown: #6e6a62;
+  --p-template: #9a9488;
+  --p-ai: #8a6a2f;
+  --lift: 0 1px 1px #5a441a14, 0 14px 34px -12px #5a441a38;
+  --shadow: 0 24px 70px -20px #5a441a59;
+  --scrim: #4a3c2066;
+  color-scheme: light;
+}

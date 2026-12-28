@@ -3,7 +3,7 @@
    to 0.97 and dims the glow. secondary = glass with a pale outline, ghost = text only; both shrink to 0.97 when pressed.
    Busy shows a spinner at once and success (`done`) a check plus one pulse; the label keeps the button's width. */
 .button {
-  /* --cta-fill* exist only in the light theme (tokens.css): graphite there, gold in the dark one. */
+  /* --cta-fill* exist only in the light theme (tokens.css): one flat gold with an edge there; the dark one takes --accent. */
   --btn-ink: var(--cta-fill-ink, var(--accent-ink));
   --btn-glow: var(--cta-fill-glow, color-mix(in srgb, var(--accent) 55%, transparent));
   position: relative;
@@ -12,12 +12,12 @@
   inline-size: var(--btn-inline, fit-content); max-inline-size: 100%;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1h);
   min-height: var(--target); padding: 0 var(--space-3h); border-radius: var(--btn-radius, var(--radius-control));
-  border: 1px solid var(--cta-fill, var(--accent)); background: var(--cta-fill, var(--accent)); color: var(--btn-ink);
+  border: 1px solid var(--cta-edge, var(--cta-fill, var(--accent))); background: var(--cta-fill, var(--accent)); color: var(--btn-ink);
   font: 600 var(--fs-ui) / var(--lh-control) var(--ff-ui); text-align: center;
   box-shadow: 0 8px 20px -8px var(--btn-glow);
 }
 .button:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--cta-fill-hover, var(--accent-hover)); border-color: var(--cta-fill-hover, var(--accent-hover));
+  background: var(--cta-fill-hover, var(--accent-hover)); border-color: var(--cta-edge, var(--cta-fill-hover, var(--accent-hover)));
   box-shadow: 0 10px 24px -8px var(--btn-glow);
 }
 .button:active:not(:disabled, [aria-disabled="true"]) {

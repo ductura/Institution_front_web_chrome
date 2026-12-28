@@ -78,7 +78,8 @@
   --rail-badge-ink: oklch(0.99 0.005 90);
   --rail-hair: oklch(0.2 0.02 260 / 0.12);
   --rail-head: oklch(1 0 0 / 0.35);
-  --rail-here: oklch(0.55 0.15 285 / 0.12);
+  /* Pure violet on the light rail, with no grey in it (Daniel, 26 Dec 2026); the edge is as it was. */
+  --rail-here: #e6e0fd;
   --rail-here-line: oklch(0.5 0.15 285 / 0.4);
 }
 
@@ -99,8 +100,45 @@
 /* Daniel 6. 12.: the app reads in Literata (faces.css); the rail keeps its own two faces. */
 .side, .izlet {
   --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
-  --ff-display: var(--ff-heading, var(--font-display-plain)), Georgia, serif;
+  --ff-display: var(--font-display-plain), Georgia, serif;
   font-family: var(--ff-ui);
+}
+
+/*
+ * The rail stays as it is while the page takes the warm paper (Daniel, 26 Dec 2026): the colours, the heading face
+ * and the sizes it had in the light theme. Higher contrast and reduced transparency keep their own values.
+ */
+:global(:root[data-theme="light"]) :is(.side, .izlet) {
+  --ff-display: var(--ff-ui);
+  --fs-ui: 13.5px;
+  --fs-sm: 12.5px;
+  --fs-xs: 11.5px;
+  --fs-2xs: 11px;
+}
+
+:global(:root[data-theme="light"]:not([data-display-contrast="more"])) :is(.side, .izlet) {
+  --ink: #242422;
+  --ink-2: #55534d;
+  --ink-3: #5c5a54;
+  --ink-muted: #5c5a54;
+  --chrome: #faf9f6;
+  --raised: #faf9f6;
+  --hover: #ecebe5;
+  --selected: #ecebe5;
+  --rule: #cfccc4;
+  --rule-2: #e2e0d9;
+  --accent: #806529;
+  --accent-hover: #6b5420;
+  --card: #fcfbf8;
+  --well: #ecebe5;
+}
+
+@media not (prefers-reduced-transparency: reduce) {
+  :global(:root[data-theme="light"]:not([data-display-contrast="more"])) :is(.side, .izlet) {
+    /* Set again here: at the root they are mixed from the page's colours. */
+    --glass-bar: color-mix(in srgb, #f9f8f5 88%, transparent);
+    --glass-raised: color-mix(in srgb, #f9f8f5 88%, transparent);
+  }
 }
 
 .side {
@@ -1432,6 +1470,11 @@ button.brand {
     background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
+  }
+
+  /* The light page is one flat paper: no sheet of glass and no white wash over it (Daniel, 26 Dec 2026). */
+  :global(:root[data-theme="light"]) .shell[data-ready="true"]:not([data-mode="mobile"]):has(> .main)::before {
+    content: none;
   }
 }
 

@@ -299,8 +299,8 @@ describe("workspace breakpoints (design v3 inside the shell, was README §5.1, F
   });
 });
 
-describe("light theme on the sign-in screen and the public home page (TEMA-1)", () => {
-  const ENTRY = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
+describe("light theme on every page, sign-in and public home included (TEMA-1, warm paper of 26 Dec 2026)", () => {
+  const WARM = readFileSync(new URL("./warm-paper.css", import.meta.url), "utf8");
   /** The declarations of a rule, comments and blank lines left out. */
   const decls = (css: string, selector: string) => {
     const start = css.indexOf(`${selector} {`);
@@ -308,12 +308,42 @@ describe("light theme on the sign-in screen and the public home page (TEMA-1)", 
     const body = css.slice(start + selector.length + 2, css.indexOf("}", start));
     return body.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((line) => line.trim()).filter(Boolean);
   };
+  const PAGES = ":has(#prijava-kartica, #pocetna-naslov)";
+  const EVERY_PAGE = `:root[data-theme="light"]${PAGES},\n:root[data-theme="light"]:not(${PAGES})`;
+  const names = (lines: string[]) => lines.map((line) => line.slice(0, line.indexOf(":"))).sort();
+  const warm = decls(WARM, EVERY_PAGE).map((line) => `  ${line}`).join("\n");
+  const value = (name: string) => token(warm, name)!;
 
-  it("gives them the same values as every other light page, keeping globals.css as ported", () => {
-    const others = decls(CSS, ':root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov))');
-    const pages = decls(ENTRY, ':root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov)');
-    expect(others.length).toBeGreaterThan(30);
-    expect(pages).toEqual(others);
+  it("gives both kinds of page one set of values, for every light token of globals.css", () => {
+    const ported = decls(CSS, LIGHT);
+    expect(ported.length).toBeGreaterThan(30);
+    // It may set more than globals.css does, never less.
+    expect(names(decls(WARM, EVERY_PAGE))).toEqual(expect.arrayContaining(names(ported)));
+  });
+
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((at) => {
+      const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (one: string, other: string) => {
+    const [low, high] = [light(one), light(other)].sort((x, y) => x - y);
+    return (high! + 0.05) / (low! + 0.05);
+  };
+  const GROUNDS = ["--ground", "--raised", "--hover", "--selected", "--well", "--card", "--field"];
+
+  it.each(["--ink", "--ink-2", "--ink-3", "--ink-muted", "--accent", "--accent-hover", "--warn", "--synced", "--error"])("%s reads on every ground (4.5:1)", (ink) => {
+    for (const ground of GROUNDS) expect(contrast(value(ink), value(ground)), ground).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([["--accent-ink", "--accent"], ["--accent", "--accent-soft"], ["--error", "--error-soft"], ["--warn", "--warn-soft"], ["--synced", "--synced-soft"], ["--field-placeholder", "--field"]])("%s reads on %s (4.5:1)", (ink, ground) => {
+    expect(contrast(value(ink), value(ground))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("draws the edge of a field at 3:1", () => {
+    for (const ground of ["--ground", "--field"]) expect(contrast(value("--field-rule"), value(ground))).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -339,7 +369,7 @@ describe("higher contrast on the sign-in screen and the public home page (DIZ-KO
   });
 
   it("comes after the light rule of those pages, so it wins at equal specificity", () => {
-    const light = ENTRY.indexOf(`:root[data-theme="light"]${PAGES} {`);
+    const light = ENTRY.indexOf('@import "./warm-paper.css";');
     const more = ENTRY.indexOf(`:root[data-display-contrast="more"]${PAGES} {`);
     expect(light).toBeGreaterThanOrEqual(0);
     expect(more).toBeGreaterThan(light);
