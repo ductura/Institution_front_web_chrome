@@ -261,8 +261,7 @@ function firstText(){
  // Keep an active selection, the directory, and any open teacher menu intact.
  const model=D30.host.read();
  if(model.key!==ctx.key||!model.blocks.length)return;
- const replay=head.querySelector('[data-sys=work-replay]');
- if(replay)replay.disabled=false;
+ for(const replay of head.querySelectorAll('[data-sys=work-replay],[data-sys=replay]'))replay.disabled=false;
  const refresh=screens.get(key)?.firstText?.(ctx,model);
  // Forms keep their original context while a teacher types. Sync the entire
  // reading model after the tool has compared its old and new options.

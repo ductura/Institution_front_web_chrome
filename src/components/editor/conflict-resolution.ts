@@ -10,17 +10,21 @@
  *   the existing evidence route. KR-V4-RESOLUTION (F4-EDI-R05-SRV): that commit
  *   carries `resolution: keep_local` over the revision the local text was
  *   written on (`AdoptResult.keptOver`, `EvidenceSession.keepLocal`), so the
- *   replay shows the replacement as a kept conflict. Nothing here sends a request.
+ *   replay shows the replacement as a kept conflict.
+ * - "both" (ED-POB-16): the server's version is first named as a point of the
+ *   work's history, then the choice goes on as "mine". Nothing is taken or
+ *   replaced unless the server confirmed that point.
  */
 import type { Editor } from "@tiptap/core";
 
 import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4Plus } from "@/domain/document";
+import type { CheckpointResult } from "@/client/time-machine";
 import { replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4 } from "@/editor";
 
 import { conflictDetails, type ConflictDetail } from "./conflict-details";
-import type { SheetDocument } from "./evidence-session";
+import type { AdoptResult, SheetDocument } from "./evidence-session";
 
-export type ConflictChoice = "server" | "mine";
+export type ConflictChoice = "server" | "mine" | "both";
 
 export type ConflictPart = { kind: "same" | "added" | "removed"; text: string };
 
@@ -134,16 +138,48 @@ export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 |
 /**
  * How a choice ended: the sheet reloads on "done"; the others leave everything as it was.
  * ED-86: "signed-out" when the server says the sign-in ended, so the author is told to sign in, not that the server is down.
+ * ED-POB-16: "not-holder" when the server names no version of this work for this person: a member of a team whose
+ * shared work is held under another member's name.
  */
-export type ConflictOutcome = "done" | "refused" | "unavailable" | "signed-out";
+export type ConflictOutcome = "done" | "refused" | "unavailable" | "signed-out" | "not-holder";
+
+/**
+ * ED-POB-16: runs a choice. For "both" the point goes first, and the take is held to the revision it names, so a
+ * version that reached the server in between is never replaced without a name. The text of this device is read before
+ * the take and goes with it, so the journal holds both or neither.
+ */
+export async function resolveConflict(choice: ConflictChoice, deps: {
+  /** Only "mine" can replace a server version without saving it by name first. */
+  reviewedRevision: number;
+  local: () => SheetDocument | null;
+  /** Names the newest text on the server as a point of the work's history. */
+  keepServer: () => Promise<CheckpointResult>;
+  adopt: (keep: SheetDocument | null, only?: number) => Promise<AdoptResult>;
+}): Promise<ConflictOutcome> {
+  const keep = choice === "server" ? null : deps.local();
+  if (choice !== "server" && !keep) return "unavailable";
+  let only = choice === "mine" ? deps.reviewedRevision : undefined;
+  if (choice === "mine" && (!Number.isSafeInteger(deps.reviewedRevision) || deps.reviewedRevision < 0)) return "unavailable";
+  if (choice === "both") {
+    const point = await deps.keepServer();
+    if (point.kind === "signedOut") return "signed-out";
+    // In a conflict the server has a saved version, so "none saved" means none of this person's.
+    if (point.kind === "noSavedRevision") return "not-holder";
+    if (point.kind !== "saved" && point.kind !== "alreadySaved") return "unavailable";
+    only = point.revision;
+  }
+  const result = await deps.adopt(keep, only);
+  return result.kind === "adopted" ? "done" : result.kind;
+}
 
 /** ED-86: the dialog's sentence for a choice that did not apply; undefined for "done". */
 export function outcomeMessage(
   outcome: ConflictOutcome,
-  t: { refused: string; failed: string; signedOut: string },
+  t: { refused: string; failed: string; signedOut: string; notHolder: string },
 ): string | undefined {
   if (outcome === "done") return undefined;
   if (outcome === "refused") return t.refused;
+  if (outcome === "not-holder") return t.notHolder;
   return outcome === "signed-out" ? t.signedOut : t.failed;
 }
 
@@ -170,9 +206,64 @@ export type ConflictOffer = {
    * The server's version, read now and not written; null when there is no usable answer,
    * "signed-out" (ED-86) when the server says the sign-in ended.
    */
-  serverVersion: () => Promise<SheetDocument | "signed-out" | null>;
+  serverVersion: () => Promise<ServerRead | "signed-out" | null>;
   /** The text of this device, as the sheet holds it; null when the sheet cannot be read. */
   local: () => SheetDocument | null;
-  /** Takes the server's version as the base; "mine" then sends the text of this device as a new commit on it. */
-  resolve: (choice: ConflictChoice) => Promise<ConflictOutcome>;
+  /** False once the server said this person cannot name a version of the work; the dialog then says why. */
+  bothOffered: boolean;
+  /** Takes the server's version as the base (named in the history first for "both"); "mine" and "both" then send the text of this device as a new commit on it. */
+  resolve: (choice: ConflictChoice, reviewedRevision: number) => Promise<ConflictOutcome>;
+};
+
+/** OPORAVAK-SLANJA: the two ways on while the server takes no more changes of this device's text. */
+export type UndeliveredChoice = "server" | "mine";
+
+export type UndeliveredShown = ReviewedConflict;
+
+export type ReviewedConflict =
+  | { kind: "unavailable" }
+  | { kind: "signed-out" }
+  /** `revision`: the server's version the difference is against. */
+  | { kind: "ready"; parts: ConflictPart[]; details: ConflictDetail[]; revision: number };
+
+type ServerRead = { doc: SheetDocument; revision: number };
+
+const LETTER = /[\p{L}\p{M}\p{N}]/u;
+
+/** A replaced passage keeps the whole words both sides start with as shared text: "word" against "word. More" marks ". More" only. */
+function sharedStart(parts: ConflictPart[]): ConflictPart[] {
+  const out: ConflictPart[] = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const [first, second] = [parts[i]!, parts[i + 1]];
+    if (first.kind === "same" || !second || second.kind === "same" || second.kind === first.kind) { out.push(first); continue; }
+    const [a, b] = [first.text, second.text];
+    let n = 0;
+    while (n < Math.min(a.length, b.length) && a[n] === b[n]) n += 1;
+    while (n > 0 && LETTER.test(a[n - 1]!) && [a[n], b[n]].some((next) => next !== undefined && LETTER.test(next))) n -= 1;
+    out.push({ kind: "same", text: a.slice(0, n) }, { kind: first.kind, text: a.slice(n) }, { kind: second.kind, text: b.slice(n) });
+    i += 1;
+  }
+  return out.filter((part) => part.text !== "").reduce<ConflictPart[]>((all, part) => {
+    const last = all.at(-1);
+    if (last?.kind === part.kind) all[all.length - 1] = { kind: part.kind, text: last.text + part.text };
+    else all.push(part);
+    return all;
+  }, []);
+}
+
+/** The view from this device: what only it holds is "added", what only the server holds is "removed". */
+export function undeliveredShown(server: ServerRead | "signed-out" | null, local: SheetDocument | null): UndeliveredShown {
+  const shown = shownFor(server === null || server === "signed-out" ? server : server.doc, local);
+  if (shown.kind !== "ready") return shown;
+  if (server === null || server === "signed-out") return { kind: "unavailable" };
+  const from = { same: "same", added: "removed", removed: "added" } as const;
+  return { ...shown, revision: server.revision, parts: sharedStart(shown.parts.map(({ kind, text }) => ({ kind: from[kind], text }))) };
+}
+
+/** What the sheet offers the dialog while `EvidenceSnapshot.undelivered` is set. */
+export type UndeliveredOffer = {
+  serverVersion: () => Promise<ServerRead | "signed-out" | null>;
+  local: () => SheetDocument | null;
+  /** Applies the choice over exactly `revision`; anything but "done" changed nothing. */
+  resolve: (choice: UndeliveredChoice, revision: number) => Promise<ConflictOutcome>;
 };

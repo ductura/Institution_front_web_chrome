@@ -18,7 +18,7 @@
   --subtle: #c4c5c0; --dim: #a9aaa5; --cta: #e8c88e; --on-cta: #282218; --stroke: #474844;
   --left: var(--work-rail-width, clamp(236px,18.3vw,292px)); --right: var(--work-panel-width, clamp(326px,25.2vw,398px)); --pad: clamp(18px,1.8vw,32px);
   display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: var(--work-header-height,68px) minmax(0,1fr) auto; height: 100dvh;
-  font: 400 15px/1.45 "Ductura UI",sans-serif; color: var(--fg); background: var(--stage);
+  font: 400 var(--fs-ui)/1.45 var(--ff-ui); color: var(--fg); background: var(--stage);
   -webkit-font-smoothing: antialiased; isolation: isolate;
 }
 :global(html[data-theme="light"]) .frame {
@@ -34,10 +34,10 @@
 .header :is(button,a), .toolbar button, .toolbar .prior, .zoom button, .dock button, .panel .close {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px; flex-shrink: 0;
   padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; min-height: 32px;
-  font: 500 .935rem/1.3 "Ductura UI",sans-serif; text-decoration: none; border-radius: 8px;
+  font: 500 var(--fs-ui)/1.3 var(--ff-ui); text-decoration: none; border-radius: 8px;
 }
 .frame :is(button,a):focus-visible { outline: 2px solid var(--active); outline-offset: -2px; }
-.header .brand { font: 500 1.875rem/1 var(--ff-brand); letter-spacing: -.048em; gap: 8px; min-height: 40px; }
+.header .brand { font: 500 var(--fs-page)/1 var(--ff-brand); letter-spacing: -.048em; gap: 8px; min-height: 40px; }
 .identity { padding-left: var(--pad); }
 .brand span { padding-top: 4px; }
 .tabs { gap: 30px; padding-left: calc(var(--pad) + 2px); color: var(--subtle); }
@@ -49,14 +49,14 @@
   color: var(--active); border: 1px solid color-mix(in srgb,var(--active) 38%,var(--surface));
   background: color-mix(in srgb,var(--active) 7%,var(--surface)); border-radius: 8px;
 }
-.header .studio { padding: 0 12px; height: 37px; gap: 7px; font: 600 .886rem/1.3 "Ductura UI",sans-serif; border-color: color-mix(in srgb,var(--active) 32%,var(--stripe)); }
+.header .studio { padding: 0 12px; height: 37px; gap: 7px; font: 600 var(--fs-ui)/1.3 var(--ff-ui); border-color: color-mix(in srgb,var(--active) 32%,var(--stripe)); }
 .header .studio:hover { background: var(--cta); color: var(--on-cta); }
 .header .brand :is(img,svg) { width: 26px; height: 26px; flex: none; }
-.header .preview { font-size: .9rem; color: var(--subtle); padding: 0 9px; }
+.header .preview { font-size: var(--fs-ui); color: var(--subtle); padding: 0 9px; }
 .header .plan { background: var(--cta); color: var(--on-cta); font-weight: 600; }
 .header .plan { padding: 0 15px; height: 41px; border-radius: 9px; }
 .plan span { margin-left: -5px; }
-.plan b, .dock b { border-radius: 6px; font-size: .79rem; min-width: 20px; line-height: 20px; background: #30230920; }
+.plan b, .dock b { border-radius: 6px; font-size: var(--fs-sm); min-width: 20px; line-height: 20px; background: #30230920; }
 .workspace { display: grid; grid-template-columns: var(--left) minmax(0,1fr) var(--right); grid-template-rows: minmax(0,1fr); position: relative; }
 .rail, .panel, .scroll { min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .rail { border-right: 1px solid var(--stripe); }
@@ -70,29 +70,29 @@
 }
 .toolbar, .ribbon, .info, .notice { width: 100%; max-width: 824px; margin: auto; }
 .toolbar { color: var(--subtle); min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.toolbar button, .zoom button { min-width: 36px; min-height: 36px; font-size: .87rem; }
+.toolbar button, .zoom button { min-width: 36px; min-height: 36px; font-size: var(--fs-ui); }
 .toolbar .prior {
-  font-size: .81rem; min-height: 35px; gap: 6px; padding: 0 10px; white-space: nowrap;
+  font-size: var(--fs-ui); min-height: 35px; gap: 6px; padding: 0 10px; white-space: nowrap;
   color: var(--subtle); border: 1px solid var(--stroke); margin-right: 12px;
 }
 .toolbar .prior:hover { color: var(--active); border-color: var(--active); }
 .toolbar button:disabled, .zoom button:disabled { opacity: .48; cursor: default; }
 .toolbar .desktop { margin-right: 9px; }
-.toolbar .version { color: var(--fg); font-size: .886rem; font-weight: 550; white-space: nowrap; }
+.toolbar .version { color: var(--fg); font-size: var(--fs-ui); font-weight: 500; white-space: nowrap; }
 .version svg { color: var(--dim); }
 .version i { background: #89c7ac; width: 7px; height: 7px; border-radius: 50%; }
-.version small { font-size: .83rem; font-weight: 440; color: var(--dim); padding-left: 10px; --line-2: var(--stroke); border-left: 1px solid var(--line-2); }
+.version small { font-size: var(--fs-ui); font-weight: 400; color: var(--dim); padding-left: 10px; --line-2: var(--stroke); border-left: 1px solid var(--line-2); }
 .spacer { flex: 1; }
 .zoom { gap: 1px; }
 .zoom button { min-width: 30px; min-height: 30px; }
-.zoom button:nth-child(2) { min-width: 52px; font-size: .84rem; letter-spacing: .01em; }
+.zoom button:nth-child(2) { min-width: 52px; font-size: var(--fs-ui); letter-spacing: .01em; }
 .toolbar .zoom::after { content:""; height: 18px; margin-inline: 8px; border-right: 1px solid var(--stroke); }
 .scroll { container-type: inline-size; border-radius: 6px 6px 0 0; overflow-wrap: anywhere; }
 .ribbon { margin-bottom: 9px; }
 .ribbon > button {
   display: flex; align-items: center; width: 100%; gap: 12px; padding: 7px 15px; min-height: 44px;
   background: linear-gradient(110deg,color-mix(in srgb,var(--active) 11%,var(--stage)),var(--surface));
-  font: 550 .89rem/1.4 "Ductura UI",sans-serif; cursor: pointer; text-align: left;
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui); cursor: pointer; text-align: left;
 }
 .ribbon > button span:last-child { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .ribbon > button:hover { border-color: var(--active); }
@@ -128,7 +128,7 @@
   .tabs { gap: 8px; }
   .header .preview { padding: 0; }
   .header .plan { padding: 0 6px; gap: 6px; }
-  .header .studio { padding: 0 6px; font-size: .865rem; }
+  .header .studio { padding: 0 6px; font-size: var(--fs-ui); }
   .frame .workspace, .frame[data-collapsed="true"] .workspace { grid-template-columns: minmax(0,1fr); }
   .stage { grid-column: 1; grid-row: 1; padding-inline: 16px; grid-template-rows: 54px minmax(0,1fr); }
   .toolbar .mobile { width: 36px; }
@@ -147,22 +147,22 @@
   }
   .dock button {
     position: relative; flex: 1 1 0; min-width: 44px; min-height: 48px; gap: 4px; flex-direction: column;
-    font-size: .73rem; border-radius: 11px; color: var(--subtle);
+    font-size: var(--fs-xs); border-radius: 11px; color: var(--subtle);
   }
   .dock button:disabled { opacity: .48; cursor: default; }
   .dock .mobileComment { color: var(--active); background: color-mix(in srgb,var(--active) 9%,var(--surface)); }
   .dock b {
     position: absolute; top: 2px; left: calc(50% + 7px); min-width: 16px; padding-inline: 2px;
-    font: 600 .68rem/1.45 "Ductura UI", sans-serif; color: var(--active); background: var(--stripe);
+    font: 600 var(--fs-2xs)/1.45 var(--ff-ui); color: var(--active); background: var(--stripe);
   }
 }
 @media (max-width: 820px) {
   .frame { grid-template-rows: 97px minmax(0,1fr) auto; }
   .header { grid-template-columns: 1fr auto; grid-template-rows: 57px 39px; padding: 0 10px; }
   .identity { padding-left: 0; }
-  .header .brand { font-size: 1.5rem; gap: 6px; }
+  .header .brand { font-size: var(--fs-display-sm); gap: 6px; }
   .tabs { grid-column: 1/-1; grid-row: 2; justify-content: space-between; padding: 0 3px; }
-  .header .tabs > * { font-size: .875rem; gap: 6px; }
+  .header .tabs > * { font-size: var(--fs-ui); gap: 6px; }
   .version small { display: none; }
 }
 @media (max-width: 760px) and (min-height: 520px) {
@@ -175,25 +175,25 @@
      touch targets separate from the numbered pins on the sheet. */
   .stage:has(> :last-child > nav) .scroll { padding-right: 18px; }
   .toolbar { padding-inline: 10px; }
-  .toolbar .version { gap: 7px; font-size: .84rem; }
+  .toolbar .version { gap: 7px; font-size: var(--fs-ui); }
   .version svg { width: 14px; }
   .toolbar button:not(.version) { min-width: 44px; min-height: 44px; }
   .toolbar .prior { min-height: 44px; min-width: 44px; border: 0; padding: 0; margin-right: 0; }
   .toolbar .prior span { display: none; }
-  .header .studio { font-size: .84rem; gap: 5px; }
+  .header .studio { font-size: var(--fs-ui); gap: 5px; }
   .scroll { border-radius: 0; }
   .ribbon { margin-bottom: 0; }
-  .ribbon > button { border-radius: 0; border-inline: 0; min-height: 44px; padding: 7px 14px; font-size: .87rem; }
+  .ribbon > button { border-radius: 0; border-inline: 0; min-height: 44px; padding: 7px 14px; font-size: var(--fs-ui); }
   .ribbon > button span:last-child { font-size: 0; }
   .info { padding-inline: 10px; }
 }
 @media (max-width:414px) { .header .studio svg { display: none; } }
 @media (max-width:389px) {
-  .dock button { font-size: .68rem; }
+  .dock button { font-size: var(--fs-2xs); }
   .toolbar { padding-inline: 9px; }
   .header { padding: 0 6px; }
-  .header .brand { font-size: 1.28rem; }
-  .header .tabs > * { font-size: .82rem; gap: 3px; }
+  .header .brand { font-size: var(--fs-title); }
+  .header .tabs > * { font-size: var(--fs-ui); gap: 3px; }
 }
 @media (max-width:369px) { .header .brand span { display: none; } }
 @media (max-width:359px) {
@@ -212,7 +212,7 @@
 }
 @media (max-height:550px) and (min-width:560px) and (max-width:600px) {
   .header, .tabs { gap: 4px; }
-  .header .tabs > * { font-size: .82rem; }
+  .header .tabs > * { font-size: var(--fs-ui); }
 }
 @media (max-height:550px) and (max-width:559px) {
   .frame { grid-template-rows: 84px minmax(0,1fr) auto; }
@@ -238,7 +238,7 @@
 }
 .frame[data-preview="true"] .notice {
   padding: 10px 18px;
-  font-size: .9rem;
+  font-size: var(--fs-ui);
   line-height: 1.4;
 }
 .frame[data-preview="true"] .header .preview {
@@ -278,7 +278,7 @@
    so a return from replay can focus the chosen session. */
 .submission {
   color: var(--paper-ink);
-  font: 500 .94rem/1.4 var(--ff-ui, sans-serif);
+  font: 500 var(--fs-md)/1.4 var(--ff-ui);
   margin-bottom: 14px;
 }
 .submission > summary {
@@ -296,7 +296,7 @@
 .submission > summary span + span {
   margin-left: auto;
   color: var(--paper-note);
-  font-size: .875rem;
+  font-size: var(--fs-ui);
   text-align: end;
 }
 .submission > summary svg { flex: none; }
@@ -358,7 +358,7 @@
 .frame[data-layout="predano"] .header { grid-template-columns: minmax(max-content,1fr) max-content minmax(max-content,1fr); }
 .frame[data-layout="predano"] .tabs { padding-left: 0; justify-content: center; }
 .frame[data-layout="predano"] .actions { justify-content: flex-end; }
-.place { margin-left: 22px; color: var(--subtle); font-size: .9rem; white-space: nowrap; }
+.place { margin-left: 22px; color: var(--subtle); font-size: var(--fs-ui); white-space: nowrap; }
 .frame[data-layout="predano"] .toolbar .desktop { display: none; }
 /* The rail's footer holds "Prikaz studenta" while the rail is a column; in the drawer layout the header keeps it. */
 @media (min-width:1051px) {

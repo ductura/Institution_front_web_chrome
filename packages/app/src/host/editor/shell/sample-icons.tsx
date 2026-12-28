@@ -21,6 +21,11 @@ const GLYPHS: Record<string, string> = {
   BookText: "<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/><path d=\"M8 11h8\"/><path d=\"M8 7h6\"/>",
   Blocks: "<path d=\"M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2\"/><rect x=\"14\" y=\"2\" width=\"8\" height=\"8\" rx=\"1\"/>",
   BookMarked: "<path d=\"M10 2v8l3-3 3 3V2\"/><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>",
+  ArrowUp: "<path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/>",
+  ArrowDown: "<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>",
+  X: "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>",
+  MessageSquareText: "<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/><path d=\"M13 8H7\"/><path d=\"M17 12H7\"/>",
+  Lightbulb: "<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>",
   Plus: "<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>",
   FileText: "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>",
   LockKeyhole: "<circle cx=\"12\" cy=\"16\" r=\"1\"/><rect x=\"3\" y=\"10\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M7 10V7a5 5 0 0 1 10 0v3\"/>",
@@ -63,7 +68,7 @@ const GLYPHS: Record<string, string> = {
   Strikethrough: "<path d=\"M16 4H9a3 3 0 0 0-2.83 4\"/><path d=\"M14 12a4 4 0 0 1 0 8H6\"/><line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"/>",
 };
 
-export type GlyphName = "FileText" | "LockKeyhole" | "Target" | "SunMoon" | "FileDown" | "CirclePlay" | "Ellipsis" | "ChevronDown" | "ChevronRight" | "Info" | "Check" | "FileUp" | "Table2" | "Unlink2" | "AtSign" | "BookOpen" | "Hash" | "Sigma" | "FlaskConical" | "SeparatorHorizontal" | "ListTree" | "BookText" | "Blocks" | "BookMarked" | "Plus" | "Minus" | "Link" | "Image" | "Asterisk" | "CodeXml" | "SquarePen" | "Omega" | "Circle" | "PencilLine" | "ListOrdered" | "CopyPlus" | "Square" | "Globe" | "LayoutTemplate" | "ListPlus" | "ClipboardPenLine" | "Pilcrow" | "Heading1" | "Heading2" | "Heading3" | "Quote" | "Bold" | "Italic" | "List" | "Underline" | "Strikethrough"
+export type GlyphName = "ArrowUp" | "ArrowDown" | "X" | "MessageSquareText" | "Lightbulb" | "FileText" | "LockKeyhole" | "Target" | "SunMoon" | "FileDown" | "CirclePlay" | "Ellipsis" | "ChevronDown" | "ChevronRight" | "Info" | "Check" | "FileUp" | "Table2" | "Unlink2" | "AtSign" | "BookOpen" | "Hash" | "Sigma" | "FlaskConical" | "SeparatorHorizontal" | "ListTree" | "BookText" | "Blocks" | "BookMarked" | "Plus" | "Minus" | "Link" | "Image" | "Asterisk" | "CodeXml" | "SquarePen" | "Omega" | "Circle" | "PencilLine" | "ListOrdered" | "CopyPlus" | "Square" | "Globe" | "LayoutTemplate" | "ListPlus" | "ClipboardPenLine" | "Pilcrow" | "Heading1" | "Heading2" | "Heading3" | "Quote" | "Bold" | "Italic" | "List" | "Underline" | "Strikethrough"
   | "Highlighter" | "RemoveFormatting" | "Subscript" | "Superscript" | "CaseSensitive";
 
 /** The sample's svg(k, size = 18). */

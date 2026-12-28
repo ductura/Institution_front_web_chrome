@@ -22,6 +22,8 @@ export const workRulesHr = {
   offered: "Ponuđena pravila",
   own: "Pravila fakulteta za ovu vrstu rada",
   team: "Pravila zajedničkog rada bira član tima koji vodi dokument.",
+  submittedGeneral: "Rad je predan s općim pravilima.",
+  submittedUnrecorded: "Za ovu predaju pravila nisu zabilježena.",
   submittedWithoutRules: "Kad ste predali rad, pravila se nisu mogla odrediti, pa predani rad ima opća pravila.",
   back: "Vrati pravila fakulteta",
   free: "Piši bez pravila fakulteta",

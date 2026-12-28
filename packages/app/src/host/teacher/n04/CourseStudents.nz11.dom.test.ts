@@ -24,11 +24,10 @@ describe("CourseStudents filters (NZ-11)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
 
-  const choose = async (host: HTMLElement, label: string, value: string) => {
-    const field = [...host.querySelectorAll("label")].find((l) => l.textContent === label)!;
-    const select = document.getElementById(field.getAttribute("for")!) as HTMLSelectElement;
-    await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
-  };
+  const quickButtons = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Brzi odabir studenata"] button')];
+  // The visible label stands before the count; a screen reader hears "Predano, 1".
+  const filter = (host: HTMLElement, label: string) => quickButtons(host).find((b) => b.textContent?.startsWith(label))!;
+  const choose = async (host: HTMLElement, label: string) => { await act(async () => filter(host, label).click()); };
   const shown = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="n04-student"] .title')].map((e) => e.textContent);
 
   it("keeps submission totals distinct from writing indicators for students with multiple tasks", async () => {
@@ -57,7 +56,7 @@ describe("CourseStudents filters (NZ-11)", () => {
     const detail = () => document.getElementById(row().getAttribute("aria-controls")!)!;
     await mount("k/1");
     expect(host.querySelector('a[href="/aplikacija/nastavnik/moji-kolegiji/k%2F1"]')).not.toBeNull();
-    await choose(host, t.stateLabel, "submitted");
+    await choose(host, t.stateFilter.submitted);
     expect(detail().hidden).toBe(true);
     act(() => row().click());
     expect(detail().hidden).toBe(false);
@@ -84,7 +83,7 @@ describe("CourseStudents filters (NZ-11)", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(shown(host)).toEqual(["Ana Šarić"]);
-    await choose(host, t.stateLabel, "writing");
+    await choose(host, t.writing);
     expect(host.textContent).toContain(t.noMatch);
     act(() => [...host.querySelectorAll("button")].find(b => b.textContent === t.clearFilters)!.click());
     expect(input.value).toBe("");
@@ -97,19 +96,18 @@ describe("CourseStudents filters (NZ-11)", () => {
     document.body.append(host);
     root = createRoot(host);
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c1", port }))); });
-    expect(host.querySelector('[data-testid="n04-not-started"]')?.textContent).toBe(t.notStartedCount(1));
+    expect(filter(host, t.stateFilter.notStarted).textContent).toBe(`${t.stateFilter.notStarted}, 1`);
     expect(shown(host)).toEqual(["Ivan Babić", "Marta Čović", "Ana Šarić"]);
-    const quick = host.querySelectorAll<HTMLButtonElement>('[aria-label="Brzi odabir studenata"] button');
-    act(() => quick[1]!.click());
+    await choose(host, t.stateFilter.submitted);
     expect(shown(host)).toEqual(["Ana Šarić"]);
-    expect(quick[1]!.getAttribute("aria-pressed")).toBe("true");
-    await choose(host, t.stateLabel, "late");
-    expect(quick[1]!.getAttribute("aria-pressed")).toBe("false");
+    expect(filter(host, t.stateFilter.submitted).getAttribute("aria-pressed")).toBe("true");
+    await choose(host, t.stateFilter.late);
+    expect(filter(host, t.stateFilter.submitted).getAttribute("aria-pressed")).toBe("false");
     expect(shown(host)).toEqual(["Ana Šarić"]);
-    await choose(host, t.stateLabel, "revision");
+    await choose(host, t.stateFilter.revision);
     expect(shown(host)).toEqual([]);
     expect(host.textContent).toContain(t.noMatch);
-    await choose(host, t.stateLabel, "");
+    await choose(host, t.allGroups);
     await act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label^="${t.orderLabel}:"]`)!.click());
     await act(async () => host.querySelector<HTMLButtonElement>('button[value="state"]')!.click());
     expect(shown(host)).toEqual(["Ivan Babić", "Marta Čović", "Ana Šarić"]);

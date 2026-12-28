@@ -38,7 +38,7 @@ describe("numbersOf", () => {
     expect(n.days).toBeNull();
   });
   it("marks a partial page as more", () => {
-    const n = numbersOf(WORK, { savedMinutes: ["2026-11-01T09:00:00.000Z"], more: true }, { done: 1, total: 3 }, new Date("2026-12-07T12:00:00.000Z"));
+    const n = numbersOf(WORK, { versions: [{ revision: 3, savedMinute: "2026-11-01T09:00:00.000Z" }], more: true }, { done: 1, total: 3 }, new Date("2026-12-07T12:00:00.000Z"));
     expect(n.versions).toEqual({ count: 1, more: true });
     expect(n.milestones).toEqual({ done: 1, total: 3 });
   });

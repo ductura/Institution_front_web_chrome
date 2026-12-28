@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V16-KOSTUR: the frame's behaviour as a user meets it, over stand-in sections. Invented text only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,7 +42,7 @@ describe("ThesisPanel states", () => {
       .mockRejectedValueOnce(new Error("ogledna greška"))
       .mockResolvedValueOnce({ kind: "ready", value: "nakon" });
     const host = await panel([section("a", read)]);
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe(thesisHr.unavailable);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(besideRetry(thesisHr.unavailable));
     expect(host.textContent).not.toContain(thesisHr.empty);
     const retry = [...host.querySelectorAll("button")].find((b) => b.textContent === thesisHr.retry)!;
     expect(retry).toBeTruthy();

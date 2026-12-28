@@ -7,6 +7,7 @@ import {
   attachInterviewNote, INTERVIEW_NOTE_MAX_BYTES, readInterviewAsStudent, sendInterviewExplanation,
   type InterviewExplanation as Stored, type InterviewNoteInput, type InterviewPreparation,
 } from "../../../../../../src/client/work-interview";
+import { readConsultationList } from "../../../../../../src/client/consultation-records";
 import type { ApiOptions } from "../../../../../../src/client/api";
 
 /** The contract's limits of a note (work.interview-notes.post): a text or a PDF of at most 1 MiB. */
@@ -35,11 +36,20 @@ export type InterviewWrite =
   /** 404: the work is gone for this student; 403: the invitation no longer holds (or the request was refused). */
   | { readonly kind: "notFound" } | { readonly kind: "notInvited" };
 
+/** One entry of the minutes with something agreed; `disputed` is one the student objected to. */
+export type Agreement = { readonly id: string; readonly heldOn: string; readonly topic: string; readonly agreed: string; readonly disputed: boolean };
+export type AgreementsRead =
+  | { readonly kind: "ready"; readonly items: readonly Agreement[] }
+  | { readonly kind: "signedOut" }
+  | { readonly kind: "unavailable" };
+
 export interface InterviewPort {
   read(documentId: string): Promise<InterviewRead>;
   explain(documentId: string, input: { readonly questionId: string | null; readonly text: string }): Promise<InterviewWrite>;
   /** Absent in a port without the notes route; the page then hides the field. */
   attachNote?(documentId: string, file: File): Promise<InterviewWrite>;
+  /** What was agreed, from the minutes of consultations (work.consultation-records.get). */
+  agreements?(documentId: string): Promise<AgreementsRead>;
 }
 
 const explanationOf = (e: Stored): InterviewExplanation => ({ id: e.id, questionId: e.questionId ?? null, text: e.text });
@@ -101,6 +111,17 @@ export const studentInterviewPortWith = (options?: ApiOptions): InterviewPort =>
       case "rejected": case "signedOut": case "notFound": case "notInvited": return { kind: answer.kind };
       default: return { kind: "unavailable" };
     }
+  },
+  async agreements(documentId) {
+    const answer = await readConsultationList(documentId, options);
+    if (answer.kind === "unauthorized") return { kind: "signedOut" };
+    if (answer.kind !== "ready") return { kind: "unavailable" };
+    return {
+      kind: "ready",
+      items: answer.records.filter((r) => r.agreement.trim() !== "")
+        .map((r) => ({ id: r.id, heldOn: r.heldOn, topic: r.topic, agreed: r.agreement, disputed: r.confirmation?.state === "objected" }))
+        .sort((a, b) => b.heldOn.localeCompare(a.heldOn)),
+    };
   },
   async attachNote(documentId, file) {
     const body = await noteBody(file);

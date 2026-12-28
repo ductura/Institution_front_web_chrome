@@ -95,6 +95,15 @@ describe("resolve", () => {
     expect(resolve("/nastavnik/brz-put", "teacher")).toMatchObject({ kind: "page", page: { kind: "pending" } });
   });
 
+  it("IDN-17: opens the enrolment to a person without the student role, and no other student page", () => {
+    for (const [role, account] of [["teacher", "teacher"], ["admin", "institution_admin"]] as const) {
+      expect(resolve("/student/upis-u-kolegij", role, [account])).toMatchObject({ kind: "page" });
+      expect(resolve("/student/moji-kolegiji", role, [account])).toMatchObject({ kind: "redirect" });
+    }
+    // With both roles the page stays the student's: a direct link switches the space, as for any student page.
+    expect(resolve("/student/upis-u-kolegij", "teacher", ["teacher", "student"])).toMatchObject({ kind: "redirect" });
+  });
+
   it("sends a page of another role back to the role's own home", () => {
     expect(resolve("/ustanova/pregled", "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
     expect(resolve("/student/moji-zadaci", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
@@ -273,7 +282,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // The operator's own pages and the live sessions are kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, INSTITUTIONS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, EDITOR_REPAIR, LEGAL_ADDENDUM_PROPOSALS, INFRASTRUCTURE_PERMISSION]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual(["/operater/izlazak-ustanove", OPERATOR_HOME, CONSUMPTION, INSTITUTIONS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, EDITOR_REPAIR, LEGAL_ADDENDUM_PROPOSALS, INFRASTRUCTURE_PERMISSION]);
   });
 });
 
@@ -384,6 +393,7 @@ describe("the pages kept by account, for every kind of account (ARH-B2)", () => 
     "/operater/mjerila-pilota": ["operator"],
     "/operater/potrosnja": ["operator"],
     [INSTITUTIONS]: ["operator"],
+    "/operater/izlazak-ustanove": ["operator"],
     "/operater/dogadaji": ["operator"],
     "/operater/dnevnik-operatera": ["operator"],
     [ALARMS]: ["operator"],

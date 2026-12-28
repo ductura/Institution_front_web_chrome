@@ -3,6 +3,7 @@
  * word it made, on the paper and in the list. Presentation only: the record, its counts and the order of its changes stay as
  * they are. The caret stands after the mark, as it always has.
  */
+import { editText } from "@/client/replay-record/replay-footnotes";
 import { editOf, type ParagraphEdit } from "@/components/replay/replay-view";
 
 import type { ChangeGroup } from "./panel-model";
@@ -65,16 +66,18 @@ export function wholeWords(after: string, edit: ParagraphEdit): ParagraphEdit & 
 export type ChangedParagraph = { blockId: string; before: string; after: string };
 export type GroupWords = { removed: string; inserted: string; left: string };
 
-/** What each change did to the text of each paragraph, by the change's number. */
+/** What each change did to the text of each paragraph and of each cell of a table, by the change's number. */
 export function changedParagraphs(histories: Histories): Map<number, ChangedParagraph[]> {
   const out = new Map<number, ChangedParagraph[]>();
   for (const [blockId, history] of histories) {
     for (const e of history) {
-      if (e.entry !== "change" || (e.removed === "" && e.inserted === "")) continue;
-      const row = { blockId, before: e.before ?? "", after: e.after ?? "" };
+      if (e.entry !== "change") continue;
+      // A cell of a table is read as a paragraph of its own.
+      const rows = (e.cells ?? []).map(({ place, before, after }) => ({ blockId: `${blockId} ${place}`, before, after }));
+      if (e.removed !== "" || e.inserted !== "") rows.unshift({ blockId, before: e.before ?? "", after: e.after ?? "" });
       const list = out.get(e.index);
-      if (list === undefined) out.set(e.index, [row]);
-      else list.push(row);
+      if (list !== undefined) list.push(...rows);
+      else if (rows.length > 0) out.set(e.index, rows);
     }
   }
   return out;
@@ -99,7 +102,7 @@ export function placeOf({ before, after }: Pick<ChangedParagraph, "before" | "af
  * The words of a list's entry up to change `last`: neighbouring keys are read as one edit, so a word typed or taken out letter
  * by letter is one word. Places apart from each other are kept apart by "…", paragraphs by a space.
  */
-export function groupWords(group: Pick<ChangeGroup, "first" | "last">, last: number, paragraphs: ReadonlyMap<number, readonly ChangedParagraph[]>): GroupWords {
+export function groupWords(group: Pick<ChangeGroup, "first" | "last" | "footnotes">, last: number, paragraphs: ReadonlyMap<number, readonly ChangedParagraph[]>): GroupWords {
   const runs: Run[] = [];
   for (let index = group.first; index <= Math.min(last, group.last); index++) {
     for (const row of paragraphs.get(index) ?? []) {
@@ -124,7 +127,7 @@ export function groupWords(group: Pick<ChangeGroup, "first" | "last">, last: num
     }
     previous = run.blockId;
   }
-  return out;
+  return { ...out, ...editText({ removed: out.removed, inserted: out.inserted, ...(group.footnotes && { footnotes: group.footnotes }) }, " ") };
 }
 
 /** The end of a text for a narrow line, as `lastChars`, but cut between two words. */

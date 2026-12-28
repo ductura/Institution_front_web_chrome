@@ -30,7 +30,7 @@ describe("Syllabus", () => {
     await mount(p);
     expect(p.read).toHaveBeenCalledWith(C);
     const text = document.body.textContent ?? "";
-    for (const s of ["Uvod u oglednu temu.", "Objasniti pojmove.", "Osnovni pojmovi.", "1. tjedan, 2 sati", "Ocjena prema bodovima.", "Unio nositelj kolegija"]) expect(text).toContain(s);
+    for (const s of ["Uvod u oglednu temu.", "Objasniti pojmove.", "Osnovni pojmovi.", "1. tjedan, 2 sata", "Ocjena prema bodovima.", "Unio nositelj kolegija"]) expect(text).toContain(s);
     expect(document.querySelectorAll("[data-testid=silabus-cjeline] li")).toHaveLength(2);
     expect(document.querySelector("button, input, textarea")).toBeNull();
     expect(text).not.toContain("null");

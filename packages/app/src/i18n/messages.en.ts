@@ -18,6 +18,8 @@ export const profileEn: ProfileMessages = {
   title: "Profile settings",
   intro: "These settings apply to your account only. Changing the language does not ask you to sign in again.",
   open: "Profile settings",
+  /** The index of the settings: the sections named by no other text here. */
+  index: { person: "Your profile", calendar: "Calendar link", secondFactor: "Two-factor authentication", all: "All settings" },
   language: {
     heading: "Interface language",
     label: "Language",
@@ -86,8 +88,6 @@ export const profileEn: ProfileMessages = {
     spacing: { label: "Line and letter spacing", options: { standard: "Standard", wide: "Wider" } },
   },
   name: {
-    heading: "Name display",
-    label: "Name in the interface",
     hint: "Your name comes from signing in through AAI@EduHr. It is changed in your institution's system, not here.",
     none: "No name was sent at sign-in.",
   },
@@ -153,6 +153,12 @@ export const pageLabelsEn = {
   liveSessions: "Live sessions",
   operatorTools: "Diagnostic and repair tools",
   operatorSettings: "Settings",
+  myMaterials: "My materials",
+  myRequests: "My requests",
+  myReports: "My problem reports",
+  workingGrades: "Provisional gradebook",
+  aiRules: "AI policies",
+  institutionExit: "Institution offboarding",
   operatorGuide: "Guide",
   teacherGuide: "Teacher's guide",
   adminGuide: "Administrator's guide",

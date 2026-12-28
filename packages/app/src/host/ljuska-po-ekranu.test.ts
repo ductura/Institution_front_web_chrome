@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PAGES } from "../routes";
-import { SCREEN_FRAMES, frameOf, isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
+import { isBroadScreen, SCREEN_FRAMES, frameOf, isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 
 describe("frame per screen (prototype shell: side | none, narrow)", () => {
   it("names only routes the app has", () => {
@@ -21,6 +21,11 @@ describe("frame per screen (prototype shell: side | none, narrow)", () => {
     expect(withoutShell("/student/moji-zadaci", "student")).toBe(false);
     expect(withoutShell("/nastavnik/rad/5", "teacher")).toBe(false);
     expect(withoutShell("/student/radni-prostor/abc", null)).toBe(false);
+  });
+
+  it("gives the whole window only to the pages of pictures", () => {
+    expect(isBroadScreen("/nastavnik/rad/a1/sazetak")).toBe(true);
+    for (const route of ["/nastavnik/rad/a1", "/nastavnik/rad/a1/predaja", "/student/moji-radovi"]) expect(isBroadScreen(route)).toBe(false);
   });
 
   it("marks the narrow screens of both prototypes", () => {

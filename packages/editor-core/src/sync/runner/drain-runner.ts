@@ -83,8 +83,14 @@ export type DrainStepResult =
   | { kind: "stalled"; state: SyncState | null }
   /** The last answer was a failure that only a manual retry repeats. */
   | { kind: "needs_retry"; state: SyncState }
-  /** One row was sent and its answer recorded. */
-  | { kind: "sent"; state: SyncState; ackedRevision: number | null; unansweredId?: string };
+  /** One row was sent and its answer recorded. `acceptedAt`: the server's minute in the verified receipt, for display. */
+  | { kind: "sent"; state: SyncState; ackedRevision: number | null; acceptedAt?: string; unansweredId?: string };
+
+/** The minute the server signed; read only from an answer whose receipt the journal has just taken as verified. */
+function acceptedAtOf(outcome: DrainOutcome): string | undefined {
+  const at = (outcome as { receipt?: { signedReceipt?: { payload?: { acceptedAt?: unknown } } } }).receipt?.signedReceipt?.payload?.acceptedAt;
+  return typeof at === "string" ? at : undefined;
+}
 
 export type DrainRunner = {
   step(documentId: string, options?: { manual?: boolean }): Promise<DrainStepResult>;
@@ -171,7 +177,9 @@ export function createDrainRunner<T extends QueuedTransaction = DocumentTransact
     if (result.meta.state === "ERROR" && (!isRetryable(outcome) || exhausted)) manualOnly.set(documentId, row.tx.clientTransactionId);
     else manualOnly.delete(documentId);
     const unanswered = outcome?.status === "transport_error" && outcome.unanswered && owed && result.meta.state === "ERROR";
+    const acceptedAt = result.ackedRevision === null ? undefined : acceptedAtOf(outcome);
     return { kind: "sent", state: result.meta.state, ackedRevision: result.ackedRevision,
+      ...(acceptedAt === undefined ? {} : { acceptedAt }),
       ...(unanswered ? { unansweredId: row.tx.clientTransactionId } : {}) };
   }
 

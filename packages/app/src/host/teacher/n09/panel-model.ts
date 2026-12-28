@@ -3,6 +3,7 @@
  * of the session pieces, bookmarks are a sorted set. Nothing here knows a time (the record has none, D-24, D-56) and nothing
  * invents a name: a group is named by its kind, its paragraph and its change numbers.
  */
+import { editText, type FootnoteText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { annotationLabel } from "@/components/replay/replay-view";
 
@@ -25,19 +26,26 @@ export type ChangeGroup = {
   /** What the group took out and what it put in, in change order. */
   removed: string;
   inserted: string;
+  /** The part of both that is the text of footnotes; such a change is an entry of its own. */
+  footnotes?: FootnoteText;
 };
 
-type Text = { removed: string; inserted: string };
+type Text = { removed: string; inserted: string; footnotes?: FootnoteText };
 
-/** What each change took out and put in, summed over the paragraphs it touched. */
+/** What each change took out and put in, summed over the paragraphs it touched and their footnotes. */
 export function changeTexts(histories: Histories): Map<number, Text> {
   const out = new Map<number, Text>();
   for (const history of histories.values()) {
     for (const e of history) {
       if (e.entry !== "change") continue;
-      const at = out.get(e.index) ?? { removed: "", inserted: "" };
-      at.removed += e.removed;
-      at.inserted += e.inserted;
+      const at: Text = out.get(e.index) ?? { removed: "", inserted: "" };
+      const text = editText(e);
+      at.removed += text.removed;
+      at.inserted += text.inserted;
+      if (e.footnotes) {
+        const { removed = "", inserted = "" } = at.footnotes ?? {};
+        at.footnotes = { removed: removed + e.footnotes.removed, inserted: inserted + e.footnotes.inserted };
+      }
       out.set(e.index, at);
     }
   }
@@ -58,16 +66,20 @@ export function pinKindOf(change: Pick<ReplayPlayerChange, "source" | "kind" | "
 
 const mergeable = (kind: PinKind): boolean => kind === "type" || kind === "delete" || kind === "format";
 
+type PanelChange = Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "studio" | "restore" | "suggestion" | "evidenceKind">
+  & Partial<Pick<ReplayPlayerChange, "segment">>;
+
 /**
  * The changes as the list shows them: neighbouring typing, neighbouring deletions and neighbouring formatting in one paragraph
  * and one session are one entry (one key a change would be thousands of rows); each paste and each replacement stands alone,
  * and so does each change in `alone`. An entry ends with each change in `ends`, so a submitted version has its own place in the list.
  */
 export function groupChanges(
-  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "studio" | "restore" | "suggestion">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[], alone?: ReadonlySet<number>, ends?: ReadonlyMap<number, unknown>,
+  changes: readonly PanelChange[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[], alone?: ReadonlySet<number>, ends?: ReadonlyMap<number, unknown>,
 ): ChangeGroup[] {
   const groups: ChangeGroup[] = [];
   let s = 0;
+  let previous: PanelChange | undefined;
   for (const c of changes) {
     while (s < spans.length && spans[s]!.last < c.index) s++;
     const span = spans[s];
@@ -77,19 +89,23 @@ export function groupChanges(
     const untyped = kind === "type" && c.source !== "editor" ? true : undefined;
     const blockId = c.blockIds[0] ?? null;
     const before = groups[groups.length - 1];
-    // Never merge an attributed event into neighbouring keystrokes, even when only one letter changed.
+    // A segment and its source are recorded boundaries, never an author's identity.
+    // Studio's explicit continuation may span blocks, but not a cut or an attributed event.
     const annotation = annotationLabel(c);
-    if (c.studio === "continuation" && before?.kind === "studio" && before.last === c.index - 1 && before.session === session) {
-      before.last = c.index;
-      before.inserted += text?.inserted ?? "";
-      continue;
-    }
-    if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.untyped === untyped && before.blockId === blockId && before.session === session && before.last === c.index - 1 && !alone?.has(c.index) && !alone?.has(before.last) && !ends?.has(before.last)) {
+    const adjacent = previous !== undefined && before !== undefined && before.last === c.index - 1
+      && previous.segment === c.segment && previous.source === c.source && previous.evidenceKind === c.evidenceKind
+      && before.session === session && !alone?.has(c.index) && !alone?.has(before.last) && !ends?.has(before.last);
+    const studioPart = c.studio === "continuation" && before?.kind === "studio"
+      && !c.suggestion && !c.restore && !previous?.suggestion && !previous?.restore;
+    const sameParagraph = c.blockIds.length === 1 && previous?.blockIds.length === 1 && before?.blockId === blockId;
+    previous = c;
+    if (adjacent && (studioPart || (sameParagraph && annotation === null && before.annotation === undefined
+      && mergeable(kind) && before.kind === kind && !text?.footnotes && !before.footnotes))) {
       before.last = c.index;
       before.removed += text?.removed ?? "";
       before.inserted += text?.inserted ?? "";
     } else {
-      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), ...(untyped && { untyped }), removed: text?.removed ?? "", inserted: text?.inserted ?? "" });
+      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), ...(untyped && { untyped }), removed: text?.removed ?? "", inserted: text?.inserted ?? "", ...(text?.footnotes && { footnotes: text.footnotes }) });
     }
   }
   return groups;

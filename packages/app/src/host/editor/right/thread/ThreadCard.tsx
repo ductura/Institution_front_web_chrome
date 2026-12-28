@@ -39,6 +39,10 @@ export type ThreadCardProps = {
   number?: number;
   /** Extra buttons of the head, before the "more" button (the teacher's plan pin). */
   headExtra?: ReactNode;
+  /** The student's panel shows one comment at a time: the current one whole, a waiting one as its text and chapter (uredjivac-paneli). */
+  view?: "current" | "waiting" | undefined;
+  /** Makes a waiting card the current one; its whole surface is the button. */
+  onOpen?: { label: string; run: () => void } | undefined;
   /** `article` for containers that are not lists (the teacher's studio panel). */
   as?: "li" | "article";
   /** Attributes of the root for containers that make the whole card the click target. */
@@ -50,7 +54,7 @@ export type ThreadCardProps = {
  * Role differences are only in what the container passes as `foot` and `menu` (sample `card(c)`, workspace.js).
  */
 export function ThreadCard(props: ThreadCardProps) {
-  const { id, kind, label, tone = "neutral", state, chapter, active, resolved, moreLabel, quote, onShowQuote, quoteTitle, below, children, foot, menu, number, headExtra, as: Tag = "li", rootProps } = props;
+  const { id, kind, label, tone = "neutral", state, chapter, active, resolved, moreLabel, quote, onShowQuote, quoteTitle, below, children, foot, menu, number, headExtra, as: Tag = "li", rootProps, view, onOpen } = props;
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLElement>(null);
 
@@ -64,7 +68,8 @@ export function ThreadCard(props: ThreadCardProps) {
 
   return (
     <Tag ref={root as never} {...rootProps} className={`${styles.thread} ${active ? styles.active : ""}`} data-cid={id} data-comment-kind={kind ?? undefined}
-      data-resolved={resolved ? "" : undefined} data-menu={open ? "" : undefined}>
+      data-resolved={resolved ? "" : undefined} data-menu={open ? "" : undefined} data-view={view} {...(view === "current" ? { tabIndex: -1 } : {})}>
+      {view === "waiting" && onOpen ? <button type="button" className={styles.opener} data-card-open="" aria-label={onOpen.label} onClick={onOpen.run} /> : null}
       <header className={styles.head}>
         <span className={styles.num} aria-hidden="true">{number}</span>
         <span className={styles.label} data-tone={tone}>{label}</span>

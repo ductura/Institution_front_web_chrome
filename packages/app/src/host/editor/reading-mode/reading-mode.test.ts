@@ -83,8 +83,8 @@ describe("reading mode (WEB-V20-NACIN-CITANJA)", () => {
     for (const gap of ["wide", "wider"]) {
       // The general rule leaves the inner items of a list and of a quote alone (they stay one run).
       expect(css).toContain(`html[data-reading-paragraph-gap="${gap}"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant))`);
-      expect(css).toContain(`html[data-reading-paragraph-gap="${gap}"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"]))`);
-      expect(css).toContain(`html[data-reading-paragraph-gap="${gap}"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="quote"]:not(:has(+ p[data-block="quote"]))`);
+      expect(css).toContain(`html[data-reading-paragraph-gap="${gap}"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"], + :where(.ductura-page-gap) + p[data-block="bullet-item"]))`);
+      expect(css).toContain(`html[data-reading-paragraph-gap="${gap}"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="quote"]:not(:has(+ p[data-block="quote"], + :where(.ductura-page-gap) + p[data-block="quote"]))`);
     }
   });
 

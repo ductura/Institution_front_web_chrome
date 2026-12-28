@@ -1,0 +1,8 @@
+/* A work as a small sheet. The paper and the course colours are the look's variables. */
+.sheet{display:block;width:27px;height:37.8px;margin:auto;overflow:visible;fill:none;stroke-linecap:round;filter:drop-shadow(0 1px 1px #0004) drop-shadow(0 4px 5px #0004)}
+:global([data-theme=light]) .sheet{filter:drop-shadow(0 0 .6px #3a332499) drop-shadow(0 3px 4px #3a332430)}
+.page{fill:var(--mini)}.fold{fill:var(--mini-fold)}.course{fill:var(--c)}
+.title{stroke:#242422;stroke-width:1.5;opacity:.78}.line{stroke:#242422;stroke-width:1;opacity:.3}
+.mark{stroke:#e9c58b;stroke-width:3.2;stroke-linecap:butt}
+.seal{fill:#355b81}.tick{stroke:#fcfbf8;stroke-width:1.4;stroke-linejoin:round}
+[aria-expanded=true] .page{fill:var(--paper)}

@@ -1,6 +1,5 @@
 export const keyDatesMessages = {
   title: "Vremenska crta rada",
-  note: "Rokovi zadatka i etapa te termini konzultacija, od najranijeg prema najkasnijem. Mentor i student vide istu crtu.",
   past: "Prošlo",
   ahead: "Predstoji",
   nothingPast: "Još ništa nije prošlo.",

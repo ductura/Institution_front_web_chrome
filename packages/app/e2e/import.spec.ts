@@ -3,14 +3,16 @@
 // then is the text at the end of the work. The server is the VIZ "puno" scenario with the import
 // routes answered per test. Every text, file and identifier is invented.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { cssTies } from "./css/pravila";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { enterTool } from "./fixtures/bar-tool";
 
 const IMPORT = "44444444-4444-4444-8444-444444444444";
 const NODE = "55555555-5555-4555-8555-555555555555";
 type Reply = { status: number; json: unknown };
-type Answers = { preview: Reply; confirm: Reply };
+type Answers = { preview: Reply; confirm: Reply; point?: Reply; review?: Reply; reviewV4?: Reply };
 
 const PREVIEW: Reply = { status: 201, json: {
   importId: IMPORT, manifestSha256: "b".repeat(64), source: "import", evidenceKind: "imported", fileFormat: "docx",
@@ -19,7 +21,29 @@ const PREVIEW: Reply = { status: 201, json: {
   ] },
   traces: [], rawByteLength: 12, fileName: "izmisljeni-rad.docx", baseRevision: 1, expiresAt: "2026-11-25T12:00:00.000Z",
 } };
+// Three paragraphs, so the text that enters the work is seen apart from the notes above it.
+const SAMPLE = ["Ogledni podcrtani dio i formula u prvom odlomku.",
+  "Drugi odlomak opisuje ogledni razred koji svaki tjedan čita naglas i vodi kratke bilješke o pročitanom.",
+  "Treći odlomak zaključuje da su bilješke s vremenom postale dulje."];
+const LONGER: Reply = { status: 201, json: { ...PREVIEW.json as object, content: { schemaVersion: 2, sources: [],
+  nodes: SAMPLE.map((text, n) => ({ type: "paragraph", id: `88888888-8888-4888-8888-88888888888${n}`, children: [{ type: "text", text, marks: [] }] })) } } };
 const CONFIRMED: Reply = { status: 200, json: { importId: IMPORT, eventId: "izmisljeni-dogadaj-1" } };
+
+// What the server read from an invented Word file with underline, formulas and lists, without its picture.
+const run = (text: string, ...marks: string[]) => ({ type: "text", text, marks: [...marks, "imported"] });
+const id = (n: number) => `66666666-6666-4666-8666-66666666666${n}`;
+const reviewOf = (content: unknown, omitted: unknown[], formattingOmitted?: unknown[]): Reply => ({ status: 200, json: {
+  importId: "77777777-7777-4777-8777-777777777777", manifestSha256: "c".repeat(64), source: "import", evidenceKind: "imported",
+  fileFormat: "docx", content, omitted, ...(formattingOmitted && { formattingOmitted }), traces: [], rawByteLength: 12, fileName: "izmisljeni-rad.docx",
+} });
+const REVIEW = reviewOf({ schemaVersion: 5, sources: [], nodes: [
+  { type: "paragraph", id: id(1), children: [run("Ogledni "), run("podcrtani", "underline"), run(" dio i "), { type: "inlineFormula", tex: "x^2" }] },
+  { type: "formula", id: id(2), tex: "a+b" },
+  { type: "orderedItem", id: id(3), listStyle: "lowerLetterParen", start: 3, children: [run("Treća stavka")] },
+  { type: "orderedItem", id: id(4), level: 1, children: [run("Stavka ispod nje")] },
+] }, [{ omittedKind: "image", count: 1 }]);
+const REVIEW_V4 = reviewOf({ schemaVersion: 4, sources: [], nodes: [{ type: "paragraph", id: id(1), children: [run("Ogledni odlomak.")] }] }, []);
+const NO_ROUTE: Reply = { status: 404, json: { error: "not_found" } };
 
 async function openEditor(page: Page, answers: Answers) {
   const asked: string[] = [];
@@ -28,8 +52,15 @@ async function openEditor(page: Page, answers: Answers) {
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
+    if (req.method() === "POST" && path.endsWith("/checkpoints")) {
+      expect(req.postDataJSON()).toEqual({ name: "Prije uvoza", expectedRevision: 1 });
+      asked.push(`point ${(req.postDataJSON() as { name: string }).name}`);
+      return route.fulfill(answers.point ?? { status: 200, json: { outcome: "saved", revision: 1 } });
+    }
     if (req.method() === "POST" && path.endsWith("/imports")) { asked.push("preview"); return route.fulfill({ status: answers.preview.status, json: answers.preview.json }); }
     if (req.method() === "POST" && path.endsWith("/confirm") && path.includes("/imports/")) { asked.push("confirm"); return route.fulfill({ status: answers.confirm.status, json: answers.confirm.json }); }
+    const review = req.method() !== "POST" ? undefined : path.endsWith("/imports/preview") ? "v4" : path.endsWith("/imports/review") ? "v5" : undefined;
+    if (review) { asked.push(`review ${review}`); return route.fulfill((review === "v4" ? answers.reviewV4 : answers.review) ?? NO_ROUTE); }
     const result = generated.answer("student", req.method(), path);
     if (result === "hang") return undefined;
     return route.fulfill(result);
@@ -55,7 +86,7 @@ async function fromMenu(page: Page, name: string) {
   // A phone opens the list without the keyboard (no initial focus), so the search field is focused the way a person would.
   await page.getByRole("dialog").getByRole("combobox", { name: "Pretraži naredbe" }).focus();
   await page.keyboard.type(name);
-  await page.keyboard.press("Enter");
+  await enterTool(page);
 }
 
 const file = (name: string, size = 12) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.alloc(size, 1) });
@@ -84,7 +115,8 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(dialog).toHaveCount(0);
       await expect(page.locator(".ProseMirror").first()).toContainText("Ogledni uvezeni odlomak o čitanju naglas.");
       await expect(page.getByText("Uvezeno 6 riječi, označeno kao uvezeno.")).toBeAttached();
-      expect(asked).toEqual(["preview", "confirm"]);
+      // R-139: the state of the work before the import is named first.
+      expect(asked).toEqual(["preview", "review v5", "review v4", "point Prije uvoza", "confirm"]);
     });
 
     test("a wrong format and a file over 2 MB are refused before any request", async ({ page }, info) => {
@@ -115,6 +147,24 @@ test.describe("ED-20 Uvezi tekst iz datoteke, odgovori poslužitelja", () => {
     await expect(dialog.getByRole("alert")).toHaveText("PDF nema sloj teksta, na primjer kad je skeniran. Odaberite DOCX ili PDF s tekstom.");
   });
 
+  test("nothing is imported when the earlier state cannot be kept, and a second try goes through (R-139)", async ({ page }) => {
+    const answers: Answers = { preview: PREVIEW, confirm: CONFIRMED, point: { status: 503, json: { error: "unavailable" } } };
+    const { dialog, asked } = await openEditor(page, answers);
+    await fromMenu(page, "Uvezi Word ili tekst");
+    await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+    await press(page, "Pregledaj uvoz");
+    await expect(dialog.getByText("Zadnja verzija rada na poslužitelju u povijesti dobiva naziv „Prije uvoza”. Ako već ima naziv, zadržava ga.")).toBeVisible();
+    await press(page, "Potvrdi uvoz");
+    await expect(dialog.getByRole("alert")).toHaveText("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
+    if (process.env.IMPORT_SHOTS) await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/r139.png` });
+    await expect(page.locator(".ProseMirror").first()).not.toContainText("Ogledni uvezeni odlomak");
+    expect(asked).not.toContain("confirm");
+    delete answers.point;
+    await press(page, "Potvrdi uvoz");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".ProseMirror").first()).toContainText("Ogledni uvezeni odlomak o čitanju naglas.");
+  });
+
   test("when the work changed since the preview nothing is added and the student starts over", async ({ page }) => {
     const { dialog } = await openEditor(page, { preview: PREVIEW, confirm: { status: 409, json: { code: "import_revision_changed" } } });
     await fromMenu(page, "Uvezi Word ili tekst");
@@ -135,5 +185,142 @@ test.describe("ED-20 Uvezi tekst iz datoteke, odgovori poslužitelja", () => {
     await expect(dialog.getByRole("alert")).toHaveText("Uvoz traži vezu s mrežom. Tekst možete zalijepiti.");
     await context.setOffline(false);
     expect(asked).toEqual([]);
+  });
+});
+
+// UVOZ-WEB: the page runs under the real policy of the built app, so the review may not add a refused style or script.
+test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom", () => {
+  for (const width of [1440, 390]) {
+    test(`says what the file holds and what is not saved, without a CSP violation, ${width} px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(() => {
+        const seen: string[] = [];
+        Object.assign(window, { __importCsp: seen });
+        document.addEventListener("securitypolicyviolation", (event) => seen.push(`${event.violatedDirective} ${event.blockedURI}`));
+      });
+      const { dialog, asked } = await openEditor(page, { preview: LONGER, review: REVIEW, confirm: CONFIRMED });
+      await setTheme(page, "dark");
+      await fromMenu(page, "Uvezi Word ili tekst");
+      await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+      await press(page, "Pregledaj uvoz");
+      await expect(dialog.getByRole("listitem")).toHaveText([
+        "Odlomci 1", "Numerirane stavke popisa 2", "Podcrtani dijelovi teksta 1", "Formule 2",
+        "Razine popisa 2", "Posebne oznake popisa a)", "Zadani početni brojevi popisa 3", "Slike i crteži 1",
+      ]);
+      await expect(dialog.getByText("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike, fusnote, struktura tablica. To u radu dodajte ručno.")).toBeVisible();
+      await expect(dialog.getByRole("region", { name: "Tekst koji ulazi u rad" }).getByRole("paragraph")).toHaveText(SAMPLE);
+      await expect(dialog.getByRole("status")).toHaveText("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
+      expect(await page.evaluate(cssTies)).toEqual([]);
+      expect(asked).toEqual(["preview", "review v5"]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await axe(page, info, `import-review-${width}-dark`);
+      if (process.env.IMPORT_SHOTS) await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-pregled-${width}.png` });
+      if (process.env.IMPORT_SHOTS) {
+        await dialog.getByText("Zadnja verzija rada na poslužitelju").scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-pregled-${width}-kraj.png` });
+      }
+      expect(await page.evaluate(() => (window as unknown as { __importCsp: string[] }).__importCsp)).toEqual([]);
+    });
+  }
+
+  test("text hidden in Word is visible in the preview and enters the work only after confirmation", async ({ page }) => {
+    const hidden = "Ogledni skriveni navod.";
+    const text = `Prije. ${hidden} Poslije.`;
+    const paragraph = { type: "paragraph", id: NODE, children: [{ type: "text", text, marks: [] }] };
+    const preview = { ...PREVIEW, json: { ...PREVIEW.json as object, content: { schemaVersion: 2, sources: [], nodes: [paragraph] } } };
+    const review = reviewOf({ schemaVersion: 5, sources: [], nodes: [
+      { ...paragraph, children: [run(text)] },
+    ] }, [], [{ kind: "hiddenText", count: 1 }]);
+    const answers: Answers = { preview, review, confirm: CONFIRMED };
+    const { dialog, asked } = await openEditor(page, answers);
+    const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+    const before = await editor.innerText();
+    const inspect = async () => {
+      await fromMenu(page, "Uvezi Word ili tekst");
+      await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+      await press(page, "Pregledaj uvoz");
+      await expect(dialog.getByText("Tekst koji se u Wordu ne prikazuje, a u radu postaje vidljiv 1")).toBeVisible();
+      const shown = dialog.getByRole("region", { name: "Tekst koji ulazi u rad" }).getByRole("paragraph");
+      await expect(shown).toBeVisible();
+      await expect(shown).toHaveText(text, { useInnerText: true });
+      expect(await editor.innerText()).toBe(before);
+    };
+
+    await inspect();
+    await press(page, "Odustani");
+    await expect(dialog).toHaveCount(0);
+    expect(await editor.innerText()).toBe(before);
+    expect(asked).toEqual(["preview", "review v5"]);
+
+    // The second preview has its own identity. Do not confirm the cancelled one or the read-only review.
+    const next = { importId: id(9), manifestSha256: "d".repeat(64) };
+    answers.preview = { ...preview, json: { ...preview.json, ...next } };
+    answers.confirm = { ...CONFIRMED, json: { ...CONFIRMED.json as object, importId: next.importId } };
+    await inspect();
+    const confirmation = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith(`/imports/${next.importId}/confirm`));
+    await press(page, "Potvrdi uvoz");
+    expect((await confirmation).postDataJSON()).toEqual(next);
+    await expect(dialog).toHaveCount(0);
+    const imported = editor.locator("p").filter({ hasText: hidden });
+    await expect(imported).toBeVisible();
+    await expect(imported).toHaveText(text, { useInnerText: true });
+    expect(asked).toEqual(["preview", "review v5", "preview", "review v5", "point Prije uvoza", "confirm"]);
+  });
+
+  // UVOZ-IZOSTAVLJENO-WEB
+  const KINDS = ["alignment", "bold", "caps", "color", "fontSize", "headingLevel", "headingNumber", "highlight", "indent", "italic", "laterKind", "lineBreak",
+    "link", "listMarker", "pageBreak", "strikethrough", "subscript", "superscript", "symbol", "tab", "underline", "underlineStyle"];
+  for (const { name, left, rows } of [
+    { name: "jedan", left: [{ kind: "strikethrough", count: 2 }], rows: ["Oblik koji se ne prenosi, među ostalim precrtano (2)"] },
+    // UVOZ-SKRIVENI-TEKST-WEB
+    { name: "skriveni", left: [{ kind: "hiddenText", count: 2 }, { kind: "strikethrough", count: 2 }, { kind: "symbol", count: 3 }], rows: [
+      "Znakovi iz fonta sa simbolima koji se ne prenose ispravno 3", "Tekst koji se u Wordu ne prikazuje, a u radu postaje vidljiv 2", "Oblik koji se ne prenosi, među ostalim precrtano (2)",
+    ] },
+    { name: "mnogo", left: KINDS.map((kind, n) => ({ kind, count: n + 1 })), rows: [
+      "Znakovi iz fonta sa simbolima koji se ne prenose ispravno 19",
+      "Oblik koji se ne prenosi, među ostalim podebljano (2), kurziv (10), podcrtano (21), dvostruko i drugo posebno podcrtavanje (22), precrtano (16), isticanje (8), boja teksta (4), veličina slova (5), velika slova (3), eksponent (18), indeks (17), razina naslova (6), broj naslova (7), oznaka stavke (14), poravnanje (1), uvlaka (9), tabulator (20), prijelom retka (12), prijelom stranice (15), odredište poveznice (13), drugo oblikovanje (11)",
+    ] },
+  ]) for (const width of [1440, 390]) {
+    test(`names the formatting left out in one row, ${name}, ${width} px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      const { content } = REVIEW.json as { content: unknown };
+      const { dialog } = await openEditor(page, { preview: LONGER, review: reviewOf(content, [{ omittedKind: "image", count: 1 }], left), confirm: CONFIRMED });
+      await setTheme(page, "dark");
+      await fromMenu(page, "Uvezi Word ili tekst");
+      await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+      await press(page, "Pregledaj uvoz");
+      const list = dialog.getByRole("heading", { name: "Izostavljeno ili pojednostavljeno" }).locator("xpath=following-sibling::*[1]");
+      await expect(list.getByRole("listitem")).toHaveText(["Slike i crteži 1", ...rows]);
+      expect(await page.evaluate(cssTies)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await axe(page, info, `import-formatting-${name}-${width}-dark`);
+      if (process.env.IMPORT_SHOTS) {
+        await list.evaluate((element) => element.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-izostavljeno-${name}-${width}.png` });
+      }
+    });
+  }
+
+  test("a server without the v5 review is asked for the v4 one, any other refusal is not", async ({ page }) => {
+    const answers: Answers = { preview: PREVIEW, review: NO_ROUTE, reviewV4: REVIEW_V4, confirm: CONFIRMED };
+    const { dialog, asked } = await openEditor(page, answers);
+    await fromMenu(page, "Uvezi Word ili tekst");
+    const input = dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)");
+    await input.setInputFiles(file("izmisljeni-rad.docx"));
+    await press(page, "Pregledaj uvoz");
+    await expect(dialog.getByRole("listitem")).toHaveText(["Odlomci 1"]);
+    await expect(dialog.getByText("Uvozom se još ne sprema")).toHaveCount(0);
+    expect(asked).toEqual(["preview", "review v5", "review v4"]);
+
+    asked.length = 0;
+    answers.review = { status: 503, json: { error: "unavailable" } };
+    await page.keyboard.press("Escape");
+    await fromMenu(page, "Uvezi Word ili tekst");
+    await input.setInputFiles(file("izmisljeni-rad.docx"));
+    await press(page, "Pregledaj uvoz");
+    await expect(dialog.getByText("Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.")).toBeVisible();
+    await expect.poll(() => asked).toContain("review v5");
+    await page.waitForLoadState("networkidle");
+    expect(asked).toEqual(["preview", "review v5"]);
   });
 });

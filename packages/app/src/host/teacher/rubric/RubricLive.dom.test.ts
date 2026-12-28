@@ -46,6 +46,16 @@ describe("RubricLive", () => {
     expect(titleInput().value).toBe("Tema");
   });
 
+  it("opens a level's description only when asked, or when it already has text", async () => {
+    const own = crit("k1", "Tema");
+    own.levels[0]!.descriptor = "Jasno postavljena.";
+    await mount((id) => (id === "teacher.assignment-rubric.get" ? ok({ version: 1, criteria: [own] }) : ok({})));
+    expect(document.querySelectorAll("textarea")).toHaveLength(1);
+    await act(async () => { document.querySelector<HTMLButtonElement>('button[aria-label="Dodaj opis (Kriterij 1, Razina 2)"]')!.click(); });
+    expect(document.querySelector('textarea[aria-label="Opis razine (Kriterij 1, Razina 2)"]')).not.toBeNull();
+    expect(document.querySelectorAll("textarea")).toHaveLength(2);
+  });
+
   it("saves with the version that was read and shows the new version only after the answer", async () => {
     const { client } = await mount((id, i) => id === "teacher.assignment-rubric.get" ? ok({ version: 3, criteria: [crit("k1", "Tema")] })
       : ok({ version: 4, criteria: (i.body as { criteria: unknown[] }).criteria }));

@@ -14,6 +14,7 @@ import { duplicateBlocksInEditor, moveChapterInEditor, moveParagraphInEditor, mo
 import { insertVariant } from "../../../../packages/app/src/host/editor/insert-blocks/insert-blocks-model";
 import { addParagraphVariant, quoteToParagraph } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
 import { planConversion, type ConvertTarget } from "../../../../packages/editor-core/src/editor/convert-block";
+import { sortBlocks } from "../../../../packages/editor-core/src/outline/sort-blocks";
 import { asMovedText } from "../../../../packages/editor-core/src/editor/moved-text";
 import { workPartsMessages } from "../parts/messages.hr";
 import { writeWorkParts } from "../parts/work-parts-document";
@@ -329,6 +330,24 @@ describe("ED-POB-81: undo and redo bring text back with the kinds it had", () =>
   /** What follows is an event of its own in the history, as after a pause. */
   const pause = (s: ReturnType<typeof sheet>) => s.e.view.dispatch(closeHistory(s.e.state.tr));
 
+  it("a sorted selection keeps the origin of the moved text on undo and redo", () => {
+    const s = sheet({ [A]: "Žir.", [B]: "Brod." });
+    s.put(s.endOf(1), " Tuđe", "pasted_unknown");
+    s.put(s.endOf(1), " moje", "typed");
+    const previous = s.kinds();
+    expect(previous).toEqual([[" Tuđe", "pasted_unknown"], [" moje", "typed"]]);
+    s.select(1, s.endOf(1));
+    expect(sortBlocks(s.e, false)).toBe(true);
+    expect(s.e.state.doc.child(0).attrs.nodeId).toBe(B);
+    expect(s.kinds()).toEqual(previous);
+    undoIn(s);
+    expect(s.e.state.doc.child(1).attrs.nodeId).toBe(B);
+    expect(s.kinds()).toEqual(previous);
+    redoIn(s);
+    expect(s.e.state.doc.child(0).attrs.nodeId).toBe(B);
+    expect(s.kinds()).toEqual(previous);
+  });
+
   it("a moved paragraph, back and forth", () => {
     const s = mixed();
     pause(s);
@@ -473,7 +492,11 @@ describe("ED-POB-81: undo and redo bring text back with the kinds it had", () =>
       expect(s.kinds(), target).toEqual(parts);
     }
     s.select(3);
-    expect(() => to(s, "table")).toThrow("separator");
+    const before = s.e.state.doc;
+    const conversion = planConversion(s.e.state, "table", (from, end) => s.tracker.originIn(before, from, end));
+    expect(conversion).toEqual({ blocked: "origin" });
+    expect(s.e.state.doc).toBe(before);
+    expect(s.kinds()).toEqual(parts);
     const t = sheet({ [A]: "", [B]: "Kraj." });
     t.put(1, "Grad | Broj", "typed");
     t.select(2);

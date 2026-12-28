@@ -48,6 +48,8 @@
 .root button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
 @media (max-width: 640px) {
   .root { flex: 1 1 100%; }
+  /* Leave the lower right corner free for the floating appearance controls. */
+  :global(body:has(.quickAppearance)) .root { box-sizing: border-box; padding-inline-end: 60px; }
 }
 /* 210 ms to open, 140 ms to close (DIZAJN-PRAVILA §2). */
 @media (prefers-reduced-motion: no-preference) {

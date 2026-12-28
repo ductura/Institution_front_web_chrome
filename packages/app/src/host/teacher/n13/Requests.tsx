@@ -5,9 +5,10 @@ import { Button, Select, TextArea } from "@ductura/ui";
 
 import type { DeadlineRequest, DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { momentHr } from "../n12/model";
+import { LoadAlert } from "../../states/States";
 import styles from "./deadline-extension-layout.module.css";
 import { n13Messages as t } from "./messages.hr";
-import { kindText, openRequests, type RequestsRead } from "./requests-api";
+import { openRequests, type RequestsRead } from "./requests-api";
 
 const text = t.requests;
 const REASONS = [
@@ -33,15 +34,21 @@ function RequestRow({ request, who, decide, disabled }: {
   // The reason the student named (N-13; both kinds have one) is offered as the approval's reason; the teacher may change it.
   const [reasonId, setReasonId] = useState<string>(request.reasonId ?? "");
   const [response, setResponse] = useState("");
+  // The request comes first: a field appears only for the decision it belongs to.
+  const [mode, setMode] = useState<"approve" | "decline" | null>(null);
+  const [wantsNote, setWantsNote] = useState(false);
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const late = request.kind === "late_exception";
   const tooLong = response.trim().length > 500;
 
+  const choose = (next: "approve" | "decline") => { setProblem(null); setMode(next); };
+
   async function send(decision: "approve" | "decline") {
     if (busy !== null || disabled) return;
     if (tooLong) return setProblem(text.tooLong);
     if (decision === "approve" && reasonId === "") return setProblem(text.needReason);
+    if (decision === "decline" && response.trim() === "") return setProblem(text.needResponse);
     setProblem(null);
     setBusy(decision);
     try {
@@ -62,18 +69,25 @@ function RequestRow({ request, who, decide, disabled }: {
           onClick={() => setExpanded(!expanded)}>{expanded ? t.hide : t.review}</Action>
       </div>
       <div className={styles.decision} id={panelId} hidden={!expanded} role="group" aria-label={text.decideRow(who)}>
-          <p>{kindText(request)}, {text.askedAt} {momentHr(request.createdAt)}</p>
-          <p>{text.proposed} {momentHr(request.proposedAt)}</p>
+          <p>{text.askedAt} {momentHr(request.createdAt)}</p>
           <p className="meta">{text.reasonOf}: {REASONS.find((r) => r.value === request.reasonId)?.label}{request.reasonId ? ". " : ""}{request.reason}</p>
           <p className="meta">{late ? text.proposedHintLate : text.proposedHint} {text.privacy}</p>
-          <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId} options={REASONS.map((r) => ({ ...r }))}
-            onChange={(e) => setReasonId(e.target.value)} />
-          <TextArea label={text.response} hint={text.responseHint} value={response} rows={2} onChange={(e) => setResponse(e.target.value)} />
-          {problem !== null && <p className="note" role="alert">{problem}</p>}
-          <div className="sb-acts">
-            <Button onClick={() => void send("approve")} busy={busy === "approve"}>{busy === "approve" ? text.deciding : text.approve}</Button>
-            <Action onClick={() => void send("decline")} busy={busy === "decline"}>{busy === "decline" ? text.deciding : text.decline}</Action>
+          <div className={styles.choice}>
+            <Action opens aria-pressed={mode === "approve"} disabled={busy !== null} onClick={() => choose("approve")}>{text.approve}</Action>
+            <Action opens aria-pressed={mode === "decline"} disabled={busy !== null} onClick={() => choose("decline")}>{text.decline}</Action>
           </div>
+          {mode === "approve" && <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId}
+            options={REASONS.map((r) => ({ ...r }))} onChange={(e) => setReasonId(e.target.value)} />}
+          {mode === "approve" && !wantsNote && response === "" &&
+            <div><Action opens onClick={() => setWantsNote(true)}>{text.addNote}</Action></div>}
+          {(mode === "decline" || (mode === "approve" && (wantsNote || response !== ""))) &&
+            <TextArea label={text.response} hint={text.responseHint} value={response} rows={2} onChange={(e) => setResponse(e.target.value)} />}
+          {problem !== null && <p className="note" role="alert">{problem}</p>}
+          {mode !== null && <div>
+            <Action opens busy={busy !== null} onClick={() => void send(mode)}>
+              {busy !== null ? text.deciding : mode === "approve" ? text.confirmApprove : text.confirmDecline}
+            </Action>
+          </div>}
       </div>
     </li>
   );
@@ -98,10 +112,7 @@ export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
         </span>}
       </div>
         {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
-          <>
-            <p className="note" role="alert">{text.unavailable}</p>
-            <div className="sb-acts"><Action onClick={onRetry}>{t.retry}</Action></div>
-          </>
+          <LoadAlert body={text.unavailable} retry={{ label: t.retry, onRetry }} />
         ) : open.length === 0 ? <p className="note" data-testid="n13-requests-empty">{text.empty}</p> : (
           <ul className={styles.rows} aria-label={text.title}>
             {open.map((r) => <RequestRow key={r.id} request={r} who={nameOf(r.studentId)} decide={decide} disabled={disabled} />)}

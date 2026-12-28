@@ -12,6 +12,7 @@ import {
   isKept,
   isPersonalNote,
   KEPT_AFTER_SIGN_OUT,
+  TEACHER_COPY_KEY_PREFIX,
   KEPT_NOTES_PREFIX,
   PERSONAL_NOTES,
 } from "./device-forget";
@@ -46,6 +47,7 @@ const NOTES = [
   "ductura.editor.abbreviations:rad-1",
   "ductura.editor.source-plan:rad-1",
   "ductura.editor.source-keep:rad-1",
+  "ductura.editor.source-held:rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
   "ductura.rubric-self.v1:abc:rad-1:1",
 ];
@@ -57,12 +59,15 @@ const PERSONAL = [
   "ductura.writing-session:s-1:rad-1",
   "ductura.comments.seen.rad-1",
   "ductura.pins.v1.student.abc",
+  "ductura.student.background.v1.student.abc",
+  "ductura.student.background.v1.teacher.abc.light",
   "ductura.obavijesti.abc",
   "ductura.outline.v1:rad-1",
   "ductura:editor:addons:rad-1",
 ];
 const DISPLAY = [
   "ductura.theme",
+  "ductura.editor.simple-view.v1",
   "ductura.display.v1",
   "ductura.teacher.typography.v1",
   "ductura.appearance.v1",
@@ -74,6 +79,7 @@ const DISPLAY = [
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
   "ductura.editor.sides.v1",
+  "ductura.editor.page-zoom",
   "ductura-traka",
   "ductura.home.v1",
   "ductura.replay.display",
@@ -104,12 +110,13 @@ const notesOf = (store: ReturnType<typeof memory>) => [...store.data.keys()].fil
 describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
   it("removes the person's keys, puts the notes aside under the owner and keeps display settings, exit copies and other apps' keys", () => {
     const exitCopy = `${EXIT_COPY_KEY_PREFIX}s-1:rad-1:journal`;
-    const local = memory([...NOTES, ...PERSONAL, ...DISPLAY, exitCopy, ...OTHER]);
+    const teacherCopy = `${TEACHER_COPY_KEY_PREFIX}s-1:1`;
+    const local = memory([...NOTES, ...PERSONAL, ...DISPLAY, exitCopy, teacherCopy, ...OTHER]);
     local.setItem(DEVICE_OWNER_KEY, ANA);
     const tab = memory(["ductura.editor.edit-place.rad-1", "ductura.replay.step.synthetic", "ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
     forgetPersonOnDevice(local, tab);
     const aside = NOTES.map((k) => `${KEPT_NOTES_PREFIX}${ANA}:${k}`);
-    expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, ...OTHER, ...aside].sort());
+    expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, teacherCopy, ...OTHER, ...aside].sort());
     // Nothing of the tab's own storage stays after a sign-out, not even a setting.
     expect([...tab.data.keys()]).toEqual(["nesto-drugo"]);
   });
@@ -132,7 +139,7 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
   });
 
   it("keeps a listed key exactly, never a longer key that only starts with it", () => {
-    const store = memory(["ductura.theme", "ductura.theme.extra", "ductura.home.v1x", "ductura:editor:paged:rad-1", "ductura:editor:addons:rad-1"]);
+    const store = memory(["ductura.theme", "ductura.theme.extra", "ductura.editor.simple-view.v1.extra", "ductura.home.v1x", "ductura:editor:paged:rad-1", "ductura:editor:addons:rad-1"]);
     forgetStore(store);
     expect([...store.data.keys()]).toEqual(["ductura.theme"]);
   });
@@ -275,11 +282,11 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",
-  "ductura.editor.edit-place.",
   "ductura.editor.hints-ok:",
   "ductura.editor.recent-sources:",
   "ductura.editor.source-state:",
   "ductura.editor.sheet-toc:",
+  "ductura.editor.sheet-toc-depth:",
   "ductura.editor.open:",
   "ductura.editor.frame:",
   "ductura.writing-session:",
@@ -305,14 +312,17 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.dodatak-word.v1",
   // ARH-B3: the active space chosen per person (packages/app/src/host/shell/active-space): tied to the person, so it goes.
   "ductura.aktivni-prostor.v1",
+  // User-scoped appearance profiles can contain names typed on a shared device.
+  "ductura.student.background.v1.",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
 // `ductura.` literals that name no storage: the manifest format of the evidence export ZIP (NF-S-EVID-IZVOZ-WEB),
 // as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
 // The same for the format tags of the work conclusion and consultation minutes exports, which the refreshed contract
-// extract (migration-contract-types.generated.ts) now carries as response types.
-const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1"];
+// extract (migration-contract-types.generated.ts) now carries as response types, and for the manifest of the record ZIP
+// and the signed file list that the public check reads (R-25, packages/app/src/host/public/verify/record-check.ts).
+const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1", "ductura.portable-record.v1", "ductura.portable-record.v2", "ductura.portable-record-list.v1"];
 
 const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 

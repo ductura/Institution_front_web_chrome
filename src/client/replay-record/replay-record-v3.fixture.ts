@@ -31,8 +31,11 @@ export type V3Edit = (state: EditorState) => Transaction;
 
 const BASE = Date.parse("2026-10-20T10:00:00.000Z");
 
-/** A record of one segment per entry of `plans`: events a second apart, segments a minute apart. */
-export async function buildRecordV3(plans: V3Edit[][]) {
+/**
+ * A record of one segment per entry of `plans`: events a second apart, segments a minute apart. A list of edits in place
+ * of one is changes the author made in quick succession, 100 ms apart: the recorder decides whether they share an event.
+ */
+export async function buildRecordV3(plans: (V3Edit | V3Edit[])[][]) {
   let state = EditorState.create({ schema: v3Schema, doc: v3Start });
   const segments: string[] = [];
   const hashes: string[] = [];
@@ -42,10 +45,12 @@ export async function buildRecordV3(plans: V3Edit[][]) {
   for (const [index, events] of plans.entries()) {
     // Each segment from its own recorder, so its events are exactly these.
     const recorder = new EvidenceRecorder(undefined, 3);
-    for (const edit of events) {
-      const tr = edit(state);
-      state = state.apply(tr);
-      recorder.record(changeOf([tr], (edit as { source?: "paste" }).source ?? "editor", at));
+    for (const event of events) {
+      for (const [i, edit] of [event].flat().entries()) {
+        const tr = edit(state);
+        state = state.apply(tr);
+        recorder.record(changeOf([tr], (edit as { source?: "paste" }).source ?? "editor", at + i * 100));
+      }
       at += 1_000;
       recorder.close();
     }

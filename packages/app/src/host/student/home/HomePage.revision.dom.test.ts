@@ -4,11 +4,14 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
-import { protoDateTime } from "./format";
+import { shortDateTime } from "./format";
 
 const { extras, returns } = vi.hoisted(() => ({ extras: vi.fn(), returns: vi.fn() }));
-vi.mock("./next-read", () => ({ readReturns: returns, readUnread: async () => [] }));
+vi.mock("./next-read", () => ({ readReturns: returns }));
 vi.mock("../courses/read", () => ({ readHomeExtras: extras, serverHistory: undefined }));
+vi.mock("./details", async (original) => ({ ...await original<object>(), useDetails: () => ({ kind: "loading" }) }));
+vi.mock("../read/paper", () => ({ paperReader: () => ({ text: async () => null, cover: async () => null }) }));
+vi.mock("../read/progress", () => ({ readWorksProgress: async () => null }));
 vi.mock("../courses/enrollments", () => ({ readEnrollments: async () => null, mergeEnrollments: <T>(courses: T) => courses }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
@@ -39,31 +42,36 @@ it.each([
   extras.mockResolvedValue({ extensions: new Map(), submitted: submittedAt ? new Map([["task", { submittedAt, afterDeadline: false }]]) : new Map() });
   try {
     await act(async () => root.render(createElement(HomePage)));
-    const next = host.querySelector('[data-next-step="dorada"]');
-    const row = host.querySelector('[data-return-row="task"]');
-    expect(row).not.toBeNull();
-    const previous = row?.querySelector(`a[href="${receipt}"]`);
-    expect(previous?.textContent).toContain(open ? t.previousReceipt : t.receipt);
+    const row = host.querySelector("#mz-task");
+    const task = host.querySelector("#mz-zadatak");
+    const step = host.querySelector('[data-next-step="dorada"]');
+    const previous = task?.querySelector(`a[href="${receipt}"]`);
     if (!open) {
-      expect(next).toBeNull();
-      expect(row?.getAttribute("data-kind")).toBe("predano");
-      expect(row?.textContent).not.toContain(t.revisionState);
+      expect(step).toBeNull();
+      // The work is among the submitted ones, and its receipt opens from there.
+      expect(row).toBeNull();
+      const sent = [...host.querySelectorAll("button")].find((b) => b.textContent?.startsWith(t.mz.tabs.sent))!;
+      expect(sent.textContent).toContain("1");
+      await act(async () => sent.click());
+      expect(host.querySelector(`#mz-zadatak a[href="${receipt}"]:not([aria-hidden])`)?.textContent).toContain(t.mz.actions.sent);
+      expect(host.textContent).not.toContain(t.mz.onRevision);
       return;
     }
-    expect(next?.textContent).toContain("Ogledni esej");
-    expect(row?.textContent).toContain(t.revisionState);
-    for (const section of [next, row]) {
-      expect(section?.querySelector(`a[href="${workspace}"]`)?.textContent).toContain(t.next.revise);
-      expect(section?.textContent).not.toContain("2025");
-      if (deadline) expect(section?.textContent).toContain(protoDateTime(deadline));
-      else expect(section?.textContent).not.toContain("Rok za doradu");
-    }
+    expect(previous?.textContent).toContain(t.previousReceipt);
+    expect(row?.textContent).toContain("Ogledni esej");
+    expect(row?.textContent).toContain(t.mz.onRevision);
+    expect(step?.textContent).toContain("Ogledni esej");
+    expect(task?.querySelectorAll(`a[href="${workspace}"]:not([aria-hidden])`)).toHaveLength(1);
+    expect(task?.querySelector(`a[href="${workspace}"]:not([aria-hidden])`)?.textContent).toContain(t.revise);
+    // The assignment's own passed deadline is nowhere; only the revision's, when the teacher set one.
+    expect(task?.querySelector("h2")?.parentElement?.nextElementSibling?.textContent?.replace(/^Još \d+ dana/, "")).toBe(deadline
+      ? `${t.mz.due.revision}, petak, ${shortDateTime(deadline)}` : `${t.mz.noDue}${t.revisionState.toLowerCase()}`);
   } finally {
     act(() => root.unmount());
   }
 });
 
-it("waits for the submission time before announcing completion and recovers when the read fails", async () => {
+it("waits for the submission time before saying that all is handed in and recovers when the read fails", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
   let reject!: (error: Error) => void;
@@ -73,55 +81,41 @@ it("waits for the submission time before announcing completion and recovers when
   try {
     await act(async () => root.render(createElement(HomePage)));
     expect(host.querySelector("[data-next-step]")).toBeNull();
-    expect(host.textContent).not.toContain(t.desk.allDone);
+    expect(host.textContent).not.toContain(t.mz.allSent);
     await act(async () => reject(new Error("Unavailable")));
-    expect(host.querySelector("[data-next-step]")).not.toBeNull();
-    expect(host.textContent).not.toContain(t.revisionState);
+    expect(host.querySelector("[data-next-step]")).toBeNull();
+    expect(host.textContent).toContain(t.mz.allSent);
+    expect(host.textContent).not.toContain(t.mz.onRevision);
   } finally {
     act(() => root.unmount());
   }
 });
 
-it("promotes a single action on a phone and preserves it when filtered, folded or resized", async () => {
+it("opens on the returned work on a phone too, with one action, and keeps it through a search and a wider window", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   const media = Object.assign(new EventTarget(), { matches: true });
-  vi.stubGlobal("matchMedia", (query: string) => query === "(max-width: 640px)" ? media : Object.assign(new EventTarget(), { matches: false }));
+  vi.stubGlobal("matchMedia", (query: string) => query === "(max-width: 899.98px)" ? media : Object.assign(new EventTarget(), { matches: false }));
   returns.mockResolvedValue(new Map([["task", { createdAt: "2025-01-12T12:00:00Z", dueAt }]]));
   extras.mockResolvedValue({ extensions: new Map(), submitted: new Map([["task", { submittedAt: first, afterDeadline: false }]]) });
-  const action = `a[href="${workspace}"]`;
-  const suggestion = '[data-next-step="dorada"]';
-  const filter = (text: string) => [...host.querySelectorAll("button")].find(b => b.textContent?.startsWith(text))!;
-  const fold = () => act(async () => {
-    host.querySelector("summary")!.click();
-    await new Promise(resolve => setTimeout(resolve, 15));
-  });
-  localStorage.clear();
+  const action = `a[href="${workspace}"]:not([aria-hidden])`;
   try {
     await act(async () => root.render(createElement(HomePage)));
     expect(host.querySelectorAll(action)).toHaveLength(1);
-    expect(host.querySelector(`li${suggestion} ${action}`)?.textContent).toContain(t.next.revise);
-    expect(host.querySelector(`li${suggestion} a[href="${receipt}"]`)).not.toBeNull();
-    await fold();
-    expect(host.querySelector(`section${suggestion} ${action}`)).not.toBeNull();
-    await fold();
-    expect(host.querySelectorAll(action)).toHaveLength(1);
-    act(() => filter(t.desk.filterWeek).click());
-    expect(host.querySelector(`section${suggestion} ${action}`)).not.toBeNull();
-    expect(host.querySelector('[data-return-row="task"]')).toBeNull();
-    act(() => filter(t.desk.filterAll).click());
-    expect(host.querySelector(`li${suggestion} ${action}`)).not.toBeNull();
-    act(() => {
-      media.matches = false;
-      media.dispatchEvent(new Event("change"));
+    expect(host.querySelector(`li [data-next-step="dorada"] ${action}`)?.textContent).toContain(t.revise);
+    const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "esej");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(host.querySelectorAll(action)).toHaveLength(2);
-    expect(host.querySelector(`section${suggestion} ${action}`)).not.toBeNull();
+    expect(host.querySelectorAll(action)).toHaveLength(1);
+    act(() => { media.matches = false; media.dispatchEvent(new Event("change")); });
+    expect(host.querySelectorAll(action)).toHaveLength(1);
+    expect(host.querySelector(`li ${action}`)).toBeNull();
   } finally {
     act(() => root.unmount());
     host.remove();
     vi.unstubAllGlobals();
-    localStorage.clear();
   }
 });

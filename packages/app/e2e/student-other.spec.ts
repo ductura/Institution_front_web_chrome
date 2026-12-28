@@ -25,7 +25,7 @@ test("Moji radovi lists the work, linked under the same base", async ({ page }) 
   await page.goto("/aplikacija/student/moji-radovi");
   await expect(page.getByRole("heading", { name: "Moji radovi" })).toBeVisible();
   await expect(page.getByText(TITLE).first()).toBeVisible();
-  await expect(page.locator(`a[href="/aplikacija/student/radni-prostor/${ID}"]`)).toBeVisible();
+  await expect(page.getByRole("link", { name: `Nastavi pisati: ${TITLE}` })).toHaveAttribute("href", `/aplikacija/student/radni-prostor/${ID}`);
 });
 
 test("the access log of a work in progress reads as unavailable, never an empty log", async ({ page }) => {
@@ -35,11 +35,25 @@ test("the access log of a work in progress reads as unavailable, never an empty 
   await expect(page.getByText("Dnevnik trenutačno nije moguće učitati.", { exact: false })).toBeVisible();
 });
 
-test("the replay of a work not started says so", async ({ page }) => {
+test("the replay of a work not started shows a blank sheet without creating a work", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", r => {
+    const path = new URL(r.url()).pathname;
+    if (path.startsWith("/api/v1/evidence/")) calls.push(path);
+  });
   await student(page, "not_started");
   await page.goto(`/aplikacija/student/radni-prostor/${ID}/reprodukcija`);
   await expect(page.getByRole("heading", { name: "Reprodukcija rada" })).toBeVisible();
-  await expect(page.getByText("Rad još nije započet, pa nema reprodukcije.")).toBeVisible();
+  const empty = page.locator("[data-empty-replay]");
+  await expect(empty.getByRole("status")).toHaveText("Rad još nije započet, pa nema reprodukcije.");
+  await expect(empty.getByRole("heading", { name: "Kako je rad nastao" })).toBeVisible();
+  await expect(empty.locator("article.sheet")).toBeVisible();
+  await expect(empty.locator("[data-record-limits], [data-moment], input[type=range], [data-node-id]")).toHaveCount(0);
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  expect(calls).toEqual([]);
 });
 
 test("a submitted work whose receipt fails to read shows the replay as unavailable", async ({ page }) => {

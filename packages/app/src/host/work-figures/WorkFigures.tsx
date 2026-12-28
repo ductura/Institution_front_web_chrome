@@ -3,17 +3,37 @@
 // PRIKAZ-RADA-WEB-STUDENT and RIT-1 (D-334): what the teacher sees about how the work came about, for its student, from
 // the same components and the same routes: the sessions with speed, pauses and rhythm ("Kako je rad nastao"), the raw
 // rhythm and, on a submitted work, the facts column. The student sees the figures the teacher sees (PRODUCT §5 rule 5).
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { createApi } from "@/client/api";
 import { fetchProcessSummary, type SummaryOutcome } from "../../../../../src/client/process-summary.ts";
 
-import ProcessTimeline from "../teacher/n06/ProcessTimeline";
+import WorkDigest from "../teacher/work-digest/WorkDigest";
+import type { ChangeAt } from "../teacher/work-overview/change-at";
+import WorkOverview from "../teacher/work-overview/WorkOverview";
+import { readSummaryDetails } from "../teacher/n10/port";
+import type { N10Note, SummaryDetails } from "../teacher/n10/model";
+import { n10Messages } from "../teacher/n10/messages.hr";
+import { onJump, RecordRows } from "../teacher/n10/SummaryPage";
+// The teacher's "Kako je rad nastao" sheet, so the two pages are laid out by the same rules.
+import page from "../teacher/n10/SummaryPage.module.css";
+import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
+import Talk from "../teacher/work-origin/Talk";
+import TextOrigin from "../teacher/work-origin/TextOrigin";
+import { RecordLimits } from "../shared/record-limits/RecordLimits";
+import { replayLink, type ReplayOrigin } from "../shared/replay-entry/entry";
+import { readMarkedText } from "../shared/provenance/text-read";
+import WorkShare from "../teacher/n06/WorkShare";
 import WorkFacts from "../teacher/n06/WorkFacts";
 import RhythmSection from "../teacher/review/rhythm/RhythmSection";
+import { PlainPanels } from "../shared/work-page/WorkPage";
+import { studentDigestPort } from "./digest-port";
 import styles from "./figures.module.css";
 import { workFiguresHr } from "./messages.hr";
 
 const ALWAYS = (): boolean => true;
+/** The figures at the top that this window explains further down; it has no list of the gaps. */
+const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao" } as const;
 
 /** One read of the summary for everything below it; null until the server answers. */
 function useSummary(documentId: string): SummaryOutcome | null {
@@ -26,25 +46,77 @@ function useSummary(documentId: string): SummaryOutcome | null {
   return read?.id === documentId ? read.outcome : null;
 }
 
+/** The student's own notes on the assignment; null when they cannot be read. */
+async function ownNotes(assignmentId: string): Promise<readonly N10Note[] | null> {
+  try {
+    const answer = await createApi()("student.submission-notes.get", { params: { assignmentId }, query: undefined, body: undefined });
+    return answer.ok ? answer.body.notes.map(({ id, text, createdAt }) => ({ id, text, createdAt })) : null;
+  } catch {
+    return null;
+  }
+}
+
+type Work = { documentId: string; assignmentId: string | null; replayHref: string | null; replayOrigin: ReplayOrigin };
+
+/** What stands on the teacher's page, laid out as it is there; `children` are the student's own rows of "O zapisu". */
+function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, children }: Work & { summary: SummaryOutcome | null; children: ReactNode }) {
+  const [read, setRead] = useState<{ id: string; details: SummaryDetails | null; notes: readonly N10Note[] | null } | null>(null);
+  const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
+  useEffect(() => {
+    let live = true;
+    // Kept by the assignment, so a returned work has them too, as on the teacher's page.
+    void Promise.all([readSummaryDetails(documentId, ALWAYS), assignmentId === null ? null : ownNotes(assignmentId)])
+      .then(([details, notes]) => { if (live) setRead({ id: documentId, details: details.kind === "ok" ? details.details : null, notes }); });
+    return () => { live = false; };
+  }, [documentId, assignmentId]);
+  const port = useMemo(() => studentDigestPort(assignmentId), [assignmentId]);
+  const known = summary?.kind === "ok" && read?.id === documentId ? { summary: summary.summary, ...read } : null;
+  return <PlainPanels.Provider value={true}>
+    <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin} onClick={onJump}>
+      <div className={page.main}>
+        {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
+        <p className={page.title} aria-hidden="true">{n10Messages.heading}</p>
+        {known !== null && <div className={page.figures}><WorkDigest plain links={DIGEST_LINKS} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
+        <div className={page.overview}><WorkOverview onRecord={setChangeAt} brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
+        <TextOrigin plain legendLinks documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
+        <section className={page.about} aria-labelledby="o-zapisu">
+          <h2 id="o-zapisu">{n10Messages.aboutTitle}</h2>
+          {/* The rhythm draws nothing while the faculty has it off. */}
+          {/* The notes are kept by the assignment, so without one there are none. */}
+          {known !== null && <RecordRows summary={known.summary} notes={assignmentId === null ? [] : known.notes ?? undefined}
+            replayHref={replayHref} from={replayOrigin} gapsId={null} />}
+          <RhythmSection plain documentId={documentId} />
+          {children}
+          <RecordLimits />
+        </section>
+      </div>
+      {known !== null && <aside className={page.aside}>
+        <Talk plain changeAt={changeAt} versions={[]} sessions={known.summary.sessions.items} unlisted={unlistedOf(known.summary, known.details, known.notes)} moments={momentsOf(known.summary, known.details, known.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} />
+      </aside>}
+    </div>
+  </PlainPanels.Provider>;
+}
+
 /** How the submitted work came about. */
-export function SubmittedFigures({ documentId, submittedAt, replayHref }: { documentId: string; submittedAt: string; replayHref: string }) {
+export function SubmittedFigures({ documentId, assignmentId, submittedAt, replayHref }: { documentId: string; assignmentId: string; submittedAt: string; replayHref: string }) {
   const summary = useSummary(documentId);
-  return <>
-    <div className={styles.figures}><ProcessTimeline plain replayOrigin="submitted" documentId={documentId} summary={summary} replayHref={replayHref} /></div>
-    <div className={styles.figures}><RhythmSection plain documentId={documentId} /></div>
-    <section className={styles.facts} aria-label={workFiguresHr.facts}>
-      {/* The student has no page that compares versions; the teacher's link to it is left out. */}
-      <WorkFacts documentId={documentId} current={ALWAYS} summary={summary}
-        submittedAt={submittedAt} replayHref={replayHref} compareHref={null} />
-    </section>
-  </>;
+  return <Figures documentId={documentId} assignmentId={assignmentId} summary={summary} replayHref={replayHref} replayOrigin="submitted">
+    <details className={page.all}>
+      <summary><b>{workFiguresHr.all}</b></summary>
+      <WorkShare documentId={documentId} folded />
+      <section className={styles.facts} aria-label={workFiguresHr.facts}>
+        {/* The student has no page that compares versions; the teacher's link to it is left out. */}
+        <WorkFacts documentId={documentId} current={ALWAYS} summary={summary}
+          submittedAt={submittedAt} replayHref={replayLink(replayHref, "submitted")} compareHref={null} />
+      </section>
+    </details>
+  </Figures>;
 }
 
 /** The same figures while the work is written, in the window "Što se bilježi": the teacher sees them then too. */
-export function DraftFigures({ documentId, replayHref }: { documentId: string; replayHref: string | null }) {
+export function DraftFigures({ documentId, assignmentId, replayHref }: { documentId: string; assignmentId: string | null; replayHref: string | null }) {
   const summary = useSummary(documentId);
-  return <div className={styles.figures}>
-    <ProcessTimeline plain replayOrigin="work" documentId={documentId} summary={summary} replayHref={replayHref} />
-    <RhythmSection plain documentId={documentId} />
-  </div>;
+  return <Figures documentId={documentId} assignmentId={assignmentId} summary={summary} replayHref={replayHref} replayOrigin="work">
+    <WorkShare documentId={documentId} folded />
+  </Figures>;
 }

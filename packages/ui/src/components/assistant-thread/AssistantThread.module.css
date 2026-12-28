@@ -1,5 +1,5 @@
 .thread, .form, .messages { display: grid; gap: 10px; }
-.thread { color: var(--ink); font-size: 13.5px; min-inline-size: 0; }
+.thread { color: var(--ink); font-size: var(--fs-ui); min-inline-size: 0; }
 .form > button { justify-self: start; }
 .messages { list-style: none; margin: 0; padding: 0; }
 .message, .warning {

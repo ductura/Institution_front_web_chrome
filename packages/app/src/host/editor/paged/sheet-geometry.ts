@@ -1,4 +1,4 @@
-// The measures of the paper, one place for every sheet drawn as pages: the editor's (PagedSheet) and the replay's (teacher/n09/pages.ts).
+// The measures of the paper, one place for every sheet drawn as pages: the editor's (PagedSheet) and the replay's (shared/work-paper/pages.ts).
 // They are set as `--pg-*` on the sheet (`article[data-pages]`) and the look follows from those (Paged.module.css).
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
 import { cssZoomOf } from "@ductura/ui";
@@ -22,8 +22,8 @@ export type SheetGeometry = {
   readonly font: string;
 };
 
-export function setSheetVar(sheet: HTMLElement, name: (typeof VARS)[number], value: string) {
-  sheet.style.setProperty(name, value);
+function setSheetVar(sheet: HTMLElement, name: (typeof VARS)[number], value: string) {
+  if (sheet.style.getPropertyValue(name) !== value) sheet.style.setProperty(name, value);
 }
 
 export function clearSheetGeometry(sheet: HTMLElement) {
@@ -40,7 +40,9 @@ export function markSheet(sheet: HTMLElement, a4: boolean) {
 }
 
 /** Sets the page's margins and the faculty's type from the sheet's width; null while the sheet has none (it is not drawn). */
-export function setSheetGeometry(sheet: HTMLElement, format: PageFormat, a4: boolean, width = sheet.clientWidth): SheetGeometry | null {
+export function setSheetGeometry(
+  sheet: HTMLElement, format: PageFormat, a4: boolean, width = sheet.clientWidth, phoneCoverText?: HTMLElement,
+): SheetGeometry | null {
   if (!(width > 0)) return null;
   const { top, bottom, left, right } = format.margins;
   const px = width / PAGE_WIDTH_CM;
@@ -60,7 +62,12 @@ export function setSheetGeometry(sheet: HTMLElement, format: PageFormat, a4: boo
     setSheetVar(sheet, "--pg-font", g.font);
     setSheetVar(sheet, "--pg-after", 6 * PT_CM * px + "px");
   } else {
-    for (const name of ["--pg-font", "--pg-fs", "--pg-lh", "--pg-after"]) sheet.style.removeProperty(name);
+    // Mobile covers use the faculty font and the body's current size. Removing and restoring
+    // both variables around a computed style read invalidates the sheet on every measurement.
+    setSheetVar(sheet, "--pg-lh", "");
+    setSheetVar(sheet, "--pg-after", "");
+    setSheetVar(sheet, "--pg-font", phoneCoverText ? g.font : "");
+    setSheetVar(sheet, "--pg-fs", phoneCoverText ? getComputedStyle(phoneCoverText).fontSize : "");
   }
   return { width, height, margin, font: g.font };
 }

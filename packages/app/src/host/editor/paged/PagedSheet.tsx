@@ -7,6 +7,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 
 import { CoverPage } from "@/components/editor/pages/CoverPage";
 import { FacultyCoverPage } from "./FacultyCoverPage";
@@ -16,12 +17,14 @@ import type { PageFormat } from "@/components/editor/pages/page-format";
 
 import { cssZoomOf } from "@ductura/ui";
 import { HostContext } from "../../context";
+import { longChapterKey } from "../../../../../editor-core/src/editor/long-chapter-window";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
+import { withoutCuts } from "./block-measure";
 import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
-import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
+import { drawsReckoned, measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
-import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry, setSheetVar } from "./sheet-geometry";
+import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry } from "./sheet-geometry";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
 
@@ -71,6 +74,11 @@ export function watchMedia(dom: HTMLElement, changed: () => void) {
   return () => { children.disconnect(); resize.disconnect(); };
 }
 
+/** Moves the port by what the text moved, at once: the port scrolls smoothly, and a slow slide would lose the place again. */
+function hold(port: HTMLElement, delta: number) {
+  if (Math.abs(delta) > 0.5) port.scrollBy({ top: delta / (cssZoomOf(port) || 1), behavior: "instant" });
+}
+
 /** Before zoom changes the line wrapping, remember a visible caret or a point in the text
  * being read. Adjust only this scrollport after pagination. Do not move the selection. */
 export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
@@ -91,7 +99,34 @@ export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
   return () => {
     if (view.isDestroyed || view.composing || view.state.doc !== doc || !selection.eq(view.state.selection)) return;
     const delta = view.coordsAtPos(pos).top - port.getBoundingClientRect().top - y;
-    if (Math.abs(delta) > 0.5) port.scrollTop += delta / (cssZoomOf(port) || 1);
+    hold(port, delta);
+  };
+}
+
+/** What stands closest to the middle of the port. The middle itself can be the bare sheet between two parts, which holds nothing. */
+function nearMiddle(text: Element, port: HTMLElement, box: DOMRect): Element | null {
+  const middle = (box.top + box.bottom) / 2;
+  for (let away = 0; middle + away < box.bottom; away += 8) {
+    for (const y of away === 0 ? [middle] : [middle - away, middle + away]) {
+      const at = port.ownerDocument.elementFromPoint?.((box.left + box.right) / 2, y);
+      if (at && port.contains(at) && !at.contains(text)) return at;
+    }
+  }
+  return null;
+}
+
+/** A new width (a turned phone) draws the pages again a moment later. Whatever the reader has in front of them must stay
+ * there, or a tap on the notes under the text lands on an empty page. The caret and the text go first; what stands
+ * outside the text (the notes, the literature, the title page) is held by its own element. */
+export function widthAnchor(view: Editor["view"], port: HTMLElement) {
+  const box = port.getBoundingClientRect();
+  const seen = view.hasFocus() || port.scrollTop === 0 ? null : nearMiddle(view.dom, port, box);
+  if (!seen || view.dom.contains(seen)) return zoomAnchor(view, port);
+  const y = seen.getBoundingClientRect().top - box.top;
+  return () => {
+    if (!seen.isConnected) return;
+    const delta = seen.getBoundingClientRect().top - port.getBoundingClientRect().top - y;
+    hold(port, delta);
   };
 }
 
@@ -123,6 +158,15 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     const port = editor.view.dom.closest<HTMLElement>("[data-work-scroll]");
     if (port) restore.current = zoomAnchor(editor.view, port) ?? null;
   }, [editor, zoom]);
+  // Before the pages are measured, and in every view of the sheet (table-sheet.css draws it).
+  useLayoutEffect(() => {
+    const sheet = editor && !editor.isDestroyed ? sheetOf(editor.view.dom as HTMLElement) : null;
+    if (!sheet) return;
+    if (format.captions?.table === "below") sheet.dataset.tableTitle = "below";
+    if (format.captions?.figure === "above") sheet.dataset.figureTitle = "above";
+    if (format.captions?.tableLines === "three") sheet.dataset.tableLines = "three";
+    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; delete sheet.dataset.tableLines; };
+  }, [editor, format.captions?.table, format.captions?.figure, format.captions?.tableLines]);
   useEffect(() => {
     if (mode === "continuous" || !editor || editor.isDestroyed) return;
     const view = editor.view;
@@ -148,15 +192,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       const a4 = mode === "a4" && !reflowsOnPhone(window.innerWidth);
       markSheet(sheet, a4);
       // The title page names the work, so the sheet does not draw its own header under it.
-      if (mode === "a4" && drawsTitlePage) sheet.dataset.cover = "";
+      const hasCover = mode === "a4" && drawsTitlePage;
+      if (hasCover) sheet.dataset.cover = "";
       else delete sheet.dataset.cover;
-      const geometry = setSheetGeometry(sheet, format, a4);
+      const geometry = setSheetGeometry(sheet, format, a4, sheet.clientWidth, hasCover ? dom : undefined);
       if (!geometry) { plain(); return; }
       const { height, margin } = geometry;
       measuredWidth = geometry.width;
-      if (mode === "a4" && drawsTitlePage) {
-        // A phone keeps the size of its text; the title page takes that size and the faculty's typeface.
-        if (!a4) { setSheetVar(sheet, "--pg-font", geometry.font); setSheetVar(sheet, "--pg-fs", getComputedStyle(dom).fontSize); }
+      if (hasCover) {
         setCover({ host, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
       } else setCover(null);
       const paper = sheet.getBoundingClientRect();
@@ -169,13 +212,26 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       const firstTop = contents?.nextElementSibling?.getBoundingClientRect().bottom ??
         (mode === "a4" ? host.getBoundingClientRect().bottom : paper.top + margin * scale);
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
-      const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
+      const pages = withoutCuts(sheet, () => pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" }));
       draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
     };
+    let newFont = false;
     const later = () => {
-      if (!disposed && timer === undefined) timer = setTimeout(() => { timer = undefined; measure(); }, WAIT_MS);
+      if (!disposed && timer === undefined) timer = setTimeout(() => {
+        timer = undefined;
+        // Only a new width or a font that arrived moves the reader's place; a phone keyboard changes the height alone.
+        const port = !editor.isDestroyed && (newFont || sheet.clientWidth !== measuredWidth) ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
+        // Nothing is measured while a letter is being composed; the pass after it still holds the place.
+        newFont &&= view.composing;
+        const stay = port ? widthAnchor(view, port) : undefined;
+        measure();
+        stay?.();
+      }, WAIT_MS);
     };
-    const changed = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) { edited = true; later(); } };
+    const changed = (p: { transaction: Transaction }) => {
+      if (p.transaction.docChanged) { edited = true; later(); }
+      else if (p.transaction.getMeta(longChapterKey) && drawsReckoned(view)) later();
+    };
     measureNow.current = measure;
     const initial = requestAnimationFrame(measure);
     // The stage can adjust its fit after the resize event. Track width only:
@@ -193,6 +249,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     editor.on("transaction", changed);
     window.addEventListener("resize", later);
     void document.fonts?.ready.then(later);
+    // `ready` answers at once while no font is asked for yet; one that arrives later (the letters with a caron) breaks the lines elsewhere.
+    const fontArrived = () => { newFont = true; later(); };
+    document.fonts?.addEventListener?.("loadingdone", fontArrived);
     return () => {
       disposed = true;
       measureNow.current = undefined;
@@ -205,6 +264,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       clearTimeout(timer);
       editor.off("transaction", changed);
       window.removeEventListener("resize", later);
+      document.fonts?.removeEventListener?.("loadingdone", fontArrived);
       plain();
       host.remove();
       setCover(null);

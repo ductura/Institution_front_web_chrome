@@ -56,7 +56,11 @@ describe.each(CASES)("Upute: $name", ({ guide, path, role, accounts }) => {
 
   it("vodi poveznice pod osnovom aplikacije, s nazivom stranice", async () => {
     await mount(guide, path, role, accounts);
-    const anchors = [...host!.querySelectorAll("a")].map((a) => ({ href: a.getAttribute("href"), label: a.textContent }));
+    const links = [...host!.querySelectorAll("a")].map((a) => ({ href: a.getAttribute("href")!, label: a.textContent }));
+    const index = links.filter((a) => a.href.startsWith("#"));
+    expect(index.map((a) => a.label)).toEqual(guide.groups.map((g) => g.title));
+    for (const a of index) expect(document.getElementById(a.href.slice(1))?.querySelector("h2")?.textContent).toBe(a.label);
+    const anchors = links.filter((a) => !a.href.startsWith("#"));
     expect(anchors).toEqual(guideLinks(guide).map((l) => ({ href: `/aplikacija${l.href}`, label: l.label })));
   });
 

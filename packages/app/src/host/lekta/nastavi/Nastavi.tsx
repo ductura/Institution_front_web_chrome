@@ -2,15 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
-import { ActionRow, Button, Card, Notice, Select } from "@ductura/ui";
+import { Select } from "@ductura/ui";
 
 import { createApi } from "../../../../../../src/client/api";
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
+import { ICONS } from "../../student/look/Look";
+import look from "../../student/look/look.module.css";
+import { fill } from "../tool/Tool";
+import styles from "../tool/tool.module.css";
 import { continueInDuctura, editorRoute, readTargets, type Continued, type Targets } from "./model";
 import { nastaviMessages as t } from "./messages.hr";
 
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
 const day = (iso: string) => `${iso.slice(8, 10)}. ${iso.slice(5, 7)}. ${iso.slice(0, 4)}.`;
 
 function failure(result: Exclude<Continued, { kind: "continued" }>): string {
@@ -53,10 +56,11 @@ export function Nastavi({ file, call }: { file: File; call?: ReturnType<typeof c
   };
 
   return (
-    <Card level={2} title={t.open}>
-      {targets === null ? <Button tone="secondary" onClick={() => void open()}>{t.open}</Button> : (
-        <>
-          <p>{t.lead}</p>
+    <div className={styles.after}>
+      {targets === null ? <button type="button" className={look.btn} onClick={() => void open()}>{t.open}{ICONS.arrow}</button> : (
+        <section className={styles.carry} aria-label={t.open}>
+          <h2>{t.open}</h2>
+          <p className={styles.private}>{t.lead}</p>
           {targets === "loading" ? <p role="status">{t.loading}</p>
             : targets.kind === "ok" ? (
               <>
@@ -64,15 +68,15 @@ export function Nastavi({ file, call }: { file: File; call?: ReturnType<typeof c
                   options={targets.targets.map((a) => ({ value: a.assignmentId, label: fill(t.option, { title: a.title, course: a.courseName, due: day(a.dueAt) }) }))}
                   onChange={(e) => setAssignmentId(e.target.value)} />
                 {targets.total > targets.targets.length ? <p>{fill(t.more, { shown: targets.targets.length, total: targets.total })}</p> : null}
-                <ActionRow>
-                  <Button tone="primary" busy={busy} disabled={busy} onClick={() => void start()}>{t.start}</Button>
-                  <Button tone="quiet" disabled={busy} onClick={() => { setTargets(null); setMessage(""); }}>{t.cancel}</Button>
-                </ActionRow>
+                <div className={styles.after}>
+                  <button type="button" className={`${look.btn} ${look.main}`} disabled={busy} onClick={() => void start()}>{t.start}</button>
+                  <button type="button" className={look.btn} disabled={busy} onClick={() => { setTargets(null); setMessage(""); }}>{t.cancel}</button>
+                </div>
               </>
-            ) : <Notice>{targets.kind === "empty" ? t.empty : t.states[targets.kind]}</Notice>}
+            ) : <p>{targets.kind === "empty" ? t.empty : t.states[targets.kind]}</p>}
           <p role="status">{message}</p>
-        </>
+        </section>
       )}
-    </Card>
+    </div>
   );
 }

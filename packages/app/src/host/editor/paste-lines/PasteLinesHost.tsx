@@ -10,6 +10,7 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
 import { afterPaste } from "../paste-offers/after-paste";
+import { trackUndoSteps, withPaste } from "../undo-name/undo-steps";
 import { pasteLinesHr as t } from "./messages.hr";
 import { brokenLines, joinLines, type Line } from "./paste-lines";
 import styles from "./PasteLines.module.css";
@@ -29,6 +30,7 @@ export function PasteLines({ editor }: { editor: Editor }) {
 
   useEffect(() => {
     let live = true;
+    trackUndoSteps(editor);
     const dom = editor.view.dom;
     const onPaste = (event: ClipboardEvent) => {
       setNote(null);
@@ -65,7 +67,7 @@ export function PasteLines({ editor }: { editor: Editor }) {
       ? joinLines(editor.state, offer.from, offer.to, offer.lines) : null;
     setOffer(null);
     if (tr === null) return setNote("stale");
-    editor.view.dispatch(tr);
+    editor.view.dispatch(withPaste(editor, tr, "lines"));
     editor.commands.focus();
     setNote("joined");
   };

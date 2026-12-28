@@ -103,10 +103,13 @@ async function axe(page: Page, include: string) {
   expect(results.violations.map((v) => v.id)).toEqual([]);
 }
 
-async function openCourse(page: Page, opener = "Zahtjev za produljenje roka") {
+async function openCourse(page: Page, kind: "extension" | "late_exception" = "extension") {
   await page.goto(`/aplikacija/student/moji-kolegiji/${COURSE}`);
-  await page.getByRole("button", { name: `${opener}: ${TITLE}` }).click();
-  return page.getByTestId("produljenje-panel");
+  // The course's one task is the chosen one, with its request beside it.
+  await expect(page.getByRole("region", { name: "Odabrani zadatak" }).getByRole("heading", { name: TITLE })).toBeVisible();
+  const panel = page.getByTestId("produljenje-panel");
+  await expect(panel).toHaveAttribute("data-kind", kind);
+  return panel;
 }
 
 async function fillForm(panel: ReturnType<Page["getByTestId"]>, due: string, reason: string, reasonId = "technical") {
@@ -136,9 +139,10 @@ test("the student asks, the teacher approves, the student sees the answer and th
   await inbox.getByRole("button", { name: "Pregledaj" }).click();
   // The student's reason is shown and offered as the approval's reason; the teacher may change it.
   await expect(inbox.getByText("Razlog studenta: Tehnička poteškoća. Ogledni razlog: bolest u obitelji.")).toBeVisible();
+  await inbox.getByRole("button", { name: "Odobri", exact: true }).click();
   await expect(inbox.getByLabel("Razlog odobrenja")).toHaveValue("technical");
   await inbox.getByLabel("Razlog odobrenja").selectOption("justified");
-  await inbox.getByRole("button", { name: "Odobri" }).click();
+  await inbox.getByRole("button", { name: "Potvrdi odobrenje" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");
   expect(state.decided).toEqual([{ decision: "approve", reasonId: "justified", kind: "extension" }]);
 
@@ -148,7 +152,7 @@ test("the student asks, the teacher approves, the student sees the answer and th
   await expect(again.getByTestId("produljenje-stanje")).toContainText("Dogovoreno.");
   // The new deadline is the one the student proposed on the Zagreb clock, whatever zone the browser runs in.
   await expect(again.getByTestId("produljenje-stanje")).toContainText("20. prosinca 2099. u 23:59");
-  await expect(page.getByText(/Rok 20\. prosinca 2099\./).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Odabrani zadatak" }).getByText("20. 12. u 23:59")).toBeVisible();
   expect(state.oldCalls).toEqual([]);
 });
 
@@ -168,7 +172,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`after the deadline the student asks for a late submission and withdraws it, ${theme}`, async ({ page }) => {
     const state = await server(page);
     state.dueAt = PAST_DUE;
-    const panel = await openCourse(page, "Zahtjev za kasnu predaju");
+    const panel = await openCourse(page, "late_exception");
     await setTheme(page, theme);
     await expect(panel.getByRole("button", { name: "Zatraži produljenje" })).toHaveCount(0);
     await panel.getByRole("button", { name: "Zatraži kasnu predaju" }).click();
@@ -195,7 +199,7 @@ for (const theme of ["light", "dark"] as const) {
     state.dueAt = PAST_DUE;
     state.requests = [{ id: REQ, kind: "extension", reasonId: "technical", note: "Ogledni razlog.", proposedAt: "2020-12-20T22:59:00.000Z", state: "declined",
       response: "Ogledni odgovor: rok ostaje isti.", createdAt: "2020-12-10T09:00:00.000Z", decidedAt: "2020-12-11T09:00:00.000Z" }];
-    const panel = await openCourse(page, "Zahtjev za kasnu predaju");
+    const panel = await openCourse(page, "late_exception");
     await setTheme(page, theme);
     await expect(page.getByRole("region", { name: "Zahtjev za produljenje roka" })).toBeVisible();
     await expect(panel.getByTestId("produljenje-stanje")).toContainText("Ogledni odgovor: rok ostaje isti.");

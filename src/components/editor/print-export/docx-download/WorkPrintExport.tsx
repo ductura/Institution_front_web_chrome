@@ -9,9 +9,9 @@ import { BelowBar } from "../../layout-prefs/below-bar";
 import { PrintExportDialog } from "../PrintExportDialog";
 import { printExportMessages as t } from "../messages.hr";
 import type { ReactNode } from "react";
-import { downloadSavedDocx, type DocxVersion } from "./DocxDownload";
+import { docxFailure, downloadSavedDocx, type DocxVersion } from "./DocxDownload";
 import { docxDownloadMessages as word } from "./messages.hr";
-import { DOWNLOAD_WORD_EVENT } from "../print-event";
+import { askedUncited, DOWNLOAD_WORD_EVENT, PRINT_PREVIEW_EVENT } from "../print-event";
 
 export async function latestExportVersion(documentId: string, title: string): Promise<Exclude<DocxVersion, "loading">> {
   const result = await readTimeMachineVersions(documentId);
@@ -22,7 +22,8 @@ export async function latestExportVersion(documentId: string, title: string): Pr
   return { documentId, title, versionId: String(latest.revision), savedAt: latest.savedMinute };
 }
 
-function OpenWorkPrintExport({ documentId, title, course, onClose, renderPdf }: {
+function OpenWorkPrintExport({ documentId, title, course, uncited, onClose, renderPdf }: {
+  uncited?: string;
   documentId: string;
   course?: string;
   title: string;
@@ -38,12 +39,13 @@ function OpenWorkPrintExport({ documentId, title, course, onClose, renderPdf }: 
   }, [documentId, title]);
 
   const pdfExport = renderPdf === undefined ? undefined
-    : version && typeof version === "object" ? renderPdf({ documentId, versionId: version.versionId, title }) : null;
-  return <PrintExportDialog open onClose={onClose} docxVersion={version} pdfExport={pdfExport} workTitle={title} course={course} />;
+    : version && typeof version === "object" ? renderPdf({ documentId, versionId: version.versionId, title, uncited }) : null;
+  const docxVersion = version && typeof version === "object" ? { ...version, uncited } : version;
+  return <PrintExportDialog open onClose={onClose} docxVersion={docxVersion} pdfExport={pdfExport} workTitle={title} course={course} />;
 }
 
 /** The host draws the PDF download for a saved version (WEB-1803). */
-export type RenderPdf = (version: { documentId: string; versionId: string; title: string }) => ReactNode;
+export type RenderPdf = (version: { documentId: string; versionId: string; title: string; uncited?: string }) => ReactNode;
 
 export function WorkPrintExport({ documentId, title, course, renderPdf, open: controlled, onOpenChange, overlayTarget }: {
   documentId: string;
@@ -61,6 +63,13 @@ export function WorkPrintExport({ documentId, title, course, renderPdf, open: co
   const download = useRef<AbortController | null>(null);
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
+  // ED-POB-106: the choice belongs to one opening of the preview; every other way in asks for none.
+  const [uncited, setUncited] = useState<string>();
+  useEffect(() => {
+    const preview = (event: Event) => setUncited(askedUncited(event));
+    document.addEventListener(PRINT_PREVIEW_EVENT, preview);
+    return () => document.removeEventListener(PRINT_PREVIEW_EVENT, preview);
+  }, []);
   useEffect(() => {
     if (!notice || notice === word.loading) return;
     const timer = window.setTimeout(() => setNotice(""), 6000);
@@ -81,9 +90,10 @@ export function WorkPrintExport({ documentId, title, course, renderPdf, open: co
             setNotice(version === null ? word.noVersion : word.versionUnavailable);
             return;
           }
-          const result = await downloadSavedDocx(version, controller.signal);
+          const asked = askedUncited(event);
+          const result = await downloadSavedDocx({ ...version, uncited: asked }, controller.signal);
           if (controller.signal.aborted) return;
-          setNotice(result.ok ? word.fingerprint(result.snapshotSha256.slice(0, 12)) : word.errors[result.reason]);
+          setNotice(result.ok ? word.fingerprint(result.snapshotSha256.slice(0, 12)) : docxFailure(result.reason, asked));
         } catch {
           if (!controller.signal.aborted) setNotice(word.errors.downloadFailed);
         } finally {
@@ -100,10 +110,10 @@ export function WorkPrintExport({ documentId, title, course, renderPdf, open: co
   }, [documentId, title]);
   const overlays = <>
     <BelowBar><span role="status" className={notice ? undefined : "sr-only"} data-word-export-status="">{notice}</span></BelowBar>
-    {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} course={course} onClose={() => setOpen(false)} renderPdf={renderPdf} />}
+    {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} course={course} uncited={uncited} onClose={() => { setUncited(undefined); setOpen(false); }} renderPdf={renderPdf} />}
   </>;
   return <>
-    <Button tone="quiet" data-print-open="" onClick={() => setOpen(true)}>{t.title}</Button>
+    <Button tone="quiet" data-print-open="" onClick={() => { setUncited(undefined); setOpen(true); }}>{t.title}</Button>
     {overlayTarget ? createPortal(overlays, overlayTarget) : overlays}
   </>;
 }

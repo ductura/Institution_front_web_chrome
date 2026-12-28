@@ -173,3 +173,51 @@ for (const width of [390, 1280]) {
     });
   }
 }
+
+test("IDE-R15: remember a used tool in this tab when persistent writes fail", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key.startsWith("ductura:editor-onboarding:v1:")) {
+        throw new DOMException("Quota", "QuotaExceededError");
+      }
+      write.call(this, key, value);
+    };
+  });
+  await server(page);
+  await open(page);
+  const modes = tour(page).getByRole("heading", { name: "Načini rada" });
+  await expect(modes).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tour(page)).toHaveCount(0);
+  const navigation = page.getByRole("navigation", { name: "Način rada" });
+  await navigation.getByRole("button", { name: "Čitanje" }).click();
+  await navigation.getByRole("button", { name: "Pisanje" }).click();
+  await page.reload();
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+  await expect(tour(page)).toBeVisible();
+  await expect(modes).toHaveCount(0);
+  await expect(tour(page).getByRole("button", { name: "Dalje" })).toBeFocused();
+});
+
+test.describe("tour on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("skipping leaves the sheet still until the student taps to write", async ({ page }) => {
+    await server(page);
+    await open(page);
+    await expect(tour(page)).toBeVisible();
+    const before = await scrolled(page);
+    await tour(page).getByRole("button", { name: "Preskoči vodič" }).tap();
+    await expect(tour(page)).toHaveCount(0);
+    // As on desktop, let any delayed scroll to the cursor run.
+    await page.waitForTimeout(500);
+    await expect(editor(page)).not.toBeFocused();
+    expect(await scrolled(page)).toEqual(before);
+    await editor(page).tap({ position: { x: 50, y: 30 } });
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type("Oglednapisanje");
+    await expect(editor(page)).toContainText("Oglednapisanje");
+  });
+});

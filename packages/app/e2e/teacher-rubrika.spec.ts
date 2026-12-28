@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { startWithEditorPanel } from "./open-editor-panel";
 import { openWorkFolds } from "./fixtures/folds";
 import type * as ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 
@@ -146,6 +147,7 @@ test("the student reads the criteria of the assignment without points, sum or gr
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: EDITED, workState: "in_progress" }] } }));
   await page.route(`**/api/v1/student/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
   await page.setViewportSize({ width: 1600, height: 1000 });
+  await startWithEditorPanel(page);
   await page.goto(`/aplikacija/student/radni-prostor/${EDITED}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);

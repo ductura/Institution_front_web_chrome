@@ -1,0 +1,79 @@
+/* ED-KRUG-01: the dot and the ring, as in ductura/.github prototipovi/editor-krug/krug.html. The colours are the
+   prototype's variables with the black ring as the default; a page sets --k0 … --kz to change them all at once. */
+.dot, .ring {
+  --ring-base: var(--k0, #0d0d0d);
+  --ring-part: var(--k1, #1e1e1d);
+  --ring-text: var(--kt, #f6f4ee);
+  --ring-hot: var(--kh, #f6f4ee);
+  --ring-hot-text: var(--kht, #141413);
+  --ring-accent: var(--ka, #e6c488);
+  --ring-dot: var(--kd, #1e1e1d);
+  --ring-core: var(--kz, #c08a2e);
+  --ring-paper: #fffefa;
+  --ring-marked-text: #1d1d1b;
+  --ring-font: "Ductura Ring", Georgia, serif;
+  --spring: cubic-bezier(.2, 1.5, .4, 1);
+  --out: cubic-bezier(.2, .8, .2, 1);
+}
+
+.dot { position: fixed; z-index: 20; width: 34px; height: 34px; margin: -17px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; visibility: hidden; touch-action: none; -webkit-touch-callout: none; }
+.dot[data-touch] { width: 48px; height: 48px; margin: -24px; }
+.dot[data-on] { visibility: visible; }
+.dot:focus-visible { outline: 2px solid var(--ring-marked-text); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-paper); }
+/* Only the round button feels the pointer: a corner of the turning drawing would catch and lose it without end. */
+.dot svg { position: absolute; inset: calc(50% - 20px); width: 40px; height: 40px; overflow: visible; pointer-events: none; }
+.plate { fill: var(--ring-paper); filter: drop-shadow(0 2px 5px #0000003d); }
+.petal { fill: none; stroke: var(--ring-dot); stroke-width: 3; stroke-linecap: round; }
+.core { fill: var(--ring-core); }
+.plus { fill: none; stroke: var(--ring-dot); stroke-width: 2.4; stroke-linecap: round; }
+.wave { fill: none; stroke: var(--ring-dot); stroke-width: 1.5; opacity: 0; }
+@media (hover: hover) {
+  .dot[data-gap-insertion]:hover svg { transform: scale(1.14); }
+  .dot:hover svg { transform: rotate(calc(360deg / var(--n))) scale(1.14); }
+  .dot:hover .petal { transform: scale(1.1); }
+  .dot:hover .core { transform: scale(1.25); }
+}
+
+.ring { position: fixed; z-index: 30; width: 0; height: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.wrap { transform-origin: 0 0; }
+.ring svg { position: absolute; overflow: visible; filter: drop-shadow(0 16px 30px #0006); }
+.base { fill: var(--ring-base); }
+.part { cursor: pointer; outline: 0; }
+.part path { fill: var(--ring-part); stroke: var(--ring-part); stroke-width: 7; stroke-linejoin: round; }
+.part text { fill: var(--ring-text); font: 500 var(--fs-title)/1 var(--ring-font); font-optical-sizing: none; font-variation-settings: "opsz" 30; letter-spacing: .005em; text-anchor: middle; dominant-baseline: central; }
+.part[aria-checked="true"] text { fill: var(--ring-accent); }
+.has .part { opacity: .36; transform: scale(.955); }
+.has .part[data-hot] { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.07); }
+.part[data-hot] path { fill: var(--ring-hot); stroke: var(--ring-hot); }
+.part[data-hot] text { fill: var(--ring-hot-text); }
+.part[data-marked] text { fill: var(--ring-marked-text); }
+.picking .part { opacity: 0; transform: scale(.8); }
+.picking .part[data-hot] { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.16); }
+.needle { fill: none; stroke: var(--ring-accent); stroke-width: 4; stroke-linecap: round; opacity: 0; }
+.has .needle { opacity: 1; }
+.hub { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; text-align: center; color: var(--ring-text); font: italic 500 var(--fs-title-sm)/1 var(--ring-font); pointer-events: none; }
+.sample { font: 400 var(--fs-hero)/1 var(--ring-font); }
+.sample mark { color: var(--ring-marked-text); padding: 2px 7px; }
+
+/* data-moves is missing with less motion: the ring is then simply there, and colour and size show the choice. */
+/* The dot drops, its petals open one after another, one wave, then stillness. */
+.dot[data-moves][data-on] .plate { animation: drop .34s var(--spring) backwards; }
+.dot[data-moves][data-on] .core { animation: drop .4s var(--spring) .06s backwards; }
+.dot[data-moves][data-on] .petal { animation: petal .46s var(--spring) backwards; animation-delay: calc(.14s + var(--i) * .055s); }
+.dot[data-moves][data-on] .wave { animation: wave .8s var(--out) .42s; }
+.dot[data-moves] :is(.face, .petal, .core) { transition: transform .34s var(--spring); }
+.ring[data-moves] .wrap { animation: unfold .38s var(--spring) backwards, appear .12s ease backwards; }
+.ring[data-moves] .part { transition: transform .26s var(--spring), opacity .22s; }
+.ring[data-moves] .part path { transition: fill .14s, stroke .14s; }
+.ring[data-moves] .part text { transition: fill .12s; }
+.ring[data-moves] .fresh .part { animation: bloom .4s var(--spring) backwards; animation-delay: calc(var(--i) * 28ms); }
+.ring[data-moves] .picking .part { transition-duration: .14s; }
+.ring[data-moves] .needle { transition: transform .24s var(--out), opacity .16s; }
+.ring[data-moves] .hub > span { animation: hub .2s var(--out); }
+@keyframes drop { from { transform: scale(0); } }
+@keyframes petal { from { transform: rotate(-70deg) scale(.2); opacity: 0; } }
+@keyframes wave { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.75); opacity: 0; } }
+@keyframes unfold { from { transform: translate(var(--from-x), var(--from-y)) scale(.12) rotate(-40deg); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes bloom { from { transform: scale(.45); opacity: 0; } }
+@keyframes hub { from { opacity: 0; transform: scale(.7); } }

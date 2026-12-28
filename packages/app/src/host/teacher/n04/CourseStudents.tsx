@@ -6,14 +6,14 @@ import layout from "./roster.module.css";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { InlineChoice } from "../../shared/InlineChoice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, LinkArrow, SearchField, searchMatcher, Select } from "@ductura/ui";
+import { Button, CalmFilters, Dialog, RowAction, SearchField, searchMatcher, Select } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { focusHit, useRoleTarget } from "../../shell/search/role-target";
 import { useHost } from "../../context";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
-  extensionLine, gradedCount, groupOptions, lastActivity, whenHr, listedStudents, loadRoster, notStartedCount, revisionLine, seminarDocumentId, stateLine, stateOptions,
+  extensionLine, gradedCount, groupOptions, lastActivity, whenHr, listedStudents, loadRoster, revisionLine, seminarDocumentId, stateLine, stateFilters,
   unavailablePort, workLabel,
   changeLine, type CourseStudentsPort, type RosterData, type RosterRead, type StateFilter, type StudentChange, type StudentChangeAction,
   type StudentOrder,
@@ -31,7 +31,7 @@ import CourseAssistantCard from "../course-assistant/CourseAssistantCard";
 import type { CourseAssistantPort } from "../course-assistant/port";
 import { EMPTY, pruneTo, toggle, type Selection, type Subject } from "../submissions/skupno/model";
 import type { SkupnoPort } from "../submissions/skupno/port";
-import SkupnoBar from "../submissions/skupno/SkupnoBar";
+import SkupnoBar, { SelectOne } from "../submissions/skupno/SkupnoBar";
 import { skupnoMessages as bulkText } from "../submissions/skupno/messages.hr";
 
 /**
@@ -183,10 +183,10 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
   return (
     <TeacherPage align="start" title={title} lead={text.lead} loading={text.loading} read={teacherRead} retry={() => setAttempt((n) => n + 1)}
       unavailable={text.unavailable} retryLabel={text.retry}
+      back={{ href: appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(courseId)}`), label: text.backToCourse }}
       actions={() => (
         <div className={layout.shortcuts}>
-          <a className={layout.back} href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(courseId)}`)}>Natrag na kolegij</a>
-          <a className={layout.summary} href={appHref(base, aggregatePath(courseId))}>{text.aggregateLink}</a>
+          <RowAction href={appHref(base, aggregatePath(courseId))}>{text.aggregateLink}</RowAction>
           {announcements && <a className="btn" href={visibleGroup && typeof announcements === "function" ? "#objava-grupi" : "#nova-objava"}>{newAnnouncementText.open}{visibleGroup && typeof announcements === "function" ? " – " + visibleGroup : ""}</a>}
         </div>
       )}
@@ -204,28 +204,24 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
         <>
           <div className={layout.roster} data-selected={selection.size > 0}>
             <div className={layout.toolbar}>
-              <div role="group" aria-label="Brzi odabir studenata" className={layout.segments}>
-                {(["", "submitted", "writing", "notStarted"] as const).map(value => (
-                  <button type="button" key={value} aria-pressed={state === value} onClick={() => setState(value)}>
-                    {value === "" ? text.allGroups : value === "writing" ? text.writing : text.stateFilter[value]}
-                  </button>
-                ))}
-              </div>
-              <p className={layout.count} role="status" data-testid="n04-not-started">{text.notStartedCount(notStartedCount(roster.students))}</p>
+              <CalmFilters label="Brzi odabir studenata" value={state} onChange={(value) => setState(value as StateFilter)}
+                filters={[...stateFilters(roster.students, roster.unread)]} />
             </div>
-            <SearchField fill inputRef={search} label={text.search} placeholder="Ime ili prezime" value={query} onChange={setQuery} resultCount={shown.length} />
-            <div className={layout.filters} role="group" aria-label={text.filter}>
+            <div className={layout.tools}>
+              <SearchField fill inputRef={search} label={text.search} placeholder="Ime ili prezime" value={query} onChange={setQuery} resultCount={shown.length} />
               {options.length > 0 && (
                 <Select label={text.filter} options={[...options]} value={visibleGroup}
                   onChange={(event) => setGroup(event.target.value)} />
               )}
+              <InlineChoice<StudentOrder> label={text.orderLabel} value={order} onChange={setOrder}
+                options={[{ value: "surname", label: text.orderSurname }, { value: "state", label: text.orderState }]} />
+            </div>
+            <div className={layout.filters}>
               {options.some((o) => o.value === group) && group !== "" && (
-                <a className="btn secondary" data-testid="n04-group-overview" href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}<LinkArrow /></a>
+                <RowAction marks={{ "data-testid": "n04-group-overview" }} href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}</RowAction>
               )}
-              <Select label={text.stateLabel} options={[...stateOptions(roster.students, roster.unread)]} value={state}
-                onChange={(event) => setState(event.target.value as StateFilter)} />
               {(state || group || query) && (
-                <Button tone="secondary" size="small" onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</Button>
+                <RowAction onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</RowAction>
               )}
             </div>
             {done !== null && (done.outcome === "done" || done.outcome === "nothing"
@@ -234,7 +230,7 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
             {roster.unread !== undefined && (
               <div className="note" role="status" data-testid="n04-unread">
                 {roster.unread.map((state) => text.unreadNote[state]).join(" ")} {text.unreadHint}{" "}
-                <Button tone="secondary" size="small" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button>
+                <RowAction onClick={() => setAttempt((n) => n + 1)}>{text.retry}</RowAction>
               </div>
             )}
             {shown.length === 0 && !unknownList && <p className="note" role="status">{text.noMatch}</p>}
@@ -248,8 +244,6 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
             )}
             <div className={layout.listHeading}>
               <h2>Studenti {!unknownList && <span>{shown.length}</span>}</h2>
-              <InlineChoice<StudentOrder> label={text.orderLabel} value={order} onChange={setOrder}
-                options={[{ value: "surname", label: text.orderSurname }, { value: "state", label: text.orderState }]} />
             </div>
             <ul className={layout.students}>
               {shown.map(({ studentId, name: display, works, group: studentGroup }) => {
@@ -279,10 +273,10 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                   <li key={studentId} data-return-row={studentId} data-testid="n04-student">
                     <div className={layout.person}>
                       {skupno !== undefined && (
-                        <label>
-                          <input type="checkbox" checked={selection.has(studentId)} aria-label={bulkText.selectOne(name)}
-                            onChange={() => choose(toggle(selection, studentId))} />
-                        </label>
+                        <span className={layout.tick}>
+                          <SelectOne subject={{ key: studentId, name, studentId: null, documentId: null }} selection={selection}
+                            onChange={(key) => choose(toggle(selection, key))} />
+                        </span>
                       )}
                       {interactive ? (
                         <button className={layout.toggle} type="button"
@@ -321,7 +315,7 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                                 {extended && <div>{extended}</div>}
                                 {waits && <div>{waits}</div>}
                               </div>
-                              {doc && <a className="btn small" href={appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>{text.openSeminar}</a>}
+                              {doc && <RowAction href={appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>{text.openSeminar}</RowAction>}
                             </div>
                           );
                         })}
@@ -340,9 +334,9 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
               })}
             </ul>
             {shown.length > 0 && (
-              <div className={layout.export}>
-                <Button tone="secondary" size="small" data-testid="n04-izvoz" aria-describedby="n04-izvoz-napomena"
-                  onClick={() => downloadRosterCsv(shown, data?.courseName)}>{text.exportCsv}</Button>
+              <div className={layout.export} role="group" aria-describedby="n04-izvoz-napomena">
+                <RowAction marks={{ "data-testid": "n04-izvoz" }}
+                  onClick={() => downloadRosterCsv(shown, data?.courseName)}>{text.exportCsv}</RowAction>
                 <p className="note" id="n04-izvoz-napomena">{text.exportNote}</p>
               </div>
             )}

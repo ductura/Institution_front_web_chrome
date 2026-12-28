@@ -7,7 +7,7 @@ import { routerPath } from "../../../bases";
 import { useHost } from "../../context";
 import { skicaText as t } from "./messages.hr";
 import { SkicaEditor } from "./SkicaEditor";
-import { NEW_SKICA, skicaHref } from "./SkicaList";
+import { NEW_SKICA, skicaHref } from "./links";
 import type { SkicaStore } from "./store.ts";
 import { useSkicaStore } from "./use-store";
 

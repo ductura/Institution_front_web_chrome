@@ -45,6 +45,27 @@ describe("the retry of the student's access log", () => {
   beforeEach(() => { api.asked = []; host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
 
+  const draft = { assignmentId: A, workId: "55555555-5555-4555-8555-555555555555", state: "in_progress", submittedAt: null, noticeChangedSinceSeen: false };
+  it.each([
+    { works: [draft], allowed: true },
+    { works: [], allowed: false },
+    { works: [draft, draft], allowed: false },
+    { works: [{ ...draft, assignmentId: "another" }], allowed: false },
+    { works: [{ ...draft, noticeChangedSinceSeen: true }], allowed: false },
+    { works: [{ ...draft, state: "submitted" }], allowed: false },
+  ])("reads the draft log only for one current own work %#", async ({ works, allowed }) => {
+    api.answer = (id) => {
+      if (id === "student.assignment-work.get") return ok({ assignments: [{ assignmentId: A, workState: "in_progress" }] });
+      if (id === "student-work.works.get") return ok({ works });
+      return UP[id];
+    };
+    await act(async () => { root.render(h(AccessLogPage, { assignmentId: A, cursor: null })); });
+    await settle();
+    expect(reads("student.access-log.get")).toBe(allowed ? 1 : 0);
+    expect(reads("evidence.open.post")).toBe(0);
+    expect(host.textContent).toContain(allowed ? t.accessLog.empty : t.accessLog.retry);
+  });
+
   it.each(["student.assignment-work.get", "student.access-log.get"])("reads again when %s failed, and says so while it does", async (failing) => {
     let down = true;
     api.answer = (id) => (down && id === failing ? DOWN : UP[id]);

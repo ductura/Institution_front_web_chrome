@@ -5,7 +5,7 @@ import step from "../n04/FirstStep.module.css";
 import { useReturnState } from "../../shared/return-state";
 import { useTableVisit } from "../../shared/useTableVisit";
 import { Grouped } from "../../shared/Grouped";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { DataTable, LinkArrow, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList, searchMatcher } from "@ductura/ui";
 
@@ -29,7 +29,8 @@ import styles from "./overview.module.css";
  * N-17 "Zbirni pregled" (WEB-2149): one card per assignment with a meta line and a task card per student,
  * sorted by surname, no ranking and no grade. A failed read says so with a button, never an empty list.
  */
-export default function N17Overview({ port = unavailablePort, initialView = "list" }: { port?: N17Port; initialView?: "table" | "list" }) {
+/** `today` (NTE-PLO-1) stands above the table, in every state of the page. */
+export default function N17Overview({ port = unavailablePort, initialView = "list", today }: { port?: N17Port; initialView?: "table" | "list"; today?: ReactNode }) {
   const [view, setView] = useReturnState<string>("overview:view", initialView);
   const { base } = useHost();
   const [read, setRead] = useState<N17Read | null>(null);
@@ -67,8 +68,8 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
     <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}<LinkArrow /></a></p>
   ) : null;
   return (
-    <TeacherPage align="start" title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
-      unavailable={text.unavailable} retryLabel={text.retry} notice={scope}
+    <TeacherPage align="start" title={text.title} lead={today ? "" : text.lead} loading={text.loading} read={teacherRead} retry={retry}
+      unavailable={text.unavailable} retryLabel={text.retry} notice={today ? <>{scope}{today}</> : scope}
       ready={(cards) => cards.length === 0 ? (
         <section className={step.start} aria-labelledby="n17-prazno">
           <h2 id="n17-prazno">{text.emptyTitle}</h2>
@@ -77,6 +78,8 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
         </section>
       ) : (
         <>
+          {/* With "Što danas" above, the description of the table belongs to the table. */}
+          {today ? <p className="note">{text.lead}</p> : null}
           <div className={styles.filters} role="group" aria-label={text.filters.label} data-testid="n17-filters">
             <SegmentedControl className={styles.view} slide label="Način prikaza" value={view} onChange={setView}
               options={[{ value: "table", label: "Tablica" }, { value: "list", label: "Popis" }]} />

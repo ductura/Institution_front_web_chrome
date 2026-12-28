@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Notice, PageFrame } from "@ductura/ui";
+import { Notice, PageFrame } from "@ductura/ui";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
@@ -8,6 +8,9 @@ import { appHref, homeHref } from "@/components/index";
 
 import { messagesHr as app } from "../../../../../locales/hr.ts";
 import { HostContext } from "../context";
+import { ListSkeleton } from "../states/ListSkeleton";
+import { LookPage } from "../student/look/Look";
+import studentLook from "../student/look/look.module.css";
 import { DeniedState, LoadAlert } from "../states/States";
 
 import { readCatalogue, type CatalogueState } from "./api/read";
@@ -15,6 +18,9 @@ import { runAnalysis, type AnalysisRequest, type AnalysisRunState } from "./api/
 import { ChooseAnalysis } from "./choose/ChooseAnalysis";
 import type { Dataset } from "./choose/build-request";
 import { DatasetLoader } from "./dataset/DatasetLoader";
+import { DatasetSheet } from "./dataset/DatasetSheet";
+import { Act, StudentLook, useStudentLook } from "./look";
+import look from "./look.module.css";
 import { analysisPageMessages as t } from "./messages.hr";
 import styles from "./analysis-page.module.css";
 import { ResultView } from "./result/ResultView";
@@ -42,13 +48,20 @@ export type AnalysisPageProps = {
  * the body of a calculation; nothing is written in the browser. A switched-off function (404) is shown as a notice, not
  * as an error.
  */
-export function AnalysisPage({ read = () => readCatalogue(), run = (request) => runAnalysis(request) }: AnalysisPageProps) {
+export function AnalysisPage(props: AnalysisPageProps) {
+  const student = useContext(HostContext)?.role === "student";
+  return <StudentLook.Provider value={student}><Analysis {...props} /></StudentLook.Provider>;
+}
+
+function Analysis({ read = () => readCatalogue(), run = (request) => runAnalysis(request) }: AnalysisPageProps) {
   const host = useContext(HostContext);
+  const student = useStudentLook();
   const [catalogue, setCatalogue] = useState<CatalogueState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [step, setStep] = useState<Step>("dataset");
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [result, setResult] = useState<AnalysisRunState | null>(null);
+  const [picked, setPicked] = useState<readonly string[]>([]);
   const [toastOpen, setToastOpen] = useState(false);
   const lastRequest = useRef<AnalysisRequest | null>(null);
   const generation = useRef(0);
@@ -98,11 +111,11 @@ export function AnalysisPage({ read = () => readCatalogue(), run = (request) => 
     });
   };
 
-  if (catalogue.kind === "loading") return <Frame><p role="status">{t.loading}</p></Frame>;
+  if (catalogue.kind === "loading") return <Frame>{student ? <div className={studentLook.state}><ListSkeleton label={t.loading} /></div> : <p role="status">{t.loading}</p>}</Frame>;
   if (catalogue.kind === "off") {
-    return <Frame><Notice tone="info"><strong>{t.off}</strong> {t.offBody}</Notice></Frame>;
+    return <Frame>{student ? <div className={studentLook.state}><p><strong>{t.off}</strong></p><p className={studentLook.quiet}>{t.offBody}</p></div> : <Notice tone="info"><strong>{t.off}</strong> {t.offBody}</Notice>}</Frame>;
   }
-  if (catalogue.kind === "signedOut") return <Frame><p role="status">{t.loading}</p></Frame>;
+  if (catalogue.kind === "signedOut") return <Frame>{student ? <div className={studentLook.state}><ListSkeleton label={t.loading} /></div> : <p role="status">{t.loading}</p>}</Frame>;
   if (catalogue.kind === "denied") {
     return (
       <section className="page">
@@ -122,44 +135,49 @@ export function AnalysisPage({ read = () => readCatalogue(), run = (request) => 
   }
 
   const index = STEPS.indexOf(step);
+  const steps = (
+    <ol className={student ? look.steps : styles.steps} aria-label={t.stepsLabel}>
+      {STEPS.map((entry, i) => (
+        <li key={entry} aria-current={entry === step ? "step" : undefined} data-done={i < index || undefined}>{t.steps[entry]}</li>
+      ))}
+    </ol>
+  );
+  const loader = <DatasetLoader key={loaderKey} onLoaded={load} onCleared={() => { forget(); setDataset(null); }} />;
+  const samples = <SamplePicker onLoaded={(next) => { setLoaderKey((n) => n + 1); load(next); }} />;
+  const next = <Act main disabled={!canEnter("analysis", dataset, result)} onClick={() => go("analysis")}>{t.next}</Act>;
+  const choose = dataset !== null && <ChooseAnalysis catalogue={catalogue.data} dataset={dataset} onChoose={calculate} onSelect={setPicked} />;
+  const back = (target: Step) => <Act tone="ghost" onClick={() => { setPicked([]); go(target); }}>{t.back}</Act>;
+  const outcome = result === null ? <p role="status">{t.needRun}</p>
+    : <ResultView state={result} onToastOpen={setToastOpen} onRetry={lastRequest.current === null ? undefined : () => calculate(lastRequest.current!)} />;
+  const again = <Act tone={student ? undefined : "ghost"} onClick={() => { forget(); setPicked([]); setStep("dataset"); }}>{t.newAnalysis}</Act>;
   return (
-    <Frame className={toastOpen ? styles.toastRoom : undefined}>
-      <ol className={styles.steps} aria-label={t.stepsLabel}>
-        {STEPS.map((entry) => (
-          <li key={entry} aria-current={entry === step ? "step" : undefined}>{t.steps[entry]}</li>
-        ))}
-      </ol>
-      <p>{t.stepOf.replace("{n}", String(index + 1))}</p>
-      {step === "dataset" && (
+    <Frame className={toastOpen ? (student ? look.toastRoom : styles.toastRoom) : undefined}>
+      {student ? <div className={look.stepsBox}>{steps}</div> : steps}
+      <p className={student ? studentLook.sr : undefined}>{t.stepOf.replace("{n}", String(index + 1))}</p>
+      {student ? step === "result" ? (
+        <div className={look.result}>{outcome}<div className={look.next}>{again}{back("analysis")}</div></div>
+      ) : (
+        <div className={look.desk}>
+          <div className={look.left}>{step === "dataset" ? <>{samples}{loader}</> : <div>{choose}<div className={look.next}>{back("dataset")}</div></div>}</div>
+          <div>
+            <DatasetSheet dataset={dataset} picked={picked} empty={t.needDataset} />
+            {step === "dataset" ? <div className={look.next}>{next}</div> : null}
+          </div>
+        </div>
+      ) : (
         <>
-          <DatasetLoader key={loaderKey} onLoaded={load} onCleared={() => { forget(); setDataset(null); }} />
-          <SamplePicker onLoaded={(next) => { setLoaderKey((n) => n + 1); load(next); }} />
-          {dataset === null && <p role="status">{t.needDataset}</p>}
-          <Button disabled={!canEnter("analysis", dataset, result)} onClick={() => go("analysis")}>{t.next}</Button>
-        </>
-      )}
-      {step === "analysis" && dataset !== null && (
-        <>
-          <ChooseAnalysis catalogue={catalogue.data} dataset={dataset} onChoose={calculate} />
-          <Button tone="ghost" onClick={() => go("dataset")}>{t.back}</Button>
-        </>
-      )}
-      {step === "result" && (
-        <>
-          {result !== null && (
-            <ResultView state={result} onToastOpen={setToastOpen} onRetry={lastRequest.current === null ? undefined : () => calculate(lastRequest.current!)} />
-          )}
-          {result === null && <p role="status">{t.needRun}</p>}
-          <Button tone="ghost" onClick={() => go("analysis")}>{t.back}</Button>
-          <Button tone="ghost" onClick={() => { forget(); setStep("dataset"); }}>{t.newAnalysis}</Button>
+          {step === "dataset" && <>{loader}{samples}{dataset === null && <p role="status">{t.needDataset}</p>}{next}</>}
+          {step === "analysis" && <>{choose}{back("dataset")}</>}
+          {step === "result" && <>{outcome}{back("analysis")}{again}</>}
         </>
       )}
     </Frame>
   );
 }
 
-/** The shared page frame (centred title and lede) with the standing notice. */
+/** The page with the standing notice: the shared frame for a teacher, the look of the student pages for a student. */
 function Frame({ children, className }: { children: React.ReactNode; className?: string }) {
+  if (useStudentLook()) return <div className={className}><LookPage title={t.title} sub={t.notSaved}>{children}</LookPage></div>;
   return (
     <section className={className === undefined ? "page" : `page ${className}`}>
       <PageFrame title={t.title} lede={t.lead}>

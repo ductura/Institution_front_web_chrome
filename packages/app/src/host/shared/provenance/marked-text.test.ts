@@ -39,7 +39,7 @@ const RANGES = [
 describe("PG-2 marked text: model", () => {
   it("reads the text blocks as the server counts them: text children only, a box walked in place", () => {
     expect(textBlocksOfDocument(DOC)).toEqual([
-      { id: H, heading: true, text: "Uvod" },
+      { id: H, heading: true, level: 1, text: "Uvod" },
       { id: P1, heading: false, text: "Prva rečenica. Druga rečenica čćž." },
       { id: P2, heading: false, text: "U kutiji 🙂 tekst." },
     ]);
@@ -154,6 +154,19 @@ describe("PG-2 marked text: read", () => {
     expect(got.kind).toBe("text");
     if (got.kind === "text") expect([got.text.revision, got.text.marks.length]).toEqual([4, 2]);
     expect(transport.mock.calls.map(([url, init]) => [new URL(String(url)).pathname, init?.method])).toEqual([[SEGMENTS, "GET"], [VERSION, "GET"]]);
+  });
+
+  it("ED-POB-37: a range of a note marks no word of its paragraph and is not counted as one that does not fit", async () => {
+    const noted = [...RANGES, { ...range(P1, 0, 15, "pasted_unknown"), note: 0 }, { ...range(P2, 0, 5, "pasted_unknown"), unknownInput: true, note: 0 }];
+    const read = async (segments: readonly object[]) => reader({
+      [SEGMENTS]: Response.json({ revision: 4, segments }),
+      [VERSION]: Response.json({ revision: 4, document: JSON.stringify(DOC) }),
+    }).read(DOCUMENT);
+    const got = await read(noted);
+    expect(got).toEqual({ kind: "text", text: placeRanges(4, textBlocksOfDocument(DOC) ?? [], RANGES) });
+    expect(got.kind === "text" && got.text.skipped).toBe(0);
+    // With no range of the text itself nothing of it is marked, also not as typed.
+    expect(await read(noted.slice(RANGES.length))).toEqual({ kind: "noRanges" });
   });
 
   it("says no ranges were recorded instead of drawing text without marks", async () => {

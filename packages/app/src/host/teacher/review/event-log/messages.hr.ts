@@ -54,6 +54,8 @@ export const eventLogMessages = {
     "ai-transfer": "umetnuto iz Asistenta",
     other: "vrsta koju ovaj pregled ne poznaje",
   },
+  /** An event that opened an empty line and wrote nothing: there is no source to speak of. */
+  blankLine: "novi prazan redak",
   restored: (revision: number) => `vraćena verzija ${revision}`,
   pasteOrigin: {
     "ai-response": "zalijepljeno, navedeno podrijetlo: odgovor Asistenta",

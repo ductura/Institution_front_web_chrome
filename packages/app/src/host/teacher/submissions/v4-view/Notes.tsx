@@ -1,15 +1,17 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { ReferenceStyle } from "../work-style";
-import { v4ViewMessages as text } from "./messages.hr";
+import { v4ViewMessages as text } from "../../../shared/work-paper/messages.hr";
 
 /** The footnotes of a submitted document, numbered as in its text (ED-PREDAJE-PRIKAZ). */
-export function FootnoteList({ notes }: { notes: readonly string[] }) {
+export function FootnoteList({ notes, formatted }: { notes: readonly string[]; formatted?: ReadonlyMap<number, ReactNode> }) {
   if (notes.length === 0) return null;
   return (
     <section aria-labelledby="v4-footnotes-h" data-notes="footnotes">
       <h4 id="v4-footnotes-h">{text.footnotesTitle}</h4>
-      <ol>{notes.map((note, i) => <li key={i}>{note}</li>)}</ol>
+      <ol>{notes.map((note, i) => <li key={i}>{formatted?.get(i) ?? note}</li>)}</ol>
     </section>
   );
 }

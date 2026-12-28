@@ -26,7 +26,7 @@ export class Par {
     const odstupanja = o.odstupanja.map((x) => x.selektor ?? null);
     const ishodi = await Promise.allSettled([
       Strana.otvori(p.preglednik, o.uzor, u, { korijeni: o.korijeni.map((k) => k[0]), omotaci: [], odstupanja, nazivi: {}, kljuc: null, preskoci: o.preskoci.map((x) => x.selektor) }, p.sat, p.funkcije),
-      Strana.otvori(p.preglednik, o.nas, u, { korijeni: o.korijeni.map((k) => k[1]), omotaci: o.omotaci.map((x) => x.selektor), odstupanja, nazivi: o.nazivi, kljuc: o.kljuc ?? null, preskoci: o.preskoci.map((x) => x.selektor) }, p.sat),
+      Strana.otvori(p.preglednik, o.nas, u, { korijeni: o.korijeni.map((k) => k[1]), omotaci: o.omotaci.map((x) => x.selektor), odstupanja, nazivi: o.nazivi, kljuc: o.kljuc ?? null, preskoci: o.preskoci.map((x) => x.selektor) }, p.sat, undefined, { popis: o.ocekivaniOdgovori, dogodilo: p.dogodilo }),
     ]);
     const pao = ishodi.findIndex((i) => i.status === "rejected");
     if (pao >= 0) {

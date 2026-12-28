@@ -46,6 +46,25 @@ describe("the window \"Prečaci\" (ED-PARITET-STUDENT 2.7)", () => {
     }
   });
 
+  it("finds a shortcut by part of its name or by its keys, and says when nothing fits", () => {
+    ask();
+    const field = dialogs()[0]!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const type = (value: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const labels = () => [...dialogs()[0]!.querySelectorAll("li")].map((row) => row.children[2]!.textContent);
+    type("podcrt");
+    expect(labels()).not.toContain("Podebljano");
+    type("obican");
+    expect(labels()).toEqual(["Zalijepi kao običan tekst"]);
+    type("shift+v");
+    expect(labels()).toEqual(["Zalijepi kao običan tekst"]);
+    type("nepostojeće");
+    expect(labels()).toEqual([]);
+    expect(dialogs()[0]!.querySelector('[role="status"]')!.textContent).toBe("Nijedan prečac ne odgovara pretrazi.");
+  });
+
   it("closes with its close button", () => {
     ask();
     act(() => dialogs()[0]!.querySelector<HTMLButtonElement>('button[aria-label="Zatvori"]')!.click());

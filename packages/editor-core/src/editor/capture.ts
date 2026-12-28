@@ -40,14 +40,16 @@ import {
   type EvidenceSource,
 } from "../document/forensics/evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../document/forensics/jcs";
+import { sourceListChange } from "../document/document/source-order";
 import { sha256WebCrypto } from "../document/forensics/crypto";
-import { removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
-import { removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
+import { removedRangeCanonical, removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
+import { checkContentStepV4, removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
-import { blockSteps } from "./capture-blocks";
+import { blockSteps, putsOnlyNew } from "./capture-blocks";
 import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
+import { stepParts } from "./step-parts";
 import { storableText } from "./storable-text";
 import type { PasteClaim } from "./paste-claim";
 import { computeInThread, replayerFor, type DocumentDigest, type EvidenceCompute } from "./evidence-compute";
@@ -106,6 +108,8 @@ export type BuiltSegment = {
   timing: SegmentTiming;
   /** How many closed events went into this segment. */
   eventCount: number;
+  /** How many of the changes given to `record`, counted from the recorder's first, end with this segment: those that wrote nothing count too. */
+  changeCount: number;
 };
 
 export type SegmentContext = {
@@ -148,6 +152,8 @@ export function changeOf(
 type RawEvent = {
   source: EvidenceSource;
   changes: CapturedChange[];
+  /** The number of its last change among all the changes given to `record`. */
+  until: number;
   aiTransfer?: AiTransferBinding;
   studioImport?: StudioImportBinding;
   paste?: PasteClaim;
@@ -161,36 +167,42 @@ const lastAt = (event: RawEvent) => event.changes[event.changes.length - 1]!.at;
 
 /**
  * `removedSha256` of BACKEND 4.1: SHA-256 of the JCS form of
- * `document.slice(from, to).toJSON()` on the document right before the step.
+ * `document.slice(from, to).toJSON()` on the document right before the step (`removedRangeCanonical`).
  */
 export async function removedSliceSha256(document: PmNode, from: number, to: number): Promise<string> {
-  return sha256WebCrypto(canonicalizeJcs(document.slice(from, to).toJSON() as JcsJsonValue));
+  return sha256WebCrypto(removedRangeCanonical(document, from, to));
 }
 
 type CaptureVersion = 1 | AcademicSchemaVersion;
 
-/** Source steps keep the order of surviving records and append new ones. */
+const sourceIds = (sources: readonly DocumentSource[]) => sources.map((source) => (source as DocumentSource | null)?.id ?? "");
+
+/** Source steps keep the order of surviving records and append new ones; another order is written by `sourceListChange`. */
 async function sourceSteps(before: readonly DocumentSource[], after: readonly DocumentSource[]): Promise<JcsJsonValue[]> {
-  const old = new Map(before.map((source) => [source.id, source]));
-  const next = new Map(after.map((source) => [source.id, source]));
-  const expectedOrder = [...old.keys()].filter((id) => next.has(id)).concat([...next.keys()].filter((id) => !old.has(id)));
-  if (after.length !== expectedOrder.length || after.some((source, i) => source.id !== expectedOrder[i])) {
-    throw new CaptureError("unsupported_step");
-  }
+  const next = new Map<string, DocumentSource>(after.map((source) => [source.id, source]));
+  if (next.size !== after.length) throw new CaptureError("unsupported_step");
+  const { removed, appended } = sourceListChange(sourceIds(before), sourceIds(after));
+  const leaves = new Set<string>(removed);
   const steps: JcsJsonValue[] = [];
-  for (const [id, source] of old) {
+  for (const source of before) {
     const canonical = canonicalizeJcs(source);
-    const replacement = next.get(id);
+    const replacement = leaves.has(source.id) ? undefined : next.get(source.id);
     if (replacement && canonicalizeJcs(replacement) === canonical) continue;
     const removedSha256 = await sha256WebCrypto(canonical);
     steps.push(replacement
       ? { stepType: "sourceSet", source: replacement as JcsJsonValue, removedSha256 }
-      : { stepType: "sourceRemove", sourceId: id, removedSha256 });
+      : { stepType: "sourceRemove", sourceId: source.id, removedSha256 });
   }
-  for (const [id, source] of next) {
-    if (!old.has(id)) steps.push({ stepType: "sourceSet", source: source as JcsJsonValue });
-  }
+  for (const id of appended) steps.push({ stepType: "sourceSet", source: next.get(id) as JcsJsonValue });
   return steps;
+}
+
+/** Whether the change leaves the sources it keeps in another order (an undone removal, an earlier version put back). */
+function movesSources(change: CapturedChange): boolean {
+  const before = change.docs[0]!.attrs.sources as readonly DocumentSource[] | undefined;
+  const after = change.after.attrs.sources as readonly DocumentSource[] | undefined;
+  if (before === after || !Array.isArray(before) || !Array.isArray(after)) return false;
+  return sourceListChange(sourceIds(before), sourceIds(after)).moved.size > 0;
 }
 
 /**
@@ -228,26 +240,47 @@ async function coverStep(before: unknown, after: unknown): Promise<JcsJsonValue 
  *   range whose hash cannot be computed (half of a surrogate pair) refuses
  *   the change.
  * - A change of the text refused in the form of its own steps is written block
- *   by block (`blockSteps`), under the same checks.
+ *   by block (`blockSteps`), under the same checks: by ids and text, or by the
+ *   maps of its own steps, so that only what the change brought is put in.
  */
 async function changeSteps(change: CapturedChange, version: CaptureVersion): Promise<JcsJsonValue[]> {
+  const inFormat = (steps: JcsJsonValue[]) => {
+    const parsed = parseEditSteps(academicStepFormat[version as AcademicSchemaVersion], steps);
+    if (!parsed.ok && parsed.code !== "too_large") throw new CaptureError("unsupported_step");
+    return steps;
+  };
   try {
     const steps = await checkedSteps(change, version);
-    if (version >= 4 && steps.some(bringsBlocks)) {
-      const parsed = parseEditSteps(academicStepFormat[version as AcademicSchemaVersion], steps);
-      if (!parsed.ok && parsed.code !== "too_large") throw new CaptureError("unsupported_step");
-    }
-    return steps;
+    return version >= 4 && steps.some(bringsBlocks) ? inFormat(steps) : steps;
   } catch (error) {
     const before = change.docs[0]!;
     if (version < 4 || !(error instanceof CaptureError) || error.code !== "unsupported_step" || !before.hasMarkup(change.after.type, change.after.attrs)) throw error;
-    let written: Record<string, unknown>[];
+    let byText: Record<string, unknown>[] | null = null;
+    let refused: unknown = error;
+    const checkedByText = async (written: Record<string, unknown>[]) => {
+      try {
+        return await checkedSteps(change, version, written);
+      } catch (failure) {
+        if (failure instanceof CaptureError) refused = failure;
+        return null;
+      }
+    };
     try {
-      written = blockSteps(before, change.after);
-    } catch {
-      throw error;
+      const written = blockSteps(before, change.after);
+      const only = putsOnlyNew(before, change.after, change.steps, written);
+      const steps = only ? await checkedByText(written) : null;
+      if (steps !== null) return steps;
+      if (!only) byText = written;
+    } catch (failure) {
+      if (failure instanceof CaptureError) refused = failure;
     }
-    return checkedSteps(change, version, written);
+    try {
+      return inFormat(await checkedSteps(change, version, blockSteps(before, change.after, change.steps)));
+    } catch {
+      const steps = byText && await checkedByText(byText);
+      if (steps !== null) return steps;
+      throw refused;
+    }
   }
 }
 
@@ -255,6 +288,16 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
 function bringsBlocks(step: JcsJsonValue): boolean {
   const content = (step as { slice?: { content?: { type?: unknown }[] } }).slice?.content;
   return content !== undefined && content.some((item) => item.type !== "text");
+}
+
+/** The replayer's own rules for a step with blocks in its slice, on the document it will hold: one they refuse is not written. */
+function checkBlocks(doc: PmNode, json: Record<string, unknown>): void {
+  try {
+    // The claim of a removed range is its hash, computed here from the same bytes.
+    for (const _claim of checkContentStepV4(doc, json as Parameters<typeof checkContentStepV4>[1])) continue;
+  } catch {
+    throw new CaptureError("unsupported_step");
+  }
 }
 
 /** Text the format refuses in a written step: a zero character or half of a pair (storable-text.ts). */
@@ -287,6 +330,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
       next = unmarkInlineAtoms(next);
       if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, false);
     }
+    if (version >= 4 && bringsBlocks(json as JcsJsonValue)) checkBlocks(doc, json);
     doc = next;
     steps.push(json as JcsJsonValue);
   };
@@ -301,7 +345,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     }
   };
   if (byBlocks) await write(byBlocks);
-  const own = byBlocks ? [] : change.steps.filter((step) => nodeIdFixesOf(step) === null);
+  const own = byBlocks ? [] : change.steps.filter((step) => nodeIdFixesOf(step) === null).flatMap(stepParts);
   for (let index = 0; index < own.length; index++) {
     const step = own[index]!;
     let json: Record<string, unknown>;
@@ -418,6 +462,7 @@ export class EvidenceRecorder {
   private open: RawEvent | null = null;
   private last: Pick<CapturedChange, "at" | "after"> | null = null;
   private failure: CaptureFailure | null = null;
+  private seen = 0;
   private readonly madeSteps = new WeakMap<CapturedChange, Promise<JcsJsonValue[]>>();
   private readonly madeDigests = new WeakMap<PmNode, Promise<DocumentDigest>>();
   /** Recorded changes whose steps the idle work has not made yet, oldest first. */
@@ -488,6 +533,7 @@ export class EvidenceRecorder {
    */
   record(change: CapturedChange): void {
     if (this.failure !== null) throw new CaptureError(this.failure);
+    this.seen += 1;
     if (change.steps.length === 0) return;
     if (change.docs.length !== change.steps.length || (this.last !== null && change.docs[0] !== this.last.after)) {
       // The open event may be the one the gap arose in: it goes too.
@@ -517,14 +563,18 @@ export class EvidenceRecorder {
         this.open.paste !== undefined ||
         timed.paste !== undefined ||
         timed.studioImport !== undefined ||
+        // Its steps name sources that only move: kept apart from a removal made before it (`sourceMoveRun`).
+        movesSources(timed) ||
         at - lastAt(this.open) > this.quietMs ||
         at - firstAt(this.open) >= MAX_SEGMENT_SPAN_MS)
     ) {
       this.close();
     }
-    if (this.open) this.open.changes.push(timed);
-    else this.open = {
-      source: change.source, changes: [timed],
+    if (this.open) {
+      this.open.changes.push(timed);
+      this.open.until = this.seen;
+    } else this.open = {
+      source: change.source, changes: [timed], until: this.seen,
       ...(timed.aiTransfer && { aiTransfer: timed.aiTransfer }),
       ...(timed.studioImport && { studioImport: timed.studioImport }),
       ...(timed.paste && { paste: timed.paste }),
@@ -745,5 +795,6 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
     document: encoder.encode(previousAfter!.canonical),
     timing: { segmentHash: sha256, sequenceFrom: context.sequenceFrom, events: timing },
     eventCount: raw.length,
+    changeCount: lastEvent.until,
   };
 }

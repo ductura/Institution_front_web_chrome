@@ -1,0 +1,6 @@
+/* The works in progress side by side, each as its sheet (../look). */
+.sheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:0 32px;padding-top:20px}
+/* The sheets of one row start at the same height, however long the titles are. */
+.sheets>li{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;align-content:start;padding-bottom:36px}
+.meta p{line-height:1.45}
+.gap{padding-top:12px}

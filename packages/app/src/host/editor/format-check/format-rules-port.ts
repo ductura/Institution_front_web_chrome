@@ -18,6 +18,8 @@ export type FacultyRules = {
   readonly citationStyle: string | null;
   /** The faculty's title-page template (Lekta); null when it has none. */
   readonly titlePageTemplateId?: string | null;
+  /** The lines of a table; without it, a line around every cell. */
+  readonly tableLines?: "grid" | "three";
   readonly rules: readonly FacultyRule[];
 };
 
@@ -53,7 +55,7 @@ const str = (value: unknown, max: number): value is string => typeof value === "
 /** The extended part of the answer. Absent or not the contract's shape is `null` ("nedostupno"), never an empty list of rules. */
 export function facultyRulesOf(body: unknown): FacultyRules | null {
   if (!isRecord(body) || !isRecord(body.facultyRules)) return null;
-  const { profileId, packageVersion, citationStyle, titlePageTemplateId, rules } = body.facultyRules;
+  const { profileId, packageVersion, citationStyle, titlePageTemplateId, tableLines, rules } = body.facultyRules;
   if (!str(profileId, 120) || !slug.test(profileId) || typeof packageVersion !== "string" || !/^\d+\.\d+\.\d+$/u.test(packageVersion)) return null;
   if (citationStyle !== null && !(str(citationStyle, 40) && slug.test(citationStyle))) return null;
   if (!Array.isArray(rules) || rules.length > 200) return null;
@@ -65,7 +67,7 @@ export function facultyRulesOf(body: unknown): FacultyRules | null {
   }
   // An older or unreadable id only means the general title page, never "no rules".
   const template = str(titlePageTemplateId, 120) && slug.test(titlePageTemplateId) ? titlePageTemplateId : null;
-  return { profileId, packageVersion, citationStyle, ...(template ? { titlePageTemplateId: template } : {}), rules: list };
+  return { profileId, packageVersion, citationStyle, ...(template ? { titlePageTemplateId: template } : {}), ...(tableLines === "three" || tableLines === "grid" ? { tableLines } : {}), rules: list };
 }
 
 /** Someone else's assignment answers 404 like a missing one (`notFound`). */

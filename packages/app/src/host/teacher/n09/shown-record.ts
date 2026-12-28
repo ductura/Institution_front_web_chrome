@@ -1,12 +1,14 @@
 /**
  * The record as the replay shows it (decision of 22 December 2026): a step that only writes the identifier of a paragraph is
- * shown together with the change before it. Presentation only: the record, its player and its steps stay as they are, and
- * nothing is left out, since the paper after a shown change is the paper after the steps shown with it.
+ * shown together with the change before it, and so are the steps that write the sources in another order. Presentation only:
+ * the record, its player and its steps stay as they are, and nothing is left out, since the paper after a shown change is the
+ * paper after the steps shown with it.
  *
  * Everything in the replay counts the shown changes, so its numbers agree everywhere. What leaves the page or comes into it (a
  * link, the saved place) is always the record's own step, which `stepOf` and `shownOf` translate.
  */
 import type { ReplaySession } from "@/client/replay";
+import type { FootnoteText } from "@/client/replay-record/replay-footnotes";
 import type { ParagraphHistoryEntry, ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import { blockStep } from "./block-step";
@@ -23,9 +25,14 @@ export type ShownRecord = {
 
 /** Whether what is said about the step is said about the change before it as well; what a mark of its own names stays apart. */
 const saysNoMore = (step: ReplayPlayerChange, lead: ReplayPlayerChange): boolean =>
-  step.restore === undefined && step.resolution === undefined && step.pasteExternal === undefined
+  step.restore === undefined && step.resolution === undefined && step.stepsNotReceived === undefined && step.pasteExternal === undefined
+  && step.arrival?.late === lead.arrival?.late && step.arrival?.received === lead.arrival?.received
+  && step.arrival?.recorded === lead.arrival?.recorded
   && (step.studio === undefined || lead.studio !== undefined)
   && (step.suggestion === undefined || (step.suggestion.beforeRevision === lead.suggestion?.beforeRevision && step.suggestion.authorRole === lead.suggestion.authorRole));
+
+const together = (a: FootnoteText | undefined, b: FootnoteText): FootnoteText =>
+  ({ removed: (a?.removed ?? "") + b.removed, inserted: (a?.inserted ?? "") + b.inserted });
 
 /** The steps shown with the change before them. Every doubt keeps a step on its own. */
 function joinedSteps(record: Player, changes: readonly ReplayPlayerChange[], sessions: readonly ReplaySession[]): Set<number> {
@@ -47,6 +54,8 @@ function joinedSteps(record: Player, changes: readonly ReplayPlayerChange[], ses
   let last: { index: number; document: unknown } | null = null;
   let lead = changes[0]!;
   for (const c of changes) {
+    // One event writes the sources in another order in several steps: one change, shown from its first step to its last.
+    if (c.sourceOrder === "continuation" && c.index > 1) { joined.add(c.index); continue; }
     const before = changes[c.index - 2];
     if (c.kind === "structure" && before !== undefined && named.has(c.index) && !withText.has(c.index) && !gapBefore.has(c.index)
       && sessionOf(before.segment) === sessionOf(c.segment) && saysNoMore(c, lead)) {
@@ -74,7 +83,14 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
   for (const c of changes) {
     if (joined.has(c.index)) {
       const lead = shownChanges[shownChanges.length - 1]!;
-      shownChanges[shownChanges.length - 1] = { ...lead, blockIds: [...new Set([...lead.blockIds, ...c.blockIds])] };
+      const combined = { ...lead, blockIds: [...new Set([...lead.blockIds, ...c.blockIds])] };
+      if (c.sourceChanges) {
+        const { removed = [], added = [] } = combined.sourceChanges ?? {};
+        combined.sourceChanges = { removed: [...removed, ...c.sourceChanges.removed], added: [...added, ...c.sourceChanges.added] };
+      }
+      // The label describes all steps shown together, including those that only assign an identifier.
+      if (combined.evidenceKind !== c.evidenceKind) delete combined.evidenceKind;
+      shownChanges[shownChanges.length - 1] = combined;
       last[last.length - 1] = c.index;
     } else {
       shownChanges.push({ ...c, index: shownChanges.length + 1 });
@@ -92,8 +108,8 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
     for (const e of record.paragraphHistory(blockId)) {
       const previous = out[out.length - 1];
       if (e.entry === "gap") out.push({ ...e, beforeIndex: shownOf(e.beforeIndex) });
-      // The joined step moved no text: only the paragraph's last wording is its own.
-      else if (previous?.entry === "change" && previous.index === shownOf(e.index)) out[out.length - 1] = { ...previous, after: e.after };
+      // The joined step moved no text of the paragraph: its last wording is its own, and the footnotes a named paragraph came with.
+      else if (previous?.entry === "change" && previous.index === shownOf(e.index)) out[out.length - 1] = { ...previous, after: e.after, ...(e.footnotes && { footnotes: together(previous.footnotes, e.footnotes) }), ...(e.cells && { cells: [...(previous.cells ?? []), ...e.cells] }) };
       else out.push({ ...e, index: shownOf(e.index) });
     }
     return out;

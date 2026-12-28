@@ -11,7 +11,6 @@ export const changesMessages = {
   noSubmittedRange: "Nema dviju predanih verzija za usporedbu.",
   table: "Tablica",
   code: "Kod",
-  source: "Izvor:",
   moves: "Premještaji i izmjene",
   moved: "Premješteno",
   movedAway: "Premješteno odavde",

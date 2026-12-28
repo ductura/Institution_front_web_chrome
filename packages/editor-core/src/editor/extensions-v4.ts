@@ -49,10 +49,15 @@ import {
   type NodeId,
 } from "../document/document";
 import { writeBetweenBlocks } from "./block-gap";
+import { markerInk } from "./marker-ink";
+import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
+import { pastedCitations } from "./paste-citations";
+import { GOOGLE, pastedLook, pastedSpaces } from "./paste-look";
 import { pastedTables } from "./paste-tables";
-import { wordPaste } from "./word-paste";
+import { wordPaste, type WordPictures } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
+import { sourceLine } from "../document/source-line";
 import {
   BLOCK_ATOM_FIELDS,
   blockAtomFromAttrs,
@@ -64,6 +69,10 @@ import {
 } from "./interop-v4";
 
 declare module "@tiptap/core" {
+  interface EditorEvents {
+    /** The pictures a paste from Word left out, told while the paste is read and before it is applied. */
+    wordPictures: WordPictures;
+  }
   interface Commands<ReturnType> {
     paragraphV4: { setVariantGroup: (group: string | null) => ReturnType };
     codeBlock: {
@@ -199,12 +208,25 @@ export const ParagraphV4 = Paragraph.extend({
   addKeyboardShortcuts() {
     return { ...this.parent?.(), Tab: () => flatListTab(this.editor) || blockStartTab(this.editor), "Shift-Enter": () => plainEnter(this.editor) };
   },
+  // Whether the last pasted HTML was a Google document's: only its alignment may replace an empty paragraph.
+  addStorage() {
+    return { ...this.parent?.(), google: false };
+  },
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), pastedSpaces(() => this.storage.google)];
+  },
   transformPastedHTML(html) {
+    this.storage.google = GOOGLE.test(html);
     const { empty, $from } = this.editor.state.selection;
     const blank = empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
     // A closed paste after an atom has no preceding text block for the evidence rewrite.
-    const clean = wordPaste(html, blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true));
-    return pastedTables(clean, (fields) => validBlockAtom("table", fields) !== null);
+    // The look first: what follows reads elements, not `style`, which the page's CSP leaves unapplied.
+    const clean = wordPaste(pastedLook(html), blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true),
+      (page) => this.editor.emit("wordPictures", page));
+    const sources: unknown = this.editor.state.doc.attrs.sources;
+    const listed = new Set(Array.isArray(sources) ? sources.map((source) => source?.id) : []);
+    // Before the tables: a cell keeps only text, so a citation there has to be text by then.
+    return pastedTables(pastedCitations(clean, (id) => listed.has(id)), (fields) => validBlockAtom("table", fields) !== null);
   },
   addAttributes() {
     return {
@@ -421,10 +443,20 @@ function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   })]);
   // ED-84: the title stands above the table (its caption) and the source below it, as the dialog promises.
   const caption = typeof fields.title === "string" && fields.title !== "" ? [["caption", {}, fields.title]] : [];
-  const table = ["table", {}, ...caption, ["tbody", {}, ...body]];
+  // v5: the student's own widths (contract v5 §2.5); without them the browser lays the columns out.
+  const widths = Array.isArray(fields.columnWidths) ? (fields.columnWidths as number[]) : [];
+  const total = widths.reduce((sum, one) => sum + one, 0);
+  const columns = widths.length ? [["colgroup", {}, ...widths.map((one) => ["col", { style: `width:${+((one / total) * 100).toFixed(3)}%` }])]] : [];
+  const table = ["table", widths.length ? { style: "table-layout:fixed;width:100%" } : {}, ...caption, ...columns, ["tbody", {}, ...body]];
   if (typeof fields.source !== "string" || fields.source === "") return table as unknown as DOMOutputSpec;
-  return ["div", {}, table, ["p", { "data-table-source": "" }, fields.source]] as unknown as DOMOutputSpec;
+  return ["div", {}, table, ["p", { "data-table-source": "" }, sourceLine(fields.source)]] as unknown as DOMOutputSpec;
 }
+
+/** What the table is drawn from: its v4 fields and the widths v5 adds (they stay out of `data-fields`, which v4 judges). */
+const drawnTable = (attrs: Record<string, unknown>) => ({
+  ...blockAtomFromAttrs("table", attrs),
+  ...(Array.isArray(attrs.columnWidths) ? { columnWidths: attrs.columnWidths } : {}),
+});
 
 const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => DOMOutputSpec>> = {
   table: drawTable,
@@ -453,7 +485,7 @@ function blockAtom(type: BlockAtomType) {
       return [
         "div",
         mergeAttributes(HTMLAttributes, { "data-atom": type, "data-fields": JSON.stringify(fields) }),
-        DRAW[type](fields),
+        DRAW[type](type === "table" ? drawnTable(node.attrs) : fields),
       ];
     },
   });
@@ -464,7 +496,7 @@ export const Table = blockAtom("table").extend({
   addNodeView() {
     return createTableView({
       draw: drawTable,
-      fieldsOf: (attrs) => blockAtomFromAttrs("table", attrs),
+      fieldsOf: drawnTable,
       withRows: (attrs, rows) => {
         const node = validBlockAtom("table", tidyFields({ ...blockAtomFromAttrs("table", attrs), rows }));
         return node ? fittingAttrs({ ...attrs, ...blockAtomToAttrs(node) }) : null;
@@ -666,6 +698,11 @@ const setValid =
     validMark({ type: name, [attribute]: value } as MarkV4) && commands.setMark(name, { [attribute]: value });
 
 export const Highlight = attributeMark("highlight", "color", "data-color", "mark").extend({
+  renderHTML({ HTMLAttributes }) {
+    const color: unknown = HTMLAttributes["data-color"];
+    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/.test(color)) return ["mark", {}, 0];
+    return ["mark", { "data-color": color, style: `background-color:${color};color:${markerInk(color)}` }, 0];
+  },
   addCommands() {
     return { setHighlight: setValid("highlight", "color"), unsetHighlight: () => ({ commands }) => commands.unsetMark(this.name) };
   },
@@ -712,7 +749,7 @@ const provenanceKey = new PluginKey<null>("provenanceGuard");
 export function createProvenanceGuard(): Plugin {
   return new Plugin({
     key: provenanceKey,
-    filterTransaction: (tr: Transaction) => !tr.steps.some((step, i) => movesProvenanceMark(step, tr.docs[i]!)),
+    filterTransaction: (tr: Transaction) => !tr.steps.some((step, i) => stepParts(step).some((part) => movesProvenanceMark(part, tr.docs[i]!))),
   });
 }
 

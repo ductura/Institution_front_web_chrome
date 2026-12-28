@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -21,14 +21,14 @@
 
 .label {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--ink-3);
 }
 
 .note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
 }
 
@@ -36,7 +36,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
 }
 
@@ -48,7 +48,7 @@
   background: var(--ground);
   color: var(--ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 
 .field input[aria-invalid="true"] {
@@ -74,7 +74,7 @@
 .group legend {
   padding: 0;
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -88,7 +88,7 @@
 .errors {
   margin: 0;
   padding-left: 18px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink);
 }
 
@@ -119,7 +119,7 @@
   padding: 3px 10px;
   border-radius: 7px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -175,6 +175,6 @@
   .errors,
   .primary,
   .secondary {
-    font-size: 13px;
+    font-size: var(--fs-ui);
   }
 }

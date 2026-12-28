@@ -16,6 +16,11 @@ export function TitleRow({ title, children }: { title: string; children?: ReactN
   return <div className={styles.titleRow} data-ogl=""><h3>{title}</h3>{children}</div>;
 }
 
+/** Uredjivac-paneli: rows that belong together under a quiet name. */
+export function Group({ title, children }: { title: string; children: ReactNode }) {
+  return <div className={styles.cluster} role="group" aria-label={title}><p>{title}</p>{children}</div>;
+}
+
 /** `infoBox(t, b)`: `div.infoBox > b + p`. */
 export function InfoBox({ title, children, ...rest }: { title?: string; children: ReactNode } & HTMLAttributes<HTMLElement>) {
   return <div className={styles.infoBox} {...rest}>{title ? <b>{title}</b> : null}<p>{children}</p></div>;

@@ -6,6 +6,7 @@ import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/compo
 export const summaryText = {
   title: "Sažetak procesa",
   observed: "opaženo",
+  derived: "izvedeno",
   declared: "izjavljeno",
   beforeSubmit: "Rad još nije predan. Sažetak se dopunjuje dok pišete; nastavnik ga može otvoriti u svakom trenutku.",
   loading: "Učitavam sažetak procesa.",
@@ -33,7 +34,7 @@ export const summaryText = {
     title: "Aktivno vrijeme uređivanja",
     label: "Zbroj trajanja {n}",
     forms: { one: "sesije", few: "sesije", many: "sesija" },
-    note: "Vrijeme uređivanja nije mjera truda ni vremena razmišljanja.",
+    note: "Vrijeme uređivanja izvedeno je iz vremena sesija i nije mjera truda ni vremena razmišljanja.",
   },
   versions: {
     title: "Verzije",
@@ -66,6 +67,7 @@ export const summaryText = {
   gaps: {
     title: "Praznine u zapisu",
     item: "Od verzije {from} do verzije {to}.",
+    itemBefore: "Prije verzije {to}.",
     why: "Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.",
     none: "Zapis nema praznina.",
     count: "Praznina: {n}",
@@ -115,7 +117,7 @@ export const summaryText = {
   },
   provenance: {
     title: "Karta podrijetla",
-    meta: "Isti događaji mogu se prikazati kao oznake u tekstu rada, na mjestu gdje su nastali.",
+    meta: "Udjeli se računaju prema broju znakova u svim zabilježenim promjenama rada. Broj oznaka pokazuje koliko je dijelova teksta označeno za svaku navedenu vrstu.",
     link: "Prikaži oznake u tekstu",
     unavailable: "Podrijetlo teksta trenutačno nije moguće učitati.",
     sharesTitle: "Sastav teksta",

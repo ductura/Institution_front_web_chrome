@@ -49,7 +49,7 @@ test("both roles see the same annotated and rich revisions on phone and desktop"
   const player = page.locator("[data-rp-window]");
   const sheet = player.getByRole("document");
   const slider = player.getByLabel("Položaj u zapisu");
-  const session = page.getByLabel("Prijeđi na sesiju");
+  const session = player.getByRole("tabpanel").locator('button[aria-current="step"]');
   const reference = new Map<number, unknown>();
   for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, fixture);
@@ -60,7 +60,6 @@ test("both roles see the same annotated and rich revisions on phone and desktop"
         for (const [step, lane] of [[2, 2], [3, 2], [4, 3], [5, 3], [7, 4], [1, 1]] as const) {
           if (step !== 2) await slider.press(step === 1 ? "Home" : step === LAST ? "End" : "ArrowRight");
           await expect(slider).toHaveValue(String(step));
-          await expect(session).toHaveValue(String(lane));
           await expect(player.locator("[data-play]")).toHaveAttribute("aria-pressed", "false");
           await expect(sheet).toContainText(OWN_TEXT);
           if (step < 3) await expect(sheet).not.toContainText(SECOND_PART.trim());
@@ -77,6 +76,9 @@ test("both roles see the same annotated and rich revisions on phone and desktop"
             await expect(sheet.locator("table,canvas")).toHaveCount(0);
           }
           if (width === 390) await player.locator("[data-rp-mobile-row]").click();
+          await player.getByRole("tab", { name: /^Sesije/ }).click();
+          await expect(session).toHaveAccessibleName(new RegExp("^Sesija " + lane + ","));
+          await player.getByRole("tab", { name: /^Promjene/ }).click();
           const active = player.getByRole("region", { name: "Zapis promjena po skupinama" }).locator('button[aria-current="step"]');
           if (step === 2 || step === 3) await expect(active).toContainText("Prihvaćen prijedlog nastavnika");
           else await expect(active).not.toContainText("Prihvaćen prijedlog nastavnika");

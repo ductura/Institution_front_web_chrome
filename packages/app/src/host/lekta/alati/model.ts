@@ -124,4 +124,3 @@ export function composeStatement(input: StatementInput): { model: StatementModel
 }
 
 export { templatesHeavyLoaded };
-export const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));

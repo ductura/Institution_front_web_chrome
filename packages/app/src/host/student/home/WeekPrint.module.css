@@ -1,0 +1,14 @@
+/* The week on paper (STE-TJE-2): black on white, A4, nothing of the app around it. */
+.sheet{display:none}
+@page week{size:A4;margin:14mm}
+@media print{
+:global(body):has(> .sheet){background:#fff!important}
+:global(body):has(> .sheet)>:not(.sheet){display:none!important}
+.sheet{display:block;page:week;color:#000;font:10.5pt/1.4 var(--font-ui-plain),ui-sans-serif,sans-serif}
+.sheet h1{font-size:15pt;margin:0 0 8pt}
+.sheet section{padding:5pt 0;border-top:.5pt solid #000;break-inside:avoid}
+.sheet h2{font-size:11pt;margin:0 0 2pt}
+.sheet ul{margin:0;padding:0;list-style:none}
+.sheet i{font-style:normal}
+.sheet p{margin:0;color:#555}
+}

@@ -13,7 +13,7 @@
 import type { ReviewBlock, ReviewDoc } from "./model";
 // PERF-12: not from ./model, which imports the editor; the checks also run in a worker.
 import { CITATION_MARK, wordCount } from "./words";
-import { runAdvice, type AdviceKind } from "../../../../packages/app/src/host/editor/lekta-core/advice";
+import { adviceSteps, type AdviceBlock, type AdviceKind } from "../../../../packages/app/src/host/editor/lekta-core/advice";
 
 // ED-CIJELI D60: claim, term, abbr and trans are the prototype's review2 kinds that were missing.
 export const CHECK_IDS = ["hole", "num", "claim", "long", "colloq", "absolute", "first", "passive", "term", "abbr", "trans", "short", "fix", "ref", "str",
@@ -108,7 +108,11 @@ const shorten = (text: string, max = 80) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
-type Hit = { readonly offset?: number; readonly excerpt: string; readonly note?: string };
+type Hit = {
+  readonly offset?: number; readonly excerpt: string; readonly note?: string;
+  /** What "nije greška" remembers in place of the excerpt, where one place can have several findings with the same words. */
+  readonly remember?: string;
+};
 
 const hasSource = (sentence: string, next: string | undefined) =>
   sentence.includes(CITATION_MARK) || /\([^()]*\d{4}[^()]*\)/u.test(sentence) || (next !== undefined && /^(?:isto|ibid)/iu.test(next));
@@ -298,6 +302,13 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
   doc.blocks.forEach((block, index) => {
     // ED-CIJELI D65: a table or an image needs a title, the caption its number and the references come from.
     if (block.figure && !block.figure.titled) out.push({ kind: "str", block: index, hit: { excerpt: block.figure.kind === "table" ? "Tablica" : "Slika", note: `noCaption:${block.figure.kind}` } });
+    // IDE-R11: only a table; rows of unequal width cannot be written (document schema §5.1), so the columns need no check.
+    if (block.figure?.kind === "table") {
+      const { title = "", sourced, empty = 0 } = block.figure;
+      const excerpt = shorten(title) || "Tablica";
+      if (!sourced) out.push({ kind: "str", block: index, hit: { excerpt, note: "noSource", remember: `izvor:${title}` } });
+      if (empty > 0) out.push({ kind: "str", block: index, hit: { excerpt, note: `emptyCells:${empty}`, remember: `prazno:${title}` } });
+    }
     const m = /^\s*(?:ključne riječi|keywords)\s*:\s*(.+)$/iu.exec(block.text);
     if (!m) return;
     const count = m[1]!.split(/[,;]/u).map((s) => s.trim()).filter((s) => s !== "").length;
@@ -312,10 +323,20 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
  * (no list yet or none readable) runs every check this build has.
  */
 export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions = {}): Finding[] {
+  const steps = checkSteps(doc, enabled, options);
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+/** The worker can pause between batches. Synchronous readers, including submission, drain the same steps. */
+export function* checkSteps(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions): Generator<void, Finding[]> {
   const kinds = new Set<CheckId>(enabled === null ? CHECK_IDS.filter((id) => !isAdvice(id)) : knownCheckIds(enabled));
   const raw: { kind: CheckId; block: number; hit: Hit }[] = [];
-  doc.blocks.forEach((block, index) => {
-    if (block.text === "") return;
+  for (let index = 0; index < doc.blocks.length; index++) {
+    if (index > 0 && index % 16 === 0) yield;
+    const block = doc.blocks[index]!;
+    if (block.text === "") continue;
     for (const kind of CHECK_IDS) {
       const check = BLOCK_CHECKS[kind];
       if (!check || !kinds.has(kind)) continue;
@@ -323,12 +344,21 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, opt
       if (block.kind === "heading") continue;
       for (const hit of check(block)) raw.push({ kind, block: index, hit });
     }
-  });
+  }
+  yield;
   raw.push(...documentChecks(doc, kinds));
   if (kinds.has("str")) raw.push(...structureChecks(doc, options));
-  const adviceBlocks = doc.blocks.map((b) => ({ kind: b.kind, text: b.text.replaceAll(CITATION_MARK, " "), level: b.level }));
-  for (const h of runAdvice(adviceBlocks, new Set<AdviceKind>(ADVICE_IDS.filter((k) => kinds.has(k))), options.currentYear ?? new Date().getFullYear())) {
-    raw.push({ kind: h.kind, block: h.block, hit: { excerpt: h.excerpt, note: h.note } });
+  yield;
+  const advice = new Set<AdviceKind>(ADVICE_IDS.filter((k) => kinds.has(k)));
+  if (advice.size > 0) {
+    const adviceBlocks: AdviceBlock[] = [];
+    for (const b of doc.blocks) {
+      adviceBlocks.push({ kind: b.kind, text: b.text.replaceAll(CITATION_MARK, " "), level: b.level });
+      if (adviceBlocks.length % 16 === 0) yield;
+    }
+    const hits = yield* adviceSteps(adviceBlocks, advice, options.currentYear ?? new Date().getFullYear());
+    for (const h of hits) raw.push({ kind: h.kind, block: h.block, hit: { excerpt: h.excerpt, note: h.note } });
+    yield;
   }
   raw.sort((a, b) => a.block - b.block || CHECK_IDS.indexOf(a.kind) - CHECK_IDS.indexOf(b.kind));
 
@@ -341,7 +371,7 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, opt
     return {
       id: `${base}:${n}`, kind, severity: kind === "hole" ? "required" : "advisory", block: index, blockId: block.id,
       ...(hit.offset !== undefined ? { offset: hit.offset } : {}),
-      pos: block.pos, chapter: block.chapter, excerpt: hit.excerpt, note: hit.note ?? "", key: `${kind}|${hit.excerpt.slice(0, 40)}`,
+      pos: block.pos, chapter: block.chapter, excerpt: hit.excerpt, note: hit.note ?? "", key: `${kind}|${(hit.remember ?? hit.excerpt).slice(0, 40)}`,
     };
   });
 }

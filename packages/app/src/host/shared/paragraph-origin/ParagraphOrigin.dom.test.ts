@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { replayEntry } from "../replay-entry/entry";
 import { markedTextReader, type TextCall, type TextRead } from "../provenance/text-read";
 import { paragraphOriginMessages as t } from "./messages.hr";
 import ParagraphOrigin from "./ParagraphOrigin";
@@ -60,6 +61,21 @@ describe("NAST-POVIJEST-NASTANKA: Nastanak po odlomcima, mounted", () => {
     await act(async () => { await Promise.resolve(); });
     return host;
   };
+
+  it("R-53: each row leads to its own paragraph in the replay, only where one is given", async () => {
+    const textCall = markedTextReader({ baseUrl: ORIGIN, fetchImpl: transportOf({
+      [SEGMENTS_PATH]: () => Response.json({ revision: 6, segments: SEGMENTS }),
+      [VERSION_PATH]: () => Response.json({ revision: 6, document: JSON.stringify(DOC) }),
+    }) });
+    expect((await mount(textCall)).querySelectorAll("tbody a")).toHaveLength(0);
+    act(() => root?.unmount());
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => { root?.render(h(ParagraphOrigin, { documentId: DOCUMENT, textCall, replayHref: "/r" })); });
+    await act(async () => { await Promise.resolve(); });
+    const ids = [...host.querySelectorAll("tbody a")].map((a) => replayEntry(new URL(a.getAttribute("href")!, "https://x").search, "/w", "teacher").target);
+    expect(ids).toEqual([2, 3].map((i) => ({ kind: "paragraph", id: DOC.nodes[i]!.id })));
+  });
 
   it("reads through the generated client and lists only paragraphs with pasted or unconfirmed input, in text order", async () => {
     const transport = transportOf({
@@ -139,6 +155,6 @@ describe("NAST-POVIJEST-NASTANKA: Nastanak po odlomcima, mounted", () => {
   it("is mounted on the teacher's process summary page", () => {
     const pages = readFileSync(join(import.meta.dirname, "..", "..", "teacher", "work", "pages.tsx"), "utf8");
     expect(pages).toContain('import ParagraphOrigin from "../../shared/paragraph-origin/ParagraphOrigin";');
-    expect(pages).toMatch(/after=\{<><ParagraphOrigin documentId=\{documentId\} \/>/);
+    expect(pages).toMatch(/after=\{<>.*<ParagraphOrigin documentId=\{documentId\} replayHref=\{replayHref\} \/>/);
   });
 });

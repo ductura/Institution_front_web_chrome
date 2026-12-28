@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import styles from "../submissions.module.css";
 import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 
 import { useRequestKey } from "../../../shared/actions/request-key";
@@ -65,6 +66,15 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
   const [unsure, setUnsure] = useState(false);
   const flying = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  // The page leaves as much room under itself as the bar is tall, so the last content can be read.
+  useEffect(() => {
+    if (dock === null || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const watch = new ResizeObserver(() => root.style.setProperty("--dock-h", `${dock.offsetHeight}px`));
+    watch.observe(dock);
+    return () => { watch.disconnect(); root.style.removeProperty("--dock-h"); };
+  }, [dock]);
 
   // Retry the read explicitly or after closing a conflicted action, never retarget an open dialog.
   const documents = JSON.stringify([...new Set(subjects.flatMap(s => s.documentId === null ? [] : [s.documentId]))].sort());
@@ -232,17 +242,22 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
     <section aria-label={text.barLabel} className="acts" data-testid="skupno-bar">
       <Checkbox label={text.selectAll} checked={allSelected(selection, subjects)} disabled={listBlocked || subjects.length === 0}
         onChange={(e) => onSelection(e.target.checked ? new Set(subjects.map((s) => s.key)) : new Set())} />
+      {/* With somebody chosen the count and the actions stand together in one bar at the bottom. */}
+      <div ref={setDock} className={styles.dock} data-active={selection.size > 0 ? "" : undefined}>
       <p role="status" data-testid="skupno-count">{tooMany ? text.tooMany(SKUPNO_MAX) : text.selected(selection.size)}</p>
+      {/* Taking the choice back stands by the count as a cross; a screen reader hears its full name. */}
+      {selection.size > 0 && <Button tone="quiet" size="small" data-clear="" aria-label={text.clear} disabled={listBlocked} onClick={() => onSelection(new Set())}>×</Button>}
       {children}
-      {OPS.map((value) => (
-        <Button key={value} tone="secondary" size="small" disabled={none || (bySubmission(value) && !ids)} onClick={() => open(value)}>{text[value]}</Button>
+      {/* The actions over the selection appear once somebody is chosen. */}
+      {selection.size > 0 && OPS.map((value) => (
+        <Button key={value} data-op="" tone="secondary" size="small" disabled={none || (bySubmission(value) && !ids)} onClick={() => open(value)}>{text[value]}</Button>
       ))}
       {!none && !ids && op === null && current?.targets && onRefreshList &&
         <Button tone="secondary" size="small" onClick={onRefreshList}>{text.refreshList}</Button>}
       {!none && !ids && op === null && <p role="status">{checking ? text.checking : text.unconfirmed}</p>}
       {!none && !ids && op === null && port.targets && current?.targets === null &&
         <Button tone="secondary" size="small" onClick={refresh}>{text.retryTargets}</Button>}
-      <Button tone="quiet" size="small" disabled={listBlocked || selection.size === 0} onClick={() => onSelection(new Set())}>{text.clear}</Button>
+      </div>
       <Dialog open={op !== null} dismissible={view.phase !== "sending"} onClose={close} initialFocus={safe}
         title={op === null ? "" : text.dialogTitle(op)} error={isNew ? (unsure ? text.newSubmissionUnsure(op) : text.newSubmission(op)) : changed || conflict ? (unsure ? text.conflictUnsure : text.conflict) : view.phase === "failed" ? view.message : undefined}
         actions={view.phase === "result" ? (

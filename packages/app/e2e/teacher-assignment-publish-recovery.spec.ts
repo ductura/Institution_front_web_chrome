@@ -387,6 +387,10 @@ test("recovery requires the same confirmed account and sign-in after switching a
     await expect(settings).toHaveCount(0);
     await expect(confirmed).toHaveCount(0);
 
+    // The control: the attempt was kept all along, only hidden. A browser never gets an old sign-in back, and the other
+    // account's sign-in ended this one, so the record of that end goes first.
+    await page.evaluate(() => localStorage.removeItem("ductus-session-ended"));
+    await page.context().clearCookies({ name: /^ductus-ended-/u });
     profile = accountA;
     await page.reload();
     await expectCreated(page);

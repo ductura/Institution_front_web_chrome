@@ -15,8 +15,8 @@ summary.line::after {
 }
 details[open] > summary.line::after { transform: rotate(45deg); }
 summary.line:focus-visible { outline: var(--focus-width, 2px) solid var(--focus-ring, currentColor); outline-offset: var(--focus-offset, 2px); border-radius: 4px; }
-.title { font: 600 13.5px/1.4 var(--ff-ui); letter-spacing: 0; margin: 0; flex: 1 1 12ch; min-width: 0; overflow-wrap: anywhere; }
-.state { flex: 0 1 auto; margin-left: auto; text-align: right; color: var(--ink-2); font: 400 13.5px/1.4 var(--ff-ui); min-width: 0; overflow-wrap: anywhere; }
+.title { font: 600 var(--fs-ui)/1.4 var(--ff-ui); letter-spacing: 0; margin: 0; flex: 1 1 12ch; min-width: 0; overflow-wrap: anywhere; }
+.state { flex: 0 1 auto; margin-left: auto; text-align: right; color: var(--ink-2); font: 400 var(--fs-ui)/1.4 var(--ff-ui); min-width: 0; overflow-wrap: anywhere; }
 .body { display: grid; gap: 6px; padding: 0 0 10px; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { summary.line::after { transition: none; } }
 /* A printed page shows every section whole. */

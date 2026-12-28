@@ -1,6 +1,7 @@
 // WEB-2131 (par-e-traka): the Croatian text of the toolbar's behaviour (customising, tool tips, the context
 // button, the quick tools on a phone, the text size, the right-click menu). Taken from INVENTAR-editor §2.6 (toolbar2, more2).
 import { pluralHr } from "@/lib/i18n/hr";
+import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
 
 export const toolbarBehaviourHr = {
   // The sample's name of the row's "⋯" (workspace.js renderTools).
@@ -27,6 +28,12 @@ export const toolbarBehaviourHr = {
   customiseIntroLocked: "Rad je predan, pa su dostupni samo alati za čitanje.",
   // ED-SVI-ALATI (Daniel 20. 12.): "⋯" opens "Svi alati"; the folded tools stand there, not in a Više menu.
   customiseHelp: "Odaberite što je na traci, a što samo u prozoru Svi alati. Kad traka ne stane u širinu, alati se sami sele u Svi alati.",
+  ringColour: "Boja kruga",
+  ringColours: {
+    black: "Crna", graphite: "Grafitna", night: "Ponoćno plava", blue: "Plava", sapphire: "Safirna",
+    violet: "Ljubičasta", plum: "Šljiva", brick: "Ciglastocrvena", rust: "Hrđava", copper: "Bakrena",
+    ochre: "Oker", coffee: "Smeđa", sage: "Kadulja", forest: "Šumskozelena", pine: "Borova zelena",
+  },
   lookTitle: "Izgled gumba",
   lookIcons: "Ikone",
   lookBoth: "Ikone i riječi",
@@ -75,22 +82,23 @@ export const toolbarBehaviourHr = {
   contextMenu: "Izbornik za mjesto na kojem je pokazivač",
   contextMenuFooter: "Shift + desni klik otvara izbornik preglednika.",
   menuSelected: "Označeni tekst",
-  menuCommentSelected: "Komentar ili pitanje mentoru",
+  menuCommentSelected: names.comment,
   menuCiteAfter: "Navod iza označenog",
   menuShape: "Oblik",
   menuBold: "Podebljano",
   menuItalic: "Kurziv",
   menuMove: "Premjesti",
-  menuToQuote: "U blok-citat",
-  menuToFootnote: "U fusnotu",
-  menuStash: "Odloži",
-  menuCut: "Izreži",
+  menuToQuote: names.toQuote,
+  menuToFootnote: names.toFootnote,
+  menuStash: names.stash,
+  menuCut: names.cut,
   menuCopy: "Stavi u međuspremnik",
+  menuPlainPaste: "Ctrl+Shift+V lijepi običan tekst.",
   menuHere: "Ovdje",
-  menuSendComment: "Komentar uz označeni tekst",
+  menuSendComment: names.comment,
   menuReview: "Pregled",
   quickCite: "Navod",
-  quickHole: "Za provjeru",
+  quickHole: names.hole,
   menuPlace: "Na ovom mjestu",
   menuUnavailable: "nedostupno",
   // ED-OGL-4: the sample's Umetni dialog (tools.js palette(true)).
@@ -156,7 +164,7 @@ export const toolbarBehaviourHr = {
   editGroupConvert: "Pretvori",
   editGroupWriting: "Uz pisanje",
   editFind: "Traži i zamijeni",
-  editStash: "Odloži",
+  editStash: names.stash,
   editStashNote: "označeni tekst",
   editStashNeedsSelection: "Označite tekst koji želite odložiti.",
   editReadAloud: "Čitaj naglas",
@@ -178,7 +186,7 @@ export const toolbarBehaviourHr = {
   markAdd: "Označi ovaj odlomak",
   markAddNote: "vratite se poslije",
   markRemove: "Ukloni oznaku",
-  marksEmpty: "Još nema oznaka. Vidite ih samo Vi.",
+  marksEmpty: "Još nema oznaka. Prvu dodajte gumbom „Označi ovaj odlomak”. Vidite ih samo Vi.",
   markAdded: "Odlomak je označen. Oznake su pod gumbom Oznake.",
   markAlready: "Taj je odlomak već označen.",
   markNone: "Stavite pokazivač u odlomak koji želite označiti.",
@@ -198,9 +206,9 @@ export const toolbarBehaviourHr = {
   barCite: "Navod",
   needsAssignment: "Izvori se vode uz rad iz zadatka.",
   barCiteTip: "Navod (ili upišite @)",
-  barComment: "Komentar",
-  barCommentTip: "Komentar uz označeni tekst (Ctrl+Alt+M ili desni klik)",
-  barHole: "Za provjeru",
+  barComment: names.comment,
+  barCommentTip: "Komentar uz označeni tekst (Ctrl+Alt+M ili Shift+F10)",
+  barHole: names.hole,
   barHoleTip: "Za provjeru: nastavite pisati, vratite se poslije",
   barFocus: "Fokus",
   readingView: "Čitanje",

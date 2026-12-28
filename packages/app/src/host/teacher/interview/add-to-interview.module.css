@@ -1,0 +1,5 @@
+/* A fieldset, not a div: the aside of the work draws every div and section of its own as a box. */
+.group { border: 0; margin: 0; padding: 0; min-inline-size: 0; display: grid; gap: 8px; justify-items: start; }
+.group > :not(button) { justify-self: stretch; }
+/* A span, so the aside draws no box around the two buttons. */
+.row { display: flex; flex-wrap: wrap; gap: 8px; }

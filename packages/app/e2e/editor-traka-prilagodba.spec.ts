@@ -12,7 +12,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
-import { allTools, clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool, pressTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -132,6 +132,9 @@ test("Prikaz i čitanje sets the reading preferences on the page and keeps them 
   const after = dialog.getByRole("combobox", { name: "Poslije odlomka" });
   await before.selectOption({ label: "6 pt" });
   await after.selectOption({ label: "12 pt" });
+  const hint = "Ako imate disleksiju, provjerite čitate li lakše uz veći razmak slova i riječi.";
+  await expect(dialog.getByText(hint, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: "Razmak slova i riječi" })).toHaveAccessibleDescription(hint);
   await dialog.getByRole("combobox", { name: "Pismo za čitanje" }).selectOption({ label: "Za disleksiju" });
   await expect(html).toHaveAttribute("data-reading-line-height", "relaxed");
   await expect(html).toHaveAttribute("data-reading-font", "dyslexia");
@@ -195,7 +198,7 @@ for (const width of [400, 768]) {
       expect(await allBold()).toBe(false);
 
       await moreButton(page).click();
-      await moreOption(page, /^Podebljano\b/u).click();
+      await pressTool(page, moreOption(page, /^Podebljano\b/u));
       await expect.poll(allBold).toBe(true);
       await expect.poll(() => horizontalOverflow(page)).toBeLessThanOrEqual(0);
     });

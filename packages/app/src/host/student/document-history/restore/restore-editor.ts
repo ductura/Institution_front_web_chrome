@@ -16,7 +16,7 @@ import type { OriginSegment } from "@/client/origin-segments";
 import type { SheetDocument } from "@/components/editor/evidence-session";
 import type { IsolatedEdit } from "@/components/editor/isolated-edit";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
-import { replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4 } from "@/editor";
+import { isEditorV5, replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4 } from "@/editor";
 
 import type { RestoreApplication, RestoreEditor } from "./client-port";
 
@@ -32,7 +32,7 @@ type Now = {
  * them, and with none it is `unknown_input` (origin-tracker `asRestore`).
  */
 export function restoredDocumentTransaction(editor: Editor, document: SheetDocument, origins: readonly OriginSegment[]): Transaction | null {
-  const version = "cover" in editor.state.doc.attrs ? 4 : editor.schema.nodes.crossReference ? 3
+  const version = isEditorV5(editor) ? 5 : "cover" in editor.state.doc.attrs ? 4 : editor.schema.nodes.crossReference ? 3
     : "sources" in editor.state.doc.attrs ? 2 : 1;
   if (version !== document.schemaVersion) return null;
   // A saved version keeps its exact ids, sources and cover. Unlike an initial load, this replacement
@@ -42,7 +42,7 @@ export function restoredDocumentTransaction(editor: Editor, document: SheetDocum
     state: editor.state,
     dispatch: (tr: Transaction) => { transaction = asRestore(asAppChange(tr), { blocks: canonicalTextBlocks(document), segments: origins }); },
   };
-  if (document.schemaVersion === 4) replaceWithStoredDocumentV4(view, document, { asEdit: true });
+  if (document.schemaVersion === 4 || document.schemaVersion === 5) replaceWithStoredDocumentV4(view, document, { asEdit: true });
   else if (document.schemaVersion === 3) replaceWithStoredDocumentV3(view, document, { asEdit: true });
   else replaceWithStoredDocument(view, document, { asEdit: true });
   return transaction;

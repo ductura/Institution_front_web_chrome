@@ -13,6 +13,8 @@ import { useLocalEditor, useLocalSignedOut } from "../../../../../../src/compone
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
 import { editorContent } from "../import/import-model";
+import { useImportPoint } from "../import/import-point";
+import { importPointHr } from "../import/import-point.messages.hr";
 import { insertImported } from "../import/insert-imported";
 import { connectGdocs, exportToGdocs, readGdocsStatus, type GdocsFailure, type GdocsStatus } from "./client";
 import { WorkRow } from "../work/review/WorkRow";
@@ -44,6 +46,7 @@ const failureText = (kind: GdocsFailure["kind"] | "empty" | "expired" | "changed
 export function GdocsHost({ documentId, call, here }: Props) {
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
+  const point = useImportPoint(documentId, call);
   const [status, setStatus] = useState<GdocsStatus | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [consent, setConsent] = useState<string | null>(null);
@@ -122,6 +125,13 @@ export function GdocsHost({ documentId, call, here }: Props) {
     const mine = ++latest.current;
     setBusy(true);
     setMessage("");
+    const stopped = await point(() => mine === latest.current);
+    if (mine !== latest.current) return;
+    if (stopped) { setBusy(false); return setMessage(stopped); }
+    if (!editor || editor.isDestroyed || !editor.isEditable) {
+      setBusy(false);
+      return setMessage(importPointHr.readOnly);
+    }
     const result = await confirmImport(documentId, preview, call);
     if (mine !== latest.current) return;
     setBusy(false);
@@ -129,7 +139,9 @@ export function GdocsHost({ documentId, call, here }: Props) {
       if (result.kind === "expired" || result.kind === "changed") setPreview(null);
       return fail(result.kind);
     }
-    if (!editor || editor.isDestroyed || !editor.isEditable || !insertImported(editor, editorContent(preview.blocks))) return setMessage(t.unavailable);
+    if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, editorContent(preview.blocks))) {
+      return setMessage(importPointHr.notInserted);
+    }
     setDone(t.import.done(preview.words));
     announceImportConfirmed(documentId);
     close();
@@ -156,6 +168,7 @@ export function GdocsHost({ documentId, call, here }: Props) {
       <div tabIndex={0} role="region" aria-label={t.import.previewHeading}>
         {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}
       </div>
+      <p>{importPointHr.note}</p>
     </section>
   ) : (
     <>

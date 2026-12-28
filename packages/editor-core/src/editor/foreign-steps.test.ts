@@ -108,10 +108,10 @@ const sourceFiles = () => execFileSync("git", ["ls-files", "-z", "--cached", "--
   .filter((path) => /\.[cm]?[jt]sx?$/.test(path) && !/\.(test|spec)\./.test(path) && !path.startsWith("docs/") && existsSync(`${ROOT}${path}`));
 
 // What writing together needs, by name or by module. A file that passes it on under another name has to name it first.
-const TOGETHER = /\b(receiveForeignSteps|simultaneousPlugins|prosemirror-collab)\b|(^|\/)foreign-steps(\.[jt]s)?$/;
+const TOGETHER = /\b(receiveForeignSteps|simultaneousPlugins|UnsentChanges|prosemirror-collab)\b|(^|\/)(foreign-steps|unsent-changes)(\.[jt]s)?$/;
 /** The names and texts of the code that switch writing together on; a comment may name them. */
 function writesTogether(path: string, code: string): string[] {
-  if (!/receiveForeignSteps|simultaneousPlugins|prosemirror-collab|foreign-steps/.test(code)) return [];
+  if (!/receiveForeignSteps|simultaneousPlugins|UnsentChanges|prosemirror-collab|foreign-steps|unsent-changes/.test(code)) return [];
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
     if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && TOGETHER.test(node.text)) found.push(node.text);
@@ -124,8 +124,8 @@ function writesTogether(path: string, code: string): string[] {
 describe("no page writes together before IP-12a: until then undo of an insertion takes the text another put in it away", () => {
   const EDITOR = "packages/editor-core/src/editor";
 
-  it("nothing in the repository uses it but the file that makes it and the entry that exports it", () => {
-    const users = sourceFiles().filter((path) => path !== `${EDITOR}/foreign-steps.ts`).map((path) => [path, writesTogether(path, read(path))] as const).filter(([, found]) => found.length > 0);
+  it("nothing in the repository uses it but the files that make it and the entry that exports it", () => {
+    const users = sourceFiles().filter((path) => ![`${EDITOR}/foreign-steps.ts`, `${EDITOR}/unsent-changes.ts`].includes(path)).map((path) => [path, writesTogether(path, read(path))] as const).filter(([, found]) => found.length > 0);
     expect(users, "IP-12a has to come first").toEqual([[`${EDITOR}/index.ts`, ["./foreign-steps"]]]);
   });
 
@@ -142,6 +142,7 @@ describe("no page writes together before IP-12a: until then undo of an insertion
     ["a use by a key", 'const { ["receiveForeignSteps"]: take } = await import("@/editor");'],
     ["a helper that passes it on under another name", 'export { simultaneousPlugins as sheetPlugins } from "@/editor";'],
     ["the module itself, whole", 'export * from "../../packages/editor-core/src/editor/foreign-steps";'],
+    ["the waiting changes built on it", 'import { UnsentChanges } from "../../packages/editor-core/src/editor/unsent-changes";'],
     ["the library directly", 'import { collab } from "prosemirror-collab";'],
     ["code after an address or between marks of a comment in a text", 'const a = "https://x"; simultaneousPlugins(); const g = "src/**/*.ts";'],
     ["a use in the markup of a page", "export default () => <Sheet plugins={simultaneousPlugins([], id)} />;"],

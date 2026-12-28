@@ -24,7 +24,7 @@ async function readVersions(call: Api, workId: string): Promise<One<VersionsPage
   const r = await attempt(() => call("work.versions.get", { params: { documentId: workId }, query: {}, body: undefined }));
   if (r === null) return { kind: "unavailable" };
   if (!r.ok) return signedOut(r) ? { kind: "signedOut" } : r.status === 404 || r.code === "not_found" ? { kind: "notFound" } : { kind: "unavailable" };
-  return { kind: "ok", value: { savedMinutes: r.body.versions.map((v) => v.savedMinute), more: r.body.nextBeforeRevision !== null } };
+  return { kind: "ok", value: { versions: r.body.versions, more: r.body.nextBeforeRevision !== null } };
 }
 
 type Steps = { readonly kind: "ok"; readonly value: Milestones | null } | { readonly kind: "signedOut" };

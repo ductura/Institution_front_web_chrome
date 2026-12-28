@@ -27,6 +27,11 @@ export type ReceiptInput =
 
 export type Row = { readonly id: string; readonly label: string; readonly value: string };
 
+// Both numbers refer to this signed submission. Neither is a fallback for the other.
+function versionRow(id: "assignmentVersion" | "revision", value: number): Row[] {
+  return Number.isSafeInteger(value) && value > 0 ? [{ id, label: text[id], value: String(value) }] : [];
+}
+
 export type ReceiptView =
   | { readonly kind: "loading" }
   | { readonly kind: "error" }
@@ -110,7 +115,8 @@ export function receiptView(input: ReceiptInput, code: string | null = null): Re
       { id: "requested", label: text.submittedAt, value: zonedTime(p.requestedAt) },
       { id: "due", label: text.dueAt, value: zonedTime(p.dueAt) },
       { id: "signed", label: text.signingStarted, value: zonedTime(p.signedAt) },
-      { id: "version", label: text.version, value: text.versionValue(p.revision) },
+      ...versionRow("assignmentVersion", p.assignmentVersion),
+      ...versionRow("revision", p.revision),
     ],
     utc: [
       { id: "requestedAt", label: "requestedAt", value: p.requestedAt },

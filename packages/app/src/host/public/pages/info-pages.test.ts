@@ -51,8 +51,10 @@ describe("public information pages (D-318, DAN-1574)", () => {
         expect(out).toContain('id="sadrzaj"');
         expect(out.match(/<main/g)).toHaveLength(1);
         for (const section of page.sections) expect(out).toContain(`<div id="${section.id}"`);
-        // PageFrame (centred title, 832 px column) and the sections as cards: no bare section on the background.
-        expect(out).toContain("frame");
+        // The document page of the look: an index that leads to every section, in their order, and a named section each.
+        const index = out.match(/<nav aria-label="[^"]+">.*?<\/nav>/s)?.[0] ?? "";
+        expect([...index.matchAll(/href="#([^"]+)"/g)].map((m) => m[1])).toEqual(page.sections.map((section) => section.id));
+        for (const section of page.sections) expect(out).toContain(`<section aria-labelledby="${section.id}-naslov"`);
         expect((out.match(/<section/g) ?? []).length).toBeGreaterThanOrEqual(page.sections.length);
         const ids = [...out.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
         expect(new Set(ids).size).toBe(ids.length);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Editor, type JSONContent } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { FIXTURE_V4, nid } from "../../../../../editor-core/src/document/document/fixture-v4";
 import { validateDocumentV4 } from "../../../../../editor-core/src/document/document/validate-v4";
@@ -8,7 +8,7 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { codeBlockPos, currentCodeBlockProps, insertCodeBlock, tidyCaption, updateCodeBlock, validCodeBlockProps } from "./code-commands.ts";
 import { codeBlockAvailability, highlightDecorations, supportsCodeBlocks } from "./code-view.ts";
-import { setHighlightEngine } from "./highlight.ts";
+import { loadHighlightEngine, setHighlightEngine } from "./highlight.ts";
 
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
 Range.prototype.getClientRects = rects as never;
@@ -25,6 +25,8 @@ const v4 = (doc: JSONContent = content) => {
   return editor;
 };
 const blocks = (e: Editor) => (e.getJSON().content ?? []).filter((n) => n.type === "codeBlock");
+
+beforeAll(loadHighlightEngine);
 
 describe("insertCodeBlock / updateCodeBlock", () => {
   it("turns the paragraph into a v4 code block with language and caption, text unchanged", () => {

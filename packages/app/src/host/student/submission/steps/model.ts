@@ -25,9 +25,3 @@ export function stepPanelOf(work: StepWork): StepPanel {
   if (work.workState === "submitted") return { kind: "submitted" };
   return { kind: "normal" };
 }
-
-/** "Kolegij · naslov" for the bar; the title alone when no course is known. */
-export function pathOf(work: StepWork, separator: string): string {
-  if (work.kind !== "ready") return "";
-  return work.course === "" ? work.title : `${work.course}${separator}${work.title}`;
-}

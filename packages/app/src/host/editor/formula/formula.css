@@ -3,3 +3,24 @@
    such as slanted letters, \smash and \mathllap. Not `overflow: clip`: Safari knows no margin for it and would cut those off. */
 .katex .katex-base,
 .katex .katex-tag { clip-path: inset(-2em); }
+/* TEH-3: the formula's number at the right edge; the same room on the left keeps the formula in the middle,
+   and a step tag of a calculation stays inside it. */
+:is(.ProseMirror [data-formula], [data-sheet-formula])[data-number] { position: relative; padding-inline: 2.75em; }
+:is(.ProseMirror [data-formula], [data-sheet-formula])[data-number]::after { content: attr(data-number); position: absolute; inset-inline-end: 0; top: 50%; translate: 0 -50%; }
+/* ED-POB-145: the rows of an aligned formula are tagged (3a), (3b), so the number is not drawn again. */
+:is(.ProseMirror [data-formula], [data-sheet-formula])[data-subnumbered][data-number]::after { content: none; }
+
+/* TEH-11: pan the drawing inside the numbered block. Keep KaTeX's vertical space
+   inside the scroll area so tall rows and accents have room above and below. */
+@media screen {
+  .ProseMirror [data-formula] > .katex-display {
+    max-inline-size: 100%;
+    overflow-x: auto;
+    margin-block: 0;
+    padding-block: 1em;
+  }
+  .ProseMirror [data-formula] > .katex-display > .katex {
+    inline-size: max-content;
+    min-inline-size: 100%;
+  }
+}

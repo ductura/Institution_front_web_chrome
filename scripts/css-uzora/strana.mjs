@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { animacije, fokusirani, kontrole, odMisa, pokazivac, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tekstovi, tocka, uvod, vidljiviTekst, zaboraviPrijelaze } from "./popis.mjs";
 import { dirnuti, mete, osjetljivi, pokusaji, pravila, slusaciIzvana } from "./pravila.mjs";
+import { jeRazvojna } from "./aplikacija.mjs";
 import { posluzi } from "./posluzitelj.mjs";
 
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -27,6 +28,8 @@ const poruka = (e) => String(e.message ?? e).split("\n")[0];
 const bezAdrese = (t) => t.replace(/https?:\/\/[^\s"')]+/g, (x) => x.split(/[?#]/)[0].split("/").pop() || "/").split("\n")[0];
 
 export class Strana {
+  /** Stranicu daje razvojni poslužitelj, a ne gotova izgradnja. */
+  razvojna = false;
   #kontekst; #dogadaji = []; #konzola = []; #uTijeku = new Set(); #mis = null; #pocetak = null;
 
   /**
@@ -36,8 +39,9 @@ export class Strana {
    * @param {any} popis  ulaz za `popisi`
    * @param {number} sat  početno vrijeme stranice, isto na obje strane
    * @param {Map<string, boolean>} [funkcije]  ako je zadano, ovdje se bilježi koje su funkcije skripti izvedene
+   * @param {{ popis: { metoda: string, putanja: string, status: number }[], dogodilo: Set<number> }} [ocekivani]  neuspjeli odgovori koji nisu greška
    */
-  static async otvori(preglednik, strana, uvjeti, popis, sat, funkcije) {
+  static async otvori(preglednik, strana, uvjeti, popis, sat, funkcije, ocekivani = { popis: [], dogodilo: new Set() }) {
     const s = new Strana();
     s.popis = popis;
     s.chromium = preglednik.browserType().name() === "chromium";
@@ -50,11 +54,23 @@ export class Strana {
       const str = (s.stranica = await s.#kontekst.newPage());
       str.setDefaultTimeout(10_000);
       str.on("pageerror", (e) => s.#konzola.push(bezAdrese(poruka(e))));
-      str.on("console", (m) => { if (m.type() === "error") s.#konzola.push(bezAdrese(m.text())); });
-      str.on("request", (r) => { if (!["eventsource", "websocket", "media"].includes(r.resourceType())) s.#uTijeku.add(r); });
+      // Samo isti poslužitelj i potpuno ista putanja, s upitom; metodu zna odgovor, a poruka preglednika samo adresu i status.
+      const izvor = new URL(strana.adresa.replaceAll("{tema}", uvjeti.tema)).origin;
+      const ocekivan = (adresa, status, metoda) => ocekivani.popis.findIndex((x) => adresa === izvor + x.putanja && status === x.status && (metoda === undefined || metoda === x.metoda));
+      str.on("console", (m) => {
+        if (m.type() !== "error") return;
+        const status = /^Failed to load resource: the server responded with a status of (\d{3})\b/.exec(m.text());
+        if (!status || ocekivan(m.location().url, Number(status[1])) < 0) s.#konzola.push(bezAdrese(m.text()));
+      });
+      str.on("websocket", (w) => { if (jeRazvojna(w.url())) s.razvojna = true; });
+      str.on("request", (r) => { if (jeRazvojna(r.url())) s.razvojna = true; if (!["eventsource", "websocket", "media"].includes(r.resourceType())) s.#uTijeku.add(r); });
       for (const kraj of ["requestfinished", "requestfailed"]) str.on(kraj, (r) => s.#uTijeku.delete(r));
       str.on("requestfailed", (r) => s.#konzola.push(`nije učitano: ${bezAdrese(r.url())}`));
-      str.on("response", (r) => { if (r.status() >= 400) s.#konzola.push(`nije učitano (${r.status()}): ${bezAdrese(r.url())}`); });
+      str.on("response", (r) => {
+        if (r.status() < 400) return;
+        const i = ocekivan(r.url(), r.status(), r.request().method());
+        if (i < 0) s.#konzola.push(`nije učitano (${r.status()}): ${bezAdrese(r.url())}`); else ocekivani.dogodilo.add(i);
+      });
       str.on("dialog", (d) => { s.#dogadaji.push(`${d.type()}: ${d.message()}`); d.dismiss().catch(() => {}); });
       str.on("filechooser", () => s.#dogadaji.push("izbor datoteke"));
       str.on("download", (d) => { s.#dogadaji.push(`preuzimanje ${d.suggestedFilename()}`); d.cancel().catch(() => {}); });

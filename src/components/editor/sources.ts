@@ -5,7 +5,7 @@ import { AllSelection, Selection, type Transaction } from "@tiptap/pm/state";
 import { asCitationForm, storableText } from "@/editor";
 
 import {
-  formatBibliographyEntry, formatInText,
+  compareInList, formatBibliographyEntry, formatInText,
   type ArticleSource, type BookSource, type CitationStyle, type Person,
 } from "@/domain/citation";
 
@@ -157,13 +157,8 @@ export type BibliographyPlan =
   | { kind: "duplicate" }
   | { kind: "insert"; index: number; heading: boolean };
 
-// The domain's collator (sortBibliography): Croatian order, case ignored.
-const collator = new Intl.Collator("hr", { sensitivity: "base" });
-
-/** The order entries stand in, in the document and in the panel's list. */
-export function compareEntries(a: string, b: string): number {
-  return collator.compare(a, b);
-}
+/** The order entries stand in, in the document and in the panel's list: that of sortBibliography. */
+export const compareEntries = compareInList;
 
 /**
  * Where an entry goes among the top-level blocks: in the section under the

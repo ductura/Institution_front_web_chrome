@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createApi } from "../../../../../../src/client/api";
 import { signInHref } from "../../../../../../src/client/api";
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
-import { loadRoster, notStartedCount, stateLine, workInState, workStatusOf } from "./model";
+import { loadRoster, stateFilters, stateLine, workInState, workStatusOf } from "./model";
 import { courseStudentsPort, signInWhenSignedOut } from "./port";
 
 // PIL-K-N04: the roster read through the real port, createApi over invented answers of the contract.
@@ -86,7 +86,7 @@ describe("N-04 real port (PIL-K-N04)", () => {
     expect(works.map((w) => w.revision)).toEqual([{ state: "open", deadline: null }, null, { state: "open", deadline: null }]);
     expect(works.map((w) => w.status)).toEqual(["submitted", "writing", "unconfirmed"]);
     // An unconfirmed work is still not started: it stays in that filter and count.
-    expect(notStartedCount(read.data.students)).toBe(1);
+    expect(stateFilters(read.data.students).find((f) => f.value === "notStarted")?.count).toBe(1);
     expect(workInState(works[2]!, "revision")).toBe(true);
   });
   it("tells a failed follow-up or course read apart from no revision", async () => {

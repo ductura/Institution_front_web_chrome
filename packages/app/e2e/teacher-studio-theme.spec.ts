@@ -9,7 +9,7 @@ test("an open Studio follows a theme change from the app", async ({ page }) => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts");
-    frame.src = "/aplikacija/studio60/review.html";
+    frame.src = "/aplikacija/studio60/studio.html";
     window.addEventListener("message", event => {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;
@@ -22,6 +22,8 @@ test("an open Studio follows a theme change from the app", async ({ page }) => {
     document.body.appendChild(frame);
   });
   const root = page.frameLocator("iframe").locator("html");
+  // studio.html carries data-theme="dark" statically, so wait for the init message (it sets data-paper) before the theme events.
+  await expect(root).toHaveAttribute("data-paper", "light");
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("app-theme", { detail: "light" })));
   await expect(root).toHaveAttribute("data-theme", "light");

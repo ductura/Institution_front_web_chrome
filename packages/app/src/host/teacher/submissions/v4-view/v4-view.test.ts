@@ -9,7 +9,7 @@ import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms
 import { FIXTURE_V4 } from "../../../../../../editor-core/src/document/document/fixture-v4.ts";
 import { documentBlocks } from "../model";
 import V4Blocks from "./V4Blocks";
-import { v4ViewMessages } from "./messages.hr";
+import { v4ViewMessages } from "../../../shared/work-paper/messages.hr";
 
 const json = (doc: unknown) => JSON.stringify(doc);
 const html = (document: string) => {
@@ -28,7 +28,8 @@ describe("teacher's read-only view of a v4 document", () => {
     expect(out).toContain("Prosjek");
     expect(out).toContain('data-box="theorem"');
     expect(out).toContain("Svaki konačan skup je ograničen.");
-    expect(out).toContain("<table>");
+    // The one look of a table on every sheet (table-sheet.css).
+    expect(out).toContain('<div data-rich="table"><table>');
     expect(out).toContain("Sintetični Grad");
     expect(out).toContain('data-image="true"');
     expect(out).toContain("Kompostište u dvorištu");

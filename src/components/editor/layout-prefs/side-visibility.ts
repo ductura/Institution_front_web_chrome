@@ -21,23 +21,27 @@ const browserStorage: Pick<Storage, "getItem" | "setItem"> = {
   setItem: (key, value) => globalThis.localStorage.setItem(key, value),
 };
 
-/** The stored choice, or both shown; a missing, broken or blocked storage never throws. */
-export function readVisibility(storage: Pick<Storage, "getItem"> | undefined = browserStorage): SideVisibility {
+/** Absence is distinct from a decision to show the panel, including for a rail-only preference. */
+export function sideChoices(storage: Pick<Storage, "getItem"> = browserStorage): Partial<SideVisibility> {
   try {
-    const raw = storage?.getItem(VISIBILITY_KEY);
-    if (!raw) return DEFAULT_VISIBILITY;
+    const raw = storage.getItem(VISIBILITY_KEY);
+    if (!raw) return {};
     const value = JSON.parse(raw) as Partial<Record<keyof SideVisibility, unknown>>;
     return {
-      rail: typeof value.rail === "boolean" ? value.rail : true,
-      panel: typeof value.panel === "boolean" ? value.panel : true,
+      ...(typeof value.rail === "boolean" ? { rail: value.rail } : {}),
+      ...(typeof value.panel === "boolean" ? { panel: value.panel } : {}),
     };
   } catch {
-    return DEFAULT_VISIBILITY;
+    return {};
   }
 }
 
+export function readVisibility(storage?: Pick<Storage, "getItem">): SideVisibility {
+  return { ...DEFAULT_VISIBILITY, ...sideChoices(storage) };
+}
+
 /** Keeps the choice; false when the browser would not. */
-export function writeVisibility(value: SideVisibility, storage: Pick<Storage, "setItem"> | undefined = browserStorage): boolean {
+export function writeVisibility(value: Partial<SideVisibility>, storage: Pick<Storage, "setItem"> | undefined = browserStorage): boolean {
   try {
     storage?.setItem(VISIBILITY_KEY, JSON.stringify(value));
     return storage !== undefined;
@@ -46,16 +50,19 @@ export function writeVisibility(value: SideVisibility, storage: Pick<Storage, "s
   }
 }
 
-type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">;
+type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">
+  & Partial<Pick<KeyboardEvent, "getModifierState">>;
 
 /**
  * Whether a key shows or hides the side panel: Ctrl+Shift+\ (Cmd+Shift+\ on a Mac), the structure's
  * Ctrl+\ with Shift. With Shift an English keyboard reports "|"; the key where it has "\" ("Ž" on a
- * Croatian one) counts by its code, and a typed "\" (AltGr+Q) with Shift counts too. Keys someone
- * else took, IME composition, a held key and a key while a modal dialog is open stay with their owner.
+ * Croatian one) counts by its code. NAR-6: leave Ctrl+Alt to typing with AltGr on Windows.
+ * Keys someone else took, IME composition, a held key and a key while a modal dialog is open stay with their owner.
  */
 export function togglesPanel(event: Key, modalOpen: boolean): boolean {
   if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen || !editorShortcutsOn()) return false;
   if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return false;
+  if (event.key === "Dead" || event.getModifierState?.("AltGraph")) return false;
+  if (event.ctrlKey && event.altKey) return false;
   return event.key === "\\" || event.key === "|" || (!event.altKey && event.code === "Backslash");
 }

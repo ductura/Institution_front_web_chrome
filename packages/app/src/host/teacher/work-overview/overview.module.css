@@ -1,0 +1,23 @@
+/* "Kako je rad nastao": the title with the one main button, a quiet line of totals, then the columns. */
+.flat, .plain { min-width: 0; display: grid; gap: 12px; }
+/* The teacher's page: the title is the page's own, the chart and the chosen session are parted by rules. */
+.flat .head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.flat .sessionLine h3 { font: 500 var(--fs-title-sm)/1.4 var(--ff-display); }
+.flat .head > a, .flat .head > a:hover { padding-inline: 0; border: 0; background: none; box-shadow: none; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.flat .session > a:global(.btn):global(.secondary), .flat .session > a:global(.btn):global(.secondary):hover { background: none; box-shadow: none; }
+.flat .session > a { gap: 12px; padding: 0; border: 0; background: none; box-shadow: none; }
+.flat .session > a svg { box-sizing: content-box; padding: 13px; border-radius: 50%; background: var(--accent); color: var(--bg); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.head h2 { margin: 0; font: 600 var(--fs-title-sm)/1.15 var(--ff-display); color: var(--ink); }
+.totals { flex: 1 1 260px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.quiet { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); }
+.more { flex: 1 1 100%; }
+.more > summary { width: fit-content; min-height: 28px; font-size: var(--fs-ui); line-height: 28px; color: var(--ink-2); cursor: pointer; }
+.more > ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.session { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.sessionLine { flex: 1 1 320px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-width: 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sessionLine h3 { margin: 0; font: 600 var(--fs-ui)/1.5 var(--ff-ui); color: var(--ink); }
+@media (max-width: 640px) {
+  .totals { order: 1; flex-basis: 100%; }
+  .session > a { flex: 1 1 100%; }
+}

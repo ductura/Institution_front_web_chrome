@@ -11,7 +11,7 @@ export type ImportState =
   | { step: "reading" }
   | { step: "preview"; preview: ImportPreview; error?: string }
   | { step: "confirming"; preview: ImportPreview }
-  | { step: "notebook"; fileName: string; blocks: IpynbBlock[]; discarded: number; error?: string }
+  | { step: "notebook"; fileName: string; blocks: IpynbBlock[]; discarded: number; error?: string; busy?: true }
   | { step: "done"; words: number };
 
 export const START: ImportState = { step: "choose" };
@@ -29,15 +29,74 @@ export function afterConfirm(state: ImportState, result: ConfirmResult): ImportS
   return { step: "preview", preview: state.preview, error: t[result.kind] };
 }
 
+type ReviewNode = DocxReview["content"]["nodes"][number];
+type ReviewList = Extract<ReviewNode, { type: "bulletItem" | "orderedItem" }>;
+
+/** Neighbouring underlined runs are one underlined part: Word splits a run wherever another property changes. */
+const underlinedParts = (node: Extract<ReviewNode, { children: unknown }>) =>
+  node.children.filter((child, at, all) => isUnderlined(child) && !isUnderlined(all[at - 1])).length;
+const isUnderlined = (child: { type: string; marks?: readonly string[] } | undefined) =>
+  child?.type === "text" && child.marks?.includes("underline") === true;
+
 export function summarizeDocxReview({ content, omitted }: DocxReview) {
-  const present = { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, quote: 0 };
-  for (const node of content.nodes) {
+  const present = { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0 };
+  const lists: ReviewList[] = [];
+  for (const node of content.nodes as readonly ReviewNode[]) {
     present[node.type] += 1;
-    if (node.type !== "table") {
-      present.footnote += node.children.filter((child) => child.type === "footnote").length;
-    }
+    if (!("children" in node)) continue;
+    present.footnote += node.children.filter((child) => child.type === "footnote").length;
+    present.formula += node.children.filter((child) => child.type === "inlineFormula").length;
+    present.underline += underlinedParts(node);
+    if (node.type === "bulletItem" || node.type === "orderedItem") lists.push(node);
   }
-  return { present, omitted };
+  return { present, omitted, lists: listFacts(lists) };
+}
+
+/** What the file says of its lists beyond the usual markers: the deepest level (from 1), the other markers and the numbers they start from. */
+function listFacts(items: readonly ReviewList[]) {
+  const styles = new Set<NonNullable<Extract<ReviewList, { listStyle?: unknown }>["listStyle"]>>();
+  const starts: number[] = [];
+  let levels = 0;
+  for (const item of items) {
+    levels = Math.max(levels, ("level" in item ? item.level ?? 0 : 0) + 1);
+    if ("listStyle" in item && item.listStyle !== undefined) styles.add(item.listStyle);
+    if ("start" in item && item.start !== undefined) starts.push(item.start);
+  }
+  return { levels, styles: [...styles], starts };
+}
+
+/** What of this file the import cannot save yet, by name; the v4 review keeps its own sentence. */
+export function notSaved(review: DocxReview): (keyof typeof t.docxReview.notSavedNames)[] {
+  if (review.content.schemaVersion !== 5) return [];
+  const { present, omitted, lists } = summarizeDocxReview(review);
+  const lost = {
+    underline: present.underline > 0,
+    formula: present.formula > 0,
+    lists: present.orderedItem > 0 || lists.levels > 1 || lists.styles.length > 0,
+    image: present.image > 0 || omitted.some(({ omittedKind }) => omittedKind === "image"),
+  };
+  return (Object.keys(lost) as (keyof typeof lost)[]).filter((kind) => lost[kind]);
+}
+
+type LostFormat = keyof typeof t.docxReview.formatNames;
+
+/**
+ * What of the look of the file the review says is left out, in the order of the names. Characters of a symbol font,
+ * gone or left without their font, change what is read, and hidden text
+ * enters the work as ordinary text, so both stand apart; a kind without a name here is counted, never dropped.
+ */
+export function lostFormatting(found: DocxReview["formattingOmitted"] = []) {
+  const counts = new Map<LostFormat | "other" | "symbol" | "hiddenText", number>();
+  for (const { kind, count } of found) {
+    const name = kind === "symbol" || kind === "hiddenText" ? kind : Object.hasOwn(t.docxReview.formatNames, kind) ? kind as LostFormat : "other";
+    counts.set(name, (counts.get(name) ?? 0) + count);
+  }
+  const named = (Object.keys(t.docxReview.formatNames) as LostFormat[]).map((kind) => [t.docxReview.formatNames[kind], counts.get(kind) ?? 0] as const);
+  return {
+    symbols: counts.get("symbol") ?? 0,
+    hidden: counts.get("hiddenText") ?? 0,
+    formats: [...named, [t.docxReview.otherFormat, counts.get("other") ?? 0] as const].filter(([, count]) => count > 0),
+  };
 }
 
 type EditorText = { type: "text"; text: string; marks?: { type: "bold" | "italic" }[] };

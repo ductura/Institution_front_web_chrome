@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { OpenedWork, OpenOutcome } from "@/client/evidence-ingest";
+import { openWork, type OpenedWork, type OpenOutcome } from "@/client/evidence-ingest";
 import { drainJournalFor } from "@/client/evidence-session-deps";
 import type { CanonicalDocument, CanonicalDocumentV3 } from "@/domain/document";
 import {
@@ -269,6 +269,28 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
     }
   });
 
+  it("OPORAVAK-SLANJA: a server that does not answer lets the author decide again, writing nothing", async () => {
+    const { journal, serverWork } = await inConflict(3);
+    let silent = false;
+    const { session } = sessionFor(journal, 3, [], { open: async () => silent ? new Promise<never>(() => {}) : opened(serverWork) });
+    expect((await session.load()).kind).toBe("recovery");
+    const before = await everything(journal);
+    silent = true;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const taken = session.adoptServer(true);
+      const read = session.readServerVersion();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect([await taken, await read]).toEqual([{ kind: "unavailable" }, { kind: "none" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await everything(journal)).toEqual(before);
+    silent = false;
+    expect(await session.adoptServer(true)).toMatchObject({ kind: "adopted", keptOver: 0 });
+    session.close();
+  });
+
   it("ED-86: an ended sign-in comes back as signed-out, writes nothing, and the author can still decide later", async () => {
     const { journal, serverWork } = await inConflict(3);
     const { session } = sessionFor(journal, 3, [opened(serverWork), { status: "unauthenticated" } as const, opened(serverWork)]);
@@ -279,6 +301,142 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
     // Signed in again: the same session takes the server's version, keeping the local text over the conflict.
     expect(await session.adoptServer(true)).toMatchObject({ kind: "adopted", keptOver: 0 });
     session.close();
+  });
+
+  it("ED-POB-16: a take held to one revision is refused, writing nothing, when the server holds another by now", async () => {
+    const { journal, serverWork } = await inConflict(3);
+    const { session } = sessionFor(journal, 3, [opened(serverWork), opened(serverWork), opened(serverWork)]);
+    expect((await session.load()).kind).toBe("recovery");
+    const before = await everything(journal);
+    expect(await session.adoptServer(true, serverWork.currentRevision - 1)).toEqual({ kind: "refused", code: "other_revision" });
+    expect(await everything(journal)).toEqual(before);
+    expect(await session.adoptServer(true, serverWork.currentRevision)).toMatchObject({ kind: "adopted", keptOver: 0 });
+    session.close();
+  });
+
+  describe.each([1, 3] as const)("ED-POB-16: the kept text of a v%i work outlives the page", (version) => {
+    async function taken() {
+      const conflicted = await inConflict(version);
+      const { session } = sessionFor(conflicted.journal, version, [opened(conflicted.serverWork)]);
+      expect((await session.load()).kind).toBe("recovery");
+      expect(await session.adoptServer(true, 2, conflicted.local)).toMatchObject({ kind: "adopted", keptOver: 0 });
+      return conflicted;
+    }
+    const kept = (local: SheetDocument) => ({ document: local, over: 0 });
+
+    it("every load of the same version gives it until it is saved into the work", async () => {
+      const { journal, local, serverWork } = await taken();
+      // The page closed right after the take, twice; the third load writes.
+      for (let load = 0; load < 2; load += 1) {
+        const { session } = sessionFor(journal, version, [opened(serverWork)]);
+        expect((await session.load()).kind).toBe("ready");
+        expect(session.keptText()).toEqual(kept(local));
+        session.close();
+      }
+      await typed(sessionFor(journal, version, [opened(serverWork)]).session, version, "Zadržano ");
+      const { session } = sessionFor(journal, version, [opened(serverWork)]);
+      expect((await session.load()).kind).toBe("ready");
+      expect(session.keptText()).toBeNull();
+      session.close();
+    });
+
+    it("a load that fails because the sign-in ended keeps it for the next one", async () => {
+      const { journal, local, serverWork } = await taken();
+      const failed = sessionFor(journal, version, [{ status: "unauthenticated" }]).session;
+      await failed.load();
+      failed.close();
+      const { session } = sessionFor(journal, version, [opened(serverWork)]);
+      expect((await session.load()).kind).toBe("ready");
+      expect(session.keptText()).toEqual(kept(local));
+      session.close();
+    });
+
+    it("a version the author has not decided about is not replaced: the work is in CONFLICT with it", async () => {
+      const { journal, local, serverWork } = await taken();
+      const newer = { ...serverWork, currentRevision: 3 };
+      const { session } = sessionFor(journal, version, [opened(newer)]);
+      expect(await session.load()).toEqual({ kind: "recovery", reason: "sticky", document: local });
+      expect(session.snapshot().state).toBe("CONFLICT");
+      expect(session.keptText()).toBeNull();
+      // Deciding again takes that version, and the text goes over it.
+      expect(await session.adoptServer(true, 3, local)).toMatchObject({ kind: "adopted", keptOver: 0 });
+      const next = sessionFor(journal, version, [opened(newer)]).session;
+      expect((await next.load()).kind).toBe("ready");
+      expect(next.keptText()).toEqual(kept(local));
+      next.close();
+    });
+
+    // The sequence starts again after the deletion, so it reaches the take's number a second time.
+    it.each([["with", true], ["without", false]] as const)("a settled choice does not come back after the deletion that follows a submission (%s owed rows)", async (_, owed) => {
+      const { journal, serverWork } = await taken();
+      await typed(sessionFor(journal, version, [opened(serverWork)]).session, version, "Zadržano ");
+      const [copy] = await raw(journal).table("salvage").toArray();
+      const later = opened({ ...serverWork, currentRevision: 5 });
+      await journal.discardAfterSubmission(DOC);
+      const seq = async () => (await raw(journal).table("meta").get(DOC))?.localSeq ?? 0;
+      let text: SheetDocument | null = null;
+      while (await seq() < copy.localSeq + 1) {
+        const { session } = sessionFor(journal, version, [later]);
+        text = await typed(session, version, "Dorada ");
+        session.close();
+      }
+      expect(await seq()).toBe(copy.localSeq + 1);
+      if (!owed) {
+        // As after the receipts: nothing is owed and the last text is the server's revision 5.
+        await raw(journal).table("pending").clear();
+        await raw(journal).table("snapshots").update(DOC, { revision: 5 });
+        await raw(journal).table("meta").update(DOC, { state: "SYNCED" });
+      }
+      for (let load = 0; load < 2; load += 1) {
+        const { session } = sessionFor(journal, version, [later]);
+        const result = await session.load();
+        expect(result.kind).toBe("ready");
+        if (owed) expect(result).toMatchObject({ document: text });
+        expect(session.keptText()).toBeNull();
+        session.close();
+      }
+      // The copy itself stays on the device.
+      expect(await raw(journal).table("salvage").count()).toBe(1);
+    });
+
+    it("an older copy with the same sequence does not hide the choice made after a submission", async () => {
+      const { journal, serverWork } = await taken();
+      await typed(sessionFor(journal, version, [opened(serverWork)]).session, version, "Zadržano ");
+      const [copy] = await raw(journal).table("salvage").toArray();
+      await journal.discardAfterSubmission(DOC);
+      const seq = async () => (await raw(journal).table("meta").get(DOC))?.localSeq ?? 0;
+      let text: SheetDocument | null = null;
+      while (await seq() < copy.localSeq) {
+        const { session } = sessionFor(journal, version, [opened({ ...serverWork, currentRevision: 5 })]);
+        text = await typed(session, version, "Dorada ");
+        session.close();
+      }
+      expect(await seq()).toBe(copy.localSeq);
+      // Another device wrote revision 6 meanwhile.
+      await raw(journal).table("meta").update(DOC, { state: "CONFLICT", conflictRevision: 6 });
+      const newer = opened({ ...serverWork, currentRevision: 6 });
+      const { session } = sessionFor(journal, version, [newer]);
+      expect((await session.load()).kind).toBe("recovery");
+      expect(await session.adoptServer(true, 6, text!)).toMatchObject({ kind: "adopted" });
+      session.close();
+      const copies = await raw(journal).table("salvage").toArray();
+      expect(copies.map((row) => [row.localSeq, row.keep !== undefined])).toEqual([[copy.localSeq, false], [copy.localSeq, true]]);
+      const next = sessionFor(journal, version, [newer]).session;
+      expect((await next.load()).kind).toBe("ready");
+      expect(next.keptText()).toMatchObject({ document: text });
+      next.close();
+    });
+
+    it("taking the server's version keeps nothing over it", async () => {
+      const { journal, serverWork } = await inConflict(version);
+      const { session } = sessionFor(journal, version, [opened(serverWork)]);
+      await session.load();
+      await session.adoptServer(true);
+      const next = sessionFor(journal, version, [opened(serverWork)]).session;
+      expect((await next.load()).kind).toBe("ready");
+      expect(next.keptText()).toBeNull();
+      next.close();
+    });
   });
 
   it("the journal's own refusals come back as codes and write nothing", async () => {
@@ -593,6 +751,28 @@ describe("PIL-K-V3-BEZ-MREZE: a v3 work opened again without a network", () => {
       expect(await session.load()).toEqual({ kind: "unavailable" });
       session.close();
     }
+  });
+
+  // ED-POB-63: a tab with older code and a work whose form the server names is newer than that code knows.
+  it.each(["at the open", "when the network comes back"])("a work in a newer form than this page knows, %s: nothing is sent and the local text stays", async (when) => {
+    const { journal } = await savedV3();
+    const before = await everything(journal);
+    const newer = await openWork("aaaaaaaa-0000-4000-8000-0000000000f1", async () => Response.json({ status: "opened", workSchemaVersion: 6 }));
+    expect(newer).toEqual({ status: "upgrade_required" });
+    const { network, goOnline } = switchable();
+    const created: unknown[] = [];
+    const late = when !== "at the open";
+    const { session, opens } = sessionFor(journal, 3, late ? [{ status: "unavailable" }, newer] : [newer], {
+      ...(late ? { network } : {}),
+      createRunner: (work) => { created.push(work); throw new Error("no runner for an unread work"); },
+    });
+    expect((await session.load()).kind).toBe(late ? "ready" : "unavailable");
+    if (late) goOnline();
+    await session.settled();
+    expect(opens).toHaveLength(late ? 2 : 1);
+    expect(created).toEqual([]);
+    expect(await everything(journal)).toEqual(before);
+    session.close();
   });
 
   it("once the network comes, the server's verified answer takes the stored opening's place", async () => {

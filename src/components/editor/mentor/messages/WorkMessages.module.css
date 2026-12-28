@@ -25,12 +25,12 @@
 
 :global([data-tool="mentor"]) .list {
   gap: 8px;
-  font: 400 .83rem/1.4 "Ductura UI", sans-serif;
+  font: 400 var(--fs-ui)/1.4 var(--ff-ui);
   color: var(--ink-2);
 }
 :global([data-tool="mentor"]) .list li + li { border-top: 1px solid var(--rule-2); padding-top: 8px; }
-:global([data-tool="mentor"]) .list strong { font-weight: 550; }
-:global([data-tool="mentor"]) .list p { margin: 3px 0 0; font-size: .94rem; line-height: 1.45; color: var(--ink); }
+:global([data-tool="mentor"]) .list strong { font-weight: 500; }
+:global([data-tool="mentor"]) .list p { margin: 3px 0 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--ink); }
 :global([data-tool="mentor"]) .form { grid-template-columns: minmax(0, 1fr); }
 :global([data-tool="mentor"]) .form textarea { box-sizing: border-box; max-width: 100%; min-width: 0; }
 @media (max-width: 760px), (any-pointer: coarse) {

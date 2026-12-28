@@ -35,13 +35,8 @@ const BASELINE: Readonly<Record<string, number>> = {
   "editor/source-search/search-model.ts": 1,
   "editor/status/PageJump.tsx": 1,
   "shared/rounds/Acceptance.tsx": 1,
-  "student/courses/CoursePage.tsx": 1,
-  "student/courses/CoursesPages.tsx": 1,
-  "student/courses/WorksPage.tsx": 1,
-  "student/home/WeekPage.tsx": 4,
   "student/portfolio/PortfolioReflections.tsx": 1,
   "student/submission/receipt/messages.hr.ts": 1,
-  "student/works-dialog/WorksDialog.tsx": 1,
   "shared/work-review/forbidden.ts": 1,
 };
 

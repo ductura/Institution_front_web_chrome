@@ -126,6 +126,14 @@ export const VALIDATION_ERROR_CODES = [
   "IMAGE_WRAP_INVALID",
   "IMAGE_CHART_SOURCE_INVALID",
   "TABLE_COLUMN_WIDTHS_INVALID",
+  // The look of a v5 table (§2.8 to §2.11), appended likewise.
+  "TABLE_WIDTH_INVALID",
+  "TABLE_ALIGN_INVALID",
+  "TABLE_ROW_HEIGHTS_INVALID",
+  "TABLE_COLUMN_ALIGNS_INVALID",
+  // Formatted footnote content (contract v4 §3.3), appended likewise.
+  "FOOTNOTE_CONTENT_INVALID",
+  "FOOTNOTE_TEXT_MISMATCH",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

@@ -34,6 +34,10 @@ describe("prep model", () => {
     expect(input).toMatchObject({ since: null, changed: null, resolved: null, openComments: null, agreed: [] });
     expect(prepText(input).split("\n")).toEqual(["Priprema za konzultacije", "Opseg: 1200 riječi", "Što trebam od mentora:"]);
   });
+  it("lists the questions collected while writing under what the student needs", () => {
+    const input = prepFrom({ record: null, blocks: null, requests: null, words: null });
+    expect(prepText({ ...input, questions: ["Trebam li kraće razdoblje?"] }).split("\n").slice(-2)).toEqual(["Što trebam od mentora:", "– Trebam li kraće razdoblje?"]);
+  });
   it("composes the whole text from a record, a comparison and requests", () => {
     const input = prepFrom({
       record: { heldOn: "2026-11-09", revision: 5 }, blocks: [{ kind: "paragraph", change: "added" }],

@@ -1,0 +1,12 @@
+/* The strip under each paragraph's opening, and the same colours as marks over the columns. The colours are the ones of the
+   text on paper; a page without them takes the same values here. */
+.rows { --pasted: var(--c3, #e0a043); --unknown: var(--c6, #a9b660); --unrecorded: var(--ink-3); }
+.rows [data-column]:not([data-column="paragraph"]) { width: 17%; }
+.rows [data-column]:not([data-column="paragraph"])::before { content: ""; display: block; width: 18px; height: 6px; margin: 0 0 6px auto; border-radius: 2px; background: var(--pasted); }
+.rows [data-column="unknown"]:not([data-column="paragraph"])::before { background: var(--unknown); }
+.rows [data-column="unrecorded"]:not([data-column="paragraph"])::before { background: var(--unrecorded); }
+.strip { display: block; width: 100%; height: 6px; margin-top: 8px; border-radius: 2px; }
+.rest { fill: color-mix(in srgb, var(--ink-3) 22%, transparent); }
+.strip [data-way="pasted"] { fill: var(--pasted); }
+.strip [data-way="unknown"] { fill: var(--unknown); }
+.strip [data-way="unrecorded"] { fill: var(--unrecorded); }

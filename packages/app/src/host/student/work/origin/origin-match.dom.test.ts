@@ -91,13 +91,12 @@ describe("student's Podrijetlo teksta with the assistant match", () => {
     expect(host.querySelectorAll(".sec-panel")).toHaveLength(0);
   });
 
-  it("match ready or unavailable: the section itself is the second panel, with content", async () => {
+  it("match ready or unavailable: the section stands on the page with content and no card around it", async () => {
     for (const [match, marker] of [[{ kind: "ready", percent: 4, findings: [FAKE_FINDING] }, "ready"], [{ kind: "unavailable" }, "unavailable"]] as const) {
       const { host } = await mount(readOfParts(parts(4)), match);
       expect(composition(host)).toHaveLength(1);
-      expect(host.querySelectorAll(".sec-panel")).toHaveLength(1);
+      expect(host.querySelectorAll(".sec-panel, .panel")).toHaveLength(0);
       const own = host.querySelector(`[data-assistant-match="${marker}"]`);
-      expect(own?.classList.contains("sec-panel")).toBe(true);
       expect(own?.textContent?.trim()).not.toBe("");
       act(() => root?.unmount()); document.body.innerHTML = "";
     }

@@ -1,0 +1,72 @@
+import { mkdirSync } from "node:fs";
+import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, V4_SECOND_NODE_ID, v4Start } from "../../../src/client/replay-record/replay-record-v4.fixture";
+import { CITED_SOURCE, serveReplay } from "./fixtures/replay-annotations";
+import { expect, test } from "./fixtures/test";
+
+for (const role of ["student", "teacher"] as const) {
+  for (const width of [360, 1440]) {
+    test(`${role} follows a reference to a heading and back at the same replay step, ${width}px`, async ({ page }) => {
+      const { segments, head } = await buildRecordV4([[
+        s => s.tr.insertText("Vidi poglavlje ", 1),
+        s => s.tr.insert(s.doc.content.size, s.schema.nodes.heading!.create(
+          { level: 1, nodeId: V4_SECOND_NODE_ID }, s.schema.text("Ogledni rezultati"))),
+        s => s.tr.insert(s.doc.firstChild!.nodeSize - 1, s.schema.nodes.crossReference!.create({ targetId: V4_SECOND_NODE_ID })),
+      ]]);
+      const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 4,
+        record: { startDocument: V4_START_JCS, segments, head, resumeDocuments: {} } });
+      await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
+      await page.goto(path + "?promjena=4");
+      const player = page.locator("[data-rp-window]");
+      const slider = player.getByLabel("Položaj u zapisu");
+      await expect(slider).toHaveValue("4");
+      await player.locator("[data-open-paragraph]").first().click();
+      const dialog = player.locator("#rp-paragraph");
+      const outgoing = dialog.getByRole("heading", { name: "Kamo se upućuje odavde" });
+      await expect(outgoing).toBeVisible();
+      await dialog.getByRole("button", { name: /Redni broj bloka u radu: 2.*Ogledni rezultati/ }).click();
+      await expect(dialog.getByRole("heading", { name: "Odakle se upućuje ovamo" })).toBeVisible();
+      await dialog.getByRole("button", { name: /Redni broj bloka u radu: 1.*Vidi poglavlje/ }).click();
+      await expect(outgoing).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(slider).toHaveValue("4");
+    });
+  }
+}
+
+for (const role of ["student", "teacher"] as const) {
+  test(`${role} sees only the source, note and anchored comment of the displayed version`, async ({ page }) => {
+    const quote = "Ogledni odlomak.";
+    const note = "Primjer bilješke o potoku.";
+    const { segments, head } = await buildRecordV4([[
+      s => s.tr.insertText(quote, 1),
+      s => s.tr.setDocAttribute("sources", [CITED_SOURCE])
+        .insert(s.doc.content.size - 1, s.schema.nodes.citation!.create({ sourceId: CITED_SOURCE.id, locator: "7" })),
+      s => s.tr.insert(s.doc.content.size - 1, s.schema.nodes.footnote!.create({ text: note })),
+    ]]);
+    const comment = {
+      threadId: "00000000-0000-4000-8000-0000000000d1", commentId: "00000000-0000-4000-8000-0000000000d2",
+      position: 1, authorRole: "teacher", isOwn: role === "teacher", body: "Ogledni komentar.",
+      anchor: { nodeId: v4Start.firstChild!.attrs.nodeId, quote, prefix: "", suffix: "", startHint: 0, endHint: quote.length },
+      state: "open", revision: 1, createdWindow: "2026-12-09T10:00:00.000Z", deletedWindow: null,
+    };
+    const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 4,
+      record: { startDocument: V4_START_JCS, segments, head, resumeDocuments: {} } }, "valid", [], [comment]);
+    const width = role === "student" ? 360 : 1440;
+    await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
+    await page.goto(path + "?promjena=4");
+    const player = page.locator("[data-rp-window]");
+    await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("4");
+    await player.locator("[data-open-paragraph]").first().click();
+    const dialog = player.locator("#rp-paragraph");
+    await expect(dialog).toContainText(CITED_SOURCE.title);
+    await expect(dialog).toContainText(note);
+    await expect(dialog).toContainText("Komentar broj 1");
+    await expect(dialog).not.toContainText(comment.body);
+    await dialog.getByText("Komentar broj 1").scrollIntoViewIfNeeded();
+    if (process.env.SNIMKE) {
+      mkdirSync(process.env.SNIMKE, { recursive: true });
+      await page.screenshot({ path: `${process.env.SNIMKE}/r150-${role}-${width}.png` });
+    }
+  });
+}

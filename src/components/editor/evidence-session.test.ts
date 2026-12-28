@@ -339,6 +339,7 @@ describe("3d-2c2 evidence session: SYNCED only with a verified receipt", () => {
       await sheet.save();
       expect(net.calls).toHaveLength(1);
       expect(session.snapshot().state).not.toBe("SYNCED");
+      expect(session.snapshot().confirmedAt).toBeUndefined();
       const { meta, pending } = await journal.readEvidence(DOC);
       expect(meta?.state).not.toBe("SYNCED");
       expect(pending).toHaveLength(1);

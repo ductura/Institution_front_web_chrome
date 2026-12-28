@@ -28,7 +28,7 @@ test("right click: Traži izvor fills the search with the sentence and sends not
   await skipGuide(page);
 
   await sheet.locator("p").filter({ hasText: /\S{3}/ }).first().click();
-  await sheet.locator("p").filter({ hasText: /\S{3}/ }).first().click({ button: "right" });
+  await page.keyboard.press("Shift+F10");
   await page.getByRole("menuitem", { name: "Traži izvor" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Traži izvor" });

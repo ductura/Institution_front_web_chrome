@@ -44,11 +44,14 @@ export function slozi() {
 
   izlaz.set("studio-nastavnik.css", s["studio-nastavnik.css"]);
   izlaz.set("znak.svg", s["znak.svg"]);
-  izlaz.set("studio-nastavnik-odstupanja.css", readFileSync(join(repo, IZVORI, "odstupanja.css")));
+  izlaz.set("studio-nastavnik-odstupanja.css", readFileSync(join(repo, IZVORI, "odstupanja.css"), "utf8").replace(/\r\n/g, "\n"));
+  izlaz.set("studio-nastavnik-aplikacija.css", readFileSync(join(repo, IZVORI, "aplikacija.css"), "utf8").replace(/\r\n/g, "\n"));
 
   let html = tekst("studio.html");
   html = zamijeni("studio.html", html, '<link rel="stylesheet" href="./studio-nastavnik.css">',
-    '<link rel="stylesheet" href="./studio-nastavnik.css">\n<link rel="stylesheet" href="./studio-nastavnik-odstupanja.css">');
+    '<link rel="stylesheet" href="./studio-nastavnik.css">\n<link rel="stylesheet" href="./studio-nastavnik-odstupanja.css">\n<link rel="stylesheet" href="./studio-nastavnik-aplikacija.css">');
+  // Tema iz adrese (?tema=light) postavlja se prije prvog iscrtavanja, pa korisnik svijetle teme ne vidi tamni okvir dok ne stigne studio-init.
+  html = zamijeni("studio.html", html, '<link rel="stylesheet" href="./style.css">', '<script src="./studio/tema.js"></script>\n<link rel="stylesheet" href="./style.css">');
   // Kao review.html: skripta izvora se učitava s CORS-om jer okvir ima neprozirno podrijetlo.
   html = zamijeni("studio.html", html, '<script defer data-studio-script src="./studio/sources.js"></script>',
     '<script crossorigin="anonymous" defer data-studio-script src="./studio/sources.js"></script>');
@@ -61,10 +64,82 @@ export function slozi() {
   js = zamijeni("js", js, "const javi = o => parent.postMessage(o, '*');\n", "");
   js = izrezi("js", js, "let model = null,", "D.onExit = () => javi({ studio: 'zatvori' });\n", "");
   js = zamijeni("js", js, "D.close(); javi({ studio: 'pogled', kamo: n.dataset.pogled });", "D.host.view?.(n.dataset.pogled);");
-  js = zamijeni("js", js, "${h(model ? model.author + ', ' + model.title : '')}", "${h(D.host.read?.()?.title || '')}");
+  js = zamijeni("js", js, "${h(model ? model.author + ', ' + model.title : '')}", "${h([D.host.read?.()?.author, D.host.read?.()?.title].filter(Boolean).join(', '))}");
   js = zamijeni("js", js, "D.boot();\nconst ljuska = document.querySelector('.d30');",
     "addEventListener('DOMContentLoaded', () => {\nconst ljuska = document.querySelector('.d30');\nif (!ljuska) return;");
   js = izrezi("js", js, "addEventListener('message', e => {", "else javi({ studio: 'spreman' });\n", "}, { once: true });\n");
+  // Funkcije aplikacije koje prototip nema, a ostaju: naziv polja za pretragu, pretraga po broju alata (kao na staroj početnoj),
+  // pogledi samo za one koje uloga ima (host.views), i radnje starog zaglavlja u izborniku „Više”.
+  // Prototip tvrdi da se bilješke čuvaju na uređaju; aplikacija ih sprema privatno na poslužitelju, pa tekst prati stanje spremanja (host.status).
+  js = zamijeni("js", js, '<p class="su-dno">Bilješke Studija čuvaju se na ovom uređaju.</p>', '${c.imported ? \'\' : \'<p class="su-dno" data-save-home></p>\'}${c.imported || c.privateReview ? `<p class="d-local su-dno">${c.imported ? \'Otvorena je kopija za čitanje.\' : \'Pregled rada, bilješke su privatne.\'}</p>` : \'\'}');
+  js = zamijeni("js", js, 'aria-label="Pretraži alate"', 'aria-label="Pretraži sve alate"');
+  js = zamijeni("js", js, "n.hidden = !normalize([t.title, t.group, t.desc, window.STUDIO_ALIASES?.[t.id] || ''].join(' ')).includes(s);",
+    "n.hidden = /^\\d+$/.test(s) ? !String(t.n || '').split(', ').includes(String(+s)) : !normalize([t.title, t.group, t.desc, window.STUDIO_ALIASES?.[t.id] || ''].join(' ')).includes(s);");
+  js = zamijeni("js", js, "${pogledi.map(([k, t]) =>", "${pogledi.filter(([k]) => D.host.views?.().includes(k)).map(([k, t]) =>");
+  js = zamijeni("js", js, "    q.addEventListener('input', trazi);",
+    "    if (!c.root.querySelector('[data-pogled]')) c.root.querySelector('.su-pogledi')?.remove();\n    q.addEventListener('input', trazi);");
+  js = zamijeni("js", js, "  g.replaceChildren(n);",
+    "  // Radnje starog zaglavlja premještaju se s osluškivačima, bez kopije logike: reprodukcija ostaje u zaglavlju, a izbornik\n" +
+    "  // „Nastavnik” postaje prozor „Više” u stilu prozora uzora (dialog iz style.css), koji core.js i dalje otvara i zatvara svojim #d-teacher.\n" +
+    "  const stari = [...g.children].filter(el => el.matches('[data-sys=work-replay],[data-sys=teacher],#d-teacher,[data-sys=role]'));\n" +
+    "  const fokus = document.activeElement;\n" +
+    "  let preselio = false;\n" +
+    "  g.replaceChildren(n);\n" +
+    "  const alati = n.querySelector('.su-alati');\n" +
+    "  const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');\n" +
+    "  let povrat = stari.find(el => el.dataset.sys === 'work-replay');\n" +
+    "  // Fokus se vraća samo ako je upravo fokusirani element premješten; polju u kojem nastavnik piše fokus se ne dira.\n" +
+    "  preselio = !!fokus && stari.some(el => el === fokus || el.contains(fokus));\n" +
+    "  for (const el of stari) {\n" +
+    "    if (el === meni || (meni && el === povrat)) continue;\n" +
+    "    if (el === tipka) { el.querySelectorAll('svg').forEach(s => s.remove()); const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); el.classList.add('su-vise-gumb'); }\n" +
+    "    alati.before(el);\n" +
+    "  }\n" +
+    "  if (meni && tipka) {\n" +
+    "    const okno = document.createElement('dialog');\n" +
+    "    okno.className = 'su-vise';\n" +
+    "    okno.setAttribute('aria-labelledby', 'su-vise-naslov');\n" +
+    "    meni.insertAdjacentHTML('afterbegin', `<div class=\"modal-title\"><h2 id=\"su-vise-naslov\">Više</h2><button type=\"button\" class=\"su-vise-x\" aria-label=\"Zatvori Više\" title=\"Zatvori\">${icon('X', 19)}</button></div>`);\n" +
+    "    const tijelo = document.createElement('div');\n" +
+    "    tijelo.className = 'modal-body';\n" +
+    "    // Radnje u prozoru su redovi kao „Za ovaj rad” u uzoru: ikona, naziv, strelica; bilješke idu ispod popisa kao sitan tekst.\n" +
+    "    // „Reprodukcija rada” u zaglavlju i redak „Reprodukcija” u izborniku otvaraju isto (host.replay za odabrani odlomak): u prozoru ostaje jedan redak.\n" +
+    "    const redReplay = meni.querySelector('[data-sys=replay], [data-do=wr-replay]');\n" +
+    "    if (povrat && redReplay) { if (redReplay.dataset.sys === 'replay') redReplay.disabled = povrat.disabled; povrat.remove(); povrat = null; }\n" +
+    "    if (povrat) { povrat.classList.remove('d-work-replay'); meni.querySelector('.modal-title').after(povrat); }\n" +
+    "    for (const r of meni.querySelectorAll('button:not(.su-vise-x)')) {\n" +
+    "      const ikona = r.querySelector('svg'), naziv = r === povrat || r.dataset.sys === 'replay' ? 'Reprodukcija rada' : r.textContent.replace(/\\s+/g, ' ').trim();\n" +
+    "      r.textContent = '';\n" +
+    "      const b = document.createElement('b'), s = document.createElement('span');\n" +
+    "      b.textContent = naziv; s.append(b);\n" +
+    "      if (ikona) r.append(ikona);\n" +
+    "      r.append(s); r.insertAdjacentHTML('beforeend', icon('ChevronRight', 15)); r.classList.add('su-red');\n" +
+    "    }\n" +
+    "    meni.append(...meni.querySelectorAll('.d-note'));\n" +
+    "    tijelo.append(meni);\n" +
+    "    okno.append(tijelo);\n" +
+    "    alati.before(okno);\n" +
+    "    // #d-teacher.hidden vodi core.js (klik na gumb, Esc); prozor samo prati to stanje.\n" +
+    "    const uskladi = () => {\n" +
+    "      if (!meni.hidden && !okno.open) okno.showModal();\n" +
+    "      else if (meni.hidden && okno.open) { okno.close(); setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) (tipka.isConnected ? tipka : document.querySelector('[data-sys=teacher]'))?.focus(); }); }\n" +
+    "    };\n" +
+    "    new MutationObserver(uskladi).observe(meni, { attributes: true, attributeFilter: ['hidden'] });\n" +
+    "    // Esc, X i klik na pozadinu zatvaraju prozor u istom koraku, prije nego što fokus ponovno dobije gumb „Više” (modalni prozor odbija fokus izvan sebe);\n" +
+    "    // izbornik se zatvara istim klikom na gumb kao i prije, pa core.js zna njegovo stanje.\n" +
+    "    const zatvori = vrati => { if (okno.open) okno.close(); if (!meni.hidden) tipka.click(); const zivi = () => tipka.isConnected ? tipka : document.querySelector('[data-sys=teacher]'); if (vrati) zivi()?.focus(); setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) zivi()?.focus(); }); };\n" +
+    "    okno.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zatvori(true); } });\n" +
+    "    meni.querySelector('.su-vise-x').addEventListener('click', e => { e.stopPropagation(); zatvori(true); });\n" +
+    "    okno.addEventListener('click', e => { if (e.target === okno) zatvori(true); });\n" +
+    "    // Radnja iz prozora zatvara prozor (modalni prozor ne smije ostati nad radom); fokus tada ostaje gdje ga je radnja postavila.\n" +
+    "    // Prozor se zatvara prije nego što radnja (core.js) fokusira svoj element: modalni prozor odbija fokus izvan sebe.\n" +
+    "    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) { window.dispatchEvent(new Event('studio-menu-row')); okno.close(); setTimeout(() => zatvori(false)); } }, true);\n" +
+    "    // core.js može sam zatvoriti izbornik i tražiti fokus za gumb „Više”, što modalni prozor odbija: ako je fokus ostao bez mjesta, vraća se na gumb.\n" +
+    "    okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); const a = document.activeElement; if (!a || a === document.body) tipka.focus(); });\n" +
+    "  }\n" +
+    "  // Premještanje čvora oduzima mu fokus: ako je core.js upravo fokusirao premješteni gumb, vrati ga.\n" +
+    "  if (preselio && fokus.isConnected && document.activeElement !== fokus && !fokus.hidden) fokus.focus({ preventScroll: true });");
+
   // Isto svojstvo tekstnog čvora pod drugim imenom: no-direct-api čita ".data =" kao učitavanje izvora.
   js = zamijeni("js", js, "if (t.data.includes('\u00b7')) t.data = bezTocke(t.data);", "if (t.nodeValue.includes('\u00b7')) t.nodeValue = bezTocke(t.nodeValue);");
   js = "// Napravila skripta (node scripts/studio-nastavnik/slozi.mjs). Ne uređuj.\n// Izvor: docs/uzori/studio-nastavnik/studio-nastavnik.js; host, poruke i D30.boot() izrezani, jer ih daje live-host.js.\n" + js;

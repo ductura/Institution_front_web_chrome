@@ -72,6 +72,8 @@
           "Sveučilišni specijalistički studiji",
           "Prijediplomski studiji Ekonomskog fakulteta (zavrsni rad)",
           "Diplomski studiji Ekonomskog fakulteta",
+          "Integrirani prijediplomski i diplomski studij Ekonomija",
+          "Integrirani prijediplomski i diplomski studij Poslovna ekonomija",
           "Doktorski studij Ekonomskog fakulteta",
           "Stručni diplomski studij Računovodstvo, financijsko izvještavanje i revizija",
           "Opći profil fakulteta"
@@ -1091,6 +1093,7 @@
         "family": "biomed",
         "status": "partial",
         "programs": [
+          "Medicinsko laboratorijska dijagnostika",
           "Sveučilišni integrirani prijediplomski i diplomski studij Medicina",
           "Sveučilišni integrirani prijediplomski i diplomski studij Farmacija",
           "Sanitarno inženjerstvo",
@@ -1194,7 +1197,8 @@
           "Prijediplomski studiji EFST (zavrsni rad)",
           "Diplomski studiji EFST",
           "Studiji EFST (seminarski rad)",
-          "Sveučilišni specijalistički studiji Ekonomskog fakulteta u Splitu"
+          "Sveučilišni specijalistički studiji Ekonomskog fakulteta u Splitu",
+          "Doktorski studij Ekonomije i poslovne ekonomije"
         ]
       },
       {
@@ -1244,6 +1248,8 @@
         "family": "mixed",
         "status": "partial",
         "programs": [
+          "Studij teološko-religijskih znanosti",
+          "Integrirani filozofsko-teološki studij",
           "Diplomski studij (Katolički bogoslovni fakultet, Split)",
           "Doktorski studij Krscanstvo i suvremena kultura",
           "Doktorski studij Povijest teologije i krscanskih institucija"
@@ -1255,6 +1261,7 @@
         "family": "social",
         "status": "partial",
         "programs": [
+          "Kineziologija (sveučilišni studij)",
           "Diplomski studiji Kineziološkog fakulteta (Split)",
           "Doktorski studij Kineziologija"
         ]
@@ -1464,6 +1471,8 @@
         "family": "stem",
         "status": "partial",
         "programs": [
+          "Fizika",
+          "Fizika i informatika",
           "Diplomski studij Fizika i informatika (Osijek)"
         ]
       },
@@ -1473,6 +1482,10 @@
         "family": "social",
         "status": "partial",
         "programs": [
+          "Prijediplomski studij Edukacijska rehabilitacija",
+          "Diplomski studij Edukacijska rehabilitacija",
+          "Rani i predškolski odgoj i obrazovanje",
+          "Logopedija",
           "Diplomski/integrirani studiji FOOZOS",
           "Sveučilišni specijalistički studij Vođenje i upravljanje odgojno-obrazovnim ustanovama",
           "Poslijediplomski doktorski studij Obrazovne znanosti i perspektive obrazovanja"
@@ -1570,6 +1583,10 @@
         "family": "stem",
         "status": "partial",
         "programs": [
+          "Prehrambena tehnologija",
+          "Prehrambeno inženjerstvo",
+          "Znanost o hrani i nutricionizam",
+          "Procesno inženjerstvo",
           "Diplomski studiji PTFOS"
         ]
       },

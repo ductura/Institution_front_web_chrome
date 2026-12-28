@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V19-GRUPA: the student's team page mounted in jsdom with a test double for the client. Invented names only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,13 +51,14 @@ describe("TeamPage in the browser", () => {
   };
   const text = () => host.textContent ?? "";
   const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
+  const ownWork = () => host.querySelector(`a[href$="/student/radni-prostor/${A}"]`);
   const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
 
   it("shows the own team's members by name, a link to the own work and the contribution with its notice", async () => {
     const { call } = apiOf({ "student.work-team.get": () => ok(MEMBER_VIEW), "student.work-team-contribution.get": () => ok(READY) });
     await render(call);
     expect([...host.querySelectorAll("[data-testid=team-member]")].map((e) => e.textContent)).toEqual(["Ivo Babić", "Zora Vukić"]);
-    expect(host.querySelector<HTMLAnchorElement>("a.btn")!.getAttribute("href")).toContain(`/student/radni-prostor/${A}`);
+    expect(ownWork()?.textContent).toBe(t.openWork);
     expect(host.querySelector("[data-testid=contribution-notice]")!.textContent).toBe(t.contribution.notice);
     // By name, not by amount: Babić (12) comes before Vukić (9 000).
     expect([...host.querySelectorAll("[data-testid=contribution-member] strong")].map((e) => e.textContent)).toEqual(["Ivo Babić", "Zora Vukić"]);
@@ -77,19 +79,19 @@ describe("TeamPage in the browser", () => {
       await render(call);
       expect(text()).toContain("Članovi tima vide sadržaj i promjene zajedničkog rada.");
       expect(text()).not.toContain("Svaki član piše vlastiti dio rada");
-      if (view.state === "member") expect(host.querySelector("a.btn")?.textContent).toBe("Otvori zajednički rad");
+      if (view.state === "member") expect(ownWork()?.textContent).toBe("Otvori zajednički rad");
     }
   });
 
   it("says loading, unavailable, not found and 'not in a team' as different things", async () => {
     let d = apiOf({ "student.work-team.get": () => fail(503, "unavailable"), "student.work-team-contribution.get": () => fail(503, "unavailable") });
     await render(d.call);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.none.title);
     d = apiOf({ "student.work-team.get": () => fail(404, "not_found"), "student.work-team-contribution.get": () => fail(404, "not_found") });
     await render(d.call);
     expect(text()).toContain(t.gone);
-    expect(text()).not.toContain(t.unavailable);
+    expect(text()).not.toContain(besideRetry(t.unavailable));
     d = apiOf({ "student.work-team.get": () => ok({ state: "disabled" }), "student.work-team-contribution.get": () => ok({ state: "disabled" }) });
     await render(d.call);
     expect(host.querySelector("[data-testid=team-disabled]")).not.toBeNull();
@@ -98,7 +100,7 @@ describe("TeamPage in the browser", () => {
   it("reads a failed contribution as an error and a pending one as 'not ready', never as an empty table", async () => {
     let d = apiOf({ "student.work-team.get": () => ok(MEMBER_VIEW), "student.work-team-contribution.get": () => fail(503, "unavailable") });
     await render(d.call);
-    expect(text()).toContain(t.contribution.unavailable);
+    expect(text()).toContain(besideRetry(t.contribution.unavailable));
     expect(host.querySelector("[data-testid=contribution-table]")).toBeNull();
     d = apiOf({ "student.work-team.get": () => ok(MEMBER_VIEW), "student.work-team-contribution.get": () => ok({ state: "pending" }) });
     await render(d.call);

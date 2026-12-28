@@ -5,6 +5,7 @@ import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { derivePageFormat, type Margins, type PageFormat } from "@/components/editor/pages/page-format";
 
 import type { RulesRead } from "../format-check/format-rules-port";
+import { captionPlacesOf } from "./caption-places";
 import { unitById, type RuleProfile } from "../rules/profiles";
 
 export function pageFormatOf(profile: RuleProfile | null): PageFormat {
@@ -52,6 +53,7 @@ export function facultyPageFormat(read: RulesRead): PageFormat | null {
   const source = restart ? section : intro ? start : undefined;
   return {
     ...format,
+    captions: captionPlacesOf(read.faculty),
     margins: margins ?? format.margins,
     numberStart: intro ? "intro" : format.numberStart,
     romanFront: restart ? record(front) && front.numbering === "roman" : format.romanFront,

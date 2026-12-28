@@ -15,7 +15,7 @@ describe("N-04 model", () => {
     expect(stateLine(sub({ submittedAt: "2026-11-05T20:14:00Z", afterDeadline: true, version: 1, record: "continuous" })))
       .toBe("Predano 5. 11. 2026. u 21:14, nakon roka, verzija 1, zapis je cjelovit");
     expect(stateLine(sub({ status: "writing" }))).toBe("U pisanju");
-    expect(stateLine(sub({ status: "not_submitted" }))).toBe("Nije predano");
+    expect(stateLine(sub({ status: "not_submitted" }))).toBe("Nije započelo");
     expect(stateLine(sub({ status: "unconfirmed" }))).toBe("Obavijest o zadatku još nije potvrđena");
   });
   it("leaves out what the read does not say", () => {

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
-import { allTools, openAllTools } from "./fixtures/bar-tool";
+import { allTools, openAllTools, pressTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -82,6 +82,19 @@ test("v4 with ductura-underline persists the selected text's underline across a 
   }
 });
 
+test("the palette runs underline while its button stands in the bar (NAR-1)", async ({ page }) => {
+  const { line, underline } = await openWork(page, true);
+  await expect(underline).toBeVisible();
+  await line.click({ clickCount: 3 });
+  await page.keyboard.press("Control+k");
+  const { search, list, dialog } = allTools(page);
+  await search.fill("podcrtano");
+  await expect(list.getByRole("option", { name: /^Podcrtano/ })).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(line.locator("u")).toHaveText(text);
+});
+
 test("v4 without the header keeps bold available and does not offer underline", async ({ page }) => {
   const { line, bold, underline } = await openWork(page, false);
   await line.click();
@@ -125,7 +138,7 @@ test("Više applies underline on a phone and undo and redo keep the original bol
 
   await line.click({ clickCount: 3 });
   await more.click();
-  await item.click();
+  await pressTool(page, item);
   await expect(menu).toBeHidden();
   await expect(line.locator("u")).toHaveText(text);
   await expect(line.locator("strong, b")).toHaveText(text);

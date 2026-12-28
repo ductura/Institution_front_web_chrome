@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { interviewMessages as text } from "./messages.hr";
-import type { InterviewPort, InterviewRead, InterviewWrite } from "./port";
+import { readOfPreparation, type InterviewPort, type InterviewRead, type InterviewWrite } from "./port";
 import StudentInterview from "./StudentInterview";
 
 const work = vi.hoisted(() => ({ current: null as unknown }));
@@ -39,13 +39,69 @@ describe("StudentInterview in the browser", () => {
 
   const render = async (node: ReturnType<typeof h>) => { await act(async () => { root?.render(node); }); };
   const type = async (value: string) => {
+    if (!host.querySelector("textarea")) await act(async () => { host.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
     const area = host.querySelector("textarea") as HTMLTextAreaElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
   };
-  const sendButton = () => [...host.querySelectorAll("button")].find((b) => /objašnjenj/.test(b.textContent ?? "")) as HTMLButtonElement;
+  const sendButton = () => [...host.querySelectorAll("button")].find((b) => !b.hasAttribute("aria-expanded") && (b.textContent === text.send || b.textContent === text.sending)) as HTMLButtonElement;
+
+  it("matches the teacher's references and keeps an answer with its question when the list changes", async () => {
+    const at = "2026-11-20T10:00:00.000Z";
+    const question = (id: string, paragraphRef: string | null) => ({
+      id, paragraphRef, questionText: "Kako ste to provjerili?", createdAt: at, mine: false,
+    });
+    const first = question("first", "7");
+    const second = question("second", "p-3");
+    const general = question("general", null);
+    const preparation = {
+      invitedAt: at, heldOn: null, appointment: null, questions: [first, general, second],
+      explanations: [{ id: "answer", questionId: second.id, text: DRAFT, createdAt: at }],
+    };
+    const { port } = portWith(async () => ({ kind: "unavailable" }));
+    const show = async (data: Parameters<typeof readOfPreparation>[0], key: string) => {
+      await render(h(StudentInterview, { key, port, documentId: "doc-1", initial: readOfPreparation(data) }));
+      return [...host.querySelectorAll("ol > li")];
+    };
+    expect(await show({ ...preparation, invitedAt: null }, "hidden")).toHaveLength(0);
+    expect(host.textContent).not.toContain(second.questionText);
+    expect(host.textContent).not.toContain("p-3");
+    const rows = await show(preparation, "invited");
+    const labels = ["Opće pitanje", "Odlomak 7", "p-3"];
+    expect(rows.map(row => row.querySelector("p")?.textContent)).toEqual(labels);
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(rows.map(row => row.textContent?.includes(DRAFT))).toEqual([false, false, true]);
+    for (const [i, row] of rows.entries()) {
+      const open = row.querySelector<HTMLButtonElement>("button[data-opens]")!;
+      const about = `${labels[i]}, ${second.questionText}`;
+      expect(open.textContent).toContain(about);
+      await act(async () => open.click());
+      expect(host.querySelectorAll("textarea")).toHaveLength(1);
+      const area = row.querySelector("textarea")!;
+      expect(area.labels?.[0]?.textContent).toContain(about);
+      expect(document.activeElement).toBe(area);
+    }
+    const changed = await show({ ...preparation, questions: [second, first] }, "reload");
+    expect(changed.map(row => row.querySelector("p")?.textContent)).toEqual(["p-3", "Odlomak 7"]);
+    expect(changed.map(row => row.textContent?.includes(DRAFT))).toEqual([true, false]);
+  });
+
+  it("removes the previous document's questions while checking the next invitation", async () => {
+    const port: InterviewPort = {
+      read: async id => id === "doc-1" ? READY : new Promise<InterviewRead>(() => {}),
+      explain: vi.fn(),
+    };
+    const page = (documentId: string) => {
+      work.current = { kind: "document", assignmentId: "zadatak-1", documentId };
+      return h(StudentInterviewPage, { assignmentId: "zadatak-1", port });
+    };
+    await render(page("doc-1"));
+    expect(host.textContent).toContain(READY.questions[0]!.text);
+    await render(page("doc-2"));
+    expect(host.textContent).not.toContain(READY.questions[0]!.text);
+  });
 
   it("keeps the clicked button focusable and busy while the server has not answered, then announces the outcome", async () => {
     let answer!: (w: InterviewWrite) => void;
@@ -65,6 +121,22 @@ describe("StudentInterview in the browser", () => {
     expect(host.querySelector('[role="status"]')).toBe(status);
     expect(status?.textContent).toBe(text.sent);
     expect(host.textContent).toContain(DRAFT);
+  });
+
+  it("opens one explanation field at a time on touch and keeps the draft of a closed one", async () => {
+    const { port } = portWith(async () => ({ kind: "unavailable" }));
+    await render(h(StudentInterview, { port, documentId: "doc-1" }));
+    const rows = () => [...host.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+    expect(host.querySelector("textarea")).toBeNull();
+    await type(DRAFT);
+    await act(async () => { rows()[0]!.click(); });
+    expect(host.querySelectorAll("textarea")).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
+    await act(async () => { rows()[0]!.click(); });
+    expect(host.querySelector("textarea")!.value).toBe(DRAFT);
+    await act(async () => { host.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(document.activeElement).toBe(rows()[0]);
   });
 
   it("a send answered 401 goes to sign-in, 404 to not found, and 403 reads the talk again", async () => {

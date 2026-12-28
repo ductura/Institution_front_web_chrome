@@ -4,6 +4,8 @@
  * (added / duplicates / rejected) is always shown whole and nothing is cut silently.
  */
 import { parseReferences, type Author, type RefRecord } from "../student/import-refs";
+import { parseCslJson } from "./parse-csl";
+export { parseCslJson };
 import type { ApiCall } from "../../../shared/api-call.ts";
 
 export type LiteratureFormat = "bibtex" | "ris" | "csl-json";
@@ -50,40 +52,6 @@ export type Preview =
 
 const authorText = (a: Author) => (a.kind === "person" ? [a.family, a.given].filter(Boolean).join(", ") : a.name);
 
-function cslAuthor(v: unknown): Author | null {
-  if (typeof v !== "object" || v === null) return null;
-  const o = v as Record<string, unknown>;
-  const s = (k: string) => (typeof o[k] === "string" ? (o[k] as string).trim() : "");
-  if (s("family")) return { kind: "person", family: s("family"), given: s("given") };
-  return s("literal") ? { kind: "organization", name: s("literal") } : s("name") ? { kind: "organization", name: s("name") } : null;
-}
-
-/** CSL-JSON: an array of items, or one item; `null` when the text is not JSON of that shape. */
-export function parseCslJson(text: string): RefRecord[] | null {
-  let data: unknown;
-  try { data = JSON.parse(text.replace(/^﻿/, "")); } catch { return null; }
-  const items = Array.isArray(data) ? data : typeof data === "object" && data !== null ? [data] : null;
-  if (!items) return null;
-  const out: RefRecord[] = [];
-  for (const item of items) {
-    if (typeof item !== "object" || item === null) return null;
-    const o = item as Record<string, unknown>;
-    const str = (k: string) => (typeof o[k] === "string" ? (o[k] as string).trim() : undefined) || undefined;
-    const people = (k: string) => (Array.isArray(o[k]) ? (o[k] as unknown[]).map(cslAuthor).filter((a): a is Author => a !== null) : []);
-    const parts = (o.issued as { "date-parts"?: unknown } | undefined)?.["date-parts"];
-    const rawYear = Array.isArray(parts) && Array.isArray(parts[0]) ? parts[0][0] : undefined;
-    const year = typeof rawYear === "number" ? rawYear : typeof rawYear === "string" && /^\d{4}$/.test(rawYear) ? Number(rawYear) : undefined;
-    const kind = str("type") ?? "";
-    out.push({
-      type: kind === "article-journal" || kind === "article" ? "article" : kind === "chapter" ? "chapter" : kind === "webpage" ? "web" : "book",
-      authors: people("author"), editors: people("editor"), year, title: str("title"),
-      ...(kind === "chapter" ? { bookTitle: str("container-title") } : { journal: str("container-title") }), volume: str("volume"), issue: str("issue"), pages: str("page"),
-      publisher: str("publisher"), place: str("publisher-place"), url: str("URL"),
-    });
-  }
-  return out;
-}
-
 /** What a file seems to hold. A record without a title, an author or a year is marked: the server would refuse it. */
 export function previewFile(text: string, format: LiteratureFormat): Preview {
   const records = format === "csl-json" ? parseCslJson(text) : parseReferences(text);
@@ -109,7 +77,7 @@ export function previewFile(text: string, format: LiteratureFormat): Preview {
   return { kind: "ok", rows, usable: rows.length - problems, problems };
 }
 
-// ── The server calls (student.work-sources.import.post / export.get) ─────────────────────────────────────────
+// ── The server calls (student.work-source-records.import.post / export.get) ─────────────────────────────────────────
 
 export type RejectReason = "missing_title" | "missing_author" | "missing_field" | "unsupported_type" | "invalid_record" | "list_full";
 export type ImportReport = {
@@ -122,7 +90,7 @@ export type ExportOutcome =
   | { readonly kind: "done"; readonly fileName: string; readonly count: number; readonly text: string }
   | { readonly kind: "signedOut" | "notFound" | "tooLarge" | "invalid" | "unavailable" };
 
-export type LiteratureCall = ApiCall<"student.work-sources.import.post" | "student.work-sources.export.get">;
+export type LiteratureCall = ApiCall<"student.work-source-records.import.post" | "student.work-sources.export.get">;
 
 const REASONS: readonly string[] = ["missing_title", "missing_author", "missing_field", "unsupported_type", "invalid_record", "list_full"];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -131,7 +99,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export async function importLiterature(call: LiteratureCall, assignmentId: string, format: LiteratureFormat, text: string): Promise<ImportOutcome> {
   if (text.length > MAX_TEXT) return { kind: "tooLarge" };
   try {
-    const a = await call("student.work-sources.import.post", { params: { assignmentId }, query: undefined, body: { format, text } });
+    const a = await call("student.work-source-records.import.post", { params: { assignmentId }, query: undefined, body: { format, text } });
     if (a.status === 401) return { kind: "signedOut" };
     if (a.status === 404) return { kind: "notFound" };
     if (a.status === 413) return { kind: "tooLarge" };

@@ -34,7 +34,8 @@ const Cells = memo(function Cells({ table }: { table: TableState }) {
 
 type Drag = { id: number; index: number; x: number; full: number; start: readonly number[] };
 
-function Preview({ table, close }: { table: TableState; close: () => void }) {
+/** v4 and v5 have no column-width field. Keep the experiment in the dialog. */
+export function ColumnPreview({ table, close }: { table: TableState; close: () => void }) {
   const count = table.rows[0]!.length;
   const [widths, setWidths] = useState<readonly number[]>(() => Array<number>(count).fill(100));
   const drag = useRef<Drag | null>(null);
@@ -87,14 +88,4 @@ function Preview({ table, close }: { table: TableState; close: () => void }) {
       </div>
     </div>
   </Dialog>;
-}
-
-/** v4 and v5 have no column-width field. Keep the experiment in the dialog. */
-export function ColumnPreview({ table }: { table: TableState }) {
-  const [snapshot, setSnapshot] = useState<TableState | null>(null);
-  if ((table.rows[0]?.length ?? 0) < 2) return null;
-  return <>
-    <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => setSnapshot(table)}>{t.previewTitle}</Button>
-    {snapshot && <Preview table={snapshot} close={() => setSnapshot(null)} />}
-  </>;
 }

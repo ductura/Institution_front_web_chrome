@@ -12,6 +12,13 @@ const entries: MenuEntry[] = [
 ];
 
 describe("context menu rules (UI-6C)", () => {
+  it("goes along the colours, which stand side by side, with the sideways arrows too", () => {
+    const colours: MenuEntry[] = [{ kind: "item", id: "none", label: "bez boje", swatch: null }, { kind: "item", id: "a", label: "a", swatch: "#fff3a3" }, { kind: "item", id: "b", label: "b" }];
+    expect(menuFocusTarget(colours, 0, "ArrowRight")).toBe(1);
+    expect(menuFocusTarget(colours, 1, "ArrowLeft")).toBe(0);
+    expect(menuFocusTarget(colours, 2, "ArrowRight")).toBeNull();
+  });
+
   it("lists only enabled items as focusable", () => {
     expect(enabledIndexes(entries)).toEqual([1, 3]);
   });

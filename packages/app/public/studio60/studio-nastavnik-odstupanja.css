@@ -4,3 +4,20 @@
    --cta-fill, --cta-fill-hover i --cta-fill-ink iz packages/ui/src/tokens/tokens.css. */
 :root[data-theme=light]{--btn:#2a2822;--btn-hover:#45423a;--btn-text:#f7f3ea}
 :root[data-theme=light] .d30 .su-naslov,:root[data-theme=light] .d30 .d-intro h1,:root[data-theme=light] .d30 .su-pocetna h2,:root[data-theme=light] .d30 .d-content h2,:root[data-theme=light] .d30 .sn-pitanje h2{font-family:var(--ui);font-weight:560}
+
+/* „Više” je tekstni gumb kao X u uzoru; aktivna površina je 44 px, a vidljiva visina ostaje kao kod X. */
+.d30 .su-glava .su-vise-gumb{position:relative;padding:0 11px}
+.d30 .su-glava .su-vise-gumb::after{content:"";position:absolute;inset:-5px 0}
+/* „Više” je prozor u stilu prozora uzora (dialog iz style.css). Izbornik #d-teacher iz core.js u njemu nije iskočni sloj, pa se vraća u tok.
+   Naslov, redovi i bilješke imaju isti lijevi rub; redovi su isti obrazac kao „Za ovaj rad” (.su-red). */
+.d30 .su-glava .su-vise .d-teacher{position:static;width:auto;max-height:none;overflow:visible;background:none;border:0;border-radius:0;box-shadow:none;padding:0;display:block}
+.d30 .su-glava .su-vise .modal-body{padding:0 20px 16px}
+.d30 .su-glava .su-vise .modal-title{padding:14px 0 10px;margin:0 -20px 4px;padding-inline:20px;gap:12px;border-bottom:0}
+.d30 .su-glava .su-vise .modal-title .su-vise-x{width:44px;height:44px;margin-right:-12px;padding:0}
+.d30 .su-glava .su-vise .d-teacher .su-red{padding-inline:0}
+.d30 .su-glava .su-vise .d-teacher .su-red[hidden]{display:none}
+.d30 .su-glava .su-vise .d-note{margin:0;padding:6px 0 0;color:var(--muted);font-size:.84rem;line-height:1.4}
+.d30 .su-glava .su-vise .d-note:first-of-type{padding-top:14px}
+.d30 .su-glava .su-vise .d-note:empty{display:none}
+/* Redak u „Više” ima visinu retka prototipa (50 px, dodir od najmanje 44 px); core.css (.d-teacher button, 40 px) ga inače nadjača. */
+.d30 .su-glava .su-vise .d-teacher .su-red{min-height:50px}
