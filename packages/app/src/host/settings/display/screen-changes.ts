@@ -2,9 +2,9 @@
 // Features schedule their measurements in the next frame, never in the observer.
 type Listener={refresh:(records:MutationRecord[])=>void;attributes:Set<string>;text:boolean};
 const subscriptions=new Set<Listener>();
-const common=["hidden","inert","aria-hidden","role","disabled","aria-disabled","data-page","data-editor-chrome","data-student-tools","contenteditable","data-work-scroll","data-sidebar"];
+const common=["hidden","inert","aria-hidden","role","disabled","aria-disabled","data-page","data-editor-chrome","data-student-tools","contenteditable","data-work-scroll","data-sidebar","data-side-shell-nav","data-submitted-text","data-submitted-editor","data-node-view-wrapper"];
 const excluded=".appearancePanel,.quickAppearance,[data-element-editor],.iconSpotlight,.iconPrompt,.iconStudio,aside,nav,[data-sidebar],[data-side-shell-nav],[role=navigation]";
-const authored="[contenteditable]:not([contenteditable=false]),.ProseMirror,[data-node-view-wrapper],[data-submitted-text],[data-submitted-editor],[data-work-scroll]";
+export const authored="[contenteditable]:not([contenteditable=false]),.ProseMirror,[data-node-view-wrapper],[data-submitted-text],[data-submitted-editor],[data-work-scroll]";
 let observer:MutationObserver|undefined;
 let options="";
 const settledEvents=["animationend","animationcancel","transitionend","transitioncancel"];

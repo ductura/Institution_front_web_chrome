@@ -159,6 +159,10 @@ it.each([390, 1440])("opens live Studio destinations including hidden panels at 
 
 it.each([320, 1440])("keeps live sessions separate from submitted replays at %i px", width => {
   mount(width);
+  const markers = Array.from(document.querySelectorAll("[data-student-tools] [data-appearance-element]"), tool => tool.getAttribute("data-appearance-element"));
+  expect(markers).toContain("reader-history");
+  expect(markers).toContain("reader-scale");
+  expect(new Set(markers).size).toBe(markers.length);
   click(/^Povijest rada$/);
   expect(Array.from(document.querySelectorAll("dialog a"), link => link.getAttribute("href"))).toEqual([
     "/test/reprodukcija", "/test/reprodukcija?predano=3",

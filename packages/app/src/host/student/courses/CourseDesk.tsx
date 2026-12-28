@@ -75,14 +75,14 @@ function CoursePanel({ item, slot, now, base, reader, kept }: { item: Item; slot
       <div className={look.top}>
         <div><h2>{course.name}</h2>{facts === "" ? null : <p className={look.course}>{facts}</p>}</div>
         {next === null ? null : (
-          <p className={look.when}><b>{due === null ? (next.revision ? null : home.mz.noDue) : due.text.charAt(0).toUpperCase() + due.text.slice(1)}</b>
+          <p className={look.when} data-appearance-element="course-deadline"><b>{due === null ? (next.revision ? null : home.mz.noDue) : due.text.charAt(0).toUpperCase() + due.text.slice(1)}</b>
             {Date.parse(next.dueAt) ? <>{weekdayOf(next.dueAt)?.full}, {shortDateTime(next.dueAt)}</> : null}</p>
         )}
         <div className={look.pin}><PinButton href={`/student/moji-kolegiji/${encodeURIComponent(course.id)}`} label={course.name} /></div>
       </div>
       {sheet === undefined ? null : <TaskSheet key={sheet.id} row={sheet} reader={reader} href={appHref(base, rowRoute(sheet))} />}
       <div className={look.act}>
-        <div>
+        <div data-appearance-element="course-progress">
           {rows.length === 0 ? <p>{t.noTasks}</p> : !item.known ? <p>{home.stateUnknown}</p> : (
             <><p><b>{sentOf(item)}</b></p><div className={look.bar} aria-hidden="true"><i ref={bar} /></div></>
           )}

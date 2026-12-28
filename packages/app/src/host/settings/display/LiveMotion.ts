@@ -1,3 +1,4 @@
+import {authored} from "./screen-changes";
 import { play, standard, type Part } from "./motion-catalogue";
 
 export const toggles = '[role=checkbox],[role=switch],[data-motion-toggle]';
@@ -27,12 +28,12 @@ export function targets(part: Part) {
     const scope = selector.startsWith("dialog") ? document : page;
     for (const el of scope.querySelectorAll<HTMLElement>(selector)) {
       if (results.length >= 250) break;
-      if (el.closest('.appearancePanel,.quickAppearance,[inert],[hidden],[disabled],[aria-hidden=true],[aria-disabled=true],.editor-surface,[contenteditable=true],aside,nav,[data-element-editor]') ||
-          results.some(item => item.el === el) || el.offsetWidth < 4 || el.offsetHeight < 2) continue;
+      if (el.closest(authored+',.appearancePanel,.quickAppearance,[inert],[hidden],[disabled],[aria-hidden=true],[aria-disabled=true],.editor-surface,[data-sidebar],[data-side-shell-nav],[role=navigation],aside,nav,[data-element-editor]') ||
+          results.some(item => item.el === el) || el.offsetWidth < 4 || el.offsetHeight < 2 || getComputedStyle(el).visibility !== "visible") continue;
       const labelled = document.getElementById(el.getAttribute("aria-labelledby") || "");
       const name = (el.getAttribute("aria-label") || labelled?.textContent || el.getAttribute("title") || el.getAttribute("placeholder") ||
         (el instanceof HTMLInputElement && el.labels?.[0]?.textContent?.trim()) ||
-        el.querySelector("h2,h3")?.textContent || el.firstChild?.nodeValue?.trim() || el.innerText ||
+        el.querySelector("h2,h3")?.textContent || el.firstChild?.nodeValue?.trim() || el.innerText || el.textContent ||
         (part === "loading" ? "Traka napretka" : "")).trim().replace(/\s+/g," ").slice(0,58);
       if (name) results.push({ el, name });
     }

@@ -117,3 +117,29 @@ it("updates the open picker 30 → 31 → 30, discards a missing target and keep
     expect(count()).toContain("(1)");
   }finally{act(()=>root.unmount());vi.restoreAllMocks();Object.assign(HTMLDialogElement.prototype,{showModal,close});localStorage.removeItem("studio-test.elements");document.body.innerHTML="";}
 });
+it("recognises student results, expandable instructions, course data and questionnaire controls but not submitted work",async()=>{
+  document.body.innerHTML=`<main data-page="true">
+    <p role="status" data-appearance-element="published-grade">Rezultat</p>
+    <details><summary>Upute</summary></details>
+    <dl><dt>Rok</dt><dd>Danas</dd></dl>
+    <div role="group" aria-label="Prikaz"><input type="date"></div>
+    <table><caption>Elementi provjere</caption></table>
+    <textarea aria-label="Odgovor">Privatni odgovor</textarea>
+    <progress max="10" value="4"></progress>
+    <article data-submitted-text><h3>Tuđi rad</h3><dl></dl></article>
+    <div role="alert"><table></table></div>
+    <input type="password"><input type="file">
+  </main><footer></footer>`;
+  const root=createRoot(document.querySelector("footer")!);
+  function Probe(){return useElementStudio({storage:"studio-test",route:"/student/moji-kolegiji/primjer",role:"student",light:false}).layers;}
+  const prefs=Object.fromEntries(["card","summary","facts","group","field","table","progress","subtitle"].map(type=>[type,{size:17}]));
+  localStorage.setItem("studio-test.elements",JSON.stringify(prefs));
+  const tags=()=>[...document.querySelectorAll("[data-personal-element]")].map(e=>e.tagName);
+  try{
+    act(()=>root.render(h(Probe)));
+    expect(tags()).toEqual(["P","SUMMARY","DL","DIV","INPUT","TABLE","TEXTAREA","PROGRESS"]);
+    document.querySelector("input")!.type="hidden";
+    await vi.waitFor(()=>expect(tags()).not.toContain("INPUT"));
+    expect(localStorage.getItem("studio-test.elements")).toBe(JSON.stringify(prefs));
+  }finally{act(()=>root.unmount());localStorage.removeItem("studio-test.elements");document.body.innerHTML="";}
+});

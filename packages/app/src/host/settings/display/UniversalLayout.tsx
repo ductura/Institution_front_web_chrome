@@ -11,23 +11,40 @@ type Group={id:string;container:HTMLElement;rows:Row[];flow:string;offset:number
 type Plan={keys?:string[];order:number[];locked:number[];widths:number[];density?:"compact"|"airy"};
 type Layout=Record<string,Plan>;
 type Store=Record<string,Layout>;
-const skip='aside,nav,form,dialog,table,[contenteditable=true],[role=dialog],[role=alert],[role=toolbar],[role=tablist],.ProseMirror,.editor-surface,[data-editor-chrome],[data-task-desk],.appearancePanel,.quickAppearance,.regionLayout';
+const writing='[contenteditable]:not([contenteditable=false]),.ProseMirror,.editor-surface,[data-editor-chrome],[data-node-view-wrapper],[data-work-scroll],[data-submitted-text],[data-submitted-editor]';
+const navigation='aside,nav,[data-sidebar],[data-side-shell-nav],[role=navigation]';
+const skip=writing+','+navigation+',form,dialog,table,[role=dialog],[role=alert],[role=toolbar],[role=tablist],[data-task-desk],.appearancePanel,.quickAppearance,.regionLayout';
+const invisible='[hidden],[aria-hidden=true],[inert]';
+function visible(el:HTMLElement,checked:Set<HTMLElement>){
+  if(el.closest(skip+","+invisible)||el.parentElement?.closest("details:not([open])"))return false;
+  for(let node:HTMLElement|null=el;node;node=node.parentElement){
+    if(checked.has(node))return true;
+    const css=getComputedStyle(node);
+    if(css.display==="none"||css.visibility==="hidden")return false;
+  }
+  checked.add(el);
+  return true;
+}
 const blocks='section,article,[role=region],[data-card],[data-appearance-block],div:has(>h2,>h3,>header h2,>header h3)';
 const widths=[70,85,100];
 
 function discover(root:HTMLElement){
   const groups:Group[]=[];
   const candidates=new Set<HTMLElement>();
+  const checked=new Set([root]);
   for(const el of root.querySelectorAll<HTMLElement>(blocks)){
-    if(el.closest(skip+",[hidden]") || el.querySelector(skip+",h1") || !el.parentElement || getComputedStyle(el).display==="none")continue;
+    if(!el.parentElement||el.parentElement.closest("[data-appearance-block]")||!visible(el,checked)||el.querySelector("[data-appearance-group]"))continue;
+    const explicit=el.hasAttribute("data-appearance-block");
+    if(el.querySelector((explicit?writing+","+navigation:skip)+",h1"))continue;
     if(el.parentElement.matches("main,section,div,article,[role=main]"))candidates.add(el);
     if(candidates.size>=80)break;
   }
   for(const container of new Set([...candidates].map(el=>el.parentElement!))){
     const css=getComputedStyle(container);
-    const flow=css.display==="grid"?"grid":css.display==="flex"&&css.flexDirection==="column"?"column":css.display==="block"?"stack":"";
+    const stack=container.dataset.appearanceFlow==="stack";
+    const flow=stack?"stack":css.display==="grid"?"grid":css.display==="flex"&&css.flexDirection==="column"?"column":css.display==="block"?"stack":"";
     if(!flow)continue;
-    const children=Array.from(container.children);
+    const children=Array.from(container.children).filter(el=>!container.dataset.appearanceGroup||!el.matches(invisible));
     if(children.length>60)continue;
     let address="0";
     for(let node=container;node!==root&&node.parentElement;node=node.parentElement){
@@ -40,16 +57,18 @@ function discover(root:HTMLElement){
       const rows:Row[]=[];
       while(i<children.length&&movable(children[i]!)){
         const el=children[i++] as HTMLElement;
-        const text=el.querySelector("h2,h3,h4")?.textContent||el.getAttribute("aria-label")||"";
+        const text=el.getAttribute("aria-label")||el.querySelector(":scope > summary,h2,h3,h4")?.textContent||"";
         rows.push({el,id:rows.length,label:text.trim().replace(/\s+/g," ").slice(0,60)||"Odjeljak "+i});
       }
       // Only a prefix or suffix can move without changing the order of unrelated controls.
       const canMove=(start===0||i===children.length) && rows.every(({el})=>{
         const style=getComputedStyle(el);
         return !["absolute","fixed","sticky"].includes(style.position) && (!style.order||style.order==="0")
-          && (!style.gridRowStart||style.gridRowStart==="auto") && (!style.gridColumnStart||style.gridColumnStart==="auto");
+          && (stack||((!style.gridRowStart||style.gridRowStart==="auto") && (!style.gridColumnStart||style.gridColumnStart==="auto")));
       });
-      groups.push({id:address+"."+start,container,rows,flow:canMove?flow:"",offset:start===0?-rows.length:1});
+      const name=container.dataset.appearanceGroup;
+      const id=name&&/^[a-z][a-z-]{0,48}$/.test(name)?"group-"+name+"."+start:address+"."+start;
+      groups.push({id,container,rows,flow:canMove?flow:"",offset:start===0?-rows.length:1});
     }
   }
   return groups;
@@ -80,6 +99,25 @@ function reconcile(rows:Row[],saved?:Plan):Plan{
     locked:saved.locked.map(i=>previous[i]!).filter(i=>i>=0),
     widths:keys.map(item=>saved.widths[saved.keys!.indexOf(item)]??100)};
 }
+// When a conditional block is absent, editing its neighbours must not drop its saved settings.
+function retain(plan:Plan,keys:string[],saved?:Plan):Plan{
+  const previous=saved?.keys;
+  if(!saved||!previous)return {...plan,keys};
+  const missing=previous.filter(k=>k.startsWith("block-")&&!keys.includes(k));
+  if(!missing.length||keys.length+missing.length>60)return {...plan,keys};
+  const all=[...keys,...missing];
+  const order=[...plan.order],locked=[...plan.locked],widths=[...plan.widths];
+  for(const key of missing){
+    const from=previous.indexOf(key);
+    widths.push(saved.widths[from]!);
+    if(saved.locked.includes(from))locked.push(all.indexOf(key));
+  }
+  saved.order.forEach((v,i)=>{
+    const index=all.indexOf(previous[v]!);
+    if(index>=keys.length)order.splice(i,0,index);
+  });
+  return {keys:all,order,locked,widths};
+}
 function read(key:string):Store{
   const result:Store={};
   try{
@@ -89,7 +127,7 @@ function read(key:string):Store{
       if(!match||identify(match[2]!,match[1]).key+"#"+match[3]!==scope||!layout)continue;
       const safe:Layout={};
       for(const [id,p] of Object.entries(layout)){
-        if((id!=="frame"&&!/^[0-9.]{3,100}$/.test(id))||!Array.isArray(p?.order)||!Array.isArray(p.locked)||!Array.isArray(p.widths))continue;
+        if((id!=="frame"&&!/^[0-9.]{3,100}$/.test(id)&&!/^group-[a-z][a-z-]{0,48}\.\d{1,2}$/.test(id))||!Array.isArray(p?.order)||!Array.isArray(p.locked)||!Array.isArray(p.widths))continue;
         const n=p.order.length;
         if((id==="frame"?n!==1:!Array.isArray(p.keys)||p.keys.length!==n||!p.keys.every(k=>typeof k==="string"&&/^[a-z-]{1,60}\.\d{1,2}$/.test(k))||new Set(p.keys).size!==n)||!n||n>60||!initial(n).order.every(i=>p.order.includes(i))||p.widths.length!==n||!p.widths.every(w=>widths.includes(w)))continue;
         safe[id]={...(id==="frame"?{}:{keys:p.keys}),...(id==="frame"&&(p.density==="compact"||p.density==="airy")?{density:p.density}:{}),order:p.order,widths:p.widths,locked:p.order.filter(i=>p.locked.includes(i))};
@@ -154,10 +192,12 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
     function scan(){
       frame=0;
       clear?.();
-      const root=document.querySelector<HTMLElement>("main[data-page], [data-shell] > [data-page] main, main#sadrzaj, main, [role=main]");
-      if(!root || root.closest(skip)){show([]);allow(false);return;}
+      const checked=new Set<HTMLElement>();
+      const root=Array.from(document.querySelectorAll<HTMLElement>("main,[role=main]")).find(el=>visible(el,checked))
+        ??Array.from(document.querySelectorAll<HTMLElement>("[data-page=true]")).find(el=>!el.querySelector("main,[role=main]")&&visible(el,checked));
+      if(!root){show([]);allow(false);return;}
       const found=discover(root);
-      const page=root!.querySelector(".ProseMirror,.editor-surface,[data-editor-chrome],[contenteditable=true],aside,[data-sidebar]")?null:root!;
+      const page=root.querySelector(writing+",aside,[data-sidebar],[data-side-shell-nav]")?null:root;
       allow(!!page);
       clear=apply(found,layout??{},page);
       if(panel)show(found);
@@ -165,9 +205,9 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
     scan();
     const observer=watchScreen(()=>{
       if(!frame)frame=requestAnimationFrame(scan);
-    },["data-appearance-block","data-card","aria-label","class"],true);
+    },["data-appearance-block","data-appearance-group","data-appearance-flow","data-card","data-submitted-text","data-submitted-editor","aria-label","open","class"],true);
     return ()=>{observer.disconnect();cancelAnimationFrame(frame);clear?.();};
-  },[scope,enabled,panel,layout,screen.key]);
+  },[scope,enabled,panel,layout,screen.key,route]);
   function save(next:Layout,reverse=false){
     const store={...(state.key===key?state.store:read(key))};
     if(Object.keys(next).length)store[scope]=next;
@@ -204,9 +244,9 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
     {groups.map(({id,rows,flow})=>{
       const plan=reconcile(rows,layout?.[id]);
       function change(patch:Partial<Plan>){
-        const value={...plan,...patch,keys:tokens(rows)};
+        const value=retain({...plan,...patch},tokens(rows),layout?.[id]);
         const next={...layout,[id]:value};
-        if(!value.locked.length&&value.order.every((v,i)=>v===i)&&value.widths.every(w=>w===100))delete next[id];
+        if(value.keys?.length===rows.length&&!value.locked.length&&value.order.every((v,i)=>v===i)&&value.widths.every(w=>w===100))delete next[id];
         save(next);
       }
       const free=plan.order.filter(n=>!plan.locked.includes(n));

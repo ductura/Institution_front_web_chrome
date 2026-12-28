@@ -1,11 +1,11 @@
 "use client";
-import {watchScreen} from "./screen-changes";
+import {authored,watchScreen} from "./screen-changes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { targets, previewOnPage, toggles } from "./LiveMotion";
 import { groups, parts, play, reduced, standard, resolveMotion, curves, directions, durationMs, motionStyles, type Tuning, type Motion, type Part } from "./motion-catalogue";
 
 const page = '[data-shell] > [data-page="true"]';
-const excluded = '.quickAppearance,.appearancePanel,.editor-surface,[contenteditable=true],[data-shell] > aside,[data-shell] > nav';
+const excluded = authored+',.quickAppearance,.appearancePanel,.editor-surface,aside,nav,[data-sidebar],[data-side-shell-nav],[role=navigation],[data-element-editor]';
 const entries = {
   dialog: 'dialog[open],[role="dialog"]:not([hidden],[aria-hidden=true])',
   menu: '[role="menu"],[role="listbox"],details[open] > :not(summary)',
@@ -117,7 +117,7 @@ export function MotionPicker({ value, change }: { value: Motion; change: (next: 
     function schedule(){
       if(!frame)frame=requestAnimationFrame(()=>{frame=0;update();});
     }
-    const observer=watchScreen(schedule,["open","aria-busy","aria-label","aria-pressed","aria-expanded","title","placeholder","data-appearance-element","data-appearance-block","class"],true);
+    const observer=watchScreen(schedule,["open","aria-busy","aria-label","aria-pressed","aria-expanded","title","placeholder","data-appearance-element","data-appearance-block","data-appearance-card","aria-labelledby","aria-haspopup","data-motion-toggle","aria-selected","draggable","data-drop-target","href","type","class","style"],true);
     window.addEventListener("resize",schedule);
     return () => {
       observer.disconnect();

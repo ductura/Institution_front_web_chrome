@@ -122,3 +122,51 @@ it("retains a saved block on insertion, removal and replacement of main",async()
     expect(document.querySelector("[data-arranged-width]")?.textContent).toBe("Moji kolegiji");
   }finally{act(()=>root.unmount());localStorage.removeItem("adapt.regions");document.body.innerHTML="";}
 });
+
+it("keeps mentor collection settings while conditional sections disappear, and switches to the active teacher page",async()=>{
+  document.body.innerHTML='<main hidden><section>Old</section></main><main><div data-appearance-group="mentor-collections">'+
+    '<details data-appearance-block="dates"><summary>Rokovi</summary><section>Osoba</section></details>'+
+    '<details data-appearance-block="plan"><summary>Etape</summary></details>'+
+    '<details data-appearance-block="notes"><summary>Bilješke</summary></details></div>'+
+    '<div data-sidebar><section>Bočno</section></div><article data-submitted-text><section>Rad</section></article></main>';
+  const main=document.querySelector<HTMLElement>("main:not([hidden])")!;
+  const host=document.createElement("div");
+  const root=createRoot(host);
+  const mentoring="/nastavnik/radovi-uz-mentora";
+  let route=mentoring;
+  function Probe(){return useUniversalLayout({storage:"mentor",role:"teacher",route,enabled:true}).control;}
+  function render(){act(()=>root.render(h(Probe)));}
+  function choose(name:string,value:string){
+    const select=host.querySelector<HTMLSelectElement>('[aria-label="Širina, '+name+'"]')!;
+    act(()=>{select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));});
+  }
+  async function refresh(fn:()=>void){
+    await act(async()=>{fn();await new Promise(resolve=>setTimeout(resolve,65));});
+  }
+  try{
+    render();
+    expect(host.querySelectorAll(".regionRow")).toHaveLength(3);
+    const plan=main.querySelector<HTMLElement>('[data-appearance-block=plan]')!;
+    const notes=main.querySelector<HTMLElement>('[data-appearance-block=notes]')!;
+    choose("Etape","70");
+    await refresh(()=>plan.remove());
+    choose("Bilješke","85");
+    await refresh(()=>{main.prepend(document.createElement("header"));notes.before(plan);});
+    expect(plan.dataset.arrangedWidth).toBe("70");
+    expect(notes.dataset.arrangedWidth).toBe("85");
+    const mentor=main.innerHTML;
+    main.innerHTML='<div style="display:grid" data-appearance-group="teacher-dashboard" data-appearance-flow="stack">'+
+      '<section data-appearance-block="priorities" aria-label="Na redu"><div><h2>Naslov</h2></div></section>'+
+      '<section data-appearance-block="week" style="grid-column-start:2" aria-label="Ovaj tjedan"></section></div>';
+    route="/nastavnik/moji-kolegiji";render();
+    expect(host.querySelectorAll(".regionRow")).toHaveLength(2);
+    act(()=>host.querySelector<HTMLButtonElement>('[aria-label="Pomakni dolje, Na redu"]')!.click());
+    expect(main.firstElementChild?.getAttribute("data-arranged-group")).toBe("stack");
+    expect(main.querySelector("[data-arranged-width]")).toBeNull();
+    main.innerHTML=mentor;
+    route=mentoring;render();
+    act(()=>{window.dispatchEvent(new StorageEvent("storage",{key:"mentor.regions"}));});
+    expect(main.querySelectorAll("[data-arranged-width]")).toHaveLength(2);
+    expect(localStorage.getItem("mentor.regions")).not.toMatch(/Osoba|Naslov|Etape|Bilješke/);
+  }finally{act(()=>root.unmount());localStorage.removeItem("mentor.regions");document.body.innerHTML="";}
+});

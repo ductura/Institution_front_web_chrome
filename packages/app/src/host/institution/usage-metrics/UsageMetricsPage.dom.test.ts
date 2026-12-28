@@ -55,6 +55,7 @@ describe("PIL-KORISTENJE-WEB page", () => {
     const srv = fakeUsageServer();
     await show("admin", srv.call);
     expect(srv.calls).toEqual(["institution.usage-metrics.get"]);
+    expect([...host!.querySelectorAll("[data-appearance-field]")].map(el=>el.textContent)).toEqual([t.chartNote,t.flowsLead]);
     for (const part of [t.source, t.rounding, t.threshold(5), t.roleValue, t.studentFlow, t.teacherFlow, t.teacherFlowNote]) expect(text()).toContain(part);
     expect(text()).toContain("12.12.2026.");
     // One table per role chart, one per flow chart, the per-day table and the two flow tables.

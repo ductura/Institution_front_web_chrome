@@ -188,7 +188,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {bar !== null && !ownsSearch && !ended && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
         {!ended && owner && (ownMain || ownsSearch) && <EditorGlass key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
-        {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground account key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
+        {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground account key={owner} owner={owner} route={screenRoute} role={bar ?? role ?? "operator"} />}
         <WithPins>{(pins) => (
         <SideShell
           role={role}

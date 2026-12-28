@@ -37,17 +37,17 @@ const actionName = (action: string, title: string) => m.actionFor.replace("{acti
 
 function When({ row, now }: { row: TaskRow; now: number }) {
   if (row.kind === "predano") {
-    return <p className={styles.when}><b>{m.stamp}</b>{row.submitted ? <>{shortDateTime(row.submitted.submittedAt)}{row.submitted.afterDeadline ? <span> {m.afterDeadline}</span> : null}</> : null}</p>;
+    return <p className={styles.when} data-appearance-element="task-deadline"><b>{m.stamp}</b>{row.submitted ? <>{shortDateTime(row.submitted.submittedAt)}{row.submitted.afterDeadline ? <span> {m.afterDeadline}</span> : null}</> : null}</p>;
   }
   const days = daysTo(row.dueAt, now);
-  if (days === null) return <p className={styles.when}><b>{m.noDue}</b>{row.revision ? t.revisionState.toLowerCase() : null}</p>;
+  if (days === null) return <p className={styles.when} data-appearance-element="task-deadline"><b>{m.noDue}</b>{row.revision ? t.revisionState.toLowerCase() : null}</p>;
   const left = Date.parse(row.dueAt) - now;
   const minutes = Math.floor(left / 60_000);
   const lead = left < 0 ? m.passed : left < 86_400_000
     ? t.timeLeftHours.replace("{h}", String(Math.floor(minutes / 60))).replace("{m}", String(minutes % 60))
     : m.left.replace("{n}", hrCount(days, t.dayForms));
   const label = row.revision ? m.due.revision : row.extended ? m.due.extended : null;
-  return <p className={styles.when}><b>{lead}</b>{label ? <span>{label}, </span> : null}{weekdayOf(row.dueAt)?.full}, {shortDateTime(row.dueAt)}</p>;
+  return <p className={styles.when} data-appearance-element="task-deadline"><b>{lead}</b>{label ? <span>{label}, </span> : null}{weekdayOf(row.dueAt)?.full}, {shortDateTime(row.dueAt)}</p>;
 }
 
 function Words({ row, now, min, max }: { row: TaskRow; now: number; min: number | null; max: number | null }) {
@@ -131,7 +131,7 @@ function Instructions({ row, details, history, now, alone, onRetry }: { row: Tas
         <><p className={styles.quiet} role="alert">{t.detailsUnavailable}</p><button type="button" className={styles.link} onClick={onRetry}>{t.retry}</button></>
       ) : text === null ? (sent ? null : <p className={styles.told}>{t.detailsNone}</p>) : (
         <>
-          <p className={styles.text} data-short="">{text}</p>
+          <p className={styles.text} data-short="" data-appearance-element="task-instructions">{text}</p>
           <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => setOpen(true)}>{t.desk.openInstructions}{ICONS.arrow}</button>
           <Dialog open={open} sheet title={t.desk.instructionsFor.replace("{title}", row.title)} onClose={() => setOpen(false)}>
             {facts.length === 0 ? null : <dl className={styles.facts}>{facts.map(([name, value]) => <Fact key={name} name={name}>{value}</Fact>)}</dl>}
@@ -174,7 +174,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
       </div>
       {rest.shown && !compact ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
       <div className={styles.act}>
-        <div><Words row={row} now={now} min={ready?.min ?? null} max={ready?.max ?? null} /></div>
+        <div data-appearance-element="task-progress"><Words row={row} now={now} min={ready?.min ?? null} max={ready?.max ?? null} /></div>
         <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(action, row.title)}>{action}{ICONS.arrow}</a>
       </div>
       {row.revision && row.submitted ? (
@@ -212,7 +212,7 @@ export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: 
     <div data-slot="draft">
       <div className={styles.top}>
         <div><h2>{title}</h2><p className={styles.course}>{m.draftCourse}</p></div>
-        <p className={styles.when}><b>{m.noDue}</b>{m.draftNoDue}</p>
+        <p className={styles.when} data-appearance-element="task-deadline"><b>{m.noDue}</b>{m.draftNoDue}</p>
       </div>
       {compact ? null : <DraftSheet draft={draft} href={href} />}
       <div className={styles.act}>

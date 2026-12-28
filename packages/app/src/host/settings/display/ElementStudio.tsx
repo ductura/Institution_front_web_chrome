@@ -7,7 +7,7 @@ import "./element-studio.css";
 
 const kinds={
   task:"Zadatak",heading:"Naslov",subtitle:"Podnaslov",filter:"Filtar",field:"Polje",
-  button:"Gumb",link:"Poveznica",card:"Kartica",block:"Odjeljak",tool:"Alat editora",tab:"Kartica prikaza"
+  button:"Gumb",link:"Poveznica",card:"Kartica",block:"Odjeljak",tool:"Alat editora",tab:"Kartica prikaza",summary:"Sažetak",table:"Tablica",facts:"Podaci",group:"Grupa",progress:"Napredak"
 };
 type Kind=keyof typeof kinds;
 const limits={size:[12,32,16],radius:[0,32,12],pad:[0,24,8],gap:[0,24,0],opacity:[0,100,90],blur:[0,24,0],shadow:[0,40,0]} as const;
@@ -17,7 +17,13 @@ type Style=Partial<Record<keyof typeof limits,number>>&{ink?:string;paper?:strin
 type Rules=Record<string,Style>;
 type Target={el:HTMLElement;kind:Kind;id:string;name:string};
 const roots='main,[role=main],[data-page=true],[data-editor-chrome],[data-student-tools]';
-const selector='[data-appearance-element],h1,h2,h3,h4,h5,h6,button,a[href],input:is([type=search],[type=text],:not([type])),select,article,section,[data-card],[role=tab],[role=button],[role=heading],[role=article]';
+const groupSelector='fieldset,[role=radiogroup],[role=group]:is([aria-label],[aria-labelledby])';
+const fields='input:is([type=search],[type=text],[type=number],[type=date],[type=time],[type=datetime-local],:not([type])),textarea,select';
+const selector=[
+  '[data-appearance-element],[data-appearance-block],h1,h2,h3,h4,h5,h6,button,a[href],article,section,[data-card]',
+  '[role=tab],[role=button],[role=heading],[role=article],summary,table,[role=table],dl,progress,meter,[role=progressbar]',
+  fields,groupSelector
+].join(",");
 const writing='[data-work-scroll],[data-submitted-text],[data-submitted-editor],[contenteditable]:not([contenteditable=false]),.ProseMirror,[data-node-view-wrapper]';
 const skip=writing+',aside,nav,dialog,[role=dialog],[role=navigation],[data-sidebar],[data-side-shell-nav],.appearancePanel,[role=alert],[aria-live=assertive],[data-element-editor],[hidden],[inert],[aria-hidden=true]';
 function surfaces(){
@@ -25,7 +31,7 @@ function surfaces(){
     !el.closest(skip) && (el.matches("[data-editor-chrome],[data-student-tools]") || !el.querySelector("[data-work-scroll]")));
 }
 function watch(schedule:()=>void,layout=false){
-  return watchScreen(schedule,["id","name","href","data-tool","data-appearance-element","data-appearance-block",
+  return watchScreen(schedule,["id","name","href","type","data-toolbar-action","data-tool","aria-labelledby","data-appearance-element","data-appearance-block",
     "data-card","aria-pressed",...(layout?["class","style","open","aria-label","title","placeholder"]:[])],layout);
 }
 function key(text:string){
@@ -53,14 +59,19 @@ function locate(screen:string,rules:Rules){
       if(tool && !el.matches("button,[role=button],a[href],select,[role=tab]"))continue;
       seen.add(el);
       const kind:Kind=tool?"tool":el.matches("li[data-kind]>button[id]")?"task":el.matches("h1,[role=heading][aria-level='1']")?"heading":
-        el.matches("h2,h3,h4,h5,h6,[role=heading]")?"subtitle":el.matches("input,select")?"field":el.matches("[role=tab]")?"tab":
-        el.matches("button[aria-pressed]")?"filter":el.matches("button,[role=button]")?"button":el.matches("a")?"link":el.matches("section")?"block":"card";
-      const label=el.getAttribute("aria-label")||el.getAttribute("placeholder")||el.getAttribute("title")||el.textContent||"";
+        el.matches("h2,h3,h4,h5,h6,[role=heading]")?"subtitle":el.matches(fields)?"field":el.matches("[role=tab]")?"tab":
+        el.matches("button[aria-pressed]")?"filter":el.matches("button,[role=button]")?"button":el.matches("a")?"link":
+        el.matches("section,[data-appearance-block]")?"block":el.tagName==="SUMMARY"?"summary":el.matches("table,[role=table]")?"table":
+        el.tagName==="DL"?"facts":el.matches(groupSelector)?"group":el.matches("progress,meter,[role=progressbar]")?"progress":"card";
+      const labelledBy=el.getAttribute("aria-labelledby")?.split(/\s+/)[0];
+      const label=el.getAttribute("aria-label")||(labelledBy&&document.getElementById(labelledBy)?.textContent)||
+        el.getAttribute("placeholder")||el.getAttribute("title")||
+        (kind==="field"?(el as HTMLInputElement).labels?.[0]?.textContent:el.textContent)||"";
       const name=label.trim().replace(/\s+/g," ").slice(0,42);
       // Future components can expose a non-personal, translation-independent key such as course-progress.
       const explicit=el.getAttribute("data-appearance-element");
       const custom=explicit&&/^[a-z][a-z0-9-]{0,63}$/.test(explicit)?explicit:null;
-      const stable=custom||el.getAttribute("data-tool")||(!/^[:_]/.test(el.id)&&el.id)||el.getAttribute("name");
+      const stable=custom||el.getAttribute("data-toolbar-action")||el.getAttribute("data-tool")||(!/^[:_]/.test(el.id)&&el.id)||el.getAttribute("name");
       let token=stable||region;
       if(!stable){
         for(let node:HTMLElement|null=el;node && node!==root;node=node.parentElement){

@@ -51,3 +51,13 @@ it("nedostupan poslužitelj nudi ponovni pokušaj, a ne sigurnosni ključ", asyn
   expect(keyLink()).toBeUndefined();
   expect([...host!.querySelectorAll("button")].map((b) => b.textContent)).toContain(t.retry);
 });
+
+it("exposes stable summary and chart controls without making event types or timestamps optional", async () => {
+  const event = { seq: 2, at: new Date().toISOString(), kind: "job.failed", requestId: null, accountKind: null, fields: {} };
+  await mount(() => Response.json({ events: [event], next: null }));
+  expect([...host!.querySelectorAll("[data-appearance-block]")].map(el => el.getAttribute("data-appearance-block"))).toEqual(["event-summary","event-chart"]);
+  const detail = host!.querySelector('[data-appearance-field="event-account"]');
+  expect(detail?.textContent).toContain(t.account);
+  expect(detail?.textContent).not.toContain(event.kind);
+  expect(detail?.querySelector("time")).toBeNull();
+});

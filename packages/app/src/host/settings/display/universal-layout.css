@@ -42,12 +42,12 @@ html .appearancePanel .regionControls button[aria-pressed=true] {
   box-shadow:inset 0 0 0 1px var(--panel-accent,currentColor);
 }
 html .appearancePanel .regionControls :disabled {opacity:.5; cursor:default;}
-html :is(main,[role=main])[data-region-size="70"] {
+html :is(main,[role=main],[data-page=true])[data-region-size="70"] {
   --main-w:760px;
   inline-size:min(760px,max(min(100%,340px),70%));
   margin-inline:auto;
 }
-html :is(main,[role=main])[data-region-size="85"] {
+html :is(main,[role=main],[data-page=true])[data-region-size="85"] {
   --main-w:960px;
   inline-size:min(960px,max(min(100%,340px),85%));
   margin-inline:auto;
@@ -73,4 +73,9 @@ html .regionLayout .regionFrame select {
 html [data-region-density] [data-arranged-group] {row-gap:var(--main-gap);}
 html [data-region-density]:not([data-arranged-group]):not([data-page]) > :is(section,article,[data-appearance-block]) + :is(section,article,[data-appearance-block]) {
   margin-block-start:var(--main-gap);
+}
+/* Only a user reorder replaces the dashboard's fixed grid cells with a stack. */
+html [data-appearance-flow=stack][data-arranged-group=stack] {
+  display:flex;
+  flex-direction:column;
 }
