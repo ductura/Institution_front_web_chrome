@@ -267,7 +267,7 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
                     if (work.kind==="submitted") setCompleted(true);
                     setState("sve");
                     pick(work,"keys");
-                  }}>{work.item.title}{work.row.words===undefined ? "" : " · Broj riječi " + wholeNumber(work.row.words)}</button>)}
+                  }}>{work.item.title}{work.row.words===undefined ? "" : ", Broj riječi " + wholeNumber(work.row.words)}</button>)}
               </section>;
             })}
           </details>}

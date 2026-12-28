@@ -30,6 +30,6 @@ export function ReleaseNotes(){
  {role==="admin"&&<p>Pregledajte <a href={appHref(base,"/ustanova/pravila-ai")}>pravila umjetne inteligencije</a> te rokove ovlasti u Korisnicima.</p>}
  {technical&&<p><a href={appHref(base,"/operater/upute")}>Upute za operatere</a></p>}
  {key&&<Button tone="quiet" onClick={mark}>Označi kao pročitano</Button>}
- <p role="status">{failed?"Datum čitanja nije moguće spremiti na ovom uređaju.":last&&Number.isFinite(Date.parse(last))?"Zadnje čitanje na ovom uređaju · "+new Date(last).toLocaleString("hr-HR"):""}</p>
+ <p role="status">{failed?"Datum čitanja nije moguće spremiti na ovom uređaju.":last&&Number.isFinite(Date.parse(last))?"Zadnje čitanje na ovom uređaju "+new Date(last).toLocaleString("hr-HR",{timeZone:"Europe/Zagreb"}):""}</p>
  </section>;
 }

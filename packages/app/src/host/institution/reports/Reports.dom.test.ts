@@ -159,7 +159,7 @@ it("shows active roles but withholds actions when a name is ambiguous", async ()
   await act(async () => host.querySelector("form")!.requestSubmit());
   expect(calls).toHaveLength(1);
   expect(calls[0]).toContain("state=active");
-  expect(host.textContent).toContain("Administrator · Nastavnik");
+  expect(host.textContent).toContain("Administrator, Nastavnik");
   expect(host.textContent).toContain("Više osoba ima isto ime");
   expect(host.textContent).not.toContain("Pregledaj rok");
 });

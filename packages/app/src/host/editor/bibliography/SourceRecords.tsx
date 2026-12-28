@@ -35,7 +35,7 @@ export function SourceRecords({assignmentId,editable}:{assignmentId:string;edita
  }
  return <div><Button tone="quiet" disabled={busy||active!==undefined} onClick={()=>void load()}>{rows?"Osvježi izvore na računu":"Izvori na računu"}</Button>
  {rows && <><p>Izvori za ovaj zadatak ({rows.length})</p>{rows.map(s=><div key={s.id}>
- <strong>{s.record.title}</strong> · {kinds[s.record.type]} {s.record.year}
+ <strong>{s.record.title}</strong>, {kinds[s.record.type]} {s.record.year}
  {!!s.missing.length && <p>Nedostaje {s.missing.map(f=>fields[f]).join(", ")}</p>}
  {editable && !s.requirement && active===undefined && <Button tone="quiet" disabled={busy} onClick={()=>choose(s)}>Uredi zapis</Button>}</div>)}
  {editable && (active===undefined?<Button disabled={busy} onClick={()=>choose(null)}>Dodaj izvor</Button>:<fieldset disabled={busy}>

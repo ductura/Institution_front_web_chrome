@@ -20,10 +20,10 @@ function Records({ call, work, base }: { call:CalendarCall; work:Work; base:stri
     if (!slots?.ok) result.push("Termini nisu dostupni.");
     else for (const slot of slots.body.slots) {
       const state = {requested:"Zahtjev",countered:"Prijedlog",confirmed:"Potvrđeno"}[slot.state];
-      result.push(state + " · " + new Date(slot.startsAt).toLocaleString("hr-HR",{timeZone:"Europe/Zagreb"}));
+      result.push(state + ", " + new Date(slot.startsAt).toLocaleString("hr-HR",{timeZone:"Europe/Zagreb"}));
     }
     if (!records?.ok) result.push("Zapisnici nisu dostupni.");
-    else for (const record of records.body.records) result.push(record.heldOn + " · " + record.topic + " · " + record.agreement);
+    else for (const record of records.body.records) result.push(record.heldOn + ", " + record.topic + ", " + record.agreement);
     set(result); wait(false);
   };
   return <div>
@@ -44,7 +44,7 @@ export function Consultations({client,base}:{client:(()=>CalendarCall)|undefined
     const result = await call("teacher.mentorships.get",{params:undefined,query:undefined,body:undefined}).catch(()=>null);
     if (!result?.ok) { say("Radovi nisu dostupni."); return; }
     const choices = result.body.works.flatMap(w => w.documentId && w.student
-      ? [{documentId:w.documentId,title:w.title+" · "+w.student.givenName+" "+w.student.familyName}] : []);
+      ? [{documentId:w.documentId,title:w.title+", "+w.student.givenName+" "+w.student.familyName}] : []);
     set(choices); say(choices.length ? "" : "Nema dostupnih mentoriranih radova.");
   };
   const work = works.find(w=>w.documentId===id);

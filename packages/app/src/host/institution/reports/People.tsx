@@ -75,7 +75,7 @@ function StudyStatus({roles=false}:{roles?:boolean}) {
     {found && found.more && <p>Suzite pretragu za ostale rezultate.</p>}
     {matches.map(user=>roles ? <UserDetail key={user.personId} user={user}/> : <div key={user.personId}>
       <Button tone="secondary" disabled={user.sameName} onClick={()=>check(user.personId)}>
-        {user.name.givenName} {user.name.familyName} · Provjeri status
+        {user.name.givenName} {user.name.familyName}, Provjeri status
       </Button>
       {user.sameName && <p>Više osoba ima isto ime. Pretražite prema oznaci osobe.</p>}
     </div>)}
@@ -90,7 +90,7 @@ function UserDetail({user}:{user:User}) {
   const name=user.name.givenName+" "+user.name.familyName;
   return <section key={version}>
     <strong>{name}</strong>
-    <p>{user.roles.map(role=>names[role]).join(" · ") || "Bez aktivne uloge"}</p>
+    <p>{user.roles.map(role=>names[role]).join(", ") || "Bez aktivne uloge"}</p>
     {info}
     {user.sameName ? <p>Više osoba ima isto ime. Izmjene nisu dostupne u rezultatima pretrage.</p> : <>
       {user.roles.filter(role=>role==="admin" || role==="teacher").map(role=><div key={role}>
@@ -103,7 +103,7 @@ function UserDetail({user}:{user:User}) {
 
 function StudentDetails({person,selected}:{person:string;selected:User|undefined}){
   const {version,info,reload}=useRefresh();
-  return <div>{info}<Report key={version} title={selected ? "Status studenta · "+selected.name.givenName+" "+selected.name.familyName : "Status studenta"} operation="institution.study-status.get" params={{ userId: person }}>{data => {
+  return <div>{info}<Report key={version} title={selected ? "Status studenta, "+selected.name.givenName+" "+selected.name.familyName : "Status studenta"} operation="institution.study-status.get" params={{ userId: person }}>{data => {
       const name=selected ? selected.name.givenName+" "+selected.name.familyName : person;
       if (data.status === null) return <><p>Još nema podataka o studiju.</p><ConfirmStudy userId={person} name={name} initial={null} reload={reload}/></>;
       const status = record(data.status);

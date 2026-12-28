@@ -46,7 +46,7 @@ export function CriterionTools({call,documentId,bound,criterionId,version}:Props
   }
   return <details><summary>Primjeri uz kriterij</summary>
     <Button disabled={busy} onClick={()=>void run(false)}>{items?"Osvježi primjere":"Prikaži primjere"}</Button>
-    {items?.map((e,i)=><p key={i}><strong>{e.title}</strong> · {e.text} · {e.why}</p>)}
+    {items?.map((e,i)=><p key={i}><strong>{e.title}</strong>, {e.text}, {e.why}</p>)}
     {items && items.length<8 && <fieldset disabled={busy}><legend>Novi primjer</legend>
       <Select label="Vrsta primjera" value={kind} onChange={e=>pick(e.target.value==="good"?"good":"problem")}
         options={[{value:"good",label:"Dobar primjer"},{value:"problem",label:"Za doradu"}]} />

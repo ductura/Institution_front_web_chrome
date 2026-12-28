@@ -25,7 +25,7 @@ function WorkPicker({base}:{base:Base}){
   const work=value.find(w=>w.workId===id);
   return <>
     <div className={styles.tools}>
-      <Select label="Odaberi rad" value={id} change={pick} options={new Map(value.map(w=>[w.workId,w.courseName+" · "+w.assignmentTitle]))}/>
+      <Select label="Odaberi rad" value={id} change={pick} options={new Map(value.map(w=>[w.workId,w.courseName+", "+w.assignmentTitle]))}/>
       {work && <a className={look.link} href={appHref(base,rowRoute({id:work.assignmentId,kind:work.state==="submitted"?"predano":"rad"}))}>{work.state==="submitted"?"Otvori predaju":"Otvori rad"}</a>}
     </div>
     {work && <Suspense key={work.workId} fallback={<p role="status">Učitavanje…</p>}>
