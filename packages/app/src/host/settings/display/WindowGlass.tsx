@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import { selected, type Palette } from "./PagePalette";
 
-const notices = ["Usklađene", "Istaknute", "Neutralne"] as const;
+const notices = ["Usklađene", "Istaknute", "Neutralne", "Obrubljene", "Tonirane", "Matirane"] as const;
 type Notice = typeof notices[number];
 type Optics = { transparency:number; blur:number; reflection:number; saturation:number; angle:number };
 export type Glass = Partial<Optics> & { noticeSize?:number; notice?: Notice; solid?: boolean };
@@ -21,7 +21,7 @@ function optics({transparency,blur=22,reflection=100,saturation=165,angle=165}:G
 }
 const valid = (n: unknown, max: number) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max ? n : undefined;
 export const readGlass = (row: Glass): Glass => ({
-  ...(row.noticeSize===90||row.noticeSize===115 ? {noticeSize:row.noticeSize} : {}),
+  ...(row.noticeSize===90||row.noticeSize===105||row.noticeSize===115||row.noticeSize===125 ? {noticeSize:row.noticeSize} : {}),
   notice: row.notice && notices.includes(row.notice) ? row.notice : undefined,
   reflection: valid(row.reflection,200), saturation: valid(row.saturation,250), angle: valid(row.angle,360),
   solid: row.solid === true, transparency: valid(row.transparency, 100), blur: valid(row.blur, 48),
@@ -169,7 +169,18 @@ export function WindowGlass({ value, light, change, trial }: { trial?:(next:Glas
 }
 
 export function NoticeSettings({value,change,preview}:{value:Glass;change:(v:Glass)=>void;preview:(v?:Notice)=>void}) {
+  const samples=[
+    ["Spremljeno","Promjene u radu su spremljene."],
+    ["Novi komentar","Mentor je ostavio komentar uz uvod."],
+    ["Podsjetnik","Rok za predaju je sutra u 12 sati."],
+  ] as const;
+  const [sample,choose]=useState(0);
   return <div className="noticeSettings">
+    <div className="noticeSample"><strong>{samples[sample]![0]}</strong><span>{samples[sample]![1]}</span></div>
+    <div role="group" aria-label="Primjer obavijesti" className="noticeExamples">
+      {["Potvrda","Komentar","Rok"].map((name,i)=><button type="button" key={name} onClick={()=>choose(i)} aria-pressed={i===sample}>{name}</button>)}
+    </div>
+    <small>Stil obavijesti</small>
     <div role="group" aria-label="Stil obavijesti">
       {notices.map(notice=><button type="button" key={notice}
         aria-pressed={(value.notice ?? notices[0])===notice}
@@ -178,8 +189,8 @@ export function NoticeSettings({value,change,preview}:{value:Glass;change:(v:Gla
     </div>
     <small>Veličina teksta obavijesti</small>
     <div className="extraRow" role="group" aria-label="Veličina teksta obavijesti">
-      {[90,100,115].map(n=><button type="button" key={n} aria-pressed={(value.noticeSize??100)===n} onClick={()=>change({noticeSize:n})}>{n}%</button>)}
+      {[90,100,105,115,125].map(n=><button type="button" key={n} aria-pressed={(value.noticeSize??100)===n} onClick={()=>change({noticeSize:n})}>{n}%</button>)}
     </div>
-    <div className="noticeSample"><strong>Primjer obavijesti</strong><span>Rad je spremljen.</span></div>
+    <button className="extraToggle" type="button" onClick={()=>change({notice:"Usklađene",noticeSize:100})}>Vrati zadani stil obavijesti</button>
   </div>;
 }

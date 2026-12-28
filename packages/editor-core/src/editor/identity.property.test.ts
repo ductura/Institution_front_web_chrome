@@ -2,7 +2,7 @@ import { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { isNodeId, newNodeId, type NodeId } from "../document/document";
@@ -301,11 +301,11 @@ function run(ops: Op[]): void {
 }
 
 describe("block identity under arbitrary editing", () => {
-  it("every block holds the id the model expects after every step", () => {
-    fc.assert(fc.property(fc.array(op, { maxLength: 40 }), run));
+  it("every block holds the id the model expects after every step", async () => {
+    await fc.assert(fc.property(fc.array(op, { maxLength: 40 }), run));
   });
 
-  it("F-044: live block ids stay unique through split, join, and paste sequences", () => {
+  it("F-044: live block ids stay unique through split, join, and paste sequences", async () => {
     const scenario = fc.record({
       block: fc.nat({ max: STORED.length - 1 }),
       offset: index,
@@ -314,7 +314,7 @@ describe("block identity under arbitrary editing", () => {
       pasteAt: index,
       rest: fc.array(op, { maxLength: 40 }),
     });
-    fc.assert(fc.property(scenario, ({ block, offset, carried, pick, pasteAt, rest }) => {
+    await fc.assert(fc.property(scenario, ({ block, offset, carried, pick, pasteAt, rest }) => {
       run([
         { kind: "split", at: block, offset, copyAttrs: true },
         { kind: "join", at: block }, // Rejoin the two halves just created.

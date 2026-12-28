@@ -110,7 +110,7 @@ function LevelSection({ title, lead, empty = t.levelEmpty, level, read, readOnly
   );
   return (
     <Section title={title}>
-      <p className="note">{lead}</p>
+      <p className="note" data-appearance-element={"settings-" + level.replaceAll("_", "-")}>{lead}</p>
       {byGroup
         ? grouped(rows).map(({ group, rows: members }, index) => (
           <CalmGroup key={group ?? ""} heading={groupName(group)} count={members.length} open={index === 0}>
@@ -175,7 +175,7 @@ export default function SettingsPage() {
           )}
           <Section title={t.keyTitle}>
             <p className="note">{t.keyBody}</p>
-            <p><a className={rowStyles.link} href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>
+            <p><a data-appearance-element="security-key-settings" className={rowStyles.link} href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>
           </Section>
           <Section title={t.ipTitle}>
             <p className="note">{t.ipBody}</p>

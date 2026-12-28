@@ -1,7 +1,8 @@
 "use client";
 
 import { WorkspaceHeader, WorkspaceModes, WorkspaceRoleButton } from "@/components/editor/WorkspaceTopBar";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useToolbarGroupOrder } from "../../settings/display/EditorLayout";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -154,24 +155,28 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   };
   const zoom = (
     <div className={live.zoom}>
-        <button type="button" aria-label="Smanji tekst" disabled={scale <= 80} onClick={() => setScale(scale - 10)}><Icon name="minus" size={16} /></button>
-        <button type="button" aria-label="Vrati na 100 %" onClick={() => setScale(100)}>{scale} %</button>
-        <button type="button" aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
+        <button type="button" data-appearance-element="reader-minus" aria-label="Smanji tekst" disabled={scale <= 80} onClick={() => setScale(scale - 10)}><Icon name="minus" size={16} /></button>
+        <button type="button" data-appearance-element="reader-reset" aria-label="Vrati na 100 %" onClick={() => setScale(100)}>{scale} %</button>
+        <button type="button" data-appearance-element="reader-plus" aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
       </div>
   );
+  const orderTools = useToolbarGroupOrder("mentor");
+  const readingGroups = orderTools([
+    { id: "history", tool: timeline != null && <button type="button" data-appearance-element="reader-history" aria-label="Povijest rada" title="Povijest rada" aria-haspopup="dialog" onClick={() => setStudio("history")}>
+        <Icon name="layers" /><span>Povijest rada</span>
+      </button> },
+    { id: "scale", tool: <>{zoom}
+      <select data-appearance-element="reader-scale" aria-label="Veličina teksta" value={scale} onChange={event => setScale(Number(event.target.value))}>
+        {[80, 90, 100, 110, 120, 130, 140, 150, 160].map(value => <option key={value} value={value}>{value} %</option>)}
+      </select></> },
+    { id: "voice", tool: <TeacherReadAloud key={documentId} manuscript={manuscript} /> },
+    { id: "comment", tool: comments != null && <button type="button" data-appearance-element="reader-comment" aria-label="Dodaj komentar" title="Dodaj komentar" onClick={newComment}>
+        <Icon name="chats" /><span>Komentar</span>
+      </button> },
+  ]);
   const readingTools = (
     <div className={live.readingTools} data-student-tools="" role="group" aria-label="Alati za čitanje">
-      {timeline != null && <button type="button" aria-label="Povijest rada" title="Povijest rada" aria-haspopup="dialog" onClick={() => setStudio("history")}>
-        <Icon name="layers" /><span>Povijest rada</span>
-      </button>}
-      {zoom}
-      <select aria-label="Veličina teksta" value={scale} onChange={event => setScale(Number(event.target.value))}>
-        {[80, 90, 100, 110, 120, 130, 140, 150, 160].map(value => <option key={value} value={value}>{value} %</option>)}
-      </select>
-      <TeacherReadAloud key={documentId} manuscript={manuscript} />
-      {comments != null && <button type="button" aria-label="Dodaj komentar" title="Dodaj komentar" onClick={newComment}>
-        <Icon name="chats" /><span>Komentar</span>
-      </button>}
+      {readingGroups.map(({ id, tool }) => <Fragment key={id}>{tool}</Fragment>)}
       <span data-toolbar-spacer="" aria-hidden="true" />
       <FocusToolButton />
     </div>

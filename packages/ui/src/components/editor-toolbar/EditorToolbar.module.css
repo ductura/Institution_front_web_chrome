@@ -3,7 +3,8 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 10px;
   background: var(--chrome); border-bottom: 1px solid var(--rule-2); color: var(--ink);
 }
-.group { display: flex; align-items: center; gap: 2px; flex: none; }
+/* Move a group as a unit, then wrap its buttons if the group alone exceeds the row. */
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .group + .group { margin-inline-start: 6px; padding-inline-start: 6px; border-inline-start: 1px solid var(--rule-2); }
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;

@@ -43,7 +43,7 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
-import { planCellPaste } from "./cell-paste";
+import { cellRangeInput, planCellPaste, type CellRangeInput } from "./cell-paste";
 import { cellOfEvent, cellPasteKey, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
 import type { FieldSource } from "./field-text";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
@@ -415,7 +415,7 @@ export class SourceObserver {
   private cell: SeenCell | null = null;
   /** What the clipboard, or a drag, brings into the cell; kept like `inputData`. */
   private cellData: string | null = null;
-  private cellPaste: { key: object; raw: string } | null = null;
+  private cellPaste: { key: object; input: CellRangeInput } | null = null;
   /** A trusted key or input that only removes text in the cell. */
   private cellRemoval = false;
   /** The cell took something no event of this task explains, so none of its spaces are known. */
@@ -594,7 +594,10 @@ export class SourceObserver {
     if (!event.isTrusted) return;
     const data = kind === "paste" ? (event as ClipboardEvent).clipboardData : (event as DragEvent).dataTransfer;
     const raw = kind === "cut" ? null : data?.getData("text/plain") ?? null;
-    if (kind === "paste" && data && raw?.includes("\t")) this.cellPaste = { key: cellPasteKey(data), raw };
+    if (kind === "paste" && data) {
+      const input = cellRangeInput(data, raw ?? "");
+      if (input !== null) this.cellPaste = { key: cellPasteKey(data), input };
+    }
     const text = raw?.replace(/\r\n/gu, " ") ?? null;
     // A pasted text is trimmed before it is put in; a dragged one is not.
     this.cellData = kind === "paste" ? text?.trim() ?? null : text;
@@ -608,7 +611,7 @@ export class SourceObserver {
       // Reconstruct from the trusted event's original text, cell and node. Check every
       // attribute, including the empty cells and dimensions introduced by expansion.
       if (seen.clipboard !== "paste" || !change.paste || !this.cellPaste || this.cellPaste.key !== change.paste.key) return "unattributed";
-      const plan = planCellPaste(cell.node.attrs, cell, this.cellPaste.raw);
+      const plan = planCellPaste(cell.node.attrs, cell, this.cellPaste.input);
       return plan && cell.node.type.create(plan.attrs, null, cell.node.marks).eq(change.paste.after) ? "paste" : "unattributed";
     }
     if (change.cells === null || change.cells.length === 0) return "unattributed";

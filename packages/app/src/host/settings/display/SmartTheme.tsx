@@ -62,6 +62,7 @@ export function useSmartTheme(storage:string){
     try{
       if(value===initial)localStorage.removeItem(key);
       else localStorage.setItem(key,JSON.stringify(value));
+      window.dispatchEvent(new CustomEvent("ductura:visual-change",{detail:key}));
       warn(false);
     }catch{warn(true);}
   }

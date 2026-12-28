@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { changedRows, pairBlocks, pairedRows } from "./pair-blocks";
@@ -55,8 +55,8 @@ describe("pairedRows", () => {
   const change = fc.constantFrom("unchanged" as const, "removed" as const, "added" as const);
   const block = fc.record({ change, kind: fc.constantFrom("paragraph", "quote"), text: fc.array(fc.constantFrom("a", "b", "c", "d"), { maxLength: 4 }).map((w) => w.join(" ")) });
 
-  it("keeps every block once and both versions in their order", () => {
-    fc.assert(fc.property(fc.array(block, { maxLength: 14 }), (blocks) => {
+  it("keeps every block once and both versions in their order", async () => {
+    await fc.assert(fc.property(fc.array(block, { maxLength: 14 }), (blocks) => {
       const rows = pairedRows(blocks);
       expect(rows.flatMap((r) => (r.before ? [r.before] : []))).toEqual(blocks.filter((x) => x.change !== "added"));
       expect(rows.flatMap((r) => (r.after ? [r.after] : []))).toEqual(blocks.filter((x) => x.change !== "removed"));

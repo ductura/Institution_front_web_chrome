@@ -72,10 +72,10 @@ export function CourseRules({ rules, slot }: { rules: PassingRules; slot: number
             rows={rules.elements.map((e, i) => ({ ...e, key: String(i) }))} rowKey={(row) => row.key} />
         </div>
       )}
-      {sum.length === 0 ? null : <p className={styles.sum}>{sum.join(", ")}</p>}
-      {terms.length === 0 ? null : <div className={styles.terms}>{terms.map(([name, text]) => <div key={name}><h3>{name}</h3><p>{text}</p></div>)}</div>}
+      {sum.length === 0 ? null : <p data-appearance-element="course-points" className={styles.sum}>{sum.join(", ")}</p>}
+      {terms.length === 0 ? null : <div data-appearance-element="course-terms" className={styles.terms}>{terms.map(([name, text]) => <div key={name}><h3>{name}</h3><p>{text}</p></div>)}</div>}
       {rules.gradeScale.length === 0 ? null : (
-        <div className={styles.grades}>
+        <div data-appearance-element="course-grades" className={styles.grades}>
           <h3 id="kolegij-ocjene">{t.grades}</h3>
           <ul aria-labelledby="kolegij-ocjene">
             {rules.gradeScale.map((g) => (

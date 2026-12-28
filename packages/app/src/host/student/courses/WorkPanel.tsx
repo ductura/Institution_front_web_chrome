@@ -26,12 +26,12 @@ const named = (action: string, title: string) => t.openNamed.replace("{action}",
 /** The deadline or the submission, which also describes the main button. */
 function When({ row, now, id }: { row: TaskRow; now: number; id: string }) {
   if (row.kind === "predano") {
-    return <p id={id} className={look.when}><b>{m.stamp}</b>{row.submitted ? <>{shortDateTime(row.submitted.submittedAt)}{row.submitted.afterDeadline ? `, ${m.afterDeadline}` : null}</> : null}</p>;
+    return <p id={id} className={look.when} data-appearance-element="work-deadline"><b>{m.stamp}</b>{row.submitted ? <>{shortDateTime(row.submitted.submittedAt)}{row.submitted.afterDeadline ? `, ${m.afterDeadline}` : null}</> : null}</p>;
   }
   const days = daysTo(row.dueAt, now);
-  if (days === null) return <p id={id} className={look.when}><b>{m.noDue}</b></p>;
+  if (days === null) return <p id={id} className={look.when} data-appearance-element="work-deadline"><b>{m.noDue}</b></p>;
   const lead = Date.parse(row.dueAt) < now ? m.passed : days === 0 ? m.today : m.left.replace("{n}", hrCount(days, homeText.dayForms));
-  return <p id={id} className={look.when}><b>{lead}</b>{weekdayOf(row.dueAt)?.full}, {shortDateTime(row.dueAt)}</p>;
+  return <p id={id} className={look.when} data-appearance-element="work-deadline"><b>{lead}</b>{weekdayOf(row.dueAt)?.full}, {shortDateTime(row.dueAt)}</p>;
 }
 
 const wordCount = (n: number) => hrCount(n, homeText.wordForms).replace(String(n), wholeNumber(n));
@@ -88,7 +88,7 @@ export function WorkPanel({ work, slot, now, base, reader, last, figures, stages
       </div>
       <TaskSheet row={row} reader={reader} href={href} />
       <div className={look.act}>
-        <div><p><b>{said.lead}</b></p>{said.note === undefined ? null : <small>{said.note}</small>}</div>
+        <div data-appearance-element="work-progress"><p><b>{said.lead}</b></p>{said.note === undefined ? null : <small>{said.note}</small>}</div>
         <a className={`${look.btn} ${look.main}`} href={href} aria-label={named(action, row.title)} aria-describedby={about} data-resume-work={last && (row.kind === "rad" || row.revision !== undefined) ? "" : undefined}>{action}{ICONS.arrow}</a>
       </div>
       {figures}

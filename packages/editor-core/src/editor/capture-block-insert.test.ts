@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { EDIT_STEP_FORMAT_V4, EDIT_STEP_FORMAT_V5 } from "../document/document/edit-step";
@@ -197,7 +197,7 @@ describe.each([4, 5] as const)("a block put into a v%i work", (version) => {
       fc.constantFrom("type", "enter", "caret", "range", "atom", "undo", "redo", "delete", ...Object.keys(BLOCKS)),
       fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }),
     );
-    await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 3, maxLength: 14 }), async (steps) => {
+    await fc.assert(fc.property(fc.array(step, { minLength: 3, maxLength: 14 }), async (steps) => {
       const sheet = open(version);
       const { editor } = sheet;
       sheet.type("Prvi");

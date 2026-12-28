@@ -1,5 +1,5 @@
 // Property (web PLAN §6): for any keyboard height the caret stays visible.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { caretScrollDelta, visibleArea } from "./viewport.ts";
 
@@ -9,8 +9,8 @@ const anyNumber = fc.oneof(
 );
 
 describe("caret stays visible for any keyboard height", () => {
-  it("on realistic screens: whole-pixel keyboards from none to full height", () => {
-    fc.assert(
+  it("on realistic screens: whole-pixel keyboards from none to full height", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 300, max: 1400 }),
         fc.double({ min: 0, max: 1, noNaN: true }),
@@ -34,8 +34,8 @@ describe("caret stays visible for any keyboard height", () => {
     );
   });
 
-  it("ends inside the visible part, or top-aligned when it cannot fit", () => {
-    fc.assert(
+  it("ends inside the visible part, or top-aligned when it cannot fit", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 4000 }),
         anyNumber,
@@ -67,8 +67,8 @@ describe("caret stays visible for any keyboard height", () => {
     );
   });
 
-  it("does not scroll a caret that is already visible", () => {
-    fc.assert(
+  it("does not scroll a caret that is already visible", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 100, max: 2000 }), fc.integer({ min: 0, max: 2000 }), fc.double({ min: 0, max: 1, noNaN: true }), (innerHeight, keyboard, at) => {
         const area = visibleArea({ innerWidth: 390, innerHeight, visual: { height: innerHeight - keyboard, offsetTop: 0 } });
         fc.pre(area.visibleHeight >= 60);

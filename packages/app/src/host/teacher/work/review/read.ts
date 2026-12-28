@@ -73,7 +73,10 @@ export function reviewReads(current: () => boolean, options?: ApiOptions): Revie
     header: (documentId) => readHeader(documentId, options),
     summary: (documentId) => fetchProcessSummary(documentId, current, options).then(valueOf<"summary", ProcessSummaryV1>("summary")),
     details: (documentId) => readSummaryDetails(documentId, current, options).then(valueOf<"details", SummaryDetails>("details")),
-    thresholds: (documentId) => readOriginThresholds(documentId, current, options).then((o): Outcome<FacultyComparison> =>
-      (o.kind === "ok" ? { kind: "ok", value: { rows: o.rows, ...(o.rules && { rules: o.rules }) } } : o)),
+    thresholds: (documentId) => readOriginThresholds(documentId, current, options).then((o): Outcome<FacultyComparison> => {
+      if (o.kind !== "ok") return o;
+      const { kind, ...value } = o;
+      return { kind, value };
+    }),
   };
 }

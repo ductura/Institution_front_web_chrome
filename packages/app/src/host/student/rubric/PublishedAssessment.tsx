@@ -27,15 +27,15 @@ export function AssessmentView({ read, retry, objection }: { read: AssessmentRea
       <p role="status" data-testid="assessment-state">{read.kind === "empty" ? t.empty : t.gone}</p></Card>;
   }
   return <Card level={2} title={t.heading}>
-    <p data-testid="assessment-published">{oneDot(t.published.replace("{date}", region.date(read.publishedAt)))}</p>
+    <p data-appearance-element="assessment-published" data-testid="assessment-published">{oneDot(t.published.replace("{date}", region.date(read.publishedAt)))}</p>
     {read.corrected && <p data-testid="assessment-corrected">{t.corrected}</p>}
     {read.selections.length > 0 && <ul data-testid="assessment-levels">
-      {read.selections.map((s) => <li key={s.id} data-testid="assessment-level">
+      {read.selections.map((s) => <li key={s.id} data-appearance-element="assessment-level" data-testid="assessment-level">
         <strong>{s.title}</strong>
         <p>{t.levelOf.replace("{n}", String(s.level + 1))}: <b>{s.label}</b>{s.descriptor === "" ? null : ` ${s.descriptor}`}</p>
       </li>)}
     </ul>}
-    {read.feedback !== null && <section aria-label={t.feedbackHeading}>
+    {read.feedback !== null && <section data-appearance-element="assessment-feedback" aria-label={t.feedbackHeading}>
       <h4>{t.feedbackHeading}</h4>
       <p style={{ whiteSpace: "pre-wrap" }} data-testid="assessment-feedback">{read.feedback}</p>
     </section>}

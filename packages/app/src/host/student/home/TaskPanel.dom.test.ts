@@ -118,6 +118,8 @@ describe("the deadline and the state", () => {
   it("shows the words toward the goal, only when they are known", async () => {
     const host = await open(task(1, "rad", 5, "A", { words: 750, editedAt: "2099-03-01T20:14:00Z" }));
     expect(host.textContent).toContain("750 od najmanje 1.500 riječi");
+    expect(host.querySelector("[data-appearance-element=task-progress]")?.textContent).toContain("750");
+    expect(host.querySelector("[data-appearance-element=task-deadline]")?.textContent).toContain("Još 5 dana");
     expect(host.textContent).toContain("Zadnje pisanje jučer u 21:14");
     expect(host.querySelector<HTMLElement>('[aria-hidden="true"] > i[style]')!.style.width).toBe("50%");
     const quiet = await open(task(2, "rad", 5, "B"));

@@ -14,7 +14,7 @@ export default function DocumentText({ view, style }: { view: DocumentView; styl
     return <p key={i}>{b.kind === "bulletItem" ? "• " : null}{content}</p>;
   };
   return (
-    <article>
+    <article data-submitted-text="">
       {view.blocks.map(block)}
       <FootnoteList notes={view.notes ?? []} />
       <LiteratureList entries={view.literature ?? []} id="v2-literature-h" style={style} />

@@ -3,7 +3,7 @@
 // vidi ductura/pravopis/README.md.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DictionaryFormatError, MAX_WORD_LENGTH, capitalize, capType, createSpellEngine, type Speller } from "../dict/spell/engine.ts";
 import { parseAff } from "../dict/spell/aff.ts";
@@ -169,7 +169,7 @@ describe("prijedlozi", () => {
 });
 
 describe("otpornost: nikad iznimka, nikad zastoj", () => {
-  it("nasumicni Unicode, emoji, NFC/NFD, dugi nizovi i ne-nizovi", () => {
+  it("nasumicni Unicode, emoji, NFC/NFD, dugi nizovi i ne-nizovi", async () => {
     const sp = hrDict();
     const odd: unknown[] = [undefined, null, 42, {}, "\u0000", "\uD800", "🙂".repeat(80), "a".repeat(10_000), "-".repeat(500), ". ".repeat(300)];
     for (const w of odd) {
@@ -177,7 +177,7 @@ describe("otpornost: nikad iznimka, nikad zastoj", () => {
       expect(Array.isArray(sp.suggest(w as string))).toBe(true);
     }
     expect(sp.spell("a".repeat(MAX_WORD_LENGTH + 1))).toBe(false);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string({ unit: "binary", maxLength: 40 }), (w) => {
         const t = performance.now();
         const ok = typeof sp.spell(w) === "boolean" && typeof sp.spell(w.normalize("NFD")) === "boolean";
@@ -185,7 +185,7 @@ describe("otpornost: nikad iznimka, nikad zastoj", () => {
       }),
       { numRuns: 3000, seed: 42 },
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string({ unit: "grapheme", maxLength: 30 }), (w) => {
         const t = performance.now();
         const out = sp.suggest(w);
@@ -311,10 +311,10 @@ describe("citac formata na malim rjecnicima", () => {
     expect(distance("kuca", "kuća", [], 1)).toBe(0.4);
   });
 
-  it("distance s granicom: tocna vrijednost do granice, iznad nje samo vise od granice", () => {
+  it("distance s granicom: tocna vrijednost do granice, iznad nje samo vise od granice", async () => {
     const letter = fc.constantFrom("a", "b", "c", "č", "ć", "q", "w", "ǅ", "ǆ");
     const word = fc.array(letter, { maxLength: 9 }).map((l) => l.join(""));
-    fc.assert(
+    await fc.assert(
       fc.property(word, word, fc.constantFrom(0, 0.4, 1, 1.5, 3), (a, b, bound) => {
         const exact = distance(a, b, ["qwe", "ǅǆ"]);
         const bounded = distance(a, b, ["qwe", "ǅǆ"], bound);

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 
@@ -198,7 +198,7 @@ describe("buildReplayPlayer carries no time (D-143, D-239)", () => {
       typed: fc.array(fc.constantFrom("a", "b", "č"), { minLength: 1, maxLength: 3 }),
     });
     await fc.assert(
-      fc.asyncProperty(fc.array(segmentPlan, { minLength: 1, maxLength: 5 }), async (plans) => {
+      fc.property(fc.array(segmentPlan, { minLength: 1, maxLength: 5 }), async (plans) => {
         const resumeDocuments: Record<string, string> = {};
         const breakFrom = (kind: string): PmNode | undefined => {
           if (kind === "none") return undefined;

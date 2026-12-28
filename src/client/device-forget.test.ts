@@ -314,6 +314,10 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.aktivni-prostor.v1",
   // User-scoped appearance profiles can contain names typed on a shared device.
   "ductura.student.background.v1.",
+  "ductura.elementNotes.v1.",
+  "ductura.rail.v1.",
+  "ductura.guide.page",
+  "ductura.guide.editor",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
@@ -324,7 +328,12 @@ const REMOVED_AT_SIGN_OUT = [
 // and the signed file list that the public check reads (R-25, packages/app/src/host/public/verify/record-check.ts).
 const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1", "ductura.portable-record.v1", "ductura.portable-record.v2", "ductura.portable-record-list.v1"];
 
-const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
+// SVG filter identifiers and DOM event names, never used as storage keys.
+const NOT_STORAGE = [
+  "ductura-art-", "ductura:appearance-lock", "ductura:explain", "ductura:guide-hints",
+  "ductura:list-shortcuts", "ductura:personal-media", "ductura:smart-actions",
+  "ductura:smart-sequence", "ductura:visual-change", "ductura:widgets",
+  "ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

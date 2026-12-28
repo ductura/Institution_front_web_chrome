@@ -43,7 +43,9 @@ import { statusLabel } from "./settings/profile/ProfileFaceSettings";
 import { EditorGlass, StudentBackground } from "./settings/display/StudentBackground";
 import { AppearanceButton } from "./settings/display/Appearance";
 import { useRememberWorkspace } from "./student/courses/WorksPage.resume";
-import { ReturnContext, useVisits } from "./shared/return-state";
+import { WritingMenu } from "./student/work/WritingMenu";
+import { studentPlaces } from "./student/work/writing-places";
+import { ReturnContext, ShellReturnScroll, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
 import { startRedirect } from "./shell/start-page";
@@ -187,10 +189,12 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
         {bar !== null && !ownsSearch && !ended && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
-        {!ended && owner && (ownMain || ownsSearch) && <EditorGlass owner={owner} />}
-        {!ended && bar !== null && owner && !ownMain && !ownsSearch && <StudentBackground account key={owner} owner={owner} route={screenRoute} />}
+        {!ended && owner && (ownMain || ownsSearch) && <EditorGlass key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
+        {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground accounts={accounts} account key={owner} owner={owner} route={screenRoute} role={bar ?? role ?? "operator"} />}
         <WithPins>{(pins) => (
-        <SideShell
+        <SideShell settingsCenter={ended||ownMain||ownsSearch?undefined:"account"}
+          railOwner={ended?undefined:owner}
+          writing={!ended&&role==="student"&&owner?<WritingMenu key={owner} owner={owner} base={base} workspace={link("/student/nastavi-pisati")} current={current==="/student/nastavi-pisati"}/>:undefined}
           role={role}
           name={t.app.name}
           homeHref={link(homeHref(role))}
@@ -198,7 +202,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={places.map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
+          items={(bar==="student"?studentPlaces(places,catalogues.app.pages.conversations):places).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
           pins={ended ? [] : pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           onPinMove={pins.move}
           onPinRemove={pins.remove}
@@ -257,7 +261,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (standalone) {
     return cover(
       <EditorSignOutSlot>
-        {!ended && owner && <EditorGlass owner={owner} />}
+        {!ended && owner && <EditorGlass key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
         <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext></StudentToasts>
@@ -269,6 +273,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       <PinsProvider storeKey={pinsStore}>
         {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
       </PinsProvider>
+      <ShellReturnScroll key={screenRoute}/>
     </ReturnContext>,
   );
 }

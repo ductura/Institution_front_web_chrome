@@ -8,7 +8,7 @@
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
 import { Button, Dialog, TextField } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
@@ -35,14 +35,14 @@ import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
   addDeadline, daysUntil, EMPTY_THREAD, goalStatus, MAX_HYPOTHESES, pagesOf, parseDeadlines, parseStash, parseThread, preview,
-  progressRatio, stashRemove, zagrebDay, type OwnDeadline, type StashItem,
+  progressRatio, zagrebDay, type OwnDeadline, type StashItem,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { dragPicture } from "./drag-picture";
 import { leftHr as t } from "./messages.hr";
+import { announceDeviceChange, consumeStashItem, figurePosition, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
 import { dragStash, restoreFromStash } from "./stash-restore";
 import { selectionInUse } from "../text-focus";
-import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
@@ -222,23 +222,36 @@ function RequirementsLine() {
   );
 }
 
+// Keep the changing document context outside the lists. Only the editor
+// instance, their own subscriptions and a change of work can refresh them.
 function Figures() {
   const editor = useLocalEditor();
-  const { figures } = useWorkSnapshot();
-  const go = (pos: number) => {
+  return <FigureList editor={editor} />;
+}
+
+const FigureList = memo(function FigureList({ editor }: { editor: Editor | null }) {
+  const figures = useWorkFigures(editor);
+  const editable = useEditorRead(editor, (e) => e.isEditable, false);
+  const go = (row: (typeof figures)[number]) => {
     if (!editor || editor.isDestroyed) return;
+    const pos = figurePosition(editor, figures, row);
+    if (pos === undefined) return;
     editor.chain().setTextSelection(Math.min(pos + 1, editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
   // The prototype lists tables and figures first and the footnotes under their own "Fusnote" heading, each with its own empty line.
   const visuals = figures.filter((f) => f.kind !== "footnote");
   const notes = figures.filter((f) => f.kind === "footnote");
   const row = (f: (typeof figures)[number], label: string) => (
-    <li key={`${f.kind}-${f.pos}`} className={styles.item}>
-      <span {...(f.image && editor && !editor.isDestroyed && editor.isEditable ? {
+    <li key={label} className={styles.item}>
+      <span {...(f.image && editor && !editor.isDestroyed && editable ? {
         draggable: true, title: t.figures.dragPicture,
-        onDragStart: (event: React.DragEvent<HTMLSpanElement>) => dragPicture(editor, f.image!, f.pos, event.nativeEvent),
+        onDragStart: (event: React.DragEvent<HTMLSpanElement>) => {
+          const pos = figurePosition(editor, figures, f);
+          if (pos === undefined || !editor.isEditable) event.preventDefault();
+          else dragPicture(editor, f.image!, pos, event.nativeEvent);
+        },
       } : {})}>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
-      <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
+      <Button tone="quiet" onClick={() => go(f)}>{t.figures.go}</Button>
     </li>
   );
   return (
@@ -248,7 +261,7 @@ function Figures() {
       {notes.length === 0 ? <p className={styles.muted}>{t.figures.noFootnotes}</p> : <ol className={styles.list}>{notes.map((f, i) => row(f, `${t.figures.footnote} ${i + 1}`))}</ol>}
     </div>
   );
-}
+});
 
 /** Prototype rail.js `TL`: the number of stashed pieces, for the "Odloženo N" tab of layout b. */
 function useStashCount(workId: string): number {
@@ -257,22 +270,32 @@ function useStashCount(workId: string): number {
 
 function Stash({ workId }: Props) {
   const editor = useLocalEditor();
-  const [items, setItems] = useDeviceValue("stash", workId, parseStash, []);
+  return <WorkStash key={workId} workId={workId} editor={editor} />;
+}
+
+const WorkStash = memo(function WorkStash({ workId, editor }: Props & { editor: Editor | null }) {
+  const stashButton = useRef<HTMLButtonElement>(null);
+  const hint = useRef<HTMLParagraphElement>(null);
+  const editable = useEditorRead(editor, (e) => e.isEditable, false);
+  const [items] = useDeviceValue("stash", workId, parseStash, [], "discard");
   const [message, setMessage] = useState("");
-  const live = Boolean(editor && !editor.isDestroyed && editor.isEditable);
+  const live = Boolean(editor && !editor.isDestroyed && editable);
   const stashSelection = () => {
-    if (!editor || !live || editor.state.selection.empty || !selectionInUse(editor)) return setMessage(t.stash.selectFirst);
+    if (!editor || !live || !editor.isEditable || editor.state.selection.empty || !selectionInUse(editor)) return setMessage(t.stash.selectFirst);
     const result = keepStashRange(editor, workId);
     if (result !== "kept") return setMessage(t.stash[result]);
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };
-  const restore = (item: StashItem) => {
-    if (editor && live && restoreFromStash(editor, workId, item)) setMessage(t.stash.restored);
+  const consume = (item: StashItem, restore: boolean, removeButton?: HTMLButtonElement) => {
+    if (restore && (!editor || !live || !editor.isEditable)) return;
+    const result = consumeStashItem(workId, item, restore && editor ? () => restoreFromStash(editor, workId, item, "caller") : undefined);
+    setMessage(result ? t.stash[result] : "");
+    if (result === null && removeButton === document.activeElement) (live ? stashButton : hint).current?.focus();
   };
   return (
     <div className={styles.stack}>
-      <Button tone="quiet" disabled={!live} onClick={stashSelection}>{t.stash.stashSelection}</Button>
+      <Button ref={stashButton} tone="quiet" disabled={!live} onClick={stashSelection}>{t.stash.stashSelection}</Button>
       {items.length === 0 ? <p className={styles.muted}>{t.stash.empty}</p> : (
         <ul className={styles.list}>
           {items.map((item) => (
@@ -281,18 +304,18 @@ function Stash({ workId }: Props) {
                 if (editor && live) dragStash(editor, workId, item, event.nativeEvent, () => setMessage(t.stash.restored));
               }}>{preview(item.text)}</span>
               <span>
-                <Button tone="quiet" disabled={!live} onClick={() => restore(item)}>{t.stash.restore}</Button>
-                <Button tone="quiet" onClick={() => setItems(stashRemove(items, item.id))}>{t.stash.remove}</Button>
+                <Button tone="quiet" disabled={!live} onClick={() => consume(item, true)}>{t.stash.restore}</Button>
+                <Button tone="quiet" onClick={(event) => consume(item, false, event.currentTarget)}>{t.stash.remove}</Button>
               </span>
             </li>
           ))}
         </ul>
       )}
-      <p className={styles.muted}>{t.stash.hint}</p>
+      <p ref={hint} tabIndex={-1} className={styles.muted}>{t.stash.hint}</p>
       <p role="status" className={styles.live}>{message}</p>
     </div>
   );
-}
+});
 
 /** `milestonesOf`: the document of a course work, whose teacher-set stages show under the planner; mentored works leave it out. */
 function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date; milestonesOf?: string }) {

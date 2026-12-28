@@ -10,9 +10,9 @@ import { parseStash, readJson, stashRemove, storageKey, writeJson, type StashIte
 import { announceDeviceChange, storage } from "./use-left";
 
 /** Puts the piece at the caret and off the list; false when the editor refused it, and the piece then stays listed. */
-export function restoreFromStash(editor: Editor, workId: string, item: StashItem): boolean {
+export function restoreFromStash(editor: Editor, workId: string, item: StashItem, removal: "device" | "caller" = "device"): boolean {
   if (!restoreStashed(editor, item.text)) return false;
-  afterRestore(editor, workId, item);
+  afterRestore(editor, workId, item, removal);
   return true;
 }
 
@@ -31,8 +31,9 @@ export function dragStash(editor: Editor, workId: string, item: StashItem, start
   });
 }
 
-function afterRestore(editor: Editor, workId: string, item: StashItem): void {
-  list(workId, item, false);
+function afterRestore(editor: Editor, workId: string, item: StashItem, removal: "device" | "caller" = "device"): void {
+  // The panel rechecks the list after dispatch before removing the exact item. Do not write twice.
+  if (removal === "device") list(workId, item, false);
   followStep(editor, (inWork) => list(workId, item, !inWork));
 }
 

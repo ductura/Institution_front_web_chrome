@@ -6502,4 +6502,18 @@ export type MigrationOperations = {
     success: { status: 200; body: { "changed": boolean }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "invalid_input" | "unavailable" | "unsupported_media_type" | "invalid_json";
   };
+  "profile.appearance.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "revision": number; "data": string }; headers: {  } };
+    errorCode: "unauthorized" | "unavailable";
+  };
+  "profile.appearance.put": {
+    params: undefined;
+    query: undefined;
+    body: { "revision": number; "data": string };
+    success: { status: 200; body: { "revision": number; "data": string }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "conflict" | "unavailable";
+  };
 };

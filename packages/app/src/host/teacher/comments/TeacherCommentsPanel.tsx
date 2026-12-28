@@ -197,7 +197,7 @@ function ThreadCard({ store, placed, replayHref, chapter, visible, active, onAct
         <button type="button" className={studio.places} aria-expanded={showPlaces} onClick={() => setShowPlaces(!showPlaces)}>
           <Icon name="link" />{countHr(thread.also.length + (thread.anchor ? 1 : 0), "povezano mjesto", "povezana mjesta", "povezanih mjesta")}
         </button>
-        {showPlaces && <ol className={studio.linked}>
+        {showPlaces && <ol data-unfold="" className={studio.linked}>
           {[...(thread.anchor ? [thread.anchor] : []), ...thread.also].map((anchor, i) => {
             const target = locate?.(anchor);
             return <li key={i}>{target
@@ -680,7 +680,7 @@ export default function TeacherCommentsPanel({
             {alongOn && !toolsOpen && <span>{t.along.button}</span>}
             <Icon name={toolsOpen ? "up" : "down"} />
           </button>
-          <div id={toolsId} hidden={!toolsOpen} className={studio.toolsBody}>
+          <div data-unfold="" id={toolsId} hidden={!toolsOpen} className={studio.toolsBody}>
             {canAlong && (
               <div data-along="">
                 <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}

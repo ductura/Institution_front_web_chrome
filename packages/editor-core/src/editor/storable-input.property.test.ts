@@ -1,6 +1,6 @@
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import type { NodeId } from "../document/document";
@@ -24,8 +24,8 @@ const AFTER = " poslije";
 const unit = fc.constantFrom("a", "č", " ", "\u0000", "\uD83D", "\uDE00", "\uD800", "\uDFFF", "😀");
 
 describe("StorableInput property", () => {
-  it("typed text is stored as storableText and the caret ends right after it", () => {
-    fc.assert(
+  it("typed text is stored as storableText and the caret ends right after it", async () => {
+    await fc.assert(
       fc.property(fc.array(unit, { minLength: 1, maxLength: 12 }), fc.nat({ max: BEFORE.length }), (units, at) => {
         const before = BEFORE.slice(0, at);
         const after = BEFORE.slice(at) + AFTER;

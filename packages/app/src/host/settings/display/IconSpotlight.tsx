@@ -1,5 +1,6 @@
 "use client";
 import {useLayoutEffect,useRef,useState} from "react";
+import {watchScreen} from "./screen-changes";
 import {identify,type Target} from "./icon-targets";
 import {slots} from "./DeskSettings";
 
@@ -62,10 +63,7 @@ export function IconSpotlight({target,choose,finish}:{target?:Target;choose:(ite
       if(visible[0]&&target&&dialog)positionPicker(dialog,visible[0],w,h);
     }
     function schedule(){if(!frame)frame=requestAnimationFrame(measure);}
-    const watch=new MutationObserver(records=>{
-      if(records.some(r=>r.target instanceof Element&&!r.target.closest(".iconSpotlight,.iconStudio")))schedule();
-    });
-    watch.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-pickable","data-icon-slot","data-custom-icon"]});
+    const watch=watchScreen(schedule,["data-pickable","data-icon-slot","data-custom-icon","class","style","open","aria-label","title"],true);
     window.addEventListener("scroll",schedule,true);
     window.addEventListener("resize",schedule);
     window.visualViewport?.addEventListener("resize",schedule);

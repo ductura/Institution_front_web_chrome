@@ -5,12 +5,14 @@
 --main-btn:var(--accent);--main-btn-h:var(--accent-hover);--main-btn-ink:var(--accent-ink);--serif:"Ductura Literata",Georgia,serif;--head:var(--appearance-head,"Ductura Literata",Georgia,serif);
 --mini:#e9e6de;--mini-fold:#c4c0b5;
 --c1:#8d7cf0;--c2:#3fb59b;--c3:#e0a043;--c4:#7ea6e4;--c5:#dc859f;--c6:#a9b660}
-:global(:root[data-theme=light]) .root{--line:#24242218;--lift:#faf9f6;--picked:#fff;--shade:0 18px 36px -20px #3a332455,0 1px 4px #3a33241f;
---main-btn:var(--cta-fill);--main-btn-h:var(--cta-fill-hover);--main-btn-ink:var(--cta-fill-ink);--mini:#fdfcfa;--mini-fold:#dcd8cd;--c1:#6b5ad6;--c2:#1f8f77;--c3:#b87414;--c4:#4a6fa5;--c5:#b04c6c;--c6:#6d7c28}
+:global(:root[data-theme=light]) .root{--lift:var(--card);--picked:#fff;--paper:#fff;--paper-ink:#26231c;--paper-2:#645b49;--paper-rule:#e6decb;--shade:0 18px 36px -20px #5a441a55,0 1px 4px #5a441a1f;
+--main-btn:var(--cta-fill);--main-btn-h:var(--cta-fill-hover);--main-btn-ink:var(--cta-fill-ink);--main-edge:inset 0 0 0 1px var(--cta-edge);--mini:#fffefb;--mini-fold:#d9ceb6;--c1:#6b5ad6;--c2:#1f8f77;--c3:#b87414;--c4:#4a6fa5;--c5:#b04c6c;--c6:#6d7c28}
 /* The text size the person chose in the settings scales the whole page, as it is drawn in px. */
 :global([data-page="true"]):has(.root){--main-w:1120px;--main-pad-top:22px}
 /* A page with one column of text or a form is narrower. */
 :global([data-page="true"]):has(.root[data-width="narrow"]){--main-w:760px}
+/* The arrow of what is chosen (look A), the same drawing as RowAction's; drawn in CSS, as the page's policy lets in no data: picture. */
+.root{--pick-arrow:polygon(3px 7.25px,11.15px 7.25px,8.45px 4.55px,9.5px 3.5px,14px 8px,9.5px 12.5px,8.45px 11.45px,11.15px 8.75px,3px 8.75px)}
 .root{--ff-ui:var(--appearance-ui,var(--font-ui-plain)),ui-sans-serif,system-ui,sans-serif;width:100%;min-width:0;color:var(--ink);font:var(--fs-ui)/1.5 var(--ff-ui);zoom:var(--appearance-zoom,1)}
 .root *{box-sizing:border-box}
 /* Weaker than any class, so a Button of @ductura/ui keeps its own ink. */
@@ -44,7 +46,7 @@
 .root button:is([data-tone=secondary],[data-tone=quiet]){padding-inline:0;border-color:transparent;background:none;font-weight:500}
 .root button:is([data-tone=secondary],[data-tone=quiet]):hover:not(:disabled,[aria-disabled=true]){border-color:transparent;background:none;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
 .root button:is([data-tone=secondary],[data-tone=quiet])[aria-pressed=true]{border-radius:0;box-shadow:inset 0 -2px 0 var(--accent)}
-.btn.main{background:var(--main-btn);color:var(--main-btn-ink);padding:0 22px;font-weight:600}
+.btn.main{background:var(--main-btn);color:var(--main-btn-ink);padding:0 22px;font-weight:600;box-shadow:var(--main-edge,none)}
 .btn.main:hover{background:var(--main-btn-h)}
 
 /* Popis i list odabranog zadatka */
@@ -59,8 +61,10 @@
 .items>:is(h3,h2:not(.sr)){padding:9px 10px 2px;color:var(--ink-3);font:600 var(--fs-sm)/1.5 var(--ff-ui);letter-spacing:0}
 .row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;min-height:var(--row-h,56px);padding:8px 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}
 .row:hover strong{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:.25em}
-/* The chosen one has a gold line at its edge, not a surface of its own (look A). */
-.row[aria-expanded=true]{box-shadow:inset 2px 0 0 var(--accent)}
+/* The chosen one is bold with the gold arrow on the right, never a line at its edge (Daniel, 26. 12. 2026.); every row keeps the arrow's place. */
+.row[aria-expanded]{position:relative;padding-right:34px}
+.row[aria-expanded=true] strong{font-weight:600}
+.row[aria-expanded=true]::after{content:"";position:absolute;top:calc(50% - 8px);right:8px;width:16px;height:16px;background:var(--accent);clip-path:var(--pick-arrow)}
 .day{text-align:center;line-height:1.1}
 .day b{display:block;font:500 var(--fs-title-lg)/1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
 .day small{font-size:var(--fs-sm);color:var(--ink-3)}
@@ -207,7 +211,6 @@ a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn
 .root[data-plain] .tabs button[aria-pressed=true]{border-color:var(--accent)}
 .root[data-plain] .row{min-height:var(--row-h,56px);border-bottom:1px solid var(--line);border-radius:0;background:none}
 .root[data-plain] .row:hover strong{text-decoration:underline;text-underline-offset:.2em}
-.root[data-plain] .row[aria-expanded=true]{box-shadow:inset 2px 0 0 var(--accent)}
 @media(max-width:640.98px){.root[data-plain] .mz h1{font-size:var(--fs-title-lg)}}
 a.go{text-decoration:none;color:var(--ink)}
 a.go:hover{text-decoration:underline}
@@ -222,3 +225,13 @@ a.go:hover{text-decoration:underline}
 .desk[data-task-layout="below"]{grid-template-columns:minmax(0,1fr);gap:24px}
 .desk[data-task-layout="below"]>.panel::before{display:none}
 .mz[data-task-desk]>header:not(:first-child){margin-block:24px}
+
+.arrange{display:grid;gap:8px;list-style:none;padding:0;counter-reset:position}
+.arrange li{counter-increment:position;border:0;border-radius:16px;background:color-mix(in srgb,currentColor 5%,transparent);padding:7px;gap:5px}
+.arrange li::before{content:counter(position,decimal-leading-zero);font-size: var(--fs-sm);font-variant-numeric:tabular-nums;opacity:.65;padding-left:6px}
+.arrange li[data-dragged]{background:color-mix(in srgb,currentColor 13%,transparent);box-shadow:0 8px 20px #0002}
+.arrange li button{border-radius:12px;cursor:pointer;background:color-mix(in srgb,currentColor 6%,transparent)}
+.arrange li button:not(:disabled):hover{background:color-mix(in srgb,currentColor 15%,transparent)}
+.arrange li .grip{cursor:grab;background:transparent}
+.arrange li strong{padding-inline:6px;min-width:0}
+@media(max-width:440px){.arrange li::before{display:none}.arrange li button{width:34px}.arrange li{gap:2px}}

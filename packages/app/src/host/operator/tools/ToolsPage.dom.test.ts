@@ -94,6 +94,8 @@ describe("Alati za dijagnostiku i popravak", () => {
     expect(check.textContent).not.toContain(OLD_RUN.runId);
     expect(check.querySelectorAll('ul[aria-label^="Pokretanja alata"] > li')).toHaveLength(1);
     const clear = card(t.tools.cache_clear.name);
+    expect(clear.getAttribute("data-appearance-block")).toBe("tool-cache-clear");
+    expect(check.getAttribute("data-appearance-element")).toBe("tool-connection-check");
     expect(clear.textContent).toContain(t.outcomes.open);
     expect(clear.textContent).toContain(OLD_RUN.runId);
     expect(card(t.tools.stuck_job_restart.name).querySelector('ul[aria-label^="Pokretanja alata"]')).toBeNull();

@@ -1,4 +1,5 @@
 "use client";
+import {useHiddenCardFields} from "../../settings/display/CardFields";
 
 import { NewAnnouncement, TeacherDashboard, UpcomingDeadlines } from "./TeacherDashboard";
 import list from "./CourseList.module.css";
@@ -204,10 +205,10 @@ export function NewCourseLink() {
 
 // Grouped keeps collapsed cards mounted. Mount the team read only while
 // visible so reopening never reuses a previous enrolment count.
-function CourseEnrollment({ courseId }: { courseId: string }) {
+function CourseEnrollment({ courseId, hidden }: { courseId: string; hidden: boolean }) {
   const team = useTeam(courseId);
   const enrolled = team.done ? enrolledText(team.view) : null;
-  return enrolled ? <span>{enrolled}</span> : null;
+  return !hidden && enrolled ? <span data-card-detail="enrollment">{enrolled}</span> : null;
 }
 
 /**
@@ -216,6 +217,7 @@ function CourseEnrollment({ courseId }: { courseId: string }) {
  */
 export function CourseListCard({ course, expanded = true }: { course: TeacherCourse; expanded?: boolean }) {
   const { base } = useHost();
+  const hiddenFields = useHiddenCardFields();
   const [tasksOpen, setTasksOpen] = useReturnState("teacher-courses:tasks:" + course.id, false);
   const now = Date.now();
   const next = nextDeadline(course, now);
@@ -241,10 +243,10 @@ export function CourseListCard({ course, expanded = true }: { course: TeacherCou
         )}
       </>}
       meta={<>
-        <span>{course.academicYear}</span>
-        {expanded ? <CourseEnrollment courseId={course.id} /> : null}
-        <span>{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>
-        {next ? <span>{t.nextLine} {next.title}</span> : null}
+        {!hiddenFields.includes("year") && <span data-card-detail="year">{course.academicYear}</span>}
+        {expanded ? <CourseEnrollment courseId={course.id} hidden={hiddenFields.includes("enrollment")} /> : null}
+        {!hiddenFields.includes("assignmentTotal")&&<span data-card-detail="assignmentTotal">{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>}
+        {next && !hiddenFields.includes("next") ? <span data-card-detail="next">{t.nextLine} {next.title}</span> : null}
       </>}
       trail={clock === null ? undefined : <><b>{clock.time}</b><span>{clock.day}</span></>}
       actions={<TaskCardLink tone="primary" href={appHref(base, coursePagePath(course.id))} aria-label={`${t.openCourse}: ${course.name}`}>{t.openCourse}</TaskCardLink>} />
@@ -444,8 +446,8 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
             {([["tasks", t.tasks], ["students", "Studenti"], ["settings", "Postavke"]] as const).map(([key, title]) =>
               <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{title}</button>)}
           </div>
-          <div className={styles.columns}>
-            <section className={styles.assignments} hidden={section !== "tasks"}>
+          <div className={styles.columns} data-appearance-group={"course-"+section} data-appearance-flow="stack">
+            <section data-appearance-block="tasks" data-appearance-element="course-tasks" className={styles.assignments} hidden={section !== "tasks"}>
               <div className={styles.between}>
                 <h2>{t.tasks} <span>{course.assignments.length}</span></h2>
                 {role === "holder" && <a className={styles.add} href={link(newAssignmentHref(course.id))}>{t.addTask}</a>}
@@ -454,7 +456,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
                 {hasTasks ? (tasks ?? <CardTasks course={course} />) : <p>{t.noTasks}</p>}
               </RequestCountContext.Provider>
             </section>
-            <section hidden={settings}>
+            <section data-appearance-block={students?"students":"submissions"} data-appearance-element={students?"course-students":"course-submissions"} hidden={settings}>
               {students ? <>
                 <div className={styles.between}>
                   <h2>Studenti{team.view?.role === "holder" && <> <span>{team.view.students.length}</span></>}</h2>
@@ -467,7 +469,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
               </> : !settings && <SubmissionsPanel key={course.id} course={course} team={team.view} requests={requestCount}
                 onRequests={() => setPick("extension")} />}
             </section>
-            {students && <section>
+            {students && <section data-appearance-block="groups" data-appearance-element="course-groups">
               <div className={styles.between}><h2>Grupe {team.view && <span>{team.view.groups.length}</span>}</h2>
                 {teamPanel && <button className="btn secondary small" type="button" onClick={() => {
                   const toggle = teamRoot.current?.querySelector<HTMLButtonElement>("button[aria-expanded]");
@@ -485,11 +487,11 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
                     </a>;
                 })}
             </section>}
-            <section className={styles.settings} hidden={!settings}>
+            <section data-appearance-block="rules" data-appearance-element="course-rules" className={styles.settings} hidden={!settings}>
               <div className={styles.between}><h2>Pravila kolegija</h2></div>
               {setting}
             </section>
-            <section className={styles.access} hidden={!students && !settings && !expanded}>
+            <section data-appearance-block="access" data-appearance-element="course-access" className={styles.access} hidden={!students && !settings && !expanded}>
               {settings && <div className={styles.between}><h2>Pristup</h2></div>}
               <a className={styles.entry} href={link("/nastavnik/kolegiji-i-kodovi")}>
                 <span>{t.codeField}<small>{role === "collaborator" ? t.codeHolderIssues : codeStateText(codeState ?? { kind: "unknown" })}</small></span>

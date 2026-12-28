@@ -44,7 +44,7 @@ export function MyStudents({ works, call, base, now = Date.now, fallback }:
   const shown = ofType(rows, type);
 
   return (
-    <div className={styles.mine} data-testid="my-students" data-state={progress === null ? "loading" : outcome}>
+    <div className={styles.mine} data-testid="my-students" data-appearance-block="mentees" data-appearance-element="mentor-students" data-state={progress === null ? "loading" : outcome}>
       <Card level={2} title={t.title} busy={progress === null}
         error={outcome === "none" ? t.unavailable : outcome === "signedOut" ? t.signedOut : undefined}>
 

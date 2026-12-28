@@ -1,20 +1,59 @@
 "use client";
+import {useAppearanceLock} from "./AppearanceLock";
+import {AppearanceIcon} from "./AppearanceIcon";
+import {useGuideHints} from "./GuideHints";
+import {AppearanceGuide} from "./AppearanceGuide";
+import {AppearanceFinder} from "./AppearanceFinder";
 import {SectionShortcuts, type useSectionShortcuts} from "./SectionShortcuts";
 import { useDesk } from "./DeskSettings";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useEffect, useRef, useState, type ReactNode } from "react";
+
+const groups=[
+  ["Vizualni stil",["Pozadina","Boje i akcenti","Tipografija","Ikone","Stakleni prozori","Animacije","Vlastiti stil"]],
+  ["Raspored i sadržaj",["Raspored","Uredi element","Sadržaj kartica","Razmaci i oblik","Widgeti i prozori"]],
+  ["Čitljivost i obavijesti",["Uvećanje prikaza","Pristupačnost","Obavijesti","Fokus"]],
+  ["Moji izgledi",["Radni prostori","Izgled po zaslonu","Pametne teme","Pametne radnje","Povijest izgleda","Zaključavanje izgleda"]],
+  ["Račun i podaci",["Moj račun","Sinkronizacija"]],
+] as const;
 
 type Section = [title:string, hint:string, icon:string, content:ReactNode];
 export function AppearanceSections({ storage, sections, motion, shortcuts }: {
   shortcuts:ReturnType<typeof useSectionShortcuts>;
   storage:string; sections:Section[]; motion:ReactNode;
 }) {
+  const locked=useAppearanceLock(storage);
   const key = storage + ".layout";
   const [all, setAll] = useState(() => {
     try { return localStorage.getItem(key) === "all"; } catch { return false; }
   });
-  const {returning,back}=useDesk();
+  const {returning,back,owner}=useDesk();
+  const hints=useGuideHints(owner);
   const first=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    const animation=first.current?.closest(".studentBackgroundSlot")?.querySelector<HTMLDetailsElement>(".motionCatalogue");
+    if(animation&&all)animation.open=true;
+  },[all]);
   const [active, pick] = useState(returning&&!all?"Raspored":"");
+  const position=useRef<{top:number;button:HTMLElement|null}|null>(null);
+  function openPart(title:string){
+    const body=first.current?.closest<HTMLElement>(".appearancePanel > .inner");
+    if(body&&title&&!active&&!all&&!position.current){
+      position.current={top:body.scrollTop,button:document.activeElement instanceof HTMLElement&&body.contains(document.activeElement)?document.activeElement:null};
+    }
+    pick(title);
+  }
+  useLayoutEffect(()=>{
+    const body=first.current?.closest<HTMLElement>(".appearancePanel > .inner");
+    if(!body)return;
+    if(all){position.current=null;return;}
+    if(active){body.scrollTop=0;return;}
+    const saved=position.current;
+    if(saved){
+      position.current=null;
+      saved.button?.focus({preventScroll:true});
+      body.scrollTop=saved.top;
+    }
+  },[active,all]);
   useEffect(()=>{
     if(!returning)return;
     if(!all)pick("Raspored");
@@ -25,56 +64,74 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       first.current?.scrollIntoView?.({block:"start"});
     });
   },[returning,all,back]);
+  const available=new Map(sections.map(row=>[row[0],row]));
+  if(motion)available.set("Animacije",["Animacije","","",motion]);
+  const ordered:Section[]=[];
+  const headings=new Map<string,string>();
+  for(const [name,titles] of groups){
+    const start=ordered.length;
+    for(const title of titles){
+      const row=available.get(title);
+      if(row){ordered.push(row);available.delete(title);}
+    }
+    if(ordered[start])headings.set(ordered[start]![0],name);
+  }
+  ordered.push(...available.values());
   const {target,jump}=shortcuts;
   useEffect(()=>{
     if (!target) return;
     const slot=first.current?.closest(".studentBackgroundSlot");
     const animation=slot?.querySelector<HTMLDetailsElement>(".motionCatalogue");
     const showMotion=target==="Animacije";
-    if(animation)animation.open=showMotion;
-    pick(all||showMotion ? "" : target);
+    if(animation)animation.open=all||showMotion;
+    openPart(all||showMotion ? "" : target);
     jump("");
     requestAnimationFrame(()=>{
-      const index=sections.findIndex(([title])=>title===target);
+
       const node=showMotion ? animation?.querySelector("summary") :
-        slot?.querySelectorAll<HTMLButtonElement>(".sectionLink")[index];
+        Array.from(slot?.querySelectorAll<HTMLButtonElement>(".sectionLink")??[]).find(el=>el.dataset.section===target);
       const focus=all && !showMotion ? node?.parentElement : node;
       focus?.focus({preventScroll:true});
       const panel=slot?.closest(".appearancePanel");
-      if(panel&&!all)panel.scrollTop=0;
+      if(panel&&!all)(panel.querySelector<HTMLElement>(":scope > .inner")??panel).scrollTop=0;
       else focus?.scrollIntoView?.({block:"center"});
     });
   },[target,all,jump,sections]);
   function layout(next:boolean) {
+    const motionPanel=first.current?.closest(".studentBackgroundSlot")?.querySelector<HTMLDetailsElement>(".motionCatalogue");
+    if(motionPanel)motionPanel.open=next;
     setAll(next);
     pick("");
     try { localStorage.setItem(key, next ? "all" : "single"); } catch { /* Session only. */ }
   }
   return <>
+    {locked&&<button type="button" className="lockedHint" onClick={()=>jump("Zaključavanje izgleda")}>Izgled je zaključan – Otključaj</button>}
     <div className="settingsLayout" data-all={all || undefined} role="group" aria-label="Prikaz postavki">
       <button type="button" aria-pressed={!all} onClick={() => layout(false)}>Po kategorijama</button>
       <button type="button" aria-pressed={all} onClick={() => layout(true)}>Sve zajedno</button>
     </div>
-    <SectionShortcuts shortcuts={shortcuts} titles={[...sections.map(([title])=>title),"Animacije"]} />
-    {sections.map(([title,hint,icon,content]) => {
+    <AppearanceGuide titles={ordered.map(([title])=>title)} full={!!motion} pick={openPart} all={all}/>
+    <AppearanceFinder titles={ordered.map(([title])=>title)} jump={jump}/>
+    <SectionShortcuts shortcuts={shortcuts} titles={ordered.map(([title])=>title)} />
+    {ordered.flatMap(([title,hint,icon,content]) => {
+      const heading=headings.get(title);
+      const label=heading?<h3 className="appearanceCategory" key={"group-"+heading}>{heading}</h3>:null;
+      if(title==="Animacije")return [label,<Fragment key={title}>{content}</Fragment>];
       const current = title === active;
-      return <div key={title} className="settingsPart" tabIndex={all?-1:undefined} data-current={current || undefined} data-inline={all || undefined}>
-        <button ref={title==="Raspored"?first:undefined} type="button" className="sectionLink" aria-expanded={all || current} disabled={all}
-          onClick={event => {
-            pick(current ? "" : title);
-            const panel = event.currentTarget.closest(".appearancePanel");
-            if (panel) panel.scrollTop = 0;
-          }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d={current ? "M20 12H4m7-7-7 7 7 7" : icon}/>
-          </svg>
+      return [label,<div key={title} className="settingsPart" tabIndex={all?-1:undefined} data-current={current || undefined} data-inline={all || undefined}>
+        <button ref={title==="Raspored"?first:undefined} type="button" className="sectionLink" data-section={title} aria-expanded={all || current} disabled={all}
+          onClick={()=>openPart(current ? "" : title)}>
+          <AppearanceIcon title={current?"Natrag":title} fallback={icon}/>
           <span>{title}</span>
           {!all && <span className="sectionHint">{current ? "Natrag" : hint}</span>}
           {!all && !current && <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>}
         </button>
-        <div className="sectionContents" hidden={!all && !current}>{content}</div>
-      </div>;
+        <div data-unfold={!all&&current?"":undefined} className="sectionContents" hidden={!all && !current}>
+          {hints.shown&&<button type="button" className="explainSetting" onClick={event=>event.currentTarget.dispatchEvent(new CustomEvent("ductura:explain",{bubbles:true,detail:title}))}>
+            Kako se koristi?
+          </button>}
+          {content}</div>
+      </div>];
     })}
-    {motion}
   </>;
 }

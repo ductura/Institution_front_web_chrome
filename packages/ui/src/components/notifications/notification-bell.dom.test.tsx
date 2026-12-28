@@ -49,6 +49,11 @@ const button = (name: string | RegExp) => {
 const views = () => [...document.querySelectorAll('[aria-label="Prikaz obavijesti"] button')].map((b) => b.textContent);
 
 describe("NotificationBell archive", () => {
+  it("uses the two-tone bell on the navigation button", () => {
+    mount();
+    const bell = document.querySelector('button[data-rail-art="bell"] svg[data-art="bell"]');
+    expect(bell?.querySelectorAll("[fill]").length).toBeGreaterThan(1);
+  });
   it("returns from a filtered empty view to the inbox and focuses its heading", () => {
     mount();
     act(() => button(labels.filterRead).click());

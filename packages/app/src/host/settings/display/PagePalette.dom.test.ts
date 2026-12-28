@@ -26,7 +26,9 @@ it("accepts known tones, hex accents and bounded integer surface tints", () => {
   expect(parsePalette({ id: "blue", tint: 60 })).toEqual({ id: "blue", tint: 60 });
 });
 
-it("keeps the active palette with its theme and owner and clears it when leaving", async () => {
+async function withPalette(run: (
+  render: (owner: string) => void, click: (query: string) => void, html: HTMLElement, host: HTMLElement,
+) => Promise<void>) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -37,13 +39,22 @@ it("keeps the active palette with its theme and owner and clears it when leaving
   })));
   const click = (query: string) => act(() => host.querySelector<HTMLButtonElement>(query)!.click());
   try {
+    await run(render, click, html, host);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    localStorage.clear();
+    if (previous) html.dataset.theme = previous;
+    else delete html.dataset.theme;
+  }
+  expect(html.style.getPropertyValue("--page-accent")).toBe("");
+}
+
+it("keeps palette choices separate for each owner in the same shell", async () => {
+  await withPalette(async (render, click, html) => {
     render("student.one");
     click(".appearanceButton");
-    expect(host.querySelectorAll(".tones button")).toHaveLength(30);
-    click(".tones button:nth-child(3)");
-    expect(html.dataset.pagePalette).toBe("blue");
     await act(async () => click(".themes button:first-child"));
-    expect(html.dataset.pagePalette).toBeUndefined();
     click(".tones button:nth-child(4)");
     expect(html.dataset.pagePalette).toBe("green");
     for (const owner of ["teacher.one", "admin.one", "operator.one"]) {
@@ -54,6 +65,20 @@ it("keeps the active palette with its theme and owner and clears it when leaving
     }
     render("student.one");
     expect(html.dataset.pagePalette).toBe("green");
+  });
+});
+
+it("keeps the active palette with its theme and clears it on reset or exit", async () => {
+  await withPalette(async (render, click, html, host) => {
+    render("student.one");
+    click(".appearanceButton");
+    expect(host.querySelectorAll(".tones button")).toHaveLength(30);
+    click(".tones button:nth-child(3)");
+    expect(html.dataset.pagePalette).toBe("blue");
+    await act(async () => click(".themes button:first-child"));
+    expect(html.dataset.pagePalette).toBeUndefined();
+    click(".tones button:nth-child(4)");
+    expect(html.dataset.pagePalette).toBe("green");
     await act(async () => click(".themes button:nth-child(2)"));
     expect(html.dataset.pagePalette).toBe("blue");
     click(".restorePalette");
@@ -63,14 +88,7 @@ it("keeps the active palette with its theme and owner and clears it when leaving
     expect(html.dataset.pagePalette).toBe("purple");
     click(".confirmReset");
     expect(html.dataset.pagePalette).toBeUndefined();
-  } finally {
-    act(() => root.unmount());
-    host.remove();
-    localStorage.clear();
-    if (previous) html.dataset.theme = previous;
-    else delete html.dataset.theme;
-  }
-  expect(html.style.getPropertyValue("--page-accent")).toBe("");
+  });
 });
 
 it("can keep a category, save a named copy and opt out of reset prompts", () => {

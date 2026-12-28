@@ -55,15 +55,14 @@
   backdrop-filter: var(--glass-scrim-blur);
 }
 
-/* Keep foreground contrast stable. Only the scrim fades. Editor sheets already
-   have their own entrance in ogl-dialog, so never move their frame twice. */
+/* Only the scrim fades. The shared modal entrance reveals the content at full contrast. */
 @media (prefers-reduced-motion: no-preference) {
   :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .dialog:not(.inline)[open]::backdrop {
     transition: opacity var(--motion-feedback, 280ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
     @starting-style { opacity: 0; }
   }
 
-  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .dialog:not(.inline)[open] {
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .dialog:not(.inline)[open]:has([role="combobox"]) {
     transition: translate var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
     @starting-style { translate: 0 5px; }
   }
@@ -387,11 +386,4 @@
 .wide {
   /* Marker class: the width applies in the editor look only. */
   --dialog-wide: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .bare[open] {
-    transition: translate var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1)), opacity var(--motion-press, 180ms) var(--motion-ease, ease-out);
-    @starting-style { opacity: .4; translate: 0 14px; }
-  }
 }

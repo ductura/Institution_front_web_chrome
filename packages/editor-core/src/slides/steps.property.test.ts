@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -117,7 +117,7 @@ async function accepted(picks: Pick[]): Promise<{ steps: SlideStep[]; doc: Slide
 describe("slide steps, properties", () => {
   it("every document that steps produce is valid, canonical and verifiable", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(pick, { maxLength: 40 }), async (picks) => {
+      fc.property(fc.array(pick, { maxLength: 40 }), async (picks) => {
         const { doc } = await accepted(picks);
         expect(validateSlidesDocument(doc).ok).toBe(true);
         const bytes = new TextEncoder().encode(slidesSnapshotText(doc));
@@ -129,7 +129,7 @@ describe("slide steps, properties", () => {
 
   it("order matters and replay is exact: the same steps on the same document give the same bytes", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(pick, { maxLength: 30 }), async (picks) => {
+      fc.property(fc.array(pick, { maxLength: 30 }), async (picks) => {
         const { steps, doc } = await accepted(picks);
         // through the wire: JSON text and back, then parse, then apply as one event
         const wire: unknown = JSON.parse(JSON.stringify(steps));
@@ -151,7 +151,7 @@ describe("slide steps, properties", () => {
 
   it("splitting the steps into events changes nothing", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(pick, { maxLength: 30 }), fc.nat(30), async (picks, cut) => {
+      fc.property(fc.array(pick, { maxLength: 30 }), fc.nat(30), async (picks, cut) => {
         const { steps, doc } = await accepted(picks);
         const at = Math.min(cut, steps.length);
         const head = await applySlideSteps(slidesRevisionZeroDocument(), steps.slice(0, at));
@@ -166,7 +166,7 @@ describe("slide steps, properties", () => {
 
   it("setting steps are idempotent; adding and removing are not", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(pick, { maxLength: 25 }), pick, async (picks, last) => {
+      fc.property(fc.array(pick, { maxLength: 25 }), pick, async (picks, last) => {
         const { doc } = await accepted(picks);
         const step = await stepFor(doc, last, 1000);
         const once = await applySlideStep(doc, step);
@@ -206,7 +206,7 @@ describe("slide steps, properties", () => {
       "notesRemove",
     ]);
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.string({ maxLength: 20 }),
         fc.dictionary(fc.string({ maxLength: 8 }), fc.string({ maxLength: 8 })),
         async (type, rest) => {
@@ -220,7 +220,7 @@ describe("slide steps, properties", () => {
 
   it("arbitrary JSON never makes the parser or the applier throw", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.jsonValue({ maxDepth: 4 }), async (value) => {
+      fc.property(fc.jsonValue({ maxDepth: 4 }), async (value) => {
         const parsed = parseSlideStep(value);
         if (parsed.ok) await applySlideStep(slidesRevisionZeroDocument(), parsed.step);
         parseSlideSteps(value);

@@ -11,11 +11,11 @@ import type { TermsCall } from "./model";
 export default function ExamTermsPage({ call }: { call?: () => TermsCall }) {
   return (
     <>
-      <section className={styles.section} aria-labelledby="exam-term-proposals">
+      <section data-appearance-element="exam-term-proposals" data-appearance-block="exam-term-proposals" className={styles.section} aria-labelledby="exam-term-proposals">
         <div className={styles.sectionHead}><h2 id="exam-term-proposals">{proposals.title}</h2></div>
         <ExamTermProposals {...(call ? { call } : {})} />
       </section>
-      <section className={styles.section} aria-labelledby="exam-term-list">
+      <section data-appearance-element="exam-term-list" data-appearance-block="exam-term-list" className={styles.section} aria-labelledby="exam-term-list">
         <div className={styles.sectionHead}><h2 id="exam-term-list">{terms.title}</h2></div>
         <FacultyExamTermForm dialog {...(call ? { call } : {})} />
       </section>

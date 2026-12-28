@@ -104,7 +104,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
         {list.map((p) => {
           const open = p.placementId === current.placementId;
           return (
-            <li key={p.placementId} data-testid="placement" className={`${look.row} ${styles.placement}`} data-open={open || undefined}>
+            <li key={p.placementId} data-testid="placement" className={`${look.row} ${styles.placement}`} data-open={open || undefined} aria-current={open || undefined}>
               <Notebook />
               <span>
                 <strong>{p.organisationName}</strong>
@@ -114,7 +114,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
               </span>
               <span className={look.end}>
                 <span>{t.state[placementState(p, today)]}</span>
-                {open ? <span className={look.sr}>{t.currentPlacement}</span> : (
+                {open ? <><span className={look.sr}>{t.currentPlacement}</span><span className={styles.arrow} aria-hidden="true" /></> : (
                   <button type="button" className={`${look.link} ${styles.open}`} disabled={busy} aria-label={`${t.openPlacement}: ${p.organisationName}`} onClick={() => setSelected(p.placementId)}>{t.openPlacement}</button>
                 )}
               </span>

@@ -1,6 +1,6 @@
 // WEB-NF6-SIFRA: byte formats of the sealed "Poruka sebi", against the contract extract.
 import { canonicalJson } from "@ductura/contracts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import vectors from "../migration-contract-vectors.generated.json" with { type: "json" };
 import {
@@ -11,8 +11,8 @@ import {
 const PLACE = { nodeId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", offset: 42 };
 
 describe("canonical base64url", () => {
-  it("round-trips any bytes without padding and matches Node's base64url", () => {
-    fc.assert(fc.property(fc.uint8Array({ maxLength: 64 }), (bytes) => {
+  it("round-trips any bytes without padding and matches Node's base64url", async () => {
+    await fc.assert(fc.property(fc.uint8Array({ maxLength: 64 }), (bytes) => {
       const text = toBase64Url(bytes);
       expect(text).toBe(Buffer.from(bytes).toString("base64url"));
       expect(text).not.toMatch(/[=+/]/);
@@ -47,8 +47,8 @@ describe("canonical base64url", () => {
 });
 
 describe("the message", () => {
-  it("is JCS of {text, place}, the same as the contract package's canonicalJson", () => {
-    fc.assert(fc.property(fc.string({ maxLength: 60 }), fc.boolean(), fc.nat({ max: 1_000_000 }), (raw, withPlace, offset) => {
+  it("is JCS of {text, place}, the same as the contract package's canonicalJson", async () => {
+    await fc.assert(fc.property(fc.string({ maxLength: 60 }), fc.boolean(), fc.nat({ max: 1_000_000 }), (raw, withPlace, offset) => {
       const text = raw.replace(/[\u0000-\u0008\u000b-\u001f\u007f\uD800-\uDFFF]/g, "");
       const content = { text, place: withPlace ? { ...PLACE, offset } : null };
       expect(canonicalMessage(content)).toBe(canonicalJson(content));
@@ -177,8 +177,8 @@ describe("associated data", () => {
 });
 
 describe("the phrase and the recovery code", () => {
-  it("are 24 signs of a closed alphabet from 15 random bytes (120 bits), six groups of four", () => {
-    fc.assert(fc.property(fc.uint8Array({ minLength: 15, maxLength: 15 }), (bytes) => {
+  it("are 24 signs of a closed alphabet from 15 random bytes (120 bits), six groups of four", async () => {
+    await fc.assert(fc.property(fc.uint8Array({ minLength: 15, maxLength: 15 }), (bytes) => {
       const secret = secretFromBytes(bytes);
       expect(secret).toHaveLength(SECRET_CHARS);
       for (const char of secret) expect(SECRET_ALPHABET).toContain(char);

@@ -10,7 +10,8 @@ import { useRef, useState } from "react";
 import { OglButton, OglField, OglFoot, OglIcon, OglModal } from "@/components/editor/ogl-modal/OglModal";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
-import { leftHr as left } from "../left/messages.hr";
+import { leftHr } from "../left/messages.hr";
+import { MAX_STASH_TEXT } from "../left/left-model";
 import { keepStashText } from "../left/use-left";
 
 const t = {
@@ -36,9 +37,9 @@ export function StashDialog({ editor, workId, onClose }: { editor: Editor; workI
   const toast = useStudentToast();
   const keep = () => {
     if (text.trim() === "") return setError(t.empty);
-    // The same way in as "Odloži": a full list says so, and no earlier snippet gives way to a new one.
+    if (text.trim().length > MAX_STASH_TEXT) return setError(leftHr.stash.tooLong);
     const result = keepStashText(workId, text.trim());
-    if (result !== "kept") return setError(result === "full" ? left.stash.full : t.notKept);
+    if (result !== "kept") return setError(result === "full" ? leftHr.stash.full : t.notKept);
     toast(t.kept);
     onClose();
   };

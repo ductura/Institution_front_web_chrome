@@ -1,7 +1,7 @@
 // WEB-NUZ-PG: the reads of "Pregled rada" through createApi on a recorded transport. Invented data only.
 import { describe, expect, it } from "vitest";
 
-import { readGrade, readHeader } from "./read";
+import { readGrade, readHeader, reviewReads } from "./read";
 
 const ORIGIN = "https://ductura.example.invalid";
 const DOCUMENT = "rad-izmisljeni-b";
@@ -88,4 +88,15 @@ describe("WEB-NUZ-PG reads", () => {
     expect(await readHeader(DOCUMENT, server({ [`/api/v1/teacher/works/${DOCUMENT}`]: () => error(404, "not_found") }).options)).toEqual({ kind: "notFound" });
   });
 
+});
+
+it.each(["typed", "unknown_input"])("R-155: retains a comparison filtered down to no rows for %s", async (origin) => {
+  const rules = { basis: "submission", changedSince: true };
+  const comparison = [{ origin, state: "in_line", measuredPercent: 2, thresholdPercent: 5 }];
+  const { options } = server({
+    [`/api/v1/works/${DOCUMENT}/origin-thresholds/v2`]: () => json(200, { comparison, rules }),
+  });
+  expect(await reviewReads(() => true, options).thresholds(DOCUMENT)).toEqual({
+    kind: "ok", value: { rows: [], rules, emptyComparison: false },
+  });
 });

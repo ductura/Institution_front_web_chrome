@@ -3,7 +3,7 @@
 // assertion as it is. The web has fast-check, not @fast-check/vitest, so
 // test.prop is the stand-in `test.prop` below: one vitest case per property
 // that runs fc.assert(fc.property(...)), as in zagreb.property.test.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect, it } from "vitest";
 
 import { DEFAULT_INTERFACE_LOCALE, INTERFACE_LOCALES, languageOfTag, parseInterfaceLocale } from "./locale";
@@ -12,15 +12,15 @@ const test = {
   prop:
     <T extends unknown[]>(arbitraries: { [K in keyof T]: fc.Arbitrary<T[K]> }) =>
     (name: string, check: (...values: T) => void) =>
-      it(name, () => {
-        fc.assert((fc.property as (...args: unknown[]) => fc.IPropertyWithHooks<T>)(...arbitraries, check));
+      it(name, async () => {
+        await fc.assert((fc.property as (...args: unknown[]) => fc.Property<T>)(...arbitraries, check));
       }),
 };
 
 // The classes of input of the DAN-427 contract (#1091), generated rather than listed.
 const registered = fc.constantFrom(...INTERFACE_LOCALES);
 const subtag = fc.stringMatching(/^[A-Za-z0-9]{1,8}$/);
-const flips = fc.infiniteStream(fc.boolean());
+const flips = fc.iterator(fc.boolean(), { minLength: Number.POSITIVE_INFINITY });
 // Characters that may stand next to a tag but are not part of one ("-" starts a subtag).
 const noise = fc.string({
   unit: fc.constantFrom(" ", "\t", "\n", "\u0000", "_", ",", ";", ".", "x", "1", "́", "​", " ", "ｈ", "һ"),

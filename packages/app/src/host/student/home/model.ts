@@ -12,6 +12,7 @@ export type TaskRow = {
   readonly id: string;
   readonly title: string;
   readonly course: string;
+  readonly instructors?: string;
   readonly kind: RowKind;
   /** Active return, if any. The previous submission remains available for its receipt. */
   readonly revision?: ReturnedWork;
@@ -74,6 +75,7 @@ export function flatRows(courses: readonly MyCourse[], states: States, extras?: 
         ...(written?.editedAt === undefined ? {} : { editedAt: written.editedAt }),
         ...(known === undefined ? {} : { feedback: known.feedback }),
         id: assignment.id, title: assignment.title, course: course.name, kind,
+        ...(course.teachers?.length ? {instructors: course.teachers.map(person=>[person.givenName,person.familyName].join(" ").trim()).join(", ")} : {}),
         dueAt: extended ? (assignment.extendedDueAt as string) : assignment.dueAt, extended, originalDueAt: assignment.dueAt,
         typeLabel: assignment.workType === undefined ? t.taskFallback : t.workTypes[assignment.workType],
         practice: practiceOf(assignment),

@@ -286,7 +286,7 @@ describe("evidence segment format v2/v3 on schema v1: round trip", () => {
   });
 
   it("refuses a body over the size limit before it is parsed", async () => {
-    const [generated] = fc.sample(segment, { numRuns: 1, seed: 83 });
+    const [generated] = await fc.sample(segment, { numRuns: 1, seed: 83 });
     const canonical = canonicalizeJcs(generated);
     const oversized = canonical + " ".repeat(MAX_EVIDENCE_SEGMENT_BYTES - canonical.length + 1);
     expect(await verifyCanonicalEvidencePayloadV2(utf8.encode(oversized))).toEqual({ ok: false, reason: "too_large" });
@@ -294,7 +294,7 @@ describe("evidence segment format v2/v3 on schema v1: round trip", () => {
   });
 
   it("refuses an own __proto__ key that only the bytes can carry", async () => {
-    const [generated] = fc.sample(segment, { numRuns: 1, seed: 84 });
+    const [generated] = await fc.sample(segment, { numRuns: 1, seed: 84 });
     const canonical = canonicalizeJcs(generated);
     const injected = `{"__proto__":{},${canonical.slice(1)}`;
     expect(Object.keys(JSON.parse(injected) as object)).toContain("__proto__");
@@ -303,15 +303,15 @@ describe("evidence segment format v2/v3 on schema v1: round trip", () => {
 });
 
 describe("evidence segment format v2/v3 on schema v1: refusals by class", () => {
-  it("has a row of refused values for every field of a generated segment", () => {
-    const [generated] = fc.sample(segment.filter((s) => "touchedNodeIds" in eventsOf(s)[0]), { numRuns: 1, seed: 85 });
+  it("has a row of refused values for every field of a generated segment", async () => {
+    const [generated] = await fc.sample(segment.filter((s) => "touchedNodeIds" in eventsOf(s)[0]), { numRuns: 1, seed: 85 });
     expect(Object.keys(FIELD_REJECTS).sort()).toEqual(pathsOf(generated));
     for (const values of Object.values(FIELD_REJECTS)) expect(values.length).toBeGreaterThan(0);
   });
 
   it.each(Object.keys(FIELD_REJECTS))("refuses a missing %s, except touchedNodeIds", async (path) => {
     await fc.assert(
-      fc.asyncProperty(segment, async (generated) => {
+      fc.property(segment, async (generated) => {
         const [level, key] = path.split(".");
         const target = level === "segment" ? generated : level === "event" ? eventsOf(generated)[0] : contextOf(generated);
         delete target[key];
@@ -325,7 +325,7 @@ describe("evidence segment format v2/v3 on schema v1: refusals by class", () => 
     "refuses %s = %j",
     async (path, value) => {
       await fc.assert(
-        fc.asyncProperty(segment, async (generated) => {
+        fc.property(segment, async (generated) => {
           expect(await isRefused(generated)).toBe(false);
           setLinked(generated, path, structuredClone(value));
           expect(await isRefused(generated)).toBe(true);
@@ -337,7 +337,7 @@ describe("evidence segment format v2/v3 on schema v1: refusals by class", () => 
 
   it.each(SHAPE_REJECTS)("refuses %s", async (_name, mutate) => {
     await fc.assert(
-      fc.asyncProperty(segment, async (generated) => {
+      fc.property(segment, async (generated) => {
         expect(await isRefused(generated)).toBe(false);
         mutate(generated);
         expect(await isRefused(generated)).toBe(true);

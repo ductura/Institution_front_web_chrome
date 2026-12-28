@@ -1,4 +1,5 @@
 "use client";
+import {launchGuide} from "./AppearanceGuide";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import "./quick-look.css";
@@ -52,6 +53,14 @@ export function QuickAppearance({ background, type, saved }: Props) {
         <div className="quickTitle"><strong>Izgled</strong>{saved}</div>
         {locked === null ? <ThemeSwitch compact /> : <span>Tema ustanove</span>}
       </div>
+      <button type="button" className="quickGuide" aria-label="Vodič kroz izgled" onClick={()=>{toggle(false);launchGuide();}}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>
+        </svg>
+        <span>Vodič kroz izgled<small>Upoznaj postavke korak po korak</small></span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </button>
+      <small className="lockedHint">Izgled je zaključan. Otključaj ga u svim postavkama.</small>
       <div className="lookTabs" role="group" aria-label="Dio izgleda">
         <button type="button" aria-pressed={!text} onClick={() => showText(false)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m3 16 6-6 5 5 3-3 4 4"/><circle cx="16" cy="8" r="1"/></svg>Pozadina</button>
         <button type="button" aria-pressed={text} onClick={() => showText(true)}><span aria-hidden="true">Aa</span>Tipografija</button>
@@ -63,7 +72,7 @@ export function QuickAppearance({ background, type, saved }: Props) {
           const panel = document.querySelector<HTMLElement>(".appearancePanel");
           const themes = panel?.querySelector<HTMLElement>(".themes");
           if (panel && themes && window.innerWidth <= 1100) {
-            panel.scrollTop = themes.offsetTop - (panel.querySelector("header")?.offsetHeight ?? 0);
+            (panel.querySelector<HTMLElement>(":scope > .inner")??panel).scrollTop = themes.offsetTop - (panel.querySelector("header")?.offsetHeight ?? 0);
           }
         });
       }}>

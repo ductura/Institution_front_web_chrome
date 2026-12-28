@@ -41,7 +41,7 @@ export function RubricView({ read, retry }: { read: RubricRead | null; retry: ()
         {read.criteria.map((c) => {
           const builtIn = builtIns.find((b) => b.id === c.id);
           return (
-            <li key={c.id} data-testid="rubric-criterion">
+            <li key={c.id} data-appearance-element="rubric-criterion" data-testid="rubric-criterion">
               <strong>{builtIn?.title ?? c.title}</strong>
               <ul>
                 {c.levels.map((l, i) => (

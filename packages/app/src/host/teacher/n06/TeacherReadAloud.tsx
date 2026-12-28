@@ -109,7 +109,7 @@ export function TeacherReadAloud({ manuscript, className }: { manuscript: RefObj
   const whole = () => start(textBlocks(manuscript.current).map(block => block.textContent?.trim()).filter(Boolean).join("\n"));
   const label = active ? t.voice.dialogTitle + ", " + (state === "paused" ? t.status.paused : t.status.reading) : t.menu;
   return <>
-    <button data-teacher-voice="" className={className} type="button" aria-haspopup="dialog" onClick={open} aria-label={label} title={label}
+    <button data-teacher-voice="" data-appearance-element="reader-voice" className={className} type="button" aria-haspopup="dialog" onClick={open} aria-label={label} title={label}
       onPointerDown={() => { snapshot.current = passage(manuscript.current); }}
       onPointerCancel={() => { snapshot.current = null; }} onKeyDown={() => { snapshot.current = null; }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
