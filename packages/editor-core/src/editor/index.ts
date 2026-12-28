@@ -14,7 +14,12 @@ export * from "./field-text";
 export * from "./find-replace";
 export * from "./foreign-steps";
 export * from "./history";
-export * from "./identity";
+export {
+  type NodeIdMinter, REMOVAL_MEMORY, createNodeIdentityPlugin, isStoredLoad,
+  mintMissingIds, movedNodeIds, nodeIdFixesOf, repeatedNodeIds,
+  replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4,
+  withoutNodeIds,
+} from "./identity";
 export * from "./interop";
 export * from "./interop-v2";
 export * from "./interop-v3";
