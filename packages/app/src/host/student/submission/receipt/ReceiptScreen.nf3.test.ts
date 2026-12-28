@@ -84,7 +84,10 @@ describe("PR-11: what was submitted and the summary", () => {
   });
 
   it("opening the summary brings it in, puts the focus on its title and says so", async () => {
-    const summary = createElement("section", { "aria-labelledby": "sb-sum-h" }, createElement("h2", { id: "sb-sum-h" }, "Sažetak procesa"));
+    const scroll = vi.fn();
+    const summary = createElement("section", { "aria-labelledby": "sb-sum-h" }, createElement("h2", {
+      id: "sb-sum-h", ref: (node: HTMLHeadingElement | null) => { if (node) node.scrollIntoView = scroll; },
+    }, "Sažetak procesa"));
     const el = await render(screen({ summary }));
     expect(el.querySelector("#sb-sum-h")).toBeNull();
     const open = link(t.openSummary);
@@ -92,6 +95,7 @@ describe("PR-11: what was submitted and the summary", () => {
     const heading = el.querySelector<HTMLElement>("#sb-sum-h")!;
     expect(document.activeElement).toBe(heading);
     expect(heading.getAttribute("tabindex")).toBe("-1");
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "center" });
     expect(link(t.closeSummary).getAttribute("aria-expanded")).toBe("true");
     expect([...el.querySelectorAll("[role=status]")].map((n) => n.textContent)).toContain(t.summaryOpened);
   });

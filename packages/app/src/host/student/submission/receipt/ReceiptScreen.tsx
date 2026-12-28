@@ -128,7 +128,7 @@ export default function ReceiptScreen({
     const heading = document.getElementById("sb-sum-h");
     if (heading === null) return;
     heading.setAttribute("tabindex", "-1");
-    heading.scrollIntoView?.({ block: "start" });
+    heading.scrollIntoView?.({ block: "center" });
     heading.focus();
   }, [open]);
   const { toasts, show, dismiss } = useToasts();
