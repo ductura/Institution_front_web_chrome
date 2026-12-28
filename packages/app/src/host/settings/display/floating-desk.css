@@ -41,21 +41,33 @@ html .appearancePanel .floatSettings p,html .appearancePanel .protectLook p{marg
 .floatBox[data-tone="1"]{background:linear-gradient(130deg,#658bed33,transparent),var(--surface-ui,#202024)}
 .floatBox[data-tone="2"]{background:linear-gradient(130deg,#57ba9538,transparent),var(--surface-ui,#202024)}
 .floatBox[data-large=true] .floatContent{font-size:1.2em}
-.widgetEdit{font-size:.88em}
-.widgetEdit summary{cursor:pointer;padding:5px 0;opacity:.85}
-.widgetEdit label{display:flex;align-items:center;gap:8px;margin:6px 0}
-.widgetEdit select{background:var(--surface-ui);color:inherit;border:0;border-radius:8px;padding:6px}
 .floatLayer .floatBox{display:flex;flex-direction:column;overflow:hidden;padding:5px;border-radius:20px;box-shadow:0 12px 40px #0002,0 2px 6px #0001}
 .floatBox .floatHead{flex:none;gap:1px;padding:1px;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:15px}
 .floatBox .floatHead button:not(.floatDrag){width:32px;min-width:32px;padding:0;display:grid;place-items:center}
 .floatHead button[aria-expanded=true]{background:color-mix(in srgb,currentColor 14%,transparent)}
 .floatBox .floatContent:not([hidden]){overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 22%,transparent) transparent;min-height:0;flex:1;margin:6px 3px 18px;padding:6px;align-content:start}
-.floatContent>article:not([hidden]),.widgetEdit:not([hidden]){display:grid;gap:10px;min-width:0}
-.floatContent>article>div:not(.floatMonth),.widgetEdit>div{display:flex;align-items:center;gap:4px;justify-content:space-between;flex-wrap:wrap}
-.widgetEdit>div{padding:3px;border-radius:13px;background:color-mix(in srgb,currentColor 6%,transparent)}
-.widgetEdit>div button{flex:1;background:none;padding:5px}
-.widgetEdit>div button[aria-pressed=true]{background:var(--ink);color:var(--card);box-shadow:0 2px 6px #0002}
-.widgetEdit label{margin:0}
+.floatContent>article:not([hidden]){display:grid;gap:10px;min-width:0}
+.floatContent>article>div:not(.floatMonth){display:flex;align-items:center;gap:4px;justify-content:space-between;flex-wrap:wrap}
 .floatBox button.widgetGrip{position:absolute;right:1px;bottom:1px;cursor:nwse-resize;touch-action:none;width:26px;min-height:24px;padding:2px;background:none;opacity:.72}
 .floatBox .floatContent time{font-size:clamp(24px,2.1em,46px)}
 .floatBox .floatContent textarea{min-height:94px}
+.widgetEdit{position:fixed;z-index:2147483641;width:min(302px,100vw - 20px);max-height:calc(100dvh - 20px);display:flex;flex-direction:column;box-sizing:border-box;border-radius:20px;overflow:hidden;padding:15px;gap:14px;outline:none;border:1px solid var(--dialog-rim,#8885);background:color-mix(in srgb,var(--card,#212226) 96%,transparent);backdrop-filter:blur(24px);color:var(--ink,#eee);box-shadow:0 12px 50px #0004;font:500 14px/1.4 var(--page-type-body,system-ui)}
+.widgetEdit strong{font-size:17px}
+.widgetChoices{display:grid;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:15px;padding:3px}
+.widgetEdit fieldset{margin:0;border:0;padding:0;min-width:0}
+.widgetEdit legend{padding:0 0 7px;opacity:.78;font-size:13px}
+.widgetEdit fieldset div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:color-mix(in srgb,currentColor 6%,transparent);border-radius:14px}
+.widgetEdit button{font:inherit;font-size:13px;cursor:pointer;padding:7px 3px;border:0;min-height:36px;border-radius:11px;background:transparent;color:inherit;overflow-wrap:anywhere}
+.widgetEdit button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.widgetEdit button[aria-pressed=true]{background:color-mix(in srgb,currentColor 15%,transparent);box-shadow:0 2px 6px #0002}
+.widgetEdit button span{display:block;width:17px;height:17px;margin:0 auto 5px;border-radius:50%;background:linear-gradient(120deg,#ddd 50%,#555 50%);box-shadow:0 0 0 1px #8886}
+.widgetEdit button:nth-child(2) span{background:#87a8e7}
+.widgetEdit button:nth-child(3) span{background:#85b799}
+.widgetEdit footer,.widgetEdit label{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.widgetEdit label{cursor:pointer;min-height:34px}
+.widgetEdit input{appearance:none;width:36px;height:22px;border-radius:20px;background:#8885;cursor:pointer;padding:3px}
+.widgetEdit input:before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:var(--ink)}
+.widgetEdit input:checked,.widgetEdit footer button:last-child{background:var(--ink);color:var(--card)}
+.widgetEdit input:checked:before{background:var(--card);transform:translateX(14px)}
+.widgetEdit footer button{padding-inline:13px}
+@media(prefers-reduced-motion:no-preference){.widgetEdit input:before{transition:transform .18s ease}}

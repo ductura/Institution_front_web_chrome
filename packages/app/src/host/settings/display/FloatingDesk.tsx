@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type PointerEvent} from "react";
+import {useLayoutEffect,useEffect,useRef,useState,type PointerEvent} from "react";
 import {createPortal} from "react-dom";
 import "./floating-desk.css";
 
@@ -18,6 +18,11 @@ type Box={x:number;y:number;linked?:boolean;small?:boolean;width?:number;height?
 type Board=Partial<Record<Id,Box>>;
 type Size={width:number;height:number};
 const bounds=()=>({width:window.innerWidth,height:window.innerHeight});
+function workWidth(){
+  const panel=document.querySelector<HTMLElement>(".appearancePanel");
+  const width=panel?.offsetWidth??0;
+  return width&&innerWidth-width>=280?innerWidth-width-10:innerWidth;
+}
 const clamp=(n:number,max:number)=>Math.max(8,Math.min(n,max));
 function dimension(value:unknown,min:number,max:number){
   return typeof value==="number"&&Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value))):undefined;
@@ -66,6 +71,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
   const [size,resize]=useState<Size>({width:0,height:0});
   const [temporary,warn]=useState(false);
   const [editing,edit]=useState<Id>();
+  const anchor=useRef<HTMLButtonElement|null>(null);
   const grip=useRef<{x:number;y:number;w:number;h:number;start:Board;id:Id}|undefined>(undefined);
   const [front,raise]=useState<Id>();
   const drag=useRef<{id:Id;x:number;y:number;start:Board;pointer:number}|undefined>(undefined);
@@ -74,12 +80,15 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
       if(e instanceof CustomEvent&&e.detail?.owner===owner){if(e.detail.added)raise(e.detail.added);set(e.detail.next);warn(e.detail.temporary);}
       if(e instanceof StorageEvent&&(!e.key||e.key===owner))set(readBoard(owner));
     }
-    const measure=()=>resize(bounds());
+    const measure=()=>resize({...bounds(),width:workWidth()});
+    const observer=new MutationObserver(measure);
+    if(windows)observer.observe(document.documentElement,{attributes:true,attributeFilter:["data-appearance-open"]});
     measure();set(readBoard(owner));
     window.addEventListener(eventName,refresh);
     window.addEventListener("storage",refresh);
     window.addEventListener("resize",measure);
     return ()=>{
+      observer.disconnect();
       window.removeEventListener(eventName,refresh);
       window.removeEventListener("storage",refresh);
       window.removeEventListener("resize",measure);
@@ -112,7 +121,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
           enabled.forEach((id,i)=>next[id]={...board[id]!,...initial(i,bounds())});
           save(next);
         }}>Poravnaj prozore</button>
-        <button type="button" onClick={()=>save({})}>Zatvori sve</button>
+        <button type="button" onClick={()=>{edit(undefined);save({});}}>Zatvori sve</button>
       </div>
     </>}
     {temporary&&<small role="status">Raspored prozora nije spremljen.</small>}
@@ -127,7 +136,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
   return createPortal(<div className="floatLayer" data-element-editor="">
     {enabled.map(id=>{
       const b=fit(board[id]!,size);
-      const patch=(change:Partial<Box>)=>save({...board,[id]:{...b,...change}});
+      const patch=(change:Partial<Box>)=>save({...board,[id]:{...board[id]!,...change}});
       const adjust=(x:number,y:number,commit:boolean)=>{
         const g=grip.current;
         if(!g||g.id!==id)return;
@@ -155,21 +164,14 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
             }}>
             <span aria-hidden="true">⠿</span> {names[id]}{b.linked&&<small> · Grupa</small>}
           </button>
-          {!b.small&&<button type="button" title="Prilagodi" aria-label={"Prilagodi – "+names[id]} aria-expanded={editing===id} onClick={()=>edit(editing===id?undefined:id)}>
+          {!b.small&&<button type="button" title="Prilagodi" aria-label={"Prilagodi – "+names[id]} aria-expanded={editing===id} onClick={e=>{anchor.current=e.currentTarget;edit(editing===id?undefined:id);}}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>}
           <button type="button" aria-label={(b.small?"Proširi":"Sažmi")+" – "+names[id]} onClick={()=>save({...board,[id]:{...b,small:!b.small}})}>{b.small?"+":"−"}</button>
           <button type="button" aria-label={"Zatvori – "+names[id]} onClick={()=>toggle(id)}>×</button>
         </div>
         <div className="floatContent" hidden={b.small}>
-          <div className="widgetEdit" hidden={editing!==id}>
-            <strong>Veličina</strong>
-            <div>{[["Mala",240,200],["Srednja",310,300],["Velika",420,410]] .map(([label,w,h])=><button type="button" key={label} aria-pressed={b.width===w&&b.height===h} onClick={()=>patch({width:Number(w),height:Number(h)})}>{label}</button>)}</div>
-            <strong>Ton prozora</strong>
-            <div>{["Tema","Plava","Kadulja"].map((tone,i)=><button type="button" key={tone} aria-pressed={(b.tone??0)===i} onClick={()=>patch({tone:i})}>{tone}</button>)}</div>
-            <label><input type="checkbox" checked={!!b.large} onChange={e=>patch({large:e.target.checked})}/> Veći tekst</label>
-            <button type="button" onClick={()=>{patch({width:undefined,height:undefined,tone:0,large:false});edit(undefined);}}>Vrati zadano</button>
-          </div>
-          <article hidden={editing===id}>
+          {editing===id&&!b.small&&anchor.current&&<WidgetOptions title={names[id]} button={anchor.current} box={b} patch={patch} close={()=>edit(undefined)}/>}
+          <article>
           {id==="counter"||id==="stopwatch"?<Meter timer={id==="stopwatch"}/>:id==="notes"?<Note record={owner+".note"}/>:id==="stats"?<Stats/>:id==="timer"?<Timer record={owner+".timer"}/>:<Time calendar={id==="calendar"}/>}
           </article>
         </div>
@@ -275,4 +277,56 @@ function Meter({timer}:{timer:boolean}){
       <button type="button" onClick={()=>set(value-1)}>−1</button>
       <button type="button" onClick={()=>set(value+1)}>+1</button></>}
     <button type="button" onClick={()=>{run(null);set(0);}}>Na nulu</button></div></>;
+}
+
+function WidgetOptions({button,title,box,patch,close}:{button:HTMLButtonElement;title:string;box:Box;patch:(p:Partial<Box>)=>void;close:()=>void}){
+  const panel=useRef<HTMLDivElement>(null);
+  const dismiss=useRef(close);
+  dismiss.current=close;
+  function finish(){dismiss.current();button.focus({preventScroll:true});}
+  useLayoutEffect(()=>{
+    const el=panel.current!;
+    const widget=button.closest<HTMLElement>(".floatBox")!;
+    const place=()=>{
+      const r=widget.getBoundingClientRect();
+      const w=el.offsetWidth,h=el.offsetHeight;
+      const available=workWidth();
+      const side=r.left>=w+20?r.left-w-10:r.right+w+20<=available?r.right+10:null;
+      const x=side??Math.max(10,Math.min(available-w-10,r.right-w));
+      const y=side!==null?r.top:r.bottom+h+20<=innerHeight?r.bottom+10:r.top>=h+20?r.top-h-10:innerHeight-h-10;
+      el.style.left=x+"px";
+      el.style.top=Math.max(10,Math.min(innerHeight-h-10,y))+"px";
+    };
+    place();
+    el.focus({preventScroll:true});
+    const observer=typeof ResizeObserver==="undefined"?null:new ResizeObserver(place);
+    observer?.observe(widget);observer?.observe(el);
+    const outside=(e:Event)=>{
+      if(e.target instanceof Node&&!el.contains(e.target)&&!button.contains(e.target))dismiss.current();
+    };
+    window.addEventListener("resize",place);
+    document.addEventListener("pointerdown",outside,true);
+    document.addEventListener("focusin",outside,true);
+    return ()=>{
+      observer?.disconnect();
+      window.removeEventListener("resize",place);
+      document.removeEventListener("pointerdown",outside,true);
+      document.removeEventListener("focusin",outside,true);
+    };
+  },[button]);
+  return createPortal(<div ref={panel} className="widgetEdit" data-element-editor="" role="dialog" aria-label={"Prilagodi – "+title} tabIndex={-1}
+    onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();finish();}}}>
+    <strong>{title}</strong>
+    <div className="widgetChoices">
+      <fieldset><legend>Veličina prozora</legend>
+        <div>{([["Mala",240,200],["Srednja",310,300],["Velika",420,410]] as const).map(([label,width,height])=>
+          <button type="button" key={label} aria-pressed={box.width===width&&box.height===height} onClick={()=>patch({width,height})}>{label}</button>)}</div>
+      </fieldset>
+      <fieldset><legend>Ton prozora</legend>
+        <div>{["Tema","Plava","Kadulja"].map((tone,i)=><button type="button" key={tone} aria-pressed={(box.tone??0)===i} onClick={()=>patch({tone:i})}><span aria-hidden="true"/>{tone}</button>)}</div>
+      </fieldset>
+      <label>Veći tekst<input type="checkbox" role="switch" checked={!!box.large} onChange={e=>patch({large:e.target.checked})}/></label>
+    </div>
+    <footer><button type="button" onClick={()=>patch({width:undefined,height:undefined,tone:0,large:false})}>Vrati zadano</button><button type="button" onClick={finish}>Gotovo</button></footer>
+  </div>,document.body);
 }

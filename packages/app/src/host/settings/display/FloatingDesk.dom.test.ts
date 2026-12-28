@@ -21,7 +21,16 @@ it("opens from settings, moves by keyboard, retains positions after closing sett
     act(()=>host.querySelector<HTMLButtonElement>("button")!.click());
     const clock=document.querySelector<HTMLElement>(".floatBox")!;
     expect(clock.querySelector("time")).toBeTruthy();
-    act(()=>clock.querySelector<HTMLInputElement>(".widgetEdit input")!.click());
+    expect(document.querySelector(".widgetEdit")).toBeNull();
+    const options=clock.querySelector<HTMLButtonElement>("[aria-expanded]")!;
+    act(()=>options.click());
+    expect(clock.querySelector("article")!.hidden).toBe(false);
+    act(()=>document.querySelector<HTMLInputElement>(".widgetEdit input")!.click());
+    act(()=>document.querySelector<HTMLButtonElement>(".widgetEdit fieldset button")!.click());
+    expect(clock.style.width).toBe("240px");
+    act(()=>document.querySelector<HTMLButtonElement>(".widgetEdit footer button:last-child")!.click());
+    expect(document.querySelector(".widgetEdit")).toBeNull();
+    expect(document.activeElement).toBe(options);
     expect(clock.dataset.large).toBe("true");
     const before=parseInt(clock.style.left);
     act(()=>{clock.querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}));});
