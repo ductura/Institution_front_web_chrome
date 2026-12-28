@@ -44,6 +44,7 @@ async function render(element: ReturnType<typeof createElement>) {
 }
 const screen = (props: Partial<Parameters<typeof ReceiptScreen>[0]> = {}) =>
   createElement(ReceiptScreen, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ...props });
+const summaryButton = () => host!.querySelector<HTMLButtonElement>('button[type="button"][aria-controls="sb-sum-h"]')!;
 const link = (name: string) => [...host!.querySelectorAll("a")].find((a) => a.textContent === name)!;
 
 afterEach(() => {
@@ -90,13 +91,16 @@ describe("PR-11: what was submitted and the summary", () => {
     }, "Sažetak procesa"));
     const el = await render(screen({ summary }));
     expect(el.querySelector("#sb-sum-h")).toBeNull();
-    const open = link(t.openSummary);
+    const open = summaryButton();
+    expect(open?.textContent).toBe(t.openSummary);
+    expect(open.getAttribute("aria-expanded")).toBe("false");
     await act(async () => open.click());
     const heading = el.querySelector<HTMLElement>("#sb-sum-h")!;
     expect(document.activeElement).toBe(heading);
     expect(heading.getAttribute("tabindex")).toBe("-1");
     expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "center" });
-    expect(link(t.closeSummary).getAttribute("aria-expanded")).toBe("true");
+    expect(open.textContent).toBe(t.closeSummary);
+    expect(open.getAttribute("aria-expanded")).toBe("true");
     expect([...el.querySelectorAll("[role=status]")].map((n) => n.textContent)).toContain(t.summaryOpened);
   });
 });
@@ -248,7 +252,8 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
       } }) as never;
       await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w",
         homeHref: "/", ports: { ...ports(4), readSummary }, onSignIn: () => undefined }));
-      await act(async () => link(t.openSummary).click());
+      expect(summaryButton()?.textContent).toBe(t.openSummary);
+      await act(async () => summaryButton().click());
       expect(link("Otvori reprodukciju i sve detalje").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&predano=3");
     } finally { vi.unstubAllGlobals(); }
   });
