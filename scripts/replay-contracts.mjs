@@ -13,7 +13,7 @@ const { paths, info } = JSON.parse(server("openapi/v1.json"));
 const RESTORE = "work.restore.post";
 const id = process.argv[3] ?? RESTORE;
 const method = id.split(".").at(-1);
-if (method !== "post" && method !== "get") throw Error("Only a GET or a POST route: " + id);
+if (method !== "post" && method !== "get" && method !== "put") throw Error("Only a GET, POST or PUT route: " + id);
 const [path, methods] = Object.entries(paths).find(([, methods]) => methods[method]?.operationId === id) ?? [];
 if (!methods) throw Error("No route " + id + " on the server");
 const { parameters = [], requestBody, responses } = methods[method];

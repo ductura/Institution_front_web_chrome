@@ -56,48 +56,8 @@ type MigrationRoute = {
   readonly errors: Readonly<Record<string, readonly string[]>>;
 };
 
-// Temporary supplement for server/contracts/routes/profile-appearance.ts (API 1.515.0).
-// The session is the only account selector. Both envelopes reject extra fields.
-const appearanceSchema = (write: boolean): Schema => ({
-  type: "object", additionalProperties: false, required: ["revision", "data"],
-  properties: {
-    revision: { type: "integer", minimum: 0, maximum: write ? 2147483646 : 2147483647 },
-    data: { type: "string", minLength: write ? 1 : 0, maxLength: 524288 },
-  },
-});
-const appearanceRoute = {
-  path: "/api/v1/profile/appearance",
-  responses: { 200: { content: { "application/json": { schema: appearanceSchema(false) } } } },
-  errors: { 401: ["unauthorized"], 503: ["unavailable"] },
-} as const;
-const appearanceRoutes = {
-  "profile.appearance.get": { ...appearanceRoute, method: "GET" },
-  "profile.appearance.put": {
-    ...appearanceRoute, method: "PUT", body: appearanceSchema(true),
-    errors: {
-      ...appearanceRoute.errors,
-      400: ["content_length_invalid", "content_length_mismatch", "body_stream_error", "invalid_json"],
-      403: ["origin_missing", "origin_mismatch", "cross_site"],
-      408: ["body_timeout"], 409: ["conflict"], 413: ["body_too_large"],
-      415: ["unsupported_media_type"], 422: ["invalid_input"],
-    },
-  },
-} as const satisfies Record<string, MigrationRoute>;
-type AppearanceBackup = { revision: number; data: string };
-type AppearanceErrors<T> = T[keyof T] extends readonly (infer Code extends string)[] ? Code : never;
-type AppearanceOperations = {
-  [K in keyof typeof appearanceRoutes]: {
-    params: undefined; query: undefined;
-    body: K extends "profile.appearance.put" ? AppearanceBackup : undefined;
-    success: { status: 200; body: AppearanceBackup; headers: {} };
-    errorCode: AppearanceErrors<(typeof appearanceRoutes)[K]["errors"]>;
-  };
-};
-
 // WEB-07: remove this supplement once the published package includes these operations.
-const MIGRATION_ROUTES: ReadonlyMap<string, MigrationRoute> = new Map<string, MigrationRoute>([
-  ...Object.entries(migrationContracts), ...Object.entries(appearanceRoutes),
-]);
+const MIGRATION_ROUTES: ReadonlyMap<string, MigrationRoute> = new Map(Object.entries(migrationContracts));
 const responses = new Map(OPERATIONS.map((op) => [op.operationId, op.responses] as const));
 for (const [id, route] of MIGRATION_ROUTES) {
   responses.set(id, { ...responses.get(id), ...route.responses });
@@ -339,7 +299,7 @@ function sentReason(status: number, body: unknown): { reason?: string } {
   return typeof reason === "string" ? { reason } : {};
 }
 
-type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations> & MigrationOperations & RevisionPlanOperations & AppearanceOperations;
+type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations> & MigrationOperations & RevisionPlanOperations;
 export type ApiOperationId = keyof ApiOperations;
 export type Input<Id extends ApiOperationId> = Pick<ApiOperations[Id], "params" | "query" | "body">;
 type WireInput = Record<Part, unknown>;
@@ -611,7 +571,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     try {
       requestBody = canonicalJson(wire.body);
       if (id === "profile.appearance.put") {
-        const { data } = wire.body as AppearanceBackup; // The closed body schema passed above.
+        const { data } = wire.body as Input<"profile.appearance.put">["body"]; // The closed body schema passed above.
         const encoder = new TextEncoder();
         const doc: unknown = JSON.parse(data);
         if (!doc || typeof doc !== "object" || Array.isArray(doc) || !("version" in doc) || doc.version !== 1 ||
