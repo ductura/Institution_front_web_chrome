@@ -185,8 +185,27 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
   </div>;
 }
 
+// The native toggle event can arrive after the next Tab. Follow the open
+// attribute before the next key, without interrupting the closing animation.
+function followStoryOpen(body: HTMLDivElement | null) {
+  const details = body?.closest("details");
+  if (!body || !details) return;
+  const sync = () => { body.inert = !details.open; };
+  sync();
+  const observer = new MutationObserver(sync);
+  observer.observe(details, { attributes: true, attributeFilter: ["open"] });
+  return () => observer.disconnect();
+}
+
 /** Closed until asked for; the record is read into text only then. */
 export function Story({ children, ...props }: Props & { children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  return <Details summary={t.title} data-replay-story="" onToggle={(e) => setOpen(e.currentTarget.open)}>{open && <Days {...props} />}{children}</Details>;
+  return (
+    <Details summary={t.title} data-replay-story="" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <div ref={followStoryOpen} className={css.storyBody}>
+        {open && <Days {...props} />}
+        {children}
+      </div>
+    </Details>
+  );
 }
