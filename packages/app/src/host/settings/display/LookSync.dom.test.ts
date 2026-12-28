@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { act,createElement as h } from "react";
+import { createRoot } from "react-dom/client";
+import { expect,it,vi } from "vitest";
+import { direction,useLookSync } from "./LookSync";
+
+const call=vi.hoisted(()=>vi.fn());
+vi.mock("@/client/api",()=>({createApi:()=>call}));
+vi.mock("@/client/page-person",()=>({pagePerson:()=>"confirmed"}));
+(globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
+
+it("requires consent, detects divergent copies and handles edits on either side",()=>{
+  const base={revision:1,data:"first"},remote={revision:2,data:"new"};
+  expect(direction(null,"first",base)).toBe("ask");
+  expect(direction(base,"first",base)).toBe("equal");
+  expect(direction(base,"first",remote)).toBe("receive");
+  expect(direction(base,"mine",base)).toBe("send");
+  expect(direction(base,"mine",remote)).toBe("ask");
+});
+
+it("checks the session and requests an explicit choice before writing a backup",async()=>{
+  const host=document.createElement("div"),root=createRoot(host);
+  let identity="different",remote={revision:0,data:""};
+  const writes:string[]=[];
+  call.mockImplementation(async (op:string,{body})=>{
+    if(op==="profile.me.get")return {ok:true,body:{journalScope:identity}};
+    if(op==="profile.appearance.put"){
+      writes.push(body.data);
+      remote={revision:body.revision+1,data:body.data};
+    }
+    return {ok:true,body:remote};
+  });
+  const rows={items:[{background:{id:"black"}}],selected:0};
+  const capture=()=>({dark:rows,pale:rows,snapshot:{desk:{},profile:{},zoom:100}});
+  function Probe(){
+    return useLookSync({storage:"private-test-key",account:true,ready:true,capture,apply:vi.fn()}).control;
+  }
+  async function click(title:string){
+    await act(async()=>{Array.from(host.querySelectorAll("button")).find(b=>b.textContent?.includes(title))!.click();});
+  }
+  try{
+    await act(async()=>root.render(h(Probe)));
+    expect(call).not.toHaveBeenCalled();
+    await click("Provjeri račun");
+    expect(call).toHaveBeenCalledTimes(1);
+    identity="confirmed";
+    await click("Provjeri račun");
+    expect(writes).toEqual([]);
+    await click("Zadrži izgled");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).not.toMatch(/confirmed|private-test-key/);
+    await click("Isključi");
+    expect(host.textContent).toContain("Provjeri račun");
+  }finally{act(()=>root.unmount());localStorage.clear();}
+});

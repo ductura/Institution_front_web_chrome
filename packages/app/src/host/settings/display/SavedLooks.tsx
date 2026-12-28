@@ -1,4 +1,5 @@
 "use client";
+import {ShareLook} from "./ShareLook";
 import { useId, useRef, useState } from "react";
 
 type Props = {
@@ -51,6 +52,7 @@ export function SavedLooks({ exportLook, importLook, names, active, choose, rena
             <button type="button" onClick={() => { edit(title ?? ""); set("rename"); }}>Preimenuj</button>
             {names.length > 1 && <button type="button" onClick={() => set("remove")}>Obriši</button>}
           </footer>
+          <ShareLook exportLook={exportLook} importLook={importLook} full={names.length>=10}/>
           <button type="button" className="exportLook" onClick={async ()=>{
             const {downloadBlob}=await import("../../../../../../src/components/editor/EarlierDraft");
             downloadBlob(new Blob([exportLook()],{type:"application/json"}),"Ductura-izgled-"+(active+1)+".json");
