@@ -32,7 +32,10 @@ export async function readOriginThresholds(documentId: string, current: () => bo
     const rules = result.status === 200 ? result.body.rules : undefined;
     // Nothing is compared while the rules are not known (R-155), so such an answer contradicts itself.
     if (rows === null || (rules?.basis === "unknown" && result.body.comparison.length > 0)) return { kind: "unavailable" };
-    return { kind: "ok", rows, ...(rules && { rules }) };
+    return {
+      kind: "ok", rows, ...(rules && { rules }),
+      ...(rules && rules.basis !== "unknown" && rows.length === 0 && { emptyComparison: result.body.comparison.length === 0 }),
+    };
   } catch {
     return { kind: "unavailable" };
   }

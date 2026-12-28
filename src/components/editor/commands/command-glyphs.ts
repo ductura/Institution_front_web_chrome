@@ -150,6 +150,7 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   footnote: "Asterisk",
   xref: "Hash",
   hole: "SquarePen",
+  sourceHole: "SquarePen",
   specialChar: "Omega",
   sheetToc: "ListTree",
   importFile: "FileUp",

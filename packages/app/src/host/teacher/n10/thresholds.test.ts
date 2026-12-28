@@ -5,7 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FAKE_DETAILS, FAKE_SUMMARY, FAKE_THRESHOLDS, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
+import { FAKE_DETAILS, FAKE_EMPTY, FAKE_SUMMARY, FAKE_THRESHOLDS, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import { n10Messages as text } from "./messages.hr";
 import { loadSummary, measuredLine, noComparisonLine, rulesLine, thresholdRows, type N10Port, type ThresholdsOutcome } from "./model";
 import { atEdge } from "./model";
@@ -93,6 +93,7 @@ describe("R-155: the rules a submitted work was submitted under", () => {
     expect(noComparisonLine({ rows: [] }, "nema")).toBe("nema");
     expect(noComparisonLine({ rows: [], rules: { basis: "current" } }, "nema")).toBe("nema");
     expect(noComparisonLine({ rows: [], rules: unknown }, "nema")).toBe(text.rulesUnknown);
+    expect(noComparisonLine({ rows: [], rules: { basis: "current" }, emptyComparison: false }, "nema")).toBe(text.rulesCurrent);
     expect(noComparisonLine({ rows: [], rules: changed }, "nema")).toBe(`${text.rulesNoneAtSubmission} ${text.rulesChangedSince}`);
   });
 
@@ -257,4 +258,37 @@ it("R-113: figures that read the same as shown are called the edge", () => {
   expect(atEdge(row)).toBe(true);
   expect(atEdge({ ...row, measuredPercent: 20.4 })).toBe(false);
   expect(atEdge({ origin: "pasted_unknown", state: "exceeded" })).toBe(false);
+});
+
+describe.each([["recorded", FAKE_SUMMARY], ["empty", FAKE_EMPTY]] as const)("R-155: basis on a %s record", (_, summary) => {
+  it.each([
+    [{ basis: "unknown" }, text.rulesUnknown],
+    [{ basis: "submission", changedSince: false }, text.rulesNoneAtSubmission],
+    [{ basis: "submission", changedSince: true }, `${text.rulesNoneAtSubmission} ${text.rulesChangedSince}`],
+    [{ basis: "current" }, "Trenutačno nema pragova za podrijetlo teksta."],
+  ] as const)("retains the original empty comparison for %j", async (rules, phrase) => {
+    const answer = await reader(Response.json({ comparison: [], rules })).read();
+    const host = await show(fakeN10Port(summary, DETAILS, VERSIONS, answer));
+    const basis = host.querySelector("[data-rules-basis]");
+    expect(basis?.textContent).toBe(phrase);
+    expect(host.textContent).not.toContain(text.rulesNotice);
+    expect(host.querySelector("[data-origin]")).toBeNull();
+    if (summary === FAKE_EMPTY) expect(host.textContent).toContain(text.emptyReason);
+  });
+
+  it.each(["typed", "unknown_input"])("does not mistake an omitted %s row for an empty comparison", async (origin) => {
+    const comparison = [{ origin, state: "in_line", measuredPercent: 2, thresholdPercent: 5 }];
+    const rules = { basis: "submission", changedSince: true };
+    const answer = await reader(Response.json({ comparison, rules })).read();
+    const host = await show(fakeN10Port(summary, DETAILS, VERSIONS, answer));
+    expect(host.querySelector("[data-rules-basis]")?.textContent).toBe(`${text.rulesAtSubmission} ${text.rulesChangedSince}`);
+    expect(host.textContent).not.toContain(text.rulesNoneAtSubmission);
+    expect(host.querySelector("[data-origin]")).toBeNull();
+  });
+
+  it("adds no basis to a legacy response", async () => {
+    const answer = await reader(Response.json({ comparison: [] })).read();
+    const host = await show(fakeN10Port(summary, DETAILS, VERSIONS, answer));
+    expect(host.querySelector("[data-rules-basis]")).toBeNull();
+  });
 });

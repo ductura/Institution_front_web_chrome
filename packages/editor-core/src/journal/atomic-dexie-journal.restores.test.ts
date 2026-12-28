@@ -357,7 +357,7 @@ describe("durable restore intent", () => {
     old.close();
     const upgraded = kit.open(scope);
     expect(await upgraded.readRestoreIntents(DOC)).toEqual([]);
-    expect(raw(upgraded).verno).toBe(6);
+    expect(raw(upgraded).verno).toBe(7);
     for (const [name, rows] of before) expect(await raw(upgraded).table(name).toArray()).toEqual(rows);
   });
 });

@@ -254,6 +254,38 @@ export function takeBackOwnSteps(editor: Editor, count: number): boolean {
   return editor.state !== state;
 }
 
+/**
+ * Puts this writer's kept changes back on a sheet that holds the document they were made on, as changes that wait:
+ * `origins[i]` stands for the change `i`. Stops before the first one that does not fit, and says how many went on.
+ * The editor's own repairs have nothing to do with them: they were made, and repaired, before.
+ */
+export function putOwnStepsBack(editor: Editor, changes: readonly (readonly Step[])[], origins: readonly Transaction[]): number {
+  const { state } = editor;
+  const plugin = state.plugins.find((candidate) => collabs.has(candidate));
+  if (!plugin || sendableSteps(state) !== null) throw new Error("Changes of this writer already wait");
+  const { tr } = state;
+  const unconfirmed: Unconfirmed[] = [];
+  let fit = 0;
+  try {
+    for (const steps of changes) {
+      for (const step of steps) {
+        const { doc } = tr;
+        tr.step(step);
+        unconfirmed.push({ step, inverted: step.invert(doc), origin: origins[fit]! });
+      }
+      fit += 1;
+    }
+  } catch {
+    // A change goes on whole or not at all, so once more without the one that broke off.
+    return putOwnStepsBack(editor, changes.slice(0, fit), origins);
+  }
+  if (unconfirmed.length === 0) return fit;
+  keepSelection(state, tr);
+  asForeign(tr, { from: 0, to: 0, own: unconfirmed.map((_, i) => i) });
+  editor.view.dispatch(tr.setMeta("addToHistory", false).setMeta("preventUpdate", true).setMeta(plugin, { version: getVersion(state), unconfirmed }));
+  return fit;
+}
+
 /** The server took this writer's first `count` unconfirmed steps; the text on the sheet does not change. */
 export function confirmOwnSteps(editor: Editor, count: number): void {
   const own = sendableSteps(editor.state);

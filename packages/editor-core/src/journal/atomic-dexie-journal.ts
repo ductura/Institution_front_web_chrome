@@ -27,11 +27,10 @@
  * Not detectable here, so F-5 must coordinate tabs: an instance that never
  * opened the database creates it on first use, even right after a logout.
  */
-import Dexie, { type DexieOptions, type Table } from "dexie";
+import Dexie, { type DexieOptions, type Table, type Transaction } from "dexie";
 import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
 import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
-import { canonicalizeJcs } from "../document/forensics/jcs";
 import { isEvidenceProfileIdV2 } from "../document/forensics/evidence-segment-v2";
 import { commitRequestFromTransaction } from "../serverSync/contract";
 import { REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../document/document/revision-zero";
@@ -51,6 +50,13 @@ import {
   type AwaitingReceipt, type DrainOutcome, type QueuedRow,
 } from "../sync/drain";
 import { SYNC_STATES, syncReducer, type SyncState } from "../sync/states";
+
+import { sha256WebCrypto } from "../document/forensics/crypto";
+import { canonicalizeJcs, type JcsJsonValue } from "../document/forensics/jcs";
+import {
+  changesOf, coveredMeta, deleteUnsentRows, isUnsentWork, keepReturned, putUnsentRows, readUnsentRows, returnedCopies, settledMeta,
+  UNSENT_SCOPE, UNSENT_STORES, unsentWorksHeld, wordsOf, type ReturnedCopy, type UnsentOpened, type UnsentSince, type UnsentWork, type UnsentWrite,
+} from "./unsent-rows";
 
 export type JournalErrorCode =
   | "invalid_input" | "incomplete_store" | "sticky_state"
@@ -93,6 +99,13 @@ const FINAL_REFUSALS: ReadonlySet<unknown> = new Set([
 ]);
 
 type JournalControl = { key: "logout"; state: "closing" };
+
+/**
+ * The tables of `tx` itself. Dexie follows a transaction through native `await` by counting steps, and loses it when a read
+ * of the page starts in the same moment and the callback awaited a helper; `this.db.x` then writes in a transaction of its
+ * own, and a write that must be whole is torn. A callback that awaits a helper therefore takes its tables from here.
+ */
+const rows = (tx: Transaction) => tx as Transaction & Pick<JournalDatabase, "snapshots" | "pending" | "meta" | "control" | "timings" | "salvage" | "works" | "restoreIntents">;
 
 class JournalDatabase extends Dexie {
   snapshots!: Table<JournalSnapshot<VersionedDocument>, string>;
@@ -152,6 +165,8 @@ class JournalDatabase extends Dexie {
     // Restore labels share the segment's durable transaction and the existing owner/logout scope.
     // Additive: old records, queued evidence, openings and salvage copies are untouched.
     this.version(6).stores({ restoreIntents: "[documentId+segmentHash],documentId" });
+    // IP-5: a work several people write at once. Additive, and safe under an app of version 6 (`unsent-rows.ts`).
+    this.version(7).stores(UNSENT_STORES);
   }
 }
 
@@ -616,12 +631,16 @@ export class AtomicDexieJournal {
         });
       const all = <T,>(name: string) => ask<T[]>(name, (store) => store.getAll() as IDBRequest<T[]>, []);
       const count = (name: string) => ask(name, (store) => store.count(), 0);
-      const [fence, rows, copies, snapshots, metas, intents] = await Promise.all([
+      const [fence, rows, copies, snapshots, metas, intents, works, changes, shipments] = await Promise.all([
         all<JournalControl>("control"), all<QueuedRow>("pending"), count("salvage"),
         all<{ documentId: string }>("snapshots"), all<SyncMeta>("meta"), all<RestoreIntent>("restoreIntents"),
+        all<unknown>("unsentWorks"), all<unknown>("unsentChanges"), count("unsentShipments"),
       ]);
       if (fence.some((row) => row.key === "logout")) return NOTHING_HELD;
-      const pending = rows.length + heldRestoreIntents(intents, rows);
+      const unsent = unsentWorksHeld(works, changes, shipments);
+      // The caller reads a failure as "unknown", never as nothing held.
+      if (unsent === null) throw new JournalError("incomplete_store");
+      const pending = rows.length + heldRestoreIntents(intents, rows) + unsent;
       return { pending, copies, kept: holdsUnsynced(pending, copies, snapshots, metas) };
     } finally {
       db.close();
@@ -656,18 +675,20 @@ export class AtomicDexieJournal {
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
-      const [fence, rows, snapshot, meta, intents, copies] = await Promise.all([
+      const [fence, rows, snapshot, meta, intents, changes, shipments, copies] = await Promise.all([
         ask<JournalControl[]>("control", (store) => store.getAll() as IDBRequest<JournalControl[]>, []),
         ask<{ localSeq: number }[]>("pending", (store) => store.index("documentId").getAll(documentId) as IDBRequest<{ localSeq: number }[]>, []),
         ask<{ document: VersionedDocument } | undefined>("snapshots", (store) => store.get(documentId) as IDBRequest<{ document: VersionedDocument } | undefined>, undefined),
         ask<SyncMeta | undefined>("meta", (store) => store.get(documentId) as IDBRequest<SyncMeta | undefined>, undefined),
         ask("restoreIntents", (store) => store.index("documentId").count(documentId), 0),
+        ask("unsentChanges", (store) => store.index("documentId").count(documentId), 0),
+        ask("unsentShipments", (store) => store.count(documentId), 0),
         ask<StoredCopy[]>("salvage", (store) => store.index("documentId").getAll(documentId) as IDBRequest<StoredCopy[]>, []),
       ]);
       if (fence.some((row) => row.key === "logout")) return NO_TEXT_HELD;
       const undelivered = rows.length === 0 ? meta?.evidenceStopped !== undefined
         : meta?.refusedLocalSeq !== undefined && meta.refusedLocalSeq === Math.min(...rows.map((row) => row.localSeq));
-      return { held: documentHolds(rows.length + intents, snapshot !== undefined, meta, copies), undelivered: undelivered && snapshot ? snapshot.document : null };
+      return { held: documentHolds(rows.length + intents + changes + shipments, snapshot !== undefined, meta, copies), undelivered: undelivered && snapshot ? snapshot.document : null };
     } finally {
       db.close();
     }
@@ -719,10 +740,11 @@ export class AtomicDexieJournal {
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
-      const [fence, snapshots, pending] = await Promise.all([
+      const [fence, snapshots, pending, changes] = await Promise.all([
         keys<JournalControl>("control", (store) => store.getAll()),
         keys<IDBValidKey>("snapshots", (store) => store.getAllKeys()),
         keys<{ documentId?: unknown }>("pending", (store) => store.getAll()),
+        keys<IDBValidKey>("unsentChanges", (store) => store.getAllKeys()),
       ]);
       if (fence.some((row) => row.key === "logout")) return [];
       const ids = new Set<string>();
@@ -730,6 +752,7 @@ export class AtomicDexieJournal {
       for (const row of pending) {
         if (typeof row?.documentId === "string" && validDocumentId(row.documentId)) ids.add(row.documentId);
       }
+      for (const key of changes) if (Array.isArray(key) && validDocumentId(key[0])) ids.add(key[0]);
       return [...ids].sort();
     } finally {
       db.close();
@@ -1401,8 +1424,8 @@ export class AtomicDexieJournal {
     // A text equal to the server's is in the work already, so nothing is owed for it.
     const owed = keep && canonicalizeJcs(keep.document) !== canonicalizeJcs(opening.document) ? keep : null;
     return this.whileUsable(() => this.db.transaction(
-      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.salvage, this.db.works, this.db.restoreIntents],
-      async () => {
+      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.salvage, this.db.works, this.db.restoreIntents, ...Object.keys(UNSENT_STORES)],
+      async (tx) => {
         const { prior, snapshot, rows } = await this.readForAnswer(documentId);
         assertWorkSchema(documentId, snapshot.document, work);
         assertWorkSchema(documentId, keep?.document, work);
@@ -1448,6 +1471,8 @@ export class AtomicDexieJournal {
           } } : {}),
           ...(keep ? { kept: true as const } : {}),
         });
+        // IP-5, attack 22: the work is written by one again. The copy above may miss the last second of what never went out.
+        await this.giveBackRows(tx, documentId, prior.localSeq, decidedAt);
         await this.db.pending.bulkDelete(rows.map((row): [string, number] => [documentId, row.localSeq]));
         // The authorized recovery discards these unconfirmed segments and their labels together.
         // Earlier confirmed restores remain owed even when the author takes a newer server head.
@@ -1582,11 +1607,16 @@ export class AtomicDexieJournal {
    */
   async releaseSalvage(documentId: string, id: number): Promise<void> {
     if (!validDocumentId(documentId) || !validSeq(id, 1)) throw new JournalError("invalid_input");
-    return this.whileUsable(() => this.db.transaction("rw", this.db.salvage, this.db.control, async () => {
-      if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
-      const copy = await this.db.salvage.get(id);
+    return this.whileUsable(() => this.db.transaction("rw", [...UNSENT_SCOPE], async (tx) => {
+      if (await rows(tx).control.get("logout")) throw new JournalError("logout_in_progress");
+      const copy = await rows(tx).salvage.get(id);
       if (copy?.documentId !== documentId) throw new JournalError("not_queued");
-      await this.db.salvage.delete(id);
+      await rows(tx).salvage.delete(id);
+      // IP-5: the last returned text may have been all the old record was covered for.
+      const [work, meta] = await Promise.all([tx.table<unknown>("unsentWorks").get(documentId), rows(tx).meta.get(documentId)]);
+      if (!isUnsentWork(work) || work.count > 0 || !meta || work.cover?.localSeq !== meta.localSeq || (await returnedCopies(tx, documentId)).length > 0) return;
+      await this.settleRecord(tx, documentId, work, undefined, meta, (await rows(tx).snapshots.get(documentId))!.savedAt);
+      await tx.table("unsentWorks").put({ ...work, stamp: work.stamp + 1, cover: null });
     }));
   }
 
@@ -1605,24 +1635,166 @@ export class AtomicDexieJournal {
   async discardAfterSubmission(documentId: string): Promise<void> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
     return this.whileUsable(() => this.db.transaction(
-      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents, this.db.salvage],
-      async () => {
-        if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
-        const own = this.db.salvage.where("documentId").equals(documentId);
-        const late = unreceivedKeep(await own.toArray(), await this.db.meta.get(documentId), await this.db.snapshots.get(documentId));
+      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents, this.db.salvage, ...Object.keys(UNSENT_STORES)],
+      async (tx) => {
+        if (await rows(tx).control.get("logout")) throw new JournalError("logout_in_progress");
+        await deleteUnsentRows(tx, documentId);
+        const own = rows(tx).salvage.where("documentId").equals(documentId);
+        const late = unreceivedKeep(await own.toArray(), await rows(tx).meta.get(documentId), await rows(tx).snapshots.get(documentId));
         await own.modify((copy) => {
           if (copy.keep !== undefined && copy.id === late?.id) copy.unreceived = copy.keep.document;
           if (copy.keep !== undefined) copy.kept = true;
           delete copy.keep;
         });
-        await this.db.pending.where("documentId").equals(documentId).delete();
-        await this.db.restoreIntents.where("documentId").equals(documentId).delete();
-        await this.db.works.delete(documentId);
-        await this.db.timings.where("documentId").equals(documentId).delete();
-        await this.db.snapshots.delete(documentId);
-        await this.db.meta.delete(documentId);
+        await rows(tx).pending.where("documentId").equals(documentId).delete();
+        await rows(tx).restoreIntents.where("documentId").equals(documentId).delete();
+        await rows(tx).works.delete(documentId);
+        await rows(tx).timings.where("documentId").equals(documentId).delete();
+        await rows(tx).snapshots.delete(documentId);
+        await rows(tx).meta.delete(documentId);
       },
     ));
+  }
+
+  /**
+   * IP-5: opens the record of a work several people write. With nothing unsent it starts from the single writer record,
+   * which then is the server's document; that record must owe nothing and never have stopped (`queue_not_empty`,
+   * `evidence_stopped`: today's ways out come first). With something unsent it is given as it was kept, and `since` says
+   * what the old app did meanwhile; nothing is ever deleted here.
+   */
+  async openUnsent(documentId: string, openedAt: string): Promise<UnsentOpened> {
+    if (!validDocumentId(documentId) || !canonicalUtc(openedAt)) throw new JournalError("invalid_input");
+    // Hashes are made outside transactions (I6): the record is read, hashed, and taken only if it is still the same.
+    const { snapshot } = await this.readAny(documentId);
+    const canonical = snapshot && canonicalizeJcs(snapshot.document as unknown as JcsJsonValue);
+    const bytes = canonical === null ? null : new TextEncoder().encode(canonical);
+    const sha256 = canonical === null ? null : await sha256WebCrypto(canonical);
+    const opened = await this.whileUsable(() => this.db.transaction("rw", [...UNSENT_SCOPE], async (tx): Promise<UnsentOpened> => {
+      if (await rows(tx).control.get("logout")) throw new JournalError("logout_in_progress");
+      const [kept, meta, now, owed, copies] = await Promise.all([
+        readUnsentRows(tx, documentId), rows(tx).meta.get(documentId), rows(tx).snapshots.get(documentId),
+        rows(tx).pending.where("documentId").equals(documentId).count(), returnedCopies(tx, documentId),
+      ]);
+      const old = isUnsentWork(kept.work) ? kept.work : null;
+      const empty = kept.rows.length === 0 && kept.shipment === null && (kept.work === undefined || old?.count === 0);
+      const ours = old?.cover != null && old.cover.localSeq === meta?.localSeq;
+      const wroteOn = old?.cover != null && meta?.evidenceStopped !== undefined && meta.evidenceHead?.segmentHash === old.head.segmentHash;
+      // While this app covers the record, that record's text is the sheet's and not the confirmed document.
+      if (empty && meta && !ours && !wroteOn) {
+        if (!meta.evidenceHead || !now || !bytes) throw new JournalError("incomplete_store");
+        const version = now.document.schemaVersion as number;
+        if ((version !== 4 && version !== 5) || isSlidesDocument(now.document) || isSheetDocument(now.document)) throw new JournalError("invalid_input");
+        if (owed > 0) throw new JournalError("queue_not_empty");
+        if (sticky(meta.state)) throw new JournalError("sticky_state");
+        if (meta.evidenceStopped !== undefined) throw new JournalError("evidence_stopped");
+        if (now.savedAt !== snapshot!.savedAt || now.revision !== snapshot!.revision) throw new JournalError("stale_local_sequence");
+        const record = copies.length > 0 ? coveredMeta(meta, meta.evidenceHead) : meta;
+        if (record !== meta) await rows(tx).meta.put(record);
+        const work: UnsentWork = {
+          documentId, schemaVersion: version, stamp: (old?.stamp ?? 0) + 1, revision: now.revision, head: meta.evidenceHead, sha256: sha256!,
+          count: 0, part: old?.part ?? 0, refused: null, stale: false, cover: record !== meta ? { localSeq: record.localSeq } : null,
+        };
+        await tx.table("unsentWorks").put(work);
+        await tx.table("unsentBases").put({ documentId, document: bytes });
+        return { work, base: bytes, changes: [], shipment: null, since: "same" };
+      }
+      // Rows without their work's row, or with one that cannot be read: only their words are left.
+      const work: UnsentWork = old ?? {
+        documentId, schemaVersion: 5, stamp: 0, revision: 0, head: { segmentHash: null, lastSequenceTo: 0 }, sha256: "", count: 0, part: 0, refused: null, stale: false, cover: null,
+      };
+      const { changes, whole } = changesOf(work, kept.rows);
+      const since: UnsentSince = !old || kept.base === null || (kept.shipment !== null && !whole) ? "damaged"
+        : meta === undefined ? "discarded"
+        : ours ? "same" : wroteOn ? "wrote" : "adopted";
+      if (since === "wrote") {
+        // Its text is not among these changes and has no evidence: a copy, before this app writes over it.
+        await rows(tx).salvage.add({ documentId, document: now!.document, cause: "EVIDENCE_STOPPED", evidenceStopped: "gap", localSeq: meta!.localSeq, decidedAt: openedAt });
+        work.cover = { localSeq: meta!.localSeq };
+        await tx.table("unsentWorks").put(work);
+      } else if (since === "same" && empty && copies.length === 0) {
+        // Only returned text was left, and the author let the copy go through the old app.
+        await this.settleRecord(tx, documentId, work, kept.base!, meta!, openedAt);
+        work.cover = null;
+        await tx.table("unsentWorks").put(work);
+      }
+      return { work, base: kept.base, changes, shipment: kept.shipment, since };
+    }));
+    if (opened.since !== "damaged" && (await sha256WebCrypto(new TextDecoder().decode(opened.base!))) !== opened.work.sha256) return { ...opened, base: null, since: "damaged" };
+    return opened;
+  }
+
+  /**
+   * IP-5: every step of writing together, each in ONE transaction (plan IP-5, 1 to 4): the changes from `from` on, the
+   * shipment, the confirmed document when it moved, what left the sheet, and the old record that covers them. The cover is
+   * lifted in the same transaction in which the last of them goes.
+   */
+  async writeUnsent(documentId: string, write: UnsentWrite, savedAt: string): Promise<UnsentWork> {
+    if (!validDocumentId(documentId) || !canonicalUtc(savedAt) || !validSeq(write.from)) throw new JournalError("invalid_input");
+    return this.whileUsable(() => this.db.transaction("rw", [...UNSENT_SCOPE], async (tx) => {
+      const [fence, old, meta, snapshot] = await Promise.all([
+        rows(tx).control.get("logout"), tx.table<unknown>("unsentWorks").get(documentId), rows(tx).meta.get(documentId), rows(tx).snapshots.get(documentId),
+      ]);
+      if (fence) throw new JournalError("logout_in_progress");
+      if (!isUnsentWork(old) || !meta || !snapshot) throw new JournalError("incomplete_store");
+      if (old.stamp !== write.stamp || write.from > old.count || (old.cover !== null && old.cover.localSeq !== meta.localSeq)) throw new JournalError("stale_local_sequence");
+      if (meta.localSeq === Number.MAX_SAFE_INTEGER) throw new JournalError("sequence_exhausted");
+      const work = await putUnsentRows(tx, old, write);
+      await keepReturned(tx, documentId, write.returned, old.schemaVersion, meta.localSeq, savedAt);
+      const holds = work.count > 0 || write.shipment !== null || (await returnedCopies(tx, documentId)).length > 0;
+      if (holds) {
+        if (old.cover === null) {
+          if (write.text === undefined) throw new JournalError("invalid_input");
+          // The single writer record moved under this tab: what waits here stands on another document.
+          if (snapshot.revision !== old.revision || meta.evidenceStopped !== undefined || meta.evidenceHead?.segmentHash !== old.head.segmentHash ||
+              (await rows(tx).pending.where("documentId").equals(documentId).count()) > 0) throw new JournalError("stale_local_sequence");
+        }
+        if (old.cover === null || write.text || write.base) {
+          await rows(tx).snapshots.put({ documentId, revision: work.revision, document: write.text ?? snapshot.document, savedAt });
+          const covered = coveredMeta(meta, work.head);
+          await rows(tx).meta.put(covered);
+          work.cover = { localSeq: covered.localSeq };
+        }
+      } else if (old.cover !== null || write.base) {
+        await this.settleRecord(tx, documentId, work, write.base?.document, meta, savedAt);
+        work.cover = null;
+      }
+      await tx.table("unsentWorks").put(work);
+      return work;
+    }));
+  }
+
+  /** The old record becomes what it is for any confirmed work: the server's document and head, nothing owed. */
+  private async settleRecord(tx: Transaction, documentId: string, work: UnsentWork, bytes: Uint8Array | undefined, meta: SyncMeta, savedAt: string): Promise<void> {
+    const document = bytes ?? (await tx.table<{ document: Uint8Array }>("unsentBases").get(documentId))!.document;
+    await rows(tx).snapshots.put({ documentId, revision: work.revision, document: JSON.parse(new TextDecoder().decode(document)) as VersionedDocument, savedAt });
+    await rows(tx).meta.put(settledMeta(meta, work.head));
+  }
+
+  /** The text that left the sheet and that the author has not taken yet, oldest first. */
+  async readReturned(documentId: string): Promise<ReturnedCopy[]> {
+    if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
+    return this.whileUsable(() => this.db.transaction("r", this.db.salvage, (tx) => returnedCopies(tx, documentId)));
+  }
+
+  /**
+   * Everything unsent becomes returned text, in one transaction: after the old app took the server's version or threw the
+   * record away, or when the rows are damaged. The old record stays as it is.
+   */
+  async giveBackUnsent(documentId: string, at: string): Promise<void> {
+    if (!validDocumentId(documentId) || !canonicalUtc(at)) throw new JournalError("invalid_input");
+    await this.whileUsable(() => this.db.transaction("rw", [...UNSENT_SCOPE], async (tx) => {
+      if (await rows(tx).control.get("logout")) throw new JournalError("logout_in_progress");
+      await this.giveBackRows(tx, documentId, (await rows(tx).meta.get(documentId))?.localSeq ?? 0, at);
+    }));
+  }
+
+  private async giveBackRows(tx: Transaction, documentId: string, localSeq: number, at: string): Promise<void> {
+    const { work, rows } = await readUnsentRows(tx, documentId);
+    if (work === undefined && rows.length === 0) return;
+    const old = isUnsentWork(work) ? work : null;
+    const { changes } = changesOf(old ?? ({ count: 0 } as UnsentWork), rows);
+    await keepReturned(tx, documentId, wordsOf(changes), old?.schemaVersion ?? 5, localSeq, at);
+    await deleteUnsentRows(tx, documentId);
   }
 
   close(): void {
@@ -1665,12 +1837,14 @@ export class AtomicDexieJournal {
     // the fence remains and retrying this operation is safe, on this instance
     // or a new one.
     await this.db.transaction(
-      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.control, this.db.salvage, this.db.restoreIntents],
-      async () => {
-        const [rows, snapshots, metas, copies, intents] = await Promise.all([
+      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.control, this.db.salvage, this.db.restoreIntents, ...Object.keys(UNSENT_STORES)],
+      async (tx) => {
+        const [rows, snapshots, metas, copies, intents, works, changes, shipments] = await Promise.all([
           this.db.pending.toArray(), this.db.snapshots.toArray(), this.db.meta.toArray(), this.db.salvage.count(), this.db.restoreIntents.toArray(),
+          tx.table("unsentWorks").toArray(), tx.table("unsentChanges").toArray(), tx.table("unsentShipments").count(),
         ]);
-        const pending = rows.length + heldRestoreIntents(intents, rows);
+        // A row nobody can read holds the sign-out like one that waits.
+        const pending = rows.length + heldRestoreIntents(intents, rows) + (unsentWorksHeld(works, changes, shipments) ?? 1);
         if (holdsUnsynced(pending, copies, snapshots, metas)) throw new JournalError("unsynced_work");
         await this.db.control.put({ key: "logout", state: "closing" });
       },

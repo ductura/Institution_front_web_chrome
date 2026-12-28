@@ -31,7 +31,12 @@ export type ThresholdRow = { readonly origin: ThresholdKind; readonly state: Thr
 export type ThresholdAnswerRow = Omit<ThresholdRow, "origin"> & { readonly origin: OriginKind };
 /** R-155: which rules the comparison follows; absent from a server that does not say it yet. */
 export type RulesBasis = NonNullable<Extract<ApiResult<"work.origin-thresholds-second.get">, { ok: true }>["body"]["rules"]>;
-export type FacultyComparison = { readonly rows: readonly ThresholdRow[]; readonly rules?: RulesBasis };
+export type FacultyComparison = {
+  readonly rows: readonly ThresholdRow[];
+  readonly rules?: RulesBasis;
+  /** When no kind can be displayed, distinguish a genuinely empty answer from rows omitted by D-343 or D-345. */
+  readonly emptyComparison?: boolean;
+};
 export type ThresholdsOutcome = ({ readonly kind: "ok" } & FacultyComparison) | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 /** The student's own notes at the submission (C-5), as teacher.submission-notes.get gives them; read only. */
@@ -50,7 +55,7 @@ export interface N10Port {
 
 export type N10Read =
   | { readonly kind: "ready"; readonly summary: ProcessSummaryV1; readonly details: SummaryDetails | null; readonly versions: readonly N10Version[] | null; readonly thresholds?: FacultyComparison; readonly notes?: readonly N10Note[] }
-  | { readonly kind: "empty"; readonly notes?: readonly N10Note[] }
+  | { readonly kind: "empty"; readonly thresholds?: FacultyComparison; readonly notes?: readonly N10Note[] }
   | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" }
   | { readonly kind: "unavailable" };
@@ -80,15 +85,24 @@ export async function loadSummary(port: N10Port, documentId: string): Promise<N1
     safe(async () => (port.notes === undefined ? NO_NOTES : port.notes(documentId)), NO_NOTES),
   ]);
   if (summary.kind !== "ok") return { kind: summary.kind };
-  // Notes are written independently of recorded events, so an empty record keeps the notes that were read.
-  if (isEmpty(summary.summary)) return notes.kind === "ok" ? { kind: "empty", notes: notes.notes } : { kind: "empty" };
+  // Notes and the basis of comparison are independent of recorded events. An empty record carries no measurements.
+  const empty = isEmpty(summary.summary);
+  const comparison: { thresholds?: FacultyComparison } = {};
+  if (thresholds.kind === "ok" && (thresholds.rules || (!empty && thresholds.rows.length > 0))) {
+    const { rows, rules, emptyComparison } = thresholds;
+    comparison.thresholds = {
+      rows: empty ? [] : rows,
+      ...(rules && { rules }),
+      ...(empty && rows.length > 0 ? { emptyComparison: false } : emptyComparison !== undefined && { emptyComparison }),
+    };
+  }
+  if (empty) return { kind: "empty", ...comparison, ...(notes.kind === "ok" ? { notes: notes.notes } : {}) };
   return {
     kind: "ready",
     summary: summary.summary,
     details: details.kind === "ok" ? details.details : null,
     versions: versions.kind === "ready" ? versions.versions : null,
-    ...(thresholds.kind === "ok" && (thresholds.rows.length > 0 || thresholds.rules?.basis === "unknown")
-      ? { thresholds: { rows: thresholds.rows, ...(thresholds.rules && { rules: thresholds.rules }) } } : {}),
+    ...comparison,
     // Absent when the notes could not be read: the screen then says so instead of "no notes".
     ...(notes.kind === "ok" ? { notes: notes.notes } : {}),
   };
@@ -130,17 +144,17 @@ export const atEdge = ({ measuredPercent: x, thresholdPercent: y }: ThresholdRow
   x !== undefined && y !== undefined && percentHr(x, 0) === percentHr(y, 0);
 
 /** R-155: one sentence on the rules the comparison follows; null when the server does not say it. */
-export function rulesLine({ rows, rules }: FacultyComparison): string | null {
+export function rulesLine({ rows, rules, emptyComparison = rows.length === 0 }: FacultyComparison): string | null {
   if (rules === undefined) return null;
   if (rules.basis === "unknown") return text.rulesUnknown;
-  if (rules.basis === "current") return text.rulesCurrent;
-  const held = rows.length === 0 ? text.rulesNoneAtSubmission : text.rulesAtSubmission;
+  if (rules.basis === "current") return emptyComparison ? text.rulesNoneCurrent : text.rulesCurrent;
+  const held = emptyComparison ? text.rulesNoneAtSubmission : text.rulesAtSubmission;
   return rules.changedSince ? `${held} ${text.rulesChangedSince}` : held;
 }
 
 /** Without a comparison: what is known of the rules of the submission, else `noneNow` (no rules are set now). */
 export const noComparisonLine = (c: FacultyComparison, noneNow: string): string =>
-  (c.rules === undefined || c.rules.basis === "current" ? noneNow : rulesLine(c) ?? noneNow);
+  (c.rules === undefined || (c.rules.basis === "current" && c.emptyComparison !== false) ? noneNow : rulesLine(c) ?? noneNow);
 
 function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: ThresholdAnswerRow): boolean {
   if (x === undefined || y === undefined) return true;

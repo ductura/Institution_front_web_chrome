@@ -378,6 +378,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
           <p role="status"><strong>{text.empty}</strong></p>
           <p className="note">{text.emptyReason}</p>
         </div>
+        {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
         {read.notes === undefined || read.notes.length === 0 ? null : <NotesSection notes={read.notes} />}
       </WorkPanel>
     );

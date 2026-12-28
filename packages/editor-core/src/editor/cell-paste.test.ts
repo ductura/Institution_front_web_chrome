@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { planCellPaste } from "./cell-paste";
+import { cellRangeInput, planCellPaste } from "./cell-paste";
 
 const corner = { row: 0, column: 0 };
 const at = { row: 1, column: 1 };
@@ -53,5 +54,23 @@ describe("a TSV range in an existing table", () => {
     expect(planCellPaste(table, at, "a\t" + "😀".repeat(1000))).not.toBeNull();
     expect(planCellPaste(table, at, "a\t" + "😀".repeat(1001))).toBeNull();
     expect(planCellPaste(table, corner, "\t".repeat(3000))).toBeNull();
+  });
+});
+
+describe("clipboard representations of a range", () => {
+  const html = "<table><tr><td>A</td></tr><tr><td></td></tr><tr><td>B</td></tr></table>";
+  const data = { getData: () => html } as unknown as DataTransfer;
+
+  it("uses a single-column Word rectangle even when plain text contains just paragraphs", () => {
+    const input = cellRangeInput(data, "A\n\nB")!;
+    expect(planCellPaste(table, at, input)?.rows).toEqual([["A", "B"], ["C", "A"], ["", ""], ["", "B"]]);
+    expect(planCellPaste({ ...table, merges: [{ row: 0, column: 1, rowSpan: 2, columnSpan: 1 }] }, at, input)).toBeNull();
+  });
+
+  it("retains exact quoted Excel fields and never interprets plain text as markup", () => {
+    const raw = '"  A  "\t"b""c"';
+    expect(planCellPaste(table, corner, cellRangeInput(data, raw)!)?.rows[0]).toEqual(["  A  ", 'b"c']);
+    expect(cellRangeInput({ getData: () => "" } as unknown as DataTransfer, html)).toBeNull();
+    expect(planCellPaste(table, corner, { html: html + html })).toBeNull();
   });
 });
