@@ -68,3 +68,36 @@ it("a step of one sentence takes the level the replay gives for that change", ()
   expect(host.querySelector("[aria-live]")!.textContent).toContain(eventMessages.level("imported"));
   expect(levelOf).toHaveBeenCalledWith(history[0]);
 });
+
+it.each([true, false])("limits journal advice to the article as recorded at the visible step, added=%s", added => {
+  const sources = (n: number, type: string) => ({ attrs: { sources: [{ id: "s" + n, type, title: "Ogledni izvor" }] } });
+  const record = {
+    entries: Array.from({ length: 31 }, (_, i) => ({ entry: "change", change: { index: i + 1,
+      sourceChanges: { added: added ? ["s" + (i + 1)] : [], removed: added ? [] : ["s" + (i + 1)] } } })),
+    documentAt: (n: number) => sources(n, added === (n === 31) ? "article" : "book"),
+    documentBefore: (n: number) => sources(n, added !== (n === 31) ? "article" : "book"),
+  } as unknown as Parameters<typeof SourceHistory>[0]["record"];
+  const host = render(h(SourceHistory, { record, events: sourceEvents(record, step => step), onOpen: vi.fn() }));
+  open(host);
+  expect(host.querySelectorAll("li")).toHaveLength(30);
+  expect(host.textContent).not.toContain(m.articleScope);
+  act(() => host.querySelector<HTMLButtonElement>("details > button")!.click());
+  expect(host.querySelectorAll("li")).toHaveLength(31);
+  expect(host.textContent).toContain(m.articleScope);
+  expect(host.textContent).not.toContain("Rad je povučen.");
+});
+
+it.each(["article", "book"])("uses the source type at the citation, even when it later changed from %s", type => {
+  const sources = (kind: string) => ({ attrs: { sources: [{ id: ID, type: kind, title: "Ogledni izvor" }] } });
+  const record = {
+    entries: [
+      { entry: "change", change: { index: 1, citationChanges: [{ sourceId: ID, beforeCount: 0, afterCount: 1 }] } },
+      { entry: "change", change: { index: 2 } },
+    ],
+    documentAt: (n: number) => sources(n === 1 ? type : type === "article" ? "book" : "article"),
+  } as unknown as Parameters<typeof SourceHistory>[0]["record"];
+  const host = render(h(SourceHistory, { record, events: sourceEvents(record, () => 2), onOpen: vi.fn() }));
+  open(host);
+  expect(host.querySelector("li")!.textContent).toContain("Ogledni izvor");
+  expect(host.textContent!.includes(m.articleScope)).toBe(type === "article");
+});
