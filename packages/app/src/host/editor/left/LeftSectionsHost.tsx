@@ -20,7 +20,7 @@ import { requestRevealSection } from "../../../../../../src/components/editor/la
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { openCommentsLabel } from "@/components/editor/layout-prefs/panel-counts";
 import { useSaveStateShown } from "@/components/editor/save-state/save-state-store";
-import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor";
+import { useOpenCommentTotal } from "../comments/CommentCard";
 import { startWizardEvent } from "./chapter-menu-event";
 import { insertSkeleton } from "./left-insert";
 import { useChapterDues } from "./use-chapter-dues";
@@ -136,13 +136,6 @@ function useDailyGoal(workId: string | undefined, total: number, now: Date): { w
   const from = start?.day === day ? start.words : total;
   return { written: Math.max(0, total - from), goal: plan.goal };
 }
-// IDE-R13: read only the existing marks after typing settles, never scan the document.
-const openMarks = ({ state }: Editor) => commentHighlightKey.getState(state)?.find().length ?? null;
-const RailComments = memo(function RailComments({ editor }: { editor: Editor }) {
-  const count = useEditorRead<number | null>(editor, openMarks, null, Object.is);
-  return count === null ? null : <small data-foot-comments="">{openCommentsLabel(count)}</small>;
-});
-
 // The status bar already combines the signed receipt and the latest confirmed snapshot.
 // A blocked tab cannot know when the other tab last sent its changes.
 const RailReceipt = memo(function RailReceipt() {
@@ -152,18 +145,20 @@ const RailReceipt = memo(function RailReceipt() {
   return when ? <small data-foot-receipt="">{t.progress.receipt(when)}</small> : null;
 });
 
-const RailDetails = memo(function RailDetails({ dueAt, editor }: Due & { editor: Editor | null }) {
+const RailDetails = memo(function RailDetails({ dueAt, editor, documentId }: Due & { editor: Editor | null; documentId: string }) {
+  const count = useOpenCommentTotal(editor, documentId);
   const due = useMemo(() => dueAt ? momentHr(dueAt) : null, [dueAt]);
   return <span className={styles.footDetails}>
     {due && <small data-foot-deadline="">{t.progress.assignmentDue(due)}</small>}
     <RailReceipt />
-    {editor && !editor.isDestroyed && <RailComments key={editor.instanceId} editor={editor} />}
+    {count !== null && <small data-foot-comments="">{openCommentsLabel(count)}</small>}
   </span>;
 });
 
 function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: { min: number; max: number } | null; workId?: string; now?: Date }) {
   const total = useWorkWords();
   const editor = useLocalEditorIfAny();
+  const documentId = useLocalDocumentId();
   // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
   const openProgress = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
@@ -183,7 +178,7 @@ function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: {
     {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
     {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
     <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
-    <RailDetails editor={editor} dueAt={dueAt} />
+    <RailDetails editor={editor} documentId={documentId} dueAt={dueAt} />
   </button>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);

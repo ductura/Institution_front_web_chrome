@@ -9,7 +9,9 @@ import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
 import { SaveStateMirror } from "@/components/editor/save-state/save-state-store";
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
-import { commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor";
+import { CommentCardHost } from "../comments/CommentCard";
+import { studentFeed, feedKey, type PanelSnapshot } from "../comments/student-feed";
+import type { Comment } from "../comments/model";
 import { publishSessionGoal } from "../writing-session/session-goal";
 import { RailFooter } from "./LeftSectionsHost";
 import { storageKey, zagrebDay } from "./left-model";
@@ -22,6 +24,9 @@ vi.mock("./use-left", async (original) => ({
 }));
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", async (original) => ({
   ...(await original<Record<string, unknown>>()),
+  useLocalDocumentId: () => "doc",
+  useLocalEditor: () => status.editor,
+  useLocalSignedOut: () => false,
   useLocalEditorIfAny: () => status.editor,
   useLocalWordsIfAny: () => status.words,
 }));
@@ -86,14 +91,24 @@ describe("rail footer", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.useFakeTimers();
     const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(), content: "<p>Primjer</p>" });
-    editor.registerPlugin(commentHighlightPlugin());
+    const feed = studentFeed();
+    const item: Comment = {
+      id: "one", role: "teacher", kind: null, text: "Ogledni komentar", general: true,
+      place: { from: 0, to: 0, quote: "", lost: false }, also: [], resolved: false,
+      confirmed: null, round: 1, ts: 0, replies: [], template: null,
+    };
+    const snapshot = (load: PanelSnapshot["load"], id = "doc"): PanelSnapshot => ({
+      key: feedKey(id, null), load, anchorOf: () => null, onSessionEnd: vi.fn(), refresh: vi.fn(),
+    });
+    feed.publish(snapshot({ kind: "loading" }));
     status.editor = editor;
     const mount = document.createElement("div");
     const root = createRoot(mount);
-    const show = (blocked: boolean, dueAt = "2026-12-20T22:59:00Z") => act(() => {
+    const show = (blocked: boolean, dueAt = "2026-12-20T22:59:00Z", id = "doc", visible = true) => act(() => {
       root.render(createElement(Fragment, null,
         createElement(SaveStateMirror, { level: "device", blocked, confirmedAt: "2026-12-19T09:05:00Z" }),
-        createElement(RailFooter, { range: null, dueAt }),
+        createElement(CommentCardHost, { documentId: id, session: null, feed }),
+        visible && createElement(RailFooter, { range: null, dueAt }),
       ));
     });
     publishSessionGoal({ written: 15, goal: 50 });
@@ -101,21 +116,31 @@ describe("rail footer", () => {
       await show(false);
       await act(async () => { await vi.advanceTimersByTimeAsync(500); });
       expect(mount.textContent).toContain("Današnji cilj");
-      expect(mount.textContent).toContain("Rok zadatka: 20. 12. 2026., 23:59");
+      expect(mount.textContent).toContain("Opći rok zadatka: 20. 12. 2026., 23:59");
       expect(mount.textContent).toContain("Zadnja potvrda: 19. 12. 2026., 10:05");
-      expect(mount.textContent).toContain("0 otvorenih komentara");
-      const read = vi.spyOn(commentHighlightKey, "getState");
-      try {
-        await show(false);
-        expect(read).not.toHaveBeenCalled();
-      } finally { read.mockRestore(); }
-      await act(async () => { editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, [{ from: 1, to: 5 }])); });
-      expect(mount.textContent).toContain("1 otvoren komentar");
+      expect(mount.querySelector("[data-foot-comments]")).toBeNull();
+      const comments = [item, { ...item, id: "two", general: false, place: { ...item.place, lost: true } },
+        { ...item, id: "three", resolved: true }];
+      const ready = { kind: "ready", comments, round: 1, templates: [] } as const;
+      const read = vi.spyOn(comments, "filter");
+      await act(async () => { feed.publish(snapshot(ready)); });
+      expect(mount.textContent).toContain("2 otvorena komentara");
+      read.mockClear();
+      await show(false);
+      expect(read).not.toHaveBeenCalled();
+      read.mockRestore();
+      await show(false, undefined, "doc", false);
+      await show(false);
+      expect(mount.textContent).toContain("2 otvorena komentara");
       await show(true, "nije datum");
       expect(mount.querySelector("[data-foot-receipt]")).toBeNull();
       expect(mount.querySelector("[data-foot-deadline]")).toBeNull();
-      await act(async () => { editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, [])); });
+      await act(async () => { feed.publish(snapshot({ ...ready, comments: [] })); });
       expect(mount.textContent).toContain("0 otvorenih komentara");
+      await act(async () => { root.render(null); });
+      feed.publish(snapshot(ready, "other"));
+      await show(false, undefined, "other");
+      expect(mount.querySelector("[data-foot-comments]")).toBeNull();
     } finally {
       await act(async () => { root.unmount(); });
       status.editor = null;

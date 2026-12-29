@@ -157,7 +157,7 @@ export const leftHr = {
     hint: "Odloženo stoji samo na ovom uređaju i nije dio rada.",
   },
   progress: {
-    assignmentDue: (when: string) => `Rok zadatka: ${when}`,
+    assignmentDue: (when: string) => `Opći rok zadatka: ${when}`,
     receipt: (when: string) => `Zadnja potvrda: ${when}`,
     scope: "Opseg",
     /** STUD-2 (package `.goal`): while a writing session with a word goal runs. */
