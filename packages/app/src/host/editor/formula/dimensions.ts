@@ -61,10 +61,10 @@ export function dimensionHint(tex: string): "sum" | "equality" | null {
     if (depth > 8) return null;
     if (take("\\frac")) {
       if (!take("{")) return null;
-      const top = product(depth + 1);
-      if (!top || !take("}") || !take("{")) return null;
-      const bottom = product(depth + 1);
-      return bottom && take("}") ? combine(top, bottom, -1) : null;
+      const numerator = product(depth + 1);
+      if (!numerator || !take("}") || !take("{")) return null;
+      const denominator = product(depth + 1);
+      return denominator && take("}") ? combine(numerator, denominator, -1) : null;
     }
     quantity.lastIndex = at;
     const match = quantity.exec(tex);
