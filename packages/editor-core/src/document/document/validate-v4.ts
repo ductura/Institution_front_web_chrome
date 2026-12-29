@@ -404,7 +404,7 @@ function validateAtom(raw: Raw, path: string, errors: ValidationError[], version
 /**
  * A footnote of v4 and v5 (contract v4 §3.3), as on the server: the footnote
  * of v3 and, optionally, `content`, a flat run of 1 to
- * `MAX_FOOTNOTE_CONTENT_NODES` text nodes with `bold`, `italic` and `link` and
+ * `MAX_FOOTNOTE_CONTENT_NODES` text nodes with `bold`, `italic`, `sup`, `sub` and `link` and
  * citations. With `content`, `text` is exactly its plain form.
  */
 export function validateFootnoteV4(

@@ -2,15 +2,18 @@
 // plugin nikad ne mijenja dokument. Bez priloga ili uz grešku čvor pokazuje poruku, nikad praznu sliku.
 import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
+import { ReplaceStep } from "@tiptap/pm/transform";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments.ts";
 import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
+import { chartLink, linkedTableId } from "../table/chart-link";
+import { chartData, chartDescription } from "../table/table-chart";
 import { captionHr } from "../caption/messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
-import type { ImageCrop } from "../../../../../editor-core/src/document/document/schema";
+import type { ChartSource, ImageCrop } from "../../../../../editor-core/src/document/document/schema";
 import { cssZoomOf } from "@ductura/ui";
 import { CAPTION_EDIT } from "../../../../../editor-core/src/editor/table-view.ts";
 
@@ -30,7 +33,52 @@ export function imageAvailability(schema: Schema, schemaVersion: number | undefi
   return { enabled: true };
 }
 
-export const imageViewKey = new PluginKey("ductura-image-view");
+// TEH-46: share one lazy lookup across all charts. An ambiguous id is not a source.
+function tableLookup() {
+  let tables: Map<string, PmNode | null> | undefined;
+  return (doc: PmNode, id: string) => {
+    if (!tables) {
+      const index = new Map<string, PmNode | null>();
+      doc.forEach(node => {
+        if (node.type.name !== "table") return;
+        const key = node.attrs.nodeId;
+        index.set(key, index.has(key) ? null : node);
+      });
+      tables = index;
+    }
+    return tables.get(id);
+  };
+}
+
+export const imageViewKey = new PluginKey<ReturnType<typeof tableLookup>>("ductura-image-view");
+
+// The author's alt remains the accessible name. A trend is a separate, transient
+// description, valid only for the exact source data used to draw this image.
+function describeChart(canvas: HTMLCanvasElement, view: EditorView) {
+  let lastLookup: ReturnType<typeof tableLookup> | undefined;
+  let lastTable: PmNode | null | undefined;
+  let lastLink: ChartSource | undefined;
+  let revision = 0;
+  return (link?: ChartSource) => {
+    const lookup = link ? imageViewKey.getState(view.state) : undefined;
+    if (lookup === lastLookup && link === lastLink) return;
+    lastLookup = lookup;
+    const id = link && linkedTableId(link);
+    const table = id ? lookup?.(view.state.doc, id) : null;
+    if (table === lastTable && link === lastLink) return;
+    lastTable = table;
+    lastLink = link;
+    const current = ++revision;
+    canvas.removeAttribute("aria-description");
+    if (!table || !link) return;
+    const { rows, header } = table.attrs;
+    void chartLink(link.kind, link.tableId, header === true, rows).then(({ tableSha256 }) => {
+      if (current !== revision || tableSha256 !== link.tableSha256) return;
+      const data = chartData(rows, header === true);
+      if (data) canvas.setAttribute("aria-description", chartDescription(data));
+    }).catch(() => { /* No verified source, no inferred description. */ });
+  };
+}
 
 /** Draws the picture's bytes on the canvas; false when the browser cannot decode them. */
 async function draw(canvas: HTMLCanvasElement, bytes: Blob): Promise<boolean> {
@@ -51,7 +99,7 @@ async function draw(canvas: HTMLCanvasElement, bytes: Blob): Promise<boolean> {
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
-function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view: EditorView, getPos: () => number | undefined, grips: Set<() => void>): NodeView {
+function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view: EditorView, getPos: () => number | undefined, updates: Set<() => void>): NodeView {
   let node = initial;
   const dom = document.createElement("figure");
   dom.setAttribute("data-image", "");
@@ -134,7 +182,10 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const grip = () => {
     handle.hidden = !view.editable || picture.hidden || !(chosen() || cancel !== undefined || document.activeElement === handle);
   };
-  grips.add(grip);
+  const describe = describeChart(picture, view);
+  const update = () => { grip(); describe(node.attrs.chartSource); };
+  updates.add(update);
+  describe(node.attrs.chartSource);
   handle.addEventListener("blur", () => { queueMicrotask(grip); });
   const align = (): DragAlign => (node.attrs.align === "left" || node.attrs.align === "right" ? node.attrs.align : "center");
   const place = () => {
@@ -320,17 +371,30 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     stopEvent: (event) => (event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}], [data-image-alt]`) !== null)
       || (event.target === handle && /^(?:keydown|click|dblclick|contextmenu|(?:pointer|mouse|touch).*)$/u.test(event.type)),
     ignoreMutation: () => true,
-    destroy: () => { grips.delete(grip); cancel?.(); run++; release(); },
+    destroy: () => { updates.delete(update); describe(); cancel?.(); run++; release(); },
   };
 }
 
 /** Crta čvorove `image`; `load` se čita pri svakom crtanju. */
 export function imageViewPlugin(load: () => LoadAttachment | undefined): Plugin {
-  const grips = new Set<() => void>();
+  const updates = new Set<() => void>();
   return new Plugin({
     key: imageViewKey,
-    props: { nodeViews: { image: (node, view, getPos) => drawImage(node, load, view, getPos, grips) } },
-    // A change of the selection or of `editable` leaves unchanged node views alone, so the handles follow it here.
-    view: () => ({ update: () => { for (const grip of grips) grip(); } }),
+    state: {
+      init: tableLookup,
+      apply(tr, lookup) {
+        // Closed replacements within a text block cannot affect top-level tables.
+        const inline = tr.steps.every((step, i) => {
+          if (!(step instanceof ReplaceStep) || step.slice.openStart || step.slice.openEnd) return false;
+          const doc = tr.docs[i]!;
+          const from = doc.resolve(step.from);
+          return from.parent.isTextblock && from.sameParent(doc.resolve(step.to));
+        });
+        return inline ? lookup : tableLookup();
+      },
+    },
+    props: { nodeViews: { image: (node, view, getPos) => drawImage(node, load, view, getPos, updates) } },
+    // The selection and the source table can change without updating the image node.
+    view: () => ({ update: () => { for (const update of updates) update(); } }),
   });
 }

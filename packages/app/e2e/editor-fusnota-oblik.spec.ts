@@ -19,13 +19,13 @@ const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const SOURCE = { id: "abababab-abab-4bab-8bab-000000000001", type: "book", authors: [{ kind: "person", family: "Primjerić", given: "Ana" }], year: 2021, title: "Ogledni gradski potoci", place: "Zagreb", publisher: "Ogledna naklada" };
 const run = (text: string, marks: unknown[] = []) => ({ type: "text", text, marks });
 const NOTE = {
-  text: "Usporedi , gdje je korito zatvoreno i ponovno otvoreno.",
+  text: "Usporedi , gdje je korito zatvoreno i ponovno otvoreno. Oznake H2O i m2.",
   content: [
     run("Usporedi "), { type: "citation", sourceId: SOURCE.id, locator: "14" }, run(", gdje je korito "), run("zatvoreno", ["bold"]), run(" i "),
-    run("ponovno otvoreno", ["italic"]), run("."),
+    run("ponovno otvoreno", ["italic"]), run(". Oznake H"), run("2", ["sub"]), run("O i m"), run("2", ["sup"]), run("."),
   ],
 };
-const READS = "Usporedi [Primjerić 2021, 14], gdje je korito zatvoreno i ponovno otvoreno.";
+const READS = "Usporedi [Primjerić 2021, 14], gdje je korito zatvoreno i ponovno otvoreno. Oznake H2O i m2.";
 const jcs = canonicalizeJcs({
   ...structuredClone(FIXTURE_V4), sources: [SOURCE],
   nodes: [{ type: "paragraph", id: "cdcdcdcd-cdcd-4dcd-8dcd-000000000001", children: [run("Potoci su u gradu često pod zemljom."), { type: "footnote", ...NOTE }, run(" Neki se danas ponovno otvaraju.")] }],
@@ -68,6 +68,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       await mark.click();
       const note = page.getByRole("dialog", { name: /^Fusnota/u });
       await expect(note).toContainText(READS);
+      await expect(note.locator("sub", { hasText: "2" })).toBeVisible();
+      await expect(note.locator("sup", { hasText: "2" })).toBeVisible();
       await expect(note.locator("strong", { hasText: "zatvoreno" })).toBeVisible();
       await expect(note.locator("em", { hasText: "ponovno otvoreno" })).toBeVisible();
       await expect(note.getByText("Ova fusnota ima oblikovan tekst ili navod, pa se ovdje zasad samo čita.")).toBeVisible();
@@ -104,6 +106,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       await player.getByLabel("Položaj u zapisu").press("ArrowRight");
       await expect(sheet).toContainText(READS);
       const notes = sheet.locator("[data-sheet-footnotes]");
+      await expect(notes.locator("sub", { hasText: "2" })).toBeVisible();
+      await expect(notes.locator("sup", { hasText: "2" })).toBeVisible();
       await expect(notes.locator("strong", { hasText: "zatvoreno" })).toBeVisible();
       await notes.scrollIntoViewIfNeeded();
       await axe(page, info, `fusnota-oblik-reprodukcija-${width}-${theme}`);

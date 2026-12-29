@@ -141,6 +141,7 @@ function AttachmentForm({ mode, room, onCancel, onSubmit }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileId = useId();
+  const spaceError = `${t.remaining(room)} ${t.errors.insufficientRoom}`;
   const live = useRef(true);
   // Strict mode runs setup, cleanup, setup: the second setup marks the form live again.
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -154,7 +155,7 @@ function AttachmentForm({ mode, room, onCancel, onSubmit }: {
     if (!editing) {
       const problem = fileProblem(file);
       if (problem !== null) return setError(fileText(problem));
-      if (file !== null && file.size > room) return setError(t.totalFull);
+      if (file !== null && file.size > room) return setError(spaceError);
     }
     const checked = describe(draft);
     if (!checked.ok) return setError(problemText(checked.problem));
@@ -177,8 +178,11 @@ function AttachmentForm({ mode, room, onCancel, onSubmit }: {
       {!editing && <>
         <label htmlFor={fileId}>{t.form.file}</label>
         <FileInput id={fileId} accept={ACCEPT} disabled={busy} aria-describedby={`${fileId}-hint`}
-          onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)} />
-        <p className="meta" id={`${fileId}-hint`}>{t.form.fileHint}</p>
+          onChange={(e) => {
+            setFile(e.currentTarget.files?.[0] ?? null);
+            if (error === spaceError || error === t.errors.tooLarge) setError(null);
+          }} />
+        <p className="meta" id={`${fileId}-hint`}>{t.form.fileHint} {t.remaining(room)}</p>
           <Select label={t.form.kind} value={kind} disabled={busy} onChange={(e) => setKind(e.currentTarget.value as Kind)}
           options={KINDS.map((k) => ({ value: k, label: t.kinds[k] }))} />
       </>}

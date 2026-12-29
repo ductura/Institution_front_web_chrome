@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { act, createElement, type ReactElement } from "react";
+import { act, createElement, useReducer, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { revisionZeroDocumentV4 } from "@/domain/document/revision-zero";
@@ -562,4 +562,39 @@ it("reports local storage failure without offering a separate source twice", asy
     expect(view.host.textContent).toContain(t.heldUpdateFailed);
     expect(view.host.querySelector("[data-held-records]")).toBeNull();
   } finally { write.mockRestore(); }
+});
+
+it.each([true, false])("reads the current editing right after an applied import finishes, editable=%s", async resumeEditing => {
+  function Host({ editor }: { editor: Editor }) {
+    const [, refresh] = useReducer((n: number) => n + 1, 0);
+    return createElement(ImportRefs, {
+      editor, editable: editor.isEditable, sources: bibSources(editor.getJSON()), onSettled: refresh,
+    });
+  }
+  const view = await mount([source(B)], editor => createElement(Host, { editor }));
+  let resume!: () => void;
+  const saving = new Promise<void>(resolve => { resume = resolve; });
+  api.isolated.mockReturnValue({
+    async run(operation: (context: Pick<IsolatedEditContext, "editor" | "apply" | "current"> & { before: { revision: number } }) => Promise<boolean>) {
+      const { editor } = view;
+      editor.setEditable(false, false);
+      try {
+        const value = await operation({ editor, before: { revision: 8 }, current: () => true,
+          apply(transaction) { editor.view.dispatch(transaction); return editor.state.doc.eq(transaction.doc); } });
+        await saving;
+        return { kind: "confirmed", value };
+      } finally { editor.setEditable(resumeEditing, false); }
+    },
+  });
+  await view.type(freshSource);
+  await view.click(t.importRun);
+  expect(api.point).toHaveBeenCalledOnce();
+  expect(view.list()).toHaveLength(2);
+  expect(view.editor.isEditable).toBe(false);
+  const message = () => [...view.host.querySelectorAll('[role="status"]')].find(item => item.textContent === t.imported(1, 0))!;
+  expect(message().closest("[hidden]")).not.toBeNull();
+  await act(async () => resume());
+  expect(view.editor.isEditable).toBe(resumeEditing);
+  expect(message().closest("[hidden]") === null).toBe(resumeEditing);
+  expect(view.list()).toHaveLength(2);
 });

@@ -14,6 +14,8 @@ export const ringHr = {
   chooseTableSize: "Odaberi broj redaka i stupaca.",
   table: "Tablica", tableGrid: "Mreža", gridName: "Mreža za tablicu", image: "Slika", formula: "Formula",
   addRow: "+ Redak", newRow: "Novi redak", addColumn: "+ Stupac", newColumn: "Novi stupac",
+  align: "Poravnaj", alignColumn: "Poravnaj stupac", left: "Lijevo", center: "Sredina", right: "Desno",
+  aligned: (column: number, label: string) => `Poravnanje stupca ${column}: ${label.toLowerCase()}.`,
   minusRow: "− Redak", minusColumn: "− Stupac", removeRow: "Ukloni redak", removeColumn: "Ukloni stupac",
   remove: "Ukloni", row: "Redak", column: "Stupac", wholeTable: "Tablicu", removeTable: "Ukloni tablicu", tableRemoved: "Tablica je uklonjena.",
   // Drawn in the preview only, never written into the work.

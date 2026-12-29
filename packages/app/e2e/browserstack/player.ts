@@ -41,7 +41,7 @@ async function mount() {
   }, createBrowserReplayStepsV4());
   if (!player.ok) throw new Error("Invalid synthetic record");
   createRoot(document.getElementById("app")!).render(createElement(N09Player, {
-    player, sessions: dates, target: { kind: "step", index: 1 },
+    player, sample: true, sessions: dates, target: { kind: "step", index: 1 },
   }));
 }
 void mount().catch(() => { document.body.dataset.error = "fixture"; });

@@ -30,6 +30,13 @@ it("uses the current offer, including original submenus, even when a chosen tool
   expect(firstRing(old, { text: ["bold"] })[1]!.items!.map(x => x.id)).toEqual(["bold", "italic", "heading", CUSTOMISE]);
 });
 
+it("keeps a column alignment favourite out of older tables", () => {
+  const prefs = cleanPreferences({ cell: ["column-align", "align-right", "column-add"] });
+  const align = item("column-align");
+  expect(favourites({ ...cell, items: [...cell.items, align] }, prefs)).toEqual([align, item("column-add")]);
+  expect(favourites(cell, prefs)).toEqual([item("column-add")]);
+});
+
 it("swaps a repeated choice and leaves unused slots available", () => {
   expect(chooseSlot(["bold", "italic", ""], 0, "italic")).toEqual(["italic", "bold", ""]);
   expect(chooseSlot(["bold", "italic", ""], 2, "bold")).toEqual(["", "italic", "bold"]);

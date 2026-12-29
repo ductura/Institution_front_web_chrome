@@ -10,6 +10,7 @@ import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { eventMessages } from "./event.messages.hr";
 import { kindTitle } from "./kinds";
+import { RecordedDay } from "./RecordedDay";
 import { storyOf, type StoryDay } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 import css from "./Story.module.css";
@@ -115,7 +116,7 @@ function Day({ day, prose, onOpen, pick, alone }: DayProps & { alone: boolean })
     <Details className={css.day} open={open} summary={t.day(day.date, day.changes, day.kinds)}
       onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>
       {last !== undefined && day.date !== null && onOpen && (
-        <button type="button" className={css.jump} onClick={(event) => onOpen(event.currentTarget, last)}>{t.dayEnd(day.date)}</button>
+        <button type="button" className={css.jump} onClick={(event) => onOpen(event.currentTarget, last)}>{day.overnight ? t.sessionEnd(day.date) : t.dayEnd(day.date)}</button>
       )}
       {open && <DayRows day={day} prose={prose} onOpen={onOpen} pick={pick} />}
     </Details>
@@ -177,6 +178,7 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
   return <div className={css.days}>
     <p>{t.lead}</p>
     <p>{t.limit}</p>
+    {picked === null && onOpen && <RecordedDay player={player} sessions={sessions} onOpen={onOpen} />}
     <div className={css.tools}>
       {days.length > 0 && <Checkbox label={t.prose} checked={prose} onChange={(e) => setProse(e.currentTarget.checked)} />}
       <span className={css.actions}>

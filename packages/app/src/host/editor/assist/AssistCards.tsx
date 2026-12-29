@@ -9,12 +9,13 @@ import { useState, type ReactNode } from "react";
 import { Button, SearchField, TextArea } from "@ductura/ui";
 
 import type { AssistChapter } from "./blocks";
-import { balanceRows, statusText, type BalanceStatus } from "./balance";
+import { balanceRows, goalTotal, statusText, type BalanceStatus } from "./balance";
 import { deadlineRows, type Deadline } from "./deadlines";
 import type { Change } from "./since-last";
 import { chipsOf, filterHeadings, nextPlace, type JumpKind, type JumpPlace } from "./jump";
 import type { Step, StepTarget } from "./next-step";
 import { assistHr as t } from "./messages.hr";
+import { goalRingHr } from "./goal-ring.messages.hr";
 import styles from "./Assist.module.css";
 
 /** `label` and `foot` (ED-DIZ panel): the left panel's "Što sada" names the card and adds the requirements line under the steps. */
@@ -111,6 +112,17 @@ export function QuickJump({ chapters, places, onJump, query: given, onQuery }: {
   );
 }
 
+function GoalRing({ words, goal }: { words: number; goal: number }) {
+  const progress = Math.min(100, (words / goal) * 100);
+  return (
+    <svg className={styles.goalRing} viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3">
+      <circle cx="16" cy="16" r="13" opacity="0.18" />
+      <circle cx="16" cy="16" r="13" pathLength="100" strokeDasharray="100"
+        strokeDashoffset={100 - progress} transform="rotate(-90 16 16)" />
+    </svg>
+  );
+}
+
 export function BalancePanel({ chapters, targets, status, canDistribute, onDistribute, onJump }: {
   chapters: readonly AssistChapter[]; targets: Readonly<Record<string, number | undefined>>; status: BalanceStatus;
   /** false for the mentor view and when the range of the work is not given. */
@@ -119,18 +131,26 @@ export function BalancePanel({ chapters, targets, status, canDistribute, onDistr
   const [armed, setArmed] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const rows = balanceRows(chapters, targets);
+  const total = goalTotal(rows);
   const hasGoals = Object.keys(targets).length > 0;
   return (
     <section className={styles.card} aria-label={t.balance.title} data-balance="">
-      <h3>{t.balance.title}</h3>
-      <p>{statusText(status)} <span className={styles.muted}>{t.balance.markerHint}</span></p>
+      <div className={styles.goalHeading}>
+        {total && <GoalRing words={total.words} goal={total.goal} />}
+        <div>
+          <h3>{t.balance.title}</h3>
+          {total && <span className={styles.muted}>{goalRingHr.total(total.words, total.goal, total.partial)}</span>}
+        </div>
+      </div>
+      <p>{statusText(status)} {total && <span className={styles.muted}>{t.balance.markerHint}</span>}</p>
       <ul className={styles.list}>
         {rows.map((row) => (
           <li key={row.id}>
             <button type="button" className={styles.row} onClick={() => onJump(row.id)}>
+              {row.goal !== null && <GoalRing words={row.words} goal={row.goal} />}
               <span>{row.number} {row.title}</span>
-              <span className={styles.bar} aria-hidden="true"><i style={{ width: `${row.fill}%` }} data-over={row.over ? "" : undefined} />{row.marker !== null && <b style={{ left: `${row.marker}%` }} />}</span>
-              <span className={styles.muted}>{row.text}</span>
+              {row.goal !== null && <span className={styles.bar} aria-hidden="true"><i style={{ width: `${row.fill}%` }} data-over={row.over ? "" : undefined} />{row.marker !== null && <b style={{ left: `${row.marker}%` }} />}</span>}
+              <span className={styles.muted}>{row.goal === null ? goalRingHr.noGoal(row.words) : row.text}</span>
             </button>
           </li>
         ))}
