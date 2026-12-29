@@ -51,6 +51,7 @@ import {
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
+import { ReceiptFacts } from "./ReceiptFacts";
 import { ProcessPerspective } from "@/components/summary/ProcessPerspective";
 import { madeMessages } from "./made/messages.hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -1480,6 +1481,8 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
       {boundary}
       {format === null && <> {m.shapeUnavailable}</>} {m.noHidden}
     </ProcessPerspective>}
+    {perspective && submitted !== null && replayCurrent &&
+      <ReceiptFacts record={record} revision={submitted} current={replayCurrent} />}
   </div>;
   return (
     <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-overview={spans.length ? "" : undefined} onKeyDown={onKeyDown}>

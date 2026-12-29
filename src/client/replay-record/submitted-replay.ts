@@ -9,6 +9,16 @@ import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
 import { runReplay } from "./replay-run";
 import type { ReplayProgress } from "./replay-timeline";
 
+type Player = Extract<ReplayOutcome, { kind: "ok" }>["player"];
+type ReceiptFacts = Readonly<{ revision: number; segments: number; artifact: string; head: string }>;
+
+// Keep only the matching receipt cut, never a document-level summary, identity or signature.
+const receiptFacts = new WeakMap<Player, ReceiptFacts>();
+export function receiptFactsFor(player: Player, revision: number): ReceiptFacts | null {
+  const facts = receiptFacts.get(player);
+  return facts?.revision === revision && player.end === "complete" ? facts : null;
+}
+
 export type SubmittedReplayTarget = {
   assignmentId: string;
   studentId: string;
@@ -114,6 +124,8 @@ async function loadReceiptReplay(
     if (final.documentId !== documentId) return unavailable;
     // The record is whole, but it does not end at the submitted text.
     if (final.finalDocumentHash !== payload.artifactSha256) return { kind: "damaged", part: record.segments.length, parts: record.segments.length };
+    if (!current()) return ended;
+    receiptFacts.set(player, Object.freeze({ revision, segments: record.segments.length, artifact: final.finalDocumentHash, head }));
     return { kind: "ok", player, sessions };
   } catch {
     return unavailable;
