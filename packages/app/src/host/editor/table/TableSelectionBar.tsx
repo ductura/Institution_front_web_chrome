@@ -7,13 +7,15 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useEffect, useReducer, useRef, useState } from "react";
 
-import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, canMergeText, MAX_CELL_CODE_POINTS, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import { TABLE_CHOOSE_EVENT, TABLE_COPIED_EVENT, TABLE_RANGE_EVENT, type TableChooseDetail, type TableRangeDetail } from "../../../../../editor-core/src/editor/table-range.ts";
 import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, sharesOf, type TableMoveDetail, type TableWidthsDetail } from "../../../../../editor-core/src/editor/table-edges.ts";
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { changeTableStructure, tableStructureRefusal, type TableStructureAction } from "../../../../../editor-core/src/editor/table-split-join.ts";
 import { linesTogether } from "../../../../../editor-core/src/editor/table-lines.ts";
+import { tidyText } from "@/editor/extensions-v4";
+import { tableLimitsHr as limits } from "./table-limits.messages.hr";
 import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
 import { canRemoveCommentNode } from "../comments/guard-node";
 import { askForCaption } from "../caption/caption-edit.ts";
@@ -36,6 +38,11 @@ const WIDER = 10;
 type Place = { grid: Element | null; row: number; column: number };
 type Props = { editor: Editor | null; schemaVersion: number | undefined };
 
+function tooLong(cell: Element) {
+  const text = tidyText(cell.textContent ?? "");
+  return text.length > MAX_CELL_CODE_POINTS && Array.from(text.slice(0, MAX_CELL_CODE_POINTS * 2 + 1)).length > MAX_CELL_CODE_POINTS;
+}
+
 export function TableSelectionBar({ editor, schemaVersion }: Props) {
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   const [at, setPlace] = useState<Place>({ grid: null, row: 0, column: 0 });
@@ -45,7 +52,22 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   const [range, setRange] = useState<{ grid: Node; rect: Rect } | null>(null);
   const [pick, setPick] = useState<{ grid: Node; start: { row: number; column: number } } | null>(null);
   const [near, setNear] = useState<HTMLElement | null>(null);
-  const [refused, setRefused] = useState<boolean | "checking" | "uncertain">(false);
+  const [refused, setRefused] = useState<boolean | "capacity" | "checking" | "uncertain">(false);
+  const [overlong, setOverlong] = useState<Element | null>(null);
+  // Escape, undo and a return to the stored value can restore the cell without a transaction.
+  useEffect(() => {
+    if (!overlong) return;
+    const check = () => { if (!tooLong(overlong)) setOverlong(null); };
+    const clear = () => setOverlong(null);
+    overlong.addEventListener("input", check);
+    overlong.addEventListener("keyup", check);
+    overlong.addEventListener("focusout", clear);
+    return () => {
+      overlong.removeEventListener("input", check);
+      overlong.removeEventListener("keyup", check);
+      overlong.removeEventListener("focusout", clear);
+    };
+  }, [overlong]);
   const checking = useRef<Place | null>(null);
   const [announce, setAnnounce] = useState("");
 
@@ -89,6 +111,11 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       const cell = clampCell(current, { row, column });
       const allowed = action === "rowAdd" || action === "rowBefore" ? canAddRow(current) : action === "columnAdd" || action === "columnBefore" ? canAddColumn(current)
         : action === "rowDelete" ? canDeleteRow(current) : canDeleteColumn(current);
+      if (!allowed && action !== "rowDelete" && action !== "columnDelete") {
+        setRefused("capacity");
+        setAnnounce("");
+        return;
+      }
       const done = allowed && writeTable(editor, tableAfter(current, action, cell, rectOf(cell, cell)));
       setRefused(!done);
       setAnnounce(!done ? t.actionRefused
@@ -115,7 +142,23 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       const done = !!current && writeTable(editor, { ...current, columnWidths: (event as CustomEvent<TableWidthsDetail>).detail.shares }, at);
       setAnnounce(done ? t.widthsChanged : t.actionRefused);
     };
-    const onRefused = () => setAnnounce(t.cellRefused);
+    const onRefused = (event: Event) => {
+      // A rejected paste need not have reached the DOM. Only a live invalid cell
+      // with a measured excess proves a length problem.
+      const active = dom.ownerDocument.activeElement;
+      const at = cellOfTarget(active);
+      const detail = (event as CustomEvent<{ row: number; column: number }>).detail;
+      if (active && at && event.target instanceof Element && event.target.contains(active)
+          && at.row === detail?.row && at.column === detail?.column
+          && active.getAttribute("aria-invalid") === "true" && tooLong(active)) {
+        setRefused(false);
+        setOverlong(active);
+        setAnnounce("");
+      } else {
+        setOverlong(null);
+        setAnnounce(t.cellRefused);
+      }
+    };
     editor.on("transaction", refresh);
     dom.addEventListener("click", choose);
     dom.addEventListener(TABLE_RANGE_EVENT, onRange);
@@ -243,6 +286,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       .some(({ from, to }) => from < pos + 2 && to > pos + 1);
     const reason = (action: TableStructureAction) => {
       const problem = tableStructureRefusal(editor, pos, attrs, action);
+      if (problem === "limit") return limits.size;
       if (problem) return t.structureReason[problem];
       return action.kind === "join" && commented() ? t.structureReason.comment : null;
     };
@@ -288,9 +332,11 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     apply(next);
     setAnnounce(t.widthsChanged);
   };
+  const canMerge = canMergeRect(table, rect);
+  const limit = overlong && grid.contains(overlong) ? limits.text : refused === "capacity" ? limits.size : null;
   return <>
-    <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || !!refused} data-table-bar="">
-      <TableMenus structure={structure} grid={grid} table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
+    <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || !!refused || !!limit} data-table-bar="">
+      <TableMenus structure={structure} grid={grid} table={table} cell={cell} canMerge={canMerge} mergeTooLong={!canMerge && !!chosen && !canMergeText(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
         picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move}
         sortable={sortRefusal(table, rect)} canTotal={!chosen && totalAbove(table, "sum", cell) !== null} onSort={sort} onTotal={total} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
@@ -306,7 +352,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       <p role="status" data-heard="" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}{chosen && ` ${t.rangeStatus(chosen.rowSpan, chosen.columnSpan)}.`}</p>
       <p data-heard="" data-table-keys="">{t.keysHint}</p>
       <p role="status" data-heard="" data-table-announce="">{announce}</p>
-      {refused === "checking" ? <p role="status" data-says="">{t.checkingComments}</p>
+      {limit ? <p role="alert" data-says="" style={{ whiteSpace: "normal", minWidth: 0 }}>{limit}</p>
+        : refused === "checking" ? <p role="status" data-says="">{t.checkingComments}</p>
         : refused && <p role="alert" data-says="">{refused === "uncertain" ? t.joinNotConfirmed : t.barRefused}</p>}
     </ObjectPlate>
     {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}

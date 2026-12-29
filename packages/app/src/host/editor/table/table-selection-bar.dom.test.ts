@@ -14,6 +14,7 @@ import { TABLE_COPIED_EVENT } from "../../../../../editor-core/src/editor/table-
 import { canRemoveCommentNode } from "../comments/guard-node";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { resized } from "./ColumnPreview";
+import { tableLimitsHr as limits } from "./table-limits.messages.hr";
 import { tableHr } from "./messages.hr";
 import { barItem, press } from "./table-bar.test-support";
 import { cellOfTarget, rectOf, selectedTableState, tableAfter } from "./table-edit";
@@ -247,6 +248,62 @@ describe("TableSelectionBar (C-60)", () => {
     expect(document.querySelector('[role="menu"]')!.textContent).toContain(tableImageMessages.lastRow);
     await press("Ukloni redak");
     expect(rowsNow()).toEqual([["a"]]);
+  });
+
+  it("explains the 3000-cell limit in both menus and after a keyboard request", async () => {
+    const rows = Array.from({ length: 60 }, () => Array<string>(50).fill(""));
+    await render(4, rows);
+    await select();
+    for (const [action, menu] of [["Dodaj redak", "Redak"], ["Dodaj stupac", "Stupac"]] as const) {
+      expect((await barItem(action, menu))!.getAttribute("aria-disabled")).toBe("true");
+      expect(document.querySelector('[role="menu"]')?.textContent).toContain(limits.size);
+    }
+    const cell = editor!.view.dom.querySelector("th")!;
+    await act(async () => {
+      cell.focus();
+      cell.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", ctrlKey: true, altKey: true, bubbles: true }));
+    });
+    expect(document.querySelector('[data-table-bar] [role="alert"]')?.textContent).toContain("3000 ćelija. Podijelite");
+    expect(rowsNow()).toEqual(rows);
+  });
+
+  it.each([499, 500])("counts the inserted space when merging 500 and %i characters", async n => {
+    const rows = [["a".repeat(500), "b".repeat(n)]];
+    await render(4, rows);
+    await select();
+    const cells = editor!.view.dom.querySelectorAll("th");
+    await act(async () => {
+      cells[0]!.click();
+      cells[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    });
+    const item = await barItem("Spoji ćelije", "Ćelije");
+    expect(item!.getAttribute("aria-disabled") === "true").toBe(n === 500);
+    expect(document.querySelector('[role="menu"]')!.textContent!.includes(limits.merge)).toBe(n === 500);
+    expect(rowsNow()).toEqual(rows);
+  });
+
+  it("reports only proven text overflow, clears it after correction and leaves other errors generic", async () => {
+    await render(4);
+    await select();
+    const cell = editor!.view.dom.querySelector("th")!;
+    const enter = (text: string) => act(async () => {
+      cell.focus();
+      cell.textContent = text;
+      cell.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const alert = () => document.querySelector('[data-table-bar] [role="alert"]')?.textContent;
+    const allowed = "🌳".repeat(1000);
+    await enter(allowed);
+    expect(alert()).toBeUndefined();
+    expect(rowsNow()[0]![0]).toBe(allowed);
+    await enter(allowed + "a");
+    expect(alert()).toContain("1000 znakova. Skratite");
+    expect(rowsNow()[0]![0]).toBe(allowed);
+    await enter(allowed);
+    expect(alert()).toBeUndefined();
+    await enter("a\u0000b");
+    expect(alert()).toBeUndefined();
+    expect(document.querySelector("[data-table-announce]")?.textContent).toBe(tableHr.cellRefused);
   });
 
   it("says why it is off in a work that cannot be written in", async () => {
