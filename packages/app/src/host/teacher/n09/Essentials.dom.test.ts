@@ -32,20 +32,21 @@ async function mount(work: CurrentWork | undefined, sent = new Map([[2, 1]])) {
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   const onOpen = vi.fn();
-  act(() => root.render(h(Essentials, {
+  const render = (work: CurrentWork | undefined) => act(() => root.render(h(Essentials, {
     player, spans: [], texts: new Map([[1, { inserted: "Izvor" }]]), sent, submissions: [], work, onOpen,
   })));
+  render(work);
   const details = host.querySelector("details")!;
   const toggle = (open: boolean) => act(() => {
     details.open = open;
     details.dispatchEvent(new Event("toggle"));
   });
   const button = (label: string) => [...details.querySelectorAll("button")].find(b => b.textContent === label)!;
-  return { details, toggle, button, onOpen };
+  return { details, toggle, button, onOpen, render };
 }
 
 it.each([teacher, student])("starts closed and keeps the declaration private until requested for $target.role", async work => {
-  read.mockResolvedValue("unused");
+  read.mockResolvedValue({ use: "unused", recorded: 2 });
   const { details, toggle, button } = await mount(work);
   expect(details.open).toBe(false);
   expect(details.firstElementChild?.tagName).toBe("SUMMARY");
@@ -54,7 +55,7 @@ it.each([teacher, student])("starts closed and keeps the declaration private unt
   expect(read).not.toHaveBeenCalled();
   await act(async () => button(m.read).click());
   expect(read).toHaveBeenCalledExactlyOnceWith(work.target, expect.any(Function));
-  expect(details.querySelector("[role=status]")?.textContent).toBe(m.unused);
+  expect(details.querySelector("[role=status]")?.textContent).toBe(m.unused + " " + m.recorded(2));
   toggle(false);
   expect(details.textContent).toBe(m.title);
   toggle(true);
@@ -96,7 +97,7 @@ it("only reads on request and keeps the anonymous result distinct from either de
 });
 
 it("invalidates an outstanding read on close, even after reopening the same work", async () => {
-  let finish!: (value: "used") => void;
+  let finish!: (value: { use: "used"; recorded: number }) => void;
   read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce("withheld");
   const { details, toggle, button } = await mount(teacher);
   toggle(true);
@@ -108,7 +109,7 @@ it("invalidates an outstanding read on close, even after reopening the same work
   expect(active()).toBe(false);
   toggle(true);
   await act(async () => button(m.read).click());
-  await act(async () => finish("used"));
+  await act(async () => finish({ use: "used", recorded: 3 }));
   expect(active()).toBe(false);
   expect(details.querySelector("[role=status]")?.textContent).toBe(m.withheld);
   expect(read).toHaveBeenCalledTimes(2);
@@ -128,7 +129,7 @@ it.each([
 });
 
 it.each(["waiting", "scrolled", "left", "closed", "stale"])("only reveals the answer for the reader still waiting at the button: %s", async (mode) => {
-  let finish!: (value: "unused") => void;
+  let finish!: (value: { use: "unused"; recorded: number }) => void;
   let current = true;
   read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const { details, toggle, button } = await mount({ ...teacher, current: () => current });
@@ -146,7 +147,7 @@ it.each(["waiting", "scrolled", "left", "closed", "stale"])("only reveals the an
   if (mode === "closed") toggle(false);
   if (mode === "stale") current = false;
   const focused = document.activeElement;
-  await act(async () => finish("unused"));
+  await act(async () => finish({ use: "unused", recorded: 3 }));
   expect(document.activeElement).toBe(focused);
   if (mode === "waiting") {
     expect(reveal).toHaveBeenCalledExactlyOnceWith({ block: "nearest", behavior: "instant" });
@@ -155,4 +156,48 @@ it.each(["waiting", "scrolled", "left", "closed", "stale"])("only reveals the an
   } else {
     expect(reveal).not.toHaveBeenCalled();
   }
+});
+
+it.each(["work", "role", "session"])("drops a late transfer count after changing the %s", async change => {
+  let finish!: (value: { use: "used"; recorded: number }) => void;
+  read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce("withheld");
+  const { details, toggle, button, render } = await mount(teacher);
+  toggle(true);
+  act(() => button(m.read).click());
+  const previous = read.mock.calls[0]![1];
+  render(change === "role" ? student : change === "session" ? { ...teacher, current: () => true }
+    : { ...teacher, target: { role: "teacher", documentId: "drugi" } });
+  expect(previous()).toBe(false);
+  await act(async () => button(m.read).click());
+  await act(async () => finish({ use: "used", recorded: 7 }));
+  expect(details.querySelector("[role=status]")?.textContent).toBe(m.withheld);
+  expect(details.textContent).not.toContain(m.recorded(7));
+});
+
+it("distinguishes an ambiguous count from zero and clears the result on a new session", async () => {
+  read.mockResolvedValue({ use: "used", recorded: null });
+  const { details, toggle, button, render } = await mount(student);
+  toggle(true);
+  await act(async () => button(m.read).click());
+  expect(details.querySelector("[role=status]")?.textContent).toBe(m.used + " " + m.countUnknown);
+  render({ ...student, current: () => true });
+  expect(details.textContent).not.toContain(m.used);
+  expect(details.textContent).not.toContain(m.countUnknown);
+});
+
+it.each([teacher, student])("clears the $target.role count on pagehide, including an outstanding request", async work => {
+  const { details, toggle, button } = await mount(work);
+  toggle(true);
+  read.mockResolvedValueOnce({ use: "used", recorded: 2 });
+  await act(async () => button(m.read).click());
+  expect(details.textContent).toContain(m.recorded(2));
+  act(() => { window.dispatchEvent(new Event("pagehide")); });
+  expect(details.textContent).not.toContain(m.recorded(2));
+  let finish!: (value: { use: "used"; recorded: number }) => void;
+  read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  act(() => button(m.read).click());
+  act(() => { window.dispatchEvent(new Event("pagehide")); });
+  await act(async () => finish({ use: "used", recorded: 3 }));
+  expect(details.textContent).not.toContain(m.recorded(3));
+  expect(button(m.read).getAttribute("aria-expanded")).toBe("false");
 });
