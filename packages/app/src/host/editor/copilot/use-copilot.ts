@@ -3,6 +3,7 @@
 // failure turns Copilot off quietly and never blocks typing.
 import { useEffect, useRef, useState } from "react";
 import { loadCopilotPacks } from "./packs";
+import { startCopilotWorker } from "../../../../../src/client/evidence-worker-start";
 import type { CopilotInput, CopilotOutput, ManualOverride } from "./types";
 import type { CopilotRequest, CopilotResponse } from "./worker-protocol";
 export const COPILOT_DEBOUNCE_MS = 500;
@@ -16,7 +17,7 @@ export interface CopilotWorkerLike {
 }
 export function createCopilotWorker(): CopilotWorkerLike | null {
   try {
-    return new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }) as unknown as CopilotWorkerLike;
+    return startCopilotWorker() as unknown as CopilotWorkerLike;
   } catch { return null; }
 }
 export function useCopilot(args: {

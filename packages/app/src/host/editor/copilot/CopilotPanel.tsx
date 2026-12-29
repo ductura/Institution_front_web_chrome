@@ -108,8 +108,8 @@ export function CopilotPanel(props: CopilotPanelProps) {
             <p>{s.messageHr}</p>
             <div className={styles.actions}>
               {jumpTarget(s) && <button type="button" className={styles.quiet} onClick={() => props.onJump(jumpTarget(s)!)}>{t.jump}</button>}
-              {s.action === "open_checklist" && <button type="button" className={styles.quiet} aria-expanded={detail === "checklist"} onClick={() => setDetail(detail === "checklist" ? null : "checklist")}>{t.checklist}</button>}
-              {s.action === "show_structure_guide" && <button type="button" className={styles.quiet} aria-expanded={detail === "structure"} onClick={() => setDetail(detail === "structure" ? null : "structure")}>{t.structure}</button>}
+              {s["action"] === "open_checklist" && <button type="button" className={styles.quiet} aria-expanded={detail === "checklist"} onClick={() => setDetail(detail === "checklist" ? null : "checklist")}>{t.checklist}</button>}
+              {s["action"] === "show_structure_guide" && <button type="button" className={styles.quiet} aria-expanded={detail === "structure"} onClick={() => setDetail(detail === "structure" ? null : "structure")}>{t.structure}</button>}
               <a className={styles.quiet} href={verifySourceUrl(props.title)} target="_blank" rel="noreferrer">{t.verifySource}</a>
               <button type="button" className={styles.quiet} aria-expanded={whyOpen === s.ruleId}
                 onClick={() => setWhyOpen(whyOpen === s.ruleId ? null : s.ruleId)}>{t.why}</button>
@@ -126,7 +126,7 @@ export function CopilotPanel(props: CopilotPanelProps) {
       {detail && (
         <div className={styles.note}>
           <b>{detail === "checklist" ? t.checklist : t.structure}</b>
-          <ul>{visible.filter((s) => s.action === (detail === "checklist" ? "open_checklist" : "show_structure_guide")).map((s) => <li key={s.ruleId}>{s.titleHr}: {s.messageHr}</li>)}</ul>
+          <ul>{visible.filter((s) => s["action"] === (detail === "checklist" ? "open_checklist" : "show_structure_guide")).map((s) => <li key={s.ruleId}>{s.titleHr}: {s.messageHr}</li>)}</ul>
         </div>
       )}
       {all.length > 3 && (

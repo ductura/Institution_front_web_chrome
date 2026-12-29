@@ -14,3 +14,7 @@ export const startChecksWorker = (): ChecksWorker =>
 // REPRO-BRZINA-WEB: the check and the replay of a whole record, off the thread that draws the page.
 export const startReplayWorker = (): ReplayWorker =>
   new Worker(new URL("./replay.worker.ts", import.meta.url), { type: "module" }) as unknown as ReplayWorker;
+
+// COPILOT-FAZA-4 (#3688): deterministic guidance, off the editor thread, no network.
+export const startCopilotWorker = (): Worker =>
+  new Worker(new URL("./copilot.worker.ts", import.meta.url), { type: "module" });
