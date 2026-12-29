@@ -25,6 +25,7 @@ import { useComments } from "@/components/teacher/TeacherComments";
 import { commentDrafts } from "../comments/comment-drafts";
 import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import TeacherComments, { type BankInsertion } from "../comments/TeacherCommentsPanel";
+import { shownSnapshot } from "../proposals/OriginCheck";
 import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
 import { textElementsMessages } from "../text-elements/messages.hr";
@@ -299,6 +300,9 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   }, [checked]);
   // INT-15: a new comment names the revision of the text on screen.
   const { revision, commentState, refresh: refreshRevision } = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
+  const proposalSnapshot = useMemo(() => !revoked && comments.outcome?.kind === "ok" && !comments.outcome.stale
+    ? shownSnapshot(documentId, view, revision, commentState) : undefined,
+  [revoked, comments.outcome, documentId, view, revision, commentState]);
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
@@ -430,7 +434,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
                 documentId={documentId} call={rubricCall} current={current} submission={submission} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
-              <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
+              <ProposalsPanel key={documentId} snapshot={proposalSnapshot} documentId={documentId} send={proposalsPort} current={current} />
             </WorkFold></div>
           </>}
         </>}
