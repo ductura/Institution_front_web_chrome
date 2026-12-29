@@ -5,6 +5,7 @@ import { act, createElement, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
+import type { IsolatedEditContext } from "@/components/editor/isolated-edit";
 import { bibSources } from "./bibliography-model";
 import { MergeDouble } from "./MergeDouble";
 import { bibliographyStudentHr as t } from "./messages.hr";
@@ -12,7 +13,9 @@ import { readHeld, writeHeld, type HeldRecord } from "./source-held";
 import { ImportRefs } from "./StudentBibliographyHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const api = vi.hoisted(() => ({ proofs: vi.fn(), notes: vi.fn() }));
+const api = vi.hoisted(() => ({ proofs: vi.fn(), notes: vi.fn(), isolated: vi.fn(), point: vi.fn() }));
+vi.mock("@/components/editor/LocalDocument", async load => ({ ...await load<object>(), useLocalIsolatedEditIfAny: api.isolated }));
+vi.mock("@/client/time-machine", async load => ({ ...await load<object>(), postTimeMachineCheckpoint: api.point }));
 vi.mock("@/client/source-proofs", async (load) => ({ ...await load<object>(), listProofs: api.proofs }));
 vi.mock("@/client/source-notebook", async (load) => ({ ...await load<object>(), readSourceNotes: api.notes }));
 
@@ -30,6 +33,17 @@ afterEach(() => dispose());
 async function mount(sources: object[], part: (editor: Editor) => ReactElement) {
   const editor = new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources },
     content: [{ type: "paragraph", attrs: { nodeId: P }, content: [{ type: "text", text: "Tekst " }, { type: "citation", attrs: { sourceId: B, locator: "7" } }] }] } });
+  api.point.mockReset().mockResolvedValue({ kind: "saved", revision: 8 });
+  api.isolated.mockReturnValue({
+    async run(operation: (context: Pick<IsolatedEditContext, "editor" | "apply" | "current"> & { before: { revision: number } }) => Promise<boolean>) {
+      editor.setEditable(false, false);
+      try {
+        const value = await operation({ editor, before: { revision: 8 }, current: () => true,
+          apply(transaction) { editor.view.dispatch(transaction); return editor.state.doc.eq(transaction.doc); } });
+        return { kind: value ? "confirmed" : "unchanged", value };
+      } finally { editor.setEditable(true, false); }
+    },
+  });
   const host = document.createElement("div");
   document.body.append(host);
   let root = createRoot(host);
@@ -95,6 +109,37 @@ const merger = (assignmentId?: string) => (editor: Editor) => {
   const [first, second] = bibSources({ attrs: { sources: doubles } });
   return createElement(MergeDouble, { documentId: "d", assignmentId, editor, first: first!, second: second!, editable: true, onMerged: () => {} });
 };
+
+it.each([{ kind: "unavailable" }, { kind: "saved", revision: 9 }, { kind: "alreadySaved", revision: 7 }])(
+  "preserves both sources and citations without the exact recovery point %o", async result => {
+    const view = await mount(doubles, merger());
+    api.point.mockResolvedValueOnce(result);
+    await view.click(`${t.mergeKeepFirst}: Ogledni članak`);
+    expect(view.list()).toEqual(doubles);
+    expect(view.cited()).toEqual([[B, "7"]]);
+    expect(api.point).toHaveBeenCalledExactlyOnceWith("d", "Prije spajanja izvora", undefined, 8);
+    expect(view.host.textContent).toContain(t.heldFailed);
+    api.point.mockResolvedValueOnce({ kind: "alreadySaved", revision: 8 });
+    await view.click(`${t.mergeKeepFirst}: Ogledni članak`);
+    expect(view.cited()).toEqual([[A, "7"]]);
+  },
+);
+
+it("ignores a delayed checkpoint after reopening and blocks a second choice while saving", async () => {
+  const view = await mount(doubles, merger());
+  let finish!: () => void;
+  api.point.mockReturnValueOnce(new Promise(resolve => {
+    finish = () => resolve({ kind: "saved", revision: 8 });
+  }));
+  await view.click(`${t.mergeKeepFirst}: Ogledni članak`);
+  expect(view.host.textContent).toContain(t.mergeSaving);
+  await view.click(`${t.mergeKeepSecond}: Ogledni članak`);
+  expect(api.point).toHaveBeenCalledTimes(1);
+  await view.reopen();
+  await act(async () => finish());
+  expect(view.list()).toEqual(doubles);
+  expect(view.cited()).toEqual([[B, "7"]]);
+});
 
 it("joins two sources in one step: citations move, empty fields fill, undo brings both back", async () => {
   const view = await mount(doubles, merger());
