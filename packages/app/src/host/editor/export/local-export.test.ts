@@ -625,3 +625,21 @@ it("prints only real item markers when a v5 list jumps a level", async () => {
   expect(print.html).toContain('<ol><li style="list-style-type:none"><ol><li value="1">stavka 2');
   expect(print.html).toContain('<ul><li style="list-style-type:none"><ul><li>stavka 4');
 });
+
+it("keeps historical level labels separate from explicit Word lettering after z", async () => {
+  const nodes = [...Array.from({ length: 28 }, (_, i) => item(i + 1, "orderedItem", 1)),
+    { ...item(29, "orderedItem", 1), start: 28, listStyle: "lowerLetterParen" }];
+  expect(listPlaces(docOf(nodes)).slice(-3).map(place => place?.marker)).toEqual(["aa)", "ab)", "bb)"]);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  expect(print.html).toContain("list-style-type:'ab) '");
+  expect(print.html).toContain("list-style-type:'bb) '");
+  const { files, body } = await docxOf(nodes);
+  const xml = files.get("word/numbering.xml")!;
+  expect(wellFormed(xml)).toBe(true);
+  const defs = new Map([...xml.matchAll(/<w:num w:numId="(\d+)">(.*?)<\/w:num>/g)].map(([, id, def]) => [id, def!]));
+  const applied = [...body.matchAll(/<w:numId w:val="(\d+)"\/>/g)].map(([, n]) => defs.get(n)!);
+  expect(applied[27]).toContain('<w:lvlText w:val="ab)"/>');
+  expect(applied[28]).toContain('<w:lvlText w:val="%2)"/>');
+  expect(applied[28]).toContain('<w:numFmt w:val="lowerLetter"/>');
+  expect(applied[28]).toContain('<w:startOverride w:val="28"/>');
+});

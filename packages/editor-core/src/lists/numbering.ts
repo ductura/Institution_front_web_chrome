@@ -45,8 +45,8 @@ export function orderedListNumbers(
     switch (options.levels && block.listStyle) {
       case "decimalDot": return `${n}.`;
       case "decimalParen": return `${n})`;
-      case "lowerLetterParen": return `${letters(n)})`;
-      case "upperLetterDot": return `${letters(n).toUpperCase()}.`;
+      case "lowerLetterParen": return `${wordLetters(n)})`;
+      case "upperLetterDot": return `${wordLetters(n).toUpperCase()}.`;
       case "lowerRomanDot": return `${roman(n)}.`;
       case "upperRomanDot": return `${roman(n).toUpperCase()}.`;
       default: return label(n, level);
@@ -66,10 +66,17 @@ export function label(position: number, level: number): string {
   return `${position}.`;
 }
 
+/** a, b, ..., z, aa, ab, ... as a spreadsheet column, in lower case. */
+function letters(position: number): string {
+  let out = "";
+  for (let n = position; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(97 + ((n - 1) % 26)) + out;
+  return out;
+}
+
 /** Word's letter counters repeat one letter. §2.17 starts over after 30 z's. */
 export const letterPosition = (position: number) => (position - 1) % (26 * 30) + 1;
 
-function letters(position: number): string {
+function wordLetters(position: number): string {
   const index = letterPosition(position) - 1;
   return String.fromCharCode(97 + index % 26).repeat(Math.floor(index / 26) + 1);
 }

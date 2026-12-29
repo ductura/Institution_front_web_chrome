@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { revisionZeroDocumentV2, revisionZeroDocumentV3 } from "../../document/revision-zero";
+import { revisionZeroDocumentV2, revisionZeroDocumentV3, revisionZeroDocumentV5 } from "../../document/revision-zero";
 import type { EvidenceEventV3 } from "../evidence-segment-v2";
 import type { JcsJsonValue } from "../jcs";
 import { removedRangeSha256WebCrypto } from "./edit-steps-v1-browser-replayer";
@@ -52,4 +52,37 @@ describe("academic edit steps browser replay", () => {
       stepType: "replace", from: 1, to: 1, slice: { content: [atom] },
     }))).rejects.toThrow();
   });
+});
+
+it.each(["bulletItem", "orderedItem"])("replays an older v5 %s without rewriting its fields", async type => {
+  const replay = createBrowserAcademicReplayer(5);
+  const start = replay.load(revisionZeroDocumentV5() as unknown as JcsJsonValue);
+  const wrap = (extra: object) => event({
+    stepType: "replaceAround", from: 0, to: 2, gapFrom: 1, gapTo: 1, insert: 1, structure: true,
+    slice: { content: [{ type, attrs: { nodeId: start.firstChild!.attrs.nodeId, level: 1, ...extra } }] },
+  });
+  const legacy = wrap({});
+  const original = structuredClone(legacy);
+  const first = await replay.apply(start, legacy);
+  expect(legacy).toEqual(original);
+  expect(replay.toCanonical(first)).toEqual({ ...revisionZeroDocumentV5(),
+    nodes: [{ id: start.firstChild!.attrs.nodeId, type, level: 1, children: [] }] });
+  await expect(replay.apply(first, legacy)).rejects.toThrow("replace_around_unchanged");
+  const split = event({
+    stepType: "replace", from: 1, to: 1, structure: true,
+    slice: { content: [
+      { type, attrs: { nodeId: start.firstChild!.attrs.nodeId, level: 1 } },
+      { type, attrs: { nodeId: null, level: 1 } },
+    ], openStart: 1, openEnd: 1 },
+  }, { stepType: "attr", pos: 2, attr: "nodeId", value: id });
+  const divided = await replay.apply(first, split);
+  expect(divided.childCount).toBe(2);
+  expect(divided.lastChild!.attrs).toMatchObject({ nodeId: id, level: 1 });
+  const extra = type === "bulletItem" ? { listStyle: "square" } : { listStyle: "upperLetterDot", start: 28 };
+  const marked = await replay.apply(first, wrap(extra));
+  expect(marked.firstChild!.attrs).toMatchObject(extra);
+  await expect(replay.apply(marked, split)).rejects.toThrow("open_start_block");
+  const plain = await replay.apply(marked, legacy);
+  expect(replay.toCanonical(plain)).toEqual(replay.toCanonical(first));
+  await expect(replay.apply(plain, wrap({ listStyle: "unsupported" }))).rejects.toThrow();
 });

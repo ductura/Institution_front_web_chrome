@@ -81,9 +81,10 @@ export function listPlaces(doc: ExportDocument): ListPlace[] {
     const place = { ordered: node.type === "orderedItem", level, number: counters[level]!, ...(start && { restart: true }) };
     if (doc.schemaVersion !== 5) return place;
     if (!node.listStyle) {
-      // CSS lower-alpha diverges from Word after z.
+      // Preserve the historical level label: Word would number the 28th
+      // item "bb)" instead of "ab)". Only explicit styles use Word's counter.
       return place.ordered && level % 3 === 1 && place.number > 26
-        ? { ...place, marker: labels[i]!, format: "lowerLetter", text: `%${level + 1})` } : place;
+        ? { ...place, marker: labels[i]!, format: "lowerLetter", text: labels[i]! } : place;
     }
     if (node.type === "bulletItem") {
       const marker = bulletMarker(node.listStyle)!;

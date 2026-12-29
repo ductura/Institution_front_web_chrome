@@ -88,6 +88,19 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
   return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, mapStepAtoms(schema, item, toPm)]));
 }
 
+// A v5 slice from before list styles lacks these optional attributes. Fill
+// only their PM defaults for both the continuity checks and step decoding.
+// Validated list blocks can occur only at the top level, never inside a box.
+function withListDefaults(step: EditStepV5): EditStepV5 {
+  if (!("slice" in step) || !step.slice) return step;
+  const content = step.slice.content.slice();
+  for (const [at, node] of content.entries()) {
+    if (node.type === "orderedItem") content[at] = { ...node, attrs: { listStyle: null, start: null, ...node.attrs } };
+    else if (node.type === "bulletItem") content[at] = { ...node, attrs: { listStyle: null, ...node.attrs } };
+  }
+  return { ...step, slice: { ...step.slice, content } };
+}
+
 async function applySourceStep(
   doc: PmNode,
   step: Extract<EditStepV5, { stepType: "sourceSet" | "sourceRemove" }>,
@@ -217,7 +230,8 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         if (namesUnknownType(event.steps, schema)) throw new EvidenceContentNotSupportedV2(parsed.code);
         refuse(parsed.code);
       }
-      for (const step of parsed.steps) {
+      for (const parsedStep of parsed.steps) {
+        const step = version === 5 ? withListDefaults(parsedStep) : parsedStep;
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {
           doc = await applySourceStep(doc, step);
           continue;

@@ -58,7 +58,7 @@ describe("orderedListNumbers with levels (document v5, ED-OGL-POPISI)", () => {
 
   it("counts past z and past iii", () => {
     const deep = orderedListNumbers(Array.from({ length: 28 }, () => at(1)), levels);
-    expect(deep.slice(24)).toEqual(["y)", "z)", "aa)", "bb)"]);
+    expect(deep.slice(24)).toEqual(["y)", "z)", "aa)", "ab)"]);
     const roman = orderedListNumbers(Array.from({ length: 9 }, () => at(2)), levels);
     expect(roman).toEqual(["i.", "ii.", "iii.", "iv.", "v.", "vi.", "vii.", "viii.", "ix."]);
   });
@@ -81,4 +81,14 @@ it("wraps at the item limit, and wraps a letter label without changing the next 
   const n = { type: "orderedItem", listStyle: "decimalDot" };
   expect(orderedListNumbers([{ ...n, start: 32767 }, n, { ...a, start: 780 }, a, n], { levels: true }))
     .toEqual(["32767.", "1.", "z".repeat(30) + ")", "a)", "782."]);
+});
+
+it("uses repeated letters for explicit Word styles only", () => {
+  for (const [style, labels] of [
+    ["lowerLetterParen", ["z)", "aa)", "bb)"]],
+    ["upperLetterDot", ["Z.", "AA.", "BB."]],
+  ] as const) {
+    const blocks = Array.from({ length: 28 }, () => ({ type: "orderedItem", level: 1, listStyle: style }));
+    expect(orderedListNumbers(blocks, { levels: true }).slice(25)).toEqual(labels);
+  }
 });
