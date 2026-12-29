@@ -70,7 +70,7 @@ import { StepComparison } from "./StepComparison";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
-import { CAPTION_SECONDS, captionOf, captionReview, sentences } from "./captioned";
+import { captionOf, captionReview, sentences } from "./captioned";
 import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
 import { formulaChange } from "./FormulaChange";
@@ -171,7 +171,9 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, practiceCurrent, replayCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, sample = false, practiceCurrent, replayCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+  /** Set only by a host supplying invented data. Never infer it from the title or the work ID. */
+  sample?: boolean;
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
   practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
@@ -1526,7 +1528,7 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
           else if (textOnly) setTextOnly(false);
           else closePop();
         }}>
-        <TopBar work={work} review={review && <ReviewStatus caption={caption} seconds={typeof quick === "number" ? quick : CAPTION_SECONDS} count={review.length} total={player.total}
+        <TopBar work={work} review={review && <ReviewStatus caption={caption} seconds={typeof quick === "number" ? quick : null} count={review.length} total={player.total}
           onFull={() => {
             setQuick(0);
             setStoppedAt(null);
@@ -1544,7 +1546,7 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
           }
           setPeekAt(null);
           setPlaying(false);
-        }} note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
+        }} note={[sample && quickReviewMessages.sample, target?.kind === "place" && start?.index === n && m.sessionApproximation].filter(Boolean).join(" ")}
           closeRef={closeRef} onClose={closePop} {...(leave === undefined ? {} : { exit: leave })} textOnly={textOnly} onTextOnly={toggleTextOnly}
           onPrevious={canReturn && !compare && !preview ? returnToPrevious : undefined}
           onSearch={() => openSearch()}

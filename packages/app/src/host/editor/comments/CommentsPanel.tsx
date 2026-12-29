@@ -92,6 +92,13 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   onLinked?: (ids: ReadonlySet<string>) => void;
 }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  // IDE-R5: count threads once across the whole work, including general comments.
+  // Repositioning anchors or narrowing the visible list cannot change this total.
+  const threads = load.kind === "ready" ? load.comments : null;
+  const requiredOpen = useMemo(() => {
+    if (!threads?.some((c) => c.kind !== null)) return null;
+    return threads.filter((c) => c.kind === "must" && !c.resolved).length;
+  }, [threads]);
   const comments = useMemo(() => {
     if (load.kind !== "ready") return [];
     if (!projectPlace) return load.comments;
@@ -524,8 +531,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
       <MoreWindow open={dlg === "more"} onClose={() => setDlg((d) => (d === "more" ? null : d))} role={role} submitted={submitted}
         workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length, submittedAt !== null)} stale={stale}
         scope={chapter === undefined ? undefined : { wholeWork, where: chapter ? chapter.title : t.noChapter, onWhole: setWholeWork }}
-        filters={sinceSubmission !== null || showFilters(live.length, turn, kindFilter, counts.fresh)
-          ? { turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, sinceSubmission, mentorWord }
+        filters={requiredOpen !== null || sinceSubmission !== null || showFilters(live.length, turn, kindFilter, counts.fresh)
+          ? { requiredOpen, turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, sinceSubmission, mentorWord }
           : undefined}
         alongside={{ on: alongside, available: anchorView !== undefined, onChange: setAlongside }}
         walk={walk === null ? toWalk.length : 0} onWalk={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}

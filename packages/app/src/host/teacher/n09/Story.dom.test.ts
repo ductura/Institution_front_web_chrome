@@ -97,6 +97,8 @@ it("reads the table in order as paragraphs and prints all days with the limits f
     expect(paper.lastElementChild?.textContent).toContain(limits.person);
     // Browsers need not fire afterprint before another submitted revision is selected.
     render(days.slice(0, 1));
+    expect(document.querySelector("[data-story-paper]")).toBeNull();
+    expect(print).toHaveBeenCalledOnce();
     expect(document.body.textContent).not.toContain("Vraćena verzija");
     act(() => { window.dispatchEvent(new Event("afterprint")); });
     expect(document.querySelector("[data-story-paper]")).toBeNull();
@@ -171,7 +173,21 @@ it("prints a chosen part with the same notes as the screen and keeps a break ins
     expect(text).toContain("Prijava prije 2.");
     expect(text).toContain("Prijava prije 5.");
     expect(text).not.toContain("tekst 5");
+    // A non-blocking print dialog may not deliver afterprint before
+    // the reader cancels the selection. It must not expand to the full work.
+    act(() => button(t.printPicked).click());
+    expect(paper().textContent).not.toContain("tekst 5");
+    const count = print.mock.calls.length;
+    act(() => box(t.changes(2, 2)).click());
+    expect(paper()).toBeNull();
+    expect(print).toHaveBeenCalledTimes(count);
+    act(() => button(t.printPicked).click());
+    expect(print).toHaveBeenCalledTimes(count + 1);
+    expect(paper().textContent).toContain("tekst 2");
+    expect(paper().textContent).not.toContain("tekst 5");
     act(() => button(t.cancel).click());
+    expect(paper()).toBeNull();
+    expect(print).toHaveBeenCalledTimes(count + 1);
     expect(host.querySelectorAll("input[type=checkbox]")).toHaveLength(1);
     expect(button(t.print)).toBeDefined();
   } finally {

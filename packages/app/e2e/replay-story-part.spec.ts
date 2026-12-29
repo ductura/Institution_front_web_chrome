@@ -85,6 +85,27 @@ test("a break inside the chosen part is printed", async ({ page }) => {
   await expect(page.locator("[data-story-paper]")).toContainText(gap);
 });
 
+test("a break inside the chosen part is printed when the last change is excluded", async ({ page }) => {
+  await page.addInitScript(() => { window.print = () => {}; });
+  const { path } = await serveReplay(page, "student", interruptedReplay("IZOSTAVLJENO "));
+  await page.goto(path);
+  const story = page.locator("details[data-replay-story]");
+  await story.locator("summary").first().click();
+  const gaps = story.locator("tbody td[colspan]");
+  const gap = await gaps.filter({ hasText: "Između promjene 1 i promjene 2" }).innerText();
+  await story.getByRole("button", { name: "Ispiši odabrani dio" }).click();
+  await story.getByRole("checkbox", { name: /cijeli dan/ }).first().check();
+  const rows = story.getByRole("row").getByRole("checkbox");
+  await expect(rows).toHaveCount(3);
+  await rows.last().uncheck();
+  await story.getByRole("button", { name: "Ispiši odabrano" }).click();
+  const paper = page.locator("[data-story-paper]");
+  await expect(paper).toContainText(gap);
+  await expect(paper).toContainText("PRVO");
+  await expect(paper).toContainText("NASTAVAK");
+  await expect(paper).not.toContainText("IZOSTAVLJENO");
+});
+
 test("a short whole story prints on one sheet", async ({ page }) => {
   await page.addInitScript(() => { window.print = () => {}; });
   const { path } = await serveReplay(page, "teacher", interruptedReplay());

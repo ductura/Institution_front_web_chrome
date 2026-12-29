@@ -11,6 +11,14 @@ export const storyMessages = {
   noDate: "Bez datuma",
   day: (date: string | null, changes: number, kinds: readonly KindCount[]): string =>
     `${date ?? storyMessages.noDate}: ${kindMessages.countChanges(changes)}${kinds.length === 0 ? "" : ` (${kinds.map((k) => `${kindMessages.done[k.kind]} ${k.count}`).join(", ")})`}`,
+  pickDate: "Odaberi dan po zagrebačkom vremenu",
+  byReceipt: "Dan se određuje prema vremenu primitka zapisa na poslužitelju.",
+  lastRecorded: (date: string, earlier: boolean) => earlier
+    ? `Tog dana nema zabilježenih promjena. Posljednja je zabilježena ${date}`
+    : `Posljednja promjena tog dana zabilježena je ${date}`,
+  unknownDate: "Iz zapisa se ne može pouzdano odrediti stanje rada do kraja tog dana.",
+  openRecorded: "Otvori rad do kraja odabranog dana u reprodukciji",
+  sessionEnd: (date: string) => `Otvori rad nakon posljednje promjene u sesijama započetima ${date}`,
   dayEnd: (date: string) => `Otvori rad nakon posljednje zabilježene promjene za ${date}`,
   change: "Promjena",
   what: "Što",
