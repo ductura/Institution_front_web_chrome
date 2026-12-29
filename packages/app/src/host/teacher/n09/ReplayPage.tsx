@@ -43,6 +43,7 @@ import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
 import palettes from "./Palette.module.css";
 import { SessionContext } from "./made/SessionContext";
+import { RemovedFromWork } from "./made/RemovedFromWork";
 import { StepNotes } from "./StepExplanation";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
@@ -1636,6 +1637,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       </p>
       <p aria-live="polite" className={note === "" ? "visually-hidden" : display.toast} data-rp-note="">{note}</p>
       </div>
+      <RemovedFromWork record={record} shownOf={shownOf}
+        onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />
       {spans.length > 0 && <SessionPanel {...pageFormat} player={player} changes={allChanges} spans={spans} place={panelPlace} onChoose={chooseSession} current={positioned ? n : 0} groups={groups} kinds={kinds} histories={histories} texts={texts}
         paragraphs={paragraphTexts} chapterOf={chapterOf} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
         exploring={expanded} onExplore={() => {

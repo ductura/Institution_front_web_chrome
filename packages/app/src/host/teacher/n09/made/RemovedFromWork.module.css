@@ -1,0 +1,12 @@
+.removals {
+  color: var(--ink);
+  padding-block: 12px;
+  border-block-start: 1px solid var(--rule-2);
+  font: 400 15px/1.5 var(--rp-ui);
+  overflow-wrap: anywhere;
+}
+.removals summary { font-weight: 550; cursor: pointer; padding-block: 12px; }
+.removals li { padding-block: 12px; }
+.removals p { padding-block: 4px; }
+.content { white-space: pre-wrap; }
+.removals button { min-block-size: 44px; max-inline-size: 100%; white-space: normal; }

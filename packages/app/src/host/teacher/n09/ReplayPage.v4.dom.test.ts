@@ -21,6 +21,10 @@ import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
+import { StepAccess } from "./StepExplanation";
+import { RemovedFromWork } from "./made/RemovedFromWork";
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
 import { overviewHr } from "@/components/summary/ProcessSummaryView.messages.hr";
 import { ProcessSummaryView, type ProcessSummaryV1 } from "@/components/summary/ProcessSummaryView";
@@ -822,4 +826,59 @@ describe("the recorded table link of an image", () => {
     expect(chartEvent({ ...insert, blockIds: [tableId, id] }, before, after)).toBeNull();
     expect(chartEvent(replace, nodes({ type: "paragraph", id, children: [] }), nodes(linked))).toBeNull();
   });
+});
+
+it.each(["student", "teacher"] as const)("%s: reads removed paragraphs across sessions and jumps to the displayed removal step", async role => {
+  const append = (nodeId: string, text: string): V4Edit => s => s.tr.insert(s.doc.content.size,
+    s.schema.nodes.paragraph!.create({ nodeId }, s.schema.text(text)));
+  const drop: V4Edit = s => s.tr.delete(s.doc.firstChild!.nodeSize, s.doc.content.size);
+  const old = "<b>Ogledni odlomak</b>   s razmakom.";
+  const newer = "Drugi ogledni odlomak.";
+  const record = await buildRecordV4([
+    [append("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", old), drop],
+    [append("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", newer), drop],
+  ]);
+  serveV4(SESSIONS, record);
+  const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+  const summary = [...host.querySelectorAll("summary")].find(el => el.textContent === "Uklonjeni odlomci iz cijelog rada")!;
+  const list = summary.parentElement!;
+  expect(list.textContent).not.toContain(old);
+  await act(async () => { summary.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  const rows = [...list.querySelectorAll("ol > li")];
+  expect(rows).toHaveLength(2);
+  expect(rows[0]!.textContent).toContain(old);
+  expect(rows[0]!.querySelector("b")).toBeNull();
+  expect(rows[1]!.textContent).toContain(newer);
+  expect([...list.querySelectorAll("button")].map(b => b.textContent)).toEqual([
+    "Prikaži promjenu 3 u reprodukciji", "Prikaži promjenu 6 u reprodukciji",
+  ]);
+  act(() => rows[1]!.querySelector("button")!.click());
+  expect(host.querySelector<HTMLElement>("[data-rp-window]")!.hidden).toBe(false);
+  // The range counts positions from zero, its accessible label names the actual change.
+  const range = host.querySelector<HTMLInputElement>("#rp-r")!;
+  expect(range.value).toBe("5");
+  expect(range.getAttribute("aria-valuetext")).toContain(m.sliderValue(6, 6));
+});
+
+it("never opens a removed paragraph without the current read or after revocation", async () => {
+  const { segments, head } = await buildRecordV4([[
+    s => s.tr.insert(s.doc.content.size, s.schema.nodes.paragraph!.create(
+      { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, s.schema.text("Ogledni odlomak."))),
+    s => s.tr.delete(s.doc.firstChild!.nodeSize, s.doc.content.size),
+  ]]);
+  const record = await buildReplayPlayer({ startDocument: V4_START_JCS, segments, head, resumeDocuments: {} }, createBrowserReplayStepsV4());
+  if (!record.ok) throw new Error(record.reason);
+  const onOpen = vi.fn();
+  const view = h(RemovedFromWork, { record, shownOf: i => i, onOpen });
+  const host = await mount(view);
+  expect(host.textContent).toBe("");
+  let granted = true;
+  const current = () => granted;
+  act(() => root!.render(h(StepAccess.Provider, { value: { documentId: DOC, current, own: true } }, view)));
+  await act(async () => { host.querySelector("summary")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(host.textContent).toContain("Ogledni odlomak.");
+  granted = false;
+  act(() => host.querySelector("button")!.click());
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(host.textContent).toBe("");
 });
