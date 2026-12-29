@@ -20,7 +20,7 @@ export type StampInput = {
   /** The server's confirmation code of this receipt; null while unread or when there is none. */
   readonly code: string | null;
   /** The notice as the server gives it now; its tool rule counts only for the version the receipt names. */
-  readonly notice: { readonly versionNo: number; readonly aiPolicy: string } | null;
+  readonly notice: { readonly assignmentId: string; readonly versionNo: number; readonly aiPolicy: string } | null;
   readonly declaration: GateState;
 };
 
@@ -48,7 +48,9 @@ export function receiptStamp(input: StampInput, at: (iso: string) => string = wh
   if (CODE.test(code)) parts.push({ id: "code", text: t.code.replace("{code}", code) });
   const notice = input.notice;
   // The rule of another version (published after the submission, or before it) is not the rule this work was under.
-  if (notice !== null && notice.versionNo === p.assignmentVersion && isPolicy(notice.aiPolicy)) {
+  if (notice !== null && !!p.assignmentId && notice.assignmentId === p.assignmentId &&
+      Number.isSafeInteger(p.assignmentVersion) && p.assignmentVersion > 0 &&
+      notice.versionNo === p.assignmentVersion && isPolicy(notice.aiPolicy)) {
     parts.push({ id: "tools", text: t.tools[notice.aiPolicy] });
   }
   const declaration = declarationPart(input.declaration);
