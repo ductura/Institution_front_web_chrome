@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
 import { HELP_CHANGED, settingsKey } from "../../../../../../src/components/editor/help/preferences";
+import { hintsPlugin, KEY, REFRESH } from "../hints/hints-plugin";
 import * as hints from "../hints/hints-model";
 import { ChapterHints } from "./ChapterHints";
 import { chapterHintsHr as t } from "./chapter-hints-model";
@@ -86,4 +87,41 @@ it("updates changed counts and preferences and drops pending work after unmount"
   settle();
   window.dispatchEvent(new Event(HELP_CHANGED));
   expect(scan).not.toHaveBeenCalled();
+});
+
+it("honours a transition accepted in memory without another edit or storage write", () => {
+  const transOk = new Set<string>();
+  editor.registerPlugin(hintsPlugin(() => ({ enabled: new Set(["trans"]), glossary: [], transOk }), () => true));
+  act(() => {
+    editor.commands.setContent({ type: "doc", content: [
+      { type: "paragraph", content: [{ type: "text", text: "Školske knjižnice imaju malo novih naslova." }] },
+      { type: "paragraph", content: [{ type: "text", text: "Roditelji navečer rijetko pričaju priče djeci." }] },
+    ] });
+  });
+  settle();
+  const previous = button();
+  expect(previous.textContent).toBe("Prijelaz");
+  const transition = KEY.getState(editor.state)?.hints.find(h => h.kind === "trans");
+  if (!transition) throw new Error("Missing transition");
+  transOk.add(transition.key);
+  const doc = editor.state.doc;
+  act(() => {
+    editor.view.dispatch(editor.state.tr.setMeta(REFRESH, true).setMeta("addToHistory", false));
+    previous.click();
+  });
+  expect(editor.state.doc).toBe(doc);
+  expect(jumpToBlock).not.toHaveBeenCalled();
+  expect(host.textContent).toBe(t.none);
+});
+
+it("updates a changed count during sustained typing without redrawing unchanged rows", () => {
+  const draw = vi.spyOn(t, "all");
+  type("ABC ");
+  for (let i = 0; i < 32; i++) {
+    act(() => { vi.advanceTimersByTime(100); });
+    type("a");
+    if (i === 16) expect(host.textContent).toContain("Sve napomene (3)");
+  }
+  settle();
+  expect(draw).toHaveBeenCalledTimes(1);
 });

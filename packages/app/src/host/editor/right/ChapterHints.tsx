@@ -11,6 +11,7 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { HELP_CHANGED, readHelp, settingsKey } from "../../../../../../src/components/editor/help/preferences.ts";
 import { afterTyping } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { chapterAt } from "../comments/chapter-scope";
+import { KEY, REFRESH } from "../hints/hints-plugin";
 import { findHints } from "../hints/hints-model";
 import { enabledHints, readTransOk, transOkKey } from "../hints/hints-store";
 import { CHAPTER_HINT_ROWS, chapterHints, chapterHintsHr as t } from "./chapter-hints-model";
@@ -30,17 +31,28 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
   let targets: (number | null)[] = [];
   let view = { labels: [] as string[], count: 0 };
   let notify = () => {};
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const clearDeadline = () => {
+    if (deadline !== undefined) clearTimeout(deadline);
+    deadline = undefined;
+  };
 
   function read(force = false) {
+    clearDeadline();
     if (!editor || editor.isDestroyed) return;
     const state = editor.state;
     const chapter = chapterAt(state.doc, state.selection.from);
     if (force || doc !== state.doc) {
-      const help = readHelp(() => storage()?.getItem(settingsKey) ?? null);
-      found = findHints(state.doc, {
-        enabled: enabledHints(help), glossary: loadTerms(storage(), workId),
-        transOk: readTransOk(storage(), transOkKey(scope, workId)),
-      });
+      // REFRESH can accept a transition in memory alone, without changing the document.
+      const plugin = KEY.getState(state);
+      if (plugin && !plugin.stale) found = plugin.hints;
+      else {
+        const help = readHelp(() => storage()?.getItem(settingsKey) ?? null);
+        found = findHints(state.doc, {
+          enabled: enabledHints(help), glossary: loadTerms(storage(), workId),
+          transOk: readTransOk(storage(), transOkKey(scope, workId)),
+        });
+      }
       doc = state.doc;
     } else if (chapterStart === chapter?.from) return;
     chapterStart = chapter?.from;
@@ -55,6 +67,7 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
   read();
   const reads = afterTyping(read);
   const changed = ({ transaction }: { transaction: Transaction }) => {
+    if (transaction.getMeta(REFRESH)) { reads.cancel(); read(true); return; }
     if (!transaction.docChanged) return reads.otherChanged();
     // A click can precede the deferred scan. Track at most four starts, dropping deleted ones.
     targets = targets.map(pos => {
@@ -63,6 +76,8 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
       return result.deleted ? null : result.pos;
     });
     reads.textChanged();
+    // A continuous stream of keys must not defer a newly relevant hint indefinitely.
+    deadline ??= setTimeout(reads.now, 1500);
   };
   const settingsChanged = () => read(true);
   return {
@@ -77,6 +92,7 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
         editor.off("transaction", changed);
         window.removeEventListener(HELP_CHANGED, settingsChanged);
         reads.cancel();
+        clearDeadline();
         notify = () => {};
       };
     },
