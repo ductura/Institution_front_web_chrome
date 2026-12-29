@@ -4,6 +4,9 @@ import { pluralHr } from "@/lib/i18n/hr";
 
 export const n09Messages = {
   title: "Reprodukcija rada",
+  importMarked: "Tekst s oznakom uvoza",
+  importSpoken: "Tekst s oznakom uvoza. U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.",
+  importId: "Odlomak dobiva identifikator",
   checkedThrough: (last: number) => `Učitani zapis provjeren je do promjene ${last}.`,
   checkedWithGaps: (last: number) => `U učitanom zapisu ima praznina. Posljednja provjerena promjena je ${last}.`,
   checkedUntilBreak: (last: number) => `Zbog praznine u zapisu provjera se zaustavila nakon promjene ${last}.`,

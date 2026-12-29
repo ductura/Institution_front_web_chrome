@@ -278,6 +278,45 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(changes[2]!.textContent).not.toContain(messagesHr.summary.evidenceKind);
   });
 
+  it.each(["teacher", "student"] as const)("%s: names an imported paragraph when it appears and separates the assignment of its id", async role => {
+    const record = await buildRecordV4([[
+      state => state.tr.insertText("U vrtu je stablo.", 1),
+      { source: "unattributed", edit: state => state.tr.insert(state.doc.content.size,
+        state.schema.node("paragraph", { nodeId: "55555555-2222-4333-8111-000000000033" },
+          state.schema.text("Crvene jabuke dozrijevaju u rujnu.", [state.schema.mark("imported")]))) },
+      state => state.tr.insert(state.doc.content.size - 1, state.schema.text(" Ubrali smo ih dvadeset.")),
+    ]]);
+    serveV4([], record);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    win.querySelector<HTMLElement>("[data-work-scroll]")!.parentElement!.parentElement!.scrollTo = vi.fn();
+    const open = [...host.querySelectorAll("button")].find(b => b.textContent === m.popOpen)!;
+    act(() => open.click());
+    expect(win.hidden).toBe(false);
+    const press = (label: string) => act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const row = () => win.querySelector("#rp-tabpanel button[aria-current=step]")?.textContent;
+    const status = () => win.querySelector("[role=status] b")!.parentElement!;
+    press(m.last);
+    expect(row()).not.toContain("uvoza");
+    press(m.stepBack);
+    expect(row()).toContain("Odlomak dobiva identifikator");
+    press(m.stepBack);
+    expect(row()).toContain("Tekst s oznakom uvoza");
+    expect(status().textContent).toContain("izvor nije opažen");
+    expect(status().textContent).toContain("prije uvoza");
+    const slider = win.querySelector<HTMLInputElement>("input[type=range][aria-valuetext]")!;
+    expect(slider.getAttribute("aria-valuetext")).toContain("tekst s oznakom uvoza");
+    act(() => slider.focus());
+    expect(document.activeElement).toBe(slider);
+    act(() => {
+      slider.value = "3";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(slider.getAttribute("aria-valuetext")).toContain("odlomak dobiva identifikator");
+    expect(status().getAttribute("aria-live")).toBe("off");
+    expect(status().textContent).not.toContain("Odlomak dobiva identifikator");
+  });
+
   it.each([
     ["teacher", "editor"], ["student", "editor"], ["teacher", "unattributed"], ["student", "unattributed"],
   ] as const)("%s, %s: names an image linked to a table at its own step, including the step that assigns its id", async (role, source) => {

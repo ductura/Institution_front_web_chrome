@@ -30,7 +30,10 @@ export type ChangeGroup = {
   footnotes?: FootnoteText;
 };
 
-type Text = { removed: string; inserted: string; footnotes?: FootnoteText };
+type Text = {
+  removed: string; inserted: string; footnotes?: FootnoteText;
+  marked?: { id: string; ordinal: number; label: string; spoken: string };
+};
 
 /** What each change took out and put in, summed over the paragraphs it touched and their footnotes. */
 export function changeTexts(histories: Histories): Map<number, Text> {
@@ -87,11 +90,11 @@ export function groupChanges(
     const text = texts.get(c.index);
     const kind = pinKindOf(c, text);
     const untyped = kind === "type" && c.source !== "editor" ? true : undefined;
-    const blockId = c.blockIds[0] ?? null;
+    const blockId = text?.marked?.id ?? c.blockIds[0] ?? null;
     const before = groups[groups.length - 1];
     // A segment and its source are recorded boundaries, never an author's identity.
     // Studio's explicit continuation may span blocks, but not a cut or an attributed event.
-    const annotation = annotationLabel(c);
+    const annotation = text?.marked?.label ?? annotationLabel(c);
     const adjacent = previous !== undefined && before !== undefined && before.last === c.index - 1
       && previous.segment === c.segment && previous.source === c.source && previous.evidenceKind === c.evidenceKind
       && before.session === session && !alone?.has(c.index) && !alone?.has(before.last) && !ends?.has(before.last);
