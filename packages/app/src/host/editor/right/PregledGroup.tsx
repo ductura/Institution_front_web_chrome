@@ -50,6 +50,7 @@ import {
 import { blockTextAt, sentenceShape } from "./sentence-shape";
 
 // IDE-B1: keep the detailed checks out of the initial Pregled view.
+const FrequentMistakes = lazy(() => import("./FrequentMistakes"));
 const PersonalDataCheck = lazy(() => import("./PersonalDataCheck"));
 const ReviewPanel = lazy(() => import("../../../../../../src/components/editor/review/ReviewPanel").then((m) => ({ default: m.ReviewPanel })));
 const TextFixesPanel = lazy(() => import("../../../../../../src/components/editor/text-fixes/TextFixesPanel").then((m) => ({ default: m.TextFixesPanel })));
@@ -192,6 +193,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "provjere" && <div className={v.view}>
         <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
           <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} />
+          {!personal && assignmentId && editor.isEditable && <FrequentMistakes key={`mistakes:${documentId}`} documentId={documentId} doc={doc} enabledCheckIds={enabledCheckIds} />}
           <PersonalDataCheck key={documentId} doc={snapshot.doc} onJump={pos => {
             if (!editor.isDestroyed && editor.state.doc === snapshot.doc) jumpToBlock(editor, pos);
           }} />
