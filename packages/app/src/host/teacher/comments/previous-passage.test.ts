@@ -10,7 +10,7 @@ const old = { kind: "paragraph", change: "removed", text: "Kišni vrt." } as con
 const added = { kind: "paragraph", change: "added", text: "Kišni vrt u gradu." } as const;
 
 it("requires the exact passage and current text and rejects duplicate passages", () => {
-  expect(locatePrevious([old, added], 1, anchor, added.text)).toMatchObject({ kind: "found", before: "Kišni ", after: "." });
+  expect(locatePrevious([old, added], 1, anchor, added.text)).toMatchObject({ kind: "textMatch", before: "Kišni ", after: "." });
   expect(locatePrevious([old, old, added], 1, anchor, added.text).kind).toBe("notInVersion");
   expect(locatePrevious([old, added], 1, anchor, "drugo").kind).toBe("notInVersion");
   expect(locatePrevious([old, added], 1, { ...anchor, prefix: "Drugi " }, added.text).kind).toBe("notInVersion");
@@ -20,7 +20,7 @@ it("shares an in-flight comparison and rejects a different pair of revisions", a
   const pending = new Map();
   const read = () => previousPassage("rad", 1, 2, anchor, added.text, pending);
   api.mockResolvedValueOnce({ ok: true, body: { from: 1, to: 2, blocks: [old, added] } });
-  expect((await Promise.all([read(), read()])).map(r => r.kind)).toEqual(["found", "found"]);
+  expect((await Promise.all([read(), read()])).map(r => r.kind)).toEqual(["textMatch", "textMatch"]);
   expect(api).toHaveBeenCalledTimes(1);
   expect(pending.size).toBe(0);
   api.mockResolvedValueOnce({ ok: true, body: { from: 1, to: 3, blocks: [old, added] } });

@@ -1,11 +1,11 @@
 import { DiffView } from "@ductura/ui";
-import { createContext, useContext, useEffect, useRef, useMemo, useEffectEvent, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useMemo, useEffectEvent, useState, type ReactNode } from "react";
 import type { CommentThread } from "@/client/comments";
 import { blockText, commentBlocks, type LiveBlock, type LiveTextDocument } from "@/components/teacher/comment-place";
 import type { TextAnchor } from "@/domain/collaboration";
 import { readEarlierPlace, type EarlierPlace } from "../../editor/comments/earlier-place";
 import { wordDiff } from "../../shared/text-diff/word-diff";
-import { previousPassage, type PendingComparisons } from "./previous-passage";
+import { previousPassage, type PendingComparisons, type PreviousPassage } from "./previous-passage";
 import s from "./change.module.css";
 
 type ReviewText = {
@@ -32,7 +32,11 @@ export function CommentChange({ thread, expand }: { thread: CommentThread; expan
   if (!review || !anchor || revision === null || thread.comments[0]?.role !== "teacher" ||
       !thread.comments[0].body || (review.edition !== "live" && review.edition <= revision)) return null;
   // A rewritten quote may no longer resolve. Only the original block id can link the paragraphs.
-  return <Disclosure key={JSON.stringify([review.documentId, review.edition, thread.id, revision, anchor])}
+  const block = review.blocks.get(anchor.nodeId);
+  // A submitted comparison belongs to exactly the text we asked about. Live
+  // edits can still reuse the earlier paragraph verified by its identifier.
+  const snapshot = review.edition === "live" || !block ? null : blockText(block);
+  return <Disclosure key={JSON.stringify([review.documentId, review.edition, thread.id, revision, anchor, snapshot])}
     expand={expand} review={review} revision={revision} anchor={anchor} />;
 }
 
@@ -43,19 +47,24 @@ function Disclosure({ review, revision, anchor, expand }: { expand?: boolean; re
     setLastExpand(expand);
     setOpen(!!expand);
   }
-  const pending = useRef(false);
-  const [result, setResult] = useState<EarlierPlace | null>(null);
+  const pending = useRef<symbol | null>(null);
+  useLayoutEffect(() => () => { pending.current = null; }, []);
+  const [result, setResult] = useState<EarlierPlace | PreviousPassage | null>(null);
   const [loading, setLoading] = useState(false);
   const block = review.blocks.get(anchor.nodeId);
   async function load() {
     if (pending.current || !block) return;
-    pending.current = true;
+    const token = Symbol();
+    pending.current = token;
     setLoading(true);
     const original = await readEarlierPlace(review.documentId, anchor, revision, undefined, review.pending);
-    setResult((original.kind === "noVersion" || original.kind === "unavailable") && review.edition !== "live"
+    if (pending.current !== token) return;
+    const next = (original.kind === "noVersion" || original.kind === "unavailable") && review.edition !== "live"
       ? await previousPassage(review.documentId, revision, review.edition, anchor, blockText(block), review.comparisons)
-      : original);
-    pending.current = false;
+      : original;
+    if (pending.current !== token) return;
+    setResult(next);
+    pending.current = null;
     setLoading(false);
   }
   const loadOnOpen = useEffectEvent(load);
@@ -75,9 +84,15 @@ function Disclosure({ review, revision, anchor, expand }: { expand?: boolean; re
       <p>Uz komentar „{anchor.quote}”</p>
       {!block ? <p role="status">U prikazanom tekstu nema odlomka s istom oznakom.</p> :
         loading ? <p role="status">Učitavam odlomak…</p> :
-        result?.kind === "found" ? <Passage original={result} current={blockText(block)} /> :
+        result?.kind === "textMatch" ? <>
+          <p role="status">Usporedba nema oznake odlomaka. Podudaranje teksta ne potvrđuje da je riječ o istom odlomku ili njegovoj izmjeni.</p>
+          <strong>Podudaranje u V{result.revision}</strong>
+          <p>{result.before}{result.quote}{result.after}</p>
+          <strong>Prikazani tekst</strong>
+          <p>{blockText(block)}</p>
+        </> : result?.kind === "found" ? <Passage original={result} current={blockText(block)} /> :
         <>
-          <p role="status">{result?.kind === "notInVersion" ? "Navod nije pronađen u ranijoj verziji." :
+          <p role="status">{result?.kind === "notInVersion" ? "Položaj navoda u ranijoj verziji nije moguće pouzdano potvrditi." :
             "Ranija verzija nije dostupna za usporedbu."}</p>
           <button type="button" onClick={load}>Pokušaj ponovno</button>
         </>}
