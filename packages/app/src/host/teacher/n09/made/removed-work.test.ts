@@ -75,7 +75,7 @@ describe("R-12 and R-107: verified removals across the work", () => {
     // foreign prototypes which the editor intentionally rejects.
     vi.stubGlobal("structuredClone", (value: unknown) =>
       value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
-    onTestFinished(() => vi.unstubAllGlobals());
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const player = await replay([append(a), s => s.tr.insert(s.doc.content.size - 1,
       s.schema.nodes.footnote!.create({ text: "Ogledna bilješka" })), drop]);
     const model = removedAcrossWork(player);
