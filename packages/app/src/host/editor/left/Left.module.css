@@ -94,6 +94,24 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--
   padding-block: 6px;
   min-block-size: max(36px, var(--target, 0px));
 }
+/* The grouped tools used to stick over the last chapter controls and Literature.
+   Give the outline the remaining height instead. The outer rail can still scroll
+   when large text or an expanded group leaves less than two rows for the outline. */
+@supports selector(::details-content) {
+  @media (min-height: 700px) {
+    :global(:root[data-editor-look] [data-rail-scroll]:has(> [data-rail-sections] > [data-rail-group])):has(+ .footDetails) {
+      display: flex;
+      flex-direction: column;
+      & > :not(nav) { flex: none; }
+      & > nav {
+        min-block-size: 6rem;
+        overflow-y: auto;
+        scroll-padding-block: 6px;
+      }
+      & > [data-rail-sections] { position: static; }
+    }
+  }
+}
 /* The chapter popover's prototype .mini controls use compact dimensions with a fine pointer. */
 @media (min-width: 1051px) and (pointer: fine) {
   .mini.mini { inline-size: 28px; min-inline-size: 28px; block-size: 28px; min-block-size: 28px; padding: 0; color: var(--ink-2); font-size: var(--fs-ui); }
