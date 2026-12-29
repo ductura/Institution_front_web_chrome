@@ -14,16 +14,16 @@ describe("chart data from a table", () => {
       xTitle: "Grad",
       labels: ["Šibenik", "Zadar", "Split"],
       series: [
-        { name: "Rezultat", trend: t.chartTrends.incomplete, values: [1240.5, 840, 0] },
-        { name: "Saldo", trend: t.chartTrends.rising, values: [-1500.3, -20, 42] },
-        { name: "Niz 4", trend: t.chartTrends.incomplete, values: [7, 0, 9] },
+        { name: "Rezultat", column: 2, trend: t.chartTrends.incomplete, values: [1240.5, 840, 0] },
+        { name: "Saldo", column: 3, trend: t.chartTrends.rising, values: [-1500.3, -20, 42] },
+        { name: "Niz 4", column: 5, trend: t.chartTrends.incomplete, values: [7, 0, 9] },
       ],
     });
   });
 
   it("includes the first row as data when the table has no header", () => {
     expect(chartData([["A", "1"], ["B", "0"]], false)).toEqual({
-      labels: ["A", "B"], series: [{ name: "Stupac 2", trend: t.chartTrends.falling, values: [1, 0] }],
+      labels: ["A", "B"], series: [{ name: "Stupac 2", column: 2, trend: t.chartTrends.falling, values: [1, 0] }],
     });
   });
 
@@ -37,7 +37,7 @@ describe("chart data from a table", () => {
     ], true)).toEqual({
       xTitle: "Oznaka", yTitle: "Izmjereno",
       labels: ["A", "B", "C", "D"],
-      series: [{ name: "Izmjereno", trend: t.chartTrends.incomplete, values: [1250.75, 0, 2500.25, 0] }],
+      series: [{ name: "Izmjereno", column: 2, trend: t.chartTrends.incomplete, values: [1250.75, 0, 2500.25, 0] }],
     });
   });
 
@@ -78,19 +78,17 @@ describe("chart descriptions in table order (TEH-46)", () => {
       ["Sri", "1,5", "-3", "2", "2", "7"],
     ], true)!;
     expect(chartDescription(data)).toBe([
-      t.chartTrendIntro, "Niz 1: vrijednosti rastu.", "Niz 2: vrijednosti padaju.",
-      "Niz 3: vrijednosti su jednake.", "Niz 4: vrijednosti rastu i padaju.", "Niz 5: podaci su nepotpuni.",
+      t.chartTrendIntro, "Stupac 2: vrijednosti rastu.", "Stupac 3: vrijednosti padaju.",
+      "Stupac 4: vrijednosti su jednake.", "Stupac 5: vrijednosti rastu i padaju.", "Stupac 6: podaci su nepotpuni.",
     ].join(" "));
   });
 
-  it("bounds the description, replaces only the template and keeps edits", () => {
+  it("bounds the description and retains the original column after skipping non-numeric data", () => {
     const many = chartData([["A", ...Array<string>(40).fill("2")]], false)!;
-    const short = chartData([["A", "2"], ["B", "1"]], false)!;
+    const short = chartData([["A", "tekst", "2"], ["B", "opis", "1"]], false)!;
     const description = chartDescription(many);
     expect(description.length).toBeLessThanOrEqual(500);
     expect(description.endsWith(t.chartTrendMore)).toBe(true);
-    expect(chartDescription(short, description)).toBe(chartDescription(short));
-    const edited = description + " Uzorak je malen.";
-    expect(chartDescription(short, edited)).toBe(edited);
+    expect(chartDescription(short)).toContain("Stupac 3: vrijednosti padaju.");
   });
 });

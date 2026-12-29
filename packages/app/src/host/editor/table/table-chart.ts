@@ -8,7 +8,7 @@ export type ChartData = {
   xTitle?: string;
   yTitle?: string;
   labels: string[];
-  series: { name: string; trend: string; values: number[] }[];
+  series: { name: string; column: number; trend: string; values: number[] }[];
 };
 
 function numberOf(cell: string | undefined): number | null {
@@ -46,26 +46,10 @@ function trend(values: readonly (number | null)[]): string {
   return rises ? labels.rising : falls ? labels.falling : labels.steady;
 }
 
-// Only regenerate our complete, unedited template. A person's edits take precedence.
-function generatedDescription(text: string): boolean {
-  const [intro, ...lines] = text.split(". ");
-  if (intro + "." !== t.chartTrendIntro || !lines.length) return false;
-  return lines.every((line, index) => {
-    const sentence = index === lines.length - 1 ? line : line + ".";
-    if (index > 0 && index === lines.length - 1 && sentence === t.chartTrendMore) return true;
-    return Object.values(t.chartTrends).some(label => sentence === trendSentence(index, label));
-  });
-}
-
-function trendSentence(index: number, label: string) {
-  return `${t.chartSeries(index + 1)}: ${label}.`;
-}
-
-export function chartDescription(data: ChartData, previous?: string | null): string {
-  if (previous && !generatedDescription(previous)) return previous;
-  let description = t.chartTrendIntro;
+export function chartDescription(data: ChartData): string {
+  let description: string = t.chartTrendIntro;
   for (const [index, series] of data.series.entries()) {
-    const next = description + " " + trendSentence(index, series.trend);
+    const next = `${description} ${t.chartColumn(series.column)}: ${series.trend}.`;
     const suffix = index < data.series.length - 1 ? " " + t.chartTrendMore : "";
     if (next.length + suffix.length > MAX_IMAGE_ALT_CODE_POINTS) return description + " " + t.chartTrendMore;
     description = next;
@@ -85,7 +69,7 @@ export function chartData(rows: readonly (readonly string[])[], header: boolean)
     if (numeric < Math.ceil(body.length / 2)) continue;
     if (header) headings.push((first[column] ?? "").trim());
     const name = header ? first[column] || t.chartSeries(column) : t.chartColumn(column + 1);
-    series.push({ name, trend: trend(values), values: values.map((value) => value ?? 0) });
+    series.push({ name, column: column + 1, trend: trend(values), values: values.map((value) => value ?? 0) });
   }
   if (!series.length) return null;
   const xTitle = header ? first[0]?.trim() : undefined;

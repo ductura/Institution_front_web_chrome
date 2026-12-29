@@ -13,7 +13,7 @@ import { imageAvailability } from "../image/image-view";
 import { uploadWorkImage } from "../image/upload-work-image";
 import { tableHr as t } from "./messages.hr";
 import { chartLink, linkedTableId } from "./chart-link";
-import { chartData, chartDescription, chartPng, type ChartKind } from "./table-chart";
+import { chartData, chartPng, type ChartKind } from "./table-chart";
 
 export function tableAtMenu(editor: Editor, target: EventTarget | null, keyboard: boolean): string | null {
   const { selection, doc } = editor.state;
@@ -147,7 +147,6 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
         }
         toast(success);
       };
-      const chartAttrs = link ? { chartSource: link, alt: chartDescription(data, replace?.node.attrs.alt) } : {};
       const named = kind === "bar" ? t.chartBar : t.chartLine;
       if (replace) {
         if (pos === null) return toast(t.chartChanged, "error");
@@ -157,7 +156,7 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
         const redrawn = closeHistory(editor.state.tr);
         const source = link && chartTableNumber(was.source) !== null ? t.chartSource(current.number) : was.source;
         redrawn.setNodeMarkup(pos, undefined, fittingAttrs({
-          ...was, ...stored.value, title, source, crop: null, ...chartAttrs,
+          ...was, ...stored.value, title, source, crop: null, ...(link ? { chartSource: link } : {}),
         }));
         if (!movedOn) redrawn.setSelection(NodeSelection.create(redrawn.doc, pos));
         return applyChart(redrawn, pos, t.chartRedrawn);
@@ -172,7 +171,7 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       if (!figure) return toast(t.chartFailed, "error");
       const at = current.at + current.node.nodeSize;
       const image = editor.schema.nodes.image!.create({
-        ...blockAtomToAttrs(figure), ...chartAttrs,
+        ...blockAtomToAttrs(figure), ...(link ? { chartSource: link } : {}),
       });
       const tr = editor.state.tr.insert(at, image);
       // Otherwise let ProseMirror map the user's current selection through the insertion.
