@@ -3,7 +3,7 @@
 // failure turns Copilot off quietly and never blocks typing.
 import { useEffect, useRef, useState } from "react";
 import { loadCopilotPacks } from "./packs";
-import { startCopilotWorker } from "../../../../../src/client/evidence-worker-start";
+import { startCopilotWorker } from "../../../../../../src/client/evidence-worker-start";
 import type { CopilotInput, CopilotOutput, ManualOverride } from "./types";
 import type { CopilotRequest, CopilotResponse } from "./worker-protocol";
 export const COPILOT_DEBOUNCE_MS = 500;
