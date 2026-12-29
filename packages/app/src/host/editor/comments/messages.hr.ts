@@ -1,3 +1,5 @@
+import { pluralHr } from "@/lib/i18n/hr";
+
 // Texts of the Comments card (prototype comments2, WEB-2130). Plain Croatian, no forbidden terms.
 export const commentsHr = {
   title: "Komentari",
@@ -18,6 +20,7 @@ export const commentsHr = {
   kinds: { must: "mora se popraviti", sugg: "prijedlog", q: "pitanje", praise: "pohvala" },
   turn: { mine: "na Vama", waitMentor: "čeka mentora", waitStudent: "čeka studenta" },
   filters: {
+    requiredOpen: (n: number) => `${n} ${pluralHr(n, "otvoren obvezni komentar", "otvorena obvezna komentara", "otvorenih obveznih komentara")} u cijelom radu.`,
     mine: (n: number) => `Na Vama ${n}`,
     waitingFor: (who: "mentora" | "studenta", n: number) => `Čeka ${who} ${n}`,
     fresh: (n: number) => `Novo ${n}`,
