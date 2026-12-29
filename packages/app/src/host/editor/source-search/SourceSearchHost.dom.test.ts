@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PdfReaderHost } from "../pdf-reader/PdfReaderHost";
 import { SourceSearchHost } from "./SourceSearchHost";
 
+const library = vi.hoisted(() => vi.fn());
+vi.mock("@/client/api", async actual => ({ ...await actual<object>(), searchLibrary: library }));
 const read = vi.fn();
 vi.mock("@/client/source-notebook", () => ({ readSourceNotes: (...a: unknown[]) => read(...a), createSourceNote: vi.fn() }));
 
@@ -109,7 +111,23 @@ describe("SourceSearchHost", () => {
     expect(button("Otvori u čitaču")).toBeUndefined();
     await act(async () => { button("Ukloni iz pretrage").click(); });
     await flush();
-    expect(panel().textContent).toContain("Nema pogodaka.");
+    expect(panel().textContent).toContain("Nema pogodaka. Pokušajte s drugom riječi ili dodajte PDF.");
+    await add("drugi.pdf");
+    expect(panel().textContent).toContain("drugi.pdf, stranica 1");
+    expect(panel().textContent).not.toContain("Nema pogodaka.");
+  });
+
+  it("explains how to retry an empty library search and waits for an explicit request", async () => {
+    library.mockResolvedValue([]);
+    await mount();
+    await search("Nepoznato");
+    const lookup = button("Pretraži zajedničku knjižnicu");
+    await act(async () => lookup.click());
+    expect(panel().textContent).toContain("Promijenite upit i ponovno pretražite knjižnicu.");
+    await search("Drugi pojam");
+    expect(panel().textContent).not.toContain("Promijenite upit");
+    expect(library).toHaveBeenCalledOnce();
+    expect(lookup.disabled).toBe(false);
   });
 
   it("does not pass a failed read of the notes off as no notes", async () => {
