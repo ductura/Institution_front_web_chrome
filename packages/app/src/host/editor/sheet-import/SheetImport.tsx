@@ -5,7 +5,7 @@
 // numbers), chooses the sheet of the file and the sheet of the work to fill, and only "Uvezi" writes. The write goes
 // through the page's own onChange, one recordable change after another (see planReplace), so every change is journalled
 // as any edit is; if one is refused the report says the import stopped half-way, never that it finished.
-import { useEffect, useId, useRef, useState } from "react";
+import { useLayoutEffect, useId, useRef, useState } from "react";
 import { Button, Select } from "@ductura/ui";
 
 import { LoadAlert } from "../../states/States";
@@ -28,7 +28,8 @@ const refusalText = (r: ImportRefusal | { kind: "failed"; reason: FileFailure })
   return t.tooLarge[r.limit](r.found, r.allowed);
 };
 
-export default function SheetImport({ getDocument, onChange, readOnly }: {
+export default function SheetImport({ beforeReplace, getDocument, onChange, readOnly }: {
+  beforeReplace: (doc: SheetDocument, wanted: () => boolean) => Promise<boolean>;
   getDocument: () => SheetDocument;
   onChange: (next: SheetDocument) => boolean;
   readOnly: boolean;
@@ -36,19 +37,25 @@ export default function SheetImport({ getDocument, onChange, readOnly }: {
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const confirming = useRef(false);
   const mounted = useRef(true);
   const latest = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const fileId = useId();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; latest.current += 1; };
   }, []);
 
+  useLayoutEffect(() => {
+    if (readOnly) latest.current += 1;
+  }, [readOnly]);
+
   if (readOnly) return <p role="status">{t.readOnly}</p>;
 
-  const reset = () => { latest.current += 1; setShown({ kind: "idle" }); setBusy(false); if (input.current) input.current.value = ""; };
+  const reset = () => { setStopped(false); latest.current += 1; setShown({ kind: "idle" }); setBusy(false); if (input.current) input.current.value = ""; };
 
   async function show(book: Extract<Opened, { kind: "workbook" }>, index: number, mine: number) {
     setShown({ kind: "reading" });
@@ -61,6 +68,7 @@ export default function SheetImport({ getDocument, onChange, readOnly }: {
   async function choose() {
     const file = input.current?.files?.[0];
     if (!file) return;
+    setStopped(false);
     const mine = ++latest.current;
     setShown({ kind: "reading" });
     const opened = await openImportFile(file as FileLike);
@@ -78,18 +86,29 @@ export default function SheetImport({ getDocument, onChange, readOnly }: {
   }
 
   async function confirm(sheet: ImportedSheet) {
-    const doc = getDocument();
-    const into = doc.sheets.find((s) => s.id === target) ?? doc.sheets[0];
+    if (confirming.current) return;
+    const into = doc.sheets.find((s) => s.id === target);
     if (into === undefined) return setShown({ kind: "failed", text: t.noSheet });
     const plan = planReplace(doc, into.id, sheet);
     if (plan === null) return setShown({ kind: "failed", text: t.cannotPlan });
+    const mine = latest.current;
+    const current = () => mounted.current && latest.current === mine && getDocument() === doc;
+    confirming.current = true;
     setBusy(true);
-    for (const next of plan) {
-      if (!onChange(next)) { setBusy(false); return setShown({ kind: "failed", text: t.partial }); }
+    setStopped(false);
+    try {
+      const ready = current() && await beforeReplace(doc, current).catch(() => false);
+      if (!mounted.current || latest.current !== mine) return;
+      if (!ready || !current()) return setStopped(true);
+      for (const next of plan) {
+        if (!onChange(next)) return setShown({ kind: "failed", text: t.partial });
+      }
+      setShown({ kind: "done", text: t.done(sheet.rows, sheet.columns, into.name) });
+      if (input.current) input.current.value = "";
+    } finally {
+      confirming.current = false;
+      if (mounted.current) setBusy(false);
     }
-    setBusy(false);
-    setShown({ kind: "done", text: t.done(sheet.rows, sheet.columns, into.name) });
-    if (input.current) input.current.value = "";
   }
 
   const doc = getDocument();
@@ -123,6 +142,7 @@ export default function SheetImport({ getDocument, onChange, readOnly }: {
           onConfirm={() => void confirm(shown.sheet)} onCancel={reset}
           onSheet={shown.book !== null && shown.book.sheets.length > 1 ? (index) => void show(shown.book!, index, ++latest.current) : null} />
       ) : null}
+      {shown.kind === "preview" && stopped && <p role="alert">{t.stopped}</p>}
       {shown.kind === "done" ? <p role="status">{shown.text}</p> : null}
     </section>
   );
@@ -146,7 +166,7 @@ function Preview({ shown, sheetOptions, target, setTarget, busy, has, name, onCo
     <>
       <h3>{t.previewHeading}</h3>
       {onSheet !== null && shown.book !== null ? (
-        <Select label={t.sourceSheet} value={String(shown.index)}
+        <Select disabled={busy} label={t.sourceSheet} value={String(shown.index)}
           options={shown.book.sheets.map((s, i) => ({ value: String(i), label: `${s.name}${s.hidden ? t.hiddenSuffix : ""}` }))}
           onChange={(e) => onSheet(Number(e.target.value))} />
       ) : null}
@@ -163,9 +183,9 @@ function Preview({ shown, sheetOptions, target, setTarget, busy, has, name, onCo
         {n.formulaLikeText > 0 ? <li>{t.formulaLike(n.formulaLikeText)}</li> : null}
         {n.legacyEncoding ? <li>{t.legacyEncoding}</li> : null}
       </ul>
-      {sheetOptions.length > 1 ? <Select label={t.targetSheet} value={target} options={sheetOptions} onChange={(e) => setTarget(e.target.value)} /> : null}
+      {sheetOptions.length > 1 ? <Select disabled={busy} label={t.targetSheet} value={target} options={sheetOptions} onChange={(e) => setTarget(e.target.value)} /> : null}
       <p role="note">{t.replaces(name, has)}</p>
-      <Button busy={busy} disabled={busy} onClick={onConfirm}>{busy ? t.confirming : t.confirm}</Button>
+      <Button busy={busy} onClick={onConfirm}>{busy ? t.confirming : t.confirm}</Button>
       <Button tone="quiet" onClick={onCancel} disabled={busy}>{t.cancel}</Button>
     </>
   );

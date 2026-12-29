@@ -36,6 +36,7 @@ import type { SyncState } from "../../../../../editor-core/src/sync/states.ts";
 import { LoadAlert } from "../../states/States";
 import { tabCommitProtocol } from "../evidence-protocol";
 import SheetExport from "../sheet-export/SheetExport";
+import { sheetImportPoint } from "../sheet-import/import-point";
 import SheetImport from "../sheet-import/SheetImport";
 import { sheetRecovery, undelivered, type SheetOffer } from "./sheet-recovery";
 import { SheetGrid } from "./SheetGrid";
@@ -173,6 +174,7 @@ export type SheetSession =
   | { phase: "signed-out" }
   | { phase: "recovery"; document: SheetDocument | null; state: SyncState }
   | { phase: "ready"; documentId: string; document: SheetDocument; readOnly: boolean; state: SyncState; stopped: boolean; journalHalted: boolean; refused: boolean;
+      beforeImport: (before: SheetDocument, wanted: () => boolean) => Promise<boolean>;
       locked: boolean; canCompare: boolean; compare: () => Promise<SheetOffer | null>; release: () => void;
       decide: (offer: SheetOffer, choice: "mine" | "server") => Promise<boolean>;
       recordingFailed: boolean; getWorkingDocument: () => SheetDocument; onChange: (next: SheetDocument) => boolean };
@@ -301,7 +303,7 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
           setSession({
             phase: "ready", documentId, document: working, readOnly: closed, state, getWorkingDocument, onChange, recordingFailed,
             stopped: snap.failure?.kind === "evidence_stopped", journalHalted: snap.failure?.kind === "journal", refused: retryOnly,
-            locked, compare, decide, release,
+            locked, compare, decide, release, beforeImport,
             canCompare: !closed && !syncing && refused && !recordingFailed && snap.failure?.kind !== "journal",
           });
         };
@@ -344,6 +346,22 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
           }).catch(() => { recordingFailed = true; publish(); }));
           return send ? saved.then(() => drive()) : saved;
         };
+
+        async function beforeImport(before: SheetDocument, wanted: () => boolean) {
+          const valid = () => active() && !locked && working === before && !recordingFailed &&
+            readOnline(globalThis.window) && wanted();
+          if (!opened || !valid()) return false;
+          await flush();
+          if (!valid() || pendingChanges || syncing || saver.snapshot().failure) return false;
+          const rows = await journal.readEvidence(documentId, verified);
+          return sheetImportPoint(documentId, before, rows, async () => {
+            const answer = await openWork(assignmentId, guardedFetch(browserTransport, valid));
+            if (answer.status !== "opened" || answer.work.documentId !== documentId ||
+              answer.work.evidenceDomainId !== opened.evidenceDomainId) return null;
+            if (answer.work.submitted && active()) { closed = true; publish(); }
+            return answer.work;
+          }, valid);
+        }
 
         // Lock synchronously before awaiting the last accepted edit. A stopped saver writes
         // another snapshot on every flush, so pagehide must not advance the sequence mid-choice.
@@ -557,7 +575,13 @@ function Body({ session, retry, assignmentId, title }: { session: SheetSession; 
           }} />
         <SavedVersions key={session.documentId} documentId={session.documentId} path={`/student/radni-prostor/${assignmentId}`} kind="spreadsheet" />
         <div inert={session.locked}>
-          <SheetImport getDocument={session.getWorkingDocument} readOnly={session.readOnly || session.journalHalted || session.recordingFailed}
+          <SheetImport key={session.documentId}
+            beforeReplace={async (doc, wanted) => {
+              // An unfinished cell (including a draft entered during the request) must survive a stale preview.
+              const current = () => wanted() && finishEdit.current?.() === true && wanted();
+              return current() && await session.beforeImport(doc, wanted) && current();
+            }}
+            getDocument={session.getWorkingDocument} readOnly={session.readOnly || session.journalHalted || session.recordingFailed}
             onChange={(next) => {
               const ok = session.onChange(next);
               setRefusal(!ok);

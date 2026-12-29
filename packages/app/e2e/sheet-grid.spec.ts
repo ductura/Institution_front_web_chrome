@@ -358,3 +358,54 @@ for (const choice of ["mine", "server"] as const) {
     expect(sent.at(-1)).not.toHaveProperty("stepsNotReceived");
   });
 }
+
+// R-139. Start from the author's saved list. A stale conditional point must not run even the first resize.
+test("replacing a saved sheet waits for the exact checkpoint and preserves the preview on refusal", async ({ page }) => {
+  await openSheet(page);
+  const signer = receiptSigner();
+  const doc = sheetRevisionZeroDocument();
+  doc.sheets[0]!.rows = 2;
+  doc.sheets[0]!.columns = 2;
+  doc.sheets[0]!.cells.A1 = { value: 7 };
+  const bytes = Buffer.from(canonicalSheetDocument(doc));
+  const remote = {
+    status: "opened", documentId: DOCUMENT_ID, currentRevision: 1, evidenceProfileId: "standard-v1",
+    document: bytes.toString("base64"), documentHash: createHash("sha256").update(bytes).digest("hex"),
+    lastSequenceTo: 1, headSegmentHash: "a".repeat(64), receiptKeys: receiptKeys as Record<string, unknown>[],
+    submitted: false, lastSignedAt: null, documentKind: "text", workKind: "spreadsheet",
+  };
+  await page.route("**/api/v1/evidence/open", route => route.fulfill({ json: signer.open(remote) }));
+  const points: unknown[] = [];
+  await page.route("**/api/v1/works/*/checkpoints", route => {
+    points.push(route.request().postDataJSON());
+    if (points.length === 1) return route.fulfill({ status: 422, json: {
+      error: "invalid_input", code: "invalid_input", messageKey: "errors.invalidInput", status: 422,
+      requestId: "00000000-0000-4000-8000-00000ed7000e",
+    } });
+    return route.fulfill({ json: { outcome: "saved", revision: 1 } });
+  });
+  const sent: CommitRequest[] = [];
+  await page.route("**/api/v1/evidence/commit", route => {
+    const row = route.request().postDataJSON() as CommitRequest;
+    sent.push(row);
+    return route.fulfill({ json: signer.commit(row) });
+  });
+  await page.reload();
+  await expect(cell(page, "A1")).toHaveText("7", { timeout: 20_000 });
+  await page.getByLabel("Datoteka tablice", { exact: false }).setInputFiles({
+    name: "novi.csv", mimeType: "text/csv", buffer: Buffer.from("12;14"),
+  });
+  const run = page.getByRole("button", { name: "Uvezi", exact: true });
+  await run.press("Enter");
+  await expect(page.getByText(/^Uvoz nije započeo/u)).toBeVisible();
+  await expect(run).toBeFocused();
+  const expected = { name: "Prije uvoza tablice", expectedRevision: 1 };
+  expect(points).toEqual([expected]);
+  await expect(cell(page, "A1")).toHaveText("7");
+  expect(sent).toHaveLength(0);
+  await run.press("Enter");
+  await expect(cell(page, "A1")).toHaveText("12");
+  await expect(cell(page, "B1")).toHaveText("14");
+  expect(points).toEqual([expected, expected]);
+  await expect.poll(() => sent[0]?.baseRevision).toBe(1);
+});
