@@ -133,15 +133,19 @@ for (const [label, digits, tex] of [
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`every drawing in the formula window can be seen (${colorScheme})`, async ({ page }) => {
-    const editor = await openWork(page);
-    await setTheme(page, colorScheme);
-    await editor.locator("p").first().tap();
-    await page.locator('[data-student-dock=""]').getByRole("button", { name: "Umetni", exact: true }).tap();
-    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).tap();
-    const dialog = page.getByRole("dialog", { name: "Formula", exact: true });
-    for (const tab of ["Osnovno", "Matrice i sustavi", "Gotove"]) {
+  // Keep the same route through the tabs, but give each drawing grid and the populated preview their own axe run.
+  const tabs = ["Osnovno", "Matrice i sustavi", "Gotove"] as const;
+  const openTab = async (page: Page, target: typeof tabs[number]) => {
+    const { dialog } = await newFormula(page, colorScheme);
+    for (const tab of tabs) {
       await dialog.getByRole("tab", { name: tab, exact: true }).tap();
+      if (tab === target) break;
+    }
+    return dialog;
+  };
+  for (const tab of tabs) {
+    test(`every drawing in the formula window can be seen: ${tab} (${colorScheme})`, async ({ page }) => {
+      const dialog = await openTab(page, tab);
       const tiles = dialog.getByRole("tabpanel").locator("button:has(math)");
       expect(await tiles.count()).toBeGreaterThan(0);
       for (const tile of await tiles.all()) {
@@ -150,7 +154,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         expect(await ink(page, math), await tile.innerText()).toBeGreaterThan(0.01);
       }
       expect(await barriers(page), tab).toEqual([]);
-    }
+    });
+  }
+  test(`the formula preview can be seen (${colorScheme})`, async ({ page }) => {
+    const dialog = await openTab(page, "Gotove");
     await dialog.getByRole("button", { name: "Standardna devijacija", exact: true }).tap();
     expect(await ink(page, dialog.locator("math").first())).toBeGreaterThan(0.01);
     expect(await barriers(page), "a formula in the preview").toEqual([]);
@@ -186,8 +193,9 @@ for (const [label, size] of [["phone", { width: 360, height: 640 }], ["low phone
   });
 }
 
-async function newFormula(page: Page) {
+async function newFormula(page: Page, colorScheme?: "light" | "dark") {
   const editor = await openWork(page);
+  if (colorScheme) await setTheme(page, colorScheme);
   await editor.locator("p").first().tap();
   await page.locator('[data-student-dock=""]').getByRole("button", { name: "Umetni", exact: true }).tap();
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).tap();
