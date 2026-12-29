@@ -21,6 +21,8 @@ export const sheetImportHr = {
   replaces: (name: string, has: number) =>
     has === 0 ? `List „${name}” je prazan; uvoz ga popunjava.` : `Uvoz zamjenjuje cijeli sadržaj lista „${name}” (popunjenih ćelija: ${has}).`,
   confirm: "Uvezi",
+  point: "Prije uvoza tablice",
+  stopped: "Uvoz nije započeo. Provjerite sadržaj lista i je li rad spremljen na poslužitelju pa pokušajte ponovno.",
   confirming: "Uvozim…",
   cancel: "Odustani",
   retry: "Pokušaj ponovno",

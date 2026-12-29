@@ -2,7 +2,7 @@
 // TABLICA-XLSX-CSV-UVOZ-WEB: the import as a student drives it. Files and cells are invented.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SheetDocument } from "../../../../../editor-core/src/sheet/index.ts";
 import SheetImport from "./SheetImport";
@@ -20,7 +20,7 @@ const start = (): SheetDocument => ({
   ],
 });
 
-function mount(opts: { readOnly?: boolean; refuseAfter?: number } = {}) {
+function mount(opts: { readOnly?: boolean; refuseAfter?: number; beforeReplace?: () => Promise<boolean> } = {}) {
   const state = { doc: start(), calls: 0 };
   const host = document.createElement("div");
   document.body.append(host);
@@ -28,6 +28,7 @@ function mount(opts: { readOnly?: boolean; refuseAfter?: number } = {}) {
   act(() => {
     root!.render(h(SheetImport, {
       getDocument: () => state.doc,
+      beforeReplace: opts.beforeReplace ?? (async () => true),
       readOnly: opts.readOnly ?? false,
       onChange: (next: SheetDocument) => {
         state.calls += 1;
@@ -129,4 +130,32 @@ describe("SheetImport", () => {
     expect(document.querySelector('input[type="file"]')).toBeNull();
     expect(document.querySelector('[role="status"]')?.textContent).toContain("predan");
   });
+});
+
+it("keeps the existing list and preview after a refused checkpoint and retries only on request", async () => {
+  const beforeReplace = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const state = mount({ beforeReplace });
+  await pick("zapis.csv", "novo;zapis");
+  await click("Uvezi");
+  expect(state.calls).toBe(0);
+  expect(state.doc).toEqual(start());
+  expect(document.body.textContent).toContain("zapis.csv");
+  expect(document.querySelector('[role="alert"]')).not.toBeNull();
+  await click("Uvezi");
+  expect(beforeReplace).toHaveBeenCalledTimes(2);
+  expect(state.doc.sheets[0]?.cells.A1).toEqual({ value: "novo" });
+});
+
+it("never applies a delayed plan to a newer document", async () => {
+  let finish!: () => void;
+  const beforeReplace = vi.fn(() => new Promise<boolean>(resolve => { finish = () => resolve(true); }));
+  const state = mount({ beforeReplace });
+  await pick("zapis.csv", "novo;zapis");
+  await click("Uvezi");
+  expect(state.calls).toBe(0);
+  state.doc = start();
+  state.doc.sheets[0]!.cells.A1 = { value: "dopuna" };
+  await act(async () => finish());
+  expect(state.calls).toBe(0);
+  expect(state.doc.sheets[0]?.cells.A1).toEqual({ value: "dopuna" });
 });
