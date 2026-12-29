@@ -81,7 +81,7 @@ it("titles an explicit zero only at the opening without inventing a change, auth
   expect(review.priority).not.toContain(0);
   expect(review.moments.size).toBe(0);
   expect(captionOf(review, changes[0]!, "type", 1, false)).toBe(
-    "Zapis smješta komentar prije prve spremljene verzije rada. Sesija 1. Upisano u Ducturi.");
+    "Zapis smješta komentar prije prve verzije rada na poslužitelju. Sesija 1. Upisano u Ducturi.");
   expect(captionOf(review, changes[1]!, "type", 1, false)).not.toContain("komentar");
   for (const invalid of [setup(threads, null), setup([], moments), setup(threads, { comments: [], declarations: [] })]) {
     expect(captionOf(invalid, changes[0]!, "type", 1, false)).not.toContain("komentar");
