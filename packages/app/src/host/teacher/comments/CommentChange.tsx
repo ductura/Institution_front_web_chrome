@@ -84,13 +84,8 @@ function Disclosure({ review, revision, anchor, expand }: { expand?: boolean; re
       <p>Uz komentar „{anchor.quote}”</p>
       {!block ? <p role="status">U prikazanom tekstu nema odlomka s istom oznakom.</p> :
         loading ? <p role="status">Učitavam odlomak…</p> :
-        result?.kind === "textMatch" ? <>
-          <p role="status">Usporedba nema oznake odlomaka. Podudaranje teksta ne potvrđuje da je riječ o istom odlomku ili njegovoj izmjeni.</p>
-          <strong>Podudaranje u V{result.revision}</strong>
-          <p>{result.before}{result.quote}{result.after}</p>
-          <strong>Prikazani tekst</strong>
-          <p>{blockText(block)}</p>
-        </> : result?.kind === "found" ? <Passage original={result} current={blockText(block)} /> :
+        result?.kind === "textMatch" ? <TextMatch match={result} current={blockText(block)} /> :
+        result?.kind === "found" ? <Passage original={result} current={blockText(block)} /> :
         <>
           <p role="status">{result?.kind === "notInVersion" ? "Položaj navoda u ranijoj verziji nije moguće pouzdano potvrditi." :
             "Ranija verzija nije dostupna za usporedbu."}</p>
@@ -98,6 +93,22 @@ function Disclosure({ review, revision, anchor, expand }: { expand?: boolean; re
         </>}
     </div>}
   </div>;
+}
+
+// These are two independently readable texts, not a history of the selection.
+function TextMatch({ match, current }: { match: Extract<PreviousPassage, { kind: "textMatch" }>; current: string }) {
+  const earlier = match.before + match.quote + match.after;
+  const parts = useMemo(() => earlier === current ? null : wordDiff(earlier, current), [earlier, current]);
+  return <>
+    <p role="status">Usporedba nema oznake odlomaka. Podudaranje teksta ne potvrđuje da je riječ o istom odlomku ili njegovoj izmjeni.</p>
+    {parts && <p>Istaknute su razlike između dvaju tekstova.</p>}
+    <strong>Podudaranje u V{match.revision}</strong>
+    <p>{parts ? parts.map((part, i) => part.kind === "removed" ? <mark key={i}>{part.text}</mark> :
+      part.kind === "same" ? part.text : null) : earlier}</p>
+    <strong>Prikazani tekst</strong>
+    <p>{parts ? parts.map((part, i) => part.kind === "added" ? <ins key={i}>{part.text}</ins> :
+      part.kind === "same" ? part.text : null) : current}</p>
+  </>;
 }
 
 // Only narrow the diff when both sides of the original selection are intact.
