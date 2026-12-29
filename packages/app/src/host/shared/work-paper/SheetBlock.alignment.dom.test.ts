@@ -35,3 +35,22 @@ for (const box of [false, true]) {
     });
   }
 }
+
+it("indents only the inner paragraphs that have a positive indent", () => {
+  const values = [undefined, 0, 1, 2, 3, 4, 5];
+  const children = values.map((indent, i) => ({
+    type: "paragraph", id: id.slice(0, -1) + i, children: [], ...(indent !== undefined && { indent }),
+  }));
+  const box = { type: "box", kind: "definition", id: outer, children };
+  const json = canonicalToTiptapV5({ schemaVersion: 5, sources: [], nodes: [box] } as never);
+  const node = replayBlocks(json)![0]!;
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(createElement(SheetBlock, {
+    node, focus: "on", edit: null, origins: null, pasteNow: false, sources: [],
+  }));
+  expect(host.querySelector("aside")!.hasAttribute("data-indent")).toBe(false);
+  const paragraphs = [...host.querySelectorAll("aside > p")];
+  expect(paragraphs.map(p => p.getAttribute("data-indent"))).toEqual([null, null, "1", "2", "3", "4", "5"]);
+  expect(paragraphs.map(p => (p as HTMLElement).style.getPropertyValue("--paragraph-step"))).toEqual(["", "", "1", "2", "3", "4", "5"]);
+  expect(replayRichBlock(node)).toStrictEqual(box);
+});

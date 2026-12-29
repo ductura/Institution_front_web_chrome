@@ -1,5 +1,6 @@
 "use client";
 
+import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import { lazy, Suspense, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
@@ -87,7 +88,11 @@ export function richContent(node: DocumentNodeV4, figure: number, children: Reac
       return <aside><strong>{text.boxKinds[node.kind]}</strong>{node.children.map(p => {
         const start = offset;
         offset += p.children.length;
-        return <p key={p.id} data-node-id={p.id} style={{ textAlign: replayAlignment(p) }}>{children.slice(start, offset)}</p>;
+        const indent = p.indent || undefined;
+        return <p key={p.id} data-node-id={p.id} data-indent={indent} style={{
+          textAlign: replayAlignment(p),
+          ...(indent && { "--paragraph-step": indent, "--indent-step-cm": INDENT_STEP_CM }),
+        }}>{children.slice(start, offset)}</p>;
       })}</aside>;
     }
     default: return null;
