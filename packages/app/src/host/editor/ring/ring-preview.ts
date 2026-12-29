@@ -14,7 +14,7 @@ import { markerInk } from "../../../../../editor-core/src/editor/marker-ink";
 import type { Span } from "../selection-bubble/selection-unit";
 import { editAtCell, tableInUse } from "../table/table-edit";
 import { ringHr as t } from "./messages.hr";
-import { CELL_EDITS, KINDS, NEW_TABLE, textBlocks } from "./ring-tools";
+import { alignAtCell, CELL_EDITS, KINDS, NEW_TABLE, textBlocks } from "./ring-tools";
 
 const COPIED = ["display", "position", "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-align", "text-indent", "hyphens",
   "list-style-type", "margin-top", "margin-bottom", "margin-left", "margin-right", "padding-left", "padding-right", "border-left-width", "color"];
@@ -71,12 +71,12 @@ function drawnTable(editor: Editor, range: Span, { id, items }: RingItem): Decor
   if (!used || !node || items) return [];
   const unseen = Decoration.node(range.from, range.to, { style: `position:absolute;inline-size:${used.grid.offsetWidth}px;opacity:0;pointer-events:none` });
   const action = CELL_EDITS[id];
-  if (!action) return [unseen];
-  const next = editAtCell(used.table, action, used.cell)?.table;
+  if (id === "table-remove") return [unseen];
+  const next = action ? editAtCell(used.table, action, used.cell)?.table : alignAtCell(used, id)?.table;
   if (!next) return [];
   // The same fields the table is written with (`writeTable`).
-  const { rows, headerFill = null, cellFills = null, merges = null, columnWidths = null } = next;
-  const attrs = fittingAttrs({ ...node.attrs, rows, headerFill, cellFills, merges, ...("columnWidths" in node.attrs && { columnWidths }) });
+  const { rows, headerFill = null, cellFills = null, merges = null, columnWidths = null, columnAligns = null } = next;
+  const attrs = fittingAttrs({ ...node.attrs, rows, headerFill, cellFills, merges, ...("columnWidths" in node.attrs && { columnWidths, columnAligns }) });
   const dom = ghost("div");
   dom.dataset.atom = "table";
   dom.append(...DOMSerializer.fromSchema(editor.schema).serializeNode(node.type.create(attrs)).childNodes);
@@ -86,7 +86,7 @@ function drawnTable(editor: Editor, range: Span, { id, items }: RingItem): Decor
     const own = used.grid.querySelector(line)?.cloneNode(true);
     if (own) dom.querySelector("table")?.[line === "caption" ? "prepend" : "after"](own);
   }
-  if (action.endsWith("Add")) dom.querySelector(`[data-row="${used.cell.row}"][data-col="${used.cell.column}"]`)?.setAttribute("data-ring-cell", "");
+  if (action?.endsWith("Add")) dom.querySelector(`[data-row="${used.cell.row}"][data-col="${used.cell.column}"]`)?.setAttribute("data-ring-cell", "");
   return [unseen, Decoration.widget(range.to, dom, { side: -1, ignoreSelection: true })];
 }
 

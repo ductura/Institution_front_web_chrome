@@ -190,9 +190,31 @@ export function ringTools(editor: Editor, work: RingWork): RingTools | null {
 /** The table's own line edits, by the ring's names for them. */
 export const CELL_EDITS: Readonly<Record<string, CellEdit>> = { "row-add": "rowAdd", "column-add": "columnAdd", "row-remove": "rowDelete", "column-remove": "columnDelete" };
 const REMOVE_TABLE = "table-remove";
+const ALIGNMENTS = [["left", t.left], ["center", t.center], ["right", t.right]] as const;
+type UsedCell = NonNullable<ReturnType<typeof tableInUse>>;
+
+/** A merged cell is drawn using the alignment of its first column, as in the exports. */
+function columnOf({ table, cell }: UsedCell) {
+  return mergeAt(table, cell)?.column ?? cell.column;
+}
+
+/** Preview and write must agree. The canonical default (all left) is an absent field. */
+export function alignAtCell(used: UsedCell, id: string) {
+  const choice = ALIGNMENTS.find(([value]) => id === `align-${value}`);
+  if (!choice || !("columnAligns" in used.target.attrs)) return null;
+  const [value, label] = choice;
+  const column = columnOf(used);
+  const { table } = used;
+  const current = table.columnAligns?.[column] ?? "left";
+  const aligns = table.rows[0]!.map((_, i) => i === column ? value : table.columnAligns?.[i] ?? "left");
+  return {
+    table: current === value ? table : { ...table, columnAligns: aligns.some(a => a !== "left") ? aligns : undefined },
+    said: t.aligned(column + 1, label),
+  };
+}
 
 /** ED-KRUG-02: the tools for the cell with the cursor. What the table would refuse (its last row or column) is left out. */
-export function cellTools(editor: Editor): RingTools | null {
+export function cellTools(editor: Editor, version?: number): RingTools | null {
   const used = editor.isDestroyed || !editor.isEditable ? null : tableInUse(editor);
   const node = used && editor.state.doc.nodeAt(used.target.pos);
   if (!used || !node) return null;
@@ -209,24 +231,36 @@ export function cellTools(editor: Editor): RingTools | null {
       ? { id: "remove", label: t.remove, sample: { text: t.remove, style: { fontSize: 24 } }, items: [...lines, { id: REMOVE_TABLE, label: t.wholeTable, sample: whole }] }
       : { id: REMOVE_TABLE, label: t.remove, name: t.removeTable, sample: whole },
   ];
+  if (version === 5 && "columnAligns" in node.attrs) {
+    const current = used.table.columnAligns?.[columnOf(used)] ?? "left";
+    items.push({ id: "column-align", label: t.align, name: t.alignColumn, sample: { text: t.alignColumn, style: { fontSize: 17 } },
+      items: ALIGNMENTS.map(([value, label]) => ({
+        id: `align-${value}`, label, checked: current === value, sample: { text: label, style: { fontSize: 20 } },
+      })),
+    });
+  }
   return items.length >= MIN_TOOLS ? { range: { from: used.target.pos, to: used.target.pos + node.nodeSize }, items, cell: used.cell } : null;
 }
 
 /** Does the tool chosen for a cell, in one step of undo, and says what was done; null when the cell is no longer there. */
-export function applyCellTool(editor: Editor, opened: RingTools, { id }: RingItem): string | null {
-  const now = cellTools(editor);
+export function applyCellTool(editor: Editor, opened: RingTools, { id }: RingItem, version?: number): string | null {
+  const now = cellTools(editor, version);
   const used = tableInUse(editor);
   const same = now?.cell && opened.cell && now.range.from === opened.range.from && now.cell.row === opened.cell.row && now.cell.column === opened.cell.column;
   if (!same || !used || !now.items.flatMap((one) => one.items ?? [one]).some((one) => one.id === id)) return null;
   if (id === REMOVE_TABLE) return removeObject(editor, { pos: used.target.pos, node: editor.state.doc.nodeAt(used.target.pos)! }) ? t.tableRemoved : null;
   const action = CELL_EDITS[id];
+  const aligned = alignAtCell(used, id);
   const done = action && editAtCell(used.table, action, used.cell);
-  if (!done || !writeTable(editor, done.table, used.target)) return null;
+  const table = aligned?.table ?? done?.table;
+  if (!table || (table !== used.table && !writeTable(editor, table, used.target))) return null;
   // The writing goes on in the same cell, or in the one that took its place; one under a merged cell is not drawn, that cell is.
-  const next = clampCell(done.table, used.cell);
-  const { row, column } = mergeAt(done.table, next) ?? next;
+  const next = clampCell(table, used.cell);
+  const { row, column } = mergeAt(table, next) ?? next;
   const at = used.grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`);
   if (at && document.activeElement !== at) at.focus({ preventScroll: true });
+  if (aligned) return aligned.said;
+  if (!done) return null;
   const said = { rowAdd: tableHr.rowAdded, columnAdd: tableHr.columnAdded, rowDelete: tableHr.rowDeleted, columnDelete: tableHr.columnDeleted }[action];
   return `${said(done.line + 1)} ${tableHr.editDone(done.table.rows.length, done.table.rows[0]!.length)}`;
 }

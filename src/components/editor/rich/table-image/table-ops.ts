@@ -20,6 +20,7 @@ export type TableState = {
   merges?: TableMerge[];
   /** v5: one share per column; the caller keeps them in step with the columns (host/editor/table/table-edit.ts). */
   columnWidths?: number[];
+  columnAligns?: ("left" | "center" | "right")[];
 };
 
 export type Cell = { row: number; column: number };

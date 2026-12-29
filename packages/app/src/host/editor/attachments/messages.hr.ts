@@ -12,7 +12,14 @@ export const attachmentsHr = {
   emptyReadOnly: "Uz rad nema priloga.",
   count: (n: number, max: number) => `${n} od ${max} priloga`,
   full: "Rad već ima najviše dopuštenih priloga.",
-  totalFull: "Prilozi rada zajedno su dosegnuli 200 MB.",
+  totalFull: "Prilozi rada zajedno su dosegnuli 200 MiB.",
+  remaining: (bytes: number) => {
+    if (bytes === 200 * 1024 ** 2) return "Svi prilozi zajedno mogu imati najviše 200 MiB.";
+    // A rounded value can suggest that a file fits when it is a byte too large.
+    const size = bytes % (1024 ** 2) === 0 ? `${bytes / 1024 ** 2} MiB`
+      : bytes % 1024 === 0 ? `${bytes / 1024} KiB` : `${bytes.toLocaleString("hr-HR")} B`;
+    return `Za priloge je preostalo ${size} od ukupno 200 MiB.`;
+  },
   kinds: { dataset: "Skup podataka", questionnaire: "Upitnik", code: "Kod" },
   inPackage: "Ide uz predaju",
   notInPackage: "Ne ide uz predaju",
@@ -34,7 +41,7 @@ export const attachmentsHr = {
     addTitle: "Novi prilog",
     editTitle: "Opis priloga",
     file: "Datoteka",
-    fileHint: "CSV, TSV, TXT, JSON, PDF, ZIP, XLSX, ODS, DOCX ili kod (.py, .r, .do, .sps, .sql, .md), najviše 10 MB.",
+    fileHint: "CSV, TSV, TXT, JSON, PDF, ZIP, XLSX, ODS, DOCX ili kod (.py, .r, .do, .sps, .sql, .md), najviše 10 MiB po datoteci.",
     kind: "Vrsta priloga",
     titleField: "Naslov",
     authors: "Autori",
@@ -54,8 +61,9 @@ export const attachmentsHr = {
   },
   errors: {
     noFile: "Odaberite datoteku.",
+    insufficientRoom: "Datoteka ne stane u preostali prostor. Odaberite manju datoteku.",
     emptyFile: "Datoteka je prazna.",
-    tooLarge: "Datoteka je veća od 10 MB.",
+    tooLarge: "Datoteka je veća od 10 MiB. Odaberite manju datoteku.",
     type: "Ta vrsta datoteke nije podržana.",
     fileName: "Naziv datoteke nije dopušten (najviše 255 znakova, bez kosih crta).",
     title: "Upišite naslov (najviše 300 znakova, u jednom retku).",

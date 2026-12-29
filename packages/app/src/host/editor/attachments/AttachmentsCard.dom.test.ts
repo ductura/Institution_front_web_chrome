@@ -244,3 +244,62 @@ describe("Prilozi card", () => {
     expect(host.textContent).toContain("Kopirano u međuspremnik.");
   });
 });
+
+describe("attachment size limits", () => {
+  const maxFile = 10 * 1024 ** 2;
+  const withRoom = (remaining: number) => listing({}, Array.from({ length: 20 }, (_, i) =>
+    attachment({ attachmentId: `sample-${i}`, byteSize: i === 0 ? maxFile - remaining : maxFile })));
+
+  async function pick(host: HTMLElement, file: File) {
+    const input = host.querySelector<HTMLInputElement>("input[type=file]")!;
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  }
+
+  it("uses the same units in the list, details and file input description", async () => {
+    const { port } = fakePort([ready(listing({}, [attachment({ byteSize: maxFile })]))]);
+    const host = await mount(port);
+    const item = host.querySelector("[data-research-attachment]")!;
+    expect(item.querySelector("p.meta")?.textContent).toContain("10,0 MiB");
+    expect(item.querySelector("details")?.textContent).toContain("10,0 MiB");
+    await click(button(host, t.add));
+    const hintIds = host.querySelector("input[type=file]")!.getAttribute("aria-describedby")!;
+    const hint = hintIds.split(" ").map(id => document.getElementById(id)?.textContent).join(" ");
+    expect(hint).toContain("najviše 10 MiB po datoteci");
+    expect(hint).toContain("preostalo 190 MiB od ukupno 200 MiB");
+  });
+
+  it("rejects one byte over 10 MiB before reading or sending", async () => {
+    const { port, calls } = fakePort([ready(listing({}, []))]);
+    const host = await mount(port);
+    await click(button(host, t.add));
+    expect(host.textContent).toContain("najviše 10 MiB po datoteci");
+    const file = new File([new Uint8Array(maxFile + 1)], "velika.csv");
+    const read = vi.spyOn(file, "arrayBuffer");
+    await pick(host, file);
+    await submit(host);
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("Datoteka je veća od 10 MiB. Odaberite manju datoteku.");
+    expect(read).not.toHaveBeenCalled();
+    expect(calls.add).toHaveLength(0);
+  });
+
+  it("distinguishes insufficient space from a full package and accepts an exact fit", async () => {
+    const { port, calls } = fakePort([ready(withRoom(3)), ready(withRoom(0))], [{ kind: "ok", attachment: attachment(), created: true }]);
+    const host = await mount(port);
+    await click(button(host, t.add));
+    expect(host.textContent).toContain("Za priloge je preostalo 3 B od ukupno 200 MiB.");
+    await type(field(host, t.form.titleField), "Ogledni skup");
+    await type(field(host, t.form.authors), "Ogledna skupina");
+    await pick(host, new File(["a,bc"], "skup.csv"));
+    await submit(host);
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("preostalo 3 B od ukupno 200 MiB");
+    expect(host.textContent).not.toContain(t.totalFull);
+    expect(calls.add).toHaveLength(0);
+    await pick(host, new File(["a,b"], "skup.csv"));
+    expect(host.querySelector("[role=alert]")).toBeNull();
+    await submit(host);
+    expect(calls.add).toHaveLength(1);
+    expect(host.textContent).toContain("Prilozi rada zajedno su dosegnuli 200 MiB.");
+    expect(button(host, t.add)).toBeUndefined();
+  });
+});
