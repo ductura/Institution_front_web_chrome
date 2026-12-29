@@ -3,7 +3,7 @@ import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import vectors from "../migration-contract-vectors.generated.json" with { type: "json" };
 import { REPLAY_PAGE_FORMAT } from "../replay";
 import type { SubmissionReceipt } from "../submission";
-import { loadSubmittedReplay, loadSubmittedVersion, loadTeacherReceiptReplay } from "./submitted-replay";
+import { receiptFactsFor, loadSubmittedReplay, loadSubmittedVersion, loadTeacherReceiptReplay } from "./submitted-replay";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, recordSchema, sha, startNode } from "./replay-record.fixture";
 
 beforeAll(() => { vi.stubGlobal("location", { origin: "http://localhost" }); });
@@ -38,6 +38,25 @@ function replies(value = payload, digest = sha(canonicalizeJcs(value))) {
 }
 
 describe("teacher playback of the opened submission", () => {
+  it("presents the same five values for two independent receipt reads without another request", async () => {
+    const teacher = replies();
+    const student = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(page));
+    const signed = { ...receipt, payload, payloadDigestSha256: sha(canonicalizeJcs(payload)) };
+    const { documentId, revision, assignmentId } = target;
+    const one = await loadTeacherReceiptReplay(documentId, revision, () => true, teacher);
+    const two = await loadSubmittedVersion(documentId, revision, signed, { role: "student", assignmentId }, () => true, student);
+    if (one.kind !== "ok" || two.kind !== "ok") throw new Error("Missing record");
+    expect(one.player).not.toBe(two.player);
+    for (const { player } of [one, two]) {
+      expect(player.total).toBe(1);
+      expect(receiptFactsFor(player, revision)).toEqual({
+        revision, segments: 1, artifact: payload.artifactSha256, head: payload.evidenceHeadSegmentHash,
+      });
+    }
+    expect(teacher).toHaveBeenCalledTimes(3);
+    expect(student).toHaveBeenCalledTimes(1);
+  });
+
   it("plays the matching head and document, without putting hashes into a URL", async () => {
     const transport = replies();
     const result = await loadSubmittedReplay(target, () => true, transport);

@@ -4,7 +4,7 @@ import vectors from "../migration-contract-vectors.generated.json" with { type: 
 import { fetchReplayRecord, REPLAY_PAGE_FORMAT } from "../replay";
 import type { SubmissionReceipt } from "../submission";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, recordSchema, sha, startNode } from "./replay-record.fixture";
-import { loadSubmittedVersion, loadTeacherReceiptReplay } from "./submitted-replay";
+import { loadSubmittedVersion, loadTeacherReceiptReplay, receiptFactsFor } from "./submitted-replay";
 
 beforeAll(() => { vi.stubGlobal("location", { origin: "http://localhost" }); });
 
@@ -88,6 +88,11 @@ describe("a version submitted before the current one (ARH-R1)", () => {
       if (outcome.kind !== "ok") throw new Error(outcome.kind);
       const end = END[revision]!;
       expect(outcome.player.total).toBe(end);
+      expect(receiptFactsFor(outcome.player, revision)).toEqual({
+        revision, segments: end, artifact: signed(revision).payload.artifactSha256, head: hashes[end - 1],
+      });
+      expect(receiptFactsFor(outcome.player, revision + 1)).toBeNull();
+      expect(receiptFactsFor({ ...outcome.player }, revision)).toBeNull();
       expect(outcome.player.end).toBe("complete");
       expect(outcome.player.documentAt(end)).toEqual(record.ends[end - 1]!.toJSON());
       // Pages after the version's own end are never asked for.

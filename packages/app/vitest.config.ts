@@ -66,6 +66,7 @@ const forksOnly = [
   "src/host/teacher/n06/SubmissionRounds.dom.test.ts",
   "src/host/teacher/n09/Display.dom.test.ts",
   "src/host/teacher/n09/PracticeCitations.dom.test.ts",
+  "src/host/teacher/n09/ReceiptFacts.dom.test.ts",
   "src/host/teacher/n09/ReplayBeginning.dom.test.ts",
   "src/host/teacher/n09/ReplayEdges.dom.test.ts",
   "src/host/teacher/n09/ReplayKeys.dom.test.ts",

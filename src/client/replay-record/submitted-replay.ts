@@ -9,6 +9,28 @@ import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
 import { runReplay } from "./replay-run";
 import type { ReplayProgress } from "./replay-timeline";
 
+type Player = Extract<ReplayOutcome, { kind: "ok" }>["player"];
+type ReceiptFacts = Readonly<{ revision: number; segments: number; artifact: string; head: string }>;
+
+// Keep only the matching receipt cut, never a document-level summary, identity or signature.
+const receiptFacts = new WeakMap<Player, ReceiptFacts>();
+export function receiptFactsFor(player: Player, revision: number): ReceiptFacts | null {
+  const facts = receiptFacts.get(player);
+  return facts?.revision === revision && player.end === "complete" ? facts : null;
+}
+
+// Keep the role-specific route and a digest of its scope. A different caption
+// cannot change the route or select a different student's submission.
+type Lookup = Readonly<{
+  role: HistoryScope["role"]; documentId: string; assignmentId: string;
+  scopeDigest: string; receiptDigest: string;
+}>;
+const lookups = new WeakMap<Player, Lookup>();
+export function receiptLookupFor(player: Player, revision: number, role: HistoryScope["role"]): Lookup | null {
+  const lookup = lookups.get(player);
+  return lookup?.role === role && receiptFactsFor(player, revision) ? lookup : null;
+}
+
 export type SubmittedReplayTarget = {
   assignmentId: string;
   studentId: string;
@@ -79,7 +101,15 @@ export async function loadSubmittedVersion(
       chosen = read.receipt;
     }
     if (openedDocument !== undefined && await sha256WebCrypto(openedDocument) !== chosen.payload.artifactSha256) return unavailable;
-    return await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier, progress);
+    const outcome = await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier, progress);
+    if (outcome.kind === "ok" && receiptFactsFor(outcome.player, revision)) {
+      const scopeDigest = await sha256WebCrypto(canonicalizeJcs(scope));
+      if (!current()) return ended;
+      lookups.set(outcome.player, Object.freeze({
+        role: scope.role, documentId, assignmentId: scope.assignmentId, scopeDigest, receiptDigest: chosen.payloadDigestSha256,
+      }));
+    }
+    return outcome;
   } catch {
     return unavailable;
   }
@@ -114,6 +144,8 @@ async function loadReceiptReplay(
     if (final.documentId !== documentId) return unavailable;
     // The record is whole, but it does not end at the submitted text.
     if (final.finalDocumentHash !== payload.artifactSha256) return { kind: "damaged", part: record.segments.length, parts: record.segments.length };
+    if (!current()) return ended;
+    receiptFacts.set(player, Object.freeze({ revision, segments: record.segments.length, artifact: final.finalDocumentHash, head }));
     return { kind: "ok", player, sessions };
   } catch {
     return unavailable;
