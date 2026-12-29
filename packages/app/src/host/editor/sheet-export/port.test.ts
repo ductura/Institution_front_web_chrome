@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -21,7 +22,7 @@ const answer = (status: number, type: string | null, bytes: Uint8Array | null, e
 describe("exportPath (WEB-V14-SHEET-EXPORT)", () => {
   it("is the path the contract names for each operation", () => {
     expect(routes["work.export-sheet-csv.get"]!.path).toBe(exportPath("csv", "{documentId}").replace("%7BdocumentId%7D", "{documentId}"));
-    expect(routes["work.export-sheet-xlsx.get"]!.path).toBe(exportPath("xlsx", "{documentId}").replace("%7BdocumentId%7D", "{documentId}"));
+    expect(routes["work.export-sheet-xlsx-verified.get"]!.path).toBe(exportPath("xlsx", "{documentId}").replace("%7BdocumentId%7D", "{documentId}"));
     expect(routes["work.export-sheet-csv.get"]!.method).toBe("GET");
   });
   it("encodes the document id", () => { expect(exportPath("csv", "a/b c")).toBe("/api/v1/works/a%2Fb%20c/export/csv"); });
@@ -41,20 +42,44 @@ describe("readExport", () => {
     const r = await readExport(answer(200, CSV_MIME, csv), "csv", DOC);
     expect(r.kind === "ready" && Array.from(r.bytes)).toEqual(Array.from(csv));
   });
-  it("accepts .xlsx whose digest is the one the server named", async () => {
-    const r = await readExport(answer(200, XLSX_MIME, zip, { "x-export-sheet-sha256": await hex(zip as Uint8Array<ArrayBuffer>) }), "xlsx", DOC);
+  const source = "e".repeat(64);
+  const version = async () => ({ kind: "verified" as const, documentId: DOC, revision: 42, snapshotSha256: source });
+  const digest = `sha-256=:${createHash("sha256").update(zip).digest("base64")}:`;
+  const valid = { "x-export-sheet-sha256": source, "content-digest": digest };
+  it("checks a saved revision, its sheet digest and the workbook digest separately", async () => {
+    const transport: typeof fetch = async (url, init) => {
+      expect(String(url)).toBe(`${origin}/api/v1/works/${DOC}/export/xlsx/verified?versionId=42`);
+      return answer(200, XLSX_MIME, zip, valid)(url, init);
+    };
+    const r = await readExport(transport, "xlsx", DOC, undefined, version);
     expect(r.kind).toBe("ready");
+    expect(r.kind === "ready" && r.sha256).toBe(await hex(zip));
   });
-  it("refuses .xlsx whose digest is not the named one, and a named digest that is no digest", async () => {
-    expect((await readExport(answer(200, XLSX_MIME, zip, { "x-export-sheet-sha256": "a".repeat(64) }), "xlsx", DOC)).kind).toBe("mismatch");
-    expect((await readExport(answer(200, XLSX_MIME, zip, { "x-export-sheet-sha256": "zz" }), "xlsx", DOC)).kind).toBe("mismatch");
+  it("refuses incomplete or mismatched digests even if the workbook starts with PK", async () => {
+    for (const headers of [{}, { "x-export-sheet-sha256": source }, { "content-digest": digest },
+      { ...valid, "x-export-sheet-sha256": "zz" }, { ...valid, "x-export-sheet-sha256": await hex(zip) },
+      { ...valid, "content-digest": "sha-256=:AAAA:" }, { ...valid, "content-digest": digest + ", " + digest }]) {
+      const r = await readExport(answer(200, XLSX_MIME, zip, headers), "xlsx", DOC, undefined, version);
+      expect(r.kind).toBe(headers["x-export-sheet-sha256"] === source ? "mismatch" : "source-mismatch");
+    }
+    const cut = zip.subarray(0, 5);
+    expect((await readExport(answer(200, XLSX_MIME, cut, valid), "xlsx", DOC, undefined, version)).kind).toBe("mismatch");
+  });
+  it("does not fetch an export for an invalid revision or another work", async () => {
+    let calls = 0;
+    for (const change of [{ revision: 0 }, { revision: 1.5 }, { documentId: "other" }, { snapshotSha256: "zz" }]) {
+      const r = await readExport(async () => { calls++; return new Response(); }, "xlsx", DOC, undefined,
+        async () => ({ ...await version(), ...change }));
+      expect(r.kind).toBe("source-mismatch");
+    }
+    expect(calls).toBe(0);
   });
   it("never calls an empty answer, a wrong media type or a non-ZIP .xlsx a file", async () => {
     expect((await readExport(answer(200, CSV_MIME, new Uint8Array()), "csv", DOC)).kind).toBe("not-a-file");
     expect((await readExport(answer(200, "application/json", csv), "csv", DOC)).kind).toBe("not-a-file");
     expect((await readExport(answer(200, null, csv), "csv", DOC)).kind).toBe("not-a-file");
-    expect((await readExport(answer(200, XLSX_MIME, csv), "xlsx", DOC)).kind).toBe("not-a-file");
-    expect((await readExport(answer(200, CSV_MIME, zip), "xlsx", DOC)).kind).toBe("not-a-file");
+    expect((await readExport(answer(200, XLSX_MIME, csv), "xlsx", DOC, undefined, version)).kind).toBe("not-a-file");
+    expect((await readExport(answer(200, CSV_MIME, zip), "xlsx", DOC, undefined, version)).kind).toBe("not-a-file");
   });
   it("maps the contract's errors: 401 sign-in, 404 not found (another person's work too), 422 invalid, 503 and others unavailable", async () => {
     const kinds = await Promise.all([401, 404, 422, 503, 500, 403, 204, 302].map(async (s) => (await readExport(answer(s, null, null), "csv", DOC)).kind));

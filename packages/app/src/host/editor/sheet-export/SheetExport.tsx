@@ -11,7 +11,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { LoadAlert } from "../../states/States";
 import { sheetExportHr as t } from "./messages.hr";
-import { exportFileName, readExport, type ExportKind, type ExportResult, type Transport } from "./port";
+import { exportFileName, readExport, type ExportKind, type ExportResult, type ReadVersion, type Transport } from "./port";
 
 type Shown =
   | { readonly kind: "idle" }
@@ -24,15 +24,17 @@ const FAILURE: Record<Extract<Shown, { kind: "failed" }>["reason"], string> = {
   invalid: t.invalid,
   unavailable: t.unavailable,
   mismatch: t.mismatch,
+  "source-mismatch": t.sourceMismatch,
   "not-a-file": t.notAFile,
   offline: t.offline,
 };
 
-export default function SheetExport({ documentId, title, here, transport = browserTransport, online = () => globalThis.navigator?.onLine !== false }: {
+export default function SheetExport({ documentId, title, here, readVersion, transport = browserTransport, online = () => globalThis.navigator?.onLine !== false }: {
   documentId: string;
   title: string | null;
   /** The path of the screen, for the way back after sign-in. */
   here: string;
+  readVersion: ReadVersion;
   transport?: Transport;
   online?: () => boolean;
 }) {
@@ -52,7 +54,7 @@ export default function SheetExport({ documentId, title, here, transport = brows
     const controller = new AbortController();
     abort.current = controller;
     setShown({ kind: "loading", which });
-    const result = await readExport(transport, which, documentId, controller.signal);
+    const result = await readExport(transport, which, documentId, controller.signal, readVersion);
     if (!mounted.current || controller.signal.aborted) return;
     if (result.kind === "signed-out") { goToSignIn(appHref(base, here)); return; }
     if (result.kind === "ready") {

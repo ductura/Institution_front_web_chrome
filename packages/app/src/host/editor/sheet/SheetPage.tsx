@@ -588,7 +588,17 @@ function Body({ session, retry, assignmentId, title }: { session: SheetSession; 
               return ok;
             }} />
         </div>
-        <SheetExport documentId={session.documentId} title={title} here={`/student/radni-prostor/${assignmentId}`} />
+        <SheetExport documentId={session.documentId} key={session.documentId} title={title} here={`/student/radni-prostor/${assignmentId}`}
+          readVersion={async signal => {
+            const answer = await openWork(assignmentId, guardedFetch(browserTransport, () => !signal?.aborted));
+            if (answer.status === "unauthenticated") return { kind: "signed-out" };
+            if (answer.status === "not_found") return { kind: "not-found" };
+            if (answer.status !== "opened") return { kind: "unavailable" };
+            const version = await verifiedSheet(session.documentId, answer.work);
+            if (!version) return { kind: "source-mismatch" };
+            if (version.revision === 0) return { kind: "not-found" };
+            return { kind: "verified", documentId: version.documentId, revision: version.revision, snapshotSha256: version.snapshotSha256 };
+          }} />
       </>
     );
   }
