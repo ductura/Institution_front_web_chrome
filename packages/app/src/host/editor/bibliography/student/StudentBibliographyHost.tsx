@@ -559,6 +559,7 @@ export function ImportRefs({ editor, sources, editable, onSettled }: {
         {fileRows.length > 5 && <small>{t.importMore(fileRows.length - 5)}</small>}
         <Button tone="ghost" onClick={clearFile}>{t.importClear}</Button>
       </div>}
+      {(fileRows ? fileRows.some(row => row.type === "article") : text.trim() !== "") && <p>{literatureIoHr.articleCheck}</p>}
       <Button disabled={text.trim() === ""} onClick={() => void run()}>{t.importRun}</Button>
       </>}
       <p role="status">{result}</p>

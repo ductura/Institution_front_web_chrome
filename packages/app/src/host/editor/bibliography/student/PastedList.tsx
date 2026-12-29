@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { previewList, type ListRow } from "./pasted-list";
+import { literatureIoHr } from "../import/messages.hr";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import styles from "./StudentBibliography.module.css";
 
@@ -80,6 +81,7 @@ export function PastedList({ editor, text, limit }: { editor: Editor; text: stri
           onChange={(e) => setSelected(e.currentTarget.checked ? [...selected, i] : selected.filter((item) => item !== i))} />
           : <>{row.line}<small>{t.listProblem[row.problem]}</small></>}
       </li>)}</ol>
+      {review.rows.some(row => "source" in row && row.source.type === "article") && <p>{literatureIoHr.articleCheck}</p>}
       {selected.length > capacity && <p role="alert">{t.listCapacity(capacity)}</p>}
       <Button disabled={!selected.length || selected.length > capacity} onClick={confirm}>{t.addSelected(selected.length)}</Button>
     </>}

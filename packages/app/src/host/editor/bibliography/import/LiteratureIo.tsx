@@ -117,6 +117,7 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
       {preview.rows.length > PREVIEW_ROWS && <p>{t.more(preview.rows.length - PREVIEW_ROWS)}</p>}
       <p>{t.previewNote}</p>
     </div>}
+    {(preview?.kind === "opaque" || (preview?.kind === "ok" && preview.hasArticle)) && <p>{t.articleCheck}</p>}
     <div className={styles.row}>
       <Button disabled={!canRun} onClick={() => void run()}>{busy ? t.running : t.run}</Button>
     </div>
