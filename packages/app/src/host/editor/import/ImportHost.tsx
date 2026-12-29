@@ -136,11 +136,13 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     if (mine !== latest.current) return;
     if (stopped) return setState({ step: "preview", preview: state.preview, error: stopped });
     if (editor.isDestroyed || !editor.isEditable) return setState({ ...state, error: importPointHr.readOnly });
+    // A native undo can still change the document behind the modal after the checkpoint.
+    const checkpointDoc = editor.state.doc;
     const result = await confirmImport(documentId, state.preview, client);
     if (mine !== latest.current) return;
     const next = afterConfirm(pending, result);
     if (next.step === "done") {
-      if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, editorContent(state.preview.blocks))) {
+      if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertImported(editor, editorContent(state.preview.blocks))) {
         return setState({ ...state, error: importPointHr.notInserted });
       }
       setDone(t.done(next.words));

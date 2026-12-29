@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createEditorExtensionsV4 } from "@/editor";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+
 // WEB-GDOCS: the buttons and dialogs over a fake api and a fake editor. Invented ids and text.
 const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown>, signedOut: false }));
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalSignedOut: () => editor.signedOut, useLocalIsolatedEditIfAny: () => ({ run: async () => ({ kind: "unchanged", before: { revision: 1 } }) }), useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
-const insert = vi.hoisted(() => vi.fn(() => true));
+const insert = vi.hoisted(() => vi.fn<typeof import("../import/insert-imported").insertImported>(() => true));
 vi.mock("../import/insert-imported", () => ({ insertImported: insert }));
 
 import { GdocsHost } from "./GdocsHost";
@@ -31,7 +35,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 });
-beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); editor.value = { isDestroyed: false, isEditable: true }; editor.signedOut = false; insert.mockClear(); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); editor.value = { isDestroyed: false, isEditable: true, state: { doc: {} } }; editor.signedOut = false; insert.mockReset(); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -148,6 +152,44 @@ describe("GdocsHost", () => {
     await click("Potvrdi uvoz");
     expect(insert).not.toHaveBeenCalled();
     expect(document.body.querySelector("[role=alert]")?.textContent).toContain("promijenio");
+  });
+
+  it("preserves an undo while the server confirms the import", async () => {
+    const sheet = new Editor({
+      element: document.createElement("div"), extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS,
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: D } }] },
+    });
+    editor.value = sheet as unknown as Record<string, unknown>;
+    try {
+      sheet.commands.insertContent("Moja izmjena.");
+      expect(sheet.state.doc.textContent).toBe("Moja izmjena.");
+      let release!: (value: unknown) => void;
+      const pending = new Promise((resolve) => { release = resolve; });
+      const actual = await vi.importActual<typeof import("../import/insert-imported")>("../import/insert-imported");
+      insert.mockImplementationOnce(actual.insertImported);
+      const calls = await mount({
+        "gdocs.status.get": status(true, true),
+        "work.cloud-imports.versions.get": VERSIONS,
+        "work.cloud-imports.versions.post": PREVIEW,
+        "work.imports.confirm.post": pending,
+      });
+      await click("Uvezi iz Google Docsa");
+      await type(REF);
+      await click("Prikaži verzije");
+      await click("Pregledaj");
+      await click("Potvrdi uvoz");
+      expect(calls.at(-1)?.id).toBe("work.imports.confirm.post");
+      expect(sheet.commands.undo()).toBe(true);
+      const changed = sheet.state.doc;
+      expect(changed.textContent).toBe("");
+      await act(async () => release(ok({ importId: I, eventId: "e1" })));
+      await settle();
+      expect(sheet.state.doc.textContent).toBe("");
+      expect(sheet.state.doc).toBe(changed);
+      expect(document.body.textContent).toContain("Poslužitelj je potvrdio uvoz, ali tekst nije umetnut");
+    } finally {
+      sheet.destroy();
+    }
   });
 
   it.each(["work.checkpoints.post", "work.imports.confirm.post"])("does not continue when editing ends during %s", async (step) => {
