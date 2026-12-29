@@ -75,6 +75,10 @@ export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: str
       documentId: typeof sent.documentId === "string" ? sent.documentId : DOKUMENT_T1, revision,
       requestedAt: mikro(sada), dueAt: mikro(t1.dueAt), afterDeadline: new Date(sada) > new Date(t1.dueAt), signedAt: mikro(sada),
     });
+    // A real receipt carries the hash of the opened document at this revision.
+    if (receipt.payload.documentId === DOKUMENT_T1 && revision === REVIZIJA_T1) {
+      receipt.payload.artifactSha256 = vektor(vectors, "evidence.open.post", "opened-after-commit").documentHash;
+    }
     state.receipt = receipt;
     state.events.push({ kind: "submission", id: submissionId, attempt: state.attempt, submissionId, revision,
       at: new Date(sada).toISOString(), afterDeadline: receipt.payload.afterDeadline, receipt });

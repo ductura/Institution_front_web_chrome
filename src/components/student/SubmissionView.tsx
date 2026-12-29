@@ -40,7 +40,8 @@ export type WorkRead =
   | { readonly kind: "loading" }
   | { readonly kind: "unavailable" }
   | { readonly kind: "empty" }
-  | { readonly kind: "ready"; readonly documentId: string; readonly revision: number; readonly nodes: readonly TextNode[] };
+  | { readonly kind: "ready"; readonly documentId: string; readonly revision: number; readonly nodes: readonly TextNode[];
+      readonly snapshot?: { readonly hash: string; readonly head: string | null; readonly submitted: boolean } };
 
 /** An answer of the submission, or of "Provjeri stanje predaje" (student.submission.get). */
 export type Answer = SubmitOutcome | { readonly kind: "check"; readonly state: SubmissionRead };

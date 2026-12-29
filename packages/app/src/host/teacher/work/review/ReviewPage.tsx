@@ -179,7 +179,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
       <RhythmSection documentId={documentId} call={rhythmCall} />
       {/* NF-NAS-4: the recorded events and their chain, recomputed here; "Provjereno" only with the signed receipt. */}
       <EventLogSection documentId={documentId} call={eventLog} />
-      <Notes documentId={documentId} extras={extras} withheld={header.withheld === true || header.facts.studentName === null} />
+      <Notes revision={header.facts.receipt?.version} documentId={documentId} extras={extras} withheld={header.withheld === true || header.facts.studentName === null} />
     </div> },
     { id: "reprodukcija", label: t.tabReplay, content: <div className={stack.cards}>
       {view(t.tabReplay, <>

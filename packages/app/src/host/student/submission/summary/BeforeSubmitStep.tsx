@@ -40,7 +40,7 @@ import SummaryPanel from "./SummaryPanel";
 import { opensSending, serverGate, useDeclarationGate, type GateRead } from "./declaration-gate";
 import { conversationsLine, serverAttachedCount, type AttachedCount, type AttachedCountRead } from "../declaration/attached-count";
 import { beforeSubmission, declarationText as declarationWords } from "./declaration-gate";
-import { readStepChecks, type SummaryPorts } from "./model";
+import { readStepChecks, verifySummaryWork, type SummaryPorts } from "./model";
 import { NOTES } from "./notes-port";
 import { pastesOf, type Place } from "./places";
 import { pasteWhen } from "./panel-model";
@@ -109,6 +109,7 @@ export default function BeforeSubmitStep({
   const [declaring, setDeclaring] = useState(false);
   const nextButton = useRef<HTMLButtonElement>(null);
   // NF-3 PR-10 (E-8c): the revision the server confirmed, a newer one on this device, and the student's choice.
+  const [reference, setReference] = useState<Confirmed | null>(null);
   const [confirmedWork, setConfirmedWork] = useState<Confirmed | null>(null);
   const [newer, setNewer] = useState(false);
   const [version, setVersion] = useState<NewerChoice | null>(null);
@@ -127,10 +128,11 @@ export default function BeforeSubmitStep({
   useEffect(() => { if (gate.kind === "signedOut") signIn.current(); }, [gate.kind]);
   useEffect(() => {
     let live = true;
+    setReference(null);
     setSummary({ kind: "loading" });
     setPlaces("loading");
     setWords(null);
-    void readStepChecks(assignmentId, PORTS).then(({ summary: read, places: found, words: counted, confirmed: work, nodes: text }) => {
+    void readStepChecks(assignmentId, PORTS).then(({ opening, summary: read, places: found, words: counted, confirmed: work, nodes: text }) => {
       if (!live) return;
       setPlaces(found);
       setWords(counted ?? null);
@@ -140,7 +142,10 @@ export default function BeforeSubmitStep({
       else {
         setSummary(read);
         // The same document keeps the same marks: a repeated read of the summary does not read them again.
-        if (read.kind === "ready") setDocumentId(read.documentId);
+        if (read.kind === "ready") {
+          setDocumentId(read.documentId);
+          void verifySummaryWork(assignmentId, opening, false, PORTS.readWork).then((value) => { if (live) setReference(value); });
+        }
       }
     });
     return () => { live = false; };
@@ -316,7 +321,7 @@ export default function BeforeSubmitStep({
       </FlowStep>
       <DeclarationDialog assignmentId={assignmentId} open={declaring} declarationGate={declarationGate} onSignIn={() => signIn.current()}
         onClose={() => { setDeclaring(false); readGate(); }} />
-      <SummaryPanel summary={summary} notes={notes} submitted={submitted} confirmed={confirmed} kind={kind}
+      <SummaryPanel summary={summary} confirmedWork={submitted ? null : reference} notes={notes} submitted={submitted} confirmed={confirmed} kind={kind}
         online={online} workHref={workHref} onRetry={retry} replayHref={replayLink(hrefOf(`/student/radni-prostor/${assignmentId}/reprodukcija`), "submission")}
         assignmentId={assignmentId} declarationKey={gate} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }} noteOpen={noteOpen} onNoteOpen={showNote}
         onAddNote={(text) => saveNote(NOTES, assignmentId, text)}

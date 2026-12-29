@@ -15,6 +15,7 @@ import type { SubmissionNote } from "../../../../../../../src/client/submission.
 import type { NotesRead, SummaryRead } from "../../../../../../../src/components/predaja/BeforeSubmit.tsx";
 import type { NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 
+import { factKey, factLabel, type SummaryFact } from "../../../shared/work-review/summary-fact";
 import { EventDisputeSlot, EventDisputesProvider } from "../../event-dispute/EventDisputes";
 import { FlowPart } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
@@ -50,6 +51,7 @@ export type SummaryPanelProps = {
   readonly assignmentId?: string;
   /** Changes when the declaration was read again (the dialog closed); the declaration's blocks are then read again too. */
   readonly declarationKey?: unknown;
+  readonly confirmedWork?: { readonly documentId: string; readonly revision: number } | null;
   readonly disputes?: { readonly port: EventDisputesPort; readonly documentId: string };
   /** The replay of the work; the track under the figures links there (WEB-PREDAJA-SAZETO). */
   readonly replayHref?: string;
@@ -185,6 +187,19 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
   const { disputes } = props;
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
+  const { confirmedWork } = props;
+  const fact = (name: SummaryFact) => {
+    if (!confirmedWork || confirmedWork.documentId !== disputes?.documentId) return null;
+    const eventId = factKey(name, confirmedWork.revision);
+    if (!eventId) return null;
+    const label = factLabel(name, confirmedWork.revision);
+    return (
+      <div key={eventId} role="group" aria-label={label} data-fact={eventId}>
+        <p className="meta">{label}</p>
+        <EventDisputeSlot eventId={eventId} role="student" />
+      </div>
+    );
+  };
   const trackGaps = [...raw.gaps.items, ...stepsNotReceivedOf(raw).map((step) => ({ ...step, evidenceKind: "declared" as const }))];
   const gapRows = trackGaps.length;
   const body = (
@@ -197,6 +212,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         { label: t.sessions.title, value: s.sessions.value },
         { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–" },
       ]} />
+      {fact("editing")}
       <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: trackGaps }}
         replayHref={props.replayHref} />
       </div>
@@ -205,23 +221,27 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         state={s.period.kind === "none" ? s.period.text : s.period.rows.length === 1 ? s.period.rows[0]?.value
           : t.period.range.replace("{from}", s.period.rows[0]?.value ?? "").replace("{to}", s.period.rows[1]?.value ?? "")}>
         {s.period.kind === "none" ? <p>{s.period.text}</p> : s.period.rows.map((row) => <StepKv key={row.label} label={row.label}>{row.value}</StepKv>)}
+        {s.period.kind === "none" ? fact("period") : <>{fact("first")}{fact("last")}</>}
       </Part>
       <Part title={t.sessions.title} tag={observed} state={s.sessions.value}>
         <StepKv label={t.sessions.label}>{s.sessions.value}</StepKv>
+        {fact("sessions")}
         <p className="meta">{s.sessions.meta}</p>
+        {fact("break")}
         {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><ul className={styles.events} role="list" aria-label={t.sessions.list}>{s.sessions.list.map((line, i) => (
           <Event key={i} section="sessions" index={i} marked={marked} title={line} />
         ))}</ul></StepDetails>}
       </Part>
       <Part title={t.versions.title} tag={observed}>
         <Extra read={extras?.versions} fallback={t.versions.unavailable}>{(v) => v.lines.length === 0 ? <p>{t.versions.none}</p> : (
-          <><ul className="facts">{v.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>{v.more && <p className="meta">{t.versions.more}</p>}</>
+          <><ul className="facts">{v.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>{v.more ? <p className="meta">{t.versions.more}</p> : v.latest === confirmedWork?.revision && fact("versions")}</>
         )}</Extra>
       </Part>
       <Part title={t.assistant.title} state={extraState(extras?.assistant, (a) => a.enabled ? t.assistant.enabled : t.assistant.disabled)}>
         <Extra read={extras?.assistant} fallback={t.assistant.unavailable}>{(a) => (
           <>
             <p>{a.enabled ? t.assistant.enabled : t.assistant.disabled}</p>
+            {fact("assistant")}
             {a.enabled && (a.lines.length === 0 ? <p>{t.assistant.none}</p> : <ul className="facts">{a.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>)}
           </>
         )}</Extra>
@@ -232,21 +252,26 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           <Extra read={extras?.declaration} fallback={t.declaration.detailsUnavailable}>{(blocks) => blocks === null
             ? <p className="note">{t.declaration.detailsUnavailable}</p>
             : <>
+              {blocks.reference && blocks.reference.documentId === confirmedWork?.documentId
+                && blocks.reference.revision === confirmedWork.revision && blocks.reference.submitted === submitted && fact("declaration")}
               <StepSection label={t.declaration.recordedTitle} heading>{blocks.recorded.map((line, i) => <p key={i}>{line}</p>)}</StepSection>
               <StepSection label={t.declaration.studentTitle} heading>{blocks.student.map((line, i) => <p key={i}>{line}</p>)}</StepSection>
             </>}</Extra>
         </> : undefined}
       </Part>
       <Part title={t.record.title} tag={derived} state={s.record.state}>
+        {fact("record")}
         {s.record.unchanged ? <p className="meta">{s.record.unchanged}</p> : undefined}
       </Part>
       <Part title={t.provenance.title}>
         <Extra read={extras?.provenance} fallback={t.provenance.unavailable}>{(p) => (
           <>
             <StepSection label={t.provenance.sharesTitle} heading tag={derived}><ul className="facts">{p.shares.map((line, i) => <li key={i}>{line}</li>)}</ul></StepSection>
+            {p.revision === confirmedWork?.revision && fact("shares")}
             <StepSection label={t.provenance.marksTitle} heading>
               {p.marks.length === 0 ? <p>{t.provenance.none}</p> : <ul className="facts">{p.marks.map((line, i) => <li key={i}>{line}</li>)}</ul>}
             </StepSection>
+            {p.revision === confirmedWork?.revision && fact("marks")}
             <p className="meta">{t.provenance.notice}</p>
           </>
         )}</Extra>
@@ -263,7 +288,9 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
             <Event key={i} section="pastes" index={i} marked={marked} title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
           ))}</ul>
         )}
+        {fact("pastes")}
         <p className="meta">{s.pastes.meta}</p>
+        {fact("threshold")}
       </Part>
       <Part title={t.gaps.title} tag={s.gaps.declared.length === 0 ? observed : s.gaps.items.length === 0 ? declared : undefined} open={gapRows > 0}
         state={gapRows === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(gapRows))}>
@@ -273,6 +300,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           <Event key={`declared-${i}`} section="gaps" index={s.gaps.items.length + i} marked={false}
             title={line} meta={stepsNotReceivedMeta()} />
         ))}</ul>}
+        {fact("gaps")}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
       </Part>
       {notes}
@@ -280,5 +308,5 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
     </div>
   );
   return disputes === undefined ? body
-    : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>;
+    : <EventDisputesProvider key={disputes.documentId} port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>;
 }
