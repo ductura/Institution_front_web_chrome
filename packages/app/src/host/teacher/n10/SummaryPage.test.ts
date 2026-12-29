@@ -3,10 +3,12 @@ import { act, createElement as h, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { fetchProcessSummary } from "../../../../../../src/client/process-summary";
+import { readSummaryDetails } from "./port";
 import { summaryMeasures as measure } from "../../shared/work-review/summary-measures.hr";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
-import { FAKE_COMPLETE, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
+import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
 import type { N10Port } from "./model";
 import SummaryPage, { RecordRows } from "./SummaryPage";
 
@@ -431,4 +433,19 @@ it("distinguishes the repeated hour in both periods, session and observed break"
   expect(period?.textContent).toContain(last);
   expect(host.textContent).toContain("25. 10. 2026., 2:55 (UTC+2) do 2:06 (UTC+1)");
   expect(host.textContent).toContain(`Od verzije ${first} do verzije ${last}.`);
+});
+
+it.each([true, false])("links to a transfer only for matching summary projections (%s)", async aligned => {
+  const older = { ...FAKE_COMPLETE, sessions: { ...FAKE_COMPLETE.sessions, count: 1, items: FAKE_COMPLETE.sessions.items.slice(0, 1) } };
+  const main = await fetchProcessSummary("d1", () => true, {
+    fetchImpl: async () => Response.json(aligned ? Object.fromEntries(Object.entries(FAKE_COMPLETE).reverse()) : older),
+  });
+  const extra = await readSummaryDetails("d1", () => true, {
+    fetchImpl: async () => Response.json({ summary: FAKE_COMPLETE, ...FAKE_DETAILS }),
+  });
+  expect([main.kind, extra.kind]).toEqual(["ok", "ok"]);
+  const host = await show({ ...fakeN10Port(FAKE_COMPLETE, extra, { kind: "ready", versions: [] }), summary: async () => main },
+    { workHref: "/w", replayHref: "/w/reprodukcija" });
+  const minutes = [...host.querySelectorAll<HTMLAnchorElement>("a[href]")].map(link => new URL(link.href).searchParams.get("mjesto"));
+  expect(minutes.includes(FAKE_DETAILS.keyEvents[0]!.at.from)).toBe(aligned);
 });
