@@ -59,6 +59,30 @@ describe("Ispravak izjave (PR-14)", () => {
     expect(host!.querySelector("textarea")).toBeNull();
   });
 
+  it("keeps the first confirmed note through a failed addition and appends the next one on retry", async () => {
+    const first = "Ispravak: izostavila sam jedan izvor.";
+    const second = "Dopuna: navela sam izvor u drugoj predaji.";
+    const add = vi.fn<(id: string, text: string) => Promise<NoteAdded>>()
+      .mockResolvedValueOnce({ kind: "added", note: { id: "00000000-0000-4000-8000-0000000000f1", text: first, createdAt: "2026-11-24T10:00:00.000Z" } })
+      .mockResolvedValueOnce({ kind: "nepoznato" })
+      .mockResolvedValueOnce({ kind: "added", note: { id: "00000000-0000-4000-8000-0000000000f2", text: second, createdAt: "2026-11-24T11:00:00.000Z" } });
+    const el = await render(add);
+    const notes = () => [...el.querySelectorAll("li")].map((item) => item.textContent);
+    await act(async () => link("Dodaj napomenu uz izjavu").click());
+    type(first);
+    await send();
+    expect(notes()).toEqual([first]);
+    await act(async () => link("Dodaj napomenu uz izjavu").click());
+    type(second);
+    await send();
+    expect(el.querySelector("[role=alert]")).not.toBeNull();
+    expect(notes()).toEqual([first]);
+    await send();
+    expect(notes()).toEqual([first, second]);
+    expect(add.mock.calls).toEqual([[ASSIGNMENT, first], [ASSIGNMENT, second], [ASSIGNMENT, second]]);
+    expect(el.textContent).toContain("Potvrđena izjava se ne mijenja.");
+  });
+
   it("keeps the form open with an alert when the server does not confirm the note", async () => {
     await render(async () => ({ kind: "nepoznato" }));
     await act(async () => link("Dodaj napomenu uz izjavu").click());
