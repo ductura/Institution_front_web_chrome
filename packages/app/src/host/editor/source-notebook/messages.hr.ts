@@ -24,6 +24,8 @@ export const sourceNotebookHr = {
   checkHint: "Što drugi izvori kažu o autoru i izdavaču? Uz nalaz navedite gdje ste ga pronašli. Spremanjem nastaje privatna bilješka na poslužitelju.",
   author: "O autoru",
   publisher: "O izdavaču",
+  checkLocked: "Za promjenu izvora najprije spremite provjeru ili odustanite od nje.",
+  checkUnavailable: "Izvor nije dostupan. Unos nije spremljen. Kopirajte tekst prije zatvaranja ili pričekajte da izvor ponovno bude dostupan.",
   needCheck: "Upišite što ste pronašli o autoru ili izdavaču.",
   edit: "Uredi",
   remove: "Obriši",

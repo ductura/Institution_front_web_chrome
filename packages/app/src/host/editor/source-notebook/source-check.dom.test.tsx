@@ -88,3 +88,52 @@ it("retains a single observation after failure and discards it on cancel", async
   await click(t.save);
   expect(createSourceNote).toHaveBeenLastCalledWith("work", "a", { note: "", quote: "Primjer", page: "" });
 });
+
+async function refresh(list: typeof sources, documentId = "work") {
+  await act(async () => root.render(<SourceNotebookHost documentId={documentId} editor={{ isEditable: false } as never}
+    supported sources={list} canInsert={false} />));
+}
+
+it("binds the draft to its original source across reordering, disappearance and recovery", async () => {
+  await open();
+  await click(t.check);
+  fill(0, "Nalaz za prvi izvor");
+  await refresh([sources[1]!, sources[0]!]);
+  const select = host.querySelector("select")!;
+  expect(select.value).toBe("a");
+  expect(select.disabled).toBe(true);
+  act(() => { select.value = "b"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  await refresh([sources[1]!]);
+  expect(host.textContent).toContain(t.checkUnavailable);
+  expect(host.querySelector('button[type="submit"]')?.hasAttribute("disabled")).toBe(true);
+  await refresh([]);
+  expect(host.querySelector("textarea")?.value).toBe("Nalaz za prvi izvor");
+  await act(async () => host.querySelector("form")!.requestSubmit());
+  expect(createSourceNote).not.toHaveBeenCalled();
+  await refresh(sources);
+  expect(host.querySelector("select")?.value).toBe("a");
+  vi.mocked(createSourceNote).mockResolvedValue({ kind: "notFound" });
+  await click(t.save);
+  expect(createSourceNote).toHaveBeenCalledExactlyOnceWith("work", "a", {
+    note: "O autoru: Nalaz za prvi izvor", page: "", quote: "",
+  });
+  expect(host.textContent).toContain(t.checkUnavailable);
+  expect(host.querySelector("textarea")?.value).toBe("Nalaz za prvi izvor");
+  await click(t.cancel);
+  expect(host.textContent).not.toContain(t.checkUnavailable);
+});
+
+it("never restores private observations in another work with the same source", async () => {
+  await open();
+  await click(t.check);
+  fill(1, "Samo za ovaj rad");
+  await refresh(sources.slice(0, 1), "other");
+  await act(async () => {
+    const details = host.querySelector("details")!;
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+  });
+  await click(t.check);
+  expect(host.querySelectorAll("textarea")[1]?.value).toBe("");
+  expect(createSourceNote).not.toHaveBeenCalled();
+});

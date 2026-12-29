@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Details, SearchField, Select, TextArea, TextField } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createSourceNote, deleteSourceNote, updateSourceNote } from "@/client/source-notebook";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import type { ProofSource } from "@/components/editor/sources/proofs/proof-sources";
@@ -23,7 +23,7 @@ function checkNote({ author, publisher }: SourceCheck) {
 }
 
 type Form = { check?: SourceCheck; sourceId: string; noteId: string | null; draft: { quote: string; page: string; note: string } };
-type Notice = "saved" | "removed" | "invalid" | "notFound" | "saveFailed" | "removeFailed" | null;
+type Notice = "checkUnavailable" | "saved" | "removed" | "invalid" | "notFound" | "saveFailed" | "removeFailed" | null;
 
 type Props = {
   documentId: string;
@@ -33,6 +33,10 @@ type Props = {
 };
 
 export function SourceNotebookHost({ supported, ...props }: Props & { supported: boolean }) {
+  return <WorkNotebook key={props.documentId} supported={supported} {...props} />;
+}
+
+function WorkNotebook({ supported, ...props }: Props & { supported: boolean }) {
   const [open, setOpen] = useState(false);
   const [seed, setSeed] = useState<(NoteFromProof & { n: number }) | null>(null);
   useEffect(() => onNoteFromProof((detail) => {
@@ -44,14 +48,14 @@ export function SourceNotebookHost({ supported, ...props }: Props & { supported:
 
   return <Details summary={t.title} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     {open && (!supported ? <p>{t.unsupported}</p>
-      : props.sources.length === 0 ? <p>{t.noSources}</p>
-      : <NotebookNotes key={JSON.stringify([props.documentId, props.sources])} {...props} seed={seed} />)}
+      : <NotebookNotes {...props} seed={seed} />)}
   </Details>;
 }
 
 function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props & { seed: (NoteFromProof & { n: number }) | null }) {
-  // The parent remounts this view whenever the work or the sources change.
-  const [workSources] = useState(sources);
+  // The editor also supplies new arrays on cursor changes. Refresh notes only for a changed list.
+  const [workSources, setWorkSources] = useState(sources);
+  const seenSeed = useRef<typeof seed>(null);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [feedback, setFeedback] = useState<"inserted" | "insertionFailed" | null>(null);
@@ -63,13 +67,26 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
 
+  if (workSources.length !== sources.length ||
+    workSources.some((s, i) => s.id !== sources[i]?.id || s.label !== sources[i]?.label)) {
+    setWorkSources(sources);
+    setLoad(null);
+    setLoadFailed(false);
+    setConfirming(null);
+  }
+  const check = form?.check;
+  const locked = Boolean(check && form?.sourceId && (check.author || check.publisher));
+  const missing = Boolean(form?.sourceId && !workSources.some(s => s.id === form.sourceId));
+
   // C-52: a proof asked for a note; open the form with its source, page and note filled in.
   useEffect(() => {
-    if (!seed || !workSources.some((s) => s.id === seed.sourceId)) return;
+    if (!seed || seenSeed.current === seed || !workSources.some((s) => s.id === seed.sourceId)) return;
+    if (locked) return;
+    seenSeed.current = seed;
     setNotice(null);
     setFormError(null);
     setForm({ sourceId: seed.sourceId, noteId: null, draft: { quote: seed.quote ?? "", page: seed.page, note: seed.note } });
-  }, [seed, workSources]);
+  }, [seed, workSources, locked]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,9 +110,14 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
 
   const reload = () => { setLoad(null); setLoadFailed(false); setAttempt((n) => n + 1); };
   const outcome = (kind: string, failed: "saveFailed" | "removeFailed") => {
+    if (kind === "notFound" && check && failed === "saveFailed") {
+      setNotice("checkUnavailable");
+      reload();
+      return;
+    }
     if (kind === "signedOut") return reload(); // the next read answers signedOut and shows its message
     setNotice(kind === "invalid" ? "invalid" : kind === "notFound" ? "notFound" : failed);
-    if (kind === "notFound") { setForm(null); setConfirming(null); reload(); }
+    if (kind === "notFound") { if (!check) setForm(null); setConfirming(null); reload(); }
   };
   const startNote = (check?: SourceCheck) => {
     setNotice(null);
@@ -107,7 +129,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
     });
   };
   const submit = async () => {
-    if (!form || busy) return;
+    if (!form || busy || missing) return;
     const draft = form.check ? { quote: "", page: "", note: checkNote(form.check) } : form.draft;
     const { quote, page, note } = draft;
     if (!form.sourceId) return setFormError("needSource");
@@ -139,9 +161,9 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
   };
 
   if (load?.kind === "signedOut") return <p role="status">{t.signedOut}</p>;
+  if (!workSources.length && !form) return <p>{t.noSources}</p>;
   const entries = load?.entries ?? [];
   const results = findNotes(entries, query);
-  const check = form?.check;
   const error = loadFailed || load?.incomplete;
 
   return <div className={styles.content}>
@@ -153,15 +175,20 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
     </div>}
     {form
       ? <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        {form.noteId === null && <Select label={t.formSource} busy={busy} placeholder={t.formSourcePlaceholder} value={form.sourceId}
+        {missing && <p role="alert">{t.checkUnavailable}</p>}
+        {form.noteId === null && !missing && <Select disabled={locked} hint={locked ? t.checkLocked : undefined} label={t.formSource} busy={busy} placeholder={t.formSourcePlaceholder} value={form.sourceId}
           options={workSources.map((s) => ({ value: s.id, label: s.label }))}
           error={formError === "needSource" ? t.needSource : undefined}
-          onChange={(event) => setForm({ ...form, sourceId: event.currentTarget.value })} />}
+          onChange={(event) => {
+            if (locked) return;
+            setForm({ ...form, sourceId: event.currentTarget.value });
+            setFormError(null);
+          }} />}
         {check ? <>
           <strong>{t.check}</strong>
           <p>{t.checkHint}</p>
           {(["author", "publisher"] as const).map((key) => {
-            return <TextArea key={key} label={t[key]} busy={busy} maxLength={1900} value={check[key]}
+            return <TextArea key={key} label={t[key]} disabled={!form.sourceId} busy={busy} maxLength={1900} value={check[key]}
               error={key === "author" && formError === "needText" ? t.needCheck : undefined}
               onChange={(e) => {
                 setForm({ ...form, check: { ...check, [key]: e.currentTarget.value } });
@@ -174,8 +201,8 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
           <TextArea label={t.formNote} busy={busy} value={form.draft.note} maxLength={4000}
             error={formError === "needText" ? t.needText : undefined} onChange={(e) => field("note", e.currentTarget.value)} />
         </>}
-        <Button type="submit" disabled={busy}>{t.save}</Button>
-        <Button type="button" tone="quiet" disabled={busy} onClick={() => { setForm(null); setFormError(null); }}>{t.cancel}</Button>
+        <Button type="submit" disabled={busy || missing}>{t.save}</Button>
+        <Button type="button" tone="quiet" disabled={busy} onClick={() => { setForm(null); setFormError(null); setNotice(null); }}>{t.cancel}</Button>
       </form>
       : <>
         <Button tone="quiet" disabled={busy} onClick={() => startNote()}>{t.add}</Button>
@@ -198,7 +225,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
                   {citation.text ? t.insertQuote : t.insertReference}
                 </Button>
               : <small>{t[citation.kind]}</small>}
-            <Button tone="quiet" disabled={busy} onClick={() => {
+            <Button tone="quiet" disabled={busy || locked} onClick={() => {
               setNotice(null); setConfirming(null);
               setForm({ sourceId: entry.source.id, noteId: entry.id,
                 draft: { quote: entry.quote ?? "", page: entry.page ?? "", note: entry.note ?? "" } });
@@ -216,7 +243,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
         : load && !error && !entries.length ? t.empty
         : entries.length > 0 && !results.length ? t.noMatches : null}
     </p>
-    {notice && <p role={notice === "saved" || notice === "removed" ? "status" : "alert"}>{t[notice]}</p>}
+    {notice && !(missing && notice === "checkUnavailable") && <p role={notice === "saved" || notice === "removed" ? "status" : "alert"}>{t[notice]}</p>}
     {feedback === "insertionFailed" && <p role="alert">{t.insertionFailed}</p>}
   </div>;
 }
