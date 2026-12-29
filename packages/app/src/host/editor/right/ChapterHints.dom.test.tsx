@@ -125,3 +125,59 @@ it("updates a changed count during sustained typing without redrawing unchanged 
   settle();
   expect(draw).toHaveBeenCalledTimes(1);
 });
+
+function twoTransitions() {
+  const transOk = new Set<string>();
+  editor.registerPlugin(hintsPlugin(() => ({ enabled: new Set(["trans"]), glossary: [], transOk }), () => true));
+  act(() => {
+    editor.commands.setContent({ type: "doc", content: [
+      "Školske knjižnice imaju malo novih naslova.",
+      "Roditelji navečer rijetko pričaju priče djeci.",
+      "Proljetne kiše povećavaju razinu rijeka na sjeveru.",
+    ].map(text => ({ type: "paragraph", content: [{ type: "text", text }] })) });
+  });
+  settle();
+  const transitions = KEY.getState(editor.state)!.hints.filter(h => h.kind === "trans");
+  expect(transitions).toHaveLength(2);
+  transOk.add(transitions[0]!.key);
+  return () => editor.view.dispatch(editor.state.tr.setMeta(REFRESH, true).setMeta("addToHistory", false));
+}
+
+it("does not redirect an old button to the next transition with the same label", () => {
+  const accept = twoTransitions();
+  const old = button();
+  act(() => { accept(); old.click(); });
+  expect(jumpToBlock).not.toHaveBeenCalled();
+  act(() => button().click());
+  expect(jumpToBlock).toHaveBeenCalledWith(editor, KEY.getState(editor.state)!.hints[0]!.from);
+});
+
+it("retains in-memory approvals while typing elsewhere before the plugin refresh", () => {
+  const accept = twoTransitions();
+  act(accept);
+  expect(host.textContent).toContain(t.all(1));
+  act(() => { editor.commands.setTextSelection(1); });
+  type("Primjer ");
+  act(() => { vi.advanceTimersByTime(180); });
+  act(() => button().click());
+  expect(host.textContent).toContain(t.all(1));
+  expect(jumpToBlock).toHaveBeenCalledWith(editor, KEY.getState(editor.state)!.hints[0]!.from);
+});
+
+it("drops pending work and uses the new editor's positions after switching editors", () => {
+  type("Novi tekst ");
+  const next = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(),
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "11111111-1111-4111-8111-111111111111" }, content: [{ type: "text", text: "Ovdje XYZ." }] }] } });
+  try {
+    act(() => root.render(<ChapterHints editor={next} scope="s" workId="next" />));
+    const scan = vi.spyOn(hints, "findHints");
+    type("ABC ");
+    act(() => { vi.advanceTimersByTime(1800); });
+    act(() => button().click());
+    expect(scan).not.toHaveBeenCalled();
+    expect(jumpToBlock).toHaveBeenCalledWith(next, 7);
+  } finally {
+    act(() => root.render(null));
+    next.destroy();
+  }
+});

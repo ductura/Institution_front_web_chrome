@@ -29,7 +29,7 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
   let chapterStart: number | undefined;
   let found: ReturnType<typeof findHints> = [];
   let targets: (number | null)[] = [];
-  let view = { labels: [] as string[], count: 0 };
+  let view = { rows: [] as { label: string }[], count: 0 };
   let notify = () => {};
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const clearDeadline = () => {
@@ -38,14 +38,16 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
   };
 
   function read(force = false) {
-    clearDeadline();
     if (!editor || editor.isDestroyed) return;
     const state = editor.state;
+    // The plugin owns in-memory approvals and schedules its own scan after a pause.
+    const plugin = KEY.getState(state);
+    if (plugin?.stale) return;
+    clearDeadline();
     const chapter = chapterAt(state.doc, state.selection.from);
     if (force || doc !== state.doc) {
       // REFRESH can accept a transition in memory alone, without changing the document.
-      const plugin = KEY.getState(state);
-      if (plugin && !plugin.stale) found = plugin.hints;
+      if (plugin) found = plugin.hints;
       else {
         const help = readHelp(() => storage()?.getItem(settingsKey) ?? null);
         found = findHints(state.doc, {
@@ -58,14 +60,25 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
     chapterStart = chapter?.from;
     const rows = chapterHints(found, chapter);
     const visible = rows.slice(0, CHAPTER_HINT_ROWS);
+    // Mapped starts survive typing, but a replacement with the same label needs a fresh click handler.
+    const buttons = visible.map(({ label, hint }, i) => {
+      const previous = view.rows[i];
+      return previous?.label === label && hint.from === targets[i] ? previous : { label };
+    });
+    if (rows.length === view.count && buttons.every((button, i) => button === view.rows[i])) return;
     targets = visible.map(row => row.hint.from);
-    if (rows.length === view.count && visible.every((row, i) => row.label === view.labels[i])) return;
-    view = { labels: visible.map(row => row.label), count: rows.length };
+    view = { rows: buttons, count: rows.length };
     notify();
   }
 
   read();
   const reads = afterTyping(read);
+  function refreshNow() {
+    if (!editor || editor.isDestroyed) return;
+    if (KEY.getState(editor.state)?.stale) {
+      editor.view.dispatch(editor.state.tr.setMeta(REFRESH, true).setMeta("addToHistory", false));
+    } else reads.now();
+  }
   const changed = ({ transaction }: { transaction: Transaction }) => {
     if (transaction.getMeta(REFRESH)) { reads.cancel(); read(true); return; }
     if (!transaction.docChanged) return reads.otherChanged();
@@ -75,9 +88,9 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
       const result = transaction.mapping.mapResult(pos, 1);
       return result.deleted ? null : result.pos;
     });
-    reads.textChanged();
+    if (editor && !KEY.getState(editor.state)?.stale) reads.textChanged();
     // A continuous stream of keys must not defer a newly relevant hint indefinitely.
-    deadline ??= setTimeout(reads.now, 1500);
+    deadline ??= setTimeout(refreshNow, 1500);
   };
   const settingsChanged = () => read(true);
   return {
@@ -96,23 +109,23 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
         notify = () => {};
       };
     },
-    jump(index: number, label: string) {
+    jump(index: number, rendered: { label: string }) {
       if (!editor || editor.isDestroyed) return;
       const pos = targets[index];
-      reads.now();
-      if (pos != null && pos === targets[index] && label === view.labels[index]) jumpToBlock(editor, pos);
+      refreshNow();
+      if (rendered === view.rows[index] && pos != null && pos === targets[index] && !KEY.getState(editor.state)?.stale) jumpToBlock(editor, pos);
     },
   };
 }
 
 export const ChapterHints = memo(function ChapterHints({ editor, scope, workId }: { editor: Editor | null; scope: string; workId: string }) {
   const card = useMemo(() => chapterCard(editor, scope, workId), [editor, scope, workId]);
-  const { labels, count } = useSyncExternalStore(card.subscribe, card.snapshot, card.snapshot);
+  const { rows, count } = useSyncExternalStore(card.subscribe, card.snapshot, card.snapshot);
   if (count === 0) return <p className="rail-empty">{t.none}</p>;
   return <div>
     <ul className="rail-list">
-      {labels.map((label, i) => <li key={`${i}-${label}`}>
-        <Button tone="quiet" title={t.jump} onClick={() => card.jump(i, label)}>{label}</Button>
+      {rows.map((row, i) => <li key={`${i}-${row.label}`}>
+        <Button tone="quiet" title={t.jump} onClick={() => card.jump(i, row)}>{row.label}</Button>
       </li>)}
     </ul>
     <Button tone="quiet" onClick={() => requestPanel("review")}>{t.all(count)}</Button>
