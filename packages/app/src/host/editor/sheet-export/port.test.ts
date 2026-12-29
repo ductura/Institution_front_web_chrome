@@ -56,9 +56,10 @@ describe("readExport", () => {
     expect(r.kind === "ready" && r.sha256).toBe(await hex(zip));
   });
   it("refuses incomplete or mismatched digests even if the workbook starts with PK", async () => {
-    for (const headers of [{}, { "x-export-sheet-sha256": source }, { "content-digest": digest },
+    const cases: Record<string, string>[] = [{}, { "x-export-sheet-sha256": source }, { "content-digest": digest },
       { ...valid, "x-export-sheet-sha256": "zz" }, { ...valid, "x-export-sheet-sha256": await hex(zip) },
-      { ...valid, "content-digest": "sha-256=:AAAA:" }, { ...valid, "content-digest": digest + ", " + digest }]) {
+      { ...valid, "content-digest": "sha-256=:AAAA:" }, { ...valid, "content-digest": digest + ", " + digest }];
+    for (const headers of cases) {
       const r = await readExport(answer(200, XLSX_MIME, zip, headers), "xlsx", DOC, undefined, version);
       expect(r.kind).toBe(headers["x-export-sheet-sha256"] === source ? "mismatch" : "source-mismatch");
     }
