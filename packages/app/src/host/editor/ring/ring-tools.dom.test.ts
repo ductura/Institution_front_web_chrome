@@ -11,8 +11,8 @@ import { replayEvidenceSegmentsV2 } from "../../../../../editor-core/src/documen
 import { createBrowserAcademicReplayer } from "../../../../../editor-core/src/document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { changeOf, EvidenceRecorder } from "../../../../../editor-core/src/editor/capture";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
-import { canonicalToTiptapV4, tiptapToCanonicalV4, type TiptapDocumentJSONV4 } from "../../../../../editor-core/src/editor/interop-v4";
-import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5, type TiptapDocumentJSONV4 } from "../../../../../editor-core/src/editor/interop-v4";
+import { createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { CONVERT_EVENT } from "../convert/ask-to-convert";
 import { exportLocalDocx } from "../export/local-export";
 import { readZip } from "../export/local-lekta.mjs";
@@ -40,11 +40,11 @@ const two = () => block("paragraph", 1, text(`${FIRST} Druga rečenica o vrtu.`)
 
 let editor: Editor;
 afterEach(() => { editor.destroy(); document.body.replaceChildren(); });
-function open(content: JSONContent[] | JSONContent, caret: number | { from: number; to: number } = 3, v4 = true): Editor {
+function open(content: JSONContent[] | JSONContent, caret: number | { from: number; to: number } = 3, v4: boolean | 5 = true): Editor {
   editor = new Editor({
     element: document.body.appendChild(document.createElement("div")),
     ...(v4 && { enableCoreExtensions: V4_CORE_EXTENSIONS }),
-    extensions: v4 ? createEditorExtensionsV4() : createEditorExtensionsV3(),
+    extensions: v4 === 5 ? createEditorExtensionsV5() : v4 ? createEditorExtensionsV4() : createEditorExtensionsV3(),
     content: Array.isArray(content) ? { type: "doc", content } : content,
   });
   editor.commands.setTextSelection(caret);
@@ -446,6 +446,50 @@ describe("a cell of a table (ED-KRUG-02)", () => {
     expect(cellTools(editor)).toBeNull();
     expect(applyCellTool(editor, opened, { id: "row-remove", label: "", sample: { text: "" } })).toBeNull();
     expect(editor.getJSON()).toEqual(before);
+  });
+
+  it("previews, writes and undoes a whole column only on confirmed v5 tables", () => {
+    const extra = { columnWidths: [80, 120], cellFills: [{ row: 1, column: 1, color: "#f2f2f2" }] };
+    open([two(), table(ROWS, extra)], 3, 5);
+    stop = trackUsedCell(editor);
+    cell(1, 1).focus();
+    const before = editor.getJSON();
+    expect(cellTools(editor)?.items.map(i => i.id)).not.toContain("column-align");
+    const tools = cellTools(editor, 5)!;
+    const submenu = tools.items.find(i => i.name === "Poravnaj stupac")!.items!;
+    const right = submenu.find(i => i.id === "align-right")!;
+    expect(applyCellTool(editor, tools, right, 4)).toBeNull();
+    const preview = ringPreview(editor);
+    preview.show(tools.range, right, true);
+    const ghost = editor.view.dom.querySelector<HTMLElement>('.ring-ghost [data-row="2"][data-col="1"]')!;
+    expect(ghost.style.textAlign).toBe("right");
+    expect(editor.getJSON()).toEqual(before);
+    preview.remove();
+    expect(applyCellTool(editor, tools, right, 5)).toBeTruthy();
+    expect(cell(0, 1).style.textAlign).toBe("right");
+    expect(cell(1, 1).style.backgroundColor).not.toBe("");
+    expect(cell(2, 1).style.textAlign).toBe("right");
+    expect(document.activeElement).toBe(cell(1, 1));
+    expect(tiptapToCanonicalV5(editor.getJSON())).toMatchObject({ ok: true, doc: {
+      nodes: [expect.anything(), { ...extra, rows: ROWS, columnAligns: ["left", "right"] }],
+    } });
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.getJSON()).toEqual(before);
+    expect(cell(1, 1).style.textAlign).toBe("");
+  });
+
+  it("uses the leading column of a merged cell and clears the last non-default alignment", () => {
+    const merges = [{ row: 1, column: 0, rowSpan: 1, columnSpan: 2 }];
+    open([two(), table([ROWS[0]!, ["Spojeno", ""], ROWS[2]!], { merges, columnAligns: ["center", "left"] })], 3, 5);
+    stop = trackUsedCell(editor);
+    cell(1, 0).focus();
+    expect(cell(1, 0).style.textAlign).toBe("center");
+    const tools = cellTools(editor, 5)!;
+    const left = tools.items.flatMap(i => i.items ?? []).find(i => i.id === "align-left")!;
+    expect(applyCellTool(editor, tools, left, 5)).toBeTruthy();
+    expect(editor.state.doc.lastChild!.attrs.columnAligns).toBeNull();
+    expect(editor.state.doc.lastChild!.attrs.merges).toEqual(merges);
+    expect(tiptapToCanonicalV5(editor.getJSON()).ok).toBe(true);
   });
 
   it("draws every choice without a transaction, keeps the cursor in the real cell and takes the drawing back", () => {

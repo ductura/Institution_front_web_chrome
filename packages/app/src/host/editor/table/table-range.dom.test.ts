@@ -217,9 +217,13 @@ describe("several cells of a table (ED-POB-85)", () => {
     const cellFills = [{ row: 1, column: 0, color: "#f2f2f2" }];
     await render({ rows: [["A", ""], ["B", ""]], merges, cellFills, columnWidths: [80, 120],
       rowHeights: [0, 18], columnAligns: ["right", "left"], widthPercent: 80 }, true, 5);
+    expect(cellAt(0, 0).style.textAlign).toBe("right");
+    expect(cellAt(1, 0).style.backgroundColor).not.toBe("");
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await focus(1, 1);
     await pasteCells("1\t2\n3\t4");
+    expect(cellAt(1, 0).style.textAlign).toBe("right");
+    expect(cellAt(1, 2).style.textAlign).toBe("left");
     expect(confirm).not.toHaveBeenCalled();
     expect(editor!.state.doc.firstChild!.attrs).toMatchObject({
       rows: [["A", "", ""], ["B", "1", "2"], ["", "3", "4"]], merges, cellFills,
