@@ -12,7 +12,7 @@ export const editorSuggestionsHr = {
   with: "s",
   state: { pending: "na čekanju", withdrawn: "povučen", accepted: "prihvaćen", rejected: "odbijen" },
   hint: {
-    pendingTeacher: "Prijedlog ne mijenja rad dok ga student ne prihvati. Dotad ga možete povući.",
+    pendingTeacher: "Prijedlog ne mijenja rad dok ga student ne prihvati.",
     pendingStudent: "Prijedlog ne mijenja vaš rad dok ga ne prihvatite.",
     withdrawn: "Prijedlog je povučen prije nego što ga je student prihvatio. Tekst rada nije promijenjen.",
     accepted: "Prihvaćeni prijedlog trajno nosi oznaku „prihvaćen prijedlog mentora” i ne broji se kao studentovo pisanje.",

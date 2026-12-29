@@ -45,7 +45,8 @@ export default function ProposalsPanel({ documentId, send, current }: {
       {acceptedSummary(list) !== null && <p role="status">{acceptedSummary(list)}</p>}
       {list.map((s) => (
         <div key={s.id}>
-          <SuggestionCard suggestion={s} viewer="teacher" onDecide={(d) => decide(s, d)} />
+          {/* The current transport can list proposals but has no withdrawal operation. */}
+          <SuggestionCard suggestion={s} viewer="teacher" readOnly onDecide={(d) => decide(s, d)} />
           {isAccepted(s) && <p className={styles.muted}>{t.acceptedLabel}</p>}
         </div>
       ))}
