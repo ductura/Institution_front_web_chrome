@@ -15,6 +15,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { QuietButton } from "../../panels/parts";
 import { SourceExtrasContext } from "./source-extras";
+import { LiteratureMatrix } from "./LiteratureMatrix";
 import styles from "./SourceList.module.css";
 import { filterSources, splitByCitation, summarize, type ListedSource } from "./source-list";
 
@@ -150,6 +151,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
           {group("uncited", t.uncited, uncited, t.uncitedNone)}
         </>
       )}
+      {editable && onDetails && items.some((item) => item.id) && <LiteratureMatrix />}
       {items.length > 0 && !summaryElsewhere ? (
         <details className={styles.review}>
           <summary>{t.review}</summary>
