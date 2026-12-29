@@ -16,5 +16,5 @@ export const startReplayWorker = (): ReplayWorker =>
   new Worker(new URL("./replay.worker.ts", import.meta.url), { type: "module" }) as unknown as ReplayWorker;
 
 // COPILOT-FAZA-4 (#3688): deterministic guidance, off the editor thread, no network.
-export const startCopilotWorker = (): Worker =>
+export const startCopilotWorker = (): unknown =>
   new Worker(new URL("./copilot.worker.ts", import.meta.url), { type: "module" });

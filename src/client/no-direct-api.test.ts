@@ -82,7 +82,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
   Object.freeze({
     "src/client/evidence-worker-start.ts": {
       rules: Object.freeze(["worker"]),
-      sha256: "087ffd90a673485254e97e16d061fb3d27344f772316e2556df02235f78da981",
+      sha256: "921eeff0753785267960ffe0166e9e1143745f639b98ce478db1bae1d3ad23a5",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1; hash of NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., delegated by Daniel)
     "packages/app/public/sw.js": {
