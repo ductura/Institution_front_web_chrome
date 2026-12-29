@@ -37,6 +37,13 @@ const NOTE = {
     plain(", str. 4."),
   ],
 };
+const SCRIPT_NOTE = {
+  type: "footnote", text: "H2O, x2",
+  content: [
+    plain("H"), { type: "text", text: "2", marks: ["sub"] }, plain("O, x"),
+    { type: "text", text: "2", marks: ["bold", "sup", { type: "link", href: "https://primjer.invalid/pregled" }] },
+  ],
+};
 const OLD = { type: "footnote", text: "Obična bilješka." };
 const documentOf = (schemaVersion: number, ...children: unknown[]) => ({
   schemaVersion, sources: [SOURCE],
@@ -56,13 +63,21 @@ const back = (editor: Editor) => {
 };
 
 describe("a footnote with formatted content", () => {
-  it.each([[4, NOTE], [5, NOTE], [4, OLD], [5, OLD]])("opens in a v%i work and is given back unchanged", (version, note) => {
+  it.each([[4, NOTE], [5, NOTE], [4, OLD], [5, OLD], [4, SCRIPT_NOTE], [5, SCRIPT_NOTE]])("opens in a v%i work and is given back unchanged", (version, note) => {
     const value = documentOf(version, note);
     const read = version === 4 ? validateDocumentV4(value) : validateDocumentV5(value);
     expect(read).toEqual({ ok: true, doc: value });
     if (!read.ok) return;
     const out = version === 4 ? tiptapToCanonicalV4(canonicalToTiptapV4(read.doc as never)) : tiptapToCanonicalV5(canonicalToTiptapV5(read.doc as never));
     expect(out.ok && jcs(out.doc)).toBe(jcs(value));
+  });
+
+  it.each([4, 5])("rejects conflicting script marks in v%i", (version) => {
+    const invalid = { type: "footnote", text: "2", content: [{ type: "text", text: "2", marks: ["sup", "sub"] }] };
+    const validate = version === 4 ? validateDocumentV4 : validateDocumentV5;
+    const result = validate(documentOf(version, invalid));
+    expect(result.ok ? [] : result.errors.map(({ path, code }) => [path, code]))
+      .toEqual([["$.nodes[0].children[1].content[0].marks", "MARKS_EXCLUSIVE"]]);
   });
 
   it("stays as it was while the text around it is written, and through undo and redo", () => {
@@ -94,7 +109,7 @@ describe("a footnote with formatted content", () => {
     expect(errorsOf({ ...NOTE, look: "x" })).toEqual([[".look", "UNKNOWN_FIELD"]]);
     expect(errorsOf({ ...NOTE, content: [] })).toEqual([[".content", "FOOTNOTE_CONTENT_INVALID"]]);
     expect(errorsOf({ ...NOTE, text: "Drugi tekst" })).toEqual([[".text", "FOOTNOTE_TEXT_MISMATCH"]]);
-    expect(errorsOf({ type: "footnote", text: "a2", content: [{ type: "text", text: "a2", marks: ["sup"] }] })).toEqual([[".content[0].marks[0]", "FOOTNOTE_CONTENT_INVALID"]]);
+    expect(errorsOf({ type: "footnote", text: "a2", content: [{ type: "text", text: "a2", marks: ["underline"] }] })).toEqual([[".content[0].marks[0]", "FOOTNOTE_CONTENT_INVALID"]]);
     expect(errorsOf({ type: "footnote", text: "a", content: [plain("a"), OLD] })).toEqual([[".content[1]", "FOOTNOTE_CONTENT_INVALID"]]);
     const step = [{ stepType: "replace", from: 1, to: 1, slice: { content: [NOTE] } }];
     expect(parseEditSteps(EDIT_STEP_FORMAT_V3, step)).toMatchObject({ ok: false });
