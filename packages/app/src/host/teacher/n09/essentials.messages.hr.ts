@@ -10,6 +10,8 @@ export const essentialsMessages = {
   loading: "Dohvaćam izjavu…",
   used: "U izjavi je navedena uporaba umjetne inteligencije.",
   unused: "U izjavi je navedeno da umjetna inteligencija nije korištena.",
+  recorded: (n: number) => `Broj prijenosa iz pomoćnika zabilježenih uz ovu izjavu je ${n}.`,
+  countUnknown: "Broj prijenosa uz ovu izjavu nije moguće utvrditi.",
   withheld: "U anonimnom pregledu ne prikazujemo podatke o izjavi.",
   pending: "Uz trenutačnu predaju nema dostupne potvrđene izjave.",
   signedOut: "Sesija je istekla. Ponovno se prijavite.",

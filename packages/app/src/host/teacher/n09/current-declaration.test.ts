@@ -37,9 +37,9 @@ async function read(target: DeclarationTarget, replies: unknown[], expireAt = In
 
 it("reads the student's bound statement only, never the attached conversation", async () => {
   expect(await read(student, [bound])).toEqual({
-    result: "used", paths: ["/api/v1/student/assignments/" + assignmentId + "/declaration-v3"],
+    result: { use: "used", recorded: 1 }, paths: ["/api/v1/student/assignments/" + assignmentId + "/declaration-v3"],
   });
-  expect((await read(student, [{ ...bound, payload: unused.payload }])).result).toBe("unused");
+  expect((await read(student, [{ ...bound, payload: unused.payload }])).result).toEqual({ use: "unused", recorded: 0 });
   expect((await read(student, [empty])).result).toBe("pending");
 });
 
@@ -53,8 +53,8 @@ it("never substitutes a draft, an outdated declaration or a different work", asy
 });
 
 it("reads the teacher's current work and only the declaration, including a late submission", async () => {
-  expect(await read(teacher, [work, used])).toEqual({ result: "used", paths: [workPath, base + "/declaration-v3"] });
-  expect((await read(teacher, [{ ...work, state: "nakon_roka" }, unused])).result).toBe("unused");
+  expect(await read(teacher, [work, used])).toEqual({ result: { use: "used", recorded: 1 }, paths: [workPath, base + "/declaration-v3"] });
+  expect((await read(teacher, [{ ...work, state: "nakon_roka" }, unused])).result).toEqual({ use: "unused", recorded: 0 });
   expect((await read(teacher, [work, vector("teacher.declaration-third.get", "no-live-submission")])).result).toBe("pending");
 });
 
@@ -86,4 +86,21 @@ it("discards stale responses and sends no further request once the session chang
   expect((await read(teacher, [work, 401])).result).toBe("signedOut");
   expect((await read(student, [401])).result).toBe("signedOut");
   expect((await read(student, [])).result).toBe("unavailable");
+});
+
+it("keeps a negative declaration separate from recorded transfers and never counts unbound ones", async () => {
+  const transfers = (used.payload as { ai: { recorded: unknown[] } }).ai.recorded;
+  const payload = (unused.payload as { ai: object });
+  const ai = { ...payload.ai, recorded: transfers };
+  const attached = { ...payload, ai };
+  expect((await read(student, [{ ...bound, payload: attached }])).result).toEqual({ use: "unused", recorded: 1 });
+  expect((await read(teacher, [work, { ...unused, payload: attached }])).result).toEqual({ use: "unused", recorded: 1 });
+  const unbound = vector("teacher.declaration-third.get", "bound-with-unbound-transfers");
+  expect((await read(teacher, [work, unbound])).result).toEqual({ use: "unused", recorded: 0 });
+  for (const extra of [{ ai: { unbound: transfers } }, {
+    payload: { ...attached, ai: { ...ai, recorded: [...transfers, ...transfers] } },
+  }]) {
+    expect((await read(teacher, [work, { ...unused, payload: attached, ...extra }])).result)
+      .toEqual({ use: "unused", recorded: null });
+  }
 });

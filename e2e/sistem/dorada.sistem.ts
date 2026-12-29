@@ -365,7 +365,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
         await expect(panel.getByRole('button', { name: /Prva zabilježena promjena/ })).toBeVisible();
         await expect(panel.locator('[data-moment="first"]')).toBeVisible();
         await panel.getByRole('button', { name: 'Prikaži izjavu' }).click();
-        await expect(panel.getByRole('status')).toHaveText('U izjavi je navedeno da umjetna inteligencija nije korištena.');
+        await expect(panel.getByRole('status')).toHaveText('U izjavi je navedeno da umjetna inteligencija nije korištena. Broj prijenosa iz pomoćnika zabilježenih uz ovu izjavu je 0.');
         expect(await panel.evaluate(el => el instanceof HTMLElement && el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= innerHeight)).toBe(true);
         await summary.click();
         await expect(panel).toHaveJSProperty('open', false);
