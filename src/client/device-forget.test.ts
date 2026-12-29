@@ -121,6 +121,15 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     expect([...tab.data.keys()]).toEqual(["nesto-drugo"]);
   });
 
+  it("keeps no local or tab content under the export format of event disputes", () => {
+    const key = "ductura.event-disputes.v1";
+    const local = memory({ [key]: "prigovor", [DEVICE_OWNER_KEY]: ANA });
+    const tab = memory({ [key]: "dopuna" });
+    forgetPersonOnDevice(local, tab);
+    expect([...local.data.keys()]).toEqual([]);
+    expect([...tab.data.keys()]).toEqual([]);
+  });
+
   it("removes the active space a person chose, from this browser and from the tab (ARH-B3)", () => {
     const space = `ductura.aktivni-prostor.v1:${ANA}`;
     const local = memory([space, "ductura.theme"]);
@@ -363,6 +372,10 @@ describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
         const text = readFileSync(file, "utf8");
         for (const match of text.matchAll(/["'`](ductura\.[A-Za-z0-9._:-]*)/g)) {
           seen++;
+          // Only the format check of prigovori.json in the evidence ZIP. A storage use must still fail.
+          if (match[1] === "ductura.event-disputes.v1" &&
+            file === join(ROOT, "packages/app/src/host/student/evidence/export-check.ts") &&
+            text.slice(0, match.index).endsWith("value.format !== ")) continue;
           if (match[1] === "ductura.replay-authors.v1") {
             const prefix = text.slice(0, match.index);
             const tag = file === join(ROOT, "src/client/migration-contract-types.generated.ts")
