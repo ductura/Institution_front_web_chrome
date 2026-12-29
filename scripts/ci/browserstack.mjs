@@ -118,6 +118,7 @@ async function nativeControls(run) {
     const named = label => find('accessibility id', label);
     const visible = predicate => find('-ios predicate string', 'visible == 1 AND (' + predicate + ')');
     const rect = id => command('/element/' + encodeURIComponent(id) + '/rect', undefined, 'GET');
+    const windowRect = () => command('/window/rect', undefined, 'GET');
     const touch = ({ x, y }) => command('/actions', { actions: [{ type: 'pointer', id: 'lane',
       parameters: { pointerType: 'touch' }, actions: [
         { type: 'pointerMove', duration: 0, origin: 'viewport', x, y },
@@ -125,7 +126,7 @@ async function nativeControls(run) {
         { type: 'pointerUp', button: 0 },
       ],
     }] });
-    return await run({ find, click, named, visible, rect, touch });
+    return await run({ find, click, named, visible, rect, windowRect, touch });
   } finally {
     await command('/context', { name: web });
   }
