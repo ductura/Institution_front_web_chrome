@@ -19,7 +19,7 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 
 import { PageBand } from "../paged/PageBand";
 import { labelOf, PAGED_KEY, type Drawn } from "../paged/paged-plugin";
-import { captionText } from "./caption-text";
+import { captionText, listCaption } from "./caption-text";
 import { bibliographyLinkLabel, tocHr as t } from "./messages.hr";
 import { readSheetToc, readTocDepth, setSheetToc, setTocDepth, sheetTocKey, subscribeSheetToc, type TocDepth } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
@@ -197,9 +197,10 @@ function usePages(editor: TocEditor | null, refreshed: number) {
 }
 
 /** One line as Word's table of contents draws it: the words, a leader of dots, the page number at the right. */
-function TocLine({ className = "", onClick, children, page }: { className?: string; onClick: () => void; children: ReactNode; page: string | number | null }) {
+function TocLine({ className = "", onClick, children, page, full }: { className?: string; full?: string; onClick: () => void; children: ReactNode; page: string | number | null }) {
   return (
-    <button type="button" className={`${styles.line} ${className}`} onClick={onClick}>
+    <button type="button" className={`${styles.line} ${className}`} onClick={onClick}
+      title={full} aria-label={full && page !== null ? `${full} ${page}` : full}>
       {children}
       {page === null ? null : <><span className={styles.leader} aria-hidden="true" /><span className={styles.page}>{page}</span></>}
     </button>
@@ -226,13 +227,16 @@ function PrikazList({ title, label, items, onJump, pageOf, onSettings }: { title
     <>
       <ListTitle title={title} list="prikazi" onSettings={onSettings} />
       <ol className={styles.list}>
-        {items.map((item) => (
-          <li key={item.pos}>
-            <TocLine onClick={() => onJump(item.pos)} page={pageOf(item.pos)}>
-              <span className={styles.text}>{captionText(label, item)}</span>
-            </TocLine>
-          </li>
-        ))}
+        {items.map((item) => {
+          const { text, full } = listCaption(label, item);
+          return (
+            <li key={item.pos}>
+              <TocLine onClick={() => onJump(item.pos)} page={pageOf(item.pos)} full={full}>
+                <span className={styles.text}>{text}</span>
+              </TocLine>
+            </li>
+          );
+        })}
       </ol>
     </>
   );

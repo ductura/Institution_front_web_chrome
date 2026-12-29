@@ -15,6 +15,7 @@ import { captionHr } from "../caption/messages.hr.ts";
 import { convertHr } from "../convert/messages.hr.ts";
 import { ToolbarMenuLayer } from "../toolbar/ToolbarBehaviour";
 import type { SortRefusal, Total } from "./table-calc.ts";
+import { tableLimitsHr as limits } from "./table-limits.messages.hr";
 import { tableHr as t } from "./messages.hr.ts";
 import { rectFill, wholeLine, type CellMove, type selectedTableState } from "./table-edit.ts";
 import { FILL_NAMES, TABLE_FILLS, recentFills } from "./table-fills.ts";
@@ -127,9 +128,9 @@ const on = (active: boolean | undefined, label: string) => (active ? `✓ ${labe
 
 export type WidthChange = "wider" | "narrower" | "even";
 
-export function TableMenus({ grid, table, cell, canMerge, chosenFill, picking, canMove, sortable, canTotal, onSort, onTotal, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview, structure }: {
+export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFill, picking, canMove, sortable, canTotal, onSort, onTotal, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview, structure }: {
   structure: Structure;
-  grid: HTMLElement; table: Table; cell: { row: number; column: number }; canMerge: boolean;
+  grid: HTMLElement; table: Table; cell: { row: number; column: number }; canMerge: boolean; mergeTooLong: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
   chosenFill: string | null | undefined; picking: boolean;
   canMove: (way: CellMove) => boolean;
@@ -187,14 +188,14 @@ export function TableMenus({ grid, table, cell, canMerge, chosenFill, picking, c
     <ActsOn value={{ grid, row: cell.row, column: cell.column }}><div role="toolbar" aria-label={names.tableBar}>
       <BarMenu label={t.rowMenu} icon={<Shape name="row" />} onSelect={run} entries={[
         { kind: "heading", label: t.rowAt(cell.row + 1) },
-        item("rowBefore", names.rowBefore, addRow), item("rowAdd", names.rowAdd, addRow), ...why(!addRow, names.tooLarge),
+        item("rowBefore", names.rowBefore, addRow), item("rowAdd", names.rowAdd, addRow), ...why(!addRow, limits.size),
         { kind: "separator" }, move("rowUp", t.moveRowUp), move("rowDown", t.moveRowDown),
         { kind: "separator" }, { kind: "heading", label: t.rowFill }, ...colours("rowFill:", lineFill("row"), true),
         { kind: "separator" }, ...why(!dropRow, names.lastRow), remove("rowDelete", names.rowDelete, dropRow),
       ]} />
       <BarMenu label={t.columnMenu} icon={<Shape name="column" />} onSelect={run} entries={[
         { kind: "heading", label: t.columnAt(cell.column + 1) },
-        item("columnBefore", names.columnBefore, addColumn), item("columnAdd", names.columnAdd, addColumn), ...why(!addColumn, names.tooLarge),
+        item("columnBefore", names.columnBefore, addColumn), item("columnAdd", names.columnAdd, addColumn), ...why(!addColumn, limits.size),
         { kind: "separator" }, move("columnLeft", t.moveColumnLeft), move("columnRight", t.moveColumnRight),
         { kind: "separator" }, ...why(sortable !== null, sortable === "merged" ? t.sortMerged : t.sortFew),
         { kind: "item", id: "sort:up", label: t.sortUp, disabled: sortable !== null }, { kind: "item", id: "sort:down", label: t.sortDown, disabled: sortable !== null },
@@ -206,7 +207,7 @@ export function TableMenus({ grid, table, cell, canMerge, chosenFill, picking, c
       ]} />
       <BarMenu label={t.cellsMenu} icon={<Shape name="cells" />} onSelect={run} entries={[
         { kind: "item", id: "range", label: picking ? t.cancelRange : t.chooseRange },
-        merged ? item("unmerge", names.unmerge) : item("merge", names.merge, canMerge), ...why(!merged, names.mergeNote),
+        merged ? item("unmerge", names.unmerge) : item("merge", names.merge, canMerge), ...why(!merged, mergeTooLong ? limits.merge : names.mergeNote),
       ]} />
       <BarMenu label={t.colourMenu} onSelect={run} icon={<i className={styles.fill} data-empty={!shownFill || undefined} style={{ background: shownFill }} />} entries={[
         ...(recent.length ? [{ kind: "heading" as const, label: t.recentFills }, ...recent.map((color) => swatch("fill:", color, cellFill, !covered)), { kind: "separator" as const }] : []),

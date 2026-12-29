@@ -43,3 +43,16 @@ describe("Popis tablica i Popis slika on the sheet (prototype features.js 229)",
     expect(html).not.toContain("Popis ispisa");
   });
 });
+it("keeps the whole accessible caption and page for long entries in both lists", () => {
+  const title = "Pregled rezultata ".repeat(6) + "prema mjestu mjerenja";
+  const prikazi = sheetPrikazi(docOf([["table", { title }], ["image", { title }]]));
+  const html = renderToStaticMarkup(createElement(SheetTocBox, {
+    lines: [], onSelect: () => {}, prikazi, itemPage: pos => pos === 0 ? 8 : 15,
+  }));
+  expect(html).toContain(`aria-label="Tablica 1. ${title} 8"`);
+  expect(html).toContain(`aria-label="Slika 1. ${title} 15"`);
+  expect(html).toContain(`title="Slika 1. ${title}"`);
+  expect(html.match(/…<\/span>/gu)).toHaveLength(2);
+  expect(prikazi.figures[0]?.title).toBe(title);
+  expect(prikazi.tables[0]?.title).toBe(title);
+});
