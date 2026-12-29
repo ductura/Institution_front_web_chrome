@@ -1,5 +1,7 @@
 export const stepExplanationHr = {
   title: (n: number) => "Objašnjenje uz promjenu " + n,
+  show: (n: number) => "Prikaži objašnjenje uz promjenu " + n,
+  hide: (n: number) => "Sakrij objašnjenje uz promjenu " + n,
   field: "Vaše objašnjenje",
   save: "Spremi objašnjenje",
   change: "Dopuni objašnjenje",
@@ -24,6 +26,8 @@ export const stepExplanationHr = {
 
 export const revisionTypeHr = {
   title: (n: number) => "Vrsta dorade uz promjenu " + n,
+  show: (n: number) => "Prikaži vrstu dorade uz promjenu " + n,
+  hide: (n: number) => "Sakrij vrstu dorade uz promjenu " + n,
   field: "Vrsta dorade",
   choose: "Odaberite vrstu dorade",
   save: "Spremi oznaku",

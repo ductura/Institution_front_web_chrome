@@ -126,10 +126,24 @@ export function StepExplanation({ step }: { step: number }) {
     <Field key={field} field={field} step={step} reference={ref} store={store} rows={read.rows} />)}</>;
 }
 
+function Reading({ type, step, children }: { type: boolean; step: number; children: ReactNode }) {
+  const access = useContext(StepAccess);
+  const [open, setOpen] = useState(false);
+  if (!access?.current()) return null;
+  const words = type ? revision : t;
+  return <>
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open && access.current())}>
+      {open ? words.hide(step) : words.show(step)}
+    </button>
+    {open && children}
+  </>;
+}
+
 function Field({ field, step, reference, store, rows }: {
   field: StepField; step: number; reference: ReplayStepReference; store: Store; rows: readonly StepNote[];
 }) {
   const { writable, saving, drafts, edit, save } = store;
+  const access = useContext(StepAccess);
   const type = field === "revision-type";
   const words = type ? revision : t;
   const key = draftKey(field, reference);
@@ -138,13 +152,12 @@ function Field({ field, step, reference, store, rows }: {
   const draft = drafts.get(key);
   const editing = draft && draft.status !== "saved";
   return <section className={css.note} aria-label={words.title(step)} data-step-explanation={type ? undefined : ""} data-revision-type={type ? "" : undefined}>
-    {trail && <>
-      <strong>{words.title(step)}</strong>
+    {trail && access?.current() && <Reading key={JSON.stringify([step, key, trail.head.id, access.own, writable])} type={type} step={step}>
       <small>{words.when}</small>
       <Statement type={type} row={trail.head} />
-      {trail.earlier.length > 0 && <details key={step}><summary>{words.earlier}</summary>
+      {trail.earlier.length > 0 && <details><summary>{words.earlier}</summary>
         {trail.earlier.map(row => <Statement type={type} key={row.id} row={row} />)}</details>}
-    </>}
+    </Reading>}
     {writable && (editing ? <>
       <small>{words.notice}</small>
       {type ? <label>{revision.field}<select disabled={saving} value={draft.text}

@@ -44,12 +44,14 @@ const click = async (label: string) => {
 };
 it("never displays a note on another step of the same segment, or an editor for a reader", async () => {
   await render(1, false);
+  await click(t.show(1));
   expect(host.textContent).toContain(row.text);
-  expect(host.querySelector("button")).toBeNull();
+  expect(host.querySelector("button:not([aria-expanded])")).toBeNull();
   await render(2, false);
   expect(host.textContent).toBe("");
   await render(1, true, true);
-  expect(host.querySelector("button")).toBeNull();
+  expect(host.textContent).not.toContain(row.text);
+  expect(host.querySelector("button:not([aria-expanded])")).toBeNull();
   expect(stepNotes.list).toHaveBeenCalledTimes(1);
 });
 it("keeps a local draft with its original step and reloads a conflict without sending twice", async () => {
@@ -64,7 +66,13 @@ it("keeps a local draft with its original step and reloads a conflict without se
   await click(t.save);
   expect(stepNotes.send).toHaveBeenCalledExactlyOnceWith("work", expect.objectContaining({ eventId: row.eventId, supersedes: row.id }));
   expect(host.textContent).toContain(t.conflict);
+  expect(host.textContent).not.toContain(updated.text);
+  await click(t.show(1));
   expect(host.textContent).toContain(updated.text);
+  await render(2);
+  await render(1);
+  expect(host.textContent).toContain(t.conflict);
+  expect(host.textContent).not.toContain(updated.text);
   expect(host.querySelector("textarea")?.value).toBe(row.text);
   vi.mocked(stepNotes.send).mockResolvedValue({ kind: "ok" });
   await click(t.save);
@@ -115,6 +123,7 @@ it("offers no default, keeps an open note separate and requires another click af
     eventId: other.eventId, text: "Preformulacija", supersedes: null, context: "other",
   });
   expect(revision()?.textContent).toContain(r.conflict);
+  await click(r.show(1));
   expect(revision()?.querySelector("p")?.textContent).toBe(other.text);
   await click(r.save);
   expect(stepNotes.send).toHaveBeenLastCalledWith("work", expect.objectContaining({ supersedes: other.id }));
@@ -123,17 +132,51 @@ it("offers no default, keeps an open note separate and requires another click af
   expect(stepNotes.send).toHaveBeenLastCalledWith("work", expect.objectContaining({ eventId: row.eventId, supersedes: row.id }));
 });
 
+it.each([true, false])("reveals saved statements separately and only for this step and work (owner %s)", async own => {
+  const choice = marked("Preformulacija");
+  vi.mocked(stepNotes.list).mockResolvedValue({ kind: "ok", rows: [row, choice] });
+  await render(1, own);
+  const button = host.querySelector("button[aria-expanded]")!;
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(host.textContent).not.toContain(row.text);
+  await click(t.show(1));
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(host.textContent).toContain(row.text);
+  expect(host.textContent).not.toContain(choice.text);
+  await click(r.show(1));
+  await click(t.hide(1));
+  expect(host.textContent).not.toContain(row.text);
+  expect(host.textContent).toContain(choice.text);
+  await click(t.show(1));
+  await render(2, own);
+  await render(1, own);
+  expect(host.textContent).not.toContain(row.text);
+  expect(host.textContent).not.toContain(choice.text);
+  expect(stepNotes.list).toHaveBeenCalledTimes(1);
+  await click(t.show(1));
+  await render(1, own, false, "another");
+  expect(host.textContent).not.toContain(row.text);
+  active = false;
+  await click(t.show(1));
+  expect(host.textContent).not.toContain(row.text);
+  expect(stepNotes.send).not.toHaveBeenCalled();
+});
+
 it("shows a student's correction history to readers without assigning authorship or offering writes", async () => {
   const prior = marked("Promjena smisla dijela rada");
   const latest = { ...prior, text: "Bez oznake", supersedes: prior.id, id: "00000000-0000-4000-8000-000000000004" };
   vi.mocked(stepNotes.list).mockResolvedValue({ kind: "ok", rows: [prior, latest] });
   await render(1, false);
+  expect(revision()?.textContent).not.toContain(latest.text);
+  expect(revision()?.textContent).not.toContain(prior.text);
+  await click(r.show(1));
   expect(revision()?.textContent).toContain(r.when);
   expect(revision()?.querySelector("p")?.textContent).toBe(latest.text);
   expect(revision()?.querySelector("details p")?.textContent).toBe(prior.text);
-  expect(host.querySelector("button,select")).toBeNull();
+  expect(host.querySelector("button:not([aria-expanded]),select")).toBeNull();
   await render(1, true, true);
-  expect(host.querySelector("button,select")).toBeNull();
+  expect(revision()?.textContent).not.toContain(latest.text);
+  expect(host.querySelector("button:not([aria-expanded]),select")).toBeNull();
   await render(2, false);
   expect(revision()).toBeNull();
 });
@@ -141,6 +184,7 @@ it("shows a student's correction history to readers without assigning authorship
 it("does not display an arbitrary string as the student's choice", async () => {
   vi.mocked(stepNotes.list).mockResolvedValue({ kind: "ok", rows: [marked("Nepoznati tekst")] });
   await render(1, false);
+  await click(r.show(1));
   expect(revision()?.textContent).toContain(r.unknown);
   expect(host.textContent).not.toContain("Nepoznati tekst");
 });
