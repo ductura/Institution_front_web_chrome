@@ -43,6 +43,7 @@ it.each([{ type: "web", accessed: "2026-01-02" }, { type: "chapter", editors: bo
 
 const attrs = { sourceId: A, also: [{ sourceId: B, locator: "2" }, { sourceId: A, locator: "4" }] };
 it.each([
+  { type: "citation", attrs },
   { type: "footnote", attrs: { text: "", content: [{ type: "citation", ...attrs }] } },
 ])("cannot remove or merge either part of a grouped $type", inline => {
   const state = stateWith({}, {}, inline);

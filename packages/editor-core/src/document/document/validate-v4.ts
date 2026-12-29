@@ -13,7 +13,6 @@ import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
   BOX_KINDS,
   CODE_LANGUAGES,
-  DOCUMENT_SCHEMA_VERSION_V3,
   DOCUMENT_SCHEMA_VERSION_V4,
   DOCUMENT_SCHEMA_VERSION_V5,
   FOOTNOTE_CONTENT_MARKS,
@@ -121,7 +120,7 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
   if (doc.schemaVersion !== version) {
     errors.push({ path: "$.schemaVersion", code: "SCHEMA_VERSION_INVALID" });
   }
-  const sources = validateSources(Object.hasOwn(doc, "sources") ? doc.sources : undefined, errors);
+  const sources = validateSources(Object.hasOwn(doc, "sources") ? doc.sources : undefined, errors, version);
   if (!Array.isArray(doc.nodes)) {
     errors.push({ path: "$.nodes", code: "NODES_NOT_ARRAY" });
     return { ok: false, errors };
@@ -387,7 +386,7 @@ function validateAtom(raw: Raw, path: string, errors: ValidationError[], version
   if (raw.type === "footnote") return validateFootnoteV4(raw, path, errors, version);
   if (raw.type === "crossReference") return validateCrossReference(raw, path, errors);
   if (raw.type === "citation")
-    return validateCitation(raw, path, DOCUMENT_SCHEMA_VERSION_V3, errors);
+    return validateCitation(raw, path, version, errors);
   checkUnknownFields(raw, INLINE_FORMULA_FIELDS, path, errors);
   const tex = optionalText(
     raw,
@@ -446,7 +445,7 @@ function validateFootnoteContent(
     const type = isPlainObject(item) ? item.type : undefined;
     if (type === "citation") {
       previous = null;
-      const citation = validateCitation(item as Raw, itemPath, DOCUMENT_SCHEMA_VERSION_V3, errors);
+      const citation = validateCitation(item as Raw, itemPath, version, errors);
       if (citation) content.push(citation);
       return;
     }

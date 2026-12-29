@@ -59,10 +59,15 @@ import {
   isRequestId,
   isSourceId,
   MARK_ORDER,
+  CITATION_ADDED_FIELDS_V5,
+  CITATION_LOCATOR_KINDS,
+  MAX_CITATION_AFFIX_CODE_POINTS,
+  MAX_CITATION_ALSO,
   MAX_CITATION_LOCATOR_CODE_POINTS,
   MAX_CITATION_VIA_CODE_POINTS,
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
   type DocumentSource,
+  type DocumentSourceV5,
   type HeadingLevel,
   type Mark,
   type NodeId,
@@ -146,6 +151,16 @@ export type EditStepCitation = { locator?: string; sourceId: SourceId; type: "ci
 export type EditStepInlineV2 = EditStepText | EditStepCitation;
 /** The atoms of `EDIT_STEP_FORMAT_V3` in their document form (contract v3 §3, §5). */
 export type EditStepCitationV3 = EditStepCitation & { rq?: RequestId; via?: string };
+/** A cited source beside the first, and the citation of `EDIT_STEP_FORMAT_V5` (contract v5 §2.13). */
+export type EditStepCitedSourceV5 = Omit<EditStepCitationV3, "rq" | "type"> & EditStepShownV5;
+export type EditStepCitationV5 = EditStepCitationV3 &
+  EditStepShownV5 & { also?: EditStepCitedSourceV5[] };
+type EditStepShownV5 = {
+  locatorKind?: string;
+  prefix?: string;
+  suffix?: string;
+  suppressAuthor?: true;
+};
 export type EditStepFootnote = { text: string; type: "footnote" };
 export type EditStepCrossReference = { targetId: NodeId; type: "crossReference" };
 export type EditStepInlineV3 =
@@ -204,9 +219,9 @@ export type EditStepV1 = ContentStep<EditStepText>;
  * form of the record it replaces: absent for a new id, required for an
  * existing one. Which of the two holds only the replayer can tell.
  */
-export type EditStepSourceSet = {
+export type EditStepSourceSet<Source = DocumentSource> = {
   removedSha256?: string;
-  source: DocumentSource;
+  source: Source;
   stepType: "sourceSet";
 };
 /** Removes a source; citations that point at it stay (contract §5.3). */
@@ -265,6 +280,7 @@ type ContentStepV4 =
   | { attr: "nodeId"; pos: number; stepType: "attr"; value: NodeId };
 /** Sets the whole cover, or removes it (no `cover`); contract v4 §9, point 7. */
 export type EditStepCoverSet = { cover?: CoverV4; removedSha256?: string; stepType: "coverSet" };
+export type EditStepV5 = ContentStepV4 | EditStepSourceSet<DocumentSourceV5> | EditStepSourceRemove | EditStepCoverSet;
 export type EditStepV4 = ContentStepV4 | EditStepSourceSet | EditStepSourceRemove | EditStepCoverSet;
 
 export const EDIT_STEP_REJECTIONS = [
@@ -304,6 +320,8 @@ export type EditStepsV2Result =
 export type EditStepsV3Result =
   { ok: true; steps: EditStepV3[] } | { ok: false; code: EditStepRejection; path: string };
 
+export type EditStepsV5Result =
+  { ok: true; steps: EditStepV5[] } | { ok: false; code: EditStepRejection; path: string };
 export type EditStepsV4Result =
   { ok: true; steps: EditStepV4[] } | { ok: false; code: EditStepRejection; path: string };
 
@@ -571,18 +589,19 @@ function atomText(
  * Contract v2 §3.1: `sourceId`, and a locator of 1 to 100 allowed code points;
  * v3 §3.2 adds `via` (tidy text up to 200) and `rq` from a v3 budget on.
  */
-function citation(value: unknown, path: string, budget: Budget): EditStepCitationV3 {
+function citation(value: unknown, path: string, budget: Budget): EditStepCitationV5 {
   const v3 = budget.version >= 3;
+  const v5 = budget.version === 5;
   const own = fields(
     value,
     path,
     ["type", "sourceId"],
-    v3 ? ["locator", "rq", "via"] : ["locator"],
+    v3 ? ["locator", "rq", "via", ...(v5 ? CITATION_ADDED_FIELDS_V5 : [])] : ["locator"],
   );
   if (!isSourceId(own.sourceId)) {
     reject("invalid_value", `${path}.sourceId`);
   }
-  const parsed: EditStepCitationV3 = { sourceId: own.sourceId, type: "citation" };
+  const parsed: EditStepCitationV5 = { sourceId: own.sourceId, type: "citation" };
   let bytes = MIN_OBJECT_BYTES;
   if ("locator" in own) {
     parsed.locator = atomText(
@@ -607,8 +626,58 @@ function citation(value: unknown, path: string, budget: Budget): EditStepCitatio
     );
     bytes += parsed.via.length;
   }
+  bytes += shownV5(own, parsed, path);
   spend(budget, bytes, path);
+  if ("also" in own) {
+    const also = items(own.also, `${path}.also`, "invalid_value");
+    if (also.length > MAX_CITATION_ALSO) reject("invalid_value", `${path}.also`);
+    parsed.also = also.map((item, i) => citedSource(item, `${path}.also[${i}]`, budget));
+  }
   return sortKeys(parsed);
+}
+
+/** How a source of a v5 citation is shown (contract v5 §2.13): its fields into `parsed`, their size. */
+function shownV5(own: Record<string, unknown>, parsed: EditStepShownV5, path: string): number {
+  let bytes = 0;
+  if ("locatorKind" in own) {
+    if (
+      !(CITATION_LOCATOR_KINDS as readonly unknown[]).includes(own.locatorKind) ||
+      !isAllowedTrimmedText(own.locator, MAX_CITATION_LOCATOR_CODE_POINTS)
+    ) {
+      reject("invalid_value", `${path}.locatorKind`);
+    }
+    parsed.locatorKind = own.locatorKind as string;
+    bytes += parsed.locatorKind.length;
+  }
+  for (const field of ["prefix", "suffix"] as const) {
+    if (!(field in own)) continue;
+    const affix = atomText(
+      own[field],
+      `${path}.${field}`,
+      MAX_CITATION_AFFIX_CODE_POINTS,
+      isAllowedTrimmedText,
+    );
+    parsed[field] = affix;
+    bytes += affix.length;
+  }
+  if ("suppressAuthor" in own) {
+    if (own.suppressAuthor !== true) reject("invalid_value", `${path}.suppressAuthor`);
+    parsed.suppressAuthor = true;
+  }
+  return bytes;
+}
+
+/** An item of `also`: the fields of a citation without `type`, `rq` and an `also` of its own. */
+function citedSource(value: unknown, path: string, budget: Budget): EditStepCitedSourceV5 {
+  const own = fields(
+    value,
+    path,
+    ["sourceId"],
+    ["locator", "locatorKind", "prefix", "suffix", "suppressAuthor", "via"],
+  );
+  const { type, ...source } = citation({ ...own, type: "citation" }, path, budget);
+  void type;
+  return source;
 }
 
 /** Contract v3 §3.3: tidy plain text of 1 to 2000 code points. */
@@ -1266,13 +1335,13 @@ function removedHash(value: unknown, path: string): string {
  * Contract §5.3. The record is read by the same validator as `sources` of a
  * document; its first fault is answered with `invalid_value` at that field.
  */
-function sourceSetStep(value: unknown, path: string, budget: Budget): EditStepV4 {
+function sourceSetStep(value: unknown, path: string, budget: Budget): EditStepV5 {
   const own = fields(value, path, ["stepType", "source"], ["removedSha256"]);
   const hash =
     "removedSha256" in own ? removedHash(own.removedSha256, `${path}.removedSha256`) : null;
   spend(budget, MIN_OBJECT_BYTES, `${path}.source`);
   const errors: ValidationError[] = [];
-  const [source] = validateSources([own.source], errors);
+  const [source] = validateSources([own.source], errors, budget.version);
   if (errors.length > 0) {
     reject("invalid_value", `${path}.source${errors[0]!.path.slice("$.sources[0]".length)}`);
   }
@@ -1312,7 +1381,7 @@ function sourceRemoveStep(value: unknown, path: string): EditStepV4 {
  * keys, so `JSON.stringify` of it is the canonical form; it is serialised
  * once, which keeps the whole check linear in the size of the input.
  */
-function step(value: unknown, path: string, budget: Budget): EditStepV4 {
+function step(value: unknown, path: string, budget: Budget): EditStepV5 {
   const parsed = stepShape(value, path, budget);
   budget.exact += utf8Length(JSON.stringify(parsed));
   if (budget.exact > MAX_EDIT_STEP_BYTES) {
@@ -1321,7 +1390,7 @@ function step(value: unknown, path: string, budget: Budget): EditStepV4 {
   return parsed;
 }
 
-function stepShape(value: unknown, path: string, budget: Budget): EditStepV4 {
+function stepShape(value: unknown, path: string, budget: Budget): EditStepV5 {
   if (!isPlainObject(value)) {
     reject("not_object", path);
   }
@@ -1404,15 +1473,15 @@ export function parseEditSteps(
 export function parseEditSteps(
   transactionFormat: typeof EDIT_STEP_FORMAT_V5,
   steps: unknown,
-): EditStepsV4Result;
+): EditStepsV5Result;
 export function parseEditSteps(
   transactionFormat: unknown,
   steps: unknown,
-): EditStepsResult | EditStepsV2Result | EditStepsV3Result | EditStepsV4Result;
+): EditStepsResult | EditStepsV2Result | EditStepsV3Result | EditStepsV4Result | EditStepsV5Result;
 export function parseEditSteps(
   transactionFormat: unknown,
   steps: unknown,
-): EditStepsResult | EditStepsV2Result | EditStepsV3Result | EditStepsV4Result {
+): EditStepsResult | EditStepsV2Result | EditStepsV3Result | EditStepsV4Result | EditStepsV5Result {
   const version = FORMAT_VERSION.get(transactionFormat);
   if (version === undefined) {
     return { ok: false, code: "unsupported_format", path: "$" };
@@ -1431,7 +1500,7 @@ export function parseEditSteps(
         budget.exact += i === 0 ? 0 : 1;
         return step(item, `$[${i}]`, budget);
       }),
-    } as EditStepsResult | EditStepsV2Result | EditStepsV3Result | EditStepsV4Result;
+    } as EditStepsResult | EditStepsV2Result | EditStepsV3Result | EditStepsV4Result | EditStepsV5Result;
   });
 }
 

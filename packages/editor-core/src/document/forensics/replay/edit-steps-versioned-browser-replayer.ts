@@ -12,11 +12,11 @@ import {
   EDIT_STEP_FORMAT_V4,
   EDIT_STEP_FORMAT_V5,
   parseEditSteps,
-  type EditStepV3,
+  type EditStepV5,
   type EditStepV4,
 } from "../../document/edit-step";
 import { validateDocumentV4, validateDocumentV5 } from "../../document/validate-v4";
-import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, type DocumentSource } from "../../document/schema";
+import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, CITATION_ADDED_FIELDS_V5, type DocumentSourceV5 } from "../../document/schema";
 import { sha256WebCrypto } from "../crypto";
 import { EvidenceContentNotSupportedV2, type AsyncEvidenceStepReplayerV2 } from "../evidence-replay-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
@@ -90,12 +90,12 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
 
 async function applySourceStep(
   doc: PmNode,
-  step: Extract<EditStepV3, { stepType: "sourceSet" | "sourceRemove" }>,
+  step: Extract<EditStepV5, { stepType: "sourceSet" | "sourceRemove" }>,
 ): Promise<PmNode> {
-  const sources = doc.attrs.sources as readonly DocumentSource[];
+  const sources = doc.attrs.sources as readonly DocumentSourceV5[];
   const id = step.stepType === "sourceSet" ? step.source.id : step.sourceId;
   const index = sources.findIndex((source) => source.id === id);
-  let next: readonly DocumentSource[];
+  let next: readonly DocumentSourceV5[];
   if (index < 0) {
     if (step.stepType === "sourceRemove" || "removedSha256" in step || sources.length >= MAX_DOCUMENT_SOURCES) {
       refuse("invalid_source_change");
@@ -134,7 +134,8 @@ async function applyCoverStep(doc: PmNode, step: Extract<EditStepV4, { stepType:
  * The atom fields v5 gained while works in v5 were already written (contract v5 §2.4 to §2.11), as editors got them:
  * the fields of one group came into the schema together.
  */
-const ADDED_ATOM_FIELDS_V5: readonly (readonly ["image" | "table", readonly string[]])[] = [
+const ADDED_ATOM_FIELDS_V5: readonly (readonly ["image" | "table" | "citation", readonly string[]])[] = [
+  ["citation", CITATION_ADDED_FIELDS_V5],
   ["image", ["alt"]], ["image", ["chartSource"]], ["image", ["wrap"]], ["table", ["columnWidths"]], ["table", TABLE_LOOK_FIELDS],
 ];
 
@@ -147,18 +148,25 @@ const ADDED_ATOM_FIELDS_V5: readonly (readonly ["image" | "table", readonly stri
  * all of them, so a value the document holds is never dropped from the claim.
  */
 export function* olderRemovedRangeForms(canonical: string): Generator<string, void, void> {
-  const { content } = JSON.parse(canonical) as { content?: { type?: unknown; attrs?: Record<string, unknown> }[] };
-  if (!Array.isArray(content)) return;
-  // The atoms are blocks of the top level: a box holds only paragraphs.
+  // Inline citations may be nested below a paragraph or a box. Footnote
+  // content is already canonical data in attrs and was never a ProseMirror child.
+  type RangeNode = { type?: unknown; attrs?: Record<string, unknown>; content?: RangeNode[] };
+  const flatten = (root: RangeNode): RangeNode[] => {
+    const nodes = [...(root.content ?? [])];
+    for (const node of nodes) if (node.content) nodes.push(...node.content);
+    return nodes;
+  };
+  const content = flatten(JSON.parse(canonical));
   const absent = ADDED_ATOM_FIELDS_V5.filter(([type, fields]) => {
     const atoms = content.filter((node) => node.type === type && node.attrs);
     return atoms.length > 0 && atoms.every(({ attrs }) => fields.every((field) => attrs![field] === null));
   });
   for (let form = 1; form < 2 ** absent.length; form += 1) {
-    const range = JSON.parse(canonical) as { content: { type?: unknown; attrs?: Record<string, unknown> }[] };
+    const range = JSON.parse(canonical) as RangeNode;
+    const nodes = flatten(range);
     absent.forEach(([type, fields], bit) => {
       if (!(form & (1 << bit))) return;
-      for (const node of range.content) if (node.type === type) for (const field of fields) delete node.attrs?.[field];
+      for (const node of nodes) if (node.type === type) for (const field of fields) delete node.attrs?.[field];
     });
     yield canonicalizeJcs(range as unknown as JcsJsonValue);
   }
@@ -194,7 +202,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
     },
     async apply(doc, event) {
       const parsed = parseEditSteps(transactionFormat, event.steps) as
-        | { ok: true; steps: EditStepV4[] }
+        | { ok: true; steps: EditStepV5[] }
         | { ok: false; code: string };
       if (!parsed.ok) {
         if (namesUnknownType(event.steps, schema)) throw new EvidenceContentNotSupportedV2(parsed.code);
@@ -202,7 +210,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
       }
       for (const step of parsed.steps) {
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {
-          doc = await applySourceStep(doc, step as Extract<EditStepV3, { stepType: "sourceSet" | "sourceRemove" }>);
+          doc = await applySourceStep(doc, step);
           continue;
         }
         if (step.stepType === "coverSet") {
