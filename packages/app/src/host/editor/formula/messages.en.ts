@@ -92,6 +92,10 @@ export const formulaDialogEn: FormulaDialogText = {
     sin: "sin", cos: "cos", tan: "tan", cot: "cot", arcsin: "arcsin", arccos: "arccos", arctan: "arctan", ln: "ln", exp: "exp",
   },
   units: "Common units",
+  dimensions: {
+    sum: "Check the units. Quantities you add or subtract should have the same dimension.",
+    equality: "Check the units on both sides of the equation. Their dimensions differ.",
+  },
   balanced: "Both sides hold the same atoms and charge. This is a help with checking, not a grade.",
   unbalanced: (differences) => `The sides differ: ${differences.join("; ")}. This is a help with checking, not a grade.`,
   difference: (what, left, right) => `${what || "charge"} left ${left}, right ${right}`,
