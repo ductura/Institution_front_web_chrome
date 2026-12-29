@@ -6,7 +6,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { parseCodeTests, type CodeTest } from "./runner.ts";
 
 export type CodeTestsRead =
-  | { readonly kind: "ready"; readonly tests: readonly CodeTest[] }
+  | { readonly kind: "ready"; readonly revisionNo: number; readonly tests: readonly CodeTest[] }
   | { readonly kind: "none" }
   | { readonly kind: "unavailable" };
 
@@ -19,7 +19,7 @@ const readFromServer: ReadCodeTests = (assignmentId) => createApi()("student.ass
 export async function readCodeTests(assignmentId: string, read: ReadCodeTests = readFromServer): Promise<CodeTestsRead> {
   const result = await read(assignmentId).catch(() => ({ ok: false } as const));
   if (!result.ok) return "status" in result && result.status === 404 ? { kind: "none" } : { kind: "unavailable" };
-  const tests = parseCodeTests(result.body);
-  if (!tests) return { kind: "unavailable" };
-  return tests.length === 0 ? { kind: "none" } : { kind: "ready", tests };
+  const set = parseCodeTests(result.body);
+  if (!set) return { kind: "unavailable" };
+  return set.tests.length === 0 ? { kind: "none" } : { kind: "ready", ...set };
 }

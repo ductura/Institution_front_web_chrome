@@ -5,7 +5,7 @@
 // rezultatom po testu. Ništa se ne šalje, ne zapisuje i ne pokazuje nastavniku.
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { Button, Dialog } from "@ductura/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { codeViewKey, codeViewPlugin, type CodeBlockActions, type CodeBlockInfo } from "../code-block/code-view.ts";
 import { codeRunHr as t } from "./messages.hr.ts";
@@ -13,7 +13,7 @@ import { readCodeTests, type CodeTestsRead, type ReadCodeTests } from "./port.ts
 import { RUN_TIMEOUT_MS, countPassed, show, type CodeTest, type RunOutcome } from "./runner.ts";
 import { runInFrame } from "./runner-frame.ts";
 
-type Shown = { state: "running" } | { state: "done"; tests: readonly CodeTest[]; outcome: RunOutcome } | { state: "unavailable" };
+type Shown = { state: "running" } | { state: "done"; revisionNo: number; tests: readonly CodeTest[]; outcome: RunOutcome } | { state: "unavailable" };
 
 /** What the dialog holds for one run (exported for the DOM test). */
 export function CodeRunResult({ shown, onClose, onRetry }: { shown: Shown | null; onClose: () => void; onRetry: () => void }) {
@@ -24,6 +24,9 @@ export function CodeRunResult({ shown, onClose, onRetry }: { shown: Shown | null
     <Dialog sheet open title={t.title} onClose={onClose} error={error}
       actions={error && shown.state !== "running" ? <Button type="button" tone="quiet" onClick={onRetry}>{t.retry}</Button> : undefined}>
       <p>{t.notice}</p>
+      {shown.state === "done" && <p>{t.revision(shown.revisionNo)}</p>}
+      {error && <p>{t.retryNote}</p>}
+      {shown.state === "unavailable" && <p>{t.unknownRevision}</p>}
       {shown.state === "running" ? <p role="status">{t.running}</p> : null}
       {shown.state === "done" && outcome?.kind === "results" ? (
         <>
@@ -55,28 +58,42 @@ export function CodeRunMount({ assignmentId, read = readCodeTests, readTests, ru
   const last = useRef<CodeBlockInfo | null>(null);
   const token = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (mine: number) => {
     const result = await read(assignmentId, readTests);
-    setLoaded(result);
+    if (mine === token.current) setLoaded(result);
     return result;
   }, [assignmentId, read, readTests]);
-  useEffect(() => { void load(); }, [load]);
+  // A read and its runner belong to one editor and one assignment. Invalidate
+  // both before a late answer can replace the next revision or reopen a dialog.
+  useLayoutEffect(() => {
+    last.current = null;
+    setLoaded(null);
+    setShown(null);
+    void load(++token.current);
+    return () => { token.current += 1; };
+  }, [editor, load]);
 
   const run = useCallback(async (block: CodeBlockInfo, from: CodeTestsRead | null) => {
     last.current = block;
     const mine = ++token.current;
     setShown({ state: "running" });
-    const current = from?.kind === "ready" ? from : await load();
+    const current = from?.kind === "ready" ? from : await load(mine);
     if (mine !== token.current) return;
     if (current.kind !== "ready") { setShown({ state: "unavailable" }); return; }
     const outcome = await runner(block.code, current.tests);
-    if (mine === token.current) setShown({ state: "done", tests: current.tests, outcome });
+    if (mine === token.current) setShown({ state: "done", revisionNo: current.revisionNo, tests: current.tests, outcome });
   }, [load, runner]);
 
-  const actions = useMemo<CodeBlockActions>(() => (block) => {
+  const active = useRef<CodeBlockActions | null>(null);
+  const actions: CodeBlockActions = useMemo<CodeBlockActions>(() => (block) => {
     if (block.language !== "javascript" || !loaded || loaded.kind === "none") return [];
-    return [{ id: "run-tests", label: t.run, run: () => { void run(block, loaded); } }];
-  }, [loaded, run]);
+    return [{ id: "run-tests", label: t.run, run: () => { if (active.current === actions) void run(block, loaded); } }];
+  }, [loaded, run, editor]);
+
+  useLayoutEffect(() => {
+    active.current = actions;
+    return () => { active.current = null; };
+  }, [actions, editor]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
