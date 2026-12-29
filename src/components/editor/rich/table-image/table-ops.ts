@@ -20,7 +20,9 @@ export type TableState = {
   merges?: TableMerge[];
   /** v5: one share per column; the caller keeps them in step with the columns (host/editor/table/table-edit.ts). */
   columnWidths?: number[];
+  rowHeights?: number[];
   columnAligns?: ("left" | "center" | "right")[];
+  cellAligns?: (Cell & { horizontal?: string; vertical?: string })[];
 };
 
 export type Cell = { row: number; column: number };
@@ -67,6 +69,31 @@ export const canDeleteColumn = (t: TableState) => width(t) > 1;
 type Axis = "row" | "column";
 const span = (axis: Axis) => (axis === "row" ? "rowSpan" : "columnSpan");
 
+/** The same address map applies to inserts, deletes, drags and sorting.
+ * Deleting a merged anchor moves its alignment with its text. */
+function remap(t: TableState, axis: Axis, order: readonly (number | null)[]): TableState {
+  const { rowHeights, columnAligns, cellAligns, ...rest } = t;
+  const place = new Map(order.map((old, now) => [old, now]));
+  const heights = axis !== "row" ? rowHeights : rowHeights && order.map(old => old === null ? 0 : rowHeights[old]!);
+  const columns = axis !== "column" ? columnAligns : columnAligns && order.map(old => old === null ? "left" : columnAligns[old]!);
+  const aligns = cellAligns?.flatMap(cell => {
+    const old = cell[axis];
+    const anchor = !place.has(old) && t.merges?.some(m =>
+      m.row === cell.row && m.column === cell.column && m[span(axis)] > 1);
+    const index = place.get(anchor ? old + 1 : old);
+    return index === undefined ? [] : [{ ...cell, [axis]: index }];
+  });
+  return {
+    ...rest,
+    ...(heights?.some(Boolean) ? { rowHeights: heights } : {}),
+    ...(columns?.some(value => value !== "left") ? { columnAligns: columns } : {}),
+    ...(aligns?.length ? { cellAligns: byPosition(aligns) } : {}),
+  };
+}
+
+const indices = (t: TableState, axis: Axis) =>
+  Array.from<number, number | null>({ length: axis === "row" ? t.rows.length : width(t) }, (_, i) => i);
+
 function insertAt(t: TableState, axis: Axis, at: number): TableState {
   const spanKey = span(axis);
   const merges = (t.merges ?? []).map((m) => {
@@ -79,7 +106,9 @@ function insertAt(t: TableState, axis: Axis, at: number): TableState {
     axis === "row"
       ? [...t.rows.slice(0, at), Array.from({ length: width(t) }, () => ""), ...t.rows.slice(at)]
       : t.rows.map((r) => [...r.slice(0, at), "", ...r.slice(at)]);
-  return tidied({ ...t, rows }, merges, fills);
+  const order = indices(t, axis);
+  order.splice(at, 0, null);
+  return tidied({ ...remap(t, axis, order), rows }, merges, fills);
 }
 
 function removeAt(t: TableState, axis: Axis, at: number): TableState {
@@ -108,7 +137,7 @@ function removeAt(t: TableState, axis: Axis, at: number): TableState {
     .map((f) => (f[axis] > at ? { ...f, [axis]: f[axis] - 1 } : f));
   const next =
     axis === "row" ? rows.filter((_, i) => i !== at) : rows.map((r) => r.filter((_, i) => i !== at));
-  return tidied({ ...t, rows: next }, merges, keptFills);
+  return tidied({ ...remap(t, axis, indices(t, axis).filter(i => i !== at)), rows: next }, merges, keptFills);
 }
 
 /** Lines in another order (`order[new] = old`); a merge moves whole, so its lines must stand together in it. */
@@ -116,7 +145,7 @@ export function reorderLines(t: TableState, axis: Axis, order: readonly number[]
   const place = new Map(order.map((old, now) => [old, now]));
   const rows = axis === "row" ? order.map((old) => t.rows[old]!) : t.rows.map((r) => order.map((old) => r[old]!));
   const moved = <T extends Cell>(item: T): T => ({ ...item, [axis]: place.get(item[axis])! });
-  return tidied({ ...t, rows }, (t.merges ?? []).map(moved), (t.cellFills ?? []).map(moved));
+  return tidied({ ...remap(t, axis, order), rows }, (t.merges ?? []).map(moved), (t.cellFills ?? []).map(moved));
 }
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));
@@ -191,6 +220,9 @@ export function mergeCells(t: TableState, rect: Rect): TableState {
     row >= 0 && column >= 0 && rowSpan >= 1 && columnSpan >= 1 && row + rowSpan <= t.rows.length && column + columnSpan <= width(t);
   if (!inside || rowSpan * columnSpan < 2) return t;
   if ((t.merges ?? []).some((m) => overlaps(m, rect))) return t;
+  // Joining must not hide an alignment in a covered cell.
+  if (t.cellAligns?.some(cell => (cell.row !== row || cell.column !== column)
+      && overlaps({ ...cell, rowSpan: 1, columnSpan: 1 }, rect))) return t;
   const texts: string[] = [];
   const rows = t.rows.map((r) => r.slice());
   if (!canMergeText(t, rect)) return t;

@@ -12,6 +12,7 @@
  * Pasted HTML: an item of a nested `ul` or `ol` gets the depth of its list.
  */
 
+import { bulletMarker } from "../lists/numbering";
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
@@ -111,7 +112,14 @@ const listKeys = (editor: Editor) => ({
 
 export const BulletItemV5 = BulletItem.extend({
   addAttributes() {
-    return { ...this.parent?.(), ...levelAttribute };
+    return { ...this.parent?.(), ...levelAttribute, listStyle: {
+      default: null,
+      parseHTML: () => undefined,
+      renderHTML: (attrs: Record<string, unknown>) => {
+        const marker = bulletMarker(attrs.listStyle);
+        return marker ? { style: `list-style-type:"${marker} "` } : {};
+      },
+    } };
   },
   addKeyboardShortcuts() {
     return { ...this.parent?.(), ...listKeys(this.editor) };
@@ -120,7 +128,7 @@ export const BulletItemV5 = BulletItem.extend({
 
 export const OrderedItemV5 = OrderedItem.extend({
   addAttributes() {
-    return { ...this.parent?.(), ...levelAttribute };
+    return { ...this.parent?.(), ...levelAttribute, listStyle: addedField, start: addedField };
   },
   addKeyboardShortcuts() {
     return { ...this.parent?.(), ...listKeys(this.editor) };

@@ -165,7 +165,8 @@ describe("the fields in the steps and the replay", () => {
     const change = (pos: number, next: Record<string, unknown>) =>
       editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, ...next }));
     change(0, { columnWidths: [120, 80] });
-    change(0, LOOK);
+    const cell = { verticalAlign: "bottom", cellAligns: [{ row: 1, column: 1, horizontal: "center" }] };
+    change(0, { ...LOOK, ...cell });
     change(0, { rowHeights: null });
     change(1, { wrap: null });
     recorder.close();
@@ -176,7 +177,7 @@ describe("the fields in the steps and the replay", () => {
     const final = tiptapToCanonicalV5(editor.getJSON());
     editor.destroy();
     const replayed = await replayEvidenceSegmentsV2(zero as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(5));
-    expect(final).toMatchObject({ ok: true, doc: { nodes: [{ columnWidths: [120, 80], widthPercent: 60, align: "center", columnAligns: ["left", "right"] }, { alt: "Opis", chartSource: chart }, {}] } });
+    expect(final).toMatchObject({ ok: true, doc: { nodes: [{ ...cell, columnWidths: [120, 80], widthPercent: 60, align: "center", columnAligns: ["left", "right"] }, { alt: "Opis", chartSource: chart }, {}] } });
     expect(JSON.stringify(replayed)).toContain(sha(canonicalizeJcs((final as unknown as { doc: JcsJsonValue }).doc)));
   });
 
@@ -194,13 +195,16 @@ describe("the fields in the steps and the replay", () => {
 
   it("replays a removal signed before any of the fields, after some of them and after all", async () => {
     const work = doc(table(), image(), paragraph);
-    const look = Object.keys(LOOK);
-    for (const forget of [[], look, [...look, "columnWidths", "wrap", "chartSource"], [...look, "columnWidths", "wrap", "chartSource", "alt"], ["wrap"]]) {
+    const look = [...Object.keys(LOOK), "cellAligns", "verticalAlign"];
+    await expect(removal(work, ["wrap"])).rejects.toThrow();
+    expect(await removal(work, ["cellAligns", "verticalAlign"])).toEqual(doc(paragraph));
+    for (const forget of [[], look, [...look, "columnWidths", "wrap", "chartSource"], [...look, "columnWidths", "wrap", "chartSource", "alt"]]) {
       expect(await removal(work, forget)).toEqual(doc(paragraph));
     }
   });
 
   it("refuses a removal that leaves out a value the document holds", async () => {
+    await expect(removal(doc(table({ verticalAlign: "center" }), image(), paragraph), ["cellAligns", "verticalAlign"])).rejects.toThrow();
     await expect(removal(doc(table({ columnWidths: [40, 160] }), image(), paragraph), ["columnWidths"])).rejects.toThrow();
     await expect(removal(doc(table({ rowHeights: [0, 24] }), image(), paragraph), Object.keys(LOOK))).rejects.toThrow();
     await expect(removal(doc(table(), image(), paragraph), ["rowHeights"])).rejects.toThrow();
@@ -209,11 +213,21 @@ describe("the fields in the steps and the replay", () => {
   });
 
   it("gives each older form once, and none for a range without these atoms", () => {
+    const oldList = (start: number | null) => [...olderRemovedRangeForms(canonicalizeJcs({ content: [
+      { type: "orderedItem", attrs: { listStyle: null, start } }, { type: "bulletItem", attrs: { listStyle: null } },
+    ] }))];
+    expect(oldList(null)).toHaveLength(1);
+    expect(oldList(2)).toEqual([]);
     const forms = [...olderRemovedRangeForms(canonicalizeJcs({ content: [
       { type: "table", attrs: { columnWidths: null, title: null } }, { type: "image", attrs: { alt: null, chartSource: null, wrap: true } },
     ] }))];
-    expect(new Set(forms).size).toBe(7);
-    expect(forms.every((form) => form.includes('"wrap":true') && form.includes('"title":null'))).toBe(true);
+    // No original schema lacked columnWidths but already knew wrap.
+    expect(forms).toEqual([]);
+    const snapshots = [...olderRemovedRangeForms(canonicalizeJcs({ content: [
+      { type: "table", attrs: { columnWidths: null, title: null } }, { type: "image", attrs: { alt: null, chartSource: null, wrap: null } },
+    ] }))];
+    expect(new Set(snapshots).size).toBe(2);
+    expect(snapshots.every(form => form.includes('"title":null') && !form.includes('"wrap"'))).toBe(true);
     expect([...olderRemovedRangeForms(canonicalizeJcs({ content: [{ type: "paragraph", attrs: { align: null } }] }))]).toEqual([]);
   });
 });

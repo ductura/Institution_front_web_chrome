@@ -19,7 +19,7 @@ import { validBlockAtom } from "./extensions-v4";
 import { blockAtomToAttrs } from "./interop-v4";
 
 export type ConvertTarget = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletItem" | "orderedItem" | "quote" | "table" | `box:${BoxKind}`;
-export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableSizes" | "tableHeader" | "tableCaption" | "divider" | "tableOrigin" | "cellOrigin";
+export type Loss = "marks" | "align" | "listMarker" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableSizes" | "tableHeader" | "tableCaption" | "divider" | "tableOrigin" | "cellOrigin";
 export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "tableInvalid";
 /** Where the text of a range came from, as the sheet's record says. The cells of a table keep no such record. */
 export type OriginIn = (from: number, to: number) => "typed" | "other" | "unknown";
@@ -113,6 +113,10 @@ function linesToBlocks(state: EditorState, span: Span, lines: readonly PmNode[],
     const attrs: Record<string, unknown> = { ...(level ? { level } : {}) };
     for (const [name, value] of Object.entries(line.attrs)) {
       if (heading && name === "level") continue;
+      if ((name === "listStyle" || name === "start") && type !== line.type) {
+        if (value !== null) losses.add("listMarker");
+        continue;
+      }
       if (type.spec.attrs && name in type.spec.attrs && !(name === "level" && line.type.name === "heading")) attrs[name] = value;
       else if (value !== null && value !== 0 && line.type.name !== "heading") losses.add(name === "level" ? "level" : name === "variantGroup" ? "variant" : "align");
     }
@@ -181,6 +185,7 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
   const valid = validBlockAtom("table", { rows, header: rows.length > 1, stripes: false, landscape: false });
   if (!valid) return { blocked: "tableInvalid" };
   const losses: Loss[] = divided ? ["divider", "cellOrigin"] : ["cellOrigin"];
+  if (lines.some(line => line.attrs.listStyle != null || line.attrs.start != null)) losses.push("listMarker");
   if (lines.some((line) => some(line, (child) => child.marks.length > 0))) losses.push("marks");
   if (losesReferences(state, span, false)) losses.push("references");
   if (commentHighlightKey.getState(state)?.find(span.from, span.to).length) losses.push("comments");
@@ -194,7 +199,7 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
 }
 
 /** What a table of schema v5 says of its measures and alignment; an older one has none of these attributes. */
-const SIZES: readonly string[] = ["columnWidths", ...TABLE_LOOK_FIELDS];
+const SIZES: readonly string[] = ["columnWidths", ...TABLE_LOOK_FIELDS, "verticalAlign", "cellAligns"];
 
 /**
  * Each row becomes a paragraph "a | b", the title a paragraph above and the source one below. When a cell itself holds

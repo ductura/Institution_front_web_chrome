@@ -358,3 +358,17 @@ describe("what a conversion cannot carry", () => {
     expect(sheet.to("paragraph")).toEqual(["references"]);
   });
 });
+
+it("warns before changing list kind and never moves a numbered style to a bullet", async () => {
+  const sheet = open(5);
+  sheet.lines("Bilješka");
+  expect(sheet.to("orderedItem")).toEqual([]);
+  const { state, view } = sheet.editor;
+  view.dispatch(state.tr.setNodeMarkup(0, undefined, { ...state.doc.nodeAt(0)!.attrs, listStyle: "upperRomanDot", start: 4 }));
+  expect(sheet.to("bulletItem")).toEqual(["listMarker"]);
+  expect(sheet.editor.state.doc.nodeAt(0)!.attrs.listStyle).toBeNull();
+  expect(sheet.editor.commands.undo()).toBe(true);
+  expect(sheet.editor.state.doc.nodeAt(0)!.attrs).toMatchObject({ listStyle: "upperRomanDot", start: 4 });
+  await sheet.replays();
+  sheet.editor.destroy();
+});

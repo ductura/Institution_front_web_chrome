@@ -21,11 +21,6 @@ const vectors = JSON.parse(bytes.toString("utf8")) as {
 const sha256 = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
 const reasons = (outcome: ReturnType<typeof validateDocumentV4> | ReturnType<typeof validateDocumentV5>) =>
   outcome.ok ? [] : outcome.errors.map(({ path, code }) => [path, code]);
-/** A field the editor does not know in v4 is refused whole: any `level`. */
-const OTHER_REASON: Record<string, [string, string][]> = {
-  "v4-with-list-level-3": [["$.nodes[0].level", "UNKNOWN_FIELD"]],
-};
-
 describe("golden vectors of document v5", () => {
   it("is the server's file", () => {
     expect(sha256(bytes)).toBe("8a4efb3eb6bb7704526e074c6f3b21e3454627eafb2db60b70ecf9d4a1ad458e");
@@ -40,11 +35,11 @@ describe("golden vectors of document v5", () => {
     expect(back.ok && sha256(canonicalizeJcs(back.doc as unknown as JcsJsonValue))).toBe(expected);
   });
 
-  it.each(vectors.rejectedDocumentsV5)("refuses $name", ({ name, value, errors }) => {
-    expect(reasons(validateDocumentV5(value))).toEqual(OTHER_REASON[name] ?? errors);
+  it.each(vectors.rejectedDocumentsV5)("refuses $name", ({ value, errors }) => {
+    expect(reasons(validateDocumentV5(value))).toEqual(errors);
   });
 
-  it.each(vectors.rejectedAsV4)("refuses $name", ({ name, value, errors }) => {
-    expect(reasons(validateDocumentV4(value))).toEqual(OTHER_REASON[name] ?? errors);
+  it.each(vectors.rejectedAsV4)("refuses $name", ({ value, errors }) => {
+    expect(reasons(validateDocumentV4(value))).toEqual(errors);
   });
 });

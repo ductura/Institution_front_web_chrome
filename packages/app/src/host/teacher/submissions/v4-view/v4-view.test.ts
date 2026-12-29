@@ -9,6 +9,8 @@ import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms
 import { FIXTURE_V4 } from "../../../../../../editor-core/src/document/document/fixture-v4.ts";
 import { documentBlocks } from "../model";
 import V4Blocks from "./V4Blocks";
+import { richContent } from "../../../shared/work-paper/RichSheet";
+import examples from "../../../../../../editor-core/src/document/document/table-list-v5.vectors.json" with { type: "json" };
 import { v4ViewMessages } from "../../../shared/work-paper/messages.hr";
 
 const json = (doc: unknown) => JSON.stringify(doc);
@@ -104,4 +106,18 @@ describe("teacher's read-only view of a v4 document", () => {
   it("copy has no forbidden terms", () => {
     expect(findForbiddenTerms(JSON.stringify(v4ViewMessages))).toEqual([]);
   });
+});
+
+it("inherits each axis separately on both the submitted and replay sheets", () => {
+  const example = examples.documentsV5.find(test => test.name === "v5-table-cell-aligns")!;
+  const view = documentBlocks(json(example.value));
+  if (view.kind !== "v4" || view.document.schemaVersion !== 5) throw new Error("expected a v5 table");
+  const table = view.document.nodes[0]!;
+  if (table.type !== "table") throw new Error("expected a table");
+  for (const out of [html(json(example.value)), renderToStaticMarkup(richContent(table, 1, []))]) {
+    expect(out).toContain('style="text-align:center;vertical-align:bottom">Grad');
+    expect(out).toContain('style="text-align:center;vertical-align:middle">Udio');
+    expect(out).toContain('style="text-align:left;vertical-align:bottom">Osijek');
+    expect(out).toContain('style="text-align:right;vertical-align:top">12');
+  }
 });

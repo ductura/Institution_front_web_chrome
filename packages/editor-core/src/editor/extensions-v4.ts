@@ -28,6 +28,7 @@
  * Pasted HTML is read only when its data validates; anything else is dropped.
  */
 
+import { tableAlignment } from "../document/document/table-alignment";
 import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import Paragraph from "@tiptap/extension-paragraph";
 import type { DOMOutputSpec, NodeRange, Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
@@ -415,6 +416,7 @@ function attrsFromHtml(type: BlockAtomType, element: HTMLElement): Record<string
 }
 
 function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
+  const align = tableAlignment(fields);
   const rows = (fields.rows ?? []) as string[][];
   const cell = (r: number) => (fields.header === true && r === 0 ? "th" : "td");
   // ED-CIJELI (C-60): a merge is one cell with colspan/rowspan; the cells it covers are not drawn. Cells carry their
@@ -429,15 +431,17 @@ function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   const fills = new Map<string, string>(
     (Array.isArray(fields.cellFills) ? (fields.cellFills as { row: number; column: number; color: string }[]) : []).map((f) => [`${f.row},${f.column}`, f.color]),
   );
-  const aligns = Array.isArray(fields.columnAligns) ? fields.columnAligns : [];
   const body = rows.map((row, r) => ["tr", {}, ...row.flatMap((text, c) => {
     const key = `${r},${c}`;
     if (covered.has(key)) return [];
     const span = spanAt.get(key);
     const color = fills.get(key) ?? (fields.header === true && r === 0 && typeof fields.headerFill === "string" ? fields.headerFill : undefined);
-    const align = aligns[c];
-    const style = [color && `background-color:${color}`,
-      (align === "left" || align === "center" || align === "right") && `text-align:${align}`].filter(Boolean).join(";");
+    const { textAlign, verticalAlign } = align(r, c);
+    const style = [
+      color && `background-color:${color}`,
+      textAlign && `text-align:${textAlign}`,
+      verticalAlign && `vertical-align:${verticalAlign}`,
+    ].filter(Boolean).join(";");
     return [[cell(r), {
       "data-row": String(r), "data-col": String(c),
       ...(span && span.columnSpan > 1 ? { colspan: String(span.columnSpan) } : {}),
@@ -456,11 +460,9 @@ function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   return ["div", {}, table, ["p", { "data-table-source": "" }, sourceLine(fields.source)]] as unknown as DOMOutputSpec;
 }
 
-/** What the table is drawn from: its v4 fields and the column settings v5 adds (they stay out of `data-fields`, which v4 judges). */
+/** Only the drawing uses the extra V5 layout. Clipboard fields stay on the v4 path. */
 const drawnTable = (attrs: Record<string, unknown>) => ({
-  ...blockAtomFromAttrs("table", attrs),
-  ...(Array.isArray(attrs.columnAligns) ? { columnAligns: attrs.columnAligns } : {}),
-  ...(Array.isArray(attrs.columnWidths) ? { columnWidths: attrs.columnWidths } : {}),
+  ...blockAtomFromAttrs("table", attrs, 5),
 });
 
 const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => DOMOutputSpec>> = {

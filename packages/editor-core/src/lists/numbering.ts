@@ -12,8 +12,10 @@
 // is numbered from 1, never refused. Without `levels` (v1 to v4) a level is
 // ignored and the result is exactly the v4 numbering.
 
+import { MAX_LIST_START } from "../document/document/schema";
+
 /** A top-level block as numbering sees it. */
-export type NumberedBlock = { type: string; level?: unknown };
+export type NumberedBlock = { type: string; level?: unknown; listStyle?: unknown; start?: unknown };
 
 /** The deepest level a list item can have (document v5). */
 export const MAX_NUMBERING_LEVEL = 8;
@@ -36,8 +38,19 @@ export function orderedListNumbers(
       counters[level] = 0;
       return null;
     }
-    counters[level]! += 1;
-    return label(counters[level]!, level);
+    const start = options.levels ? block.start : null;
+    counters[level] = typeof start === "number" && Number.isSafeInteger(start) && start >= 1 && start <= MAX_LIST_START
+      ? start : (options.levels ? counters[level]! % MAX_LIST_START : counters[level]!) + 1;
+    const n = counters[level]!;
+    switch (options.levels && block.listStyle) {
+      case "decimalDot": return `${n}.`;
+      case "decimalParen": return `${n})`;
+      case "lowerLetterParen": return `${wordLetters(n)})`;
+      case "upperLetterDot": return `${wordLetters(n).toUpperCase()}.`;
+      case "lowerRomanDot": return `${roman(n)}.`;
+      case "upperRomanDot": return `${roman(n).toUpperCase()}.`;
+      default: return label(n, level);
+    }
   });
 }
 
@@ -60,6 +73,14 @@ function letters(position: number): string {
   return out;
 }
 
+/** Word's letter counters repeat one letter. §2.17 starts over after 30 z's. */
+export const letterPosition = (position: number) => (position - 1) % (26 * 30) + 1;
+
+function wordLetters(position: number): string {
+  const index = letterPosition(position) - 1;
+  return String.fromCharCode(97 + index % 26).repeat(Math.floor(index / 26) + 1);
+}
+
 const ROMAN: readonly [number, string][] = [
   [1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"],
   [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"],
@@ -76,4 +97,15 @@ function roman(position: number): string {
     }
   }
   return out;
+}
+
+/** The bullet of one V5 item. An explicit marker overrides the default at its level. */
+export function bulletMarker(style: unknown, level?: unknown): string | undefined {
+  switch (style) {
+    case "disc": return "•";
+    case "circle": return "◦";
+    case "square": return "▪";
+    case "dash": return "–";
+    default: return level ? ["•", "◦", "▪"][listLevelOf(level) % 3] : undefined;
+  }
 }
