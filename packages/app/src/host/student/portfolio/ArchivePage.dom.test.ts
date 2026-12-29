@@ -71,6 +71,8 @@ describe("Moja arhiva", () => {
     expect(dates).toEqual([t.undecided, t.dateUnavailable, t.deletesOn("29. 2. 2028.")]);
     expect(dates[2]).toContain("UTC");
     expect([...host.querySelectorAll("p")].filter(p => p.textContent === t.retentionScope)).toHaveLength(1);
+    expect(host.textContent).toContain(submitText.retention.versions);
+    expect(host.textContent).toContain(submitText.retention.partial);
   });
 
   it("says a day of deletion once for a year that shares it, and for each work when they differ", async () => {

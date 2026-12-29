@@ -15,6 +15,7 @@ import { appearanceOpen, openAppearance, useAppearanceOpen, useReplayDisplay } f
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
 import { shownRecord } from "./shown-record";
+import { studioParagraph } from "../../shared/studio-paragraph";
 import { lookKinds, lookOfPin, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog, ScopeDialog, type ScopeChoice } from "./PartDialogs";
@@ -385,6 +386,9 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   const anchors = useMemo(() => anchorDocument
     ? reviewAnchors(record, anchorDocument, submissions, placed.discussed, shownOf) : [],
   [anchorDocument, record, submissions, placed.discussed, shownOf]);
+  const reviewList = useMemo(() => submitted === null && anchorDocument && perspective && placed.discussed.length
+    ? { role: perspective, revisions: placed.discussed, total: player.total, kinds, sources: sourceLog } : undefined,
+  [submitted, anchorDocument, perspective, placed.discussed, player.total, kinds, sourceLog]);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
     const resized = () => setLaneWidth(window.innerWidth);
@@ -656,6 +660,15 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   // frame follows the app's own theme.
   const { tint, setTint, zoom, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [paragraphId, setParagraphId] = useState<string | null>(null);
+  const studio = useMemo(() => {
+    if (!paragraphId) return null;
+    const link = studioParagraph(record, paragraphId);
+    if (!link) return null;
+    const origin = shownOf(link.origin);
+    const edit = link.edit && shownOf(link.edit.index);
+    if (edit === origin) return null;
+    return { origin, edit, anotherImport: link.edit?.anotherImport };
+  }, [record, paragraphId, shownOf]);
   const [hunt, setHunt] = useState<string | null>(null);
   const [without, setWithout] = useState<{ change: number; at: number } | null>(null);
   const needsReports = paragraphId !== null || hunt !== null || without !== null;
@@ -1132,7 +1145,10 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   const paragraphChanges = paragraphId === null ? [] : paragraphHistory.flatMap((e) => {
     if (e.entry !== "change") return [];
     const words = groupWords({ first: e.index, last: e.index, ...(e.footnotes && { footnotes: e.footnotes }) }, e.index, changedParagraphs(new Map([[paragraphId, [e]]])));
-    return [{ index: e.index, kind: kinds.get(e.index) ?? "type" as const, removed: words.removed, inserted: words.inserted, annotation: annotationLabel(e), level: levelOf(e) }];
+    const studioNote = studio?.origin === e.index ? dm.studioOrigin : studio?.edit === e.index
+      ? studio.anotherImport ? dm.studioNextImport : dm.studioTextChange : null;
+    const level = [levelOf(e), studioNote].filter(Boolean).join(" ") || null;
+    return [{ index: e.index, kind: kinds.get(e.index) ?? "type" as const, removed: words.removed, inserted: words.inserted, annotation: annotationLabel(e), level }];
   });
   // Tab stays in the open window (WCAG 2.4.3): from its last control it goes to the first, and back.
   const keepFocusIn = (e: KeyboardEvent<HTMLElement>) => {
@@ -1543,6 +1559,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
         <div className={styles.top}>
         {tabs}
         <Made sourceHistory={sourceHistory}
+          readings={replayCurrent ? { current: replayCurrent, events: sourceLog, record } : undefined}
           showPhases={continuousRecord}
           sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
           chosen={panelPlace} onChoose={chooseSession}
@@ -1720,7 +1737,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
+      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);
@@ -1843,6 +1860,8 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       <div className={styles.folds}>
         <Story player={record} sessions={sessions} work={work}
+          chronology={!sample && replayCurrent ? { entries: player.entries, sources: sourceLog, shownOf, submissions, sent,
+            documentId: currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined, current: replayCurrent } : undefined}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
             {rail}

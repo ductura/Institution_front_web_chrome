@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { canonicalizeJcs } from "@/domain/forensics/jcs";
 
 import { checkEvidenceExport } from "./export-check";
-import { readStoredZip } from "./export-zip";
+import { MAX_EXPORT_ZIP_ENTRIES, readStoredZip } from "./export-zip";
 import { exportFixture, storedZip } from "./export.fixture";
 import { sha256Hex } from "./log-crypto";
 
@@ -11,6 +12,10 @@ const rezip = (files: Map<string, Uint8Array>) =>
   storedZip(["manifest.json", ...[...files.keys()].filter((n) => n !== "manifest.json").sort()].map((name) => ({ name, data: files.get(name)! })));
 
 describe("readStoredZip", () => {
+  it("allows all metadata alongside 10 000 segments and receipts", () => {
+    expect(MAX_EXPORT_ZIP_ENTRIES).toBe(2 * 10_000 + 5 + 1 + 1);
+  });
+
   it("refuses more files than the caller's format holds", () => {
     const zip = storedZip(["a.json", "b.json", "c.json"].map((name) => ({ name, data: encoder.encode(name) })));
     expect(readStoredZip(zip, 3)?.size).toBe(3);
@@ -111,7 +116,6 @@ describe("checkEvidenceExport", () => {
     chain.segments = chain.segments.slice(0, 1);
     chain.receipts = chain.receipts.slice(0, 1);
     // The manifest is rewritten too, so only the chain is wrong.
-    const { canonicalizeJcs } = await import("@/domain/forensics/jcs");
     files.set("paket.json", encoder.encode(canonicalizeJcs(chain as never)));
     const manifest = JSON.parse(new TextDecoder().decode(files.get("manifest.json"))) as { files: { name: string; sha256: string; bytes: number }[] };
     for (const line of manifest.files) {
@@ -137,7 +141,6 @@ describe("checkEvidenceExport", () => {
     const { files } = await exportFixture({ initialDocument: "present" });
     const chain = JSON.parse(new TextDecoder().decode(files.get("paket.json"))) as { initialDocument: string | null };
     chain.initialDocument = null;
-    const { canonicalizeJcs } = await import("@/domain/forensics/jcs");
     files.set("paket.json", encoder.encode(canonicalizeJcs(chain as never)));
     const manifest = JSON.parse(new TextDecoder().decode(files.get("manifest.json"))) as { files: { name: string; sha256: string; bytes: number }[] };
     for (const line of manifest.files) {
@@ -154,5 +157,33 @@ describe("checkEvidenceExport", () => {
     expect(await checkEvidenceExport(storedZip([{ name: "a.json", data: encoder.encode("{}") }]))).toEqual({ kind: "notExport" });
     const { zip } = await exportFixture();
     expect(await checkEvidenceExport(zip, async () => false)).toEqual({ kind: "unsupported" });
+  });
+});
+
+describe("an optional event-disputes file", () => {
+  const format = "ductura.event-disputes.v1";
+  const first = { id: "00000000-0000-4000-8000-000000000001", eventId: "pastes/0", kind: "dispute",
+    text: "Ogledni privatni prigovor", createdAt: "2026-12-09T09:15:00.000Z" };
+  const last = { ...first, kind: "amendment", id: "00000000-0000-4000-8000-000000000002",
+    eventId: "summary/v1/2/sessions", text: "😀".repeat(1000) };
+
+  it("accepts both kinds in the same minute without returning private content or a count", async () => {
+    const { zip, files } = await exportFixture({ initialDocument: "present", disputes: { format, records: [first, last] } });
+    expect(await checkEvidenceExport(zip)).toEqual({ kind: "verified", segments: 2, sha256: await sha256Hex(zip) });
+    files.delete("prigovori.json");
+    expect(await checkEvidenceExport(rezip(files))).toMatchObject({ kind: "problem", part: "files" });
+  });
+
+  it.each([
+    encoder.encode("\uFEFF" + canonicalizeJcs({ format, records: [first] })),
+    null, { format, records: [] }, { format: "other", records: [first] }, { format, records: [first], extra: 1 },
+    { format, records: [first, first] }, { format, records: [null] },
+    { format, records: [first, { ...last, createdAt: "2026-12-09T09:14:00.000Z" }] },
+    ...[{ id: "abc" }, { actor: "ana" }, { kind: "resolved" }, { text: " " }, { text: last.text + "x" },
+      { eventId: " " }, { createdAt: "2026-12-09T09:15:12.000Z" }, { createdAt: "2026-02-31T09:15:00.000Z" }]
+      .map(change => ({ format, records: [{ ...first, ...change }] })),
+  ])("refuses malformed records even with a matching file list (%#)", async disputes => {
+    const { zip } = await exportFixture({ segments: 0, disputes });
+    expect(await checkEvidenceExport(zip)).toEqual({ kind: "problem", part: "disputes", sha256: await sha256Hex(zip) });
   });
 });

@@ -7,6 +7,7 @@ export const sourceFormHr = {
   family: "Prezime", given: "Ime", name: "Naziv organizacije", acronym: "Kratica",
   remove: "Ukloni", author: "Autor", editor: "Urednik",
   title: "Naslov", year: "Godina izdanja", place: "Mjesto izdanja", publisher: "Nakladnik",
+  journalHint: "Ako uredništvo ili naknade nisu jasno navedeni ili časopis jamči objavu bez recenzije, zatražite pomoć knjižničara. Na stranici izdavača provjerite je li članak povučen.",
   journal: "Časopis", volume: "Svezak", issue: "Broj", pages: "Stranice", bookTitle: "Naslov knjige",
   url: "Mrežna adresa", accessed: "Datum pristupa", dateHint: "GGGG-MM-DD",
   required: "Ispunite ovo polje.", invalidText: "Provjerite znakove i duljinu unosa.",

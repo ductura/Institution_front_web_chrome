@@ -28,6 +28,7 @@ for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) {
     const limit = "Točan trenutak promjene nije poznat.";
     await paragraph.press("Enter");
     await moment.getByRole("button", { name: "Pronađi trenutak promjene" }).press("Enter");
+    await moment.getByRole("button", { name: "Suzi izbor" }).press("Enter");
     for (let i = 0; i < 3 && await moment.locator("[data-state]").count(); i++) {
       const shown = await moment.locator("[data-state]").innerText();
       await moment.getByRole("button", { name: shown.includes("anketi") ? "Već je tu" : "Još nije tu" }).press("Enter");

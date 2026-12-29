@@ -19,6 +19,7 @@ import { chapterHomes, chapterRows, type ChapterInput } from "../chapter-tracks"
 import { KindIcon } from "../KindIcon";
 import { lineageOf } from "../text-lineage";
 import { ChapterGrid, type ChapterActions } from "./ChapterGrid";
+import { SessionReadings, type Readings } from "./SessionReadings";
 import { activityDays, chartColumns, gridRows, sessionColumns, type MadeInput } from "./grid";
 import { madeMessages as m } from "./messages.hr";
 import { useThreads } from "./SessionContext";
@@ -46,6 +47,7 @@ function ChartLegend({ columns }: { columns: readonly Column[] }) {
 
 export type MadeProps = MadeInput & ChapterActions & {
   showPhases?: boolean;
+  readings?: Readings | undefined;
   /** The finished work, and the work around a change, for the chapters. */
   nodes: readonly DocumentNodeV3[]; blocksBefore: ChapterInput["blocksBefore"]; blocksAt: ChapterInput["blocksAt"];
   total: number; sourceCounts: readonly ReadonlySet<string>[]; sourceHistory: ReactNode;
@@ -57,7 +59,7 @@ export type MadeProps = MadeInput & ChapterActions & {
   toolbar?: ReactNode;
 };
 
-export function Made({ showPhases, sourceCounts, sourceHistory, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
+export function Made({ readings, showPhases, sourceCounts, sourceHistory, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
   const threads = useThreads();
   const most = useMostColumns();
   const grouping = useId();
@@ -163,6 +165,7 @@ export function Made({ showPhases, sourceCounts, sourceHistory, changes, spans, 
           ) } : {})} />
       </div>
       <ChartLegend columns={columns} />
+      {readings && session && <SessionReadings scope={readings} rows={rows} span={spans[session.index]!} onOpen={chapter.onOpen} />}
       {sourceHistory}
       </div>
       {period !== null && !bySession && periods.groups[period] && (

@@ -1,6 +1,8 @@
 // WEB-2109 (PARITET Predaja E-10 / PD-3): the words of step 4, as the prototype and INVENTAR-student have them.
 import { pluralHr } from "@/lib/i18n/hr";
 
+import { archiveScope, recordLimitsMessages } from "../../../shared/record-limits/messages.hr";
+
 export const submitText = {
   retention: {
     title: "Koliko se dugo čuva rad?",
@@ -25,8 +27,8 @@ export const submitText = {
     unavailable: "Datum brisanja u arhivi trenutačno nije dostupan.",
     undecided: "Arhiva ne navodi datum brisanja rada.",
     scheduled: (day: string) => `Arhiva navodi ${day} (UTC) kao planirani datum brisanja rada.`,
-    versions: "Arhiva ne navodi koliko će se verzija čuvati.",
-    partial: "Ako se sačuva samo dio zapisa, promjene u tom dijelu ne moraju odražavati tijek cijelog rada.",
+    versions: archiveScope,
+    partial: recordLimitsMessages.partial,
   },
   panelTitle: "Predaja",
   noLonger: "Nakon predaje tekst ovog rada više nije moguće mijenjati.",

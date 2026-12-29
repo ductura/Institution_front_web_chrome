@@ -37,6 +37,8 @@ for (const [role, width] of [["student", 360], ["teacher", 1440]] as const) for 
     let dialog = await openParagraph();
     await dialog.getByRole("button", { name: "Pronađi trenutak promjene" }).focus();
     await page.keyboard.press("Enter");
+    await check("r42-odabir");
+    await dialog.getByRole("button", { name: "Suzi izbor" }).press("Enter");
     await check("r42-pitanje");
     while (await dialog.locator("[data-state]").count() > 0) {
       const there = (await dialog.locator("[data-state]").textContent())!.includes("anketi");

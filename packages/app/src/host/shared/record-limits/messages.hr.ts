@@ -1,3 +1,5 @@
+export const archiveScope = "Arhiva ne navodi koliko će se verzija čuvati ni koliko se dugo čuvaju podaci o vremenu pojedinih promjena.";
+
 /** Named so that a screen which already says exactly what is taken from the clipboard can leave this line out. */
 const clipboard = "međuspremnik, osim onoga što student zalijepi";
 
@@ -23,5 +25,6 @@ export const recordLimitsMessages = {
     "zašto je nešto promijenjeno ni koliko je truda uloženo",
     "što znači stanka, brzina pisanja ili velik umetak. Stanka i nalet teksta nisu znak da je nešto pogrešno",
   ],
+  partial: "Ako se sačuva samo dio zapisa, promjene u tom dijelu ne moraju odražavati tijek cijelog rada.",
   person: "Odluku donosi čovjek: nastavnik, nakon razgovora sa studentom.",
 };

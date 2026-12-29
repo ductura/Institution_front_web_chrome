@@ -31,6 +31,8 @@ it("reads only on demand, matches both identifiers, and distinguishes missing, u
   expect(rule).not.toHaveBeenCalled();
   expect(fold.textContent).toContain(t.partial);
   expect(fold.textContent).toContain(t.versions);
+  expect(fold.textContent).toContain("Arhiva ne navodi koliko će se verzija čuvati");
+  expect(fold.textContent).toContain("koliko se dugo čuvaju podaci o vremenu pojedinih promjena");
   for (const [result, line] of [
     [{ kind: "denied" }, t.unavailable],
     [{ kind: "unavailable" }, t.unavailable],
