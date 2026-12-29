@@ -66,6 +66,7 @@ import { chapterPlayback } from "./chapter-tracks";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
+import { ReplayContents } from "./ReplayContents";
 import { StepComparison } from "./StepComparison";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
@@ -1491,6 +1492,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
         {target !== null && start === null && <p role="note" className={replayStyles.meta}>{m.targetMissing}</p>}
         {damaged && <p className={replayStyles.meta}><span data-replay-boundary="">{checked}</span></p>}
       </div>}
+      {replayCurrent && replayCurrent() && <ReplayContents record={record} />}
       {spans.length === 0 ? <>{tabs}{opening}{brief}{sourceHistory}</> : (
         <div className={styles.top}>
         {tabs}
