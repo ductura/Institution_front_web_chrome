@@ -101,7 +101,7 @@ import {
 } from "./model";
 import { Help } from "./Help";
 import { Search } from "./SearchDialog";
-import { buildSearchIndex } from "./search";
+import { buildSearchIndex, searchChapters } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { newParagraphs } from "./new-paragraph";
 import { originsAt, originsBefore } from "./sheet";
@@ -786,7 +786,17 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
     if (popOpen) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
   }, [popOpen]);
 
-  const [initialQuery, setInitialQuery] = useState("");
+  const chapterNames = useMemo(() => dialog === "search" ? searchChapters(chapters) : null, [chapters, dialog]);
+  // The chosen query lives only while reading this record in this window.
+  const owner = useMemo(() => ({ record, perspective, submitted, positionKey, positionSession }), [record, perspective, submitted, positionKey, positionSession]);
+  const [lookup, setLookup] = useState<{ owner: typeof owner; query: string } | null>(null);
+  const ownLookup = lookup?.owner === owner;
+  useEffect(() => {
+    if (lookup && !ownLookup) {
+      setLookup(null);
+      setDialog(open => open === "search" ? null : open);
+    }
+  }, [lookup, ownLookup]);
   const searchFrom = useRef<HTMLElement | null>(null);
   const theme = useSheetTheme();
   if (nodes === null) return <p className={replayStyles.state} role="alert">{t.unavailable}</p>;
@@ -871,9 +881,19 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
   // REP-4: the search reads the record up to its last step, the submission cut, and finds what was taken out as well.
   // The control the search was opened from; the window opens from it when a result is chosen (the window's own opener is `fromRef`).
-  const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null, query = "") => { setInitialQuery(query); setPlaying(false); searchFrom.current = from; setDialog("search"); };
+  const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null, query = popOpen && ownLookup ? lookup.query : "") => {
+    setLookup({ owner, query });
+    setPlaying(false);
+    searchFrom.current = from;
+    setDialog("search");
+  };
   const openHelp = () => { setPlaying(false); setDialog("help"); };
-  const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
+  const jumpFromSearch = (to: number, query: string) => {
+    setLookup({ owner, query });
+    setScoped(null);
+    showPop(searchFrom.current);
+    seek(to);
+  };
   const seek = (to: number | null) => {
     clock.current = null;
     headingAt.current = null;
@@ -1126,6 +1146,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
     playRef.current?.focus({ preventScroll: true });
   };
   const closePop = () => {
+    setLookup(null);
     if (hunt !== null) { setHunt(null); choose(null); }
     const place = placeBefore.current;
     setQuick(0);
@@ -1387,7 +1408,9 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
         <PracticeDialog key={n} step={n} text={practiceText(nodes, replaySources(currentDocument))} moments={examples}
           readStep={readPractice} onClose={closeDialog} />
       )}
-      {dialog === "search" && <Search initialQuery={initialQuery} index={searchIndex} kinds={kinds} placeOf={placeOf} onJump={jumpFromSearch} onClose={closeDialog} />}
+      {dialog === "search" && ownLookup && <Search initialQuery={lookup.query} index={searchIndex} kinds={kinds}
+        placeOf={id => pm.place(chapterNames?.get(id) ?? chapterOf?.(id) ?? null, ordinalIn(finalNodes, id))}
+        onJump={jumpFromSearch} onClose={() => { setLookup(null); closeDialog(); }} />}
       {dialog === "help" && <Help onClose={closeDialog} />}
       {dialog === "legend" && <Legend onClose={closeDialog} />}
       {dialog === "scope" && <ScopeDialog value={scopeValue} choices={scopeChoices} onPick={pickScope} onClose={closeDialog} />}

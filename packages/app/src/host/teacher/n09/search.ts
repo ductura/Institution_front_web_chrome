@@ -7,7 +7,27 @@
  * after the submission is ever found. No time of any kind: only the order of the changes (D-24, D-56).
  */
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import { searchMessages as sm } from "./search.messages.hr";
 import type { Histories } from "./video";
+
+// Read the finished headings in document order, independently of when each
+// was written. A nested heading takes precedence over the enclosing one.
+export function searchChapters(chapters: readonly { label: string; ids: ReadonlySet<string> }[]) {
+  const count = new Map<string, number>();
+  const seen = new Map<string, number>();
+  const names = new Map<string, string>();
+  const key = (name: string) => name.normalize("NFC").toLocaleLowerCase("hr");
+  for (const { label } of chapters) count.set(key(label), (count.get(key(label)) ?? 0) + 1);
+  for (const { label, ids } of chapters) {
+    const title = key(label);
+    const order = (seen.get(title) ?? 0) + 1;
+    seen.set(title, order);
+    const total = count.get(title)!;
+    const name = total === 1 ? label : sm.sameTitle(label, order, total);
+    for (const id of ids) names.set(id, name);
+  }
+  return names;
+}
 
 export type SearchKind = "added" | "removed";
 

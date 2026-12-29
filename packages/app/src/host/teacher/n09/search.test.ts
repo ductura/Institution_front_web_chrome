@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
-import { buildSearchIndex, fold, normalizeQuery, snippet } from "./search";
+import { buildSearchIndex, fold, normalizeQuery, searchChapters, snippet } from "./search";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, before: string | null, after: string | null, removed: string, inserted: string, source: Source = "editor"): ParagraphHistoryEntry =>
@@ -121,4 +121,16 @@ describe("snippet", () => {
     expect(s.after).toHaveLength(40);
     expect(snippet({ text: "kratko", at: 0, len: 3 })).toEqual({ before: "", match: "kra", after: "tko", cutBefore: false, cutAfter: false });
   });
+});
+
+it("numbers equal titles in document order without relabelling a nested or deleted paragraph", () => {
+  const names = searchChapters([
+    { label: "Bilješke", ids: new Set(["h1", "first", "child"]) },
+    { label: "Sažetak", ids: new Set(["child"]) },
+    { label: "BILJEŠKE", ids: new Set(["h2", "second"]) },
+  ]);
+  expect(names.get("first")).toBe("Bilješke (1 od 2)");
+  expect(names.get("child")).toBe("Sažetak");
+  expect(names.get("second")).toBe("BILJEŠKE (2 od 2)");
+  expect(names.has("deleted")).toBe(false);
 });
