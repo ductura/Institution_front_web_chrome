@@ -44,6 +44,13 @@ export function AssistantRulesView({ view, noticeHref, declarationHref, onDeclar
           )}
         </> : null}
       </div>
+      {view.kind === "rules" && view.example && (
+        <div data-statement-example="">
+          <p className={styles.policy}><strong>{t.exampleTitle}</strong></p>
+          <p className={styles.policy}>„{view.example}”</p>
+          <p className={styles.muted}>{t.exampleNote}</p>
+        </div>
+      )}
       <p className={styles.muted}>{t.outside}</p>
       <div className={styles.links}>
         <a className={styles.btn} href={noticeHref}>{t.readNotice}</a>
