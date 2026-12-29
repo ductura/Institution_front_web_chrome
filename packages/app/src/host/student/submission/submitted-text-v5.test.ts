@@ -49,3 +49,22 @@ describe("v5 list levels in the submitted readers", () => {
     expect(documentBlocks(JSON.stringify(bad)).kind).toBe("unreadable");
   });
 });
+
+it("shows explicit starts, styles and a new list boundary in a student's submitted v5 text", () => {
+  const nodes = [
+    { ...item(0, "orderedItem", "zadnji"), start: 32767 },
+    { ...item(1, "orderedItem", "iznimka", 1), listStyle: "upperRomanDot", start: 4 },
+    item(2, "orderedItem", "iza granice"),
+    { ...item(3, "orderedItem", "novi"), start: 1 },
+    item(4, "orderedItem", "nastavak"),
+  ];
+  expect(submittedBlocksOf({ ...v5, nodes })?.map(block => block.number)).toEqual(["32767.", "IV.", "1.", "1.", "2."]);
+});
+
+it("keeps all four explicit bullet shapes and the implicit level's marker in v5", () => {
+  const nodes = ["disc", "circle", "square", "dash"].map((listStyle, i) => ({
+    ...item(i, "bulletItem", "tekst", 1), listStyle,
+  }));
+  expect(submittedBlocksOf({ ...v5, nodes: [...nodes, item(4, "bulletItem", "tekst", 2)] })?.map(b => b.bullet))
+    .toEqual(["•", "◦", "▪", "–", "▪"]);
+});

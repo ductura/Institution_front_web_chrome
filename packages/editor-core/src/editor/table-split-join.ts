@@ -43,7 +43,7 @@ export function tableStructureRefusal(
   // A single table has only one caption, source and header. Never discard the
   // second table's labels, explicit header colour or a different layout.
   if (other.title || other.source || other.headerFill ||
-      ["landscape", "stripes", "widthPercent", "align", "columnWidths", "columnAligns"]
+      ["landscape", "stripes", "widthPercent", "align", "columnWidths", "columnAligns", "verticalAlign"]
         .some(key => JSON.stringify(attrs[key]) !== JSON.stringify(other[key]))) return "metadata";
   return referenced(doc, other.nodeId.toLowerCase()) ? "reference" : null;
 }
@@ -60,20 +60,21 @@ function section(attrs: Attrs, start: number, end: number) {
     ...attrs, rows: attrs.rows.slice(start, end),
     merges: coordinates(attrs.merges, start, end),
     cellFills: coordinates(attrs.cellFills, start, end),
+    cellAligns: coordinates(attrs.cellAligns, start, end),
     rowHeights: heights?.some(Boolean) ? heights : null,
     ...(start ? { nodeId: null, header: false, headerFill: null, title: null, source: null } : {}),
   };
 }
 
 function joined(first: Attrs, other: Attrs) {
-  const append = (key: "merges" | "cellFills") => {
+  const append = (key: "merges" | "cellFills" | "cellAligns") => {
     const items = (other[key] ?? []).map((item: Coordinate) => ({ ...item, row: item.row + first.rows.length }));
     return items.length ? [...(first[key] ?? []), ...items] : first[key];
   };
   const heights = (attrs: Attrs) => attrs.rowHeights ?? attrs.rows.map(() => 0);
   return {
     ...first, rows: [...first.rows, ...other.rows],
-    merges: append("merges"), cellFills: append("cellFills"),
+    merges: append("merges"), cellFills: append("cellFills"), cellAligns: append("cellAligns"),
     rowHeights: first.rowHeights || other.rowHeights ? [...heights(first), ...heights(other)] : null,
   };
 }

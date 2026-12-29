@@ -1,12 +1,14 @@
 // LM-E1-WEB: a work as a .docx built in the browser, without a server. A pure function of the canonical document,
 // the citation style, the title page Lekta composed and the pictures; the same input gives the same bytes. What it
 // cannot write refuses the export with a reason, it is never left out.
+import { letterPosition } from "../../../../../editor-core/src/lists/numbering";
+import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type {
   DocumentNodeV4, InlineNodeV4, MarkV4, TableNode, ImageNode,
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS, type CaptionPlaces } from "../page-format/caption-places";
-import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
 import { INDENT_STEP_TWIPS, LIST_BASE_TWIPS, LIST_HANG_TWIPS } from "../../../../../editor-core/src/lists/indent-step.ts";
 import type { TexCitations } from "../stem/latex";
 import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
@@ -145,6 +147,7 @@ const sourceOf = (source: string | undefined): string => (source ? styled("Capti
 const line = (side: string): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
 
 function table(node: TableNode, ctx: Ctx): string {
+  const alignment = tableAlignment(node);
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
   const tableWidth = node.widthPercent === undefined ? ctx.textWidth : Math.round(ctx.textWidth * node.widthPercent / 100);
   const widths = node.columnWidths ?? Array<number>(columns).fill(1);
@@ -173,6 +176,8 @@ function table(node: TableNode, ctx: Ctx): string {
     let cells = "";
     for (let c = 0; c < columns;) {
       const merge = node.merges?.find((m) => r >= m.row && r < m.row + m.rowSpan && c >= m.column && c < m.column + m.columnSpan);
+      const { textAlign, verticalAlign } = alignment(merge?.row ?? r, c);
+      const verticalCell = verticalAlign ? `<w:vAlign w:val="${verticalAlign === "middle" ? "center" : verticalAlign}"/>` : "";
       const span = merge?.columnSpan ?? 1;
       const origin = !merge || (merge.row === r && merge.column === c);
       const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color
@@ -184,8 +189,8 @@ function table(node: TableNode, ctx: Ctx): string {
       // A merged heading cell carries the line in the last row it reaches.
       const underHeading = three && node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
       cells += `<w:tc><w:tcPr><w:tcW w:w="${gridWidth(c, span)}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
-        + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
-        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", (whole && r < firstWhole ? "<w:keepLines/>" : "") + (node.columnAligns?.[c] && node.columnAligns[c] !== "left" ? `<w:jc w:val="${node.columnAligns[c]}"/>` : ""))}</w:tc>`;
+        + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}${verticalCell}</w:tcPr>`
+        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", (whole && r < firstWhole ? "<w:keepLines/>" : "") + (textAlign ? `<w:jc w:val="${textAlign}"/>` : ""))}</w:tc>`;
       c += span;
     }
     const minHeight = node.rowHeights?.[r] ?? 0;
@@ -288,34 +293,48 @@ function titleBlocks(model: TitlePageModel): string {
 /** numId 1 is the bullets; every restart of a numbered list is one more number with its own starts. */
 function numberLists(places: readonly ListPlace[]) {
   const starts: number[][] = [];
+  const explicit: NonNullable<ListPlace>[] = [];
+  let resume = false;
   const used = LIST_LEVELS.map(() => 0);
   const counts = LIST_LEVELS.map(() => 0);
   const ids = places.map((place) => {
     if (!place) { counts.fill(0); return 0; }
     counts.fill(0, place.level + 1);
     counts[place.level] = place.number;
+    // A one-item override must not alter an adjacent item's default style.
+    if (place.marker) {
+      resume = true;
+      return -explicit.push(place);
+    }
     if (!place.ordered) return 1;
     const current = starts.at(-1);
     const next = used[place.level] ? used[place.level]! + 1 : current?.[place.level];
-    if (next !== place.number) {
-      starts.push(counts.map((n, level) => (level === place.level ? place.number : n + 1)));
+    if (resume || place.restart || next !== place.number) {
+      resume = false;
+      starts.push(counts.map((n, level) => (level === place.level ? place.number : n % MAX_LIST_START + 1)));
       used.fill(0);
     }
     used[place.level] = place.number;
     used.fill(0, place.level + 1);
     return starts.length + 1;
   });
-  return { ids, starts };
+  return { ids: ids.map(id => id < 0 ? starts.length + 1 - id : id), starts, explicit };
 }
 
-function numberingXml(starts: readonly number[][]): string {
-  const level = (i: number, format: string, text: string) =>
-    `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:pPr><w:ind w:left="${LIST_BASE_TWIPS + INDENT_STEP_TWIPS * i}" w:hanging="${LIST_HANG_TWIPS}"/></w:pPr></w:lvl>`;
+function numberingXml({ starts, explicit }: ReturnType<typeof numberLists>): string {
+  const level = (i: number, format: string, text: string, first = 1) =>
+    `<w:lvl w:ilvl="${i}"><w:start w:val="${first}"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:pPr><w:ind w:left="${LIST_BASE_TWIPS + INDENT_STEP_TWIPS * i}" w:hanging="${LIST_HANG_TWIPS}"/></w:pPr></w:lvl>`;
   const bullets = LIST_LEVELS.map((i) => level(i, "bullet", ["•", "◦", "▪"][i % 3]!)).join("");
   const decimals = LIST_LEVELS.map((i) => level(i, ["decimal", "lowerLetter", "lowerRoman"][i % 3]!, `%${i + 1}${i % 3 === 1 ? ")" : "."}`)).join("");
   const nums = starts.map((from, i) =>
     `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/>${LIST_LEVELS.map((l) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${from[l]}"/></w:lvlOverride>`).join("")}</w:num>`).join("");
-  return `${HEAD}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0">${bullets}</w:abstractNum><w:abstractNum w:abstractNumId="1">${decimals}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums}</w:numbering>`;
+  const marked = explicit.map((item, index) => {
+    const n = item.format?.endsWith("Letter") ? letterPosition(item.number) : item.ordered ? item.number : 1;
+    return `<w:num w:numId="${starts.length + 2 + index}"><w:abstractNumId w:val="${item.ordered ? 1 : 0}"/>`
+      + `<w:lvlOverride w:ilvl="${item.level}"><w:startOverride w:val="${n}"/>`
+      + `${level(item.level, item.format!, item.text!, n)}</w:lvlOverride></w:num>`;
+  }).join("");
+  return `${HEAD}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0">${bullets}</w:abstractNum><w:abstractNum w:abstractNumId="1">${decimals}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums}${marked}</w:numbering>`;
 }
 
 function stylesXml(): string {
@@ -408,7 +427,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
     part("word/_rels/document.xml.rels", relations(ctx.rels.map(relationXml))),
     ...(ctx.footnoteRels.length > 0 ? [part("word/_rels/footnotes.xml.rels", relations(ctx.footnoteRels.map(relationXml)))] : []),
     part("word/styles.xml", stylesXml()),
-    part("word/numbering.xml", numberingXml(lists.starts)),
+    part("word/numbering.xml", numberingXml(lists)),
     part("word/footnotes.xml", footnotesXml(ctx.footnotes)),
     part("word/footer1.xml", `${HEAD}<w:ftr ${NS}>${paragraph(`<w:fldSimple w:instr=" PAGE ">${run("1")}</w:fldSimple>`, '<w:jc w:val="center"/>')}</w:ftr>`),
     ...ctx.media,

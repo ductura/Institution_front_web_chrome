@@ -1,5 +1,6 @@
 // LM-E1-WEB: the same work as a page the browser prints, which is how it becomes a PDF without a server ("Spremi
 // kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
+import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
@@ -116,6 +117,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       }
       case "pageBreak": return '<div class="break"></div>';
       case "table": {
+        const alignment = tableAlignment(node);
         const rows = node.rows.map((row, r) => `<tr${(node.rowHeights?.[r] ?? 0) > 0 ? ` style="height:${node.rowHeights![r]}pt"` : ""}>${row.map((cell, c) => {
           const merge = node.merges?.find((m) => r >= m.row && r < m.row + m.rowSpan && c >= m.column && c < m.column + m.columnSpan);
           if (merge && (merge.row !== r || merge.column !== c) && cell === "") return "";
@@ -123,8 +125,8 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
             ?? (node.stripes && r % 2 === (node.header ? 0 : 1) && r > 0 ? "#f2f2f2" : undefined);
           const tag = node.header && r === 0 ? "th" : "td";
           const span = merge && merge.row === r && merge.column === c ? ` rowspan="${merge.rowSpan}" colspan="${merge.columnSpan}"` : "";
-          const align = node.columnAligns?.[merge?.column ?? c];
-          const styles = [fill ? `background:${esc(fill)}` : "", align && align !== "left" ? `text-align:${align}` : ""].filter(Boolean).join(";");
+          const { textAlign, verticalAlign } = alignment(merge?.row ?? r, merge?.column ?? c);
+          const styles = [fill ? `background:${esc(fill)}` : "", textAlign ? `text-align:${textAlign}` : "", verticalAlign ? `vertical-align:${verticalAlign}` : ""].filter(Boolean).join(";");
           return `<${tag}${span}${styles ? ` style="${styles}"` : ""}>${esc(cell)}</${tag}>`;
         }).join("")}</tr>`);
         const margin = node.align === "center" ? "0 auto" : node.align === "right" ? "0 0 0 auto" : "0 auto 0 0";
@@ -170,7 +172,8 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       if (open.length === place.level + 1 && open[place.level] !== tag) close(place.level);
       if (open.length === place.level + 1) body += "</li>";
       while (open.length <= place.level) { open.push(tag); body += `<${tag}>`; if (open.length <= place.level) body += "<li>"; }
-      body += `<li${place.ordered ? ` value="${place.number}"` : ""}>${block(node)}`;
+      const style = place.marker ? ` style="list-style-type:'${esc(place.marker)} '"` : "";
+      body += `<li${place.ordered ? ` value="${place.number}"` : ""}${style}>${block(node)}`;
     });
     close(0);
     literature = cite.entries();

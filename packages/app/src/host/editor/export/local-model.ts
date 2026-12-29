@@ -6,7 +6,8 @@ import type {
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
-import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { bulletMarker, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
+import { LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { blockCitations, withVia } from "../sources-mention/citation-text";
 import type { TexCitations } from "../stem/latex";
@@ -60,20 +61,40 @@ export function labelsOf(doc: ExportDocument): Labels {
   return { headings, numbers, references };
 }
 
-export type ListPlace = { readonly ordered: boolean; readonly level: number; readonly number: number } | null;
+export type ListPlace = { readonly ordered: boolean; readonly level: number; readonly number: number;
+  readonly marker?: string; readonly format?: string; readonly text?: string; readonly restart?: boolean } | null;
 
 /** Each block's place in a list, numbered as `orderedListNumbers` of editor-core numbers it. */
 export function listPlaces(doc: ExportDocument): ListPlace[] {
   const counters = LIST_LEVELS.map(() => 0);
-  return nodesOf(doc).map((node) => {
+  const nodes = nodesOf(doc);
+  const labels = orderedListNumbers(nodes, { levels: doc.schemaVersion === 5 });
+  return nodes.map((node, i) => {
     if (node.type !== "orderedItem" && node.type !== "bulletItem") {
       counters.fill(0);
       return null;
     }
     const level = doc.schemaVersion === 5 ? (node.level ?? 0) : 0;
     counters.fill(0, level + 1);
-    counters[level] = node.type === "orderedItem" ? counters[level]! + 1 : 0;
-    return { ordered: node.type === "orderedItem", level, number: counters[level]! };
+    const start = node.type === "orderedItem" && doc.schemaVersion === 5 ? node.start : undefined;
+    counters[level] = node.type === "orderedItem" ? (start ?? (doc.schemaVersion === 5 ? counters[level]! % MAX_LIST_START : counters[level]!) + 1) : 0;
+    const place = { ordered: node.type === "orderedItem", level, number: counters[level]!, ...(start && { restart: true }) };
+    if (doc.schemaVersion !== 5) return place;
+    if (!node.listStyle) {
+      // CSS lower-alpha diverges from Word after z.
+      return place.ordered && level % 3 === 1 && place.number > 26
+        ? { ...place, marker: labels[i]!, format: "lowerLetter", text: `%${level + 1})` } : place;
+    }
+    if (node.type === "bulletItem") {
+      const marker = bulletMarker(node.listStyle)!;
+      return { ...place, marker, format: "bullet", text: marker };
+    }
+    const format = {
+      decimalDot: "decimal", decimalParen: "decimal", lowerLetterParen: "lowerLetter",
+      upperLetterDot: "upperLetter", lowerRomanDot: "lowerRoman", upperRomanDot: "upperRoman",
+    }[node.listStyle];
+    const suffix = node.listStyle.endsWith("Paren") ? ")" : ".";
+    return { ...place, marker: labels[i]!, format, text: `%${level + 1}${suffix}` };
   });
 }
 

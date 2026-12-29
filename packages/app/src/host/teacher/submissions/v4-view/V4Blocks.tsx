@@ -1,5 +1,6 @@
 "use client";
 
+import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
@@ -9,7 +10,7 @@ import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { equationNumbers } from "../../../../../../editor-core/src/editor/equation-numbers";
-import { listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
+import { bulletMarker, listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
 import { Formula } from "../../../shared/work-paper/Formula";
 import { v4ViewMessages as text } from "../../../shared/work-paper/messages.hr";
@@ -72,7 +73,7 @@ function Block({ node, number, equation, marks }: {
   switch (node.type) {
     case "heading": return <h4 data-node-id={node.id}><Inlines node={node} ranges={ranges} /></h4>;
     case "paragraph": return <p data-node-id={node.id}><Inlines node={node} ranges={ranges} /></p>;
-    case "bulletItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label" aria-hidden="true">• </span><Inlines node={node} ranges={ranges} /></p>;
+    case "bulletItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label" aria-hidden="true">{bulletMarker(node.listStyle, node.level) ?? "•"} </span><Inlines node={node} ranges={ranges} /></p>;
     // The number is derived from the block order (never stored), as the editor and the export do.
     case "orderedItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
     case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
@@ -168,13 +169,14 @@ function Box({ kind, paragraphs, marks }: { kind: keyof typeof text.boxKinds; pa
 }
 
 function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
+  const align = tableAlignment(node);
   const [head, ...rest] = node.rows;
   const body = node.header ? rest : node.rows;
   return (
     <div data-rich="table"><table>
       <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${sourceLine(node.source)}` : ""}</caption>
-      {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
-      <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
+      {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col" style={align(0, i)}>{c}</th>)}</tr></thead>}
+      <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i} style={align(node.header ? r + 1 : r, i)}>{c}</td>)}</tr>)}</tbody>
     </table></div>
   );
 }
