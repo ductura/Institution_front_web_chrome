@@ -105,3 +105,23 @@
 .code{grid-template-columns:minmax(0,1fr)}
 .codes{grid-template-columns:minmax(0,1fr);padding:16px 20px}
 }
+
+.inlineProfile{position:relative;min-width:0}
+.inlineProfile>[inert]{position:absolute;inset:0 0 auto;visibility:hidden;pointer-events:none;contain:layout paint}
+.inlineProfile>div>:first-child>h2:first-child{display:none}
+.inlineProfile :is(select,input,textarea){max-width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:680px){
+ .inlineProfile :is(button,select){min-height:44px}
+ .inlineProfile :is(select,input:not([type=checkbox],[type=radio]),textarea){font-size:max(1rem,16px)}
+}
+.inlineProfile .face{grid-template-columns:52px minmax(0,1fr);gap:4px 12px;margin-top:8px}
+.inlineProfile .face>:is(img,b){width:52px;height:52px;border-radius:50%;font-size:var(--fs-md)}
+.inlineProfile .rows>div,.inlineProfile .own{grid-template:"name" auto "note" auto "control" auto/minmax(0,1fr);gap:6px;padding:12px 0}
+.inlineProfile .rows>div>label,.inlineProfile .own>p:first-child{grid-row:1}
+.inlineProfile .upload>span{min-width:0}
+.statusChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;border:0;padding:0;margin:12px 0}
+.statusChoices legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.statusChoices label{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.statusChoices label:has(:checked){background:var(--picked);border-color:currentColor}
+.statusChoices input{flex:none;accent-color:var(--ink)}
+@media(max-width:360px){.statusChoices{grid-template-columns:1fr}}

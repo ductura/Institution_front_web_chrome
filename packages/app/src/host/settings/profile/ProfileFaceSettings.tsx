@@ -29,7 +29,8 @@ export function statusLabel(status: PresenceStatus): string {
 const REAL_PRESENCE = presencePort();
 const REAL_PHOTO = photoPort();
 
-export function ProfileFaceSettings({ presence = REAL_PRESENCE, photo = REAL_PHOTO, initials = "", children }: {
+export function ProfileFaceSettings({ presence = REAL_PRESENCE, photo = REAL_PHOTO, initials = "", compact = false, children }: {
+  compact?: boolean;
   presence?: PresencePort; photo?: PhotoPort;
   /** What the avatar shows without a picture. */
   initials?: string;
@@ -39,12 +40,13 @@ export function ProfileFaceSettings({ presence = REAL_PRESENCE, photo = REAL_PHO
   return (
     <>
       <Photo port={photo} initials={initials}>{children}</Photo>
-      <Status port={presence} />
+      <Status port={presence} compact={compact} />
     </>
   );
 }
 
-function Status({ port }: { port: PresencePort }) {
+function Status({ port, compact }: { port: PresencePort; compact: boolean }) {
+  const group = useId();
   const [kept, setKept] = useState<PresenceStatus | null | "loading" | "signedOut" | "unavailable">("loading");
   const [chosen, setChosen] = useState<string>(NONE);
   const changed = chosen !== (kept ?? NONE);
@@ -98,7 +100,14 @@ function Status({ port }: { port: PresencePort }) {
           </>
         ) : (
           <form onSubmit={(event) => void save(event)}>
-            <Rows><Select
+            {compact ? <fieldset className={pane.statusChoices} disabled={saving}>
+              <legend>{t.status.label}</legend>
+              {options.map(({value,label}) => <label key={value}>
+                <input type="radio" name={group} value={value} checked={chosen === value}
+                  onChange={() => {setChosen(value); setLine(null);}} />
+                {label}
+              </label>)}
+            </fieldset> : <Rows><Select
               label={t.status.label}
               busy={saving}
               value={chosen}
@@ -107,7 +116,7 @@ function Status({ port }: { port: PresencePort }) {
                 setChosen(event.target.value);
                 setLine(null);
               }}
-            /></Rows>
+            /></Rows>}
             <div className={pane.save}>
               {line === null ? null : <p role={line.tone}>{line.text}</p>}
               <Button type="submit" tone="secondary" busy={saving} disabled={!changed}>{saving ? t.status.saving : t.status.save}</Button>
@@ -121,6 +130,7 @@ function Status({ port }: { port: PresencePort }) {
 function Photo({ port, initials, children }: { port: PhotoPort; initials: string; children: ReactNode }) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const [broken, setBroken] = useState<ProfilePhoto | null>(null);
   const [kept, setKept] = useState<ProfilePhoto | null | "loading" | "signedOut" | "unavailable">("loading");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<"upload" | "remove" | null>(null);
@@ -191,7 +201,7 @@ function Photo({ port, initials, children }: { port: PhotoPort; initials: string
   return (
     <section>
       <div className={pane.face}>
-        {kept !== null && typeof kept === "object" ? <img src={kept.url} alt={t.photo.current} width={96} height={96} /> : <b aria-hidden="true">{initials}</b>}
+        {kept !== null && typeof kept === "object" && kept !== broken ? <img onError={() => setBroken(kept)} src={kept.url} alt={t.photo.current} width={96} height={96} /> : <b aria-hidden="true">{initials}</b>}
         {children}
       </div>
       <h3>{t.photo.heading}</h3>

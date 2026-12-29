@@ -10,7 +10,7 @@ import { useHost } from "../../../src/host/context";
 import { useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
 import { Pane } from "../../../src/host/settings/pane/Pane";
-import { SettingsDesk } from "../../../src/host/settings/pane/SettingsDesk";
+import { SettingsDesk, type SettingsSection } from "../../../src/host/settings/pane/SettingsDesk";
 import pane from "../../../src/host/settings/pane/settings.module.css";
 import { CalendarFeedSettings } from "../../../src/host/settings/calendar/CalendarFeedSettings";
 import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
@@ -31,15 +31,20 @@ import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSett
  * Profile settings (WEB-1804, M11.5, D-70): one page for every role, an index and one open section. A role gets only
  * its own sections: the calendar link is the student's, the defaults for a new assignment the teacher's.
  */
-export function ProfileSettings({ notifications }: { notifications?: NotificationSettingsPort }) {
+type InlineProfile = { section: string | null; name: string | null };
+export function ProfileSettings({ notifications, inline }: { notifications?: NotificationSettingsPort; inline?: InlineProfile }) {
   const { app } = useLocale();
   const { base, role: hostRole, accounts = [] } = useHost();
   const p = app.profile;
-  const [name, setName] = useState<string | null | undefined>(undefined);
-  const [role, setRole] = useState<ShellRole | null>(null);
+  const [sessionName, setName] = useState<string | null | undefined>(undefined);
+  const [sessionRole, setRole] = useState<ShellRole | null>(null);
+  const role = inline ? hostRole : sessionRole;
+  const name = inline ? inline.name : sessionName;
+  const embedded = !!inline;
   const [secondFactor, setSecondFactor] = useState(false);
 
   useEffect(() => {
+    if (embedded) return;
     let live = true;
     void readSession().then((read) => {
       if (!live) return;
@@ -49,15 +54,13 @@ export function ProfileSettings({ notifications }: { notifications?: Notificatio
     return () => {
       live = false;
     };
-  }, []);
+  }, [embedded]);
 
-  return (
-    <LookPage title={p.title} sub={p.intro}>
-      <SettingsDesk label={p.title} all={p.index.all} sections={[
+  const sections: SettingsSection[] = [
         // The name from AAI@EduHr (read only), the picture and the state shown at the avatar of the shell.
         { id: "postavke-ime", label: p.index.person, content: (
           <Pane title={p.index.person}>
-            <ProfileFaceSettings initials={initialsOf(name)}>
+            <ProfileFaceSettings compact={embedded} initials={initialsOf(name)}>
               <strong>{name === undefined ? app.host.loading : name ?? p.name.none}</strong>
               {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile. */}
               <p>{p.name.hint} <a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a>
@@ -84,7 +87,21 @@ export function ProfileSettings({ notifications }: { notifications?: Notificatio
         ...(hostRole === "student" ? [{ id: "postavke-kalendar", label: p.index.calendar, content: <CalendarFeedSettings /> }] : []),
         { id: "postavke-precaci", label: p.shortcuts.heading, content: <ShortcutsSettings /> },
         { id: "postavke-potvrda", label: p.index.secondFactor, empty: !secondFactor, content: <SecondFactorSettings onShown={setSecondFactor} /> },
-      ]} />
+  ];
+  if (inline) {
+    // Lay out both frequent destinations before the first selection. Other forms
+    // run their own effects only when requested, inside the existing host.
+    return <div className={pane.inlineProfile}>
+      {sections.filter(({id}) => id === "postavke-ime" || id === "postavke-prikazi" || id === inline.section)
+        .map(row => <div key={row.id} inert={row.id !== inline.section}>
+          {row.content}
+          {row.empty && <p role="status">Dodatna potvrda nije dostupna za ovaj račun.</p>}
+        </div>)}
+    </div>;
+  }
+  return (
+    <LookPage title={p.title} sub={p.intro}>
+      <SettingsDesk label={p.title} all={p.index.all} sections={sections} />
     </LookPage>
   );
 }
