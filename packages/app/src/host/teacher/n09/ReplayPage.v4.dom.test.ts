@@ -170,6 +170,9 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const reads = serveV4(SESSIONS);
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
     await act(async () => { await Promise.resolve(); });
+    expect(host.querySelector("[data-record-limits]")?.textContent).toContain(
+      "Ako se sačuva samo dio zapisa, promjene u tom dijelu ne moraju odražavati tijek cijelog rada.",
+    );
     expect(viewButton(host, role).getAttribute("aria-pressed")).toBe("true");
     const card = host.querySelector<HTMLDetailsElement>("[data-replay-contents]")!;
     expect(card.querySelector("summary")!.textContent).toContain("Događaji s koracima: 3. Praznine: 0");
