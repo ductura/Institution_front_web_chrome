@@ -22,7 +22,7 @@ import { apartPieces, blockPieces, WORD, type Origin, type SheetPiece } from "./
 export type SheetLook = Partial<Record<"caption" | "typed" | "replaced" | "pasted" | "gone" | "caret" | "changeNo", string>> & {
   readonly jumpToChange?: (change: number) => string;
   readonly omissionLabel?: string;
-  readonly importLabel?: string;
+  readonly importLabel?: { readonly start: string; readonly end: string };
 };
 const NO_LOOK: SheetLook = {};
 
@@ -164,7 +164,7 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
       if (child.marks.includes("italic")) out = <em>{out}</em>;
       if (child.marks.includes("bold")) out = <strong>{out}</strong>;
       // A deletion may be drawn inside the next run. Its letters do not carry that run's marks of origin.
-      if (importLabel && !removed) out = <span data-imported="" role="group" aria-label={importLabel}>{out}</span>;
+      if (importLabel && !removed) out = <span data-imported="" data-import-start={importLabel.start} data-import-end={importLabel.end}>{out}</span>;
       return out;
     };
     return (

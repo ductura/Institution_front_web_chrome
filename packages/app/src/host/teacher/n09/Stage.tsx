@@ -20,7 +20,10 @@ const LOOK: SheetLook = {
   changeNo: display.changeNo, jumpToChange: kindMessages.jumpToChange,
 };
 
-const WITH_IMPORT: SheetLook = { ...LOOK, importLabel: "Uvezeno" };
+const WITH_IMPORT: SheetLook = {
+  ...LOOK,
+  importLabel: { start: "Početak teksta s oznakom uvoza. ", end: " Kraj teksta s oznakom uvoza." },
+};
 const importNote = "Isprekidano podcrtani tekst nosi oznaku uvoza. Oznaka ne govori kako je nastao prije uvoza.";
 
 /** The scrolling region the sheet stands in; the page follows the writing inside it. */
