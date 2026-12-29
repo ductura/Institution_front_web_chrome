@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkReplay, preparePage, replayTap } from '../../scripts/ci/browserstack-replay.mjs';
+import { checkReplay, observeReplayClose, preparePage, replayTap } from '../../scripts/ci/browserstack-replay.mjs';
 
 function device(fault) {
   const state = { ready: true, session: 1, n: 1, playing: false };
@@ -11,6 +11,8 @@ function device(fault) {
   return {
     labels, taps,
     async execute(script, selector) {
+      if (script.includes("function observeReplayClose")) return;
+      if (script.includes("window.replayCloseProbe")) return selector;
       if (script.includes("querySelector(arguments[0]).hidden")) {
         assert.equal(selector, replay + ' #rp-lanes');
         return hidden;
@@ -239,4 +241,61 @@ test('details use the visible panel button after the player closes and never tap
   assert.deepEqual(await run(geometry, 'direct'), selectors.map(() => 'direct'));
   assert.deepEqual(await run({ ...geometry, settings: null }), selectors);
   assert.deepEqual(await run({ ...geometry, scale: 2 }), selectors);
+});
+
+function closeProbe() {
+  const handlers = new Map();
+  const opener = { textContent: 'Reproduciraj cijeli rad', matches: t => t === 'button', closest: () => null };
+  const win = {
+    document: { activeElement: opener },
+    addEventListener(type, handler, options) {
+      assert.deepEqual(options, { capture: true, passive: true });
+      handlers.set(type, handler);
+    },
+    removeEventListener(type, handler, capture) {
+      assert.equal(capture, true);
+      assert.equal(handler, handlers.get(type));
+      handlers.delete(type);
+    },
+  };
+  observeReplayClose(win);
+  const close = { closest: s => s.includes('Zatvori') ? close : null };
+  const paragraph = { closest: s => s.includes('data-open-paragraph') ? paragraph : null };
+  const send = (type, target, more = {}) => handlers.get(type)({
+    type, target, isTrusted: true, pointerType: 'touch', isPrimary: true, ...more,
+  });
+  const read = phase => win.replayCloseProbe(phase);
+  return { win, handlers, close, paragraph, send, read };
+}
+
+test('the offline replay observes a trusted close and a new touch before returning focus to the same paragraph', () => {
+  const { win, close, paragraph, send, read, handlers } = closeProbe();
+  send('pointerdown', close);
+  send('click', close);
+  assert.equal(read('closed'), 'closed');
+  assert.equal(read('ready'), 'ready');
+  send('pointerdown', paragraph);
+  send('click', paragraph);
+  assert.equal(read('opened'), 'opened');
+  assert.equal(handlers.size, 0);
+  win.document.activeElement = paragraph;
+  assert.equal(read('returned'), 'returned');
+  read('stop');
+  assert.equal(win.replayCloseProbe, undefined);
+});
+
+test('delayed clicks, lost focus and incomplete gestures cannot open history by accident', () => {
+  for (const fault of ['late', 'focus', 'cancel', 'mouse', 'synthetic', 'missing', 'wrong', 'return']) {
+    const { win, close, paragraph, send, read } = closeProbe();
+    send('pointerdown', close, { pointerType: fault === 'mouse' ? 'mouse' : 'touch' });
+    if (fault === 'cancel') send('pointercancel', close);
+    send('click', close);
+    if (fault === 'late') send('click', paragraph);
+    if (fault === 'focus') win.document.activeElement = null;
+    read('ready');
+    if (fault !== 'missing') send('pointerdown', paragraph, { isTrusted: fault !== 'synthetic' });
+    send('click', fault === 'wrong' ? close : paragraph);
+    assert.equal(read('opened') === 'opened', fault === 'return', fault);
+    assert.notEqual(read('returned'), 'returned');
+  }
 });

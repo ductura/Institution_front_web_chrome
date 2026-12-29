@@ -214,6 +214,43 @@ export function replayTap({ execute, nativeControls, tap, stage }) {
   };
 }
 
+// Runs in the offline replay page. Observe the real touches before the product
+// handles them. Never cancel, redirect or manufacture a click to pass the test.
+export function observeReplayClose(win) {
+  const close = '[data-rp-window] button[aria-label="Zatvori"]';
+  const next = '[data-session-panel] [data-open-paragraph]';
+  let phase = 'start';
+  let paragraph;
+  function observe(event) {
+    if (!event.isTrusted) return;
+    if (event.type === 'pointercancel') {
+      phase = 'cancelled';
+    } else if (event.type === 'pointerdown') {
+      if (!event.isPrimary || event.pointerType !== 'touch') phase = 'missing touch';
+      else if (phase === 'start' && event.target.closest(close)) phase = 'closing';
+      else if (phase === 'ready' && (paragraph = event.target.closest(next))) phase = 'opening';
+      else phase = 'unexpected touch';
+    } else if (phase === 'closing' && event.target.closest(close)) phase = 'closed';
+    else if (phase === 'opening' && event.target.closest(next) === paragraph) phase = 'opened';
+    else phase = 'unexpected click';
+  }
+  const events = ['pointerdown', 'pointercancel', 'click'];
+  for (const type of events) win.addEventListener(type, observe, { capture: true, passive: true });
+  win.replayCloseProbe = action => {
+    const active = win.document.activeElement;
+    if (action === 'ready' && phase === 'closed') {
+      phase = active?.matches('button') && active.textContent.trim() === 'Reproduciraj cijeli rad'
+        && !active.closest('[data-rp-window]') ? 'ready' : 'focus lost';
+    }
+    if (action === 'returned' && phase === 'opened') phase = active === paragraph ? 'returned' : 'focus lost';
+    if (action === 'opened' || action === 'stop') {
+      for (const type of events.splice(0)) win.removeEventListener(type, observe, true);
+    }
+    if (action === 'stop') delete win.replayCloseProbe;
+    return phase;
+  };
+}
+
 export async function checkReplay({ execute, until, tap, rotate, snapshot }) {
   const read = () => execute(`
     const [button, rows, range, options] = Array.from(arguments, s => document.querySelector(s));
@@ -291,23 +328,38 @@ export async function checkReplay({ execute, until, tap, rotate, snapshot }) {
   await choose(1);
   await expect(s => s.session === 1 && s.n === first.n && !s.playing);
   await snapshot('session-return');
-  await tap(replay + ' button[aria-label="Zatvori"]');
-  await until(() => execute("return document.querySelector('[data-rp-window]').hidden"));
   const panel = '[data-session-panel]';
-  await press(panel + ' [data-open-paragraph]');
-  const history = replay + ' #rp-paragraph';
-  await press(history + ' div:not([data-find-moment]) > button[aria-expanded]');
-  const sentence = history + ' input[aria-label="Promjene odabrane rečenice"]';
-  await press(sentence);
-  await until(() => execute(`
-    const range = document.querySelector(arguments[0]);
-    return range && Number(range.value) > 0 && Number(range.value) < Number(range.max)
-      && document.querySelector('#rp-paragraph').open;
-  `, sentence));
-  await snapshot('sentence-history');
-  await press(history + ' button[aria-label="Zatvori prozor"]');
-  await press(replay + ' button[aria-label="Zatvori"]');
-  await until(() => execute("return document.querySelector('[data-rp-window]').hidden"));
+  const verifyClose = async phase => {
+    const seen = await execute('return window.replayCloseProbe(arguments[0])', phase);
+    if (seen !== phase) throw new Error('Replay close: expected ' + phase + ', saw ' + seen);
+  };
+  await execute('(' + observeReplayClose.toString() + ')(window)');
+  try {
+    await tap(replay + ' button[aria-label="Zatvori"]');
+    await until(() => execute("return document.querySelector('[data-rp-window]').hidden"));
+    // Observe the delayed-click window before allowing another pointerdown.
+    await verifyClose('closed');
+    await sleep(800);
+    await verifyClose('ready');
+    await press(panel + ' [data-open-paragraph]');
+    await verifyClose('opened');
+    const history = replay + ' #rp-paragraph';
+    await press(history + ' div:not([data-find-moment]) > button[aria-expanded]');
+    const sentence = history + ' input[aria-label="Promjene odabrane rečenice"]';
+    await press(sentence);
+    await until(() => execute(`
+      const range = document.querySelector(arguments[0]);
+      return range && Number(range.value) > 0 && Number(range.value) < Number(range.max)
+        && document.querySelector('#rp-paragraph').open;
+    `, sentence));
+    await snapshot('sentence-history');
+    await press(history + ' button[aria-label="Zatvori prozor"]');
+    await press(replay + ' button[aria-label="Zatvori"]');
+    await until(() => execute("return document.querySelector('[data-rp-window]').hidden"));
+    await verifyClose('returned');
+  } finally {
+    await execute("window.replayCloseProbe('stop')");
+  }
   await press(panel + ' button[aria-controls="rp-details"]');
   await press('#rp-details > details > summary');
   await press(details + '[role=group][aria-label="Sesije"] button:nth-child(2)');
