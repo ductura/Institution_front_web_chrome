@@ -1,6 +1,8 @@
 import { CAPTION_SECONDS, type CaptionReview } from "./captioned";
 import { quickPlan } from "./quick-plan";
 
+export const CAPTION_FRAME_SECONDS = 4;
+
 export function schedule(total: number, seconds: number | CaptionReview, events: { index: number; weight: number }[],
   ends: number[], required: Set<number>, review?: CaptionReview | null) {
   // Every submission is played, wherever it stands; what was written after it is still part of the work.
@@ -10,12 +12,12 @@ export function schedule(total: number, seconds: number | CaptionReview, events:
     // At 1× each caption gets four seconds, including the last. Extra stops
     // requested by the reader or required by a gap always survive sampling.
     const frames = quickPlan(total, CAPTION_SECONDS, events, ends, {
-      maxFrames: CAPTION_SECONDS / 4, priority: [...required, ...seconds.priority],
+      maxFrames: CAPTION_SECONDS / CAPTION_FRAME_SECONDS, priority: [...required, ...seconds.priority],
     });
     const indices = new Set(frames.map(frame => frame.index));
     for (const index of required) if (index > 0 && index <= total) indices.add(index);
     return [...indices].sort((a, b) => a - b).map(index => ({
-      index, ms: 4000, captioned: true, pause: seconds.gaps.has(index),
+      index, ms: CAPTION_FRAME_SECONDS * 1000, captioned: true, pause: seconds.gaps.has(index),
     }));
   }
   // Don't stretch a handful of changes into minutes of still images.

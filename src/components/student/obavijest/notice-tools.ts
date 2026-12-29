@@ -28,7 +28,7 @@ const same = {
   noTools: "U ovom zadatku uporaba alata generativne umjetne inteligencije nije dopuštena.",
 } as const;
 
-const TOOLS: Readonly<Record<NoticeTemplateVersion, NoticeTools>> = {
+const TOOLS: Readonly<Record<Exclude<NoticeTemplateVersion, 4>, NoticeTools>> = {
   2: {
     ...same,
     heading: "Uporaba alata u ovom zadatku (FPZG čl. 8)",
@@ -78,4 +78,4 @@ const TOOLS: Readonly<Record<NoticeTemplateVersion, NoticeTools>> = {
   },
 };
 
-export const noticeTools = (version: NoticeTemplateVersion): NoticeTools => TOOLS[version];
+export const noticeTools = (version: NoticeTemplateVersion): NoticeTools => TOOLS[version === 4 ? 3 : version];

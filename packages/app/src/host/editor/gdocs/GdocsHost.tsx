@@ -132,6 +132,8 @@ export function GdocsHost({ documentId, call, here }: Props) {
       setBusy(false);
       return setMessage(importPointHr.readOnly);
     }
+    // A native undo can still change the document behind the modal after the checkpoint.
+    const checkpointDoc = editor.state.doc;
     const result = await confirmImport(documentId, preview, call);
     if (mine !== latest.current) return;
     setBusy(false);
@@ -139,7 +141,7 @@ export function GdocsHost({ documentId, call, here }: Props) {
       if (result.kind === "expired" || result.kind === "changed") setPreview(null);
       return fail(result.kind);
     }
-    if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, editorContent(preview.blocks))) {
+    if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertImported(editor, editorContent(preview.blocks))) {
       return setMessage(importPointHr.notInserted);
     }
     setDone(t.import.done(preview.words));

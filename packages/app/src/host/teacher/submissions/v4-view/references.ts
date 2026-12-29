@@ -1,6 +1,7 @@
 // ED-PREDAJE-PRIKAZ: what the teacher's read-only view shows for a citation, a footnote and the list of literature
 // of a submitted document. Pure: derived from the submitted document each time, nothing is stored or sent. The
 // style is the caller's (work-style.ts reads the one kept at the submission); without it the default (FPZG) is used.
+import { basicReferencesV5 } from "../../../editor/sources-mention/basic-references-v5";
 import {
   deriveBibliography, deriveFootnoteNotes, footnoteWords, formatCitation, withFootnoteContent, type Bibliography, type CitationStyle,
 } from "../../../../../../editor-core/src/document/citation/index.ts";
@@ -12,6 +13,7 @@ import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "../work-style";
 import { blockCitations, MISSING_SOURCE, withVia } from "../../../editor/sources-mention/citation-text";
 
 export type References = {
+  readonly basic?: boolean;
   /** The in-text form of each citation atom (identity of the node in the document). */
   readonly citations: ReadonlyMap<InlineNodeV4, string>;
   /** The number of each footnote atom, in document order; in the footnote system also of each citation. */
@@ -72,6 +74,10 @@ export function referencesOf(
   }
   if (!atoms.some((a) => a.type === "citation" || a.type === "footnote")) {
     return { ...NO_REFERENCES, chapterNumbers };
+  }
+  if (document.schemaVersion === 5) {
+    const basic = basicReferencesV5(atoms, document.sources, chapterNumbers, asNotes);
+    if (basic) return basic;
   }
   // deriveBibliography reads only `nodes[].children` and `sources`: the blocks that hold atoms are enough.
   const bibliography: Bibliography = deriveBibliography(

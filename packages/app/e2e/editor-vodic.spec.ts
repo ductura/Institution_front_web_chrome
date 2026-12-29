@@ -221,3 +221,43 @@ test.describe("tour on a phone", () => {
     await expect(editor(page)).toContainText("Oglednapisanje");
   });
 });
+
+for (const width of [390, 1280]) {
+  test(`the guide leaves the writing area clear at every step at ${width}px`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height: 720 });
+    await server(page);
+    await open(page);
+    await expect(tour(page)).toBeVisible();
+    const stage = page.locator("[data-work-scroll]");
+    const next = tour(page).getByRole("button", { name: "Dalje" });
+    for (;;) {
+      const area = (await stage.boundingBox())!;
+      const card = (await tour(page).boundingBox())!;
+      expect(area.height).toBeGreaterThan(100);
+      expect(card.y).toBeGreaterThanOrEqual(area.y + area.height);
+      expect(card.y + card.height).toBeLessThanOrEqual(720);
+      if (!(await next.count())) break;
+      await next.click();
+    }
+    await tour(page).getByRole("button", { name: "Završi" }).click();
+    await expect(editor(page)).toBeFocused();
+  });
+}
+
+test("resizing skips hidden targets and keeps the current target when it returns to a wider layout", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await server(page);
+  await open(page);
+  const title = tour(page).getByRole("heading");
+  await expect(title).toHaveText("Načini rada");
+  for (const width of [720, 390, 320, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect(title).toHaveText("Stanje spremanja");
+    await expect(tour(page).getByRole("button", { name: "Dalje" })).toBeFocused();
+  }
+  await tour(page).getByRole("button", { name: "Natrag" }).click();
+  await expect(title).toHaveText("Načini rada");
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toBeFocused();
+});

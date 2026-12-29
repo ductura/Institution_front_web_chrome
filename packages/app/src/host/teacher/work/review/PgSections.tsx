@@ -20,7 +20,7 @@ import { givenRows, hasUnknown, seenComments, seenText, compositionRows, importa
 import type { Stamp } from "../../../settings/region/region";
 import { pgMessages as t } from "./pg-messages.hr";
 import type { ReviewReads } from "./read";
-import type { ReviewExtras, SeenRead } from "./extras";
+import type { InterviewStatus, ReviewExtras, SeenRead } from "./extras";
 import { CardTable } from "./CardTable";
 import stack from "../card-stack.module.css";
 
@@ -92,7 +92,15 @@ const NOTE_COLUMNS: readonly DataTableColumn<NoteRow>[] = [
   { id: "text", header: t.colWhat, cell: (row) => row.text },
 ];
 
-export function NotesView({ read, onRetry }: { read: DisputeListOutcome | null; onRetry: () => void }) {
+function Interview({ documentId, read }: { documentId: string; read: NonNullable<ReviewExtras["interview"]> }) {
+  const [status, retry] = useRead<InterviewStatus>(() => read(documentId), documentId, "unavailable");
+  if (status === null) return <p role="status">{t.interviewLoading}</p>;
+  if (status === "unavailable") return <><p role="status">{t.interviewUnknown}</p><Retry onRetry={retry} /></>;
+  const message = status === "held" ? t.interviewHeld : status === "invited" ? t.interviewInvited : t.interviewNoRecord;
+  return <p className="note">{message} {t.interviewScope}</p>;
+}
+
+export function NotesView({ read, onRetry, interview, revision }: { revision?: number; read: DisputeListOutcome | null; onRetry: () => void; interview?: ReactNode }) {
   const region = useRegion("hr");
   let body: ReactNode;
   if (read === null) body = <p className="meta" role="status">{t.notesLoading}</p>;
@@ -104,7 +112,8 @@ export function NotesView({ read, onRetry }: { read: DisputeListOutcome | null; 
   else body = (
     <>
       <p>{t.notesCount(read.disputes.length)}</p>
-      <CardTable caption={t.notesCaption} columns={NOTE_COLUMNS} rows={noteRows(read.disputes, region)} rowKey={(row) => row.key} empty={t.notesNone} />
+      {read.disputes.some((d) => d.kind === "dispute") && interview}
+      <CardTable caption={t.notesCaption} columns={NOTE_COLUMNS} rows={noteRows(read.disputes, region, revision)} rowKey={(row) => row.key} empty={t.notesNone} />
     </>
   );
   return (
@@ -121,9 +130,16 @@ export function NotesView({ read, onRetry }: { read: DisputeListOutcome | null; 
   );
 }
 
-export function Notes({ documentId, extras }: { documentId: string; extras: ReviewExtras }) {
+type NotesProps = { revision?: number; documentId: string; extras: ReviewExtras; withheld?: boolean };
+
+export function Notes(props: NotesProps) {
+  return <DocumentNotes key={props.documentId} {...props} />;
+}
+
+function DocumentNotes({ documentId, extras, withheld, revision }: NotesProps) {
   const [read, retry] = useRead(() => extras.disputes(documentId), `notes:${documentId}`, { kind: "unavailable" });
-  return <NotesView read={read} onRetry={retry} />;
+  const interview = !withheld && extras.interview && <Interview documentId={documentId} read={extras.interview} />;
+  return <NotesView revision={revision} read={read} onRetry={retry} interview={interview} />;
 }
 
 // ---- PG-5 ----

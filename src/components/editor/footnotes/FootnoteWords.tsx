@@ -16,6 +16,8 @@ export function FootnoteWords({ note, cite, links = false }: {
   return note.content.map((node, i) => {
     if (node.type !== "text") return <span key={i} data-atom="citation">{cite(node)}</span>;
     let out: ReactNode = node.text;
+    if (node.marks.includes("sub")) out = <sub>{out}</sub>;
+    if (node.marks.includes("sup")) out = <sup>{out}</sup>;
     if (node.marks.includes("italic")) out = <em>{out}</em>;
     if (node.marks.includes("bold")) out = <strong>{out}</strong>;
     const link = node.marks.find((mark) => typeof mark === "object" && mark.type === "link");

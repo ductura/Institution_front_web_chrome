@@ -50,17 +50,21 @@ export const StatusCounts = memo(function StatusCounts({ editor }: { editor: Edi
 function LiveCounts({ editor }: { editor: Editor }) {
   const counts = useEditorRead<BarCounts | null>(editor, barCounts, null);
   if (!counts) return null;
-  return <>{ITEMS.map(({ key, panel, icon }) => {
-    const n = counts[key];
-    const said = `${n} ${t[key](n)}`;
-    return (
-      <button key={key} type="button" className={packageStyles.stat} data-status-count={key}
-        title={`${said}, ${t.open[key]}`} aria-label={`${said}, ${t.open[key]}`} onClick={() => requestPanel(panel)}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-          {icon.map((d) => <path key={d} d={d} />)}
-        </svg>
-        <span>{n}<span className={packageStyles.countWord}> {t[key](n)}</span></span>
-      </button>
-    );
-  })}</>;
+  return <>{ITEMS.map((item) => <CountButton key={item.key} item={item} n={counts[item.key]} />)}</>;
 }
+
+// The item definitions are stable. Typing a review mark changes only its own button.
+const CountButton = memo(function CountButton({ item, n }: { item: (typeof ITEMS)[number]; n: number }) {
+  const { key, panel, icon } = item;
+  const word = t[key](n);
+  const label = `${n} ${word}, ${t.open[key]}`;
+  return (
+    <button type="button" className={packageStyles.stat} data-status-count={key}
+      title={label} aria-label={label} onClick={() => requestPanel(panel)}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        {icon.map((d) => <path key={d} d={d} />)}
+      </svg>
+      <span>{n}<span className={packageStyles.countWord}> {word}</span></span>
+    </button>
+  );
+});

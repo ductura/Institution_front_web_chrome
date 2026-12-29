@@ -120,10 +120,10 @@ export function parseListing(body: unknown): Listing | null {
 /** The sum of the stored files, against the server's 200 MiB per work. */
 export const totalBytes = (list: readonly Attachment[]): number => list.reduce((sum, a) => sum + a.byteSize, 0);
 
-/** "512 B", "1,5 kB", "2,3 MB" (decimal comma, 1024 steps as the server counts). */
+/** "512 B", "1,5 KiB", "2,3 MiB" (decimal comma, 1024 steps as the server counts). */
 export function sizeHr(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  const units = ["kB", "MB", "GB"];
+  const units = ["KiB", "MiB", "GiB"];
   let value = bytes / 1024;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }

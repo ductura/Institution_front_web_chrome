@@ -68,3 +68,24 @@ it("titles each recorded moment in one sentence and plays what was written after
   const many = captionReview(changes, [], new Map([10, 20, 30, 40, 50, 60, 70, 80].map((at, i) => [at, i + 1])), [], false);
   expect(schedule(400, 30, [], [], new Set(), many).map(f => f.index)).toEqual(expect.arrayContaining([...many.submissions, 400]));
 });
+
+it("titles an explicit zero only at the opening without inventing a change, author or timestamp", () => {
+  const comment = { id: "c", role: "student", body: "privatno" as string | null, deletedWindow: null };
+  const threads = [{ id: "t", revision: null, comments: [comment] }] as unknown as CommentThread[];
+  const moments = { comments: [{ threadId: "t", commentId: "c", revision: 0 }], declarations: [] };
+  const setup = (list: CommentThread[], data: typeof moments | null) => {
+    const placed = placeEvents({ threads: list, moments: data, revision: null }, record, null, i => i);
+    return captionReview(changes, [], new Map(), [], false, placed);
+  };
+  const review = setup(threads, moments);
+  expect(review.priority).not.toContain(0);
+  expect(review.moments.size).toBe(0);
+  expect(captionOf(review, changes[0]!, "type", 1, false)).toBe(
+    "Zapis smješta komentar prije prve verzije rada na poslužitelju. Sesija 1. Upisano u Ducturi.");
+  expect(captionOf(review, changes[1]!, "type", 1, false)).not.toContain("komentar");
+  for (const invalid of [setup(threads, null), setup([], moments), setup(threads, { comments: [], declarations: [] })]) {
+    expect(captionOf(invalid, changes[0]!, "type", 1, false)).not.toContain("komentar");
+  }
+  comment.body = null;
+  expect(setup(threads, moments).beforeFirst).toBeFalsy();
+});

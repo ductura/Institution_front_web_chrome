@@ -318,3 +318,12 @@ describe("live text of a v3 work (INT-26)", () => {
     expect(atomLabel({ type: "crossReference", targetId: V3P }, V3)).toBe(` [${t.crossReference}]`);
   });
 });
+
+it("the live label retains V5 source titles and the kind and order of each locator", () => {
+  const SRC = "8192a3b4-c5d6-4ef0-8123-7e8f9a0b1c2d";
+  const sources = [{ id: SRC, type: "book", title: "Ogledni naslov" }];
+  const citation = { type: "citation", sourceId: SRC, locator: "5", locatorKind: "article",
+    also: [{ sourceId: SRC, locatorKind: "point", locator: "3" }] };
+  expect(atomLabel(citation as never, { schemaVersion: 5, sources, nodes: [] } as never))
+    .toBe(" [Ogledni naslov čl. 5; Ogledni naslov t. 3]");
+});

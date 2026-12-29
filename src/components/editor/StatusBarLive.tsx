@@ -76,26 +76,29 @@ export default function StatusBarLive({
   );
 }
 
-/** The last change of level, as said; the level the page opens on is not announced. */
+/** The sheet alerts on initial local failures and conflicts, but leaves a refused send to this region. */
 function useLevelAnnouncement(level: SaveLevel | null, writing: boolean, localOnError: boolean): string | null {
   const lastRef = useRef<SaveLevel | null>(null);
   const wasWriting = useRef(false);
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ level: SaveLevel; text: string } | null>(null);
   useEffect(() => {
     if (writing) {
       wasWriting.current = true;
       setSaid(null);
       return;
     }
-    // Writing is silent, but losing the connection during it is a transition,
-    // even before the first completed write or on a second disconnect.
-    const text = wasWriting.current && (level === "error" || level === "offline")
+    // A stopped recorder stays at ERROR while the local write finishes.
+    // LocalEditor displays that confirmation outside its alert.
+    const confirmedSendError = level === "error" && localOnError;
+    if (!wasWriting.current && lastRef.current === level && !confirmedSendError) return;
+    const problemAfterWrite = wasWriting.current && (level === "error" || level === "offline" || level === "conflict");
+    const text = confirmedSendError || problemAfterWrite
       ? t.workspace.saveLevel[level]
       : levelAnnouncement(lastRef.current, level);
     wasWriting.current = false;
     lastRef.current = level;
-    if (text !== null || level === null) setSaid(text);
-  }, [level, writing]);
-  if (writing || level === null) return null;
-  return level === "error" && said && !localOnError ? saveStateHr.levels.error.body : said;
+    setSaid(level && text ? { level, text } : null);
+  }, [level, writing, localOnError]);
+  if (writing || !said || said.level !== level) return null;
+  return level === "error" && !localOnError ? saveStateHr.levels.error.body : said.text;
 }

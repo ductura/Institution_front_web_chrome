@@ -1,7 +1,7 @@
 // ED-KRUG-01: the dot beside the pointer and the ring of tools it opens, on the student's sheet. Every value is invented.
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
-import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
@@ -43,7 +43,11 @@ const FIELDS = [
 const LINE = { type: "paragraph", id: id(45), children: [] };
 
 async function openWork(page: Page, ...fields: object[]) {
-  const jcs = written(...fields);
+  return openVersion(page, 4, ...fields);
+}
+
+async function openVersion(page: Page, version: 4 | 5, ...fields: object[]) {
+  const jcs = canonicalizeJcs({ ...JSON.parse(written(...fields)), schemaVersion: version });
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -57,7 +61,7 @@ async function openWork(page: Page, ...fields: object[]) {
     const result = JSON.parse(response.body ?? "{}");
     delete result.schemaVersion;
     return route.fulfill({ headers: { "ductura-underline": "v4" }, json: {
-      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      ...result, workKind: "text", workSchemaVersion: version, revisionZeroHash: version === 5 ? REVISION_ZERO_V5_SHA256 : REVISION_ZERO_V4_SHA256,
       documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
     } });
   });
@@ -793,6 +797,22 @@ test.describe("a cell of a table", () => {
   const grid = (page: Page) => page.locator('.ProseMirror [data-atom="table"]:not(.ring-ghost) tr').evaluateAll((rows) => rows.map((row) => [...row.children].map((one) => one.textContent)));
   const ROWS = [["Gredica", "Prinos"], ["Uz potok", "340"]];
   const texts = (page: Page) => page.locator(".ProseMirror > p").allInnerTexts();
+
+  test("a v5 cell previews and aligns its column in one undo step", async ({ page }) => {
+    const editor = await openVersion(page, 5, FIELDS[0]!);
+    await enter(page);
+    await openByDot(page);
+    await pick(page, "Poravnaj stupac");
+    await pointAt(page, "Desno");
+    await expect(editor.locator('.ring-ghost [data-col="1"]').last()).toHaveCSS("text-align", "right");
+    await expect(cell(page, "340")).not.toHaveCSS("text-align", "right");
+    await pick(page, "Desno");
+    await expect(cell(page, "Prinos")).toHaveCSS("text-align", "right");
+    await expect(cell(page, "340")).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(cell(page, "Prinos")).not.toHaveCSS("text-align", "right");
+    expect(await grid(page)).toEqual(ROWS);
+  });
 
   test("after a word marked in the text its dot and ring are the cell's own, and change that table only", async ({ page }) => {
     const editor = await openWork(page, ...FIELDS);

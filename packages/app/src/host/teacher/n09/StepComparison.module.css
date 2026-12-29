@@ -1,0 +1,27 @@
+.comparison {
+  color: var(--ink);
+  padding-block: 12px;
+  border-block-start: 1px solid var(--rule-2);
+  font: 400 15px/1.5 var(--rp-ui);
+  overflow-wrap: anywhere;
+}
+.comparison summary { font-weight: 550; cursor: pointer; padding-block: 12px; }
+.comparison p { padding-block: 4px; }
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.comparison label { display: grid; gap: 4px; min-width: 0; }
+.comparison input, .comparison button {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  border: 1px solid var(--ink-2);
+  border-radius: 6px;
+  padding: 6px 12px;
+  background: transparent;
+  max-width: 100%;
+}
+.comparison input { width: 9em; }
+.comparison button { cursor: pointer; font-weight: 550; }
+.comparison :is(button,input,summary):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.pair { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr)); }
+.pair article { border: 1px solid var(--rule-2); border-radius: 6px; padding: 14px; }
+.pair h3 { font: 600 16px/1.5 var(--rp-ui); margin: 0; }

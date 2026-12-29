@@ -14,7 +14,7 @@ import { fetchProcessSummary } from "../../../../../../../src/client/process-sum
 import { loadNotes, type NotesRead } from "../../../../../../../src/components/predaja/BeforeSubmit.tsx";
 import { readWork } from "../../../../../../../src/components/student/Submission.tsx";
 
-import { notesCall, readStepChecks, type ClientAnswer, type StepSummary, type StepWork } from "../summary/model";
+import { notesCall, readStepChecks, verifySummaryWork, type ClientAnswer, type StepSummary, type StepWork } from "../summary/model";
 import SummaryPanel from "../summary/SummaryPanel";
 import { useDeclarationGate, opensSending, serverGate, type GateRead } from "../summary/declaration-gate";
 import { wordCount } from "../submit/model";
@@ -52,7 +52,7 @@ const SERVER: SubmittedPorts = {
 
 const DISPUTES = createEventDisputes(createApi());
 
-type Read = { readonly summary: StepSummary | { readonly kind: "loading" }; readonly words: number | null | "loading" };
+type Read = { readonly confirmed?: { readonly documentId: string; readonly revision: number } | null; readonly summary: StepSummary | { readonly kind: "loading" }; readonly words: number | null | "loading" };
 
 export type SubmittedReceiptProps = Omit<ReceiptScreenProps, "summary" | "given"> & {
   readonly read: Extract<ReceiptScreenProps["read"], { kind: "potvrdeno" }>;
@@ -62,8 +62,13 @@ export type SubmittedReceiptProps = Omit<ReceiptScreenProps, "summary" | "given"
   readonly onSignIn: () => void;
 };
 
-export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, course, ...screen }: SubmittedReceiptProps) {
-  const { assignmentId, revision, submissionId } = screen.read.receipt.payload;
+export default function SubmittedReceipt(props: SubmittedReceiptProps) {
+  const { submissionId, documentId, revision, artifactSha256 } = props.read.receipt.payload;
+  return <ReceiptWork key={JSON.stringify([submissionId, documentId, revision, artifactSha256])} {...props} />;
+}
+
+function ReceiptWork({ ports = SERVER, onSignIn, title, course, ...screen }: SubmittedReceiptProps) {
+  const { assignmentId, revision, submissionId, documentId: submittedId, artifactSha256 } = screen.read.receipt.payload;
   const online = useOnline();
   const { gate } = useDeclarationGate(assignmentId, ports.gate);
   const [notes, setNotes] = useState<NotesRead>({ kind: "loading" });
@@ -76,18 +81,24 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
   useEffect(() => {
     let live = true;
     setWork({ summary: { kind: "loading" }, words: "loading" });
-    // One read of the work for both the words and the summary: evidence.open.post is not asked twice.
+    // Share the first read for the words and the summary. Only the fact controls need a fresh confirmation.
     const opened = ports.readWork(assignmentId).catch(() => ({ kind: "unavailable" as const }));
     const checks = readStepChecks(assignmentId, { readWork: () => opened as Promise<StepWork>, readSummary: ports.readSummary });
-    void Promise.all([opened, checks]).then(([text, { summary }]) => {
+    void Promise.all([opened, checks]).then(([text, { summary, opening }]) => {
       if (!live) return;
       if (summary.kind === "signIn") return signIn.current();
-      // Words only of the text the receipt names: another revision is not what was submitted.
-      const words = text.kind === "ready" && text.revision === revision ? wordCount(text.nodes) : null;
+      // A local count of the verified text. Revision numbers alone are not unique.
+      const words = text.kind === "ready" && text.documentId === submittedId && text.revision === revision
+        && text.snapshot?.hash === artifactSha256 && /^[0-9a-f]{64}$/.test(artifactSha256) ? wordCount(text.nodes) : null;
       setWork({ summary, words });
+      if (words !== null && opening?.revision === revision) {
+        void verifySummaryWork(assignmentId, opening, true, ports.readWork).then((confirmed) => {
+          if (live && confirmed) setWork({ summary, words, confirmed });
+        });
+      }
     });
     return () => { live = false; };
-  }, [assignmentId, revision, ports, attempt]);
+  }, [assignmentId, revision, submittedId, artifactSha256, ports, attempt]);
 
   useEffect(() => {
     let live = true;
@@ -107,6 +118,8 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
   const given = givenLines({ revision, words: work.words, declaration: gate, notes });
   const summary = work.summary.kind === "signIn" ? { kind: "error" as const } : work.summary;
   const documentId = summary.kind === "ready" ? summary.documentId : null;
+  const confirmedWork = work.confirmed?.documentId === screen.read.receipt.payload.documentId && work.confirmed?.revision === revision
+    ? work.confirmed : null;
   const replay = screen.workHref + "/reprodukcija";
   const matches = typeof work.words === "number";
   return (
@@ -115,7 +128,7 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
         <ReceiptScreen {...screen} given={given} code={code} length={submittedNotices(warningsOf(submissionId))} summary={<>
           {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
           <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
-          <SummaryPanel replayHref={replayLink(replay, "receipt") + "&predano=" + revision} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}
+          <SummaryPanel confirmedWork={confirmedWork} replayHref={replayLink(replay, "receipt") + "&predano=" + revision} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}
             online={online} workHref={screen.workHref} onRetry={() => setAttempt((n) => n + 1)}
             assignmentId={assignmentId} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }}
             onAddNote={async () => ({ kind: "nepoznato" })} onNoteAdded={() => undefined} />

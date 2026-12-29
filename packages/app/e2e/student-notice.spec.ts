@@ -106,7 +106,7 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
   expect(writes).toBe(1);
 });
 
-// RIT-1 (D-338): the server moves from template 2 to 3 on its own day; each shows its own text and is confirmed as itself.
+// D-338 / D-342: every supported template shows its own text and is confirmed as itself.
 for (const templateVersion of NOTICE_TEMPLATE_VERSIONS) for (const width of [390, 1280]) {
   test(`template ${templateVersion} shows its own text and is acknowledged as itself (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
@@ -122,8 +122,29 @@ for (const templateVersion of NOTICE_TEMPLATE_VERSIONS) for (const width of [390
     const computed = page.getByText("Vi i nastavnik vidite iste brojke.", { exact: false });
     await expect(templateVersion === 2 ? denied : computed).toBeVisible();
     await expect(templateVersion === 2 ? computed : denied).toHaveCount(0);
-    await expect(page.getByText("svi članovi tima vide cijelu njegovu reprodukciju", { exact: false })).toHaveCount(templateVersion === 2 ? 0 : 1);
-    await expect(page.getByText("Ritam se čuva uz rad i briše zajedno s njim.", { exact: false })).toHaveCount(templateVersion === 2 ? 0 : 1);
+    const previousTeam = page.getByText("svi članovi tima vide cijelu njegovu reprodukciju", { exact: false });
+    const currentTeam = page.getByText("nastavnik i svi sadašnji članovi tima vide cijelu reprodukciju rada", { exact: false });
+    const retention = page.getByText("Ritam se čuva uz rad i briše zajedno s njim.", { exact: false });
+    await expect(page.getByText(/prisutnost|pokazivač/i)).toHaveCount(0);
+    if (templateVersion === 2) {
+      await expect(previousTeam).toHaveCount(0);
+      await expect(currentTeam).toHaveCount(0);
+      await expect(retention).toHaveCount(0);
+    } else if (templateVersion === 3) {
+      await expect(previousTeam).toBeVisible();
+      await expect(previousTeam).toContainText("tko je što napisao, ritam pisanja i obrisani tekst");
+      await expect(currentTeam).toHaveCount(0);
+      await expect(retention).toBeVisible();
+    } else {
+      expect(templateVersion).toBe(4);
+      await expect(previousTeam).toHaveCount(0);
+      await expect(page.getByText("tko je što napisao", { exact: false })).toHaveCount(0);
+      await expect(currentTeam).toBeVisible();
+      await expect(currentTeam).toContainText("obrisani tekst i ritam pisanja kad se bilježi");
+      await expect(currentTeam).toContainText("Član koji se pridruži kasnije vidi i promjene prije svojeg ulaska.");
+      await expect(currentTeam).toContainText("Uz promjene se vidi tko ih je poslao. To ne dokazuje tko je osmislio tekst.");
+      await expect(retention).toBeVisible();
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await settle(page);
     await axe(page, info, `obavijest-v${templateVersion}-${width}`);

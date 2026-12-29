@@ -9,6 +9,7 @@ import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
 import type { OriginComposition, OriginKind } from "../../../shared/provenance/origin";
 import { kindLabel, shareOfBasis, unknownShares } from "../../../shared/provenance/origin-model";
+import { studentReference } from "../../../shared/work-review/summary-fact";
 import { pgMessages as t } from "./pg-messages.hr";
 
 // ---- PG-3 ----
@@ -64,14 +65,28 @@ export type NoteRow = { readonly key: string; readonly event: string; readonly h
 
 const NOTE_KIND: Record<DisputeKind, string> = { supplement: t.noteSupplement, dispute: t.noteDispute };
 
+// The summary stores the zero-based slot, without a revision. Never resolve it
+// against today's list or treat a different key format as a known fact.
+function noteEvent(id: string): string | null {
+  const match = /^(sessions|pastes|gaps)\/(0|[1-9][0-9]*)$/.exec(id);
+  const position = Number(match?.[2]) + 1;
+  if (!match || !Number.isSafeInteger(position)) return null;
+  if (match[1] === "sessions") return t.summarySession(position);
+  return match[1] === "pastes" ? t.summaryPaste(position) : t.summaryGap(position);
+}
+
 /** The student's notes in the order the server gave them. */
-export function noteRows(disputes: readonly EventDispute[], stamp: Stamp = DEFAULT_STAMP): readonly NoteRow[] {
+export function noteRows(disputes: readonly EventDispute[], stamp: Stamp = DEFAULT_STAMP, revision?: number): readonly NoteRow[] {
   // The same event keeps the same ordinal, in order of first appearance; no technical id reaches the screen.
   const ordinals = new Map<string, number>();
-  for (const d of disputes) if (!ordinals.has(d.eventId)) ordinals.set(d.eventId, ordinals.size + 1);
-  return disputes.map((d) => ({
-    key: d.id, event: t.eventOrdinal(ordinals.get(d.eventId)!), head: t.noteBy(NOTE_KIND[d.kind], stamp.dateTime(d.createdWindow)), text: d.text,
-  }));
+  return disputes.map((d) => {
+    const label = studentReference(d.eventId, revision) ?? noteEvent(d.eventId);
+    if (!label && !ordinals.has(d.eventId)) ordinals.set(d.eventId, ordinals.size + 1);
+    return {
+      key: d.id, event: label ?? t.eventOrdinal(ordinals.get(d.eventId)!),
+      head: t.noteBy(NOTE_KIND[d.kind], stamp.dateTime(d.createdWindow)), text: d.text,
+    };
+  });
 }
 
 // ---- PG-9 ----

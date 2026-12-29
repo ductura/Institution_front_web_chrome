@@ -62,11 +62,28 @@ export type BalanceRow = {
 export function balanceRows(chapters: readonly AssistChapter[], targets: Readonly<Record<string, number | undefined>>): BalanceRow[] {
   return chapters.filter((c) => c.parentId === null).map((c) => {
     const words = ownAndSub(chapters, c.id).words;
-    const goal = targets[c.id] ?? null;
+    const target = targets[c.id];
+    const goal = target !== undefined && Number.isSafeInteger(target) && target > 0 ? target : null;
     if (goal === null) return { id: c.id, number: c.number, title: c.title, words, goal, over: false, fill: 0, marker: null, text: `${words}` };
     const over = words > goal * 1.1;
     const scale = Math.max(words, goal * 1.25, 1);
     const state = words > goal ? t.balance.aboveGoal(words - goal) : words < goal ? t.balance.missingGoal(goal - words) : "";
     return { id: c.id, number: c.number, title: c.title, words, goal, over, fill: Math.round((words / scale) * 100), marker: Math.round((goal / scale) * 100), text: t.balance.row(words, goal, state) };
   });
+}
+
+/** Each top-level row already includes its subchapters. Count only planned chapters on both sides. */
+export function goalTotal(rows: readonly BalanceRow[]) {
+  let words = 0;
+  let goal = 0;
+  let partial = false;
+  for (const row of rows) {
+    if (row.goal === null) {
+      partial = true;
+      continue;
+    }
+    words += row.words;
+    goal += row.goal;
+  }
+  return goal > 0 ? { words, goal, partial } : null;
 }

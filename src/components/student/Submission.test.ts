@@ -36,7 +36,7 @@ describe("readWork (evidence.open.post through createApi)", () => {
     const seen: { headers?: Headers; body?: unknown } = {};
     const read = await readWork(ASSIGNMENT, server(200, opened(), seen));
     expect(read).toEqual({
-      kind: "ready", documentId: "doc-izmisljeni-1", revision: 3,
+      kind: "ready", documentId: "doc-izmisljeni-1", revision: 3, snapshot: { hash: HASH, head: null, submitted: false },
       nodes: [{ id: DOC.nodes[0]?.id, type: "paragraph", children: [{ type: "text", text: "Ogledni tekst.", marks: [] }] }],
     });
     expect(seen.headers?.get("ductus-protocol")).toBe("1");

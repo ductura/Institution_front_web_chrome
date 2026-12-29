@@ -74,9 +74,11 @@ const forksOnly = [
   "src/host/teacher/n09/ReplayPage.v3.test.ts",
   "src/host/teacher/n09/ReplaySearch.dom.test.ts",
   "src/host/teacher/n09/ReplayPage.v4.dom.test.ts",
+  "src/host/teacher/submissions/v4-view/basic-references-v5.test.ts",
   "src/host/teacher/n09/ReplayPage.review.dom.test.ts",
   // Tables, footnotes and formulas go through the same plain-object document check.
   "src/host/teacher/n09/chapter-differences.test.ts",
+  "src/host/teacher/n09/FormulaChange.test.ts",
   "src/host/teacher/n09/golden-records.test.ts",
   "src/host/teacher/n09/table-moves.test.ts",
   "src/host/teacher/n09/event-facts.test.ts",
@@ -87,6 +89,8 @@ const forksOnly = [
   // The recorder of a work with sources checks realm-local plain objects.
   "src/host/teacher/n09/shown-record.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
+  // Step comparison exercises the real V4 recorder and WebCrypto.
+  "src/host/teacher/n09/StepComparison.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
   "src/host/teacher/review/event-log/blank-line.test.ts",
   "src/host/teacher/work/review/export.dom.test.ts",

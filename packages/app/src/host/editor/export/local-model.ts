@@ -4,6 +4,8 @@ import { deriveChapters } from "../../../../../editor-core/src/document/document
 import type {
   CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, InlineNodeV4, VersionedDocument,
 } from "../../../../../editor-core/src/document/document/index.ts";
+import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
+import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { blockCitations, withVia } from "../sources-mention/citation-text";
@@ -23,7 +25,8 @@ export type Labels = {
 };
 
 export const nodesOf = (doc: ExportDocument): readonly DocumentNodeV4[] => doc.nodes as readonly DocumentNodeV4[];
-export const sourcesOf = (doc: ExportDocument): readonly DocumentSource[] => ("sources" in doc ? doc.sources : []);
+export const sourcesOf = (doc: ExportDocument): readonly DocumentSource[] => ("sources" in doc ? doc.sources : [])
+  .filter((source): source is DocumentSource => missingSourceFields(source).length === 0);
 
 const plainTitle = (title: string): string => title.trim().replace(/\s+/gu, " ").toLocaleLowerCase("hr");
 
@@ -76,11 +79,14 @@ export function listPlaces(doc: ExportDocument): ListPlace[] {
 
 /** Citations in the order of the text, and which sources the work cites. */
 export function citer(doc: ExportDocument, citations: TexCitations) {
+  const basic = doc.schemaVersion === 5 && basicDocumentV5(doc, false);
   const sources = new Map(sourcesOf(doc).map((s) => [s.id as string, s]));
   const cited = new Set<string>();
   return {
     /** The citations of one block as the sheet shows them; null for a source the work does not list. */
     inBlock(children: readonly InlineNodeV4[]): ReadonlyMap<InlineNodeV4, string | null> {
+      if (basic) return new Map(children.flatMap(child =>
+        child.type === "citation" ? [[child, basic.citations.get(child) ?? null] as const] : []));
       // A numeric style numbers a source when it is first asked for, so the ones inside a footnote are asked for in their place.
       const inOrder = withFootnoteContent(children);
       if (inOrder !== children) for (const c of inOrder) {
@@ -97,6 +103,7 @@ export function citer(doc: ExportDocument, citations: TexCitations) {
     },
     /** The list of literature, only what was cited, in the style's order. */
     entries(): string[] {
+      if (basic) return basic.literature;
       return citations.order(sourcesOf(doc).filter((s) => cited.has(s.id))).map((s) => citations.entry(s));
     },
   };

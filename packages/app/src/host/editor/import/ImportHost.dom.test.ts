@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import axe from "axe-core";
+import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createEditorExtensionsV4 } from "@/editor";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 
 // ED-20 (NF2-P19): the dialog over a fake api and a fake editor. Invented ids and text.
 const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
@@ -436,6 +440,34 @@ describe("ImportHost", () => {
       expect(inserted).toEqual([]);
       expect([...document.querySelectorAll("[role=alert]")].at(-1)?.textContent).toBe("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
       expect(button("Potvrdi uvoz").disabled).toBe(false);
+    });
+
+    it("preserves an undo while the server confirms the import", async () => {
+      const sheet = new Editor({
+        element: document.createElement("div"), extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS,
+        content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: D } }] },
+      });
+      editor.value = sheet as unknown as Record<string, unknown>;
+      try {
+        sheet.commands.insertContent("Moja izmjena.");
+        expect(sheet.state.doc.textContent).toBe("Moja izmjena.");
+        let release!: (value: unknown) => void;
+        const pending = new Promise((resolve) => { release = resolve; });
+        const calls = await preview({ "work.imports.confirm.post": pending });
+        await act(async () => button("Potvrdi uvoz").click());
+        await settle();
+        expect(calls.at(-1)).toBe("work.imports.confirm.post");
+        expect(sheet.commands.undo()).toBe(true);
+        const changed = sheet.state.doc;
+        expect(changed.textContent).toBe("");
+        await act(async () => release(CONFIRMED));
+        await settle();
+        expect(sheet.state.doc.textContent).toBe("");
+        expect(sheet.state.doc).toBe(changed);
+        expect(document.body.textContent).toContain("Poslužitelj je potvrdio uvoz, ali tekst nije umetnut");
+      } finally {
+        sheet.destroy();
+      }
     });
 
     it("gives the import up when the student closes the dialog meanwhile", async () => {

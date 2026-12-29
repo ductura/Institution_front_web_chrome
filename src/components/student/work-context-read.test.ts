@@ -16,6 +16,7 @@ const notice = {
   role: "student",
   course_name: "Ogledni kolegij",
   version_no: 1,
+  notice_template_version: 2,
   title: "Ogledni zadatak o knjižnicama",
   instructions: "Upute za ogledni zadatak.",
   work_type: "essay",
@@ -68,16 +69,24 @@ describe("/student/nastavi-pisati work context read", () => {
     if (read.kind !== "ready") return;
     expect(read.course).toBe("Ogledni kolegij");
     expect(read.wordRange).toBeNull();
-    expect(read.notice).toMatchObject({ assignmentId: ID, versionNo: 1, title: notice.title });
+    expect(read.notice).toMatchObject({ assignmentId: ID, versionNo: 1, templateVersion: 2, title: notice.title });
     expect(withActor).toHaveBeenCalledExactlyOnceWith(TOKEN, expect.any(Function));
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenLastCalledWith(expect.stringContaining("institution.course c"), [ID]);
     for (const [sql] of query.mock.calls as unknown as [string][]) {
       expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
+      expect(sql).toContain("a.notice_template_version");
       expect(sql).toContain("v.version_no = a.current_version");
       expect(sql).toContain("n.version_no = a.current_version");
       expect(sql).toContain("n.student_id = me.user_id");
     }
+  });
+
+  it.each([undefined, null, 1, 3, 4, 5, "2"])("rejects unsupported notice template %s in both legacy reads", async (version) => {
+    const row = { ...notice, notice_template_version: version };
+    expect(await readNotice(TOKEN, ID, actor([row]).withActor)).toEqual({ kind: "unavailable" });
+    expect(await readWorkContext(TOKEN, ID, actor([row]).withActor)).toEqual(NONE);
+    expect(await readWorkContext(TOKEN, ID, actor([{ ...row, acknowledged_at: null }]).withActor)).toEqual(NONE);
   });
 
   it("keeps the notice mapping for allowed AI purposes, work types and evidence profiles", async () => {

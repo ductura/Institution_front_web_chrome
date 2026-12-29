@@ -11,16 +11,16 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { wantedOglView } from "../../../../../../src/components/editor/commands/ogl-view-request.ts";
 import { AssistantHead } from "./AssistantHead";
 import { AssistantGuidance } from "./AssistantGuidance";
-import { guidanceHr as t } from "./guidance.messages.hr";
+import { guidanceHr as t, practiceHr as practice } from "./guidance.messages.hr";
 
 // jsdom has no modal dialogs; the defence window opens with showModal.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 
-const notice = vi.hoisted(() => ({ text: "" }));
+const notice = vi.hoisted(() => ({ text: "", view: {} as Record<string, unknown> }));
 vi.mock("../assistant-rules/assistant-rules", async (importActual) => ({
   ...(await importActual<typeof import("../assistant-rules/assistant-rules")>()),
-  useAssignmentNotice: () => (notice.text ? { kind: "available", view: { instructions: notice.text } } : null),
+  useAssignmentNotice: () => (notice.text ? { kind: "available", view: { instructions: notice.text, ...notice.view } } : null),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -31,7 +31,7 @@ const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", t
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; notice.text = ""; });
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; notice.text = ""; notice.view = {}; });
 
 function render(node: Parameters<Root["render"]>[0]) {
   host = document.createElement("div");
@@ -86,6 +86,66 @@ describe("AssistantGuidance", () => {
     expect(text).toContain("Objasni vlastitim riječima");
     expect(text).toContain("Koji problem istražuješ");
     expect(document.querySelectorAll("[data-entry^='go:'] svg")).toHaveLength(2);
+    editor.destroy();
+  });
+});
+
+describe("EF-36 counterexample exercise", () => {
+  const allowed = { assignmentId: "a-1", aiPolicy: "partially_allowed", aiPurposes: ["literature_search"] };
+  const entry = "[data-entry=counterexample]";
+  const panel = h(AssistantGuidance, { editor: null, assignmentId: "a-1" });
+
+  it.each([
+    { aiPolicy: "prohibited" }, { aiPolicy: "unknown" }, { assignmentId: "another" },
+    { aiPurposes: [] }, { aiPurposes: ["transcription"] }, { aiPurposes: ["unknown"] }, { aiSummaryOnly: true },
+  ])("requires permission on this assignment %j", (overrides) => {
+    notice.text = "Upute";
+    notice.view = { ...allowed, ...overrides };
+    expect(render(panel).querySelector(entry)).toBeNull();
+  });
+
+  it("discards the open attempt when permission disappears", () => {
+    notice.text = "Upute";
+    notice.view = { ...allowed, aiPolicy: "encouraged" };
+    const host = render(panel);
+    act(() => host.querySelector<HTMLElement>(entry)!.click());
+    expect(host.querySelector("dialog")).toBeTruthy();
+    notice.view = { ...allowed, aiPolicy: "prohibited" };
+    act(() => root!.render(h(AssistantGuidance, { editor: null, assignmentId: "a-1" })));
+    expect(host.querySelector("dialog")).toBeNull();
+    expect(host.querySelector(entry)).toBeNull();
+  });
+
+  it("requires three repairs, explains a counterexample and leaves the work untouched", () => {
+    notice.text = "Upute";
+    notice.view = allowed;
+    const editor = editorOf(doc(para("Privatni tekst.")));
+    const before = editor.getJSON();
+    const host = render(h(AssistantGuidance, { editor, assignmentId: "a-1" }));
+    act(() => host.querySelector<HTMLElement>(entry)!.click());
+    const dialog = host.querySelector("dialog")!;
+    const click = (label: string) => act(() => Array.from(dialog.querySelectorAll("button")).find(b => b.textContent === label)!.click());
+    expect(dialog.textContent).not.toContain("Privatni tekst.");
+    click(practice.sentences[0][0]);
+    expect(dialog.textContent).toContain(practice.retry);
+    for (const [index, step] of practice.steps.entries()) {
+      expect(dialog.textContent).toContain(step.question);
+      expect(dialog.textContent).not.toContain(step.repair);
+      click(index === 2 ? practice.hint : practice.sentences[step.target][0]);
+      expect(dialog.textContent).toContain(step.why);
+      const wrong = step.choices[step.answer === 0 ? 1 : 0];
+      click(wrong[0]);
+      expect(dialog.textContent).toContain(wrong[1]);
+      const next = index === 2 ? practice.finish : practice.next;
+      expect(dialog.textContent).not.toContain(next);
+      click(step.choices[step.answer][0]);
+      click(next);
+      expect(dialog.textContent).toContain(step.repair);
+    }
+    expect(dialog.textContent).toContain(practice.done);
+    click(practice.repeat);
+    expect(dialog.textContent).toContain(practice.steps[0].question);
+    expect(editor.getJSON()).toEqual(before);
     editor.destroy();
   });
 });

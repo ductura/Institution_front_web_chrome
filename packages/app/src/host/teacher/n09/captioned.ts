@@ -1,5 +1,6 @@
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
-import { annotationLabel } from "@/components/replay/replay-view";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+import { annotationLabel, fill } from "@/components/replay/replay-view";
 import { eventMessages } from "./event.messages.hr";
 import { kindTitle, type LookKind } from "./kinds";
 import { n09Messages as m } from "./messages.hr";
@@ -37,20 +38,23 @@ export function captionReview(
   const declarations = (placed.declarations ?? []).filter(readable);
   for (const index of declarations) say(index, text.declared);
   for (const index of submissions) say(index, text.submitted);
+  // A browser report does not imply a pause or a broken chain. Sample
+  // reports across the whole record, and title every one actually shown.
+  const reported = changes.filter(c => c.stepsNotReceived).map(c => c.index);
   const priority = [
-    ...submissions, ...declarations,
+    ...submissions, ...declarations, ...spread(reported, 12),
     ...[...comments.keys()].sort((a, b) => a - b),
     ...spread([...added.keys()].sort((a, b) => a - b), 12),
     citations.values().next().value, references.values().next().value,
     changes.find(c => c.restore)?.index, changes.find(c => c.suggestion)?.index,
     changes.find(c => c.resolution)?.index,
   ].filter((index): index is number => index !== undefined);
-  return { citations, references, submissions, moments, priority, gaps: new Set(gaps.map(gap => gap.beforeIndex)) };
+  return { citations, references, submissions, moments, priority, beforeFirst: placed.beforeFirst, gaps: new Set(gaps.map(gap => gap.beforeIndex)) };
 }
 
 type Source = { index: number; source?: string; citation?: { beforeCount?: number; afterCount?: number } | undefined };
 /** What the server's other reads say about the work, already placed on the record's shown changes. */
-export type Placed = { comments?: readonly Comment[]; declarations?: readonly number[] };
+export type Placed = { beforeFirst?: boolean; comments?: readonly Comment[]; declarations?: readonly number[] };
 type Comment = { index: number; role: "teacher" | "student"; reply?: boolean };
 
 /** Citations gained in one change, per source. A split paragraph takes from one row and gives to another, so it adds none. */
@@ -88,7 +92,10 @@ export function captionOf(review: CaptionReview, change: ReplayPlayerChange, kin
     : change.source !== "editor" ? sourceTag(change.source, change.pasteExternal).text
     : change.kind === "structure" && kind === "format" ? text.structure
     : kind ? kindTitle(kind) : null);
-  return sentences([session !== undefined && m.markerLabel(session), gap && m.sourceGap, action, ...moments]);
+  const reported = change.stepsNotReceived &&
+    fill(messagesHr.replay.stepsNotReceivedText, { n: index }) + " " + messagesHr.replay.stepsNotReceivedNote;
+  return sentences([index === 1 && review.beforeFirst && text.beforeFirst, session !== undefined && m.markerLabel(session),
+    gap && m.sourceGap, reported, action, ...moments]);
 }
 
 /** Whole sentences, one after another, with no dash or dot between them. */

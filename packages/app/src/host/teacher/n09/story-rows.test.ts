@@ -10,13 +10,13 @@ import { STORY_TEXT, storyOf } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
-type Step = { block?: string | null; source?: EvidenceSourceV4; removed?: string; inserted?: string; segment?: number; sequence?: number | undefined } & Pick<ReplayPlayerChange, "restore" | "evidenceKind" | "stepsNotReceived">;
+type Step = { cells?: Extract<ParagraphHistoryEntry, { entry: "change" }>["cells"]; block?: string | null; source?: EvidenceSourceV4; removed?: string; inserted?: string; segment?: number; sequence?: number | undefined } & Pick<ReplayPlayerChange, "restore" | "evidenceKind" | "stepsNotReceived">;
 
 function player(steps: readonly Step[], gaps: readonly { gap: "starts_later" | "resumed" | "not_resumed"; beforeIndex: number }[] = []): Player {
   const change = (s: Step, i: number) => ({ index: i + 1, kind: "insert", source: s.source ?? "editor", evidenceKind: s.evidenceKind, stepsNotReceived: s.stepsNotReceived, blockIds: s.block === null ? [] : [s.block ?? "a"], segment: s.segment ?? 0, sequence: s.sequence, ...(s.restore && { restore: s.restore }) });
   const entries = steps.flatMap((s, i) => [...gaps.filter((g) => g.beforeIndex === i + 1).map((g) => ({ entry: "gap", ...g })), { entry: "change", change: change(s, i) }]);
   entries.push(...gaps.filter((g) => g.beforeIndex > steps.length).map((g) => ({ entry: "gap" as const, ...g })));
-  const history = (id: string) => steps.flatMap((s, i) => ((s.block ?? "a") === id ? [{ entry: "change", index: i + 1, kind: "insert", source: s.source ?? "editor", before: "", after: "", removed: s.removed ?? "", inserted: s.inserted ?? "" }] : [])) as ParagraphHistoryEntry[];
+  const history = (id: string) => steps.flatMap((s, i) => ((s.block ?? "a") === id ? [{ entry: "change", index: i + 1, kind: "insert", source: s.source ?? "editor", before: "", after: "", removed: s.removed ?? "", inserted: s.inserted ?? "", ...(s.cells && { cells: s.cells }) }] : [])) as ParagraphHistoryEntry[];
   return { ok: true, total: steps.length, end: "complete", entries, documentAt: () => null, documentBefore: () => null, paragraphHistory: history } as unknown as Player;
 }
 const session = (number: number, day: number, segment: number): ReplaySession => ({ number, firstIndex: segment, lastIndex: segment, startedAt: `2026-10-${day}T10:00:00.000Z`, endedAt: `2026-10-${day}T10:20:00.000Z` });
@@ -127,4 +127,23 @@ describe("storyOf", () => {
     expect(t.place(row)).toBe("Nije u završnoj verziji");
     expect(t.place({ place: { ordinal: 3, chapter: "Uvod" } })).toBe("Odlomak\u00a03, Uvod");
   });
+});
+
+it("identifies each changed part without reading unchanged text or inventing a missing cell", () => {
+  const work = player([{ cells: [
+    { place: "3:1", before: "a1b", after: "a2b" },
+    { place: "3:4", before: "izbrisano", after: "" },
+    { place: "5:0", before: "", after: "novi podatak" },
+  ] }]);
+  expect(storyOf(work, [])[0]!.rows).toMatchObject([{
+    removed: "Redak 4, stupac 2, 1. Redak 4, stupac 5, izbrisano.",
+    inserted: "Redak 4, stupac 2, 2. Redak 6, stupac 1, novi podatak.",
+  }]);
+});
+
+it("does not describe the end of a session across midnight as the end of its first day", () => {
+  const overnight = { ...session(2, 14, 1), startedAt: "2026-10-14T21:59:00.000Z", endedAt: "2026-10-14T22:01:00.000Z" };
+  const days = storyOf(player([{ inserted: "A" }, { segment: 1, inserted: "B" }]), [session(1, 14, 0), overnight]);
+  expect(days).toHaveLength(1);
+  expect(days[0]).toMatchObject({ date: "14. 10. 2026.", overnight: true });
 });

@@ -5,7 +5,7 @@ export type SourceNote = Success["body"]["notes"][number];
 export type SourceNotesRead =
   | { kind: "ready"; notes: readonly SourceNote[] }
   | { kind: "signedOut" }
-  | { kind: "unavailable" };
+  | { kind: "unavailable"; notFound?: true };
 
 export async function readSourceNotes(
   documentId: string, sourceId: string, signal?: AbortSignal, options: ApiOptions = {},
@@ -21,10 +21,28 @@ export async function readSourceNotes(
     });
     if (result.ok) return { kind: "ready", notes: result.body.notes };
     if (result.status === 401) return { kind: "signedOut" };
+    if (result.status === 404 && result.code === "not_found") return { kind: "unavailable", notFound: true };
   } catch {
     return { kind: "unavailable" };
   }
   return { kind: "unavailable" };
+}
+
+const fresh = () => createApi({ fetchImpl: (url, init) => browserTransport(url, { ...init, cache: "no-store" }) });
+
+/** A personal register cannot rule out attachments owned by another member of a team. */
+export async function assignmentWithoutTeams(assignmentId: string): Promise<boolean> {
+  const result = await fresh()("student.work-team.get", { params: { assignmentId }, query: undefined, body: undefined });
+  return result.ok && result.body.state === "disabled";
+}
+
+/** Only the v5 list includes every row, including incomplete entries and recommendations. */
+export async function absentFromSourceRegister(assignmentId: string, kept: string, dropped: string): Promise<boolean> {
+  const list = await fresh()("student.work-source-records.get", { params: { assignmentId }, query: undefined, body: undefined });
+  if (!list.ok) return false;
+  const ids = new Set(list.body.sources.map(row => row.id));
+  return ids.size === list.body.sources.length && !ids.has(kept) && !ids.has(dropped) &&
+    list.body.sources.every(row => row.id === row.record.id);
 }
 
 /** What the student may write in a note; at least one field is text (the contract's shapes bound each). */

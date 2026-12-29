@@ -9,7 +9,7 @@ import { assistantRulesHr as t } from "./messages.hr";
 
 vi.mock("./assistant-rules", async (importActual) => ({
   ...(await importActual<typeof import("./assistant-rules")>()),
-  useAssignmentNotice: () => null,
+  useAssignmentNotice: () => ({ kind: "available", view: { aiPolicy: "partially_allowed", aiPurposes: ["translation"] } }),
 }));
 vi.mock("../../student/submission/declaration/DeclarationDialog", () => ({ default: () => null }));
 
@@ -33,5 +33,10 @@ describe("AssistantRules in the panel", () => {
     act(() => row.click());
     expect(document.querySelector("dialog [data-assistant-rules]")).not.toBeNull();
     expect(document.body.textContent).not.toContain("·");
+    const example = document.querySelector("dialog [data-statement-example]")!;
+    expect(example.textContent).toContain(t.exampleTitle);
+    expect(example.textContent).toContain(t.exampleUses.translation);
+    expect(example.textContent).not.toContain(t.exampleUses.formatting);
+    expect(example.querySelector("input, textarea, button, a, [contenteditable]")).toBeNull();
   });
 });

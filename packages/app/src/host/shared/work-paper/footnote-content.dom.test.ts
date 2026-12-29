@@ -60,6 +60,19 @@ describe("a footnote with formatted text and a citation", () => {
     expect(sheet.querySelector("a")).toBeNull();
   });
 
+  it.each([4, 5])("renders script marks separately from the footnote number in v%i", (schemaVersion) => {
+    const scripted = {
+      type: "footnote", text: "H2O, x2",
+      content: [words("H"), words("2", ["sub"]), words("O, x"), words("2", ["bold", "sup"])],
+    };
+    const { nodes, sources } = saved({ ...work(scripted), schemaVersion });
+    const sheet = draw(h(PaperSheet, { label: "List", nodes, sources, notesAtFoot: true }));
+    const note = sheet.querySelector("[data-sheet-footnotes] p")!;
+    expect(note.textContent).toBe("1 H2O, x2");
+    expect(note.querySelector("sub")?.textContent).toBe("2");
+    expect(note.querySelector("strong sup")?.textContent).toBe("2");
+  });
+
   it("is a change in the comparison when only its formatting changed", () => {
     const plain = { ...NOTE, content: NOTE.content.map((node) => ("marks" in node ? { ...node, marks: [] } : node)) };
     // Neighbouring runs of the same marks are one run in a document.

@@ -431,6 +431,30 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(current()).toBe(true);
   });
 
+  for (const role of ["teacher", "student"] as const) for (const kind of ["formula", "inlineFormula"] as const) {
+    it(`${role}: shows literal LaTeX before and after each ${kind} edit, including removal`, async () => {
+      Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+      onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+      const first = "x^{2}", last = String.raw`\frac{x}{2}`;
+      const pos = kind === "formula" ? 2 : 1;
+      const write = (tex: string, length: number): V4Edit => state => state.tr.replaceWith(pos, pos + length,
+        state.schema.nodes[kind]!.create(kind === "formula" ? { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tex } : { tex }));
+      const remove: V4Edit = state => state.tr.delete(pos, pos + 1);
+      serveV4(SESSIONS, await buildRecordV4([[write(first, 0)], [write(last, 1), remove]]));
+      const props = { documentId: DOC, session: null, target: { kind: "step", index: 3 } as const };
+      const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+      const click = (name: string) => act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${name}"]`)!.click());
+      const states = () => [...host.querySelectorAll("[data-rp-drawer] details dd")].map(side =>
+        [...side.querySelectorAll("code")].map(code => code.textContent));
+      click(m.last);
+      expect(states()).toEqual([[last], []]);
+      click(m.stepBack);
+      expect(states()).toEqual([[first], [last]]);
+      click(m.stepBack);
+      expect(states()).toEqual([[], [first]]);
+    });
+  }
+
   it.each(["teacher", "student"] as const)("%s: reads both formula states from the selected sessions", async role => {
     Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
     onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
