@@ -21,6 +21,7 @@ export const storyMessages = {
     first === last ? `${label} Otvori promjenu u reprodukciji` : `${label} Otvori početak raspona u reprodukciji`,
   place: ({ place }: Pick<ChangeRow, "place">): string =>
     place === null ? kindMessages.notInFinal : `Odlomak\u00a0${place.ordinal}${place.chapter === null ? "" : `, ${place.chapter}`}`,
+  cell: (row: number, column: number, part: string) => `Redak ${row}, stupac ${column}, ${part}.`,
   removed: "Izbrisano:",
   inserted: "Dodano:",
   changes: (first: number, last: number): string => first === last ? `Promjena ${first}.` : `Promjene od ${first} do ${last}.`,
