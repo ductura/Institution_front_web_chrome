@@ -18,7 +18,7 @@ const SUMMARY: ProcessSummaryV1 = {
 const base: SummaryPanelProps = {
   summary: { kind: "ready", summary: SUMMARY }, notes: { kind: "ready", notes: [] }, submitted: false, confirmed: true, online: true,
   workHref: "/student/radni-prostor/a-1", onRetry: () => undefined, onAddNote: async () => ({ kind: "unavailable" }) as never, onNoteAdded: () => undefined,
-  assignmentId: "izmisljen-zadatak-1", disputes: { port: { list: async () => ({ kind: "ready", disputes: [] }), add: async () => ({ kind: "unavailable" }) } as never, documentId: "izmisljeni-rad-1" },
+  assignmentId: "izmisljen-zadatak-1", disputes: { port: { list: async () => ({ kind: "ok", disputes: [] }), send: async () => ({ kind: "unavailable" }) }, documentId: "izmisljeni-rad-1" },
 };
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
