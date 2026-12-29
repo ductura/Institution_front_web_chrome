@@ -61,7 +61,10 @@ describe("the questions in the window of a paragraph", () => {
       press(host.querySelector("[data-state]")!.textContent!.includes("treća") ? t.yes : t.no);
       expect(document.activeElement?.textContent).toBe(t.open);
     }
-    expect(host.textContent).toContain(t.found(5));
+    expect(host.textContent).toContain(t.recorded(5));
+    expect(host.textContent).not.toContain(t.found(5));
+    expect(host.textContent).toContain("Uzrok nepoznat.");
+    expect(host.textContent).not.toContain(t.more);
     expect(host.textContent).toContain(t.gap);
     press(d.sentenceJump(5));
     expect(onJump).toHaveBeenCalledWith(5);
@@ -104,6 +107,7 @@ it("distinguishes a browser report from an observed gap at the same boundary", (
   press(t.yes);
   expect(host.textContent).toContain(t.gap);
   expect(host.textContent).toContain("Dio koraka pisanja prije promjene 5 nije zaprimljen.");
+  expect(host.querySelector('[aria-live="polite"]')?.textContent).toBe(`${t.recorded(5)} ${t.reported(5)} ${t.gap}`);
 });
 
 it("includes a report before the very first recorded change", () => {
@@ -145,4 +149,18 @@ describe("a browser report belongs to the entire recorded event", () => {
     expect(firstReport(reports, 3, 4)).toBeUndefined();
     expect(firstReport(reports, 4, 5)).toBeUndefined();
   });
+});
+
+it("does not claim the first visible edit introduced text after a missing beginning", () => {
+  const { host, press } = mount([
+    { entry: "gap", beforeIndex: 1, gap: "starts_later" },
+    change(1, "A", "AB"), change(2, "AB", "ABC"), change(3, "ABC", "ABCD"), change(4, "ABCD", "ABCDE"),
+  ]);
+  press(t.open);
+  press(t.yes);
+  press(t.yes);
+  expect(host.textContent).toContain(t.recorded(1));
+  expect(host.textContent).not.toContain(t.found(1));
+  expect(host.textContent).toContain("Uzrok nepoznat.");
+  expect(host.textContent).not.toContain(t.more);
 });

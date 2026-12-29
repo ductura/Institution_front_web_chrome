@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState, useRef } from "react";
 import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
 import { Arrival } from "./EventFacts";
+import { n09Messages } from "./messages.hr";
 import css from "./StepComparison.module.css";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
@@ -87,6 +88,7 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
         <p>Koraci {selected.a.index} i {selected.b.index} prikazani su redom odabira. {unknown}</p>
         {selected.gap && <p>Između koraka nedostaje dio zapisa.</p>}
         {selected.reported && <p>Uređaj je prijavio da neki raniji koraci nisu primljeni.</p>}
+        {(selected.gap || selected.reported) && <p>{n09Messages.gapCause}</p>}
         {selected.a.segment === selected.b.segment && <p>Oba su koraka iz istog odsječka. Vrijeme se odnosi na cijeli odsječak.</p>}
         <div className={css.pair}>{card(selected.a)}{card(selected.b)}</div>
       </>}</div>

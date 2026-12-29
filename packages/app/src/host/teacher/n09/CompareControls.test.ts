@@ -61,10 +61,12 @@ it("distinguishes a difference across a gap from the evidence for the recorded c
   expect(across).toContain("Dodano znakova: 2.");
   expect(across).toContain("Rezultat je izveden usporedbom dviju verzija.");
   expect(across).toContain("Nije poznato što se događalo tijekom praznine.");
+  expect(across).toContain("Uzrok nepoznat.");
   expect(across).toContain(`${scope} ${observed}`);
   const direct = status([paragraph("A")], [paragraph("ABC")], false, false, false, observed);
   expect(direct).not.toContain("Rezultat je izveden");
   expect(direct).not.toContain(scope);
+  expect(direct).not.toContain("Uzrok nepoznat.");
   expect(direct).toContain(`<p>${observed}</p>`);
 });
 

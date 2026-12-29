@@ -2128,6 +2128,7 @@ const en = {
       explanation:
         "A gap in the record is a period between two parts of the record received by the server, for which edits did not reach the server. It says nothing about how the work was written.",
       item: "Gap in the record",
+      cause: "Cause unknown.",
       none: "No gaps in the record.",
       before: "before {to}",
       stepsNotReceived: {
