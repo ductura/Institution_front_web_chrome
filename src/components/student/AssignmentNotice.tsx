@@ -126,7 +126,7 @@ function RecordCard({ extended }: { extended: boolean }) {
 // editor link appears only once the server has recorded the acknowledgment;
 // nothing else here talks to it. The whole notice stays on the page before
 // the confirmation, not behind a dialog as in the prototype.
-export default function AssignmentNotice({ view, timing }: { view: NoticeView; timing: NoticeWindow }) {
+export default function AssignmentNotice({ view, timing }: { view: NoticeView & { templateVersion: 2 }; timing: NoticeWindow }) {
   const [state, dispatch] = useReducer(reduce, view.acknowledgedAt, initialNotice);
   const sending = useRef(false);
   // Dates are shown in the reader's time zone, so only in the browser: the
@@ -134,12 +134,14 @@ export default function AssignmentNotice({ view, timing }: { view: NoticeView; t
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   const time = (iso: string) => (inBrowser ? formatDateTimeHr(iso) : "…");
 
+  if (view.templateVersion !== NOTICE_TEMPLATE_VERSION) return null;
+
   async function confirm(event: FormEvent) {
     event.preventDefault();
     if (sending.current || !noticeStep(state, { type: "confirm" }).send) return;
     sending.current = true;
     dispatch({ type: "confirm" });
-    const result = await acknowledgeNotice({ ...view, templateVersion: NOTICE_TEMPLATE_VERSION });
+    const result = await acknowledgeNotice(view);
     sending.current = false;
     dispatch({ type: "settled", result });
   }

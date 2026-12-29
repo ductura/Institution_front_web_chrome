@@ -61,7 +61,8 @@ describe("S03-a header", () => {
   });
 
   it("has the kicker “Prije pisanja”, one h1 and no “otvoreno od”", () => {
-    const view: NoticeView = {
+    const view: NoticeView & { templateVersion: 2 } = {
+      templateVersion: 2,
       assignmentId: MINE, versionNo: 1, title: "Ogledni esej", instructions: "Ogledne upute.",
       workType: "nepoznata_vrsta", evidenceProfile: "basic", opensAt: "2026-11-01T08:00:00.000Z",
       dueAt: "2026-11-30T22:59:00.000Z", aiPolicy: "prohibited", aiPurposes: [], wordMin: null, wordMax: null, acknowledgedAt: null,

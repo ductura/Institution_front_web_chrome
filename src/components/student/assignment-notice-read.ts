@@ -42,13 +42,14 @@ export interface NoticeView {
 }
 
 export type NoticeRead =
-  | { kind: "available"; view: NoticeView }
+  | { kind: "available"; view: NoticeView & { templateVersion: 2 } }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
 interface Row {
   user_id: string | null;
   role: string | null;
   version_no: number;
+  notice_template_version: number;
   title: string;
   instructions: string;
   work_type: string;
@@ -63,7 +64,7 @@ interface Row {
 }
 
 const QUERY = `WITH me AS (SELECT app.current_user_id() AS user_id)
-SELECT me.user_id, institution.actor_assignment_role(a.id) AS role, v.version_no, v.title, v.instructions,
+SELECT me.user_id, institution.actor_assignment_role(a.id) AS role, a.notice_template_version, v.version_no, v.title, v.instructions,
   v.work_type, v.evidence_profile, v.opens_at, v.due_at, v.ai_policy, v.ai_purposes, v.word_min, v.word_max,
   (SELECT n.acknowledged_at FROM institution.notice_acknowledgment n
     WHERE n.assignment_id = a.id AND n.version_no = a.current_version AND n.student_id = me.user_id) AS acknowledged_at
@@ -79,11 +80,14 @@ export async function readNotice(token: string | undefined, assignmentId: string
     if (!row?.user_id) return { kind: "signedOut" };
     // Only a student of the course acknowledges; anyone else sees no notice.
     if (row.role !== "student") return { kind: "notFound" };
+    // This older screen has only the catalogue for template 2.
+    if (row.notice_template_version !== 2) return { kind: "unavailable" };
     return {
       kind: "available",
       view: {
         assignmentId,
         versionNo: row.version_no,
+        templateVersion: row.notice_template_version,
         title: row.title,
         instructions: row.instructions,
         workType: row.work_type,
