@@ -21,12 +21,12 @@ export const guidanceHr = {
 // EF-36. All names, figures and sources in the exercise are fictional.
 export const practiceHr = {
   title: "Vježba na primjeru",
-  intro: "Pronađite tri rečenice koje treba popraviti. Podaci i izvori u primjeru su izmišljeni. Samo vi vidite odgovore. Ne spremamo ih i ne utječu na ocjenu ni predaju.",
+  intro: "Pronađite tri rečenice koje treba popraviti. Podaci i izvori služe samo za ovu vježbu. Samo vi vidite odgovore. Ne spremamo ih i ne utječu na ocjenu ni predaju.",
   heading: "Tko dolazi na zborove građana",
   sentences: [
     ["Istražujemo tko dolazi na zborove građana u jednoj zagrebačkoj četvrti.", "Ova rečenica jasno najavljuje temu."],
     ["Sudjelovanje je vrlo važno i o njemu se puno govori.", "Ova je tvrdnja neodređena."],
-    ["Odaziv na zborove u cijeloj Hrvatskoj prepolovio se posljednjih godina.", "Za taj podatak nedostaje izvor."],
+    ["Odaziv na zborove u cijeloj Hrvatskoj prepolovio se posljednjih godina.", "Uz taj podatak nije naveden izvor."],
     ["Na četiri zbora prebrojili smo 96 sudionika, od kojih je 11 bilo mlađe od 30 godina.", "Ovdje piše što smo prebrojili i kako."],
     ["To dokazuje da mlade lokalna politika ne zanima.", "Ovo je zaključak o interesu mladih."],
     ["Sva četiri zbora održana su radnim danom prijepodne.", "Ova rečenica navodi vrijeme održavanja."],
@@ -36,7 +36,7 @@ export const practiceHr = {
       question: "Kojoj rečenici treba izvor?", target: 2,
       why: "Čitatelj treba znati tko je mjerio odaziv, gdje i kada.",
       choices: [
-        ["Dodati riječ „vjerojatno”", "Još se ne zna odakle podatak dolazi."],
+        ["Dodati izraz „prema procjeni”", "Još se ne zna odakle podatak dolazi."],
         ["Navesti istraživanje, područje i razdoblje", "Tako čitatelj može provjeriti podatak i njegov opseg."],
         ["Izostaviti „u cijeloj Hrvatskoj”", "Tvrdnja je uža, ali i dalje nema potvrdu."],
       ],
