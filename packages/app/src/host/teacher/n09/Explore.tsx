@@ -18,6 +18,7 @@ import { Arrival, EventFacts } from "./EventFacts";
 import { StepExplanation } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import { LayerFilter, layerLabel } from "./LayerFilter";
+import { MomentSources } from "./MomentSources";
 import { hasLayer, type Layer } from "./replay-layers";
 import css from "./Explore.module.css";
 
@@ -287,6 +288,7 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
             onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
           <span>{range.last}</span>
         </div>}
+        {change && layerIndex?.[step] ? <MomentSources change={change} mask={layerIndex[step]} /> : null}
         <MomentContext changes={changes} groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}

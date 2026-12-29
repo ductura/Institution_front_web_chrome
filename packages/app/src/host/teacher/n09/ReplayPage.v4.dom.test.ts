@@ -61,7 +61,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions" | "stepsNotReceived"> = {}, start = V4_START_JCS, resumeDocuments: ReplayRecord["resumeDocuments"] = {}) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions" | "stepsNotReceived" | "arrivals"> = {}, start = V4_START_JCS, resumeDocuments: ReplayRecord["resumeDocuments"] = {}) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -220,6 +220,33 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     }
   });
 
+  it.each(["teacher", "student"] as const)("%s: keeps the evidence for receipt on its own segment while filtering", async role => {
+    serveV4(SESSIONS, v4, { arrivals: {
+      [v4.hashes[0]!]: { receivedAt: "2026-10-14T09:41:00.000Z", late: false },
+      [v4.hashes[1]!]: { receivedAt: "2026-10-15T08:30:00.000Z", late: false },
+    } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    const select = view.querySelector<HTMLSelectElement>('[aria-label="Filtriraj po sesiji"]')!;
+    const choose = (session: string) => act(() => {
+      select.value = session;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const current = () => view.querySelector("[data-moment-sources]")!;
+    const requests = vi.mocked(fetch).mock.calls.length;
+    choose("2");
+    act(() => current().querySelector("summary")!.click());
+    expect(current().textContent).toContain("Izvori uz promjenu 3");
+    expect(current().textContent).toContain("Potkrepa primitka: poslužitelj je zabilježio primitak odsječka 2");
+    expect(current().textContent).toContain("autorstvo ni namjera");
+    expect(current().textContent).toContain("prvi korak ove prikazane promjene");
+    choose("1");
+    expect(current().textContent).toContain("Potkrepa primitka: poslužitelj je zabilježio primitak odsječka 1");
+    expect(current().textContent).not.toContain("primitak odsječka 2");
+    expect(fetch).toHaveBeenCalledTimes(requests);
+  });
+
   it.each(["teacher", "student"] as const)("%s: filters individual changes by overlapping layers and restores the previous view", async role => {
     const record = await buildRecordV4([
       [state => state.tr.setDocAttribute("sources", [V3_SOURCE])],
@@ -237,6 +264,9 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const requests = vi.mocked(fetch).mock.calls.length;
     expect(count.textContent).toBe("");
     toggle("Promjene broja navoda");
+    const sources = view.querySelector("[data-moment-sources]")!;
+    expect(sources.textContent).toContain("Podatak o primitku odsječka s prvim korakom nije dostupan.");
+    expect(sources.textContent).not.toContain("Potkrepa primitka");
     expect(reasons()).toEqual(["Bez sloja „Promjene broja navoda”: 3"]);
     expect(view.querySelectorAll('[aria-label="Rezultati pretrage"] button')).toHaveLength(1);
     expect(view.querySelector('[aria-live="polite"]:not([data-hidden-count])')!.textContent).toContain("promjena 3");
