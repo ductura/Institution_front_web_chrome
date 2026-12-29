@@ -105,6 +105,8 @@ export type ParagraphHistoryEntry =
 export type ReplayPlayer =
   | {
       ok: true;
+      /** Step format from the verified first segment, absent for an empty record. */
+      transactionFormat?: string;
       /** N: the number of changes replayed. */
       total: number;
       /** Changes and gaps in record order. */
@@ -171,12 +173,14 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
   // The timeline puts the "starts later" gap first, before any break; it is
   // recognised here from the verified first segment, not from its index.
   let startsLater = false;
+  let transactionFormat: string | undefined;
   const firstSegment = record.segments[0];
   if (firstSegment !== undefined) {
     const first = JSON.parse(firstSegment) as EvidenceSegmentV2;
+    transactionFormat = first.captureContext.transactionFormat;
     startsLater =
       first.sequenceFrom !== 1 ||
-      first.initialDocumentHash !== revisionZeroHashOf(first.captureContext.transactionFormat);
+      first.initialDocumentHash !== revisionZeroHashOf(transactionFormat);
   }
   const gaps: Gap[] = [];
   for (const marker of timeline.markers) {
@@ -243,6 +247,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
     ) as ParagraphHistoryEntry[];
   const player: Extract<ReplayPlayer, { ok: true }> = {
     ok: true,
+    ...(transactionFormat && { transactionFormat }),
     total: changes.length,
     entries,
     end: timeline.end,

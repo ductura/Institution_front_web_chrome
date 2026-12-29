@@ -127,6 +127,16 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
     await act(async () => { await Promise.resolve(); });
     expect(viewButton(host, role).getAttribute("aria-pressed")).toBe("true");
+    const card = host.querySelector<HTMLDetailsElement>("[data-replay-contents]")!;
+    expect(card.querySelector("summary")!.textContent).toContain("Događaji s koracima: 3. Praznine: 0");
+    const beforeOpen = vi.mocked(fetch).mock.calls.length;
+    act(() => card.querySelector("summary")!.click());
+    expect(card.open).toBe(true);
+    expect(card.textContent).toContain("Format koraka: ductus-edit-steps-v4.");
+    expect(card.textContent).toContain("Trajanje rada nije poznato.");
+    expect(card.textContent).toContain("za izjavu i komentare nisu dostupni");
+    expect(card.querySelector("dd")!.textContent).toBe("3");
+    expect(fetch).toHaveBeenCalledTimes(beforeOpen);
     const caption = host.querySelector("[data-process-caption]")!;
     const slider = host.querySelector<HTMLInputElement>("#rp-r")!;
     const position = slider.value;
@@ -390,6 +400,10 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const segmentHash = await sha256WebCrypto(last);
     serveV4(SESSIONS, { ...record, segments: [record.segments[0]!, last], hashes: [record.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash } });
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const card = host.querySelector("[data-replay-contents]")!;
+    expect(card.querySelector("summary")!.textContent).toContain("Događaji s koracima: 1. Praznine: 1");
+    expect(card.textContent).toContain("Reprodukcija staje na prekidu.");
+    expect(card.textContent).toContain("Uzrok prekida nije poznat.");
     expect(host.querySelector("#replay-gaps")).not.toBeNull();
     act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
     const around = host.querySelectorAll('ol[aria-labelledby="rp-around-title"] > li');
@@ -735,7 +749,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       return Response.json({ status: "not_found" }, { status: 404 });
     });
     const expectCleared = () => {
-      expect(host.querySelector("[data-replay-beginning], [data-rp-window], [data-replay-story]")).toBeNull();
+      expect(host.querySelector("[data-replay-beginning], [data-rp-window], [data-replay-story], [data-replay-contents]")).toBeNull();
       expect(host.textContent).not.toMatch(/Sintetična|Ogledni rad|Ogledna otvaranja/);
     };
     for (const tag of ["second", "first"]) {
