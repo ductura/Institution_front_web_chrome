@@ -140,3 +140,10 @@ it("identifies each changed part without reading unchanged text or inventing a m
     inserted: "Redak 4, stupac 2, 2. Redak 6, stupac 1, novi podatak.",
   }]);
 });
+
+it("does not describe the end of a session across midnight as the end of its first day", () => {
+  const overnight = { ...session(2, 14, 1), startedAt: "2026-10-14T21:59:00.000Z", endedAt: "2026-10-14T22:01:00.000Z" };
+  const days = storyOf(player([{ inserted: "A" }, { segment: 1, inserted: "B" }]), [session(1, 14, 0), overnight]);
+  expect(days).toHaveLength(1);
+  expect(days[0]).toMatchObject({ date: "14. 10. 2026.", overnight: true });
+});
