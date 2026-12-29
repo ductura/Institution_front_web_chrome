@@ -25,7 +25,7 @@ function historyOf(scope: HistoryScope, options: ApiOptions) {
  * the caller still checks the receipt's digest, head and final document.
  */
 export async function readEarlierReceipt(
-  documentId: string, revision: number, scope: HistoryScope, options: ApiOptions = {},
+  documentId: string, revision: number, scope: HistoryScope, options: ApiOptions = {}, onMissing?: () => void,
 ): Promise<EarlierReceipt> {
   try {
     const history = await historyOf(scope, options);
@@ -38,6 +38,7 @@ export async function readEarlierReceipt(
         new Set(submitted.map((event) => event.attempt)).size !== submitted.length) return failed();
     const chosen = submitted.filter((event) => event.revision === revision).sort((a, b) => b.attempt - a.attempt)[0];
     const receipt = chosen?.receipt;
+    if (!chosen) onMissing?.();
     if (!chosen || !receipt) return failed();
     const { payload } = receipt;
     // A team's receipt may name another member, so only the teacher's read, asked for one student, compares the person.

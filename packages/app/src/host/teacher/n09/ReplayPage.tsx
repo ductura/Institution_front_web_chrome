@@ -172,11 +172,12 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, practiceCurrent, replayCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
   practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
   replayCurrent?: (() => boolean) | undefined;
+  denyReceipt?: ((record: Player) => void) | undefined;
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; perspective?: "teacher" | "student"; intro?: string; pasteAbove?: number | null;
   /** The submitted revision the record is pinned to and ends with; null for a work still being written. */
   submitted?: number | null;
@@ -1482,7 +1483,7 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
       {format === null && <> {m.shapeUnavailable}</>} {m.noHidden}
     </ProcessPerspective>}
     {perspective && submitted !== null && replayCurrent &&
-      <ReceiptFacts record={record} revision={submitted} current={replayCurrent} />}
+      <ReceiptFacts record={record} revision={submitted} current={replayCurrent} role={perspective} onDenied={denyReceipt} />}
   </div>;
   return (
     <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-overview={spans.length ? "" : undefined} onKeyDown={onKeyDown}>
@@ -1820,7 +1821,7 @@ export default function ReplayPage(props: ReplayPageProps) {
 function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   const entry = useReplayEntry(workHref, "teacher");
   const scope = positionScope(session?.tag, "teacher", documentId, entry.submittedRevision);
-  const { outcome, retry, current } = useReplay(documentId, session, entry.submittedRevision === undefined
+  const { outcome, retry, current, denyReceipt } = useReplay(documentId, session, entry.submittedRevision === undefined
     ? undefined : { role: "teacher", revision: entry.submittedRevision });
   const format = usePageShape(documentId, entry.submittedRevision, current);
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
@@ -1840,7 +1841,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
         <>
           <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={false} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player replayCurrent={current} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
+            <N09Player replayCurrent={current} denyReceipt={denyReceipt} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
             pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }}
               views={<nav className={styles.views} aria-label="Prikazi rada">

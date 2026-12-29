@@ -1,21 +1,71 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
-import { receiptFactsFor } from "@/client/replay-record/submitted-replay";
+import { recheckReceipt } from "@/components/replay/receipt-recheck";
+import { receiptFactsFor, receiptLookupFor } from "@/client/replay-record/submitted-replay";
 import styles from "./ReceiptFacts.module.css";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
 /** Independent of the selected caption. Changing the view cannot change the underlying receipt. */
-export function ReceiptFacts({ record, revision, current }: {
-  record: Player; revision: number; current: () => boolean;
+export function ReceiptFacts({ record, revision, role, current, onDenied }: {
+  record: Player; revision: number; role: "teacher" | "student"; current: () => boolean;
+  onDenied?: ((record: Player) => void) | undefined;
 }) {
-  const [opened, setOpened] = useState<Player | null>(null);
+  const panel = useRef<HTMLDetailsElement>(null);
+  const pending = useRef<symbol | null>(null);
+  const [view, setView] = useState<"checking" | "unavailable" | "ready" | null>(null);
   const facts = receiptFactsFor(record, revision);
-  if (!facts || !current()) return null;
-  return <details className={styles.facts} data-receipt-facts="" open={opened === record}
-    onToggle={event => setOpened(event.currentTarget.open && current() ? record : null)}>
-    <summary>Usporedi podatke o predaji</summary>
-    {opened === record && <>
+  const lookup = receiptLookupFor(record, revision, role);
+  useLayoutEffect(() => {
+    const close = () => {
+      pending.current = null;
+      if (panel.current) panel.current.open = false;
+      setView(null);
+    };
+    close();
+    window.addEventListener("pagehide", close);
+    window.addEventListener("pageshow", close);
+    document.addEventListener("visibilitychange", close);
+    return () => {
+      pending.current = null;
+      window.removeEventListener("pagehide", close);
+      window.removeEventListener("pageshow", close);
+      document.removeEventListener("visibilitychange", close);
+    };
+  }, [lookup, current]);
+  if (!lookup || !facts || !current()) return null;
+
+  function check() {
+    if (!lookup) return;
+    const token = Symbol();
+    pending.current = token;
+    const active = () => pending.current === token && panel.current?.open === true && !document.hidden && current();
+    setView("checking");
+    void recheckReceipt(lookup, revision, active).then(result => {
+      if (!active()) return;
+      if (result === "denied") onDenied?.(record);
+      setView(result === "same" ? "ready" : "unavailable");
+    });
+  }
+
+  return <details ref={panel} className={styles.facts} data-receipt-facts=""
+    onToggle={event => {
+      if (event.currentTarget.open) {
+        if (!pending.current) check();
+      } else {
+        pending.current = null;
+        setView(null);
+      }
+    }}>
+    {/* The browser may coalesce rapid close and open toggle events. Invalidate
+        immediately on the summary action, before its native default action. */}
+    <summary onClick={() => { pending.current = null; setView(null); }}>Usporedi podatke o predaji</summary>
+    {view === "checking" && <p role="status">Provjeravamo potvrdu predaje.</p>}
+    {view === "unavailable" && <>
+      <p role="status">Potvrda predaje nije dostupna.</p>
+      <button type="button" onClick={check}>Pokušaj ponovno</button>
+    </>}
+    {view === "ready" && <>
       <p>U oba pogleda ove predaje prikazani su isti podaci iz učitanog zapisa.
         Usporedite oba otiska s onima koje druga osoba vidi za istu predaju.</p>
       <dl>

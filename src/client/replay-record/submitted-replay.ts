@@ -19,6 +19,18 @@ export function receiptFactsFor(player: Player, revision: number): ReceiptFacts 
   return facts?.revision === revision && player.end === "complete" ? facts : null;
 }
 
+// Keep the role-specific route and a digest of its scope. A different caption
+// cannot change the route or select a different student's submission.
+type Lookup = Readonly<{
+  role: HistoryScope["role"]; documentId: string; assignmentId: string;
+  scopeDigest: string; receiptDigest: string;
+}>;
+const lookups = new WeakMap<Player, Lookup>();
+export function receiptLookupFor(player: Player, revision: number, role: HistoryScope["role"]): Lookup | null {
+  const lookup = lookups.get(player);
+  return lookup?.role === role && receiptFactsFor(player, revision) ? lookup : null;
+}
+
 export type SubmittedReplayTarget = {
   assignmentId: string;
   studentId: string;
@@ -89,7 +101,15 @@ export async function loadSubmittedVersion(
       chosen = read.receipt;
     }
     if (openedDocument !== undefined && await sha256WebCrypto(openedDocument) !== chosen.payload.artifactSha256) return unavailable;
-    return await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier, progress);
+    const outcome = await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier, progress);
+    if (outcome.kind === "ok" && receiptFactsFor(outcome.player, revision)) {
+      const scopeDigest = await sha256WebCrypto(canonicalizeJcs(scope));
+      if (!current()) return ended;
+      lookups.set(outcome.player, Object.freeze({
+        role: scope.role, documentId, assignmentId: scope.assignmentId, scopeDigest, receiptDigest: chosen.payloadDigestSha256,
+      }));
+    }
+    return outcome;
   } catch {
     return unavailable;
   }

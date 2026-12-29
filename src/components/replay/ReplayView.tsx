@@ -67,6 +67,12 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
     [documentId, tag, attempt, revision, studentAssignment]);
   // The last answer and the reading it answers; any other reading is still loading.
   const [read, setRead] = useState<{ key: typeof key; outcome: ReplayOutcome } | null>(null);
+  // A denial during an explicit receipt check belongs to this read and this
+  // player only. It must not close a newer attempt at the same revision.
+  const denyReceipt = useCallback((player: Player) => {
+    setRead(active => active?.key === key && active.outcome.kind === "ok" && active.outcome.player === player
+      ? { key, outcome: { kind: "unavailable" } } : active);
+  }, [key]);
   // Kept apart from the answer, so the first part of a record can never stand for the checked whole.
   const [early, setEarly] = useState<{ key: typeof key; beginning: ReplayBeginning } | null>(null);
   const [checked, setChecked] = useState<{ key: typeof key; checking: ReplayChecking } | null>(null);
@@ -102,7 +108,7 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
       ...(checked !== null && checked.key === key && { checking: checked.checking }),
     };
   // `current` goes out too, so a page that reads more about the same work asks under the same rule (F-093).
-  return { outcome: ended ? ({ kind: "signedOut" } as const) : outcome, retry, current };
+  return { outcome: ended ? ({ kind: "signedOut" } as const) : outcome, retry, current, denyReceipt };
 }
 
 /** The focus of the shown change: the paragraph it touched stays as it is, the others are dimmed (never a judgement, D-128). */
