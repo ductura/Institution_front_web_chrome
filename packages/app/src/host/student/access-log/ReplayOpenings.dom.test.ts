@@ -77,3 +77,21 @@ it("does not reveal a response after sign-out", async () => {
   expect(read).toHaveBeenCalledOnce();
   expect(document.body.textContent).not.toContain("Ana");
 });
+
+it("distinguishes both Zagreb hours separately for writing and five-minute openings", async () => {
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  const times = ["2028-10-29T00:10:00.000Z", "2028-10-29T01:10:00.000Z", "2028-10-29T00:55:00.000Z", "2028-03-26T00:55:00.000Z"];
+  const days = accessLogDaysOf(times.map((at, i) => ({ id: String(i), at, role: "unknown", reader: null, surface: "unknown" })));
+  read.mockResolvedValueOnce({ kind: "ok", continued: false, next: null, days });
+  const starts = times.slice(0, 2).map((startedAt, i) => ({ number: i + 1, startedAt, endedAt: startedAt, firstIndex: i, lastIndex: i }));
+  act(() => root.render(h(ReplayOpenings, { documentId: "a", current: () => true, sessions: starts })));
+  await open();
+  const lists = document.querySelectorAll("section ul");
+  const shown = (index: number) => [...lists[index]!.querySelectorAll("time")].map(node => node.textContent);
+  expect(shown(0).sort()).toEqual(["02:10 ljetno", "02:10 zimsko"]);
+  expect(shown(1)).toEqual(["02:10–02:15 zimsko", "02:55 ljetno – 02:00 zimsko", "02:10–02:15 ljetno"]);
+  expect(shown(2)).toEqual(["01:55 zimsko – 03:00 ljetno"]);
+  expect(document.body.textContent).toContain("5 minuta");
+  expect(document.body.textContent).toContain("zagrebačkom vremenu");
+  expect(read).toHaveBeenCalledTimes(1);
+});

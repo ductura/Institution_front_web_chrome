@@ -155,7 +155,9 @@ export const studentHostHr = {
     start: "Sesija {n}",
     title: "Tko je otvorio Vaš rad",
     backToWork: "Natrag na rad",
-    note: "Vrijeme je zaokruženo na 5 minuta.",
+    note: "Vrijeme je zaokruženo na 5 minuta. Rasponi su prikazani po zagrebačkom vremenu i ostaju jednako dugi pri pomicanju sata.",
+    summer: "ljetno",
+    winter: "zimsko",
     /** The first line of the log: the newest opening, never a count or a duration. */
     last: "Posljednje otvaranje: {who}, {date} u {time}.",
     loading: "Učitavam dnevnik pristupa.",
