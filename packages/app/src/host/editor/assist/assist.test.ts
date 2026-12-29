@@ -7,7 +7,7 @@ import { daysUntil, deadlineRows } from "./deadlines";
 import { chipsOf, filterHeadings, nextPlace } from "./jump";
 import { holesOf, nextSteps, type NextStepInput } from "./next-step";
 import { assistHr as t } from "./messages.hr";
-import { makeSkeleton, parseChapters, wizardAllowed } from "./wizard";
+import { chaptersOfKind, DEFAULT_KIND, KIND_KEYS, makeSkeleton, parseChapters, wizardAllowed } from "./wizard";
 import { coachPoints } from "./coach.hr";
 import { allQuestions, withCovered, withQuestionAdded, withQuestionRemoved, EMPTY_NOTES, LIMITS, loadNotes, notesKey, openTodos, parseNotes, planItemInText, pruneNotes, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved } from "./work-notes";
 
@@ -272,10 +272,19 @@ describe("notes beside the work", () => {
 });
 
 describe("start of a work in three steps", () => {
-  it("the four kinds have the chapters of the prototype", () => {
-    expect(Object.keys(t.wizard.kinds)).toEqual(["emp", "slucaj", "pregled", "esej"]);
+  it("keeps the original kinds and default when offering a technical report", () => {
+    expect(KIND_KEYS).toEqual(["emp", "slucaj", "pregled", "esej", "tehnicki"]);
+    expect(Object.keys(t.wizard.kinds)).toEqual(KIND_KEYS);
+    expect(DEFAULT_KIND).toBe("slucaj");
     expect(t.wizard.kinds.esej.chapters).toEqual(["Uvod", "Razrada", "Zaključak"]);
     expect(t.wizard.kinds.emp.chapters).toHaveLength(6);
+  });
+  it("EF-223: offers four editable chapters for a technical report", () => {
+    expect(t.wizard.kinds.tehnicki.label).toBe("Tehnički izvještaj");
+    const chapters = chaptersOfKind("tehnicki").join("\n");
+    expect(makeSkeleton("", "", chapters)?.chapters).toEqual(["Problem", "Dizajn rješenja", "Provjera", "Ograničenja"]);
+    expect(makeSkeleton("", "", chapters.replace("Provjera", "Mjerenja"))?.chapters[2]).toBe("Mjerenja");
+    expect(chaptersOfKind("tehnicki")[2]).toBe("Provjera");
   });
   it("the skeleton takes one chapter per line and never exceeds the limits", () => {
     expect(parseChapters("Uvod\n\n  Razrada \nZaključak")).toEqual(["Uvod", "Razrada", "Zaključak"]);
