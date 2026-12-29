@@ -50,6 +50,18 @@ describe("view history", () => {
     expect(trail.past).toEqual([view(1), narrowed]);
   });
 
+  it("keeps manual filters during playback but skips automatic movement and identical filters", () => {
+    const start = view(1);
+    const first = view(1, { filter: new Set(["paste"]) });
+    const second = view(1, { filter: new Set(["paste", "editor"]) });
+    let trail = seeView(viewTrail(start), first, steps, true, 1000);
+    trail = seeView(trail, second, steps, true, 1010);
+    trail = seeView(trail, view(9, { filter: new Set(["editor", "paste"]), only: 2 }), steps, true, 1020);
+    expect(trail.past).toEqual([start, first]);
+    expect(previousView(trail)?.view).toEqual(first);
+    expect(trail.current.n).toBe(9);
+  });
+
   it("keeps at most fifty views", () => {
     let trail = viewTrail(view(0));
     for (let i = 1; i <= 60; i++) trail = seeView(trail, view(i * 3), [], false, i * 1000);
