@@ -10,6 +10,7 @@ import { canHunt, type ReportedEvent } from "./narrowing";
 import { FindMoment } from "./FindMoment";
 import { huntMessages } from "./hunt.messages.hr";
 import trailStyles from "./SentenceTrail.module.css";
+import { ParagraphMoments } from "./ParagraphMoments";
 import { SentenceTrail } from "./SentenceTrail";
 import { displayMessages as d } from "./display.messages.hr";
 import { kindClass, kindTitle, type LookKind } from "./kinds";
@@ -66,13 +67,14 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
   </>;
 }
 
-export function ParagraphDialog({ ordinal, links, trail, reports = [], without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
+export function ParagraphDialog({ ordinal, links, trail, moments, reports = [], without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
   reports?: readonly ReportedEvent[];
   huntTotal?: number;
   onHunt?: () => void;
   links?: Links;
   /** The insertions that can be left out of the picture of the work (R-43). */
   without?: ReactNode;
+  moments?: Omit<ComponentProps<typeof ParagraphMoments>, "onJump"> | undefined;
   trail?: Omit<ComponentProps<typeof SentenceTrail>, "onJump">;
   ordinal: number | null; changes: readonly ParagraphChange[];
   /** This paragraph is the one already replayed alone, so only the way back is offered. */
@@ -96,6 +98,7 @@ export function ParagraphDialog({ ordinal, links, trail, reports = [], without, 
         )}
       </ul>
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
+      {moments && <ParagraphMoments {...moments} onJump={onJump} />}
       {trail && <FindMoment history={trail.history} reports={reports} at={trail.at} onJump={onJump} />}
       {trail && onHunt && canHunt(trail.history, huntTotal ?? changes.at(-1)?.index ?? trail.at) && (
         <div className={trailStyles.trail} data-hunt-open=""><button type="button" onClick={onHunt}>{huntMessages.open}</button></div>
