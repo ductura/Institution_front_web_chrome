@@ -490,11 +490,11 @@ export type InlineFormulaNode = { type: "inlineFormula"; tex: string };
 
 /**
  * Formatted footnote content (contract v4 §3.3): a flat run of text with
- * `bold`, `italic` and `link`, and citations. `text` stays required and is its
+ * `bold`, `italic`, `sup`, `sub` and `link`, and citations. `text` stays required and is its
  * plain form (`footnotePlainText`). The web reads, shows and returns it; no
  * command of the editor writes it.
  */
-export const FOOTNOTE_CONTENT_MARKS = ["bold", "italic", "link"] as const;
+export const FOOTNOTE_CONTENT_MARKS = ["bold", "italic", "sup", "sub", "link"] as const;
 /** Most nodes of one footnote's `content`. */
 export const MAX_FOOTNOTE_CONTENT_NODES = 200;
 export type FootnoteContentNode = TextNodeV4 | CitationNodeV3;
