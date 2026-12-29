@@ -20,7 +20,7 @@ export const compareMessages = {
   formula: "Zapis formule ne ubraja se u broj znakova.",
   entry: (title: string, n: number) => `${title} (stavka ${n} u popisu poglavlja)`,
   heading: (number: number, title: string) => `Naslov ${number} u ovoj verziji: ${title}`,
-  boundary: "Mjesto u odnosu na naslove razlikuje se između verzija. Razlog nije poznat. Izrazi u odlomcima i okvirima prikazani su odvojeno za svaku verziju.",
+  boundary: "Uspoređeni blokovi pripadaju različitim poglavljima ili su u jednoj verziji prije prvog poglavlja. Naslov i redni broj mogu biti isti. Razlog nije poznat. Izrazi u odlomcima i okvirima prikazani su odvojeno za svaku verziju.",
   formulaOrder: "Isti zapis izraza može se pojaviti u različitim odlomcima. Redoslijed ne potvrđuje da je riječ o istom izrazu.",
   unpaired: "Izrazi u okvirima bez pouzdanog para prikazani su zasebno za svaku verziju. Redoslijed ne potvrđuje da je riječ o istom izrazu.",
   emptyGroup: "Nema izraza u ovoj skupini.",

@@ -176,3 +176,12 @@ for (const version of [4, 5]) {
     }
   });
 }
+
+it("does not imply a different visible position when a heading was replaced in place", () => {
+  const x = formula(3, "x");
+  const html = status([title(1), x], [title(2), x]);
+  expect(codes(html)).toEqual(["x", "x"]);
+  expect(html.split(compareMessages.heading(1, "Izračun"))).toHaveLength(3);
+  expect(html).toContain("Naslov i redni broj mogu biti isti.");
+  expect(html).not.toContain(compareMessages.order);
+});
