@@ -13,6 +13,9 @@ export const importHostHr = {
   textHeading: "Tekst koji ulazi u rad",
   docxReview: {
     present: "Prepoznato u dokumentu",
+    traces: "Tragovi u Wordu",
+    traceNames: { comment: "Komentari", deletion: "Praćena brisanja", insertion: "Praćena umetanja" },
+    traceNote: "Komentari i oznake izmjena ne prenose se u rad. Pregled ne navodi njihova mjesta u dokumentu.",
     omitted: "Izostavljeno ili pojednostavljeno",
     noSpecialElements: "U detaljnom pregledu nema elemenata za prikaz.",
     noOmissions: "DOCX pregled ne navodi izostavljene elemente.",
