@@ -21,7 +21,7 @@ import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shar
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantTransfers, at, atEdge, characters, charactersGenitive, declaredAt, duration, isEmpty, loadSummary, measuredLine, minutesGenitive,
+  assistantTransfers, at, characters, charactersGenitive, declaredAt, duration, isEmpty, loadSummary, measuredLine, minutesGenitive,
   period, rulesLine, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type FacultyComparison,
   type ThresholdState,
 } from "./model";
@@ -130,7 +130,7 @@ function FacultyRules({ comparison }: { comparison: FacultyComparison }) {
         <li key={row.origin} className={local.rule} data-origin={row.origin}>
           <b>{KIND_LABEL[row.origin]}</b>
           <Tag>{STATE_LABEL[row.state]}</Tag>
-          {measuredLine(row) !== null && <span className={local.measured}>{atEdge(row) ? `${measuredLine(row)}. ${text.rulesAtEdge}` : measuredLine(row)}</span>}
+          {measuredLine(row) !== null && <span className={local.measured}>{measuredLine(row)}</span>}
           {/* The line says the two numbers; the bar only draws them. */}
           {row.measuredPercent !== undefined && row.thresholdPercent !== undefined && (
             <i aria-hidden="true" style={{ "--x": `${Math.min(100, row.measuredPercent)}%`, "--y": `${Math.min(100, row.thresholdPercent)}%` } as CSSProperties} />

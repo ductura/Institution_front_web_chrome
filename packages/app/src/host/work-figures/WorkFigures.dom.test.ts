@@ -58,6 +58,21 @@ describe("how the submitted work came about", () => {
     expect(host.textContent).not.toContain("Još nema sesija.");
   });
 
+  it.each([
+    [20, "in_line", "Uspoređeni udio jednak je pragu."],
+    [20.04, "exceeded", "Uspoređeni udio veći je od praga."],
+    [19.96, "in_line", "Uspoređeni udio manji je od praga."],
+  ] as const)("R-113: explains the same boundary to the student at %s", async (measuredPercent, state, explanation) => {
+    summaryRead.mockResolvedValue(summary(431));
+    const row = { origin: "pasted_unknown", state, measuredPercent, thresholdPercent: 20 };
+    thresholdsRead.mockResolvedValue({ ok: true, status: 200, body: { comparison: [row] } });
+    await show("rad-1");
+    const facts = host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent!;
+    expect(facts).toContain(explanation);
+    expect(facts).toContain("nije dokaz autorstva");
+    expect(facts).toContain(n10Messages.rulesLimits);
+  });
+
   it("R-155: tells the student, as the teacher, that the rules of the submission hold, or that they are not known", async () => {
     const facts = () => host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent;
     summaryRead.mockResolvedValue(summary(431));
