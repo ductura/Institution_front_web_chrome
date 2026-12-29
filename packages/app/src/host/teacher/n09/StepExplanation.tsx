@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { replayStepReferences, type ReplayPlayer, type ReplayStepReference } from "@/client/replay-record/replay-player";
-import { isRevisionType, NO_REVISION_TYPE, REVISION_TYPES, stepInput, stepNotes, stepTrail, type StepField, type StepNote } from "@/client/step-explanations";
+import { explainedSteps, isRevisionType, NO_REVISION_TYPE, REVISION_TYPES, stepInput, stepNotes, stepTrail, type StepField, type StepNote } from "@/client/step-explanations";
 import { sessionDate } from "./model";
 import { revisionTypeHr as revision, stepExplanationHr as t } from "./step-explanation.messages.hr";
 import css from "./StepExplanation.module.css";
@@ -11,6 +11,8 @@ type Read = Awaited<ReturnType<typeof stepNotes.list>>;
 type Status = "saved" | "conflict" | "failed" | "invalid";
 type Draft = { base: string | null; text: string; status?: Status };
 type Store = {
+  current: () => boolean;
+  explained: ((step: number) => boolean) | null;
   refAt: (step: number) => ReplayStepReference | null;
   read: Read | null;
   reload: () => void;
@@ -21,6 +23,11 @@ type Store = {
   save: (field: StepField, ref: ReplayStepReference, text: string) => void;
 };
 const Notes = createContext<Store | null>(null);
+
+export function useSavedExplanations() {
+  const store = useContext(Notes);
+  return store?.current() ? store.explained : null;
+}
 
 type Props = { record: ReplayPlayer; stepOf: (step: number) => number; pinned: boolean; children: ReactNode };
 export function StepNotes(props: Props) {
@@ -88,7 +95,15 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     busy.current = false;
     setSaving(false);
   }
-  return <Notes.Provider value={{ read, reload, drafts, edit, save, saving, writable,
+  const explained = useMemo(() => {
+    if (!refs || read?.kind !== "ok") return null;
+    const present = explainedSteps(read.rows);
+    return (step: number) => {
+      const first = refs.at(stepOf(step));
+      return first !== null && present(first);
+    };
+  }, [refs, read, stepOf]);
+  return <Notes.Provider value={{ current, explained, read, reload, drafts, edit, save, saving, writable,
     refAt: step => refs?.at(stepOf(step)) ?? null }}>{children}</Notes.Provider>;
 }
 
@@ -102,7 +117,7 @@ function Statement({ row, type }: { row: StepNote; type: boolean }) {
 export function StepExplanation({ step }: { step: number }) {
   const store = useContext(Notes);
   const ref = store?.refAt(step);
-  if (!store || !ref) return null;
+  if (!store || !ref || !store.current()) return null;
   const { read, reload } = store;
   if (!read) return <p role="status">{t.loading}</p>;
   if (read.kind !== "ok") return <p role="status">{read.kind === "signedOut" ? t.ended : read.kind === "forbidden" ? t.denied : t.unavailable}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApi } from "./api";
-import { createStepNotes, stepInput, stepTrail } from "./step-explanations";
+import { createStepNotes, explainedSteps, stepInput, stepTrail } from "./step-explanations";
 
 const reference = { segmentHash: "b".repeat(64), sequence: 17, step: 2 };
 const key = `step-note/${reference.segmentHash}/17/2`;
@@ -120,4 +120,18 @@ it("keeps revision labels independent from prose on the same step, including cor
   expect(await notes.send("rad", { ...first, eventId })).toEqual({ kind: "invalid" });
   const crossed = port(200, { explanations: [wire(row(1)), wire({ ...changed, supersedes: id(1) })] });
   expect(await crossed.notes.list("rad", "withRevisionTypes")).toEqual({ kind: "unavailable" });
+});
+
+
+it("indexes confirmed explanations only at their exact step and excludes other fields or broken histories", () => {
+  const present = explainedSteps([row(1), row(2, 1)]);
+  expect(present(reference)).toBe(true);
+  for (const patch of [{ segmentHash: "a".repeat(64) }, { sequence: 16 }, { step: 1 }]) {
+    expect(present({ ...reference, ...patch })).toBe(false);
+  }
+  expect(explainedSteps([row(1, undefined, key.replace("step-note", "revision-type"))])(reference)).toBe(false);
+  expect(explainedSteps([row(1), row(2, 1), row(3, 1)])(reference)).toBe(false);
+  expect(explainedSteps([row(1), { ...row(2, 1), text: null }])(reference)).toBe(false);
+  expect(explainedSteps([{ ...row(1), text: " " }])(reference)).toBe(false);
+  expect(explainedSteps([{ ...row(1), text: null, context: "dictated" }])(reference)).toBe(true);
 });

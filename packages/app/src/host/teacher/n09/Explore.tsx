@@ -15,11 +15,11 @@ import { lateSegments, type FinishedWork } from "./event-facts";
 import { rowEvidence } from "./made/session-panel";
 import { eventMessages } from "./event.messages.hr";
 import { Arrival, EventFacts } from "./EventFacts";
-import { StepExplanation } from "./StepExplanation";
+import { StepExplanation, useSavedExplanations } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
-import { LayerFilter, layerLabel } from "./LayerFilter";
+import { LayerFilter, layerLabel, type FilterLayer } from "./LayerFilter";
 import { MomentSources } from "./MomentSources";
-import { hasLayer, type Layer } from "./replay-layers";
+import { hasLayer } from "./replay-layers";
 import css from "./Explore.module.css";
 
 type Props = {
@@ -87,20 +87,24 @@ type View = {
   session: string;
   kind: string;
   marked: boolean;
-  selected: readonly Layer[];
+  selected: readonly FilterLayer[];
   chosen: number;
   external: number | null;
 };
 type Edit = "typing" | "sliding";
-const filtersOff = { selected: [] as Layer[], query: "", session: "", kind: "", marked: false, external: null };
+const filtersOff = { selected: [] as FilterLayer[], query: "", session: "", kind: "", marked: false, external: null };
 
 // R-185. ReplayPage keys the player by document and scope. Closing Explore or
 // switching work discards this history, including any text entered in search.
-function useViewHistory(initial: number) {
+function useViewHistory(initial: number, notes: boolean) {
   const [history, setHistory] = useState<{ views: View[]; at: number; edit?: Edit }>({
     views: [{ ...filtersOff, chosen: initial }], at: 0,
   });
   const { views, at } = history;
+  // Do not retain visits narrowed by now-inaccessible explanations.
+  if (!notes && views.some(v => v.selected.includes("note"))) {
+    setHistory({ views: [{ ...filtersOff, chosen: initial }], at: 0 });
+  }
   const visit = (patch: Partial<View>, mode?: Edit | "follow") => {
     setHistory(previous => {
       const current = previous.views[previous.at]!;
@@ -123,7 +127,8 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const receipts = useMemo(() => lateSegments(changes), [changes]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
-  const { view, visit, endEdit, move, back, forward } = useViewHistory(initial);
+  const explained = useSavedExplanations();
+  const { view, visit, endEdit, move, back, forward } = useViewHistory(initial, explained !== null);
   const { query, session, kind, marked, chosen, external, selected } = view;
   const needle = normalizeQuery(query);
   const matches = useMemo(() => {
@@ -156,10 +161,10 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
     if (marked) active.push({ reason: hm.marked, keeps: (_, index) => bookmarks.items.includes(index) });
     for (const layer of selected) active.push({
       reason: `Bez sloja „${layerLabel[layer]}”`,
-      keeps: (_, index) => hasLayer(layerIndex?.[index] ?? 0, layer),
+      keeps: (_, index) => layer === "note" ? explained?.(index) === true : hasLayer(layerIndex?.[index] ?? 0, layer),
     });
     return active;
-  }, [groups, session, kind, needle, matches, marked, bookmarks.items, selected, layerIndex]);
+  }, [groups, session, kind, needle, matches, marked, bookmarks.items, selected, layerIndex, explained]);
   const hidden = useMemo(() => hiddenChanges(groups, conditions), [groups, conditions]);
   const filtered = useMemo(() => {
     const exact = (index: number) => {
@@ -239,7 +244,7 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
         {kinds.map(k => <option value={k} key={k}>{k === "type" ? pm.kindAdded : groupTitle({ kind: k })}</option>)}
       </select>
     </div>
-    {layerIndex && <LayerFilter selected={selected} onChange={next => filter({ selected: next })} />}
+    {layerIndex && <LayerFilter notes={explained !== null} selected={selected} onChange={next => filter({ selected: next })} />}
     <HiddenCount result={hidden} />
     {anchors && <ReviewAnchors view={anchors} onPick={go} />}
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}

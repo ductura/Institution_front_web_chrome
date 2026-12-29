@@ -20,6 +20,7 @@ import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/r
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { stepNotes } from "@/client/step-explanations";
 import ReplayPage from "./ReplayPage";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
 import { overviewHr } from "@/components/summary/ProcessSummaryView.messages.hr";
@@ -217,6 +218,33 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       expect(host.textContent).toContain(overviewHr.summaryCaptions[view]);
       expect(host.textContent).toContain(overviewHr.scope);
       expect(facts()).toEqual(before);
+    }
+  });
+
+  it.each(["teacher", "student"] as const)("%s: filters by the first step's saved explanation without fetching again", async role => {
+    serveV4(SESSIONS);
+    const list = vi.spyOn(stepNotes, "list").mockResolvedValue({ kind: "ok", rows: [{
+      eventId: `step-note/${v4.hashes[0]!}/2/1`, id: "00000000-0000-4000-8000-000000000001",
+      context: "other", text: "Ogledno objašnjenje", supersedes: null, at: "2026-10-14T09:00:00.000Z",
+    }] });
+    try {
+      const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+      await act(async () => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+      const view = host.querySelector("[data-explore]")!;
+      const field = [...view.querySelectorAll("label")].find(label => label.textContent === "Spremljeno objašnjenje na prvom koraku")!;
+      expect(field).toBeDefined();
+      const requests = vi.mocked(fetch).mock.calls.length;
+      act(() => field.click());
+      expect(view.querySelector("[data-hidden-count] li")!.textContent).toBe("Bez sloja „Spremljeno objašnjenje na prvom koraku”: 2");
+      expect(view.querySelector('[aria-live="polite"]:not([data-hidden-count])')!.textContent).toContain("promjena 2");
+      expect(view.querySelector("[data-step-explanation]")!.textContent).toContain("Ogledno objašnjenje");
+      expect(view.querySelector("fieldset")!.textContent).not.toContain("Ogledno objašnjenje");
+      act(() => field.click());
+      expect(view.querySelector("[data-hidden-count]")!.textContent).toBe("");
+      expect(list).toHaveBeenCalledExactlyOnceWith(DOC, "withRevisionTypes");
+      expect(fetch).toHaveBeenCalledTimes(requests);
+    } finally {
+      list.mockRestore();
     }
   });
 
