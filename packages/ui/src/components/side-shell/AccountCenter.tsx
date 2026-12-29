@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react";
 import s from "./AccountCenter.module.css";
 
 const categories=[
@@ -19,8 +19,8 @@ const topics=[
  "fotografija status prikazi ime račun",
  "pozadina font tipografija boje akcenti widgeti prozori radni prostori",
  "primanje poruke prikaz",
- "prava prijenos",
- "potvrda zaštita zaključavanje",
+ "prava prijenos izvoz podataka",
+ "potvrda zaštita zaključavanje aktivne sesije uređaji",
  "vrijeme sat datum zona teme",
  "kontrast fokus tekst čitljivost uvećanje",
  "sinkronizacija preglednik",
@@ -28,8 +28,21 @@ const topics=[
  "kako vodič prijava problem upute",
 ];
 const normalize=(text:string)=>text.toLocaleLowerCase("hr").normalize("NFD").replace(/\p{M}/gu,"").replace(/đ/g,"d");
-export function AccountCenter({profile,links,name,role,preview,close}:{profile:Link;links:readonly Link[];name:string;role:string;preview:boolean;close:()=>void}){
+export type ProfilePanel = (section: string | null) => ReactNode;
+export function AccountCenter({profile,links,name,role,preview,close,panel}:{panel?:ProfilePanel | undefined;profile:Link;links:readonly Link[];name:string;role:string;preview:boolean;close:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);
+ const [detail,open]=useState<{id:string;label:string}|null>(null);
+ const trigger=useRef<HTMLButtonElement>(null);
+ const region=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+   if(detail && region.current){
+     region.current.scrollTop=0;
+     region.current.focus({preventScroll:true});
+   }else if(trigger.current){
+     trigger.current.focus({preventScroll:true});
+     trigger.current=null;
+   }
+ },[detail]);
  const [tab,select]=useState(0);
  const [query,search]=useState("");
  const [sample,show]=useState("");
@@ -57,6 +70,13 @@ export function AccountCenter({profile,links,name,role,preview,close}:{profile:L
    return <button type="button" onClick={()=>{close();requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent("ductura:appearance",{detail:section})));}}>{title}<span aria-hidden="true">→</span></button>;
  }
  function link(label:string,id:string,href=profile.href+"#postavke-"+id){
+   if(panel&&!preview&&id){
+     const section=id==="sigurnost-podaci"?id:"postavke-"+id;
+     return <button key={section} type="button" onClick={event=>{
+       trigger.current=event.currentTarget;
+       open({id:section,label});
+     }}>{label}<span aria-hidden="true">›</span></button>;
+   }
    return <a key={href} href={href} onClick={event=>{
      if(preview){event.preventDefault();event.stopPropagation();show(label);return;}
      close();
@@ -66,20 +86,20 @@ export function AccountCenter({profile,links,name,role,preview,close}:{profile:L
   <><div className={s.identity}><b aria-hidden="true">{initials}</b><div><strong>{name}</strong><small>{role}</small></div></div>{link("Fotografija i status","ime")}{link("Zadani prikazi","prikazi")}{look("Izgled na ovom uređaju","Moj račun")}</>,
   <>{look("Sve postavke izgleda")}{look("Radni prostori","Radni prostori")}{look("Pozadina","Pozadina")}{look("Boje i akcenti","Boje i akcenti")}{look("Tipografija","Tipografija")}{look("Widgeti i prozori","Widgeti i prozori")}</>,
   <><p>Odaberi koje obavijesti primaš i kako se prikazuju dok radiš.</p>{link("Postavke primanja","obavijesti")}{look("Prikaz obavijesti","Obavijesti")}</>,
-  <><p>Provjeri svoja prava i odaberi koje postavke prenosiš na račun.</p>{links.filter(l=>l.href.includes("moja-prava")).map(l=>link(l.label,"",l.href))}{look("Prijenos postavki","Moj račun")}{look("Postavke sinkronizacije","Sinkronizacija")}</>,
-  <><p>Dodatnu potvrdu prijave možeš postaviti ako je dostupna za tvoj račun.</p>{link("Dodatna potvrda prijave","potvrda")}<p>Želiš spriječiti slučajne izmjene izgleda na ovom uređaju?</p>{look("Zaključavanje izgleda","Zaključavanje izgleda")}</>,
+  <><p>Provjeri svoja prava i odaberi koje postavke prenosiš na račun.</p>{links.filter(l=>l.href.includes("moja-prava")).map(l=>link(l.label,"",l.href))}{panel&&link("Privatnost i izvoz podataka","sigurnost-podaci")}{look("Prijenos postavki","Moj račun")}{look("Postavke sinkronizacije","Sinkronizacija")}</>,
+  <><p>Dodatnu potvrdu prijave možeš postaviti ako je dostupna za tvoj račun.</p>{panel&&link("Aktivne sesije","sigurnost-podaci")}{link("Dodatna potvrda prijave","potvrda")}<p>Želiš spriječiti slučajne izmjene izgleda na ovom uređaju?</p>{look("Zaključavanje izgleda","Zaključavanje izgleda")}</>,
   <><div className={s.preview}><div><small>Pregled vremena · {zone}</small><strong>{time}</strong></div><div>{(["12","24"] as const).map(f=><button type="button" key={f} aria-pressed={format===f} onClick={()=>setFormat(f)}>{f} h</button>)}</div></div>
     <p>Jezik preglednika · {navigator.language}</p>{link("Regionalne postavke","regija")}{look("Pametne teme","Pametne teme")}</>,
   <>{look("Čitljivost, kontrast i fokus","Pristupačnost")}{look("Uvećanje prikaza","Uvećanje prikaza")}{look("Tipografija","Tipografija")}{links.filter(l=>l.href.includes("pristupacnost")).map(l=>link(l.label,"",l.href))}</>,
-  <><div className={s.identity}><div><strong>Ovaj preglednik</strong><small role="status">{online?"Dostupna mreža":"Izvan mreže"}</small></div></div><p>Postavke možeš prenijeti na drugi uređaj. Popis drugih uređaja i aktivnih prijava još nije dostupan.</p>{look("Sinkronizacija","Sinkronizacija")}{look("Prijenos postavki","Moj račun")}</>,
+  <><div className={s.identity}><div><strong>Ovaj preglednik</strong><small role="status">{online?"Dostupna mreža":"Izvan mreže"}</small></div></div><p>Postavke možeš prenijeti na drugi uređaj.</p>{panel&&link("Pregled aktivnih sesija","sigurnost-podaci")}{look("Sinkronizacija","Sinkronizacija")}{look("Prijenos postavki","Moj račun")}</>,
   <><p>Prilagodi tipkovničke naredbe ili postavi pravila koja mijenjaju izgled tijekom dana.</p>{link("Tipkovnički prečaci","precaci")}{look("Pametne radnje","Pametne radnje")}{look("Pametne teme","Pametne teme")}</>,
   <>{links.filter(l=>!l.href.includes("moja-prava")&&!l.href.includes("pristupacnost")).map(l=>link(l.label,"",l.href))}{look("Otvori izgled i vodič")}<details><summary>Kako prijaviti problem?</summary><p>Otvori izbornik računa i odaberi „Prijavi problem”. Opiši što se dogodilo i gdje si to primijetio.</p></details></>
  ];
  const matches=categories.map(([label,path],i)=>({label,path,i})).filter(c=>normalize(c.label+" "+topics[c.i]).includes(normalize(query.trim())));
- const visit=(index:number)=>{select(index);show("");search("");};
- return <dialog ref={ref} className={s.center} aria-label="Korisničke postavke" onCancel={e=>{e.preventDefault();close();}}>
+ const visit=(index:number)=>{trigger.current=null;open(null);select(index);show("");search("");};
+ return <dialog ref={ref} className={s.center} aria-label="Korisničke postavke" onCancel={e=>{e.preventDefault();if(detail)open(null);else close();}}>
    <header><strong>Postavke</strong><button type="button" onClick={close} aria-label="Zatvori postavke">×</button></header>
-   <div className={s.body}>
+   <div className={s.body} data-detail={!!detail}>
     <nav aria-label="Kategorije postavki">
      <input type="search" aria-label="Traži postavke" placeholder="Traži postavke" value={query} onChange={e=>search(e.target.value)}
        onKeyDown={e=>{if(e.key==="Enter"&&matches[0])visit(matches[0].i);}}/>
@@ -91,9 +111,16 @@ export function AccountCenter({profile,links,name,role,preview,close}:{profile:L
      </button>)}
      {!matches.length&&<p role="status">Nema rezultata</p>}
     </nav>
-    <section key={tab}><h2>{categories[tab]![0]}</h2>{contents[tab]}
+    <section hidden={!!detail} className={s.list} key={tab}><h2>{categories[tab]![0]}</h2>{contents[tab]}
      {sample&&<p role="status">{sample} · Ova je opcija dostupna u prijavljenoj aplikaciji. Ovdje koristiš ogledni račun.</p>}
     </section>
+    {panel&&<div className={s.detail} ref={region} role="region" aria-label={detail?.label} tabIndex={-1} inert={!detail}>
+      <div className={s.heading}>
+        <button type="button" onClick={()=>open(null)} aria-label={"Natrag na "+categories[tab]![0]}>←</button>
+        <h2>{detail?.label}</h2>
+      </div>
+      {panel(detail?.id??null)}
+    </div>}
    </div>
  </dialog>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { StudentMutes, muteQueue } from "./shell/notifications/student-settings";
-import { Suspense, useMemo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RouteLoading, SideShell } from "@ductura/ui";
 
@@ -192,7 +192,16 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {!ended && owner && (ownMain || ownsSearch) && <EditorGlass key={owner} owner={owner} route={screenRoute} role={role ?? "operator"} />}
         {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground accounts={accounts} account key={owner} owner={owner} route={screenRoute} role={bar ?? role ?? "operator"} />}
         <WithPins>{(pins) => (
-        <SideShell settingsCenter={ended||ownMain||ownsSearch?undefined:"account"}
+        <SideShell
+          prepareProfile={prepareProfile}
+          profilePanel={here&&!ended&&signedIn?section=>(
+            <HostContext value={{base,page:here,role,institution:signedIn.institution??null,institutionSlug,accounts}}>
+              <Suspense fallback={<p role="status">{hostText.loading}</p>}>
+                <AccountProfile inline={{section,name:signedIn.displayName??null}} />
+              </Suspense>
+            </HostContext>
+          ):undefined}
+          settingsCenter={ended||ownMain||ownsSearch?undefined:"account"}
           railOwner={ended?undefined:owner}
           writing={!ended&&role==="student"&&owner?<WritingMenu key={owner} owner={owner} base={base} workspace={link("/student/nastavi-pisati")} current={current==="/student/nastavi-pisati"}/>:undefined}
           role={role}
@@ -276,4 +285,10 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       <ShellReturnScroll key={screenRoute}/>
     </ReturnContext>,
   );
+}
+
+const loadProfile = () => import("../../app/(host)/profil/ProfileSettings");
+const AccountProfile = lazy(async () => ({default:(await loadProfile()).ProfileSettings}));
+function prepareProfile() {
+  void loadProfile().catch(() => undefined);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import {useRailPreferences} from "./RailPreferences";
-import {AccountCenter} from "./AccountCenter";
+import {AccountCenter,type ProfilePanel} from "./AccountCenter";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { ThemeSwitch } from "../../theme/ThemeSwitch";
@@ -80,6 +80,8 @@ export type SideShellProps = {
   profile?: SideShellItem | null;
   railOwner?:string;
   writing?:ReactNode;
+  profilePanel?: ProfilePanel | undefined;
+  prepareProfile?: (() => void) | undefined;
   settingsCenter?: "preview"|"account";
   /** Quiet links of the foot ("Kako Ductura radi", "Izjava o pristupačnosti"). */
   links?: readonly SideShellItem[];
@@ -191,7 +193,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profilePanel, prepareProfile, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -201,6 +203,9 @@ export function SideShell({
   const [dragging, setDragging] = useState(false);
   const [flyout, setFlyout] = useState<Flyout | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(()=>{
+    if(menuOpen&&settingsCenter==="account")prepareProfile?.();
+  },[menuOpen,settingsCenter,prepareProfile]);
   const [center,showCenter]=useState(false);
   const openCenter=()=>{setOpen(false);setMenuOpen(false);showCenter(true);};
   useEffect(() => {
@@ -862,7 +867,7 @@ export function SideShell({
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       {prefs.modal}
-      {center&&settingsCenter&&profile&&<AccountCenter profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
+      {center&&settingsCenter&&profile&&<AccountCenter panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
       <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (

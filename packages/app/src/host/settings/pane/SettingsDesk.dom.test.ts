@@ -125,3 +125,30 @@ it.each(["before", "after"])("keeps skip-link focus when its hashchange arrives 
   expect(shown(host)).toEqual(["postavke-izgled"]);
   expect(document.activeElement).toBe(host);
 });
+
+it.each(["student","teacher","admin","operator","network_engineer","app_admin"] as const)("keeps inline forms mounted and isolates focus for %s", async selected => {
+  const host = document.createElement("main");
+  document.body.append(host);
+  const role = selected==="student"||selected==="teacher"||selected==="admin" ? selected : null;
+  const value = { role, accounts:role?[]:[selected], base:"/aplikacija", page:{path:"/profil"} } as HostValue;
+  root = createRoot(host);
+  const show = async (section: string | null) => {
+    await act(async () => root.render(h(HostContext.Provider,{value},
+      h(ProfileSettings,{inline:{section,name:"Ogledni profil"}}))));
+  };
+  await show(null);
+  const prepared = host.querySelectorAll("[inert]");
+  expect(prepared).toHaveLength(2);
+  for (const [index,id] of ["postavke-ime","postavke-prikazi"].entries()) {
+    await show(id);
+    expect(prepared[index]?.isConnected).toBe(true);
+    expect(prepared[index]?.hasAttribute("inert")).toBe(false);
+    expect(host.querySelectorAll("[inert]")).toHaveLength(1);
+    expect(location.hash).toBe("");
+  }
+  await show("postavke-precaci");
+  expect(host.textContent).toContain("Prečaci");
+  await show(null);
+  expect(host.textContent).not.toContain("Prečaci");
+  expect(host.querySelectorAll("[inert]")).toHaveLength(2);
+});

@@ -12,7 +12,7 @@ it("offers ten categories, identifies preview-only links and switches between li
   const close=vi.fn();
   const modal=Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype,"showModal");
   const dismiss=Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype,"close");
-  Object.defineProperty(HTMLDialogElement.prototype,"showModal",{configurable:true,value:vi.fn()});
+  Object.defineProperty(HTMLDialogElement.prototype,"showModal",{configurable:true,value:function(this:HTMLDialogElement){this.open=true;}});
   Object.defineProperty(HTMLDialogElement.prototype,"close",{configurable:true,value:vi.fn()});
   try {
     act(()=>root.render(<AccountCenter name="Ana Ivić" role="Student" profile={{href:"/profil",label:"Profil"}} links={[]} preview close={close}/>));
@@ -28,6 +28,25 @@ it("offers ten categories, identifies preview-only links and switches between li
     expect(clock.getAttribute("aria-pressed")).toBe("true");
     act(()=>categories[1]!.click());
     expect(host.querySelector("section")?.textContent).toContain("Radni prostori");
+    act(()=>root.render(<AccountCenter key="account" name="Ana Ivić" role="Student" profile={{href:"/profil",label:"Profil"}}
+      links={[]} preview={false} close={close} panel={id=><div data-panel={id??"ready"}/>}/>));
+    const dialog=host.querySelector("dialog")!;
+    const content=dialog.querySelector("[data-panel]")!;
+    const region=dialog.querySelector<HTMLElement>("[role=region]")!;
+    expect(region.hasAttribute("inert")).toBe(true);
+    for(const [tab,id] of [[0,"ime"],[0,"prikazi"],[2,"obavijesti"],[3,"sigurnost-podaci"],[4,"potvrda"],[5,"regija"],[7,"sigurnost-podaci"],[8,"precaci"]] as const){
+      act(()=>dialog.querySelectorAll<HTMLButtonElement>("nav button")[tab]!.click());
+      const trigger=dialog.querySelectorAll<HTMLButtonElement>("section button")[id==="prikazi"||id==="potvrda"?1:id==="regija"?2:0]!;
+      act(()=>trigger.click());
+      expect(content.getAttribute("data-panel")).toBe(id==="sigurnost-podaci"?id:"postavke-"+id);
+      expect(document.activeElement).toBe(region);
+      expect(region.hasAttribute("inert")).toBe(false);
+      act(()=>{dialog.dispatchEvent(new Event("cancel",{cancelable:true}));});
+      expect(document.activeElement).toBe(trigger);
+      expect(region.hasAttribute("inert")).toBe(true);
+      expect(host.querySelector("dialog")).toBe(dialog);
+      expect(close).not.toHaveBeenCalled();
+    }
   }finally{
     act(()=>root.unmount());host.remove();
     for(const [key,d] of [["showModal",modal],["close",dismiss]] as const) {
