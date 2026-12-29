@@ -488,7 +488,7 @@ export type ProtocolVersion = "1" | "2";
  * (`errorBody`): the extract declares no error schema, so the caller checks its shape
  * (PIL-K-IZJAVA-VRATA, submission.ts). Closed; any other migration route is unchanged.
  */
-export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "submission.submit-third.post", "submission.submit-fourth.post", "evidence.commit-four.post"]);
+export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "submission.submit-third.post", "submission.submit-fourth.post", "evidence.commit-four.post", "evidence.replay-authors.post"]);
 
 /**
  * ED-D-VEZA: migration routes whose answers are, by the extract's summary, those of a package route (SRV #1314:
@@ -692,6 +692,10 @@ export function createApi(options: ApiOptions = {}) {
     throw new DroppedRequestError();
   }
   async function send<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    // Per-record sender labels must never be reused after a change of access.
+    if (id === "evidence.replay-authors.post") {
+      return call(id, input, (url, init) => outer(url, { ...init, credentials: "same-origin", cache: "no-store" }));
+    }
     if (BANK_READS.has(id)) return call(id, input, options.sharedBankEntries === true ? askingForShared(outer) : outer);
     if (!BANK_WRITES.has(id)) return call(id, input, outer);
     let refused = false;

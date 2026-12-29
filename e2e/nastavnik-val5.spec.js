@@ -153,7 +153,7 @@ if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s
   let origin;
   let receipt;
 
-  test.beforeAll(async () => {
+  test.beforeAll(async ({}, info) => {
     const catalog = new URL('../catalog/', import.meta.url);
     const catalogRequire = createRequire(new URL('package.json', catalog));
     const clientRequire = createRequire(new URL('../src/client/package.json', import.meta.url));
@@ -168,9 +168,9 @@ if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s
     const moduleId = vite.normalizePath(fileURLToPath(new URL('val5-fixture.jsx', catalog)));
     server = await vite.createServer({
       root: fileURLToPath(catalog),
+      cacheDir: `node_modules/.vite/fixtures-${info.parallelIndex}`,
       resolve: { alias: {
         '@/domain/collaboration': fileURLToPath(new URL('../packages/editor-core/src/document/collaboration', import.meta.url)),
-        '@': fileURLToPath(new URL('../src', import.meta.url)),
       } },
       server: { host: '127.0.0.1', port: 0, ws: false, watch: null },
       plugins: [{

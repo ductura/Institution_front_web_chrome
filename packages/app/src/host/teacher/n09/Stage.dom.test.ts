@@ -34,7 +34,7 @@ it("limits the import boundary to marked text, retaining formatting, the later e
   draw({ edits: new Map([[id, { start: imported.length, inserted: more, removed: "" }]]) });
   const range = host.querySelector("[data-imported]");
   expect(range?.textContent).toBe(imported);
-  expect(range?.getAttribute("aria-label")).toBe("Uvezeno");
+  expect(range?.getAttribute("data-import-start")).toBe("Početak teksta s oznakom uvoza. ");
   expect(host.querySelector("strong")?.textContent).toBe(imported);
   expect(host.querySelector("ins")?.textContent).toBe(more);
   expect(host.querySelector("[data-caption]")?.textContent).toContain("prije uvoza");
@@ -62,4 +62,17 @@ it("leaves comparisons, hypothetical views and ordinary work sheets alone", () =
   expect(host.querySelector("[data-imported], [data-caption]")).toBeNull();
   act(() => root.render(h(PaperSheet, { label: "Rad", nodes: paragraph(true), sources: [] })));
   expect(host.querySelector("[data-imported], [data-caption]")).toBeNull();
+});
+
+it("keeps the letters in reading order with both edges of an import and no named group replacing the words", () => {
+  const { host, draw } = sheet();
+  draw();
+  const range = host.querySelector("[data-imported]")!;
+  expect(range.hasAttribute("role")).toBe(false);
+  expect(range.hasAttribute("aria-label")).toBe(false);
+  expect(range.getAttribute("data-import-start")).toBe("Početak teksta s oznakom uvoza. ");
+  expect(range.getAttribute("data-import-end")).toBe(" Kraj teksta s oznakom uvoza.");
+  const selection = document.createRange();
+  selection.selectNodeContents(host.querySelector("[data-node-id]")!);
+  expect(selection.toString()).toBe(imported + more);
 });

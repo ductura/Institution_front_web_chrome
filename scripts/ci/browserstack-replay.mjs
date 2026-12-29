@@ -4,8 +4,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const replay = '[data-rp-window]';
 const play = replay + ' [data-play]';
-const picker = replay + ' [data-rp-v5] select[aria-label="Prijeđi na sesiju"]';
-const position = replay + ' [data-rp-v5] input[type=range]';
+const lanes = replay + ' #rp-lanes';
+const settings = replay + ' button[aria-label="Postavke"]';
+const position = replay + ' [data-rp-track] input[type=range]';
 
 // WebKit can lose Web Crypto after a navigation to about:blank. Create an
 // empty document in place in the disposable HTTPS tab, before any transfer.
@@ -76,28 +77,45 @@ export async function loadReplay(execute, stage) {
     window.stylesReady.then(() => { ${js}\n });`);
 }
 
-export async function checkReplay({ execute, until, tap, choose, rotate, snapshot }) {
+export async function checkReplay({ execute, until, tap, rotate, snapshot }) {
   const read = () => execute(`
-    const [button, select, range] = Array.from(arguments, s => document.querySelector(s));
-    if (!button || !select || !range) return null;
+    const [button, rows, range, options] = Array.from(arguments, s => document.querySelector(s));
+    if (!button || !rows || !range || !options) return null;
     const r = button.getBoundingClientRect();
     const visible = el => {
       const b = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
     };
     return {
-      n: Number(range.value), session: Number(select.value),
+      n: Number(range.value), session: Array.from(rows.querySelectorAll('button')).findIndex(b => b.getAttribute('aria-current') === 'step') + 1,
       playing: button.getAttribute('aria-pressed') === 'true',
-      ready: visible(button) && visible(select) && Math.abs(r.x + r.width / 2 - innerWidth / 2) <= 2
+      ready: visible(button) && visible(options) && Math.abs(r.x + r.width / 2 - innerWidth / 2) <= 2
     };
-  `, play, picker, position);
+  `, play, lanes, position, settings);
   const expect = predicate => until(async () => {
     const state = await read();
     return state?.ready && predicate(state) && state;
   });
+  const press = async selector => {
+    await until(() => execute(`
+      const el = document.querySelector(arguments[0]);
+      if (!el?.getClientRects().length) return false;
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return true;
+    `, selector));
+    await tap(selector);
+  };
+  // On narrow screens the session lanes open from Settings. They stay open after a jump.
+  const choose = async number => {
+    if (await execute('return document.querySelector(arguments[0]).hidden', lanes)) {
+      await press(settings);
+      await press(replay + ' button[aria-label="Prikaži trake sesija"]');
+    }
+    await press(lanes + ' button:nth-child(' + number + ')');
+  };
   const first = await expect(s => s.session === 1 && !s.playing);
   await snapshot('session-1');
-  await choose(picker, 2);
+  await choose(2);
   const second = await expect(s => s.session === 2 && !s.playing && s.n > first.n);
   await snapshot('session-2');
   let paused = second;
@@ -116,7 +134,7 @@ export async function checkReplay({ execute, until, tap, choose, rotate, snapsho
     await expect(s => !s.playing && s.session === 2 && s.n === paused.n);
     await snapshot('session-' + orientation.toLowerCase());
   }
-  await choose(picker, 4);
+  await choose(4);
   await expect(s => s.session === 4 && !s.playing && s.n > paused.n);
   const image = replay + ' [data-rich="image"] canvas';
   await until(() => execute(`
@@ -133,29 +151,27 @@ export async function checkReplay({ execute, until, tap, choose, rotate, snapsho
       && sheet.querySelector('figure canvas')?.getClientRects().length > 0;
   `));
   await snapshot('rich-document');
-  await choose(picker, 1);
+  await choose(1);
   await expect(s => s.session === 1 && s.n === first.n && !s.playing);
   await snapshot('session-return');
   await tap(replay + ' button[aria-label="Zatvori"]');
-  const press = async selector => {
-    await until(() => execute(`
-      const el = document.querySelector(arguments[0]);
-      if (!el?.getClientRects().length) return false;
-      el.scrollIntoView({ block: 'center', behavior: 'instant' });
-      return true;
-    `, selector));
-    await tap(selector);
-  };
-  await press('[data-tracks] button[aria-expanded]:not([aria-controls])');
-  const history = '[data-sentence-history]';
-  await press(history + ' button[aria-pressed]');
+  await until(() => execute("return document.querySelector('[data-rp-window]').hidden"));
+  const panel = '[data-session-panel]';
+  await press(panel + ' [data-open-paragraph]');
+  const history = replay + ' #rp-paragraph';
+  await press(history + ' div:not([data-find-moment]) > button[aria-expanded]');
+  const sentence = history + ' input[aria-label="Promjene odabrane rečenice"]';
+  await press(sentence);
   await until(() => execute(`
-    const range = document.querySelector('[data-sentence-history] input[type=range]');
+    const range = document.querySelector(arguments[0]);
     return range && Number(range.value) > 0 && Number(range.value) < Number(range.max)
-      && document.querySelector('[data-rp-window]').hidden;
-  `));
+      && document.querySelector('#rp-paragraph').open;
+  `, sentence));
   await snapshot('sentence-history');
-  await press('[data-tracks] button[aria-controls="rp-details"]');
+  await press(history + ' button[aria-label="Zatvori prozor"]');
+  await press(replay + ' button[aria-label="Zatvori"]');
+  await until(() => execute("return document.querySelector('[data-rp-window]').hidden"));
+  await press(panel + ' button[aria-controls="rp-details"]');
   await press('#rp-details > details > summary');
   const details = '#rp-details > details ';
   await press(details + '[role=group][aria-label="Sesije"] button:nth-child(2)');

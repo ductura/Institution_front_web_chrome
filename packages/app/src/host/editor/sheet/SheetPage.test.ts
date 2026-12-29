@@ -1,8 +1,9 @@
 // WEB-V14-SHEET-PAGE: the bridge from the grid's whole documents to the steps of ductus-sheet-steps-v1.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applySheetSteps, createSheetDocument, sheetRevisionZeroDocument, sheetSnapshotBytes, type SheetDocument } from "../../../../../editor-core/src/sheet/index.ts";
 import { stepsBetween } from "./SheetPage";
+import { sheetImportPoint } from "../sheet-import/import-point";
 import type { OpenedWork } from "../../../../../../src/client/evidence-ingest.ts";
 import { SheetSaver } from "../../../../../editor-core/src/journal/sheet-saver.ts";
 import { verifySheetWorkOpening } from "../../../../../editor-core/src/serverSync/work-opening.ts";
@@ -188,4 +189,43 @@ it("rechecks submission after the replay proof, including on resumption", async 
   const changed = { ...opened, currentRevision: 1, headSegmentHash: "a".repeat(64), lastSequenceTo: 1 };
   expect(await recovery.resume(await read(), changed)).toEqual(mine);
   expect((await read()).meta).toMatchObject({ state: "CONFLICT", stepsNotReceived: true });
+});
+
+describe("R-139 sheet replacement", () => {
+  it("allows only the verified blank opening without naming anything", async () => {
+    const { read, opened } = await setup();
+    const save = vi.fn();
+    const rows = await read();
+    expect(await sheetImportPoint(DOC, zero, rows, async () => opened, () => true, save)).toBe(true);
+    expect(await sheetImportPoint(DOC, zero, rows, async () => ({ ...opened, submitted: true }), () => true, save)).toBe(false);
+    expect(await sheetImportPoint(DOC, mine, rows, async () => opened, () => true, save)).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("does not label a queued or refused sheet, then requires the exact signed revision", async () => {
+    const { read, opened, save, drain } = await setup();
+    const point = vi.fn().mockResolvedValue({ kind: "alreadySaved", revision: 1 });
+    await save();
+    expect(await sheetImportPoint(DOC, mine, await read(), async () => opened, () => true, point)).toBe(false);
+    await drain(server(0, invalid)).step(DOC);
+    expect(await sheetImportPoint(DOC, mine, await read(), async () => opened, () => true, point)).toBe(false);
+    expect(point).not.toHaveBeenCalled();
+    expect(await drain(server(0)).step(DOC)).toMatchObject({ kind: "sent", state: "SYNCED" });
+    const rows = await read();
+    const document = sheetSnapshotBytes(mine);
+    const head = rows.meta!.evidenceHead!;
+    const remote = { ...opened, currentRevision: 1, document, documentHash: sha256(document),
+      headSegmentHash: head.segmentHash, lastSequenceTo: head.lastSequenceTo };
+    const check = (open = async () => remote) => sheetImportPoint(DOC, mine, rows, open, () => true, point);
+    expect(await check()).toBe(true);
+    expect(point).toHaveBeenCalledExactlyOnceWith(DOC, "Prije uvoza tablice", undefined, 1);
+    point.mockResolvedValueOnce({ kind: "unavailable" }).mockResolvedValueOnce({ kind: "saved", revision: 2 });
+    expect(await check()).toBe(false);
+    expect(await check()).toBe(false);
+    for (const patch of [{ submitted: true }, { currentRevision: 2 }, { documentId: "other" },
+      { headSegmentHash: "a".repeat(64) }, { documentHash: opened.documentHash, document: opened.document }]) {
+      let count = 0;
+      expect(await check(async () => count++ ? { ...remote, ...patch } : remote)).toBe(false);
+    }
+  });
 });
