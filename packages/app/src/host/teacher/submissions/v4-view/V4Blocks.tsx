@@ -55,6 +55,7 @@ export default function V4Blocks({ document, marks = [], style }: {
           : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node.type)} marks={byBlock} />)}
         <FootnoteList notes={references.footnotes} formatted={new Map([...references.formatted].map(([place, note]) =>
           [place, <FootnoteWords key={place} note={note} cite={(cited) => references.citations.get(cited) ?? MISSING_SOURCE} />]))} />
+        {references.basic && <p>Izvori su prikazani prema redoslijedu navođenja, bez oblikovanja odabranim stilom.</p>}
         <LiteratureList entries={references.literature} style={style} />
       </article>
     </ReferencesContext.Provider>

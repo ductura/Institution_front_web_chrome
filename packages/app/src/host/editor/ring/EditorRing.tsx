@@ -100,7 +100,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     if (press?.cell) {
       const inCell = active && editor.view.dom.contains(active) && cellOfTarget(active);
       // Several chosen cells have the bar of the table; the ring is for one.
-      return inCell || host.current?.contains(active) ? (editor.view.dom.querySelectorAll('[data-atom="table"] [aria-selected="true"]').length > 1 ? null : cellTools(editor)) : null;
+      return inCell || host.current?.contains(active) ? (editor.view.dom.querySelectorAll('[data-atom="table"] [aria-selected="true"]').length > 1 ? null : cellTools(editor, work.version)) : null;
     }
     if (active !== editor.view.dom && !host.current?.contains(active)) return null;
     const tools = ringTools(editor, work);
@@ -153,7 +153,7 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       return;
     }
     if (spot.cell) {
-      const done = toolsAt(spot.press) && applyCellTool(editor, spot, item);
+      const done = toolsAt(spot.press) && applyCellTool(editor, spot, item, work.version);
       if (done) setSaid(done); else toast(t.goneCell, "error");
       return;
     }

@@ -374,7 +374,7 @@ function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveSt
   const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
   return <Fold icon="FileText" title={t.styledTitle} small={t.styledReadOnly}>
     <div className={styles.content}>
-      {shown.label && <p><strong>{shown.label}</strong></p>}
+      {out.basic ? <p>Osnovni prikaz izvora bez oblikovanja odabranim stilom.</p> : shown.label && <p><strong>{shown.label}</strong></p>}
       {shown.note && <p role="status"><small>{shown.note}</small></p>}
       {out.entries.length === 0 ? <p>{t.styledNone}</p> : <ol className={styles.list}>
         {out.entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
@@ -410,7 +410,9 @@ export function Unavailable({ assignmentId, courseId }: { assignmentId: string |
 }
 
 /** The import form; the "Uvezi" button above the list opens it in a dialog (prototype impOpen). */
-export function ImportRefs({ editor, sources, editable }: { editor: Editor; sources: readonly BibSource[]; editable: boolean }) {
+export function ImportRefs({ editor, sources, editable, onSettled }: {
+  editor: Editor; sources: readonly BibSource[]; editable: boolean; onSettled?: () => void;
+}) {
   const [text, setText] = useState("");
   const [result, setResult] = useState("");
   const ids = useId();
@@ -493,6 +495,7 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
       if (!applied && current()) setResult(t.importRefused);
     } finally {
       if (pending.current === request) pending.current = null;
+      onSettled?.();
     }
   };
   const readFile = async (file: File | undefined) => {

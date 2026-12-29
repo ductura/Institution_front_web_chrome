@@ -69,6 +69,13 @@ describe("PG-5 importantPlaces", () => {
 });
 
 describe("PG-7 noteRows", () => {
+  it("names the student reference only for the matching receipt, without treating it as a finding", () => {
+    const notes = [{ id: "n", eventId: "summary/v1/3/sessions", text: "Dva dijela iste sesije.", kind: "dispute", createdWindow: "2026-11-11T10:00:00.000Z" }] as const;
+    expect(noteRows(notes, undefined, 3)[0]?.event).toBe("Student upućuje na stavku „Broj sesija (verzija 3)”.");
+    expect(noteRows(notes, undefined, 4)[0]?.event).toContain("Ne može se povezati");
+    expect(noteRows(notes)[0]?.event).not.toContain("Broj sesija");
+  });
+
   it("uses the original section and position independent of note order, with the same order per event as the student", () => {
     const notes = summaryNotes;
     const rows = noteRows(notes);

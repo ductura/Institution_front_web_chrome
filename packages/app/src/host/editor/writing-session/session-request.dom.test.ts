@@ -5,7 +5,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { WritingSessionHost } from "./WritingSessionHost";
-import { requestWritingSession } from "./session-request";
+import { writingSessionHr as t } from "./messages.hr";
+import { saveSession } from "./session-model";
+import { sessionTaskSlot, requestWritingSession } from "./session-request";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -38,5 +40,69 @@ describe("requestWritingSession", () => {
     expect(document.body.textContent).not.toContain("cilj za danas");
     await act(async () => { requestWritingSession("start"); });
     expect(document.querySelectorAll("dialog[open]").length).toBe(1);
+  });
+
+  const task = { id: "private-id", text: "Provjeri izvor ove tvrdnje." };
+  const offer = () => {
+    const slot = sessionTaskSlot(editor);
+    if (!slot || !("offer" in slot)) throw new Error("missing session");
+    act(() => slot.offer(task));
+  };
+  const press = (text: string) => act(() => {
+    Array.from(document.querySelectorAll<HTMLButtonElement>("dialog[open] button")).find(b => b.textContent === text)!.click();
+  });
+  const show = (workId: string, readOnly = false) => {
+    root ??= createRoot(document.body.appendChild(document.createElement("div")));
+    act(() => root!.render(h(WritingSessionHost, { editor, scope: "s", workId, readOnly, quiet: true })));
+  };
+
+  it("previews a comment, starts only on confirmation and never saves the comment in either record", () => {
+    show("w");
+    offer();
+    expect(document.querySelector("dialog[open]")?.textContent).toContain(task.text);
+    expect(localStorage.length).toBe(0);
+    press(t.cancel);
+    act(() => requestWritingSession("start"));
+    expect(document.body.textContent).not.toContain(task.text);
+    press(t.cancel);
+    offer();
+    press(t.confirm);
+    expect(sessionTaskSlot(editor)).toEqual({ activeId: task.id });
+    expect(localStorage.length).toBe(1);
+    expect(JSON.stringify(localStorage)).not.toContain(task.text);
+    expect(JSON.stringify(localStorage)).not.toContain(task.id);
+    act(() => requestWritingSession("start"));
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    act(() => requestWritingSession("end"));
+    expect(document.querySelector("dialog[open]")?.textContent).toContain(task.text);
+    expect(JSON.stringify(localStorage)).not.toContain(task.text);
+    expect(JSON.stringify(localStorage)).not.toContain(task.id);
+  });
+
+  it("preserves a session started elsewhere while the task preview was open", () => {
+    show("w");
+    offer();
+    saveSession(localStorage, "s", "w", {
+      startedAt: Date.now(), goalWords: 500, goalMinutes: 90, startWords: 7, startChapters: {},
+    });
+    const before = JSON.stringify(localStorage);
+    press(t.confirm);
+    expect(JSON.stringify(localStorage)).toEqual(before);
+    expect(sessionTaskSlot(editor)).toEqual({ activeId: null });
+    act(() => requestWritingSession("end"));
+    expect(document.querySelector("dialog[open]")?.textContent).not.toContain(task.text);
+  });
+
+  it("discards the pending task on work change and unregisters the read-only host", () => {
+    show("a");
+    offer();
+    show("b");
+    expect(document.body.textContent).not.toContain(task.text);
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    offer();
+    show("b", true);
+    expect(sessionTaskSlot(editor)).toBeUndefined();
+    expect(document.body.textContent).not.toContain(task.text);
+    expect(localStorage.length).toBe(0);
   });
 });

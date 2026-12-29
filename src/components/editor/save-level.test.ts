@@ -30,15 +30,21 @@ describe("ED-01c: save level (NF2-P2 a)", () => {
     expect(saveLevelOf(save("LOCAL_DURABLE", false, true), true)).toBeNull();
   });
 
-  it("announces only a change of level, never the first level nor a pause in typing", () => {
+  it("keeps routine saves silent and announces problems", () => {
     expect(levelAnnouncement(null, "device")).toBeNull();
     expect(levelAnnouncement("device", "device")).toBeNull();
     expect(levelAnnouncement("device", null)).toBeNull();
-    expect(levelAnnouncement("device", "server")).toBe("Spremljeno na poslužitelju.");
-    expect(levelAnnouncement("server", "device")).toBe("Spremljeno na uređaju.");
+    expect(levelAnnouncement("device", "server")).toBeNull();
+    expect(levelAnnouncement("server", "device")).toBeNull();
     expect(levelAnnouncement("device", "offline")).toBe("Izvan mreže. Tekst se sprema na uređaju.");
     expect(levelAnnouncement("device", "error")).toBe("Slanje je zaustavljeno. Tekst je na uređaju.");
     expect(levelAnnouncement("error", "conflict")).toBe("Sukob: tekst ostaje na uređaju.");
+  });
+
+  it.each(["error", "offline", "conflict"] as const)("announces recovery from %s", (before) => {
+    expect(levelAnnouncement(before, before)).toBeNull();
+    expect(levelAnnouncement(before, "device")).toBe("Spremljeno na uređaju.");
+    expect(levelAnnouncement(before, "server")).toBe("Spremljeno na poslužitelju.");
   });
 });
 

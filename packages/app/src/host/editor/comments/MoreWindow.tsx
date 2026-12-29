@@ -37,6 +37,7 @@ export type MoreWindowProps = {
   /** Absent, the card has no "Ovo poglavlje / Cijeli rad" (a view without the text). */
   scope?: { wholeWork: boolean; where: string; onWhole: (whole: boolean) => void };
   filters?: {
+    requiredOpen: number | null;
     turn: TurnFilter; onTurn: (turn: TurnFilter) => void; kind: Kind | null; onKind: (kind: Kind | null) => void;
     mine: number; other: number; fresh: number; sinceSubmission?: number | null; mentorWord: "mentora" | "studenta";
   };
@@ -72,6 +73,7 @@ export function MoreWindow(p: MoreWindowProps) {
           <Choice legend={w.turn} options={turnOptions} chosen={p.filters.turn ?? ""}
             onPick={(v) => p.filters!.onTurn(v === "" ? null : (v as Exclude<TurnFilter, null>))} />
           <Choice legend={w.kind} options={kindOptions} chosen={p.filters.kind ?? ""}
+            hint={p.filters.requiredOpen === null ? undefined : t.filters.requiredOpen(p.filters.requiredOpen)}
             onPick={(v) => p.filters!.onKind(v === "" ? null : (v as Kind))} />
         </div>
       )}

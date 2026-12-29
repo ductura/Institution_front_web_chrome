@@ -16,6 +16,13 @@ for (const width of [1440, 390]) {
     const tiles = dialog.getByRole("group", { name: "Sličice stranica" }).getByRole("button");
     await expect.poll(() => tiles.count()).toBeGreaterThan(2);
     await expect(dialog.getByRole("group", { name: "Sličice stranica" })).toContainText("Razrada");
+    const preview = tiles.first().locator("canvas[data-drawn]");
+    await expect(preview).toBeVisible();
+    expect(await preview.evaluate((canvas: HTMLCanvasElement) => {
+      const { width, height } = canvas;
+      const pixels = canvas.getContext("2d")!.getImageData(0, 0, width, height).data;
+      return width === 210 && height === 297 && pixels.some((value, i) => i % 4 === 3 && value > 0);
+    })).toBe(true);
     await tiles.last().click();
     await expect(dialog).toHaveCount(0);
     const again = (await jump()).getByRole("group", { name: "Sličice stranica" }).getByRole("button");

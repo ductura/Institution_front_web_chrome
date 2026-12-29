@@ -51,6 +51,28 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
     expect(html(available())).not.toContain("Transkribirajte");
   });
 
+  it.each([
+    ["formatting", "oblikovanje naslova"],
+    ["proofreading", "provjeru pravopisa"],
+    ["literature_search", "traženje literature"],
+    ["transcription", "prijepis snimke"],
+    ["translation", "prijevod sažetka"],
+  ] as const)("uses only the published purpose %s in both permitted levels", (purpose, use) => {
+    const example = (aiPolicy: string) => html(available({ aiPolicy, aiPurposes: [purpose] }));
+    expect(example("partially_allowed")).toContain(`koristim samo za ${use}`);
+    expect(example("encouraged")).toContain(`koristim alat [naziv alata] za ${use}`);
+  });
+
+  it("illustrates non-use for a prohibition and never guesses missing permissions", () => {
+    const prohibited = html(available({ aiPolicy: "prohibited", aiPurposes: [] }));
+    expect(prohibited).toContain("Primjer izjave");
+    expect(prohibited).toContain("bez uporabe alata generativne umjetne inteligencije");
+    expect(prohibited).not.toContain("[naziv alata]");
+    for (const read of [null, { kind: "unavailable" } as const, available({ aiPolicy: "constructor" }), available({ aiPurposes: [] })]) {
+      expect(html(read)).not.toContain("Primjer izjave");
+    }
+  });
+
   it("encouraged reads its own line", () => {
     expect(html(available({ aiPolicy: "encouraged" }))).toContain("Alati su dopušteni.");
   });

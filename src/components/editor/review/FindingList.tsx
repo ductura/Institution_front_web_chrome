@@ -8,7 +8,7 @@ import { OglEmpty, OglIcon, oglStyles } from "@/components/editor/ogl-dialog/par
 import type { Finding } from "./checks";
 import styles from "./FindingList.module.css";
 import { reviewMessagesHr as t } from "./messages.hr";
-import { ACTION_GO, ACTION_IGNORE, detailOf } from "./view";
+import { ACTION_GO, ACTION_IGNORE, detailOf, titleOf } from "./view";
 
 type Props = {
   findings: readonly Finding[];
@@ -32,7 +32,7 @@ export function FindingList({ findings, onAction }: Props) {
         return (
           <li key={id} className={styles.item} data-finding-id={id} data-severity={finding.severity}>
             <div className={`${oglStyles.flex} ${oglStyles.between}`}>
-              <b className={styles.title}>{t.kind[finding.kind]}</b>
+              <b className={styles.title}>{titleOf(finding)}</b>
               <small className={advice ? styles.advice : styles.required}>{advice ? t.advisory : t.required}</small>
             </div>
             {finding.excerpt ? <blockquote className={oglStyles.excerpt}>{finding.excerpt}</blockquote> : null}

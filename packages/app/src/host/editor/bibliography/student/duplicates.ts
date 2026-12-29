@@ -3,6 +3,7 @@
  * alone; otherwise the year and the normalised title only make a possible double, which the student settles. Pure.
  */
 import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { protectedSource } from "../../sources-mention/source-preservation";
 import { changeFootnoteCitations } from "../../sources-mention/footnote-citations";
 import { bibliographyStudentHr as t } from "./messages.hr";
 
@@ -84,7 +85,7 @@ export function mergeSourcesTransaction(state: EditorState, keepId: string, drop
   const find = (id: string) => (sources as (Raw | null)[]).find((s) => s?.id === id);
   const keep = find(keepId);
   const drop = find(dropId);
-  if (!keep || !drop) return null;
+  if (!keep || !drop || protectedSource(state.doc, drop, keep)) return null;
   const tr = state.tr;
   state.doc.descendants((node, pos) => {
     if (node.type.name === "citation" && node.attrs.sourceId === dropId) tr.setNodeMarkup(pos, null, { ...node.attrs, sourceId: keepId });

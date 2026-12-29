@@ -8,6 +8,7 @@ import { oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { readSourceNotes } from "@/client/source-notebook";
 import { listProofs } from "@/client/source-proofs";
 import type { BibSource } from "./bibliography-model";
+import { protectedSource } from "../../sources-mention/source-preservation";
 import { compareSources, sourceDetails, mergeSourcesTransaction } from "./duplicates";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import styles from "./StudentBibliography.module.css";
@@ -47,6 +48,8 @@ export function MergeDouble({ documentId, assignmentId, editor, first, second, e
       setBusy("");
     }
   }, [editable]);
+  const keepFirst = editable && !protectedSource(editor.state.doc, second.raw, first.raw);
+  const keepSecond = editable && !protectedSource(editor.state.doc, first.raw, second.raw);
   const { differs } = compareSources(first.raw, second.raw);
   const keep = async (kept: BibSource, dropped: BibSource) => {
     if (pending.current) return;
@@ -92,10 +95,11 @@ export function MergeDouble({ documentId, assignmentId, editor, first, second, e
     {([[t.mergeFirst, first], [t.mergeSecond, second]] as const).map(([name, s]) => <span key={name}>{name}: {s.label}. {s.title}. {sourceDetails(s.raw)}</span>)}
     {differs.length > 0 && <small>{t.mergeDiffers(differs.join(", "))}</small>}
     {editable && <>
-      <small>{t.mergeNote}</small>
+      {(!keepFirst || !keepSecond) && <small>{t.mergeProtected}</small>}
+      {(keepFirst || keepSecond) && <small>{t.mergeNote}</small>}
       <div className={styles.row}>
-        <button type="button" className={o.quiet} disabled={!!busy} aria-label={`${t.mergeKeepFirst}: ${first.title}`} onClick={() => void keep(first, second)}>{t.mergeKeepFirst}</button>
-        <button type="button" className={o.quiet} disabled={!!busy} aria-label={`${t.mergeKeepSecond}: ${second.title}`} onClick={() => void keep(second, first)}>{t.mergeKeepSecond}</button>
+        <button type="button" className={o.quiet} disabled={!!busy || !keepFirst} aria-label={`${t.mergeKeepFirst}: ${first.title}`} onClick={() => void keep(first, second)}>{t.mergeKeepFirst}</button>
+        <button type="button" className={o.quiet} disabled={!!busy || !keepSecond} aria-label={`${t.mergeKeepSecond}: ${second.title}`} onClick={() => void keep(second, first)}>{t.mergeKeepSecond}</button>
       </div>
     </>}
     <p role="status">{busy || message}</p>

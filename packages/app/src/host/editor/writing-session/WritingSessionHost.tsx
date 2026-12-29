@@ -9,7 +9,7 @@ import { useLocalEditor, useLocalSignedOut, useLocalSubmitted } from "@/componen
 
 import { readReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { momentHr } from "../../student/work/frame";
-import { WRITING_SESSION_EVENT } from "./session-request";
+import { registerSessionTasks, type SessionTask, WRITING_SESSION_EVENT } from "./session-request";
 import { publishSessionGoal } from "./session-goal";
 import { writingSessionHr as t } from "./messages.hr";
 import {
@@ -49,7 +49,7 @@ function useNow(live: boolean): number {
   return now;
 }
 
-export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = false }: {
+type Props = {
   editor: Editor | null | undefined;
   /** No row of its own: only the dialogs, asked by "Pronađi alat". */
   quiet?: boolean;
@@ -58,7 +58,15 @@ export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = fa
   workId: string;
   /** A submitted work, or a signed-out session: no footer. */
   readOnly: boolean;
-}) {
+};
+
+export function WritingSessionHost(props: Props) {
+  if (props.readOnly) return null;
+  return <Session key={JSON.stringify([props.scope, props.workId])} {...props} />;
+}
+
+function Session({ editor, scope, workId, quiet = false }: Props) {
+  const [task, setTask] = useState<SessionTask | null>(null);
   const [session, setSession] = useState<OpenSession | null>(null);
   const [log, setLog] = useState<readonly LoggedSession[]>([]);
   const [asking, setAsking] = useState(false);
@@ -69,6 +77,21 @@ export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = fa
     setSession(loadSession(storage, scope, workId));
     setLog(loadLog(storage, scope, workId));
   }, [scope, workId]);
+  useEffect(() => {
+    setTask(null);
+    setAsking(false);
+    setSummary(null);
+  }, [editor]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || summary) return;
+    return registerSessionTasks(editor, session ? { activeId: task?.id ?? null } : {
+      offer: (candidate) => {
+        if (asking || editor.isDestroyed || !editor.isEditable) return;
+        setTask(candidate);
+        setAsking(true);
+      },
+    });
+  }, [editor, asking, summary, session, task]);
   // The palette's request: with no session it opens the goal dialog, with one running it ends it.
   const act = useRef<(kind: unknown) => void>(() => undefined);
   useEffect(() => {
@@ -81,13 +104,26 @@ export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = fa
   // STUD-2: the rail's meter reads the words written in the session against its goal ("Današnji cilj").
   const written = session && words !== null ? words - session.startWords : null;
   useEffect(() => {
-    publishSessionGoal(!readOnly && session && written !== null ? { written, goal: session.goalWords } : null);
-  }, [readOnly, session, written]);
+    publishSessionGoal(session && written !== null ? { written, goal: session.goalWords } : null);
+  }, [session, written]);
   useEffect(() => () => publishSessionGoal(null), []);
-  if (readOnly) return null;
+  const cancel = () => {
+    setAsking(false);
+    setTask(null);
+  };
+  const closeSummary = () => {
+    setSummary(null);
+    setTask(null);
+  };
 
   const begin = () => {
-    if (!editor || editor.isDestroyed) return;
+    if (!editor || editor.isDestroyed || session || (task && !editor.isEditable)) return;
+    const existing = loadSession(browserStorage(), scope, workId);
+    if (existing) {
+      cancel();
+      setSession(existing);
+      return;
+    }
     const next = startSession(readReviewDoc(editor.state.doc), goal, Date.now());
     saveSession(browserStorage(), scope, workId, next);
     setSession(next);
@@ -109,10 +145,16 @@ export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = fa
     if (kind === "end" && session) finish();
   };
 
+  const taskDetails = task && <div style={{ overflowWrap: "anywhere" }}>
+    <h3>{t.taskTitle}</h3>
+    <p>{task.text}</p>
+    <p>{t.taskHint}</p>
+  </div>;
   const dialogs = <>
-      <Dialog sheet open={asking} title={t.dialogTitle} onClose={() => setAsking(false)}
-        actions={<><Button tone="quiet" onClick={() => setAsking(false)}>{t.cancel}</Button><Button tone="primary" onClick={begin}>{t.confirm}</Button></>}>
+      <Dialog sheet open={asking} title={t.dialogTitle} onClose={cancel}
+        actions={<><Button tone="quiet" onClick={cancel}>{t.cancel}</Button><Button tone="primary" onClick={begin}>{t.confirm}</Button></>}>
         <p>{t.dialogIntro}</p>
+        {asking && taskDetails}
         <h3>{t.words}</h3>
         <SegmentedControl label={t.words} value={String(goal.words)} onChange={(v) => setGoal((g) => ({ ...g, words: Number(v) }))}
           options={WORD_GOALS.map((n) => ({ value: String(n), label: t.wordGoal(n) }))} />
@@ -120,12 +162,13 @@ export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = fa
         <SegmentedControl label={t.time} value={String(goal.minutes)} onChange={(v) => setGoal((g) => ({ ...g, minutes: Number(v) }))}
           options={MINUTE_GOALS.map((n) => ({ value: String(n), label: t.minuteGoal(n) }))} />
       </Dialog>
-      <Dialog sheet open={summary !== null} title={t.doneTitle} onClose={() => setSummary(null)}>
+      <Dialog sheet open={summary !== null} title={t.doneTitle} onClose={closeSummary}>
         {summary !== null && <>
           <p>
             <b>{t.doneLead(summary.words, summary.minutes)}</b>
             {summary.goalWords > 0 && ` ${summary.words >= summary.goalWords ? t.goalReached(summary.goalWords) : t.goalLeft(summary.goalWords - summary.words)}`}
           </p>
+          {taskDetails}
           <h3>{t.byChapter}</h3>
           {summary.chapters.length === 0 ? <p>{t.noChapterChange}</p> : <ul style={{ listStyle: "none", padding: 0 }}>
             {summary.chapters.map((c) => <li key={c.title} style={{ display: "flex", gap: 8 }}>

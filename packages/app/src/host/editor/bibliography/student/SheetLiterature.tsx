@@ -152,7 +152,7 @@ export function SheetLiteratureView({ json, shown, jump, readOnly = false }: { j
     () => (shown.footnote ? footnoteList(json, shown.style) : readOnly ? plainFootnoteList(json) : null),
     [json, shown.footnote, shown.style, readOnly],
   );
-  const styleName = shown.footnote ? citationStyleText.footnoteName : styleNameOf(shown.id);
+  const styleName = out.basic ? "Osnovni prikaz izvora" : shown.footnote ? citationStyleText.footnoteName : styleNameOf(shown.id);
   return <>
     {notes ? <SheetFootnotesBox list={notes} jump={readOnly ? undefined : jump} /> : null}
     <SheetBibliographyBox entries={entries} placed={placed} styleName={styleName} unavailable={shown.footnote ? null : shown.note} />

@@ -232,11 +232,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     void (async () => {
       const client = createApi();
       const writing = new URLSearchParams(window.location.search).has(WRITING);
-      const [courses, mentored, workAnswer, wordRange, afterReturn] = await Promise.all([
+      // IDE-B8: word limits are optional. Start the request in parallel, even when access
+      // or a return for revision will prevent the editor from opening.
+      const limits = readWordRange(assignmentId).catch(() => null);
+      const [courses, mentored, workAnswer, afterReturn] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
         client("student.mentored-assignments.get", NONE).catch(() => UNREACHED),
         client("student.assignment-work.get", NONE).catch(() => UNREACHED),
-        readWordRange(assignmentId),
         writing ? null : readAfterSubmission(assignmentId).catch(() => null),
       ]);
       if (!live) return;
@@ -261,7 +263,11 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       if (read.kind === "denied") {
         return setShown({ kind: "page", plain: true, node: <div className="page"><DeniedState title={t.access.deniedTitle} backLabel={t.access.backToOwn} backHref={appHref(base, "/")} /></div> });
       }
-      const frame = openingView({ role: "student", read, wordRange });
+      const kind = workKindOf(assignments, assignmentId);
+      const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
+      const textDraft = read.kind === "ready" && read.workState === "in_progress" && kind === "text" && !spreadsheet;
+      const frame = openingView({ role: "student", read, wordRange: textDraft ? null : await limits });
+      if (!live) return;
       const useBeforeCount = beforeSubmissionFor(assignmentId);
       const useLate = read.kind === "ready" ? lateNoteFor(assignmentId, read.workState, read.dueAt, read.extendedDueAt ?? null) : undefined;
       const title = read.kind === "ready" ? read.title : null;
@@ -269,8 +275,6 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // Design alignment 27. 11. 2026. (S-07): "{kolegij}, {vrsta}, rok {rok}", the extended deadline when there is one.
       const subtitle = read.kind === "ready" ? workspaceSubtitle(read) : null;
       // WEB-NUZ-PREDAJA-1 (P-17): only the full editor has the text the count reads, so only it counts.
-      const kind = workKindOf(assignments, assignmentId);
-      const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
         context={read.kind === "ready" ? workspaceContext(read) : null} dueAt={read.kind === "ready" ? workspaceDueAt(read) : null}
         readOnly={frame.view === "submission"} inert={frame.view === "unavailable" || frame.view === "start"}
@@ -329,10 +333,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         const noticeAcknowledged = kept === null && read.workState !== "submitted" && assignmentsAnswer.ok &&
           assignmentsAnswer.body.courses.some((course) => course.assignments.some((row) =>
             row.id.toLowerCase() === assignmentId && row.noticeFirst === false));
-        return setShown({
+        const showDraft = (wordRange: typeof frame.range) => setShown({
           kind: "page",
           node: <StudentReplayHref.Provider value={studentReplayTarget}><ChapterReads.Provider value={chapterReadsFor(assignmentId)}>
-            <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
+            <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={{ words: null, range: wordRange }}
             startContent={startContentFor(readTemplate)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} bare />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} openStyle={openStyleDialog} /><CodeRunMount assignmentId={assignmentId} />
@@ -427,7 +431,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // This is the current student's assignment, never infer an author for an offline frame.
               workAuthor: kept !== null ? null : displayName ?? null,
               workKind: workKindLabel(read.workType),
-              footer: <RailFooter range={frame.range} dueAt={read.dueAt} workId={assignmentId} />,
+              footer: <RailFooter range={wordRange} dueAt={read.dueAt} workId={assignmentId} />,
               // STUD-2 (package `.asideTitle`): the session's institution with the work's kind, then the course; no card without the institution.
               faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi"),
                 works: (close) => <WorksDialog currentId={assignmentId} onClose={close} newHref={appHref(base, "/student/skica/nova")} enrolHref={appHref(base, "/student/upis-u-kolegij")}
@@ -468,6 +472,11 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             </>} />
           </ChapterReads.Provider></StudentReplayHref.Provider>,
         });
+        // Keep the editor key and its journal while the status bar and panels gain their limits.
+        showDraft(null);
+        const range = await limits;
+        if (live && range !== null) showDraft(range);
+        return;
       }
       if (read.kind === "ready" && frame.view === "start" && kind === "text" && !spreadsheet) {
         return setShown({ kind: "page", node: <StartWorkWorkspace assignmentId={assignmentId} base={base} title={read.title}

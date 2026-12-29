@@ -100,7 +100,7 @@ function Interview({ documentId, read }: { documentId: string; read: NonNullable
   return <p className="note">{message} {t.interviewScope}</p>;
 }
 
-export function NotesView({ read, onRetry, interview }: { read: DisputeListOutcome | null; onRetry: () => void; interview?: ReactNode }) {
+export function NotesView({ read, onRetry, interview, revision }: { revision?: number; read: DisputeListOutcome | null; onRetry: () => void; interview?: ReactNode }) {
   const region = useRegion("hr");
   let body: ReactNode;
   if (read === null) body = <p className="meta" role="status">{t.notesLoading}</p>;
@@ -113,7 +113,7 @@ export function NotesView({ read, onRetry, interview }: { read: DisputeListOutco
     <>
       <p>{t.notesCount(read.disputes.length)}</p>
       {read.disputes.some((d) => d.kind === "dispute") && interview}
-      <CardTable caption={t.notesCaption} columns={NOTE_COLUMNS} rows={noteRows(read.disputes, region)} rowKey={(row) => row.key} empty={t.notesNone} />
+      <CardTable caption={t.notesCaption} columns={NOTE_COLUMNS} rows={noteRows(read.disputes, region, revision)} rowKey={(row) => row.key} empty={t.notesNone} />
     </>
   );
   return (
@@ -130,16 +130,16 @@ export function NotesView({ read, onRetry, interview }: { read: DisputeListOutco
   );
 }
 
-type NotesProps = { documentId: string; extras: ReviewExtras; withheld?: boolean };
+type NotesProps = { revision?: number; documentId: string; extras: ReviewExtras; withheld?: boolean };
 
 export function Notes(props: NotesProps) {
   return <DocumentNotes key={props.documentId} {...props} />;
 }
 
-function DocumentNotes({ documentId, extras, withheld }: NotesProps) {
+function DocumentNotes({ documentId, extras, withheld, revision }: NotesProps) {
   const [read, retry] = useRead(() => extras.disputes(documentId), `notes:${documentId}`, { kind: "unavailable" });
   const interview = !withheld && extras.interview && <Interview documentId={documentId} read={extras.interview} />;
-  return <NotesView read={read} onRetry={retry} interview={interview} />;
+  return <NotesView revision={revision} read={read} onRetry={retry} interview={interview} />;
 }
 
 // ---- PG-5 ----

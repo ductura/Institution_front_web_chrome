@@ -112,7 +112,10 @@ export async function readWork(assignmentId: string, api: ApiOptions = {}): Prom
     if (work.currentRevision === 0) return { kind: "empty" };
     const nodes = await textOf(work.document, work.documentHash);
     // A text that does not hash to what the server named is never shown, so never sent.
-    return nodes === null ? { kind: "unavailable" } : { kind: "ready", documentId: work.documentId, revision: work.currentRevision, nodes };
+    return nodes === null ? { kind: "unavailable" } : {
+      kind: "ready", documentId: work.documentId, revision: work.currentRevision, nodes,
+      snapshot: { hash: work.documentHash, head: work.headSegmentHash, submitted: work.submitted },
+    };
   } catch {
     return { kind: "unavailable" };
   }

@@ -43,6 +43,7 @@ it("labels only the known endpoints in time order, even in reverse across a gap"
   const html = status([formula("x+1")], [formula("x")], false, true, true);
   expect(html).toContain("Između ove dvije verzije je praznina u zapisu.");
   expect(html).toContain("<dt>Ranija verzija</dt><dd><code>x</code></dd><dt>Kasnija verzija</dt><dd><code>x+1</code></dd>");
+  expect(html).not.toContain(compareMessages.inlineSlots);
   expect(status([formula("x")], [formula("x")])).not.toContain("<summary>");
 });
 
@@ -87,5 +88,24 @@ it("labels a browser report independently of a verified gap", () => {
     expect(html.includes("Između ove dvije verzije je praznina u zapisu.")).toBe(gap);
     expect(html.match(/Rezultat je izveden usporedbom dviju verzija\./g)).toHaveLength(1);
     expect(html).toContain(`Vrsta dokaza odnosi se samo na zabilježene promjene. ${observed}`);
+  }
+});
+
+it("reports the two inline slots without claiming the expressions were edited when they traded places", () => {
+  const paragraph = (id: string, text: string, tex: string) => ({
+    type: "paragraph", id, children: [{ type: "text", text, marks: [] }, { type: "inlineFormula", tex }],
+  });
+  const slots = (x: string, y: string) => [
+    paragraph("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "A ", x),
+    paragraph("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "B ", y),
+  ];
+  for (const reverse of [false, true]) {
+    const [before, after] = reverse ? [slots("y", "x"), slots("x", "y")] : [slots("x", "y"), slots("y", "x")];
+    const html = status(before, after, false, reverse);
+    expect(html).not.toContain("Promijenjene formule");
+    expect(html).not.toContain("Promjena u formuli");
+    expect(html).toContain("Formule u uspoređenim verzijama (LaTeX)");
+    expect(html).toContain("Iz usporedbe se ne može zaključiti je li izraz u retku izmijenjen ili premješten.");
+    expect([...html.matchAll(/<code>(.*?)<\/code>/g)].map(m => m[1])).toEqual(["x", "y", "y", "x"]);
   }
 });

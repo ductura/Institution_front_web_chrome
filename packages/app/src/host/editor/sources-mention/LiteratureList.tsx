@@ -3,7 +3,7 @@
 import { requestDialog } from "@/components/editor/commands/dialog-request";
 import { Button, Checkbox, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
 import type { Transaction } from "@tiptap/pm/state";
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
@@ -91,6 +91,9 @@ export function LiteratureList({ assignmentId, sync }: {
   const doc = useDoc();
   const anchor = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Open>(null);
+  // A short checkpoint can lock and unlock without a React context change.
+  // Read editor.isEditable again after the isolated operation actually ends.
+  const [, readAfterImport] = useReducer((tick: number) => tick + 1, 0);
   const pdfs = useSourcePdfs(editor, signedOut);
   // A file chosen for one work must not follow the next editor or sign-in.
   useEffect(() => { setOpen(null); }, [editor, signedOut]);
@@ -273,7 +276,7 @@ export function LiteratureList({ assignmentId, sync }: {
       {open?.kind === "new" && open.error && <p role="alert">{open.error}</p>}
     </Dialog>
     <Dialog sheet open={open?.kind === "import"} title={t.importSources} onClose={close}>
-      {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} />}
+      {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} onSettled={readAfterImport} />}
     </Dialog>
     <Dialog sheet wide initialFocus={firstField} open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
       {open?.kind === "add" && <QuickSource auto readLocally={readLocally} disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {

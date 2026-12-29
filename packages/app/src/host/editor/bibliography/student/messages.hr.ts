@@ -44,6 +44,7 @@ export const bibliographyStudentHr = {
   // ED-POB-28: joining two sources of the work.
   mergeFirst: "Prvi", mergeSecond: "Drugi",
   mergeKeepFirst: "Spoji i zadrži prvi", mergeKeepSecond: "Spoji i zadrži drugi",
+  mergeProtected: "Neke mogućnosti spajanja nisu dostupne jer bi se izgubili podaci o izvoru ili navodu.",
   mergeNote: "Svi navodi pokazivat će na izvor koji zadržite, a prazna polja popunit će se iz drugoga. Radnju možete poništiti.",
   mergeDiffers: (fields: string) => `Razlikuju se: ${fields}. Ostaje podatak izvora koji zadržite.`,
   mergePoint: "Prije spajanja izvora",
