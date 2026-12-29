@@ -10,6 +10,7 @@ import { eventMessages } from "./event.messages.hr";
 import { kindCounts, lookKinds, type KindCount, type LookKind } from "./kinds";
 import { rowEvidence } from "./made/session-panel";
 import { sessionDate, sessionSpans } from "./model";
+import { importDisplay } from "./import-pair";
 import { newParagraphs } from "./new-paragraph";
 import { brief, changeTexts, groupChanges } from "./panel-model";
 import { shownRecord } from "./shown-record";
@@ -41,7 +42,7 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
   const recorded = player === record ? changes : record.entries.flatMap(e => e.entry === "change" ? [e.change] : []);
   const gaps = player.entries.flatMap((e) => (e.entry === "gap" ? [e] : []));
   const spans = sessionSpans(sessions, changes);
-  const texts = changeTexts(historiesOf(changes, player.paragraphHistory));
+  const texts = importDisplay(player, changes, changeTexts(historiesOf(changes, player.paragraphHistory)));
   const paragraphs = newParagraphs(changes, texts, player);
   const kinds = lookKinds(changes, texts, paragraphs);
   const places = placesOf(replayBlocks(player.documentAt(player.total)) ?? []);

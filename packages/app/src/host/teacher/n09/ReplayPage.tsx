@@ -70,6 +70,7 @@ import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
 import { CAPTION_SECONDS, captionOf, captionReview, sentences } from "./captioned";
+import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
 import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
@@ -305,10 +306,12 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const marks = useMemo(() => marksOf(histories), [histories]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
+  const displayTexts = useMemo(() => importDisplay(player, allChanges, texts), [player, allChanges, texts]);
+  const [trackFocused, setTrackFocused] = useState(false);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
-  const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs, sent), [allChanges, texts, spans, paragraphs, sent]);
+  const groups = useMemo(() => groupChanges(allChanges, displayTexts, spans, paragraphs, sent), [allChanges, displayTexts, spans, paragraphs, sent]);
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
-  const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
+  const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
   const placed = useReviewEvents(preview !== 0, currentWork, record, submitted, shownOf);
   const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
@@ -746,8 +749,11 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   // REP-3: the paragraph's number after change `index` (or before it, for a paragraph that change removed).
   // Stable across steps (it depends on the player only), so the panel's cache of numbers is not cleared on every step.
   const ordinalAt = useCallback(
-    (index: number, id: string) => ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id),
-    [player],
+    (index: number, id: string) => {
+      const marked = displayTexts.get(index)?.marked;
+      return marked?.id === id ? marked.ordinal : ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id);
+    },
+    [player, displayTexts],
   );
 
   // Opening the paragraph scope also expands the disclosures. Only an explicit
@@ -1035,7 +1041,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
     : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
   const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
-  const spoken = change === null ? t.startLive : held ? "" : chart?.spoken ?? describeChange(n, change.kind, parts, change);
+  const marked = !change || held || peeking || without !== null ? undefined : displayTexts.get(n)?.marked;
+  const spoken = change === null ? t.startLive : held ? "" : marked ? (trackFocused ? "" : marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
@@ -1606,19 +1613,19 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       )}
       {left !== null && without !== null && popOpen && <WithoutBar key={without.change} hasText={left.some(node => nodeText(node).trim().length > 0)} change={without.change} onBack={exitAnalysis} />}
       <Deck row={(
-          <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
-            chapter={shownId === null ? null : chapterOf?.(shownId) ?? null} open={drawerOpen} onOpen={() => setDrawerOpen(true)} />
+          <MobileRow buttonRef={drawerButton} annotation={marked?.label ?? annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={marked?.ordinal ?? shownOrdinal} at={`${n} od ${player.total}`}
+            chapter={marked ? chapterOf?.(marked.id) ?? null : shownId === null ? null : chapterOf?.(shownId) ?? null} open={drawerOpen} onOpen={() => setDrawerOpen(true)} />
         )} scope={scopeChip} onScope={() => openDialog("scope")} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
         speed={shownSpeed} onSpeed={pickSpeed} onSettings={() => openDialog("settings")}
         repeating={loop !== null} {...(quick || player.total === 0 ? {} : { onRepeat: () => openDialog("repeat") })}
-        track={<SessionBar steps={trackSteps} kinds={kinds} spans={spans} n={n} total={player.total} held={held} session={hereSession} alone={alone}
+        track={<SessionBar marked={marked?.spoken} onTrackFocus={setTrackFocused} steps={trackSteps} kinds={kinds} spans={spans} n={n} total={player.total} held={held} session={hereSession} alone={alone}
           filter={filter} bookmarks={bookmarks.items} sent={sent} loop={loop} onSeek={jumpFromPanel} />}
         {...(spans.length === 0 ? {} : { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen),
           lanes: <SessionRows steps={trackSteps} spans={spans} n={held ? 0 : n} session={hereSession} onPick={toSession} /> })} />
       {popOpen && dialogs}
-      <p aria-live="polite" role="status" className={styles.status}>
+      <p aria-live={marked && trackFocused ? "off" : "polite"} role="status" className={styles.status}>
         <b>{m.sliderValue(n, player.total)}</b>
         {caption ? <> {caption}</> : <>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}

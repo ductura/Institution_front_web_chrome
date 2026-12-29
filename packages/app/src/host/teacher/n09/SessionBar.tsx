@@ -20,6 +20,7 @@ export type SessionBarProps = {
   steps: readonly number[]; kinds: ReadonlyMap<number, LookKind>;
   spans: readonly SessionSpan[];
   n: number; total: number; held: boolean;
+  marked?: string; onTrackFocus?: (focused: boolean) => void;
   /** The session the replay is in, and whether the track shows only that one. */
   session: SessionSpan | null; alone: boolean;
   filter: ReadonlySet<LookKind>;
@@ -69,7 +70,7 @@ function strips(steps: readonly number[], kinds: ReadonlyMap<number, LookKind>, 
   return [...QUIET, ...LOOK_KINDS.filter((kind) => !QUIET.includes(kind))].flatMap((kind) => (paths.has(kind) ? [{ kind, d: paths.get(kind)! }] : []));
 }
 
-export function SessionBar({ steps, kinds, spans, n, total, held, session, alone, filter, bookmarks, sent, loop, onSeek }: SessionBarProps) {
+export function SessionBar({ marked, onTrackFocus, steps, kinds, spans, n, total, held, session, alone, filter, bookmarks, sent, loop, onSeek }: SessionBarProps) {
   const runs = useMemo(() => sessionRuns(steps, spans), [steps, spans]);
   const only = alone && session !== null ? runs.find((run) => run.span?.number === session.number) ?? null : null;
   const from = only?.from ?? 0;
@@ -123,7 +124,8 @@ export function SessionBar({ steps, kinds, spans, n, total, held, session, alone
       </div>
       <input type="range" min={from + 1} max={Math.max(from + 1, to)} value={Math.max(from + 1, at)} disabled={steps.length === 0}
         aria-label={only === null ? tm.slider : tm.sliderSession(only.span!.number)}
-        aria-valuetext={tm.valueText(n, total, session === null ? null : { number: session.number, date: sessionDate(session.startedAt) }, kind === null ? null : kindTitle(kind))}
+        onFocus={() => onTrackFocus?.(true)} onBlur={() => onTrackFocus?.(false)}
+        aria-valuetext={tm.valueText(n, total, session === null ? null : { number: session.number, date: sessionDate(session.startedAt) }, kind === null ? null : marked ?? kindTitle(kind))}
         onInput={(e) => { const step = steps[Number(e.currentTarget.value) - 1]; if (step !== undefined) onSeek(step); }} />
     </div>
   );
