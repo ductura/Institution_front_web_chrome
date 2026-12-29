@@ -24,9 +24,10 @@ export function saveLevelOf(save: StatusSave | null, online: boolean | undefined
   return state === "SYNCED" ? "server" : "device";
 }
 
-/** What is said when the level changes; nothing for the first level or the same one. */
+/** Announce failures, conflicts and recovery, never routine save progress. */
 export function levelAnnouncement(before: SaveLevel | null, after: SaveLevel | null): string | null {
   if (before === null || after === null || before === after) return null;
+  if ((before === "device" || before === "server") && (after === "device" || after === "server")) return null;
   return t.workspace.saveLevel[after];
 }
 

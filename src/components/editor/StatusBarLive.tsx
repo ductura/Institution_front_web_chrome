@@ -80,22 +80,21 @@ export default function StatusBarLive({
 function useLevelAnnouncement(level: SaveLevel | null, writing: boolean, localOnError: boolean): string | null {
   const lastRef = useRef<SaveLevel | null>(null);
   const wasWriting = useRef(false);
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ level: SaveLevel; text: string } | null>(null);
   useEffect(() => {
     if (writing) {
       wasWriting.current = true;
       setSaid(null);
       return;
     }
-    // Writing is silent, but losing the connection during it is a transition,
-    // even before the first completed write or on a second disconnect.
-    const text = wasWriting.current && (level === "error" || level === "offline")
+    // A problem during the first write still needs an announcement.
+    const text = wasWriting.current && (level === "error" || level === "offline" || level === "conflict")
       ? t.workspace.saveLevel[level]
       : levelAnnouncement(lastRef.current, level);
     wasWriting.current = false;
     lastRef.current = level;
-    if (text !== null || level === null) setSaid(text);
+    setSaid(level && text ? { level, text } : null);
   }, [level, writing]);
-  if (writing || level === null) return null;
-  return level === "error" && said && !localOnError ? saveStateHr.levels.error.body : said;
+  if (writing || !said || said.level !== level) return null;
+  return level === "error" && !localOnError ? saveStateHr.levels.error.body : said.text;
 }

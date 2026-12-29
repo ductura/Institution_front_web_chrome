@@ -39,7 +39,7 @@ function OpenDialog() {
   return shown && <SaveStateDialog shown={shown} onClose={() => {}} />;
 }
 
-it("waits for the local write before showing or announcing device confirmation", () => {
+it("shows device confirmation after the local write without announcing routine saves", () => {
   const show = (state: SaveStateName, online = true) => {
     read.state = state;
     act(() => root.render(<><StatusBarLive evidence online={online} /><OpenDialog /></>));
@@ -54,10 +54,33 @@ it("waits for the local write before showing or announcing device confirmation",
     expect(said()).toBe("");
   }
   expect(show("LOCAL_DURABLE")).toContain(t.levels.device.body);
-  expect(said()).toBe("Spremljeno na uređaju.");
+  expect(said()).toBe("");
+  expect(show("SYNCED")).toContain(t.levels.server.title);
+  expect(said()).toBe("");
   expect(show("EDITING", false)).toContain(t.levels.offline.title);
   expect(show("SAVING_LOCAL")).not.toContain(t.levels.device.body);
   expect(show("ERROR")).toContain(t.levels.error.body);
+});
+
+it("keeps one region for conflicts, errors and recovery through consecutive edits", () => {
+  const show = (state: SaveStateName, verified = true) => {
+    read.state = state;
+    act(() => root.render(<StatusBarLive evidence={verified} online />));
+    return host.querySelector('[role="status"]')!;
+  };
+  const region = show("EDITING");
+  expect(region.textContent).toBe("");
+  expect(show("CONFLICT").textContent).toBe("Sukob: tekst ostaje na uređaju.");
+  expect(show("SYNCED").textContent).toBe("Spremljeno na poslužitelju.");
+  expect(show("EDITING").textContent).toBe("");
+  expect(show("ERROR").textContent).toBe(t.levels.error.body);
+  expect(show("SAVING_LOCAL").textContent).toBe("");
+  expect(show("LOCAL_DURABLE").textContent).toBe("Spremljeno na uređaju.");
+  expect(show("SYNCED").textContent).toBe("");
+  expect(show("ERROR").textContent).toBe(t.levels.error.body);
+  expect(show("SYNCED", false).textContent).toBe("Spremljeno na uređaju.");
+  expect(show("SYNCED")).toBe(region);
+  expect(region.textContent).toBe("");
 });
 
 it.each([["EDITING"], ["ERROR", "EDITING", "SAVING_LOCAL"], ["SYNCED", "SAVING_LOCAL"]] as const)(
