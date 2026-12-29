@@ -62,7 +62,7 @@ describe("SheetExport", () => {
     await mount(ok(XLSX_MIME, [0x50, 0x4b, 3, 4]));
     await click("Izvezi .xlsx");
     expect(downloads).toEqual([]);
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("spremljenoj verziji tablice");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("verziji tablice na poslužitelju");
   });
   it("identifies a different saved revision even when the file digest checks out", async () => {
     const bytes = [0x50, 0x4b, 3, 4];
@@ -70,7 +70,7 @@ describe("SheetExport", () => {
       "content-digest": `sha-256=:${createHash("sha256").update(new Uint8Array(bytes)).digest("base64")}:` }));
     await click("Izvezi .xlsx");
     expect(downloads).toEqual([]);
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("spremljenoj verziji tablice. Datoteka nije preuzeta.");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("verziji tablice na poslužitelju. Datoteka nije preuzeta.");
     expect(button("Pokušaj ponovno")).toBeTruthy();
   });
   it("shows an error and downloads nothing when the work is not found, and offers a retry", async () => {
