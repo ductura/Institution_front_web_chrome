@@ -22,9 +22,10 @@ export const eventMessages = {
   lateStep: (step: number, segment: number) => `Prikaži promjenu ${step} iz odsječka ${segment}`,
   latePrevious: "Prethodni odsječci",
   lateNext: "Sljedeći odsječci",
+  noArrival: "Vrijeme primitka nije dostupno.",
   arrival: (recorded: string, received: string, late: boolean, reversed: boolean) =>
     `Zabilježeni kraj odsječka: ${recorded}. Primitak na poslužitelju: ${received}.` +
-    (late ? " Odsječak je stigao naknadno." : "") +
+    (late ? " Odsječak je stigao naknadno. Razlog naknadnog primitka nije poznat." : "") +
     (reversed ? " Vrijeme je nesigurno. Prema prikazanim vremenima poslužitelj je primio odsječak prije njegova zabilježenog kraja." : ""),
   sentence: (label: string) => label.charAt(0).toLocaleUpperCase("hr") + label.slice(1).replace(/\.$/, "") + ".",
   place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} u posljednjem provjerenom stanju rada` + (chapter ? `, poglavlje „${chapter}”` : "") + ".",

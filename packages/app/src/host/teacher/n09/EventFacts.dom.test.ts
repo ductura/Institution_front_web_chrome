@@ -57,6 +57,12 @@ it("flags a reversed pair of recorded minutes without inferring the server's lat
     expect(show(end, receipt, true)).toContain(warning);
     expect(show(end, receipt, true)).toContain("Odsječak je stigao naknadno.");
     expect(show(end, end)).not.toContain(warning);
+    // The same displayed minutes can straddle the server threshold.
+    for (const late of [false, true]) {
+      const atBoundary = show("2026-10-12T08:02:00.000Z", "2026-10-12T08:07:00.000Z", late);
+      expect(atBoundary.includes("Razlog naknadnog primitka nije poznat.")).toBe(late);
+      expect(atBoundary).not.toMatch(/bez mreže|izvan mreže|čeka vezu|prekid veze/i);
+    }
     expect(show(receipt, end, true)).not.toContain(warning);
     expect(show(summer, winter)).not.toContain(warning);
     expect(show(winter, summer)).toContain(warning);

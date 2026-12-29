@@ -58,7 +58,7 @@ export function EventFacts({ change, edits: entries, histories, onPick, session,
         <div><dt>{em.when}</dt><dd>
           <p>{em.moment(session, change.index)}</p>
           {sequence !== undefined && <p>{em.firstStep(sequence, change.segment + 1)}</p>}
-          {arrival && <p><Arrival arrival={arrival} /></p>}
+          <p>{arrival ? <Arrival arrival={arrival} /> : em.noArrival}</p>
         </dd></div>
         <div><dt>{em.where}</dt><dd>
           {kept.slice(0, shown).map((place) => <p key={place.ordinal}>{em.place(place)}</p>)}
