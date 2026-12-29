@@ -13,6 +13,10 @@ export const chapterMessages = {
   kept: (percent: number): string => `ostalo ${percent} %`,
   begunBefore: (chapter: string): string => `Započeto prije dijela „${chapter}”, koji u radu stoji ispred njega.`,
   inSessions: (numbers: readonly number[]): string => (numbers.length === 1 ? `Nastalo u sesiji ${listed(numbers)}.` : `Nastajalo u sesijama ${listed(numbers)}.`),
+  phases: "Faze promjena u poglavlju",
+  phase: (n: number, step: number) => `Faza ${n}, promjena ${step}`,
+  grouping: "Fazu čine uzastopne promjene iste vrste u jednoj sesiji. Raspoređene su prema poglavljima završnog rada. Izostavljene su promjene koje se ne mogu pripisati samo ovom poglavlju. Redoslijed ne pokazuje trajanje rada.",
+  openPhase: "Otvori početak faze",
   last: "Zadnja promjena",
   open: "Otvori u tekstu",
 } as const;

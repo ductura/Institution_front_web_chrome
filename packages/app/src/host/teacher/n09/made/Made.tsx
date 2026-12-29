@@ -45,6 +45,7 @@ function ChartLegend({ columns }: { columns: readonly Column[] }) {
 }
 
 export type MadeProps = MadeInput & ChapterActions & {
+  showPhases?: boolean;
   /** The finished work, and the work around a change, for the chapters. */
   nodes: readonly DocumentNodeV3[]; blocksBefore: ChapterInput["blocksBefore"]; blocksAt: ChapterInput["blocksAt"];
   total: number; sourceCounts: readonly ReadonlySet<string>[]; sourceHistory: ReactNode;
@@ -56,7 +57,7 @@ export type MadeProps = MadeInput & ChapterActions & {
   toolbar?: ReactNode;
 };
 
-export function Made({ sourceCounts, sourceHistory, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
+export function Made({ showPhases, sourceCounts, sourceHistory, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
   const threads = useThreads();
   const most = useMostColumns();
   const grouping = useId();
@@ -134,7 +135,7 @@ export function Made({ sourceCounts, sourceHistory, changes, spans, kinds, histo
         <SessionColumns columns={plot} by="words" unit={periods.unit} chosen={bySession ? chosen : null} current={bySession ? null : column} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
           {...(under ? { under: (
             <>
-            {rows.length > 0 && <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
+            {rows.length > 0 && <ChapterGrid phaseSource={showPhases ? input : null} rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
               kept={standing.find((row) => row.value === open)?.kept ?? null} {...chapter} />}
             {deliveries && (
               <div className={styles.events} style={{ gridTemplateColumns: `var(--lead) repeat(${chart.length}, minmax(24px, 1fr))` }}>

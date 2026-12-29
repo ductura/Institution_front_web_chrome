@@ -9,6 +9,8 @@ import { overviewMessages as o } from "../../work-overview/messages.hr";
 import type { ChapterRow } from "../chapter-tracks";
 import { chapterMessages as t } from "../chapter-tracks.messages.hr";
 import { KindIcon } from "../KindIcon";
+import { ChapterPhases } from "./ChapterPhases";
+import type { PhaseSource } from "./chapter-phases";
 import type { Cell, GridRow } from "./grid";
 import { madeMessages as m } from "./messages.hr";
 import styles from "./Made.module.css";
@@ -26,7 +28,8 @@ export type ChapterActions = {
   onText: (from: HTMLElement, heading: string) => void;
 };
 
-export function ChapterGrid({ rows, columns, session, chosen, open, onToggle, kept, onPlay, onOpen, onText }: ChapterActions & {
+export function ChapterGrid({ phaseSource, rows, columns, session, chosen, open, onToggle, kept, onPlay, onOpen, onText }: ChapterActions & {
+  phaseSource?: PhaseSource | null;
   rows: readonly GridRow[]; columns: readonly Column[];
   /** The columns are sessions, not periods. */
   session: boolean; chosen: number | null;
@@ -86,6 +89,7 @@ export function ChapterGrid({ rows, columns, session, chosen, open, onToggle, ke
                   {to !== undefined && to !== from && <button type="button" className="btn secondary" onClick={(e) => onOpen(e.currentTarget, to)}>{t.last}</button>}
                   {chapter.heading !== null && <button type="button" className="btn secondary" onClick={(e) => onText(e.currentTarget, chapter.heading!)}>{t.open}</button>}
                 </div>
+                {phaseSource && <ChapterPhases row={rows[r]!} rows={rows} spans={phaseSource.spans} kinds={phaseSource.kinds} onOpen={onOpen} />}
               </div>
             )}
           </div>
