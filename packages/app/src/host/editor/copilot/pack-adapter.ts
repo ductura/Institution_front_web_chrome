@@ -55,7 +55,7 @@ const METHODOLOGY_PACKS: Record<string, MethodologyId> = {
   qualitative_interview: "qualitative_interview",
   engineering_design: "engineering_design",
 };
-const GENERIC_STEMS = new Set<string>();
+const GENERIC_STEMS = new Set([ "analiz", "autor", "citat", "dio", "djelo", "grad", "graf", "instrument", "istrazivanj", "izdanj", "izvor", "koncept", "kratic", "materijal", "mjerenj", "model", "naslov", "navod", "nikad", "odlomak", "opis", "pad", "poglavlj", "pojam", "podac", "podatak", "podrucj", "postupak", "pregled", "prijevod", "proces", "projekt", "proizvodnja", "razdoblj", "rezultat", "rjesenj", "spoj", "studij", "sudioni", "sustav", "tekst", "termin", "tumacenj", "uzorak", "varijabl", "vrijednost", "zakljucak", ]);
 const kw = (pairs: [string, number][]): Keyword[] =>
   pairs.map(([stem, weight]) => ({ stem, weight }));
 export const DISCIPLINE_KEYWORDS: Record<PilotDisciplineId, Keyword[]> = {
