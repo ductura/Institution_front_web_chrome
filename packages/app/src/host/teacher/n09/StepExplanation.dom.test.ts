@@ -162,6 +162,28 @@ it.each([true, false])("reveals saved statements separately and only for this st
   expect(stepNotes.send).not.toHaveBeenCalled();
 });
 
+it("requires a fresh read and a new disclosure when the grant changes at the same step", async () => {
+  await render(1, false);
+  await click(t.show(1));
+  expect(host.textContent).toContain(row.text);
+  active = false;
+  const newer = { ...row, id: "00000000-0000-4000-8000-000000000022", text: "Nova verzija" };
+  let finish!: () => void;
+  vi.mocked(stepNotes.list).mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ kind: "ok", rows: [newer] });
+  }));
+  await act(async () => root.render(h(StepAccess.Provider, { value: { documentId: "work", own: false, current: () => true } },
+    h(StepNotes, { record, stepOf, pinned: false, children: h(StepExplanation, { step: 1 }) }))));
+  expect(host.textContent).toBe(t.loading);
+  expect(host.querySelector("button")).toBeNull();
+  await act(async () => finish());
+  expect(host.textContent).not.toContain(newer.text);
+  await click(t.show(1));
+  expect(host.textContent).toContain(newer.text);
+  expect(host.textContent).not.toContain(row.text);
+  expect(stepNotes.send).not.toHaveBeenCalled();
+});
+
 it("shows a student's correction history to readers without assigning authorship or offering writes", async () => {
   const prior = marked("Promjena smisla dijela rada");
   const latest = { ...prior, text: "Bez oznake", supersedes: prior.id, id: "00000000-0000-4000-8000-000000000004" };

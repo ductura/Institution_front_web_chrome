@@ -41,7 +41,8 @@ const draftKey = (field: StepField, ref: ReplayStepReference) =>
 // Scope drafts to the opened record. A shown step may include a subsequent identifier assignment.
 function Loaded({ documentId, current, own, pinned, record, stepOf, children }: Access & Props) {
   const refs = useMemo(() => replayStepReferences(record), [record]);
-  const [read, setRead] = useState<Read | null>(null);
+  const [loaded, setLoaded] = useState<{ current: Access["current"]; result: Read } | null>(null);
+  const read = loaded?.current === current ? loaded.result : null;
   const [drafts, setDrafts] = useState(new Map<string, Draft>());
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -52,7 +53,7 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     const generation = ++serial.current;
     const result = await stepNotes.list(documentId, "withRevisionTypes");
     if (generation !== serial.current || !live.current || !current()) return;
-    setRead(result);
+    setLoaded({ current, result });
     return result;
   }, [current, documentId, refs]);
   useEffect(() => {
@@ -82,7 +83,7 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     const result = await stepNotes.send(documentId, input);
     if (!live.current || !current()) return;
     if (result.kind === "forbidden" || result.kind === "signedOut") {
-      setRead({ kind: result.kind });
+      setLoaded({ current, result: { kind: result.kind } });
       setDrafts(new Map());
     } else {
       const status = result.kind === "ok" ? "saved" : result.kind === "changed" ? "conflict" : result.kind === "invalid" ? "invalid" : "failed";
