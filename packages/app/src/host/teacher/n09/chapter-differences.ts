@@ -17,6 +17,8 @@ export type ChapterDifference = {
   formula: boolean;
   /** Paired by block id across the entire work, listed in the second version's chapter. */
   formulas: { id: string; first: string; second: string; sameChapter: boolean }[];
+  /** Expressions in boxes that cannot be paired at the same place. Keep the two lists separate. */
+  unpaired?: { first: string[]; second: string[] };
   /** Counted characters stand in a table, footnote or description, which the page shows without a mark. */
   unmarked: boolean;
   changed: boolean;
@@ -55,27 +57,46 @@ const formulasOf = (nodes: Nodes) => JSON.stringify(nodes.flatMap((node) => {
   return rich && "children" in rich ? rich.children.flatMap((child) => child.type === "inlineFormula" ? [child.tex] : []) : [];
 }));
 
-// A repeated id anywhere in the work, even on a different kind of block, is ambiguous.
-// A standalone formula has its own id. For a single inline formula the rest of the
-// paragraph, including the position of its slot, must also agree between versions.
+// A repeated id anywhere, including in another box or on another kind of block, is ambiguous.
 function uniqueFormulas(nodes: Nodes) {
-  const seen = new Set<string>();
+  const counts = new Map<string, number>();
+  const count = (id: string) => counts.set(id, (counts.get(id) ?? 0) + 1);
+  for (const node of nodes) {
+    count(node.id);
+    const block = replayRichBlock(node);
+    if (block?.type === "box") for (const part of block.children) count(part.id);
+  }
   const formulas = new Map<string, { tex: string; context: string | null }>();
   for (const node of nodes) {
-    if (seen.has(node.id)) { formulas.delete(node.id); continue; }
-    seen.add(node.id);
     const block = replayRichBlock(node);
-    if (!node.id || block?.id !== node.id) continue;
+    if (!node.id || block?.id !== node.id || counts.get(node.id) !== 1) continue;
     if (block.type === "formula") {
       formulas.set(node.id, { tex: block.tex, context: null });
-    } else if (block.type === "paragraph") {
-      const inline = block.children.filter(child => child.type === "inlineFormula");
-      if (inline.length !== 1) continue;
-      const children = block.children.map(child => child.type === "inlineFormula" ? null : child);
-      formulas.set(node.id, { tex: inline[0]!.tex, context: JSON.stringify({ ...block, children }) });
+    } else if (block.type === "paragraph" || block.type === "box") {
+      const parts = block.type === "box" ? block.children : [block];
+      parts.forEach((part, index) => {
+        if (!part.id || counts.get(part.id) !== 1) return;
+        const inline = part.children.filter(child => child.type === "inlineFormula");
+        if (inline.length !== 1) return;
+        const children = part.children.map(child => child.type === "inlineFormula" ? null : child);
+        const box = block.type === "box" ? [node.id, block.kind, index] : null;
+        formulas.set(part.id, { tex: inline[0]!.tex, context: JSON.stringify([box, { ...part, children }]) });
+      });
     }
   }
   return formulas;
+}
+
+function boxSlots(nodes: Nodes, paired: Set<string>) {
+  return nodes.flatMap(node => {
+    const block = replayRichBlock(node);
+    if (block?.type !== "box") return [];
+    return block.children.flatMap((part, index) => {
+      if (paired.has(part.id)) return [];
+      const tex = part.children.flatMap(child => child.type === "inlineFormula" ? [child.tex] : []);
+      return tex.length ? [{ box: node.id, paragraph: part.id, index, tex }] : [];
+    });
+  });
 }
 
 const characters = (nodes: Nodes, highlights: ReadonlyMap<string, Highlight[]>, textOf: (node: DocumentNodeV3) => string) => nodes.reduce((sum, node) => {
@@ -124,21 +145,30 @@ export function chapterDifferences(before: Nodes, after: Nodes, differences: Ret
     const b = right.get(key)?.nodes ?? [];
     const edited = a.length !== b.length || a.some((node, i) => !sameNode(node, b[i]));
     const originalIds = new Set(a.map(node => node.id));
-    const formulas = edited ? b.flatMap(({ id }) => {
-      const first = firstFormulas.get(id);
-      const second = secondFormulas.get(id);
-      if (!first || !second || first.tex === second.tex || first.context !== second.context) return [];
-      const sameChapter = originalIds.has(id);
-      if (first.context !== null && !sameChapter) return [];
-      return [{ id, first: first.tex, second: second.tex, sameChapter }];
+    const formulas = edited ? b.flatMap(node => {
+      const block = replayRichBlock(node);
+      const parts = block?.type === "box" ? block.children : [node];
+      return parts.flatMap(({ id }) => {
+        const first = firstFormulas.get(id);
+        const second = secondFormulas.get(id);
+        if (!first || !second || first.tex === second.tex || first.context !== second.context) return [];
+        const sameChapter = originalIds.has(node.id);
+        if (first.context !== null && !sameChapter) return [];
+        return [{ id, first: first.tex, second: second.tex, sameChapter }];
+      });
     }) : [];
+    const paired = new Set(formulas.map(f => f.id));
+    const oldSlots = edited ? boxSlots(a, paired) : [];
+    const newSlots = edited ? boxSlots(b, paired) : [];
+    const separate = JSON.stringify(oldSlots) !== JSON.stringify(newSlots);
     const extraAdded = characters(b, extras.right, extraText);
     const extraRemoved = characters(a, extras.left, extraText);
     return {
       key, label: (right.get(key) ?? left.get(key))!.label, before: a, after: b,
       added: characters(b, differences.right, nodeText) + extraAdded,
       removed: characters(a, differences.left, nodeText) + extraRemoved,
-      edited, moved: moved.has(key), formulas, formula: edited && (formulas.length > 0 || formulasOf(a) !== formulasOf(b)),
+      edited, moved: moved.has(key), formulas, formula: edited && (separate || formulas.length > 0 || formulasOf(a) !== formulasOf(b)),
+      ...(separate ? { unpaired: { first: oldSlots.flatMap(s => s.tex), second: newSlots.flatMap(s => s.tex) } } : {}),
       unmarked: extraAdded + extraRemoved > 0,
       changed: edited || moved.has(key),
     };

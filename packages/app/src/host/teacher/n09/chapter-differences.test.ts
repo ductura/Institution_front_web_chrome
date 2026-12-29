@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { replayBlocks } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
-import { canonicalToTiptapV4 } from "@/editor";
+import { canonicalToTiptapV4, canonicalToTiptapV5 } from "@/editor/interop-v4";
 import { chapterDifferences, START } from "./chapter-differences";
 import { comparePages } from "../../shared/work-paper/comparison";
 
@@ -127,3 +127,47 @@ it("does not infer an inline pair when the paragraph, position, surrounding cont
     expect(compare([...first], [...second]).flatMap(c => c.formulas)).toEqual([]);
   }
 });
+
+for (const version of [4, 5] as const) {
+  const blocks = (...nodes: object[]) => replayBlocks((version === 4 ? canonicalToTiptapV4 : canonicalToTiptapV5)(
+    { schemaVersion: version, sources: [], nodes } as never))!;
+  const part = (id: string, ...values: string[]) => ({ type: "paragraph", id,
+    children: [text("Isto "), ...values.map(tex => ({ type: "inlineFormula", tex }))] });
+  const box = (...children: object[]) => ({ type: "box", id: ID.table, kind: "definition", children });
+  const sample = (tex: string) => blocks(box(part(ID.text, tex), part(ID.formula)));
+  it("pairs only the same unambiguous inline slot in a box in V" + version, () => {
+    const first = sample("x"), second = sample("y");
+    expect(compare(first, second)[0]).toMatchObject({
+      formula: true, added: 0, removed: 0, formulas: [{ id: ID.text, first: "x", second: "y", sameChapter: true }],
+    });
+    expect(compare(second, first)[0]?.formulas[0]).toMatchObject({ first: "y", second: "x" });
+    expect(compare(first, first)[0]?.formula).toBe(false);
+    const moved = blocks(box(part(ID.text), part(ID.formula, "x")));
+    expect(compare(first, moved)[0]).toMatchObject({
+      formula: true, formulas: [], unpaired: { first: ["x"], second: ["x"] },
+    });
+  });
+  it("preserves separate duplicate expressions alongside a pair in V" + version, () => {
+    const first = blocks(box(part(ID.text, "x"), part(ID.formula, "a", "a")));
+    const second = blocks(box(part(ID.text, "y"), part(ID.formula, "a", "b c")));
+    const row = compare(first, second)[0]!;
+    expect(row.formulas).toEqual([{ id: ID.text, first: "x", second: "y", sameChapter: true }]);
+    expect(row.unpaired).toEqual({ first: ["a", "a"], second: ["a", "b c"] });
+  });
+  it("does not pair a changed box, changed context, ambiguous id or moved expression in V" + version, () => {
+    const first = sample("x");
+    for (const second of [
+      blocks({ ...box(part(ID.text, "y")), id: ID.formula }),
+      blocks({ ...box(part(ID.text, "y")), kind: "example" }),
+      blocks(box(part(ID.formula), part(ID.text, "y"))),
+      blocks(box(part(ID.text, "y", "z"))),
+      blocks(box({ ...part(ID.text), children: [text("Drugo "), { type: "inlineFormula", tex: "y" }] })),
+      blocks(part(ID.text, "y")),
+      [...sample("y"), block(ID.text, "Isto")], [...sample("y"), block(ID.table, "Isto")],
+      [block("h", "Kraj", "heading"), ...sample("y")],
+    ]) {
+      expect(compare(first, second).flatMap(c => c.formulas)).toEqual([]);
+      expect(compare(second, first).flatMap(c => c.formulas)).toEqual([]);
+    }
+  });
+}
