@@ -17,14 +17,14 @@ function external(address: string): boolean {
 
 export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<string, string>): string {
   const xml = document.implementation.createDocument(NS, "TEI", null);
-  function add(parent: Element, tag: string, text?: string, attrs: Record<string, string> = {}) {
+  function add(container: Element, tag: string, text?: string, attrs: Record<string, string> = {}) {
     const el = xml.createElementNS(NS, tag);
     for (const [name, value] of Object.entries(attrs)) {
       if (name.startsWith("xml:")) el.setAttributeNS(XML, name, value);
       else el.setAttribute(name, value);
     }
     if (text !== undefined) el.textContent = text;
-    parent.appendChild(el);
+    container.appendChild(el);
     return el;
   }
   const root = xml.documentElement;
@@ -38,15 +38,15 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
   const sources = new Map((doc.sources ?? []).map(s => [s.id, s]));
   const cited = new Map<DocumentSourceV5, string>();
 
-  function cite(parent: Element, citation: CitationNodeV5) {
+  function cite(container: Element, citation: CitationNodeV5) {
     for (const [index, item] of [citation, ...(citation.also ?? [])].entries()) {
-      if (index) parent.append("; ");
+      if (index) container.append("; ");
       const source = sources.get(item.sourceId);
-      if (!source) { add(parent, "gap", undefined, { reason: "missingSource" }); continue; }
+      if (!source) { add(container, "gap", undefined, { reason: "missingSource" }); continue; }
       const id = cited.get(source) ?? "s" + (cited.size + 1);
       cited.set(source, id);
-      if (item.prefix) parent.append(item.prefix + " ");
-      const ref = add(parent, "ref", undefined, { type: "bibl", target: "#" + id });
+      if (item.prefix) container.append(item.prefix + " ");
+      const ref = add(container, "ref", undefined, { type: "bibl", target: "#" + id });
       const authors = item.suppressAuthor ? "" : source.authors?.map(a => a.kind === "person" ? a.family : a.name).join(", ");
       ref.append([authors, source.year].filter(Boolean).join(" ") || source.title);
       if (item.locator) {
@@ -54,14 +54,14 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
         add(ref, "seg", item.locator, { type: "locator", subtype: item.locatorKind ?? "page" });
       }
       if (item.via) add(ref, "note", item.via, { type: "via" });
-      if (item.suffix) parent.append(" " + item.suffix);
+      if (item.suffix) container.append(" " + item.suffix);
     }
   }
 
-  function inline(parent: Element, children: readonly InlineNodeV4[]) {
+  function inline(container: Element, children: readonly InlineNodeV4[]) {
     for (const node of children) {
       if (node.type === "text") {
-        let run = parent;
+        let run = container;
         for (const mark of node.marks) {
           if (typeof mark === "string") {
             if (mark !== "imported") run = add(run, "hi", undefined, { rend: mark });
@@ -71,16 +71,16 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
         }
         run.append(node.text);
       } else if (node.type === "footnote") {
-        const note = add(parent, "note", undefined, { place: "foot" });
+        const note = add(container, "note", undefined, { place: "foot" });
         if (node.content) inline(note, node.content);
         else note.append(node.text);
-      } else if (node.type === "citation") cite(parent, node);
-      else if (node.type === "inlineFormula") add(parent, "formula", node.tex, { notation: "TeX" });
+      } else if (node.type === "citation") cite(container, node);
+      else if (node.type === "inlineFormula") add(container, "formula", node.tex, { notation: "TeX" });
       else {
         const target = targets.get(node.targetId);
         const label = labels.get(node.targetId);
-        if (target && label) add(parent, "ref", label, { target: "#" + target });
-        else add(parent, "gap", undefined, { reason: "missingTarget" });
+        if (target && label) add(container, "ref", label, { target: "#" + target });
+        else add(container, "gap", undefined, { reason: "missingTarget" });
       }
     }
   }
