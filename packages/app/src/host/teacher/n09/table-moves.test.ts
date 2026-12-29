@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import { REVISION_ZERO_V5_JCS } from "../../../../../editor-core/src/document/document/revision-zero";
+import { replayBlocks } from "@/components/replay/replay-view";
+import { cellBreaks, cellChange } from "./CellChange";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { buildRecordV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import { createBrowserReplayStepsV4, createBrowserReplayStepsV5 } from "@/client/replay-record/replay-steps";
@@ -37,6 +39,40 @@ async function replay(version: 4 | 5, ...edits: V4Edit[]) {
 }
 
 describe.each([4, 5] as const)("a table whose rows and columns move, in a work of form v%i", (version) => {
+  it("locates a single changed value in checked snapshots even when adjacent cells repeat", async () => {
+    const sample = [["A", "B"], ["x", "x"], ["x", "x"]];
+    for (const row of [1, 2]) {
+      const { player, changes, rows } = await replay(version, put(sample), edit(t => setCellText(t, { row, column: 1 }, "y")));
+      const change = changes.at(-1)!;
+      const before = replayBlocks(player.documentBefore(player.total)!);
+      const after = replayBlocks(player.documentAt(player.total));
+      expect(rows[1]).toEqual(["x", "y"]);
+      expect(cellChange(change, before, after, [])).toEqual({ row: row + 1, column: 2, before: "x", after: "y" });
+      const previous = { index: change.index - 1, sequence: 3, segment: change.segment };
+      const last = { ...change, sequence: 3 };
+      expect(cellChange(last, before, after, cellBreaks([previous, last], [{ beforeIndex: previous.index }]))).toBeNull();
+      expect(cellChange(last, before, after, cellBreaks([{ ...previous, stepsNotReceived: true }, last], []))).toBeNull();
+      expect(cellChange(last, before, after, cellBreaks([{ ...previous, sequence: 2, stepsNotReceived: true }, last], []))).not.toBeNull();
+      expect(cellChange({ ...change, stepsNotReceived: true }, before, after, [])).toBeNull();
+      expect(cellChange(change, null, after, [])).toBeNull();
+      expect(cellChange(change, before, null, [])).toBeNull();
+      expect(cellChange(change, before, [...after!].reverse(), [])).toBeNull();
+      expect(cellChange({ ...change, blockIds: [] }, before, after, [])).toBeNull();
+    }
+  });
+
+  it("does not choose a value for moved rows, merged cells or several differences", async () => {
+    for (const operation of [
+      edit(move("rowDown", 1)),
+      edit(t => mergeCells(t, { row: 1, column: 0, rowSpan: 1, columnSpan: 2 })),
+      edit(t => setCellText(t, { row: 1, column: 1 }, "a"), t => setCellText(t, { row: 2, column: 1 }, "b")),
+    ]) {
+      const { player, changes } = await replay(version, put(CITIES), operation);
+      expect(cellChange(changes.at(-1)!, replayBlocks(player.documentBefore(player.total)!),
+        replayBlocks(player.documentAt(player.total)), [])).toBeNull();
+    }
+  });
+
   it("counts no text for a row or a column that moved and for sorted rows, which stay a change of look", async () => {
     const { player, changes, texts, rows } = await replay(version, put(CITIES), edit(move("rowDown", 1)), edit(move("rowUp", 3)), edit(move("columnRight", 0)), edit(sort(0)), edit(sort(1, true)));
     expect(rows).toEqual([["", CITIES.flat().join("")], NOTHING, NOTHING, NOTHING, NOTHING, NOTHING]);

@@ -3,6 +3,7 @@
 // The "Promjene" tab of the right panel (REP-3, look of REPRODUKCIJA-IZGLED-2): flat rows by session and by chapter, each with
 // the icon, the colour and the word of its kind. The row the replay stands in opens in place with its difference and its two
 // actions. A long list is windowed: only the rows in view are drawn.
+import { CellDetails, type CellChange } from "./CellChange";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { ChartEvent } from "./chart-event";
@@ -48,6 +49,7 @@ export type ChangesProps = {
   /** Whether a change without text added a new empty paragraph; it is then called that. */
   /** The change the replay stands on, or null before the first one. */
   current: number | null;
+  cell?: CellChange | null | undefined;
   formulas?: FormulaChange | null | undefined;
   chart?: ChartEvent | null | undefined;
   ordinalAt: (index: number, blockId: string) => number | null;
@@ -246,7 +248,7 @@ export function PanelChanges(props: ChangesProps) {
   );
 }
 
-function Detail({ g, n, paragraphs, chart, formulas, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
+function Detail({ g, n, paragraphs, chart, cell, formulas, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
   // A typed or taken out word grows as the replay goes through its keys.
   const words = useMemo(() => wordsUpTo(g, n, paragraphs), [g, n, paragraphs]);
   const removed = words.removed.trim();
@@ -254,6 +256,7 @@ function Detail({ g, n, paragraphs, chart, formulas, peek, onPeek, onRepeat }: C
   return (
     <div className={panel.detail}>
       {chart && <span>{chart.detail}</span>}
+      {cell && <CellDetails key={n} change={cell} />}
       {formulas && <FormulaDetails key={n} change={formulas} />}
       {removed !== "" && <div className={`${panel.diff} ${panel.minus}`}><span aria-hidden="true">{pm.removedMark}</span><del>{brief(removed, LONG)}</del></div>}
       {g.kind === "type" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{lastWords(words.inserted, LONG)}</span></div>}

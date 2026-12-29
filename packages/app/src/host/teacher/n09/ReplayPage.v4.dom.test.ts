@@ -510,6 +510,30 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(current()).toBe(true);
   });
 
+  for (const role of ["teacher", "student"] as const) for (const row of [1, 2]) {
+    it(`${role}: shows row ${row + 1} for the current cell without interpreting its text`, async () => {
+      Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+      onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+      const table = (size: number, changed: boolean): V4Edit => s => s.tr.replaceWith(s.doc.content.size - size,
+        s.doc.content.size, s.schema.nodes.table!.create({
+          nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", header: true, stripes: false, landscape: false,
+          rows: [["A", "B"], ...[1, 2].map(n => ["x", changed && n === row ? "<b>y</b>" : "x"])],
+        }));
+      serveV4(SESSIONS, await buildRecordV4([[table(0, false)], [table(1, true)]]));
+      const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+      const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+      const click = (name: string) => act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${name}"]`)!.click());
+      click(m.last);
+      const drawer = host.querySelector("[data-rp-drawer]")!;
+      const summary = [...drawer.querySelectorAll("summary")].find(el => el.textContent?.startsWith("Tablica, redak"));
+      expect(summary?.textContent).toBe(`Tablica, redak ${row + 1}, stupac 2`);
+      expect([...summary!.parentElement!.querySelectorAll("dd")].map(el => el.textContent)).toEqual(["x", "<b>y</b>"]);
+      expect(summary!.parentElement!.querySelector("b")).toBeNull();
+      click(m.stepBack);
+      expect(host.querySelector("[data-rp-drawer]")?.textContent).not.toContain("Tablica, redak");
+    });
+  }
+
   for (const role of ["teacher", "student"] as const) for (const kind of ["formula", "inlineFormula"] as const) {
     it(`${role}: shows literal LaTeX before and after each ${kind} edit, including removal`, async () => {
       Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
