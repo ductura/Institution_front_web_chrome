@@ -3,7 +3,7 @@
 // the caller's job, so the wizard never writes into a work by itself.
 import { assistHr as t, type KindKey } from "./messages.hr";
 
-export const KIND_KEYS = ["emp", "slucaj", "pregled", "esej"] as const satisfies readonly KindKey[];
+export const KIND_KEYS = ["emp", "slucaj", "pregled", "esej", "tehnicki"] as const satisfies readonly KindKey[];
 export const DEFAULT_KIND: KindKey = "slucaj";
 export const MAX_CHAPTERS = 12;
 export const MAX_TITLE = 160;

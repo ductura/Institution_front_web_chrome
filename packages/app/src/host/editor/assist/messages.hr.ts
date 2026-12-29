@@ -241,6 +241,7 @@ export const assistHr = {
       slucaj: { label: "Studija slučaja", chapters: ["Uvod", "Teorijsko-konceptualni okvir", "Dizajn istraživanja i metodologija", "Analiza slučaja", "Rasprava", "Zaključak"] },
       pregled: { label: "Pregledni rad", chapters: ["Uvod", "Pregled literature", "Usporedba pristupa", "Zaključak"] },
       esej: { label: "Esej ili kraći seminar", chapters: ["Uvod", "Razrada", "Zaključak"] },
+      tehnicki: { label: "Tehnički izvještaj", chapters: ["Problem", "Dizajn rješenja", "Provjera", "Ograničenja"] },
     },
     questionTitle: "Pitanje rada",
     questionPlaceholder: "npr. Kako je čitanje naglas povezano s razvojem rječnika u prvim razredima?",
