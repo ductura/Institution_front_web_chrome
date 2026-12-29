@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { assistantChatHr } from "./messages.hr";
 import { ProofreadAnswer } from "./ProofreadAnswer";
+import styles from "./AssistantChat.module.css";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -108,6 +109,38 @@ describe("proofreading answer", () => {
       return host;
     };
     const insertButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>("[data-proofread-insert]")!;
+
+    it.each(["inserted", "failed", "changed"] as const)("keeps the submitted choices during a pending %s answer", async (outcome) => {
+      let finish!: (a: Answer) => void;
+      const host = mountInsert(() => new Promise<Answer>((resolve) => { finish = resolve; }));
+      const reject = host.querySelector<HTMLButtonElement>(`[data-change="0"] button[title="${t.reject}"]`)!;
+      const all = button(host, t.rejectAll);
+      // The second click can arrive before the first render of disabled controls.
+      act(() => { insertButton(host).click(); reject.click(); all.click(); });
+      expect([...host.querySelectorAll("button")].every((b) => b.disabled)).toBe(true);
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(t.count(2, 2, 0));
+      click(reject);
+      click(all);
+      await act(async () => { finish({ outcome, count: outcome === "inserted" ? 2 : 0 }); });
+      expect(host.querySelectorAll(`[data-change].${styles.hkOk}`)).toHaveLength(2);
+      if (outcome === "inserted") {
+        expect(host.querySelector("button")).toBeNull();
+        expect(host.querySelector("[data-proofread-done]")?.textContent).toBe(t.inserted(2));
+      } else {
+        expect([...host.querySelectorAll("button")].every((b) => !b.disabled)).toBe(true);
+        click(reject);
+        expect(host.querySelector('[role="status"]')?.textContent).toBe(t.count(2, 1, 1));
+      }
+    });
+
+    it("uses the last choice even before React re-renders the insert button", async () => {
+      let calls = 0;
+      const host = mountInsert(async () => { calls++; return { outcome: "inserted", count: 2 }; });
+      await act(async () => { button(host, t.rejectAll).click(); insertButton(host).click(); });
+      expect(calls).toBe(0);
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(t.count(2, 0, 2));
+      expect(insertButton(host).disabled).toBe(true);
+    });
 
     it("a quick double click while the first call waits sends one request", async () => {
       let finish: (a: Answer) => void = () => {};
