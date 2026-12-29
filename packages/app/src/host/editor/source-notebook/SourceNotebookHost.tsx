@@ -12,7 +12,17 @@ import { citationFromNote, findNotes, insertNotebookCitation, loadNotebook, type
 import { onNotesChanged } from "../pdf-reader/notes-changed";
 import styles from "./SourceNotebook.module.css";
 
-type Form = { sourceId: string; noteId: string | null; draft: { quote: string; page: string; note: string } };
+type SourceCheck = { author: string; publisher: string };
+
+// Store only the student's observations in the private note, never in a quotation or the document.
+function checkNote({ author, publisher }: SourceCheck) {
+  return [
+    author.trim() && `${t.author}: ${author.trim()}`,
+    publisher.trim() && `${t.publisher}: ${publisher.trim()}`,
+  ].filter(Boolean).join("\n");
+}
+
+type Form = { check?: SourceCheck; sourceId: string; noteId: string | null; draft: { quote: string; page: string; note: string } };
 type Notice = "saved" | "removed" | "invalid" | "notFound" | "saveFailed" | "removeFailed" | null;
 
 type Props = {
@@ -87,16 +97,26 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
     setNotice(kind === "invalid" ? "invalid" : kind === "notFound" ? "notFound" : failed);
     if (kind === "notFound") { setForm(null); setConfirming(null); reload(); }
   };
+  const startNote = (check?: SourceCheck) => {
+    setNotice(null);
+    setFormError(null);
+    setForm({
+      sourceId: workSources.length === 1 ? workSources[0]!.id : "",
+      noteId: null, draft: { quote: "", page: "", note: "" },
+      ...(check && { check }),
+    });
+  };
   const submit = async () => {
     if (!form || busy) return;
-    const { quote, page, note } = form.draft;
+    const draft = form.check ? { quote: "", page: "", note: checkNote(form.check) } : form.draft;
+    const { quote, page, note } = draft;
     if (!form.sourceId) return setFormError("needSource");
     if (!quote.trim() && !page.trim() && !note.trim()) return setFormError("needText");
     setFormError(null);
     setBusy(true);
     const result = form.noteId
       ? await updateSourceNote(documentId, form.sourceId, form.noteId, form.draft)
-      : await createSourceNote(documentId, form.sourceId, form.draft);
+      : await createSourceNote(documentId, form.sourceId, draft);
     setBusy(false);
     if (result.kind !== "ok") return outcome(result.kind, "saveFailed");
     setForm(null);
@@ -121,6 +141,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
   if (load?.kind === "signedOut") return <p role="status">{t.signedOut}</p>;
   const entries = load?.entries ?? [];
   const results = findNotes(entries, query);
+  const check = form?.check;
   const error = loadFailed || load?.incomplete;
 
   return <div className={styles.content}>
@@ -136,17 +157,30 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
           options={workSources.map((s) => ({ value: s.id, label: s.label }))}
           error={formError === "needSource" ? t.needSource : undefined}
           onChange={(event) => setForm({ ...form, sourceId: event.currentTarget.value })} />}
-        <TextArea label={t.formQuote} placeholder={t.formQuoteHint} busy={busy} value={form.draft.quote} maxLength={4000} onChange={(e) => field("quote", e.currentTarget.value)} />
-        <TextField label={t.formPage} busy={busy} value={form.draft.page} maxLength={80} onChange={(e) => field("page", e.currentTarget.value)} />
-        <TextArea label={t.formNote} busy={busy} value={form.draft.note} maxLength={4000}
-          error={formError === "needText" ? t.needText : undefined} onChange={(e) => field("note", e.currentTarget.value)} />
+        {check ? <>
+          <strong>{t.check}</strong>
+          <p>{t.checkHint}</p>
+          {(["author", "publisher"] as const).map((key) => {
+            return <TextArea key={key} label={t[key]} busy={busy} maxLength={1900} value={check[key]}
+              error={key === "author" && formError === "needText" ? t.needCheck : undefined}
+              onChange={(e) => {
+                setForm({ ...form, check: { ...check, [key]: e.currentTarget.value } });
+                setFormError(null);
+              }} />;
+          })}
+        </> : <>
+          <TextArea label={t.formQuote} placeholder={t.formQuoteHint} busy={busy} value={form.draft.quote} maxLength={4000} onChange={(e) => field("quote", e.currentTarget.value)} />
+          <TextField label={t.formPage} busy={busy} value={form.draft.page} maxLength={80} onChange={(e) => field("page", e.currentTarget.value)} />
+          <TextArea label={t.formNote} busy={busy} value={form.draft.note} maxLength={4000}
+            error={formError === "needText" ? t.needText : undefined} onChange={(e) => field("note", e.currentTarget.value)} />
+        </>}
         <Button type="submit" disabled={busy}>{t.save}</Button>
         <Button type="button" tone="quiet" disabled={busy} onClick={() => { setForm(null); setFormError(null); }}>{t.cancel}</Button>
       </form>
-      : <Button tone="quiet" onClick={() => {
-        setNotice(null);
-        setForm({ sourceId: workSources.length === 1 ? workSources[0]!.id : "", noteId: null, draft: { quote: "", page: "", note: "" } });
-      }}>{t.add}</Button>}
+      : <>
+        <Button tone="quiet" disabled={busy} onClick={() => startNote()}>{t.add}</Button>
+        <Button tone="quiet" disabled={busy} onClick={() => startNote({ author: "", publisher: "" })}>{t.check}</Button>
+      </>}
     {entries.length > 0 && <>
       <SearchField fill label={t.search} value={query}
         onChange={(next) => { setQuery(next); setFeedback(null); }} />
