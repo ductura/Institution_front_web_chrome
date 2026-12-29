@@ -1846,6 +1846,8 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       <div className={styles.folds}>
         <Story player={record} sessions={sessions} work={work}
+          chronology={!sample && replayCurrent ? { entries: player.entries, sources: sourceLog, shownOf, submissions, sent,
+            documentId: currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined, current: replayCurrent } : undefined}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
             {rail}

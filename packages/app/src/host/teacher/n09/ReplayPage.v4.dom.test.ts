@@ -824,6 +824,43 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });
 
+  it.each(["student", "teacher"] as const)("%s: keeps source changes after a gap and a report separate from the printed selection", async role => {
+    const data = await buildRecordV4([[typeAtV4(1, "Trg")], [typeAtV4(4, " more")], [
+      typeAtV4(9, " slap"), s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
+      s => s.tr.insert(14, s.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" })),
+    ]]);
+    const resume = tiptapToCanonicalV4(data.ends[1]!.toJSON());
+    if (!resume.ok) throw new Error("resume");
+    const checkpoint = canonicalizeJcs(resume.doc);
+    const last = canonicalizeJcs({ ...JSON.parse(data.segments[2]!), predecessorSegmentHash: data.hashes[0] });
+    const segmentHash = await sha256WebCrypto(last);
+    serveV4(SESSIONS, {
+      ...data, segments: [data.segments[0]!, last], hashes: [data.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash },
+    }, { stepsNotReceived: { [segmentHash]: { statedBy: "client" } } }, V4_START_JCS, { [await sha256WebCrypto(checkpoint)]: checkpoint });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })
+      : h(StudentReplay, { documentId: DOC, session: null }));
+    const story = host.querySelector<HTMLDetailsElement>("[data-replay-story]")!;
+    const expand = async (node: HTMLDetailsElement) => { await act(async () => { node.open = true; node.dispatchEvent(new Event("toggle")); }); };
+    await expand(story);
+    const events = story.querySelector<HTMLDetailsElement>("[data-story-events]")!;
+    await expand(events);
+    const rows = events.querySelectorAll("li");
+    expect([...rows].map(row => !!row.querySelector("button"))).toEqual([false, false, true, true]);
+    expect(rows[1]!.textContent).toContain("nije zaprimljen");
+    expect(rows[2]!.textContent).toContain("Izvor 1, dodan, promjena 3");
+    expect(rows[3]!.textContent).toContain("Izvor 1, navod, promjena 4");
+    expect(rows[3]!.textContent).toContain("prije promjene 0, poslije 1");
+    vi.stubGlobal("print", vi.fn());
+    const click = (name: string) => act(() => [...story.querySelectorAll("button")].find(b => b.textContent === name)!.click());
+    click(storyMessages.print);
+    const paper = () => document.querySelector("[data-story-paper]");
+    expect(paper()).not.toBeNull();
+    expect(paper()!.textContent).not.toContain("Izvor 1, navod");
+    click(storyMessages.printPart);
+    expect(paper()).toBeNull();
+    expect(story.querySelector("[data-story-events]")).toBeNull();
+  });
+
   it.each(["student", "teacher"] as const)("%s: reads and prints the evidence of each row by day (R-23, R-61)", async role => {
     serveV4(SESSIONS);
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })

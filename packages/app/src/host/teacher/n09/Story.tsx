@@ -1,7 +1,7 @@
 "use client";
 
 import { Checkbox, Details, LinkArrow } from "@ductura/ui";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { type ComponentProps, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import type { ReplaySession } from "@/client/replay";
@@ -11,6 +11,7 @@ import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { eventMessages } from "./event.messages.hr";
 import { kindTitle } from "./kinds";
 import { RecordedDay } from "./RecordedDay";
+import { StoryEvents } from "./StoryEvents";
 import { storyOf, type StoryDay } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 import css from "./Story.module.css";
@@ -19,7 +20,12 @@ type Jump = (button: HTMLButtonElement, first: number) => void;
 type Picking = { has: (id: string) => boolean; toggle: (ids: string[], on: boolean) => void };
 /** `keep` narrows the rows that are read out; what a row says is still decided from the whole day. */
 type DayProps = { day: StoryDay; prose: boolean; onOpen?: Jump | undefined; pick?: Picking | undefined; keep?: ReadonlySet<string> | undefined };
-type Props = { onOpen?: Jump; player: Extract<ReplayPlayer, { ok: true }>; sessions: readonly ReplaySession[]; /** The title of the work, for the printed page. */ work?: string | null };
+type Props = {
+  chronology?: Omit<ComponentProps<typeof StoryEvents>, "record" | "onOpen"> | undefined;
+  onOpen?: Jump; player: Extract<ReplayPlayer, { ok: true }>; sessions: readonly ReplaySession[];
+  /** The title of the work, for the printed page. */
+  work?: string | null;
+};
 
 function ChangeLink({ first, last, prose, onOpen }: { first: number; last: number } & Pick<DayProps, "prose" | "onOpen">) {
   const label = prose ? t.changes(first, last) : t.range(first, last);
@@ -156,7 +162,7 @@ function Paper({ days, work, prose, onDone, part }: { prose: boolean; days: read
   </div>, document.body);
 }
 
-function Days({ player, sessions, work = null, onOpen }: Props) {
+function Days({ player, sessions, work = null, onOpen, chronology }: Props) {
   const [prose, setProse] = useState(false);
   const days = useMemo(() => storyOf(player, sessions), [player, sessions]);
   // Counted, not switched: where `afterprint` never comes, the next press still prints.
@@ -202,6 +208,7 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
       <button type="button" className={css.print} disabled={chosen === 0} onClick={print}>{t.printPicked}<LinkArrow /></button>
     </div>}
     {days.map((day, i) => <Day key={i} day={day} alone={days.length === 1} prose={prose} onOpen={onOpen} pick={pick} />)}
+    {picked === null && chronology && onOpen && <StoryEvents {...chronology} record={player} onOpen={onOpen} />}
     {current && <Paper key={printing.serial} days={days} part={picked === null ? undefined : { keep: partOf(days, picked), chosen, all }} prose={prose} work={work} onDone={done} />}
   </div>;
 }
