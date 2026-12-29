@@ -1,5 +1,6 @@
 // The chapters of the finished work over the changes of the record (R-7, R-44, R-116). Pure: it says which changes touched a
 // chapter, in which sessions, and how much of the text written in it still stands. It counts; it compares no one and grades nothing.
+import { replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
 
 import type { LookKind } from "./kinds";
@@ -52,11 +53,34 @@ export function mainChapters(all: readonly Chapter[]): readonly Chapter[] {
 const BEFORE = "b:";
 export const GONE = "g:";
 
+// A replacement can insert headings before removing the empty starting paragraph.
+// The transient heading above it is not evidence that a chapter was deleted.
+function removesStarter({ changes, histories, blocksBefore, blocksAt }: ChapterInput) {
+  const [put, drop] = changes;
+  if (put?.index !== 1 || put.kind !== "insert" || put.blockIds.length || put.segment !== 0 || put.sequence !== 1 ||
+      drop?.index !== 2 || drop.kind !== "delete" || drop.blockIds.length !== 1 ||
+      drop.segment !== put.segment || drop.sequence !== put.sequence) return false;
+  const removal = histories.get(drop.blockIds[0]!)?.find(entry => entry.entry === "change" && entry.index === 2);
+  if (removal?.entry !== "change" || removal.kind !== "delete" || removal.before !== "" || removal.after !== null) return false;
+  const initial = blocksBefore(1);
+  if (initial?.length !== 1 || initial[0]!.id !== drop.blockIds[0]) return false;
+  const empty = (node: DocumentNodeV3) => {
+    const block = replayRichBlock(node) ?? node;
+    return block.type === "paragraph" && block.children.length === 0;
+  };
+  if (!empty(initial[0]!)) return false;
+  const prior = blocksBefore(2), next = blocksAt(2);
+  if (!prior || !next || !next.length || prior.length !== next.length + 1) return false;
+  const last = prior.at(-1)!;
+  return last.id === drop.blockIds[0] && empty(last) && next.every(node => node.id !== last.id);
+}
+
 /**
  * The paragraphs a change is about. A new or deleted paragraph is recorded together with its neighbour, or after a step that puts
  * nothing into it: that neighbour may stand in another chapter, where nothing was done.
  */
-function aboutOf({ changes, histories, blocksBefore, blocksAt }: ChapterInput): ReadonlyMap<number, readonly string[]> {
+function aboutOf(input: ChapterInput): ReadonlyMap<number, readonly string[]> {
+  const { changes, histories, blocksBefore, blocksAt } = input;
   const altered = new Map<number, string[]>(), silent = new Map<number, string[]>();
   for (const [id, history] of histories) for (const entry of history) {
     if (entry.entry !== "change") continue;
@@ -69,7 +93,9 @@ function aboutOf({ changes, histories, blocksBefore, blocksAt }: ChapterInput): 
     const [was, now] = [blocksBefore(index), blocksAt(index)].map((blocks) => JSON.stringify(ids.map((id) => blocks?.find((node) => node.id === id) ?? null)));
     return was === now;
   };
+  const starter = removesStarter(input);
   return new Map(changes.map(({ index, blockIds }) => {
+    if (starter && index === 2) return [index, []];
     const put = altered.get(index);
     if (put !== undefined) return [index, put];
     // An insertion that added no text may still have put in a picture or a mark, so the paragraph itself is compared.
@@ -79,7 +105,9 @@ function aboutOf({ changes, histories, blocksBefore, blocksAt }: ChapterInput): 
 
 export type ChapterInput = {
   readonly nodes: readonly DocumentNodeV3[];
-  readonly changes: readonly { index: number; blockIds: readonly string[] }[];
+  readonly changes: readonly {
+    index: number; blockIds: readonly string[]; kind?: string; segment?: number; sequence?: number;
+  }[];
   readonly kinds: ReadonlyMap<number, LookKind>;
   readonly spans: readonly SessionSpan[];
   readonly histories: Histories;
