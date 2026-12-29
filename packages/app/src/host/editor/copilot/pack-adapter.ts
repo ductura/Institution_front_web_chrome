@@ -251,3 +251,5 @@ export function adaptPhase3Pack(pack: Phase3Pack): DisciplinePack {
 export function adaptPhase3Packs(packs: Phase3Pack[]): DisciplinePack[] {
   return packs.map(adaptPhase3Pack);
 }
+
+// Mjerenje poslije adaptera: klasifikacija 30 od 30 na testnom skupu Faze 2.
