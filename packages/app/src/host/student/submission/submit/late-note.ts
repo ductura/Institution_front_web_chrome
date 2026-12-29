@@ -9,7 +9,7 @@ import { submitText as t } from "./messages.hr";
 import type { Timing } from "./timing";
 import { timingForWork } from "./timing-for";
 
-/** The longest wait setTimeout keeps; a deadline farther away than that is not reached in one sitting. */
+/** The longest wait setTimeout keeps; wake again for deadlines farther away. */
 const LONGEST_WAIT = 2 ** 31 - 1;
 
 export function lateNote(timing: Timing): string | null {
@@ -30,12 +30,21 @@ export function lateNoteFor(assignmentId: string, workState: string, dueAt: stri
       let live = true;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const look = () => {
-        void timingForWork(assignmentId, workState, dueAt, extendedDueAt).then((timing) => {
+        void timingForWork(assignmentId, workState, dueAt, extendedDueAt, () => live).then((timing) => {
           if (!live) return;
-          setNote(lateNote(timing));
-          // The page can stay open over the deadline, or over the end of the teacher's exception: then it looks again.
-          const wait = untilNext([dueAt, extendedDueAt, timing.kind === "exception" ? timing.until : null], Date.now());
-          if (wait !== null && wait <= LONGEST_WAIT) timer = setTimeout(look, wait);
+          const now = Date.now();
+          // A separate late exception must still be in the future. An extended
+          // deadline itself is inclusive, as in submitStageOf.
+          const expiry = timing.kind === "exception" ? Date.parse(timing.until) : null;
+          const separate = expiry !== null && expiry !== Date.parse(extendedDueAt ?? "");
+          const wait = separate ? expiry - now : untilNext([dueAt, extendedDueAt], now);
+          const expired = expiry !== null && (separate ? expiry <= now : expiry < now);
+          setNote(expired ? null : lateNote(timing));
+          if (wait !== null && wait > 0) timer = setTimeout(() => {
+            // Do not retain an expired invitation while a new answer is pending.
+            setNote(null);
+            look();
+          }, Math.min(wait, LONGEST_WAIT));
         });
       };
       look();

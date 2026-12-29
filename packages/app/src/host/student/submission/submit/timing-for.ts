@@ -6,10 +6,14 @@ import { submitStageOf } from "./model";
 import { readException, withLateReads } from "./exception";
 import { timingOf, type Timing } from "./timing";
 
-export async function timingForWork(id: string, workState: string, dueAt: string, extendedDueAt: string | null): Promise<Timing> {
+export async function timingForWork(id: string, workState: string, dueAt: string, extendedDueAt: string | null, currentRead: () => boolean = () => true): Promise<Timing> {
   const now = Date.now();
   const stage = submitStageOf(workState, dueAt, extendedDueAt, now);
   const exception = stage.kind === "extended" ? await readException(id, dueAt, extendedDueAt, now) : false;
   // F4-PRE-R01: past the deadline, the assignment's late rule and this student's exceptions say it before the click.
-  return withLateReads(timingOf(stage, dueAt, exception, now), id, now);
+  // An individual extension can expire while its history is in flight.
+  if (!currentRead()) return { kind: "unavailable" };
+  const received = Date.now();
+  const current = submitStageOf(workState, dueAt, extendedDueAt, received);
+  return withLateReads(timingOf(current, dueAt, exception, received), id, () => Date.now());
 }
