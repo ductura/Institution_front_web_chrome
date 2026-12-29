@@ -133,7 +133,9 @@ export function replayTap({ execute, nativeControls, tap, stage }) {
     if (target) return console.log('Replay session', number, 'native', target);
     // No named lane in the iOS tree. Safari's toolbar shifts web coordinates.
     // The Settings button is in both trees; check its scale before a touch.
-    const boxes = await execute(`
+    // Transport one snapshot as a string. Undefined scale stays absent while
+    // invalid numeric values become null and must not enable a fallback.
+    const boxes = JSON.parse(await execute(`
       const [lane, settings] = Array.from(arguments, s => document.querySelector(s));
       const box = el => {
         if (!el) return null;
@@ -143,26 +145,41 @@ export function replayTap({ execute, nativeControls, tap, stage }) {
       };
       const view = window.visualViewport;
       const origin = document.documentElement.getBoundingClientRect();
-      return { lane: box(lane), settings: box(settings), scale: view?.scale,
+      return JSON.stringify({ lane: box(lane), settings: box(settings), scale: view?.scale,
         viewport: view && { x: origin.left + view.pageLeft, y: origin.top + view.pageTop,
-          offsetLeft: view.offsetLeft, offsetTop: view.offsetTop, width: view.width, height: view.height } };
-    `, selector, settings);
+          offsetLeft: view.offsetLeft, offsetTop: view.offsetTop, width: view.width, height: view.height } });
+    `, selector, settings));
     let reason = "missing geometry", dimensions = null;
+    let scale = boxes?.scale, screen = null;
     const calibrated = boxes?.lane && boxes.settings && boxes.viewport &&
-      await nativeControls(async ({ visible, rect, touch }) => {
+      await nativeControls(async ({ visible, rect, windowRect, touch }) => {
         const id = await visible('type == "XCUIElementTypeButton" AND (label == "Postavke" OR name == "Postavke")');
         if (!id) { reason = "missing anchor"; return false; }
         const native = await rect(id);
         dimensions = [boxes.settings.width, boxes.settings.height, native?.width, native?.height];
-        const point = lanePoint(boxes, native);
+        // On a full-width portrait Safari page a missing visualViewport.scale
+        // can be measured in native points. Still require both anchor dimensions.
+        if (scale === undefined) {
+          screen = await windowRect();
+          const view = boxes.viewport;
+          if (!screen || screen.x !== 0 || screen.y !== 0 || view.offsetLeft !== 0 || view.offsetTop !== 0 ||
+              !Number.isFinite(screen.width) || !Number.isFinite(screen.height) ||
+              screen.width <= 0 || screen.height < screen.width || view.height * screen.width / view.width > screen.height + 2) {
+            reason = "invalid window";
+            return false;
+          }
+          scale = screen.width / view.width;
+        }
+        const point = lanePoint({ ...boxes, scale }, native);
         if (typeof point === "string") { reason = point; return false; }
+        if (screen && (point.x >= screen.width || point.y >= screen.height)) { reason = "outside screen"; return false; }
         stage('native replay touch ' + number);
         await touch(point);
         return true;
       });
     console.log('Replay session', number, calibrated ? 'touch' : 'web',
       { laneVisible: !!boxes?.lane, settingsVisible: !!boxes?.settings, reason: calibrated ? null : reason, dimensions,
-        scale: boxes?.scale, viewport: boxes?.viewport });
+        scale, scaleSource: screen ? "window" : "viewport", screen, viewport: boxes?.viewport });
     if (!calibrated) await tap(selector);
   };
 }

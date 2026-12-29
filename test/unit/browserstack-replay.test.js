@@ -118,7 +118,7 @@ test('a mismatched lane is never tapped, and a missing native target falls back 
   const lane = '[data-rp-window] #rp-lanes button:nth-child(2)';
   const web = [];
   const select = label => replayTap({
-    stage() {}, execute: async () => label, tap: selector => web.push(selector),
+    stage() {}, execute: async script => script.includes('elementFromPoint') ? 'null' : label, tap: selector => web.push(selector),
     nativeControls: run => run({ visible: async () => null, named: async () => null }),
   })(lane);
   await assert.rejects(select('Sesija 20, 2. 10. 2026.'), /Unexpected session lane/);
@@ -153,18 +153,19 @@ test('missing iOS lane uses a real touch relative to Settings only with visible 
   const lane = '[data-rp-window] #rp-lanes button:nth-child(2)';
   const settings = { x: 321, y: 534, width: 44, height: 44 };
   const boxes = { scale: 1, viewport: { x: 0, y: 0, width: 393, height: 740 }, lane: { x: 9, y: 395, width: 374, height: 44 }, settings };
-  const run = async (positions, width = 44, native = null) => {
+  const run = async (positions, width = 44, native = null, screen = { x: 0, y: 0, width: 393, height: 852 }) => {
     const taps = [];
     await replayTap({
       stage() {},
       execute: async (script, selector) => {
         assert.equal(selector, lane);
-        return script.includes('elementFromPoint') ? positions : 'Sesija 2, 2. 10. 2026.';
+        return script.includes('elementFromPoint') ? JSON.stringify(positions) : 'Sesija 2, 2. 10. 2026.';
       },
       tap: selector => taps.push(selector),
       nativeControls: act => act({
         visible: async predicate => predicate.includes('label == "Postavke"') ? 'gear' : null,
         named: async () => null,
+        windowRect: async () => screen,
         rect: async id => {
           assert.equal(id, 'gear');
           return native ?? { ...settings, y: 630, width };
@@ -184,5 +185,13 @@ test('missing iOS lane uses a real touch relative to Settings only with visible 
   assert.deepEqual(await run(zoom, 66, native), [{ x: 99, y: 355 }]);
   assert.deepEqual(await run({ ...zoom, viewport: { ...zoom.viewport, y: 450 } }, 66, native), [lane]);
   assert.deepEqual(await run({ ...zoom, viewport: null }, 66, native), [lane]);
+  // Observed iPhone 15 metrics. WebDriver omitted the scale property.
+  const missing = { ...boxes, scale: undefined, viewport: { ...boxes.viewport, height: 659, offsetTop: 0, offsetLeft: 0 } };
+  assert.deepEqual(await run(missing), [{ x: 196, y: 513 }]);
+  assert.deepEqual(await run({ ...zoom, scale: undefined }, 66, native), [lane]);
+  assert.deepEqual(await run({ ...missing, viewport: { ...missing.viewport, offsetTop: 1 } }), [lane]);
+  assert.deepEqual(await run(missing, 44, null, null), [lane]);
+  assert.deepEqual(await run(missing, 44, null, { x: 0, y: 0, width: 852, height: 393 }), [lane]);
+  assert.deepEqual(await run(missing, 44, null, { x: 0, y: 0, width: 393, height: 575 }), [lane]);
   for (const scale of [null, 0, -1, NaN, Infinity]) assert.deepEqual(await run({ ...boxes, scale }), [lane]);
 });
