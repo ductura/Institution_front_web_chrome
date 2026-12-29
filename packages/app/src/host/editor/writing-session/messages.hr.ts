@@ -8,6 +8,11 @@ export const thousands = (n: number) => String(Math.abs(n)).replace(/\B(?=(\d{3}
 const signedCount = (n: number) => `${n >= 0 ? "+" : "−"}${thousands(n)}`;
 
 export const writingSessionHr = {
+  taskAction: "Postavi kao cilj sesije",
+  taskTitle: "Dorada prema komentaru nastavnika",
+  taskHint: "Cilj vrijedi samo u ovoj kartici do osvježavanja. Komentar se ne sprema u povijest sesija. Nastavniku se ništa ne šalje.",
+  taskActive: "Cilj ove sesije",
+  taskBusy: "Sesija već traje. Novi cilj možeš odabrati nakon završetka sesije.",
   footer: "Sesija pisanja",
   start: "Započni sesiju pisanja",
   startHint: "cilj za danas",

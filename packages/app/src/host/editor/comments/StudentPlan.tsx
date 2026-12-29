@@ -2,8 +2,11 @@ import { commentsHr } from "./messages.hr";
 import { firstQuestion } from "../../defence";
 import { topicKind } from "../../studio-discussion";
 import { Button } from "@ductura/ui";
-import { useContext, useState } from "react";
+import { useContext, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
+import { sessionTaskSlot, watchSessionTasks } from "../writing-session/session-request";
+import { writingSessionHr as session } from "../writing-session/messages.hr";
 import { PlanTarget } from "./PlanTarget";
 import { bodyText, type Comment, type Place } from "./model";
 import s from "./comments.module.css";
@@ -16,6 +19,15 @@ type Actions = {
   matches: (place: Place) => boolean;
   send: (comment: Comment, body: string) => Promise<string | null>;
 };
+
+function SessionAction({ comment, busy }: { comment: Comment; busy: boolean }) {
+  const editor = useLocalEditorIfAny();
+  const slot = useSyncExternalStore(watchSessionTasks, () => sessionTaskSlot(editor), () => undefined);
+  if (!slot) return null;
+  if ("activeId" in slot) return <p role="status">{slot.activeId === comment.id ? session.taskActive : session.taskBusy}</p>;
+  return <Button data-bare="" tone="quiet" disabled={busy} aria-haspopup="dialog"
+    onClick={() => slot.offer({ id: comment.id, text: comment.text })}>{session.taskAction}</Button>;
+}
 
 const marker = "Dorada za pregled";
 function Task({ comment, busy, onJump, selected, matches, send }: Actions & { comment: Comment }) {
@@ -47,6 +59,7 @@ function Task({ comment, busy, onJump, selected, matches, send }: Actions & { co
       {!comment.general && !comment.place.lost &&
         <button data-bare="" type="button" className={s.jump + " " + s.quote} onClick={() => onJump(comment.place)}>„{comment.place.quote}”</button>}
       {last && <p className={s.reply}>{last.role === "teacher" ? "Nastavnik" : "Zadnji odgovor"}<br />{last.text}</p>}
+      <SessionAction comment={comment} busy={busy} />
       <label className={s.label}>Što si promijenio u radu?
         <textarea rows={3} className={s.field} readOnly={busy} value={text} maxLength={2000}
           onChange={e => { setText(e.target.value); setNotice(""); }} />
