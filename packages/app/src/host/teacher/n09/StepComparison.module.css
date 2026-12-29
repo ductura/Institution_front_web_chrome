@@ -6,7 +6,7 @@
   overflow-wrap: anywhere;
 }
 .comparison summary { font-weight: 550; cursor: pointer; padding-block: 12px; }
-.comparison p { margin: 8px 0; }
+.comparison p { padding-block: 4px; }
 .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .comparison label { display: grid; gap: 4px; min-width: 0; }
 .comparison input, .comparison button {
