@@ -40,3 +40,11 @@
 .help [data-chapter-mentor] { display: grid; gap: 2px; }
 .help [data-chapter-mentor] > b { display: block; font-weight: 600; font-size: var(--fs-xs); color: var(--ink-3, var(--ink-soft, inherit)); }
 .help [data-chapter-mentor] > span { display: block; color: var(--ink-2, inherit); }
+
+.goalHeading { display: flex; align-items: center; gap: var(--space-2, 0.5rem); overflow-wrap: anywhere; }
+.goalHeading h3 { margin: 0; }
+.goalRing { inline-size: 2rem; block-size: 2rem; flex: none; color: var(--ink, currentColor); }
+.goalHeading .goalRing { inline-size: 2.5rem; block-size: 2.5rem; }
+[data-balance] .row { width: 100%; overflow-wrap: anywhere; }
+.row > .goalRing { grid-row: 1 / 4; align-self: center; margin-inline-end: 0.25rem; }
+.row:has(> .goalRing) { grid-template-columns: auto minmax(0, 1fr); }
