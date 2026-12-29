@@ -116,7 +116,7 @@ export const BulletItemV5 = BulletItem.extend({
       default: null,
       parseHTML: () => undefined,
       renderHTML: (attrs: Record<string, unknown>) => {
-        const marker = bulletMarker(attrs.listStyle, attrs.level);
+        const marker = bulletMarker(attrs.listStyle);
         return marker ? { style: `list-style-type:"${marker} "` } : {};
       },
     } };

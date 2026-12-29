@@ -90,3 +90,22 @@ it("draws the four explicit bullets without writing markers into the text", () =
     expect(tiptapToCanonicalV5(editor.getJSON())).toEqual(parsed);
   } finally { editor.destroy(); }
 });
+
+it("leaves all nine implicit bullet levels to CSS alongside explicit styles", () => {
+  const source = examples.documentsV5.find(test => test.name === "v5-list-styles")!.value;
+  const explicit = source.nodes.filter(node => node.type === "bulletItem");
+  const implicit = Array.from({ length: 9 }, (_, level) => ({
+    type: "bulletItem", id: "22222222-2222-4222-8222-00000000000" + level,
+    ...(level ? { level } : {}), children: explicit[0]!.children,
+  }));
+  const parsed = validateDocumentV5({ ...source, nodes: [...implicit, ...explicit.map(node => ({ ...node, level: 8 }))] });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV5(),
+    enableCoreExtensions: V4_CORE_EXTENSIONS, content: canonicalToTiptapV5(parsed.doc) as object });
+  try {
+    const items = [...editor.view.dom.querySelectorAll<HTMLElement>('[data-block="bullet-item"]')];
+    expect(items.map(item => item.getAttribute("data-level"))).toEqual([null, "1", "2", "3", "4", "5", "6", "7", "8", "8", "8", "8", "8"]);
+    expect(items.map(item => item.style.listStyleType)).toEqual([...Array(9).fill(""), '"• "', '"◦ "', '"▪ "', '"– "']);
+    expect(tiptapToCanonicalV5(editor.getJSON())).toEqual(parsed);
+  } finally { editor.destroy(); }
+});
