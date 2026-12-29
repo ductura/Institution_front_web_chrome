@@ -76,7 +76,7 @@ export default function StatusBarLive({
   );
 }
 
-/** The last change of level, as said; the level the page opens on is not announced. */
+/** The sheet alerts on initial local failures and conflicts, but leaves a refused send to this region. */
 function useLevelAnnouncement(level: SaveLevel | null, writing: boolean, localOnError: boolean): string | null {
   const lastRef = useRef<SaveLevel | null>(null);
   const wasWriting = useRef(false);
@@ -87,14 +87,16 @@ function useLevelAnnouncement(level: SaveLevel | null, writing: boolean, localOn
       setSaid(null);
       return;
     }
-    // A problem during the first write still needs an announcement.
-    const text = wasWriting.current && (level === "error" || level === "offline" || level === "conflict")
+    if (!wasWriting.current && lastRef.current === level) return;
+    const initialSendError = lastRef.current === null && level === "error" && localOnError;
+    const problemAfterWrite = wasWriting.current && (level === "error" || level === "offline" || level === "conflict");
+    const text = initialSendError || problemAfterWrite
       ? t.workspace.saveLevel[level]
       : levelAnnouncement(lastRef.current, level);
     wasWriting.current = false;
     lastRef.current = level;
     setSaid(level && text ? { level, text } : null);
-  }, [level, writing]);
+  }, [level, writing, localOnError]);
   if (writing || !said || said.level !== level) return null;
   return level === "error" && !localOnError ? saveStateHr.levels.error.body : said.text;
 }

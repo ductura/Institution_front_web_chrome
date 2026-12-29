@@ -23,6 +23,7 @@ HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open")
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
+  read.phase = "ready";
   read.localOnError = false;
   read.confirmedAt = undefined;
   host = document.createElement("div");
@@ -94,6 +95,21 @@ it.each([["EDITING"], ["ERROR", "EDITING", "SAVING_LOCAL"], ["SYNCED", "SAVING_L
     expect(show("ERROR")).toBe(t.levels.error.body);
   },
 );
+
+it.each([true, false])("announces an initial refused send without repeating the sheet alert (confirmed copy: %s)", (confirmed) => {
+  const show = (phase: string, state: SaveStateName) => {
+    read.phase = phase;
+    read.state = state;
+    act(() => root.render(<StrictMode><StatusBarLive evidence online /></StrictMode>));
+    return host.querySelector('[role="status"]')!.textContent;
+  };
+  expect(show("loading", "SYNCED")).toBe("");
+  read.localOnError = confirmed;
+  const expected = confirmed ? "Slanje je zaustavljeno. Tekst je na uređaju." : "";
+  expect(show("ready", "ERROR")).toBe(expected);
+  expect(show("ready", "ERROR")).toBe(expected);
+  expect(show("ready", "SYNCED")).toBe("Spremljeno na poslužitelju.");
+});
 
 it("preserves the stopped-send announcement when the device copy is confirmed", () => {
   read.state = "SYNCING";
