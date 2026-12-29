@@ -37,3 +37,11 @@ it("preserves formula order across the paragraphs of a box", () => {
     after: [{ id: second, inline: true, tex: ["x", "z"] }],
   });
 });
+
+it("retains both observations when a box has the same notation in a different paragraph", () => {
+  const box = (moved: boolean) => rich({ type: "box", id: second, kind: "definition", children: [
+    paragraph(...(moved ? [] : ["x"])), { ...paragraph(...(moved ? ["x"] : [])), id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" },
+  ] });
+  const rows = [{ id: second, inline: true, tex: ["x"] }];
+  expect(formulaChange(box(false), box(true))).toEqual({ before: rows, after: rows });
+});
