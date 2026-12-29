@@ -68,6 +68,7 @@ import { chapterPlayback } from "./chapter-tracks";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
+import { shownLayers } from "./replay-layers";
 import { ReplayContents } from "./ReplayContents";
 import { StepComparison } from "./StepComparison";
 import { CompareControls } from "./CompareControls";
@@ -76,6 +77,7 @@ import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alig
 import { captionOf, captionReview, sentences } from "./captioned";
 import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
+import { cellBreaks, cellChange } from "./CellChange";
 import { formulaChange } from "./FormulaChange";
 import { reviewAnchors } from "./review-anchors";
 import { useReviewEvents } from "./review-events";
@@ -390,6 +392,9 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
     return () => window.removeEventListener("resize", resized);
   }, []);
   useEffect(() => () => { dragStop.current?.(); }, []);
+  const layers = useMemo(() => expanded && replayCurrent && replayCurrent()
+    ? shownLayers(record, shownOf, player.total) : undefined, [expanded, replayCurrent, record, shownOf, player.total]);
+
   // Follow the actual end of the written prefix. Short lines start at the left
   // margin, then the paper travels left under the caret as the record grows.
   useLayoutEffect(() => {
@@ -1076,6 +1081,10 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
     : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
     : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
+  const breaks = useMemo(() => cellBreaks(allChanges, gaps), [allChanges, gaps]);
+  const cell = useMemo(() => !change || held || peeking || without !== null ? null
+    : cellChange(change, priorNodes, nodes, breaks),
+    [change, held, peeking, without, priorNodes, nodes, breaks]);
   const formulas = useMemo(() => !change || held || peeking || without !== null ? null : formulaChange(priorNodes, nodes),
     [change, held, peeking, without, priorNodes, nodes]);
   const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
@@ -1633,7 +1642,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
       </div>
       </div>
       <div id="tijek" className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
-        <Panel formulas={formulas} chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+        <Panel cell={cell} formulas={formulas} chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
@@ -1717,6 +1726,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
           setExpanded(false);
           document.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.focus();
         }}
+        layerIndex={layers}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} /></StepNotes>}
       <details className={`${exploreCss.more} ${styles.journal}`} open={spans.length === 0 || scoped !== null || detailsOpen}
         onToggle={(e) => { if (e.target !== e.currentTarget) return;

@@ -58,7 +58,7 @@ describe("RubricMarks", () => {
       root = createRoot(host);
       act(() => root!.render(h(MentorContent.Provider, { value: { doc: { schemaVersion: 1, nodes: [
         { type: "paragraph", id, children: [{ type: "text", text: "Ogledni ulomak", marks: [] }] },
-      ] } } }, h(RubricMarks, { documentId: "d1", call, submission: shownFixture() }))));
+      ] } } }, h(RubricMarks, { documentId: "d1", call, submission: shownFixture(), replayFacts: { state: "nije_predano", receipt: null } }))));
       await settle();
       const matched = version === marks && marks === aids;
       expect(host.textContent?.includes(criterionPassagesHr.versionMismatch)).toBe(!matched);
@@ -66,6 +66,73 @@ describe("RubricMarks", () => {
       expect(host.querySelectorAll("[data-criterion-passages] a, [data-criterion-passages] button")).toHaveLength(matched ? 2 : 0);
     },
   );
+
+  it("keeps the unsaved level and note in the original tab and never substitutes an unconfirmed replay", async () => {
+    const id = "00000000-0000-4000-8000-000000000501" as NodeId;
+    const gone = "00000000-0000-4000-8000-000000000502";
+    const call = client({
+      "teacher.work.get": () => ok({ documentId: "d1", assignmentId: "a1", studentName: null, studentId: "anonymous-student" }),
+      "teacher.work-rubric-aids.get": () => ok({ rubricVersion: 1, criteria: [{ criterionId: "k1", passages: [id, gone, "invalid?x"], examples: [] }] }),
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const render = async (target: ShownSubmission["target"], revision: number | null, hidden = false, mismatched = false) => {
+      const replayFacts = target.kind === "none" ? { state: "nije_predano", receipt: null } as const
+        : { state: "predano", receipt: hidden ? null : {
+          submissionId: mismatched ? "s0" : "id" in target ? target.id : "s1", version: 7, record: "continuous" as const,
+          submittedAt: "2026-01-02", dueAt: "2026-01-03", afterDeadline: false,
+        }, ...(hidden ? { withheld: { version: 7, record: "continuous" as const } } : {}) } as const;
+      act(() => root!.render(h(MentorContent.Provider, { value: { doc: { schemaVersion: 1, nodes: [
+        { type: "paragraph", id, children: [{ type: "text", text: "Ogledni ulomak", marks: [] }] },
+      ] } } }, h(RubricMarks, { documentId: "d1", call, replayFacts, submission: { ...shownFixture(target), revision } }))));
+      await settle();
+    };
+    const links = () => [...host.querySelectorAll<HTMLAnchorElement>("[data-criterion-passages] a")];
+    const submitted = { kind: "ready", id: "s1" } as const;
+    for (const kind of ["checking", "unshown", "unknown"] as const) {
+      await render({ kind }, null);
+      expect(links()).toHaveLength(0);
+    }
+    await render(submitted, null);
+    expect(links()).toHaveLength(0);
+    await render({ kind: "other", id: "s2" }, 7);
+    expect(links()).toHaveLength(0);
+    await render({ kind: "none" }, null);
+    expect(links()[0]!.getAttribute("href")).toBe("/nastavnik/radovi/d1/reprodukcija?odlomak=" + id);
+    await render(submitted, 7, false, true);
+    expect(links()).toHaveLength(0);
+    await render(submitted, 7, true);
+    expect(links()).toHaveLength(0);
+    await render(submitted, 8);
+    expect(links()).toHaveLength(0);
+    await render(submitted, 7);
+    const radio = host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
+    const note = host.querySelector<HTMLTextAreaElement>("li textarea")!;
+    act(() => {
+      radio.click();
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(note, "Ogledna bilješka");
+      note.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(links().map(a => a.getAttribute("href"))).toEqual([id, gone].map(p =>
+      "/nastavnik/radovi/d1/reprodukcija?odlomak=" + p + "&predano=7"));
+    const before = call.mock.calls.length;
+    for (const link of links()) {
+      link.focus();
+      expect(document.activeElement).toBe(link);
+      expect(link.target).toBe("_blank");
+      expect(link.rel).toBe("noopener noreferrer");
+      expect(document.getElementById(link.getAttribute("aria-describedby")!)?.textContent).toContain("novoj kartici");
+      link.addEventListener("click", e => e.preventDefault(), { once: true });
+      act(() => link.click());
+    }
+    expect(call.mock.calls).toHaveLength(before);
+    expect(host.querySelector("[data-criterion-passages]")!.outerHTML).not.toContain("anonymous-student");
+    await render({ kind: "ready", id: "s2" }, 7);
+    expect(links()).toHaveLength(0);
+    expect(radio.checked).toBe(true);
+    expect(note.value).toBe("Ogledna bilješka");
+    expect(call.mock.calls.some(([op]) => op.endsWith(".put"))).toBe(false);
+  });
 
   it("binds an example to the shown submission and stops at a conflict", async () => {
     const call=client({

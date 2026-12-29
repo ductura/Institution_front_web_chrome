@@ -7,7 +7,7 @@ vi.mock("@/client/replay-record/replay-player", () => ({
   replayStepReferences: () => ({ at: (step: number) => ({ segmentHash: "a".repeat(64), sequence: 1, step }) }),
 }));
 import { stepNotes, stepInput, type StepNote } from "@/client/step-explanations";
-import { StepAccess, StepNotes, StepExplanation } from "./StepExplanation";
+import { StepAccess, StepNotes, StepExplanation, useSavedExplanations } from "./StepExplanation";
 import { revisionTypeHr as r, stepExplanationHr as t } from "./step-explanation.messages.hr";
 
 let record: ReplayPlayer;
@@ -143,4 +143,28 @@ it("does not display an arbitrary string as the student's choice", async () => {
   await render(1, false);
   expect(revision()?.textContent).toContain(r.unknown);
   expect(host.textContent).not.toContain("Nepoznati tekst");
+});
+
+it("exposes saved first steps only under the current grant and never a draft", async () => {
+  function Status() {
+    const explained = useSavedExplanations();
+    return h("output", null, explained ? [1, 2].filter(explained).join(",") : "unavailable");
+  }
+  const check = () => act(async () => root.render(h(StepAccess.Provider, { value: { documentId: "work", own: true, current } },
+    h(StepNotes, { record, stepOf: n => n * 2 - 1, pinned: false, children: h("div", null, h(Status), h(StepExplanation, { step: 2 })) }))));
+  await check();
+  expect(host.querySelector("output")!.textContent).toBe("1");
+  await click(t.title(2));
+  const area = host.querySelector("textarea")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Nacrt");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(area.value).toBe("Nacrt");
+  expect(host.querySelector("output")!.textContent).toBe("1");
+  active = false;
+  await check();
+  expect(host.querySelector("output")!.textContent).toBe("unavailable");
+  expect(host.querySelector("textarea")).toBeNull();
+  expect(stepNotes.send).not.toHaveBeenCalled();
 });

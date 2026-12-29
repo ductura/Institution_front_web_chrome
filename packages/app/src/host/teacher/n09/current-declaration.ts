@@ -5,10 +5,16 @@ export type DeclarationTarget =
   | { role: "student"; assignmentId: string; documentId: string }
   | { role: "teacher"; documentId: string };
 
-type Status = "used" | "unused" | "pending" | "unavailable" | "signedOut" | "withheld";
+type Status = { use: "used" | "unused"; recorded: number | null } | "pending" | "unavailable" | "signedOut" | "withheld";
+type Transfer = { readonly aiTransferId: string };
 
-function declared(use: unknown): Status {
-  return use === "used" ? "used" : use === "not_used" ? "unused" : "unavailable";
+// The client's validated response describes the current bound declaration.
+// Count only distinct bound transfers. Neither counts nor omissions reveal decisions.
+function declared(use: unknown, recorded: readonly Transfer[], unbound?: readonly Transfer[]): Status {
+  if (use !== "used" && use !== "not_used") return "unavailable";
+  const ids = new Set(recorded.map(item => item.aiTransferId));
+  const ambiguous = ids.size !== recorded.length || unbound?.some(item => ids.has(item.aiTransferId));
+  return { use: use === "used" ? "used" : "unused", recorded: ambiguous ? null : ids.size };
 }
 
 // Current submission only. Neither route identifies a historical attempt.
@@ -29,7 +35,7 @@ export async function readCurrentDeclaration(target: DeclarationTarget, current:
       if (state === "none" && !payload) return "pending";
       if (!submitted || state !== "bound" || !payload || !declarationSha256 || payload.documentId !== documentId ||
           payload.assignmentId !== assignmentId || payload.revision !== currentRevision) return "unavailable";
-      return declared(payload.ai.use);
+      return declared(payload.ai.use, payload.ai.recorded);
     }
     const work = await call("teacher.work.get", { params: { documentId }, query: undefined, body: undefined });
     if (!current() || work.status === 401) return "signedOut";
@@ -44,7 +50,7 @@ export async function readCurrentDeclaration(target: DeclarationTarget, current:
     if (body.payload.assignmentId !== assignmentId) return "unavailable";
     if (body.state === "withheld") return "withheld";
     if (body.payload.documentId !== documentId || body.payload.principalId !== studentId) return "unavailable";
-    return declared(body.payload.ai.use);
+    return declared(body.payload.ai.use, body.payload.ai.recorded, body.ai?.unbound);
   } catch {
     return current() ? "unavailable" : "signedOut";
   }

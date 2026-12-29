@@ -111,3 +111,20 @@ it("reports the two inline slots without claiming the expressions were edited wh
     expect([...html.matchAll(/<code>(.*?)<\/code>/g)].map(m => m[1])).toEqual(["x", "y", "y", "x"]);
   }
 });
+
+it("distinguishes a box's inline slots from separate lists of observations", () => {
+  const box = (tex: string, index = 0) => [{ type: "box", id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", kind: "definition",
+    children: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"].map((id, i) => ({
+      type: "paragraph", id, children: [text("A "), ...(index === i ? [{ type: "inlineFormula", tex }] : [])],
+    })) }];
+  for (const open of [true, false]) {
+    const paired = status(box("x"), box("y"), open);
+    expect(paired).toContain(compareMessages.inlineSlots);
+    expect([...paired.matchAll(/<code>(.*?)<\/code>/g)].map(m => m[1])).toEqual(["x", "y"]);
+    const moved = status(box("x"), box("y", 1), open, true);
+    expect(moved).toContain(compareMessages.unpaired);
+    expect(moved).not.toContain(compareMessages.inlineSlots);
+    expect(moved).toContain("<dt>Ranija verzija</dt><dd><ul><li><code>y</code></li></ul></dd>");
+    expect(moved).toContain("<dt>Kasnija verzija</dt><dd><ul><li><code>x</code></li></ul></dd>");
+  }
+});

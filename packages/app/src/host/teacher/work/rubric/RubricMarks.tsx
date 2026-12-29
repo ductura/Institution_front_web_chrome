@@ -9,6 +9,8 @@ import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
 import { AssessmentPublication } from "./AssessmentPublication";
+import type { Facts } from "../../n06/model";
+import { canReplayPassage } from "./criterion-passages";
 import { CriterionPassages, useCriterionPassages } from "./CriterionPassages";
 import { criterionPassagesHr } from "./criterion-passages.messages.hr";
 import { ObjectionAnswers } from "./ObjectionAnswers";
@@ -39,7 +41,7 @@ type Form = { level: Level | null; note: string; busy: boolean; message: string 
  * A mark goes to the submission that was on screen when it was entered (ARH-C2).
  * Without a rubric only the text for the student can be published. Never shows a number, a sum, a grade or an order.
  */
-export function RubricMarks({ documentId, call, submission, onSessionEnd }: { documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void }) {
+export function RubricMarks({ documentId, call, submission, onSessionEnd, replayFacts }: { replayFacts?: Pick<Facts, "state" | "receipt" | "withheld"> | null; documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<MarksRead | null>(null);
   const passages = useCriterionPassages(call, documentId);
   const [marks, setMarks] = useState<readonly Mark[]>([]);
@@ -140,7 +142,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
                 ]}
                 onChange={(value) => enter(mark, { level: value === NONE ? null : (Number(value) as Level) })} />
               {sameRubric && criterion !== null && <CriterionPassages key={read.currentVersion} passages={passages} criterionId={mark.criterionId} title={title} documentId={documentId} call={call}
-                workHref={submission.href} revision={submission.revision} shown={shown} onSessionEnd={onSessionEnd} />}
+                canReplay={verdict === "ok" && canReplayPassage(replayFacts, submission)} workHref={submission.href} revision={submission.revision} shown={shown} onSessionEnd={onSessionEnd} />}
               {sameRubric && criterion !== null && shown !== undefined && <CriterionTools key={JSON.stringify([shown,read.currentVersion])} bound={shown} criterionId={mark.criterionId} version={read.currentVersion} documentId={documentId} call={call} />}
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />

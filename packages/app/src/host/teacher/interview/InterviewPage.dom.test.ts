@@ -35,6 +35,27 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
   const button = (host: HTMLElement, label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
   const click = async (el: Element | undefined) => { await act(async () => { el?.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); };
 
+  it("keeps the recorded criterion in its row, without substituting a name for an unknown key", async () => {
+    const question = FAKE_PREPARATION.questions[0]!;
+    const links = [
+      { rubricVersion: 0, criterionId: "method", title: "workingCriteria.method" },
+      { rubricVersion: 7, criterionId: "private_id", title: "<i>Obrada podataka</i>" },
+      { rubricVersion: 0, criterionId: "method", title: "workingCriteria.structure" },
+      undefined,
+    ];
+    const host = await mount(fakeTeacherPort({ ...FAKE_PREPARATION, questions: links.map((criterion, i) => ({
+      ...question, id: String(i), ...(criterion && { criterion }),
+    })) }));
+    const rows = [...host.querySelectorAll("tbody tr")];
+    expect(rows).toHaveLength(4);
+    expect(rows[0]!.textContent).toContain("Kriterij „Metoda i analiza” iz zadane rubrike");
+    expect(rows[1]!.textContent).toContain("Kriterij „<i>Obrada podataka</i>” iz rubrike (verzija 7)");
+    expect(rows[1]!.querySelector("i")).toBeNull();
+    expect(rows[2]!.textContent).toContain("Naziv kriterija iz zadane rubrike nije dostupan.");
+    expect(rows[3]!.textContent).not.toContain("Kriterij");
+    expect(host.textContent).not.toMatch(/workingCriteria|private_id/u);
+  });
+
   it.each([true, false])("shows the recorded closing in its own row without offering removal (system error %s)", async (systemError) => {
     const question = FAKE_PREPARATION.questions[0]!;
     const closing = { closedAt: "2026-12-29T10:00:00.000Z", systemError, reason: "Razlog uz prvo pitanje." };

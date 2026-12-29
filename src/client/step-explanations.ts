@@ -73,6 +73,27 @@ export function stepTrail(rows: readonly StepNote[], reference: ReplayStepRefere
   return eventId === null ? null : chain(rows.filter(row => row.eventId === eventId));
 }
 
+/** Build only a presence index over the confirmed reply. Reuse the same chain
+ * checks as stepTrail without scanning the entire reply for every change. */
+export function explainedSteps(rows: readonly StepNote[]) {
+  const groups = new Map<string, StepNote[]>();
+  for (const row of rows) {
+    if (!row.eventId.startsWith("step-note/")) continue;
+    const group = groups.get(row.eventId);
+    if (group) group.push(row);
+    else groups.set(row.eventId, [row]);
+  }
+  const confirmed = new Set<string>();
+  for (const [key, items] of groups) {
+    const head = chain(items)?.head;
+    if (head && (head.context !== "other" || head.text?.trim())) confirmed.add(key);
+  }
+  return (reference: ReplayStepReference) => {
+    const key = keyOf(reference, "step-note");
+    return key !== null && confirmed.has(key);
+  };
+}
+
 function validInput(body: StepNoteInput) {
   return stepKey(body.eventId) && body.context === "other" && validText(body.text)
     && (!body.eventId.startsWith("revision-type/") || (isRevisionType(body.text)

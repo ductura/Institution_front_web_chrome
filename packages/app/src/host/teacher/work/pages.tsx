@@ -405,7 +405,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
             <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
-        aside={<>
+        aside={facts => <>
           {!stopped && <>
             <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { receiptHref } : {})} />
             {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
@@ -425,7 +425,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
                 anchor={placeAnchor(view.document, draft) ? draft : null}
                 onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
-              <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
+              <RubricMarks replayFacts={revoked || view.awaitingPublication ? null : facts} key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
                 documentId={documentId} call={rubricCall} current={current} submission={submission} />

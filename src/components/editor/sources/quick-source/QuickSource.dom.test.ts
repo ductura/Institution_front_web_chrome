@@ -47,6 +47,30 @@ describe("ED-POB-105: without the button", () => {
       title: () => host.querySelector("input[name=title]") as HTMLInputElement, wait: (ms = AUTO_PAUSE_MS) => act(async () => { await vi.advanceTimersByTimeAsync(ms); }) };
   }
 
+  it("offers a local journal check only when adding an article, without requiring a lookup", async () => {
+    const o = await open({});
+    const form = o.title().form!;
+    const select = form.querySelector("select")!;
+    const change = (type: string) => act(() => {
+      select.value = type;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(form.textContent).not.toContain("bez recenzije");
+    change("article");
+    const journal = form.querySelector<HTMLInputElement>("input[name=journal]")!;
+    const note = document.getElementById(journal.getAttribute("aria-describedby")!)!;
+    expect(note.textContent).toContain("uredništvo");
+    expect(note.textContent).toContain("bez recenzije");
+    expect(note.textContent).toContain("knjižničara");
+    expect(note.textContent).toContain("je li članak povučen");
+    expect(form.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(false);
+    change("book");
+    expect(form.textContent).not.toContain("bez recenzije");
+    await o.wait();
+    expect(o.lookup).not.toHaveBeenCalled();
+    expect(o.search).not.toHaveBeenCalled();
+  });
+
   it("asks once the student stops typing, and only for the last entry", async () => {
     const o = await open({});
     await o.type(o.field, "ogledna knj");

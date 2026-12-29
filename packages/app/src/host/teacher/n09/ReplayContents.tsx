@@ -1,3 +1,5 @@
+import { layerLabel } from "./LayerFilter";
+import { layers } from "./replay-layers";
 import { useMemo } from "react";
 import { replayContents, type RecordPlayer } from "./replay-contents";
 import css from "./ReplayContents.module.css";
@@ -13,12 +15,7 @@ export function ReplayContents({ record }: { record: RecordPlayer }) {
     {checked ? <>
       <p>Broj događaja po sloju. Isti se događaj u svakom sloju broji jednom, a može pripadati više slojeva.</p>
       <dl>
-        <div><dt>Dodavanje, brisanje ili zamjena sadržaja</dt><dd>{checked.counts.content}</dd></div>
-        <div><dt>Struktura</dt><dd>{checked.counts.structure}</dd></div>
-        <div><dt>Oblikovanje</dt><dd>{checked.counts.format}</dd></div>
-        <div><dt>Dodavanje, uklanjanje ili poredak izvora</dt><dd>{checked.counts.sources}</dd></div>
-        <div><dt>Promjene broja navoda</dt><dd>{checked.counts.citations}</dd></div>
-        <div><dt>Oznake povrata, prijedloga ili razrješenja sukoba</dt><dd>{checked.counts.explanations}</dd></div>
+        {layers.map(layer => <div key={layer}><dt>{layerLabel[layer]}</dt><dd>{checked.counts[layer]}</dd></div>)}
       </dl>
     </> : <p>Brojevi događaja po sloju nisu poznati.</p>}
     <p>Brojevi događaja za izjavu i komentare nisu dostupni u ovom zapisu.</p>

@@ -2,6 +2,7 @@
 
 // The right panel of the replay, "Tijek pisanja" (REP-3): the card of the mark the replay stands on and the record's gaps above,
 // then four tabs as in the replay prototype: Promjene, Riječi, Sesije, Oznake.
+import type { CellChange } from "./CellChange";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
 import type { ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
@@ -42,6 +43,7 @@ export type PanelProps = {
   children?: ReactNode;
   /** The change the replay stands on, or null before the first one (and while a session waits at its start). */
   current: number | null;
+  cell?: CellChange | null | undefined;
   formulas?: FormulaChange | null | undefined;
   chart?: ChartEvent | null | undefined;
   changes: readonly ReplayPlayerChange[];
@@ -180,7 +182,7 @@ export function Panel(p: PanelProps) {
           </div>
         )}
         {tab === "changes" && (
-          <PanelChanges formulas={p.formulas} chart={p.chart} groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
+          <PanelChanges cell={p.cell} formulas={p.formulas} chart={p.chart} groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
             kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} sent={p.sent} />
         )}
         {tab === "words" && <PanelWords sessions={hereWords} n={current} onJump={p.onJump} />}

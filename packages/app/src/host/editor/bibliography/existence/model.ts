@@ -5,7 +5,7 @@
 // score or judgement of the work comes out of this: a state says what Crossref holds for one source.
 import { readExistence, type ExistenceCall, type ExistenceRead, type Retraction } from "./contract";
 import { existenceEventProps, type LektaVerdict } from "./lekta-existence.mjs";
-import { existenceQuery, queryKey } from "./query";
+import { existenceQuery, queryKey, type ExistenceQuery } from "./query";
 
 export type ReferenceState =
   | { readonly kind: "found"; readonly matchedTitle: string | null; readonly retraction: Retraction | null }
@@ -40,7 +40,7 @@ export function stateOf(read: ExistenceRead): ReferenceState {
 
 /**
  * Asks about every source in turn, one distinct query at a time. Answers are kept in `memo` (by query), so a second
- * check of the same list asks only what is new; a failed read is not kept and is asked again next time. A session
+ * check of the same list asks only what is new; an unavailable marker only queues a retry behind queries not yet attempted. A session
  * that ends stops the check ("signedOut"); a `signal` that aborts stops it between two reads ("stopped").
  */
 export async function checkLiterature(
@@ -49,24 +49,37 @@ export async function checkLiterature(
   options: { readonly signal?: AbortSignal; readonly memo?: Map<string, ExistenceRead> } = {},
 ): Promise<LiteratureCheck> {
   const memo = options.memo ?? new Map<string, ExistenceRead>();
-  const asked = new Set<string>();
   const states = new Map<string, ReferenceState>();
+  // Group duplicates before any request, including failures. On continuation, new queries
+  // go first and failed ones follow in attempt order. Keep the original display order.
+  const retries = new Map<string, number>();
+  for (const [key, read] of memo) if (read.kind === "unavailable") retries.set(key, retries.size + 1);
+  const pending = new Map<string, { query: ExistenceQuery; ids: string[] }>();
   for (const source of sources) {
     if (states.has(source.id)) continue;
     if (source.raw.type === "web") { states.set(source.id, { kind: "web" }); continue; }
+    states.set(source.id, { kind: "unchecked" });
     const query = existenceQuery(source.raw);
-    if (!query) { states.set(source.id, { kind: "unchecked" }); continue; }
+    if (!query) continue;
     const key = queryKey(query);
-    let read = memo.get(key);
-    if (!read) {
-      if (!asked.has(key) && asked.size >= MAX_QUERIES) { states.set(source.id, { kind: "unchecked" }); continue; }
-      if (options.signal?.aborted) return { kind: "stopped" };
-      asked.add(key);
-      read = await readExistence(call, query);
-      if (read.kind === "signedOut") return { kind: "signedOut" };
-      if (read.kind === "answer") memo.set(key, read);
+    const cached = memo.get(key);
+    if (cached?.kind === "answer") {
+      states.set(source.id, stateOf(cached));
+      continue;
     }
-    states.set(source.id, stateOf(read));
+    const group = pending.get(key);
+    if (group) group.ids.push(source.id);
+    else pending.set(key, { query, ids: [source.id] });
+  }
+  const queue = [...pending].sort(([a], [b]) => (retries.get(a) ?? 0) - (retries.get(b) ?? 0));
+  for (const [key, { query, ids }] of queue.slice(0, MAX_QUERIES)) {
+    if (options.signal?.aborted) return { kind: "stopped" };
+    const read = await readExistence(call, query);
+    if (options.signal?.aborted) return { kind: "stopped" };
+    if (read.kind === "signedOut") return { kind: "signedOut" };
+    memo.delete(key);
+    memo.set(key, read);
+    for (const id of ids) states.set(id, stateOf(read));
   }
   return { kind: "done", states };
 }

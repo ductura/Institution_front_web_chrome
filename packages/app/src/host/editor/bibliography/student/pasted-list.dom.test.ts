@@ -586,3 +586,21 @@ it("keeps nested matches after an inline citation for navigation only, then allo
   expect(editor.state.doc.firstChild!.child(2).text).toBe(" i (Primjer, 2022)). Zatim ");
   expect(editor.state.doc.firstChild!.child(3).attrs.locator).toBe("3");
 });
+
+it("shows journal guidance before importing an article and clears it with the list", async () => {
+  const { host, editor, click, paste } = await mount(undefined, false);
+  const original = editor.state.doc;
+  const advice = "bez recenzije";
+  expect(host.textContent).not.toContain(advice);
+  await paste("@article{x, title={Primjer}}");
+  expect(host.textContent).toContain(advice);
+  await paste("");
+  await click(t.plainList);
+  await paste(article);
+  await click(t.checkList);
+  expect(host.textContent).toContain(advice);
+  await paste(book);
+  await click(t.checkList);
+  expect(host.textContent).not.toContain(advice);
+  expect(editor.state.doc).toBe(original);
+});

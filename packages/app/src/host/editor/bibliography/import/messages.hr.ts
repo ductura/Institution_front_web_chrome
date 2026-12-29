@@ -9,6 +9,7 @@ export const literatureIoHr = {
   pdfUseDoi: "Preuzmi DOI u obrazac",
   pdfUseTitle: "Preuzmi naslov u obrazac",
   pdfClear: "Ukloni pregled",
+  articleCheck: "Ako uvozite članke, provjerite uredništvo i naknade časopisa. Ako to nije jasno navedeno ili se jamči objava bez recenzije, obratite se knjižnici. Na stranici izdavača potražite obavijest o povlačenju članka.",
   importTitle: "Uvezi literaturu",
   importIntro: "Odaberite BibTeX, RIS, CSL-JSON ili EndNote XML. Nakon potvrde izvori se dodaju u popis zadatka na poslužitelju.",
   file: "Datoteka s literaturom",

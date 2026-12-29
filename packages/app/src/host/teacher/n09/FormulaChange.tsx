@@ -1,5 +1,6 @@
 import { replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
+import { compareMessages as m } from "./compare.messages.hr";
 import styles from "./Panel.module.css";
 
 type Values = { id: string; inline: boolean; tex: string[] };
@@ -18,11 +19,16 @@ function formulas(nodes: readonly DocumentNodeV3[]) {
     }
     const parts = block.type === "box" ? block.children : [block];
     const tex: string[] = [];
-    for (const part of parts) {
-      if (!("children" in part)) continue;
+    const positions: [string, number, number][] = [];
+    parts.forEach((part, index) => {
+      if (!("children" in part)) return;
+      const start = tex.length;
       for (const child of part.children) if (child.type === "inlineFormula") tex.push(child.tex);
-    }
-    if (tex.length) values.set(block.id, { id: block.id, inline: true, tex });
+      if (block.type === "box" && tex.length !== start) positions.push([part.id, index, tex.length - start]);
+    });
+    // Equal flattened lists can describe different paragraphs of the same box.
+    const key = positions.length ? JSON.stringify([block.id, positions]) : block.id;
+    if (tex.length) values.set(key, { id: block.id, inline: true, tex });
   }
   return values;
 }
@@ -49,6 +55,8 @@ export function FormulaDetails({ change }: { change: FormulaChange }) {
     </div>);
   return <details className={styles.formulaChange}>
     <summary>Formule u promijenjenim dijelovima (LaTeX)</summary>
+    {change.before.some(row => row.inline) && change.after.some(row => row.inline) &&
+      <p>{m.formulaOrder}</p>}
     <dl>
       <dt>Prije promjene</dt><dd>{show(change.before)}</dd>
       <dt>Poslije promjene</dt><dd>{show(change.after)}</dd>

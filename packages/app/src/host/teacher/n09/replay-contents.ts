@@ -1,8 +1,7 @@
+import { layersOf, layers, hasLayer, type Layer } from "./replay-layers";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 
 export type RecordPlayer = Extract<ReplayPlayer, { ok: true }>;
-type Layer = "content" | "structure" | "format" | "sources" | "citations" | "explanations";
-
 /** Only events with a checked replay step. One event can change several layers.
  * Within each verified segment steps of one event are consecutive. Numbering
  * can start over after a gap, so never use the sequence number alone. */
@@ -33,11 +32,8 @@ export function replayContents(record: Pick<RecordPlayer, "entries">) {
       segment = change.segment;
       sequence = change.sequence;
     }
-    if (change.kind === "format" || change.kind === "structure") add(change.kind);
-    else add("content");
-    if (change.sourceChanges || change.sourceOrder) add("sources");
-    if (change.citationChanges?.length) add("citations");
-    if (change.restore || change.suggestion || change.resolution) add("explanations");
+    const mask = layersOf(change);
+    for (const layer of layers) if (hasLayer(mask, layer)) add(layer);
   }
   return { gaps, reported, checked: known ? { events, counts } : null };
 }

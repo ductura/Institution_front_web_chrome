@@ -36,6 +36,7 @@ for (const role of ["teacher", "student"] as const) {
     else await opener.tap();
     const answer = story.getByRole("status");
     await expect(answer).toContainText("nije korištena.");
+    await expect(answer).toContainText("Broj prijenosa iz pomoćnika zabilježenih uz ovu izjavu je 0.");
     await expect(answer).toBeInViewport({ ratio: 1 });
     // The box can be in view while a floating control covers the word "nije".
     expect(await answer.evaluate(p => {

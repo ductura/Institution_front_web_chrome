@@ -115,3 +115,12 @@ describe("dedicated revision links", () => {
     expect(String(transport.mock.calls[0]![0])).not.toContain("teacher");
   });
 });
+
+it("withholds the player if the view closes while accepting the discussion projection", async () => {
+  let open = true;
+  const accept = vi.fn(() => { open = false; });
+  const result = await loadTeacherReceiptReplay(target.documentId, target.revision, () => open, replies(), target,
+    undefined, undefined, { receipt: { payload, payloadDigestSha256: sha(canonicalizeJcs(payload)) }, accept });
+  expect(accept).toHaveBeenCalledOnce();
+  expect(result.kind).toBe("signedOut");
+});
