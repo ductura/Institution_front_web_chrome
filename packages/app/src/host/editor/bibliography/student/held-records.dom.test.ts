@@ -15,9 +15,10 @@ import { readHeld, writeHeld, type HeldRecord } from "./source-held";
 import { ImportRefs } from "./StudentBibliographyHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const api = vi.hoisted(() => ({ proofs: vi.fn(), notes: vi.fn(), isolated: vi.fn(), point: vi.fn() }));
+const api = vi.hoisted(() => ({ check: vi.fn(), proofs: vi.fn(), notes: vi.fn(), isolated: vi.fn(), point: vi.fn() }));
 vi.mock("@/components/editor/LocalDocument", async load => ({ ...await load<object>(), useLocalIsolatedEditIfAny: api.isolated, useLocalDocumentId: () => "d" }));
 vi.mock("@/client/time-machine", async load => ({ ...await load<object>(), postTimeMachineCheckpoint: api.point }));
+vi.mock("./personal-sources", () => ({ personalSources: api.check }));
 vi.mock("@/client/source-proofs", async (load) => ({ ...await load<object>(), listProofs: api.proofs }));
 vi.mock("@/client/source-notebook", async (load) => ({ ...await load<object>(), readSourceNotes: api.notes }));
 
@@ -167,6 +168,31 @@ it("does not drop a source that has proofs or notes, nor one it could not ask ab
   expect(view.list()).toEqual(doubles);
   await view.click(`${t.mergeKeepSecond}: Ogledni članak`);
   expect(view.list()).toEqual([doubles[1]]);
+});
+
+it.each(["before", "after", "stable"])("checks an unregistered pair around the checkpoint: %s", async phase => {
+  const view = await mount(doubles, merger("44444444-4444-4444-8444-444444444444"));
+  api.proofs.mockResolvedValueOnce({ kind: "greska", code: "not_found" });
+  api.notes.mockResolvedValueOnce({ kind: "unavailable", notFound: true });
+  api.check.mockReset().mockResolvedValueOnce(phase !== "before").mockResolvedValueOnce(phase === "stable");
+  await view.click(`${t.mergeKeepFirst}: Ogledni članak`);
+  expect(api.point).toHaveBeenCalledTimes(phase === "before" ? 0 : 1);
+  expect(api.check).toHaveBeenCalledTimes(phase === "before" ? 1 : 2);
+  expect(view.list()).toEqual(phase === "stable" ? [source(A, { pages: "1–9" })] : doubles);
+  expect(view.cited()).toEqual([[phase === "stable" ? A : B, "7"]]);
+});
+
+it("does not use a partial or unavailable answer as permission to join", async () => {
+  const view = await mount(doubles, merger("44444444-4444-4444-8444-444444444444"));
+  api.check.mockReset().mockResolvedValue(true);
+  for (const result of [{ kind: "unavailable" }, { kind: "signedOut" }, { kind: "ready", notes: [] }]) {
+    api.proofs.mockResolvedValueOnce({ kind: "greska", code: "not_found" });
+    api.notes.mockResolvedValueOnce(result);
+    await view.click(`${t.mergeKeepFirst}: Ogledni članak`);
+  }
+  expect(api.check).not.toHaveBeenCalled();
+  expect(api.point).not.toHaveBeenCalled();
+  expect(view.list()).toEqual(doubles);
 });
 
 function delayedCheck() {
