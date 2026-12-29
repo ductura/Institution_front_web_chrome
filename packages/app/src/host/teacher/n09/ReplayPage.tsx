@@ -1415,6 +1415,8 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
             sources: replaySources(peeking ? priorDocument : currentDocument),
             revision: player.end === "complete" && gaps.length === 0
               ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
+          moments={!compare && !peeking && !without && hunt === null && player.end === "complete" && paragraphNode?.type === "paragraph"
+            ? { player, id: paragraphId, text: nodeText(paragraphNode), at: n } : undefined}
           trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "", levelOf }}
           without={lineage !== null && nodes !== null && !compare && !peeking && !gaps.length && player.end === "complete" && <WithoutChoice reports={reports} nodes={nodes} lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setHunt(null); setPlaying(false); setWithout({ change: index, at: n }); }} />}
           huntTotal={player.total} onHunt={() => { setPlaying(false); setCompare(false); setHunt(paragraphId); choose(paragraphId); closeDialog(); }}
