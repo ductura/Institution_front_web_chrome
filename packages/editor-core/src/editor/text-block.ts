@@ -97,7 +97,8 @@ export function textBlockEnter(editor: Editor, type: string): boolean {
       return changed;
     }
     if (dispatch) {
-      const attrs = parent.attrs.level === undefined ? null : { level: parent.attrs.level };
+      // A new item follows the same style, without restarting the list.
+      const attrs = parent.attrs.level === undefined ? null : { level: parent.attrs.level, listStyle: parent.attrs.listStyle };
       if ($from.parentOffset === 0) tr.insert($from.before(), parent.type.create(attrs));
       else tr.split($from.pos, 1, [{ type: parent.type, attrs }]);
       tr.ensureMarks(marks).scrollIntoView();

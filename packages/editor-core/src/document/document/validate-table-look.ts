@@ -5,7 +5,7 @@
  * value that says nothing more than its absence is refused, never dropped.
  */
 import {
-  COLUMN_ALIGNS,
+  COLUMN_ALIGNS, CELL_VERTICAL_ALIGNS, TABLE_VERTICAL_ALIGNS, type TableCellAlign,
   COLUMN_WIDTH_UNIT,
   MAX_ROW_HEIGHT_PT,
   MIN_TABLE_COLUMN_PERCENT,
@@ -13,7 +13,7 @@ import {
   TABLE_ALIGNS,
   type TableLook,
 } from "./schema";
-import { isInteger, type Raw } from "./validate-table-v4";
+import { cellList, isInteger, type Raw } from "./validate-table-v4";
 import type { ValidationError, ValidationErrorCode } from "./validate";
 
 /** Checked only against valid rows; `columnWidths` is undefined when absent or itself refused. */
@@ -22,6 +22,7 @@ export function validateTableLook(
   path: string,
   rows: readonly (readonly string[])[],
   columnWidths: readonly number[] | undefined,
+  covered: ReadonlySet<string>,
   errors: ValidationError[],
 ): TableLook {
   const look: TableLook = {};
@@ -53,7 +54,45 @@ export function validateTableLook(
   read("columnAligns", "TABLE_COLUMN_ALIGNS_INVALID", (own) =>
     listOf(own, columns, "left", (align) => oneOf(COLUMN_ALIGNS, align)),
   );
+  read("verticalAlign", "TABLE_VERTICAL_ALIGN_INVALID", (own) => oneOf(TABLE_VERTICAL_ALIGNS, own));
+  if (Object.hasOwn(raw, "cellAligns")) {
+    const own = cellAligns(raw.cellAligns, `${path}.cellAligns`, rows, covered, errors);
+    if (own) look.cellAligns = own;
+  }
   return look;
+}
+
+/** §2.15: a cell of the table that no merge covers, with at least one alignment of its own. */
+function cellAligns(
+  value: unknown,
+  path: string,
+  rows: readonly (readonly string[])[],
+  covered: ReadonlySet<string>,
+  errors: ValidationError[],
+): TableCellAlign[] | undefined {
+  const code = "TABLE_CELL_ALIGNS_INVALID";
+  const sides = ["horizontal", "vertical"];
+  const items = cellList(value, path, ["column", "row"], code, errors, sides);
+  if (!items) return undefined;
+  const aligns: TableCellAlign[] = [];
+  items.forEach((item, i) => {
+    const { row, column } = item;
+    const horizontal = oneOf(COLUMN_ALIGNS, item.horizontal);
+    const vertical = oneOf(CELL_VERTICAL_ALIGNS, item.vertical);
+    if (
+      !isInteger(row, 0, rows.length - 1) ||
+      !isInteger(column, 0, rows[0]!.length - 1) ||
+      covered.has(`${row},${column}`) ||
+      (!horizontal && !vertical) ||
+      Object.hasOwn(item, "horizontal") !== (horizontal !== undefined) ||
+      Object.hasOwn(item, "vertical") !== (vertical !== undefined)
+    ) {
+      errors.push({ path: `${path}[${i}]`, code });
+      return;
+    }
+    aligns.push({ column, row, ...(horizontal && { horizontal }), ...(vertical && { vertical }) });
+  });
+  return aligns.length === items.length ? aligns : undefined;
 }
 
 /** Every column keeps `MIN_TABLE_COLUMN_PERCENT` of the text, its own width and that of the table together. */

@@ -536,6 +536,7 @@ it("prints and writes each axis of a v5 cell alignment, including top over botto
     cellAligns: [{ row: 0, column: 0, horizontal: "center" }, { row: 0, column: 1, horizontal: "center", vertical: "center" },
       { row: 1, column: 1, horizontal: "right", vertical: "top" }],
   };
+  expect(validateDocumentV5(docOf([node])).ok).toBe(true);
   const { body } = await docxOf([node]);
   const cells = body.match(/<w:tc>.*?<\/w:tc>/gu)!;
   const print = await exportLocalPrint(await requestOf([node]));
@@ -556,6 +557,7 @@ it("keeps all v5 list styles, starts and restarts in print and Word", async () =
     { ...item(12, "orderedItem", 1), start: 4, listStyle: "upperRomanDot" },
     { ...item(13, "orderedItem"), start: 1 }, item(14, "orderedItem")];
   const doc = docOf(nodes);
+  expect(validateDocumentV5(doc).ok).toBe(true);
   const places = listPlaces(doc);
   const markers = ["1.", "2)", "c)", "D.", "v.", "VI.", "•", "◦", "▪", "–"];
   expect(places.slice(0, 10).map(p => p?.marker)).toEqual(markers);

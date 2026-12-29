@@ -39,6 +39,7 @@ describe("split and join adjacent tables", () => {
       cellFills: [{ row: 1, column: 0, color: "#cccccc" }, { row: 3, column: 1, color: "#aaaaaa" }],
       merges: [{ row: 2, column: 0, rowSpan: 1, columnSpan: 2 }],
       ...(version === 5 && { rowHeights: [0, 0, 25, 0], columnWidths: [80, 120],
+        verticalAlign: "center", cellAligns: [{ row: 3, column: 1, horizontal: "center" }],
         columnAligns: ["left", "right"], widthPercent: 75, align: "center" }),
     }), line], version);
     const canonical = () => {
@@ -66,6 +67,8 @@ describe("split and join adjacent tables", () => {
     expect(attrs(2).nodeId).toBe(id(3));
     if (version === 5) {
       expect(attrs().rowHeights).toBeNull();
+      expect(attrs().cellAligns).toBeNull();
+      expect(attrs(1)).toMatchObject({ verticalAlign: "center", cellAligns: [{ row: 1, column: 1, horizontal: "center" }] });
       expect(attrs(1)).toMatchObject({ rowHeights: [25, 0], columnWidths: [80, 120], columnAligns: ["left", "right"] });
     }
     expect(editor.commands.undo()).toBe(true);

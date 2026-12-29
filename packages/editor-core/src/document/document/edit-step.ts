@@ -42,7 +42,7 @@ import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
   BOX_KINDS,
   CODE_LANGUAGES,
-  LIST_LEVELS,
+  LIST_LEVELS, LIST_STYLES, MAX_LIST_START,
   MARK_V4_ORDER,
   MARK_V5_ORDER,
   MAX_PARAGRAPH_INDENT,
@@ -883,7 +883,8 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   const own = fields(value, path, ["type", "attrs"], ["content"]);
   spend(budget, MIN_OBJECT_BYTES, path);
   const v5 = budget.version >= 5;
-  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!]);
+  const listKeys = v5 && type === "orderedItem" ? ["listStyle", "start"] : v5 && type === "bulletItem" ? ["listStyle"] : [];
+  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], listKeys);
   const out: Record<string, unknown> = { nodeId: nodeId(attrs.nodeId, `${path}.attrs.nodeId`) };
   const attrPath = (name: string) => `${path}.attrs.${name}`;
   if (type === "heading") {
@@ -901,6 +902,14 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   } else if (v5 && (type === "bulletItem" || type === "orderedItem")) {
     if (!PM_LIST_LEVELS.includes(attrs.level)) reject("invalid_value", attrPath("level"));
     out.level = attrs.level;
+    if (Object.hasOwn(attrs, "listStyle")) {
+      if (attrs.listStyle !== null && !(LIST_STYLES[type] as readonly unknown[]).includes(attrs.listStyle)) reject("invalid_value", attrPath("listStyle"));
+      out.listStyle = attrs.listStyle;
+    }
+    if (Object.hasOwn(attrs, "start")) {
+      if (attrs.start !== null && !isInteger(attrs.start, 1, MAX_LIST_START)) reject("invalid_value", attrPath("start"));
+      out.start = attrs.start;
+    }
   } else if (type === "codeBlock") {
     if (attrs.language !== null && !(CODE_LANGUAGES as readonly unknown[]).includes(attrs.language)) {
       reject("invalid_value", attrPath("language"));

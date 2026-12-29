@@ -202,7 +202,10 @@ function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly s
  * get another hash (contract v5 §2.2). v4 has none of them.
  */
 function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
-  if (node.type === "bulletItem" || node.type === "orderedItem") return { level: node.level ?? null };
+  if (node.type === "bulletItem" || node.type === "orderedItem") return {
+    level: node.level ?? null, listStyle: node.listStyle ?? null,
+    ...(node.type === "orderedItem" ? { start: node.start ?? null } : {}),
+  };
   if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? null };
   return {};
 }
@@ -258,7 +261,8 @@ export function blockAtomFromAttrs(
   const fields: Record<string, unknown> = {};
   for (const key of (version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS)[type]) {
     const value = attrs[key];
-    if (OPTIONAL_FIELDS.has(key) ? isEmpty(value) : value === undefined) continue;
+    const absent = key === "cellAligns" || key === "verticalAlign" ? value == null : isEmpty(value);
+    if (OPTIONAL_FIELDS.has(key) ? absent : value === undefined) continue;
     fields[key] = structuredClone(value);
   }
   return fields;
@@ -452,10 +456,13 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
       };
     case "bulletItem":
     case "orderedItem":
-      // `null` is the absent level; any other value goes to the validator.
-      return ctx.version === 5 && !isEmpty(attrs.level)
-        ? ({ type, id, children, level: attrs.level } as DocumentNodeV4)
-        : { type, id, children };
+      if (ctx.version !== 5) return { type, id, children };
+      return {
+        type, id, children,
+        ...(attrs.level == null ? {} : { level: attrs.level }),
+        ...(attrs.listStyle == null ? {} : { listStyle: attrs.listStyle }),
+        ...(attrs.start == null ? {} : { start: attrs.start }),
+      } as DocumentNodeV4;
     default:
       return { type: type as "quote", id, children };
   }
