@@ -44,8 +44,24 @@ describe("explanations beside a fact of the record", () => {
       expect(questions.length).toBeGreaterThanOrEqual(1);
       expect([limit, ...explanations, ...questions].join(" ")).not.toMatch(/\d|%|vjerojatn|sumnj|prevar|prepisa|kršenj/i);
     }
+    expect(t.guidance).toContain("nijedno ne odgovara");
+    expect(t.guidance).toContain("Ako razgovor ne razjasni razlog, ostavite ga otvorenim.");
     const html = renderToStaticMarkup(createElement(OpenReading, { fact: "paste" }));
     expect(html).toContain(t.order);
     for (const text of [...t.facts.paste.explanations, ...t.facts.paste.questions]) expect(html).toContain(text);
   });
+});
+
+it.each(["paste", "import", "assistant"] as const)("leaves the reason open before the questions for %s", fact => {
+  const html = renderToStaticMarkup(createElement(OpenReading, { fact }));
+  expect(html).toContain(t.guidance);
+  for (const example of t.facts[fact].explanations) {
+    expect(html).toContain(example);
+    expect(html.indexOf(example)).toBeLessThan(html.indexOf(t.guidance));
+  }
+  for (const question of t.facts[fact].questions) {
+    expect(question.endsWith("?")).toBe(true);
+    expect(html.indexOf(question)).toBeGreaterThan(html.indexOf(t.guidance));
+  }
+  expect(html).not.toMatch(/<input|<button|<select|vjerojatn|sumnj|prevar|prepisa|kršenj/i);
 });

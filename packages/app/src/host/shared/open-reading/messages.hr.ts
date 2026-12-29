@@ -13,22 +13,23 @@ export const openReadingMessages = {
   title: "Za razgovor o ovom mjestu",
   explanations: "Moguća objašnjenja",
   order: "Ovo su samo primjeri. Redoslijed ne znači da je neko objašnjenje izglednije od drugih.",
+  guidance: "Objašnjenja se mogu preklapati, a možda nijedno ne odgovara. Ako razgovor ne razjasni razlog, ostavite ga otvorenim.",
   questions: "Pitanja za razgovor",
   facts: {
     paste: {
       limit: "Zapis pokazuje da je tekst zalijepljen. Samo lijepljenje ne otkriva tko ga je napisao.",
       explanations: ["Vlastiti tekst pisan u drugom programu", "Dio ovog rada premješten s drugog mjesta", "Citat ili podatak iz izvora", "Vlastite bilješke ili dio ranijeg rada"],
-      questions: ["Gdje je ovaj dio nastao prije nego što je došao u rad?", "Kako ste ga uklopili u rad?"],
+      questions: ["Gdje je ovaj dio nastao prije nego što je došao u rad?", "Kako se ovaj dio povezuje s ostatkom rada?"],
     },
     import: {
       limit: "Zapis pokazuje da je tekst uvezen. Iz uvoza se ne vidi kako je nastao.",
       explanations: ["Rad je započet u drugom programu", "Datoteka je dorađena s mentorom ili lektorom", "Uvezena je vlastita ranija verzija"],
-      questions: ["U čemu ste pisali prije uvoza?", "Kako ste odabrali što ćete uvesti?"],
+      questions: ["Kako je nastala datoteka prije uvoza?", "Što je iz nje preneseno u rad?"],
     },
     assistant: {
       limit: "Zapis pokazuje da je tekst prenesen iz AI pomoćnika. Iz prijenosa se ne vidi zašto je pomoćnik korišten.",
       explanations: ["Prenesen je prijedlog naslova", "Prenesen je prijedlog koji je student poslije preradio", "Prenesen je prijevod ili jezični ispravak vlastite rečenice"],
-      questions: ["Što ste tražili od pomoćnika?", "Što ste od prijedloga zadržali, a što ne?"],
+      questions: ["Kako je došlo do prijenosa iz pomoćnika?", "Što se s prenesenim tekstom dogodilo poslije?"],
     },
   } satisfies Record<OpenFact, Reading>,
 } as const;
