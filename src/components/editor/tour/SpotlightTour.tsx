@@ -60,8 +60,8 @@ function lockBackground(portal: HTMLElement) {
 
 /** `focusText` puts the keyboard into the text without moving the sheet; asked only when the tour had no opener. */
 export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { steps: readonly TourStep[]; startAt?: string | null; onClose: (how: TourClose, title: string) => void; focusText?: () => void }) {
-  // A step whose part is not on the page (a closed panel, a narrow screen) is skipped for the whole tour.
-  const [steps] = useState(() => all.filter((s) => visible(s.target) !== null));
+  // A responsive layout can hide tools and bring others back during the tour.
+  const [steps, setSteps] = useState(() => all.filter((s) => visible(s.target) !== null));
   const [index, setIndex] = useState(() => Math.max(0, steps.findIndex((s) => s.title === startAt)));
   const [box, setBox] = useState<Box | null>(null);
   const [vw, setVw] = useState(0);
@@ -108,17 +108,29 @@ export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { ste
     place();
   }, [place, step.target]);
   useEffect(() => {
-    window.addEventListener("resize", place);
+    const refresh = () => {
+      const available = all.filter((s) => visible(s.target) !== null);
+      if (available.length !== steps.length || available.some((s, i) => s !== steps[i])) {
+        // Keep the current step, otherwise take the next visible one in the
+        // original order. If the end disappeared, use the last visible step.
+        const position = all.indexOf(step);
+        const next = available.findIndex((s) => all.indexOf(s) >= position);
+        setSteps(available);
+        setIndex(next >= 0 ? next : Math.max(0, available.length - 1));
+      }
+      place();
+    };
+    window.addEventListener("resize", refresh);
     // Bringing the part into view can scroll an inner pane (the A4 pages) after the first measure, so follow scrolling too.
     window.addEventListener("scroll", place, true);
     // The lit part can change size on its own (the save state text changes), so follow it.
     const el = visible(step.target);
-    const watch = new ResizeObserver(place);
+    const watch = new ResizeObserver(() => visible(step.target) ? place() : refresh());
     for (const node of [el, card.current, work.current]) {
       if (node) watch.observe(node);
     }
-    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); watch.disconnect(); };
-  }, [place, step.target]);
+    return () => { window.removeEventListener("resize", refresh); window.removeEventListener("scroll", place, true); watch.disconnect(); };
+  }, [all, steps, place, step]);
   // Closing hands the focus back to where it was (the Pomoć button when started from there); a tour that opened by
   // itself had no opener, so it leads into the text. Not on a phone: there it would raise the keyboard and hide the
   // bottom bar before the student chose to write. Declared before the effect that moves focus onto the card, so it
@@ -142,7 +154,9 @@ export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { ste
       else if (!window.matchMedia?.(PHONE).matches) intoText.current?.();
     };
   }, [shown]);
-  useEffect(() => { card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus({ preventScroll: true }); }, [index]);
+  useEffect(() => {
+    card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus({ preventScroll: true });
+  }, [index, step.title]);
 
   useEscLayer(shown, () => onClose("dismiss", step.title), { returnTo: false });
   const last = index === steps.length - 1;

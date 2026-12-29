@@ -244,3 +244,20 @@ for (const width of [390, 1280]) {
     await expect(editor(page)).toBeFocused();
   });
 }
+
+test("resizing skips hidden targets and keeps the current target when it returns to a wider layout", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await server(page);
+  await open(page);
+  const title = tour(page).getByRole("heading");
+  await expect(title).toHaveText("Načini rada");
+  for (const width of [720, 390, 320, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect(title).toHaveText("Stanje spremanja");
+    await expect(tour(page).getByRole("button", { name: "Dalje" })).toBeFocused();
+  }
+  await tour(page).getByRole("button", { name: "Natrag" }).click();
+  await expect(title).toHaveText("Načini rada");
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toBeFocused();
+});
