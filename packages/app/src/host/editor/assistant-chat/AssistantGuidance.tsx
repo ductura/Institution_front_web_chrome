@@ -7,12 +7,15 @@
 import { useState } from "react";
 import type { Editor } from "@tiptap/core";
 
+import { useLocalSignedOutIfAny } from "@/components/editor/LocalDocument";
 import { Group, InfoBox, Note } from "../../../../../../src/components/editor/panels/parts";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { requestOglView } from "../../../../../../src/components/editor/commands/ogl-view-request.ts";
 import { instructionsOf, useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { useChapterScope } from "../comments/chapter-scope";
 import { ReadAloudDialog } from "../read-aloud/ReadAloudDialog";
+import { askablePurposes, summaryOnlyOf } from "./assistant-chat";
+import { CounterexampleEntry } from "./CounterexampleDialog";
 import { DefenseDialog } from "./DefenseDialog";
 import { GuidanceEntry, type GuidanceGlyph } from "./GuidanceEntry";
 import { promptFor } from "./defense-prompts";
@@ -36,7 +39,14 @@ export const GUIDANCE_ROWS: readonly { readonly id: RowId; readonly icon: Guidan
 ];
 
 export function AssistantGuidance({ editor, assignmentId }: { editor: Editor | null; assignmentId: string }) {
-  const instructions = instructionsOf(useAssignmentNotice(assignmentId));
+  const notice = useAssignmentNotice(assignmentId);
+  const instructions = instructionsOf(notice);
+  const signedOut = useLocalSignedOutIfAny();
+  const view = notice?.kind === "available" ? notice.view : null;
+  // EF-36 is a local exercise, with no separate AI purpose. Follow the assistant's published permissions.
+  const canPractice = !signedOut && view?.assignmentId === assignmentId.toLowerCase() &&
+    (view.aiPolicy === "partially_allowed" || view.aiPolicy === "encouraged") &&
+    !summaryOnlyOf(view) && Array.isArray(view.aiPurposes) && askablePurposes(view.aiPurposes).length > 0;
   const scope = useChapterScope(editor);
   const [dialog, setDialog] = useState<"voice" | "defense" | null>(null);
   const name = scope?.title.replace(/^\d+\.\s*/, "") ?? null;
@@ -61,6 +71,7 @@ export function AssistantGuidance({ editor, assignmentId }: { editor: Editor | n
       <InfoBox title={name ?? t.noChapter}>{promptFor(name)}</InfoBox>
       {([[t.groupText, GUIDANCE_ROWS.slice(0, 5)], [t.groupWriting, GUIDANCE_ROWS.slice(5)]] as const).map(([title, rows]) => <Group key={title} title={title}>
         {rows.map((row) => <GuidanceEntry key={row.id} id={row.id} icon={row.icon} title={t[row.id]} onClick={run[row.id]} />)}
+        {title === t.groupWriting && canPractice && <CounterexampleEntry key={assignmentId} />}
       </Group>)}
       {editor && dialog === "voice" && <ReadAloudDialog open editor={editor} onClose={() => setDialog(null)} />}
       {editor && dialog === "defense" && <DefenseDialog editor={editor} assignmentId={assignmentId} onClose={() => setDialog(null)} />}
