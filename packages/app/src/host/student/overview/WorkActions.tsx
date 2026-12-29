@@ -19,7 +19,7 @@ function Receipts({id}:{id:string}){
   const {notice,value}=useRead(()=>readStudentHistory(createApi(),id),String(attempt));
   if(!value)return notice;
   if(value.kind==="session-expired")return <p role="alert">Prijava je istekla.</p>;
-  return <History read={value} receiptHref={appHref(base,"/student/radni-prostor/"+encodeURIComponent(id)+"/predaja/potvrda")} onRetry={()=>retry(n=>n+1)}/>;
+  return <History assignmentId={id} historyCall={createApi} read={value} receiptHref={appHref(base,"/student/radni-prostor/"+encodeURIComponent(id)+"/predaja/potvrda")} onRetry={()=>retry(n=>n+1)}/>;
 }
 
 export default function WorkActions({id,workId,submitted}:{id:string;workId?:string|undefined;submitted:boolean}){
@@ -39,7 +39,7 @@ export default function WorkActions({id,workId,submitted}:{id:string;workId?:str
       <a className={look.link} href={appHref(base,peer+"/primljene")}>Primljene recenzije</a>
     </div>
     <Suspense fallback={<p role="status">Učitavanje…</p>}>
-      {active==="Moje predaje"?<Receipts id={id}/>:null}
+      {active==="Moje predaje"?<Receipts key={id} id={id}/>:null}
       {workId&&active==="Konzultacije"?<Consult documentId={workId} role="student" call={pageSlotsCall} readOnly={submitted}/>:null}
       {workId&&active==="Objavljena ocjena"?<><Grade documentId={workId} here={here}/><Assessment documentId={workId} here={here}/></>:null}
     </Suspense>

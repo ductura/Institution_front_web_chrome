@@ -119,9 +119,9 @@ test("a whole-work return survives phone rotation and produces a second receipt 
     const rows = student.getByTestId("my-submissions").locator("> li");
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText("Predaja 2, ");
-    await expect(rows.first()).toContainText("Trenutno važeća predaja.");
+    await expect(rows.first()).toContainText("Posljednja zabilježena predaja.");
     await expect(rows.last()).toContainText("Predaja 1, ");
-    await expect(rows.last()).not.toContainText("Trenutno važeća predaja.");
+    await expect(rows.last()).not.toContainText("Posljednja zabilježena predaja.");
     expect(writes).toEqual(["/api/v1/submission/v4", `/api/v1/works/${doc}/return-for-revision`, "/api/v1/submission/v4"]);
   } finally {
     await teacher.close();

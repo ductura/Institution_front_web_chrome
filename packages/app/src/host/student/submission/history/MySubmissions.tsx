@@ -4,7 +4,7 @@ import { LoadAlert } from "../../../states/States";
 import Rounds from "../../../shared/rounds/Rounds";
 
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
-// the one in force with its receipt, a withdrawn one with its signed confirmation of withdrawal.
+// the latest one with a link to the receipt step, a withdrawn one with its signed confirmation of withdrawal.
 import { Button, LinkArrow } from "@ductura/ui";
 
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
@@ -12,7 +12,8 @@ import ReceiptSection from "./ReceiptSection";
 import StepLink from "../steps/StepLink";
 import type { SignedWithdrawalReceipt, WithdrawalReceipt } from "../withdraw/contract";
 import { receiptFile } from "../withdraw/model";
-import type { HistoryRead } from "./contract";
+import HistoryCopies from "./HistoryCopies";
+import type { HistoryRead, HistoryCall } from "./contract";
 import { historyText as t } from "./messages.hr";
 import { historyRows } from "./model";
 import styles from "./history.module.css";
@@ -25,7 +26,7 @@ function save(receipt: SignedWithdrawalReceipt): void {
   downloadBlob(new Blob([file.content], { type: file.type }), file.filename);
 }
 
-export default function MySubmissions({ read, receiptHref, onRetry }: { read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
+export default function MySubmissions({ assignmentId, historyCall, read, receiptHref, onRetry }: { assignmentId: string; historyCall: () => HistoryCall; read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
   if (read === null) return <p role="status">{t.loading}</p>;
   if (read.kind === "session-expired") return null;
   if (read.kind === "nepoznato") {
@@ -40,6 +41,7 @@ export default function MySubmissions({ read, receiptHref, onRetry }: { read: Hi
   return (
     <ReceiptSection title={t.title}>
       <div className={styles.rounds}><Rounds events={read.history.events} /></div>
+      <HistoryCopies key={assignmentId} assignmentId={assignmentId} history={read.history} historyCall={historyCall} />
       <ul className={styles.timeline} data-testid="my-submissions" role="list">
         {rows.map((row) => (
           <li key={row.key} aria-current={row.state.kind === "current" ? "true" : undefined}>
