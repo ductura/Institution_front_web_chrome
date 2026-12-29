@@ -66,6 +66,7 @@ import { chapterPlayback } from "./chapter-tracks";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
+import { StepComparison } from "./StepComparison";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
@@ -169,10 +170,11 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, practiceCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, practiceCurrent, replayCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
   practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
+  replayCurrent?: (() => boolean) | undefined;
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; perspective?: "teacher" | "student"; intro?: string; pasteAbove?: number | null;
   /** The submitted revision the record is pinned to and ends with; null for a work still being written. */
   submitted?: number | null;
@@ -1659,6 +1661,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
       {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
+      {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
+        onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
@@ -1830,7 +1834,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
         <>
           <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={false} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
+            <N09Player replayCurrent={current} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
             pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }}
               views={<nav className={styles.views} aria-label="Prikazi rada">

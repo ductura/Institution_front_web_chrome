@@ -1,0 +1,90 @@
+import { useEffect, useId, useMemo, useState, type SubmitEvent } from "react";
+import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { changeSourceLabel } from "@/components/replay/replay-view";
+import { Arrival } from "./EventFacts";
+import css from "./StepComparison.module.css";
+
+type Player = Extract<ReplayPlayer, { ok: true }>;
+type Props = {
+  record: Player;
+  current: () => boolean;
+  shownOf: (step: number) => number;
+  onOpen: (button: HTMLButtonElement, shown: number) => void;
+};
+const kind = { insert: "Dodavanje", delete: "Brisanje", replace: "Zamjena", format: "Oblikovanje", structure: "Promjena strukture" };
+const unknown = "Redoslijed pisanja nije poznat.";
+type Pair = readonly [number, number];
+
+// R-77 / R-89. A position in the verified player identifies the step. Sequence can
+// restart after a gap, and a displayed change can combine several original steps.
+export function StepComparison({ record, current, shownOf, onOpen }: Props) {
+  const hint = useId();
+  const [scope, setScope] = useState({ record, current, generation: 0 });
+  const [pair, setPair] = useState<Pair | null | undefined>(undefined);
+  const allowed = current();
+  if (scope.record !== record || scope.current !== current) {
+    setScope({ record, current, generation: scope.generation + 1 });
+    setPair(undefined);
+  }
+  if (!allowed && pair !== undefined) setPair(undefined);
+  useEffect(() => {
+    const check = () => { if (!current()) setPair(undefined); };
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [current]);
+  const compare = (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!current()) return setPair(undefined);
+    const data = new FormData(e.currentTarget);
+    const a = Number(data.get("first")), b = Number(data.get("second"));
+    const valid = (i: number) => Number.isSafeInteger(i) && i > 0 && i <= record.total;
+    setPair(valid(a) && valid(b) && a !== b ? [a, b] : null);
+  };
+  const selected = useMemo(() => {
+    if (!pair || !allowed || scope.record !== record || scope.current !== current) return null;
+    const entry = (index: number) => record.entries.find(e => e.entry === "change" && e.change.index === index);
+    const a = entry(pair[0]), b = entry(pair[1]);
+    if (a?.entry !== "change" || b?.entry !== "change") return null;
+    const between = (i: number) => i > Math.min(...pair) && i <= Math.max(...pair);
+    const gap = record.entries.some(e => e.entry === "gap" && between(e.beforeIndex));
+    const reported = record.entries.some(e => e.entry === "change" && e.change.stepsNotReceived && between(e.change.index));
+    return { a: a.change, b: b.change, gap, reported };
+  }, [pair, allowed, record, scope, current]);
+  if (!allowed || record.total < 2) return null;
+  const card = (change: ReplayPlayerChange) => {
+    const { index, segment, suggestion, resolution, arrival } = change;
+    const shown = shownOf(index);
+    return <article aria-label={`Korak ${index}`}>
+      <h3>Korak {index} · {kind[change.kind]}</h3>
+      <p>{changeSourceLabel(change)}</p>
+      {suggestion && <p>Prijedlog je primijenjen na verziju {suggestion.beforeRevision}.</p>}
+      {resolution && <p>Pri razrješenju sukoba zadržan je lokalni tekst započet od verzije {resolution.conflictBaseRevision}.</p>}
+      <p>Odsječak {segment + 1}. {arrival ? <Arrival arrival={arrival} /> : "Vrijeme primitka nije dostupno."}</p>
+      <button type="button" aria-label={`Otvori promjenu ${shown} za korak ${index}`} onClick={e => {
+        if (current()) onOpen(e.currentTarget, shown);
+        else setPair(undefined);
+      }}>Otvori promjenu {shown}</button>
+    </article>;
+  };
+  return <details key={scope.generation} className={css.comparison}>
+    <summary>Usporedi dva koraka zapisa</summary>
+    <p id={hint}>Unesi dva različita broja od 1 do {record.total}. Jedna prikazana promjena može obuhvatiti više koraka.</p>
+    <form onSubmit={compare} onInput={() => setPair(undefined)}>
+      <label>Prvi odabir<input type="number" min={1} max={record.total} name="first" required aria-describedby={hint} /></label>
+      <label>Drugi odabir<input type="number" min={1} max={record.total} name="second" required aria-describedby={hint} /></label>
+      <button type="submit">Usporedi korake</button>
+    </form>
+    <div role="status">{pair === null ? "Odaberi dva različita koraka." :
+      selected && <>
+        <p>Koraci {selected.a.index} i {selected.b.index} prikazani su redom odabira. {unknown}</p>
+        {selected.gap && <p>Između koraka nedostaje dio zapisa.</p>}
+        {selected.reported && <p>Uređaj je prijavio da neki raniji koraci nisu primljeni.</p>}
+        {selected.a.segment === selected.b.segment && <p>Oba su koraka iz istog odsječka. Vrijeme se odnosi na cijeli odsječak.</p>}
+        <div className={css.pair}>{card(selected.a)}{card(selected.b)}</div>
+      </>}</div>
+  </details>;
+}
