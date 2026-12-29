@@ -118,6 +118,15 @@ describe("HostNotice and the faculty's rule about AI (FAK-10, D-340)", () => {
     expect(text).not.toContain(now.source);
     expect(await toolLines({ ...base })).toBe("30");
   });
+  it("explains the shared record and the limits of sender names before the first confirmation in template 4", async () => {
+    const text = await textOf({ ...base, templateVersion: 4 });
+    expect(text).toContain("svi sadašnji članovi tima vide cijelu reprodukciju rada");
+    expect(text).toContain("prije svojeg ulaska");
+    expect(text).toContain("ne dokazuje tko je osmislio tekst");
+    expect(text).not.toMatch(/pokazivač|prisutnost|tko je što napisao/i);
+    expect(await textOf({ ...base })).not.toContain("prije svojeg ulaska");
+  });
+
   it("lists in template 3 only what the teacher set and says that the faculty's text is not entered", async () => {
     const text = await textOf(three);
     expect(text).toContain(now.source);

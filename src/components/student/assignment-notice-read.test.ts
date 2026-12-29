@@ -10,6 +10,7 @@ const row = {
   user_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   role: "student",
   version_no: 2,
+  notice_template_version: 2,
   title: "Izborni sustavi u Europi",
   instructions: "Usporedi dva ogledna izborna sustava.",
   work_type: "seminar_paper",
@@ -31,6 +32,11 @@ function actor(rows: unknown[]) {
 }
 
 describe("F-7 notice read", () => {
+  it.each([undefined, 1, 3, 4, 5])("does not offer the old catalogue for template %s", async (version) => {
+    const { withActor } = actor([{ ...row, notice_template_version: version }]);
+    expect(await readNotice(TOKEN, ID, withActor)).toEqual({ kind: "unavailable" });
+  });
+
   it("does not contact the DB without a valid session or a well-formed id", async () => {
     const { withActor, query } = actor([row]);
     for (const token of [undefined, "", "!".repeat(43)]) {
@@ -47,6 +53,7 @@ describe("F-7 notice read", () => {
       view: {
         assignmentId: ID,
         versionNo: 2,
+        templateVersion: 2,
         title: row.title,
         instructions: row.instructions,
         workType: "seminar_paper",

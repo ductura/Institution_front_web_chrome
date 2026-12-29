@@ -26,6 +26,7 @@ function ready(assignmentId = ID): WorkContextRead {
     notice: {
       assignmentId,
       versionNo: 1,
+      templateVersion: 2,
       title: "Ogledni zadatak o knjižnicama",
       instructions: "Upute za ogledni zadatak.",
       workType: "essay",

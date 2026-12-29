@@ -31,7 +31,7 @@ const three = {
 const { noVerdict, ...seenInTwo } = two.teacher;
 const { state, replay, history, workingNotes, rubric, workingGrade } = two.teacher;
 
-const TEMPLATES: Readonly<Record<NoticeTemplateVersion, NoticeTemplate>> = {
+const TEMPLATES: Readonly<Record<Exclude<NoticeTemplateVersion, 4>, NoticeTemplate>> = {
   2: {
     recorded: Object.values(two.recorded), notRecorded: Object.values(two.notRecorded), teacher: Object.values(seenInTwo),
     noVerdict, retention: two.retention,
@@ -44,4 +44,12 @@ const TEMPLATES: Readonly<Record<NoticeTemplateVersion, NoticeTemplate>> = {
   },
 };
 
-export const noticeTemplate = (version: NoticeTemplateVersion): NoticeTemplate => TEMPLATES[version];
+// D-342. Neither presence nor cursors are available in this release.
+const four: NoticeTemplate = {
+  ...TEMPLATES[3],
+  teacher: TEMPLATES[3].teacher.map(line => line === three.team
+    ? "Ako je rad zajednički, nastavnik i svi sadašnji članovi tima vide cijelu reprodukciju rada, uključujući obrisani tekst i ritam pisanja kad se bilježi. Član koji se pridruži kasnije vidi i promjene prije svojeg ulaska. Uz promjene se vidi tko ih je poslao. To ne dokazuje tko je osmislio tekst."
+    : line),
+};
+
+export const noticeTemplate = (version: NoticeTemplateVersion): NoticeTemplate => version === 4 ? four : TEMPLATES[version];

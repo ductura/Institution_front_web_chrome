@@ -202,6 +202,7 @@ describe("current rubric and working-grade notice", () => {
 const TOOLS_PINS = {
   2: "4d45b565885d7cb84489225a6f06f90d91260367b6c9814cc34c5d5aae7cd44a",
   3: "b3b79b82533127bb2314aad63d142e0a2a1e9059832bbf8fd6f5defbdd8a8ffc",
+  4: "b3b79b82533127bb2314aad63d142e0a2a1e9059832bbf8fd6f5defbdd8a8ffc",
 };
 
 describe("the text on the use of tools by template version", () => {
