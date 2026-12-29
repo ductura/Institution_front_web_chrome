@@ -46,6 +46,9 @@ async function fakeServer(page: Page) {
       case "/api/v1/process-summary": return route.fulfill({ json: SUMMARY });
       case "/api/v1/process-summary/details": return detailsFail ? route.fulfill({ status: 503, json: { error: "unavailable" } })
         : route.fulfill({ json: { summary: SUMMARY, activeEditingMinutes: 12, keyEvents: [{ kind: "ai-transfer", at: { from: "2026-11-10T09:10:00.000Z", to: "2026-11-10T09:10:00.000Z" } }] } });
+      case `/api/v1/works/${documentId}/interview`: return route.fulfill({ json: {
+        invitedAt: null, heldOn: null, questions: [], explanations: [], appointment: null,
+      } });
       case `/api/v1/works/${documentId}/event-disputes`: return route.fulfill({ json: { disputes: [{ disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "paste.1", text: "Ogledno objašnjenje studenta.", createdAt: "2026-11-11T10:00:00.000Z" }] } });
       case `/api/v1/works/${documentId}/comment-drafts`: return route.fulfill({ json: { drafts: [{ threadId: "00000000-0000-4000-8000-0000000000a9", commentId: "00000000-0000-4000-8000-0000000000a8", position: 1, text: "Ogledni nacrt.", anchor: null, state: "open", createdWindow: "2026-11-12T12:00:00.000Z" }] } });
       case `/api/v1/works/${documentId}/origin-thresholds/v2`: return route.fulfill({ json: { comparison: [{ origin: "pasted_unknown", state: "for_review", measuredPercent: 10, thresholdPercent: 5 }] } });
@@ -98,6 +101,29 @@ test("PG-5: with the details the transfer from the Asistent is listed too", asyn
   await page.goto(`${review}?kartica=reprodukcija`);
   await expect(page.locator('[data-nf5="PG-5"] tbody tr')).toHaveCount(2);
   await expect(page.locator('[data-nf5="PG-5"]').getByText(p.transfer)).toBeVisible();
+});
+
+test("PG-7: keyboard retry reads the work conversation without resolving the objection", async ({ page }) => {
+  await fakeServer(page);
+  let failed = true;
+  await page.route(`**/api/v1/works/${documentId}/interview`, (route) => failed
+    ? route.fulfill({ status: 503, json: { error: "unavailable" } })
+    : route.fulfill({ json: {
+      invitedAt: "2026-11-12T10:00:00.000Z", heldOn: "2026-11-13", questions: [], explanations: [], appointment: null,
+    } }));
+  await page.route(`**/api/v1/works/${documentId}/event-disputes`, (route) => route.fulfill({ json: { disputes: [{
+    disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "pastes/0",
+    text: "Ogledno objašnjenje studenta.", createdAt: "2026-11-11T10:00:00.000Z",
+  }] } }));
+  await page.goto(`${review}?kartica=podrijetlo`);
+  const section = page.locator('[data-nf5="PG-7"]');
+  await expect(section.getByText(p.summaryPaste(1))).toBeVisible();
+  await expect(section.getByText(p.interviewUnknown)).toBeVisible();
+  failed = false;
+  await section.getByRole("button", { name: p.retry }).focus();
+  await page.keyboard.press("Enter");
+  await expect(section.getByText(`${p.interviewHeld} ${p.interviewScope}`)).toBeVisible();
+  await expect(section.getByText("Ogledno objašnjenje studenta.")).toBeVisible();
 });
 
 test("PG-7: the student's explanation is read before any conclusion, and the finding explanation counted in Karta podrijetla", async ({ page }) => {

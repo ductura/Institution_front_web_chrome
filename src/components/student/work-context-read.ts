@@ -4,7 +4,7 @@ import type { WordRange } from "@/lib/i18n/length-line";
 import { AI_PURPOSES } from "@/components/teacher/assignment-create";
 import { parseWorkLanguage, type WorkLanguage } from "@/domain/assignment/work-language";
 
-import type { NoticeView } from "./assignment-notice-read";
+import type { LegacyNoticeView } from "./assignment-notice-read";
 
 // #476 contract 6280487079 (owner decision of 20 Oct): /rad names the course
 // and the assignment only from what the student may read of it, never from
@@ -27,6 +27,7 @@ interface Row {
   role: string | null;
   course_name: string | null;
   version_no: number | null;
+  notice_template_version: number | null;
   title: string;
   instructions: string;
   work_type: string;
@@ -46,7 +47,7 @@ interface Row {
 // existing actor/role functions are STABLE and RLS applies to every join.
 const QUERY = `WITH me AS (SELECT app.current_user_id() AS user_id)
 SELECT me.user_id, institution.actor_assignment_role(a.id) AS role, c.name AS course_name,
-  v.version_no, v.title, v.instructions, v.work_type, v.evidence_profile,
+  a.notice_template_version, v.version_no, v.title, v.instructions, v.work_type, v.evidence_profile,
   v.opens_at, v.due_at, v.ai_policy, v.ai_purposes, v.word_min, v.word_max,
   (SELECT n.acknowledged_at FROM institution.notice_acknowledgment n
     WHERE n.assignment_id = a.id AND n.version_no = a.current_version AND n.student_id = me.user_id) AS acknowledged_at,
@@ -62,7 +63,7 @@ export type WorkContextRead =
       /** institution.course.name */
       course: string;
       /** The current version of the assignment, as on its notice, acknowledged. */
-      notice: NoticeView;
+      notice: LegacyNoticeView;
       /** Limits of that same acknowledged current version, if set. */
       wordRange: WordRange | null;
       /**
@@ -93,6 +94,8 @@ export async function readWorkContext(
     const row = await withActor(token, async (tx) =>
       (await tx.query<Row>(QUERY, [assignmentId])).rows[0]);
     if (!row?.user_id || row.role !== "student" || row.version_no === null) return NONE;
+    // This older workspace can present only the same template as readNotice.
+    if (row.notice_template_version !== 2) return NONE;
     if (row.acknowledged_at === null) return { kind: "noticeFirst" };
     if (typeof row.course_name !== "string") return NONE;
     return {
@@ -104,6 +107,7 @@ export async function readWorkContext(
       notice: {
         assignmentId,
         versionNo: row.version_no,
+        templateVersion: row.notice_template_version,
         title: row.title,
         instructions: row.instructions,
         workType: row.work_type,

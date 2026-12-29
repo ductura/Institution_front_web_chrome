@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
-import { sha256Hex } from "../../../../../../src/components/editor/rich/table-image/attachment";
+import { MAX_IMAGE_BYTES, MAX_PICKED_IMAGE_BYTES, sha256Hex } from "../../../../../../src/components/editor/rich/table-image/attachment";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { ImageHostApi, useImageHost, type ImageApi } from "./ImageHost";
 import { imageHostHr } from "./messages.hr";
@@ -135,6 +135,7 @@ describe("useImageHost", () => {
     const input = document.querySelector<HTMLInputElement>("[data-image-picker]")!;
     expect(input.accept).toBe("image/png,image/jpeg,image/webp");
     expect(input.getAttribute("aria-label")).toBe(imageHostHr.pickerLabel);
+    expect(imageHostHr.pickerLabel).toContain(`${MAX_PICKED_IMAGE_BYTES / 1024 ** 2} MiB`);
     const click = vi.spyOn(input, "click");
     expect(view.api().open()).toBe(true);
     expect(click).toHaveBeenCalledOnce();
@@ -272,10 +273,10 @@ describe("useImageHost", () => {
     await render(4, big.api);
     await pickAndInsert(png());
     expect(imageNodes()).toHaveLength(0);
-    expect(message().textContent).toBe("Slika je veća od 5 MB.");
+    expect(message().textContent).toBe(`Datoteka za prijenos veća je od ${MAX_IMAGE_BYTES / 1024 ** 2} MiB. Smanjite sliku pa pokušajte ponovno.`);
     expect(message().getAttribute("role")).toBe("alert");
     await pick(new File([BYTES], "a.gif", { type: "image/gif" }));
-    expect(message().textContent).toBe("Odaberi PNG, JPEG ili WebP sliku do 12 MB.");
+    expect(message().textContent).toBe("Odaberite PNG, JPEG ili WebP sliku do 12 MiB.");
     expect(big.calls).toHaveLength(1);
   });
 
@@ -286,6 +287,30 @@ describe("useImageHost", () => {
     expect(imageNodes()).toHaveLength(0);
     expect(message().textContent).toBe("Slika se nije mogla učitati. Pokušajte ponovno.");
     expect(message().getAttribute("role")).toBe("alert");
+  });
+
+  it.each([[20_001, 100], [10_001, 5000]])("explains the display limits for a %i by %i image before decoding", async (width, height) => {
+    const bytes = BYTES.slice();
+    const header = new DataView(bytes.buffer);
+    header.setUint32(16, width);
+    header.setUint32(20, height);
+    const sha = await sha256Hex(bytes);
+    const get = await readable();
+    const { api } = fakeApi({ get: { ...get, body: { ...get.body, imageBase64: b64(bytes), attachmentSha256: sha, pixelWidth: width, pixelHeight: height } } });
+    const decode = vi.fn();
+    vi.stubGlobal("createImageBitmap", decode);
+    try {
+      const { element } = await render(4, api, ASSIGNMENT, { type: "doc", content: [
+        { type: "image", attrs: { attachmentId: ATT, attachmentSha256: sha, widthPercent: 60, align: "center", landscape: false } },
+        { type: "paragraph" },
+      ] });
+      const alert = element.querySelector("[data-image-status]");
+      expect(alert?.getAttribute("role")).toBe("alert");
+      expect(alert?.textContent).toContain("50 megapiksela");
+      expect(alert?.textContent).toContain("20 000 piksela");
+      expect(alert?.textContent).toContain("Zamijenite");
+      expect(decode).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("displays an image from the bytes of readAttachment, and says so when they are not there", async () => {
@@ -632,7 +657,8 @@ describe("direct picture ingress", () => {
     const big = png();
     Object.defineProperty(big, "size", { value: 12 * 1024 * 1024 + 1 });
     await paste([big]);
-    expect(message().textContent).toBe(tableImageMessages.failed.tooLarge);
+    expect(message().textContent).toBe("Odabrana datoteka veća je od 12 MiB. Odaberite manju sliku.");
+    expect(message().getAttribute("role")).toBe("alert");
     await paste([png(), png()]);
     expect(message().textContent).toBe(imageHostHr.oneImage);
     expect(dialogInputs()).toHaveLength(0);

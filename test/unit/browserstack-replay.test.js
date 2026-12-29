@@ -88,13 +88,14 @@ test('session lanes use their visible iOS button, including a differently format
   const tap = replayTap({
     stage() {},
     execute: async (script, selector) => {
+      if (selector.startsWith('#rp-details')) return 'null';
       assert.match(script, /innerText/);
       selected = selector;
       return 'Sesija ' + selector.match(/\((\d+)\)$/)[1] + ', 2. 10. 2026.';
     },
     nativeControls: run => run({
       visible: async predicate => {
-        if (predicate.includes("XCUIElementTypeStaticText")) return null;
+        if (predicate.includes("XCUIElementTypeStaticText") || !predicate.includes("BEGINSWITH")) return null;
         assert.match(predicate, /XCUIElementTypeButton/);
         const prefix = predicate.match(/label BEGINSWITH "([^"]+)"/)[1];
         return ['Sesija 20, Oct 2', 'Sesija 2, Oct 2', 'Sesija 1, Oct 1'].find(s => s.startsWith(prefix));
@@ -194,4 +195,48 @@ test('missing iOS lane uses a real touch relative to Settings only with visible 
   assert.deepEqual(await run(missing, 44, null, { x: 0, y: 0, width: 852, height: 393 }), [lane]);
   assert.deepEqual(await run(missing, 44, null, { x: 0, y: 0, width: 393, height: 575 }), [lane]);
   for (const scale of [null, 0, -1, NaN, Infinity]) assert.deepEqual(await run({ ...boxes, scale }), [lane]);
+});
+
+test('details use the visible panel button after the player closes and never tap an unverified anchor', async () => {
+  const panel = '#rp-details > details ';
+  const selectors = [
+    panel + '> summary',
+    panel + '[role=group][aria-label="Sesije"] button:nth-child(2)',
+    panel + 'button[aria-label="Reproduciraj samo sesiju 2"]',
+    panel + 'button[aria-label="Zaustavi reprodukciju sesije 2"]',
+  ];
+  const anchor = { x: 0, y: 365, width: 156, height: 44 };
+  const geometry = {
+    lane: { x: 0, y: 459, width: 393, height: 70 }, settings: anchor, scale: 1,
+    viewport: { x: 0, y: 0, width: 393, height: 659 },
+  };
+  const run = async (positions, named) => {
+    const calls = [];
+    const tap = replayTap({
+      stage() {},
+      tap: selector => calls.push(selector),
+      execute: async (script, selector, settings, label) => {
+        assert.match(script, /#rp-details button/);
+        assert.equal(settings, null);
+        assert.equal(label, 'Otvori u reprodukciji');
+        assert.ok(selectors.includes(selector));
+        return JSON.stringify(positions);
+      },
+      nativeControls: fn => fn({
+        visible: async predicate => predicate.includes('Otvori u reprodukciji') ? 'anchor' : named,
+        click: async id => calls.push(id),
+        rect: async id => {
+          assert.equal(id, 'anchor');
+          return { ...anchor, y: anchor.y + 94 };
+        },
+        touch: async point => { calls.push(point); },
+      }),
+    });
+    for (const selector of selectors) await tap(selector);
+    return calls;
+  };
+  assert.deepEqual(await run(geometry), selectors.map(() => ({ x: 197, y: 588 })));
+  assert.deepEqual(await run(geometry, 'direct'), selectors.map(() => 'direct'));
+  assert.deepEqual(await run({ ...geometry, settings: null }), selectors);
+  assert.deepEqual(await run({ ...geometry, scale: 2 }), selectors);
 });

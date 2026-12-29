@@ -93,8 +93,9 @@ describe("WEB-12 acknowledgment over institution.acknowledgment.post", () => {
     const { send, api } = wire(() => json({ acknowledgedAt: AT }));
     for (const templateVersion of NOTICE_TEMPLATE_VERSIONS) await acknowledgeNotice({ ...NOTICE, templateVersion }, api);
     const sent = NOTICE_TEMPLATE_VERSIONS.map((_, call) => (sentBody(send, call) as { fingerprint: string }).fingerprint);
-    expect(sent).toEqual([await expected({ ...NOTICE, templateVersion: 2 }), await expected({ ...NOTICE, templateVersion: 3 })]);
-    expect(new Set(sent).size).toBe(2);
+    expect(sent).toEqual([await expected({ ...NOTICE, templateVersion: 2 }), await expected({ ...NOTICE, templateVersion: 3 }),
+      await expected({ ...NOTICE, templateVersion: 4 })]);
+    expect(new Set(sent).size).toBe(3);
   });
 
   it("puts the shown purpose reasons into the fingerprint; none and {} hash alike (ED-D-SVRHE)", async () => {

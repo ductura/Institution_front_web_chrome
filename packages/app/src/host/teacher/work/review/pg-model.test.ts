@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { summaryNotes, pasteNoteIds } from "../../../shared/work-review/summary-notes.fixture";
 import type { CommentThread } from "../../../../../../../src/client/comments";
 import { readOfParts } from "../../../shared/provenance/composition-parts";
 import type { OriginComposition } from "../../../shared/provenance/origin";
@@ -68,6 +69,23 @@ describe("PG-5 importantPlaces", () => {
 });
 
 describe("PG-7 noteRows", () => {
+  it("uses the original section and position independent of note order, with the same order per event as the student", () => {
+    const notes = summaryNotes;
+    const rows = noteRows(notes);
+    expect(rows.map((r) => r.event)).toEqual(["Lijepljenje 8", "Sesija 2", "Praznina u zapisu 1", "Lijepljenje 8"]);
+    expect(rows.map((r) => r.key)).toEqual(notes.map((n) => n.id));
+    expect(rows.filter((r) => r.event === "Lijepljenje 8").map((r) => r.key)).toEqual(pasteNoteIds);
+    expect(noteRows([...notes].reverse()).map((r) => r.event)).toEqual(rows.map((r) => r.event).reverse());
+  });
+
+  it("does not interpret other versions, ambiguous positions, private keys or invalid indexes", () => {
+    const ids = ["v2/pastes/3", "sessions/01", "gaps/-1", "pastes/9007199254740991", "test@example.invalid", "sessions/01"];
+    const rows = noteRows(ids.map((eventId, i) => ({
+      id: String(i), eventId, kind: "dispute", text: "Ogledno", createdWindow: "2026-11-11T10:00:00.000Z",
+    })));
+    expect(rows.map((r) => r.event)).toEqual([1, 2, 3, 4, 5, 2].map((n) => `Događaj ${n}`));
+  });
+
   it("names the kind and keeps the server's order", () => {
     const rows = noteRows([
       { id: "a", eventId: "e1", kind: "dispute", text: "Ogledno objašnjenje.", createdWindow: "2026-11-11T10:00:00.000Z" },

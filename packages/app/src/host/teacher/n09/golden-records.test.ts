@@ -7,6 +7,7 @@ import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps"
 import { kindCounts, lookKinds } from "./kinds";
 import { sessionSpans } from "./model";
 import { changeTexts } from "./panel-model";
+import { storyOf } from "./story-rows";
 import { shownRecord } from "./shown-record";
 import { bigPastes, historiesOf, marksOf, railMarksOf } from "./video";
 
@@ -62,4 +63,17 @@ describe("what sets the golden records apart", () => {
     const { golden } = view("offline");
     expect(golden.sessions).toEqual([{ number: 1, firstIndex: 0, lastIndex: 1, startedAt: "2026-12-09T18:30:00.000Z", endedAt: "2026-12-09T18:30:00.000Z" }]);
   });
+});
+
+it("reads each changed cell of the technical table at its own row and column in the story only", () => {
+  const { golden, player } = read.get("technical")!;
+  const histories = historiesOf(changesOf(player), player.paragraphHistory);
+  const original = changeTexts(histories).get(11);
+  const rows = storyOf(player, golden.sessions).flatMap(day => day.rows);
+  expect(rows.find(row => row.row === "change" && row.first === 11)).toMatchObject({
+    first: 11, last: 11, kind: "add", removed: "",
+    inserted: "Redak 1, stupac 1, Masa. Redak 1, stupac 2, Sila. Redak 2, stupac 1, 2. Redak 2, stupac 2, 19,6. Redak 3, stupac 1, 4. Redak 3, stupac 2, 39,2.",
+  });
+  expect(changeTexts(histories).get(11)).toEqual(original);
+  expect(original?.inserted).toBe("MasaSila219,6439,2");
 });

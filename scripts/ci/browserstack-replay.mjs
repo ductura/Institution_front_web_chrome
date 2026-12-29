@@ -99,12 +99,91 @@ function lanePoint({ lane, settings, scale, viewport }, native) {
   return x > 0 && y > 0 ? { x, y } : "outside screen";
 }
 
+const details = '#rp-details > details ';
+const detailTargets = new Map([
+  [details + '> summary', 'Detalji sesija i povijest odlomaka'],
+  [details + '[role=group][aria-label="Sesije"] button:nth-child(2)', 'Sesija 2'],
+  [details + 'button[aria-label="Reproduciraj samo sesiju 2"]', 'Reproduciraj samo sesiju 2'],
+  [details + 'button[aria-label="Zaustavi reprodukciju sesije 2"]', 'Zaustavi reprodukciju sesije 2'],
+]);
+const buttonNamed = label => 'type == "XCUIElementTypeButton" AND (label == "' + label + '" OR name == "' + label + '")';
+
 // SessionRows buttons are named by their visible first span, not aria-label.
 // Safari's toolbar can offset a web click onto another lane. Prefer the
 // visible iOS button and tolerate date formatting differences only after the
 // complete "Sesija n," prefix. No arbitrary page text enters the predicate.
 export function replayTap({ execute, nativeControls, tap, stage }) {
+  const calibratedTap = async (selector, number) => {
+    // After leaving the replay window Settings is hidden. In the details
+    // panel use its own visible button as the anchor for the same measurement.
+    const anchor = number === null ? "Otvori u reprodukciji" : "Postavke";
+    // Transport one snapshot as a string. Undefined scale stays absent while
+    // invalid numeric values become null and must not enable a fallback.
+    const boxes = JSON.parse(await execute(`
+      const lane = document.querySelector(arguments[0]);
+      const box = el => {
+        if (!el) return null;
+        const { x, y, width, height } = el.getBoundingClientRect();
+        if (!el.contains(document.elementFromPoint(x + width / 2, y + height / 2))) return null;
+        return { x, y, width, height };
+      };
+      const anchors = arguments[1] ? [document.querySelector(arguments[1])] :
+        [...document.querySelectorAll('#rp-details button')].filter(el =>
+          (el.getAttribute('aria-label') || el.innerText).trim() === arguments[2] && box(el));
+      const settings = anchors.length === 1 ? anchors[0] : null;
+      const view = window.visualViewport;
+      const origin = document.documentElement.getBoundingClientRect();
+      return JSON.stringify({ lane: box(lane), settings: box(settings), scale: view?.scale,
+        viewport: view && { x: origin.left + view.pageLeft, y: origin.top + view.pageTop,
+          offsetLeft: view.offsetLeft, offsetTop: view.offsetTop, width: view.width, height: view.height } });
+    `, selector, number === null ? null : settings, anchor));
+    let reason = "missing geometry", dimensions = null;
+    let scale = boxes?.scale, screen = null;
+    const calibrated = boxes?.lane && boxes.settings && boxes.viewport &&
+      await nativeControls(async ({ visible, rect, windowRect, touch }) => {
+        const id = await visible(buttonNamed(anchor));
+        if (!id) { reason = "missing anchor"; return false; }
+        const native = await rect(id);
+        dimensions = [boxes.settings.width, boxes.settings.height, native?.width, native?.height];
+        // On a full-width portrait Safari page a missing visualViewport.scale
+        // can be measured in native points. Still require both anchor dimensions.
+        if (scale === undefined) {
+          screen = await windowRect();
+          const view = boxes.viewport;
+          if (!screen || screen.x !== 0 || screen.y !== 0 || view.offsetLeft !== 0 || view.offsetTop !== 0 ||
+              !Number.isFinite(screen.width) || !Number.isFinite(screen.height) ||
+              screen.width <= 0 || screen.height < screen.width || view.height * screen.width / view.width > screen.height + 2) {
+            reason = "invalid window";
+            return false;
+          }
+          scale = screen.width / view.width;
+        }
+        const point = lanePoint({ ...boxes, scale }, native);
+        if (typeof point === "string") { reason = point; return false; }
+        if (screen && (point.x >= screen.width || point.y >= screen.height)) { reason = "outside screen"; return false; }
+        stage('native replay touch ' + (number ?? selector));
+        await touch(point);
+        return true;
+      });
+    console.log('Replay session', number ?? selector, calibrated ? 'touch' : 'web',
+      { laneVisible: !!boxes?.lane, anchorVisible: !!boxes?.settings, reason: calibrated ? null : reason, dimensions,
+        scale, scaleSource: screen ? "window" : "viewport", screen, viewport: boxes?.viewport });
+    if (!calibrated) await tap(selector);
+  };
   return async selector => {
+    const detail = detailTargets.get(selector);
+    if (detail) {
+      // Only the four fixed details controls enter the native predicate.
+      const clicked = await nativeControls(async ({ visible, click }) => {
+        const id = await visible(buttonNamed(detail));
+        if (!id) return false;
+        stage('native replay details ' + selector);
+        await click(id);
+        return true;
+      });
+      if (clicked) return console.log('Replay details native', selector);
+      return calibratedTap(selector, null);
+    }
     if (!selector.startsWith(lanes + ' button:nth-child(')) return tap(selector);
     const number = selector.match(/:nth-child\(([1-9]\d*)\)$/)?.[1];
     if (!number) throw new Error('Invalid session lane');
@@ -131,56 +210,7 @@ export function replayTap({ execute, nativeControls, tap, stage }) {
       return null;
     });
     if (target) return console.log('Replay session', number, 'native', target);
-    // No named lane in the iOS tree. Safari's toolbar shifts web coordinates.
-    // The Settings button is in both trees; check its scale before a touch.
-    // Transport one snapshot as a string. Undefined scale stays absent while
-    // invalid numeric values become null and must not enable a fallback.
-    const boxes = JSON.parse(await execute(`
-      const [lane, settings] = Array.from(arguments, s => document.querySelector(s));
-      const box = el => {
-        if (!el) return null;
-        const { x, y, width, height } = el.getBoundingClientRect();
-        if (!el.contains(document.elementFromPoint(x + width / 2, y + height / 2))) return null;
-        return { x, y, width, height };
-      };
-      const view = window.visualViewport;
-      const origin = document.documentElement.getBoundingClientRect();
-      return JSON.stringify({ lane: box(lane), settings: box(settings), scale: view?.scale,
-        viewport: view && { x: origin.left + view.pageLeft, y: origin.top + view.pageTop,
-          offsetLeft: view.offsetLeft, offsetTop: view.offsetTop, width: view.width, height: view.height } });
-    `, selector, settings));
-    let reason = "missing geometry", dimensions = null;
-    let scale = boxes?.scale, screen = null;
-    const calibrated = boxes?.lane && boxes.settings && boxes.viewport &&
-      await nativeControls(async ({ visible, rect, windowRect, touch }) => {
-        const id = await visible('type == "XCUIElementTypeButton" AND (label == "Postavke" OR name == "Postavke")');
-        if (!id) { reason = "missing anchor"; return false; }
-        const native = await rect(id);
-        dimensions = [boxes.settings.width, boxes.settings.height, native?.width, native?.height];
-        // On a full-width portrait Safari page a missing visualViewport.scale
-        // can be measured in native points. Still require both anchor dimensions.
-        if (scale === undefined) {
-          screen = await windowRect();
-          const view = boxes.viewport;
-          if (!screen || screen.x !== 0 || screen.y !== 0 || view.offsetLeft !== 0 || view.offsetTop !== 0 ||
-              !Number.isFinite(screen.width) || !Number.isFinite(screen.height) ||
-              screen.width <= 0 || screen.height < screen.width || view.height * screen.width / view.width > screen.height + 2) {
-            reason = "invalid window";
-            return false;
-          }
-          scale = screen.width / view.width;
-        }
-        const point = lanePoint({ ...boxes, scale }, native);
-        if (typeof point === "string") { reason = point; return false; }
-        if (screen && (point.x >= screen.width || point.y >= screen.height)) { reason = "outside screen"; return false; }
-        stage('native replay touch ' + number);
-        await touch(point);
-        return true;
-      });
-    console.log('Replay session', number, calibrated ? 'touch' : 'web',
-      { laneVisible: !!boxes?.lane, settingsVisible: !!boxes?.settings, reason: calibrated ? null : reason, dimensions,
-        scale, scaleSource: screen ? "window" : "viewport", screen, viewport: boxes?.viewport });
-    if (!calibrated) await tap(selector);
+    return calibratedTap(selector, number);
   };
 }
 
@@ -280,7 +310,6 @@ export async function checkReplay({ execute, until, tap, rotate, snapshot }) {
   await until(() => execute("return document.querySelector('[data-rp-window]').hidden"));
   await press(panel + ' button[aria-controls="rp-details"]');
   await press('#rp-details > details > summary');
-  const details = '#rp-details > details ';
   await press(details + '[role=group][aria-label="Sesije"] button:nth-child(2)');
   await press(details + 'button[aria-label="Reproduciraj samo sesiju 2"]');
   await until(() => execute(`

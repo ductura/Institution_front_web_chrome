@@ -10,7 +10,21 @@ import { bibliographyStudentHr as t } from "./messages.hr";
 import { sourcesMentionHr } from "../../sources-mention/messages.hr";
 
 let current: Editor | null = null;
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalDocumentId: () => "", useLocalSignedOut: () => false }));
+vi.mock("@/client/time-machine", async load => ({
+  ...await load<object>(), postTimeMachineCheckpoint: async () => ({ kind: "saved", revision: 1 }),
+}));
+vi.mock("@/components/editor/LocalDocument", () => ({
+  useLocalEditor: () => current, useLocalDocumentId: () => "d", useLocalSignedOut: () => false,
+  useLocalIsolatedEditIfAny: () => ({
+    run: async (operation: (context: object) => Promise<boolean>) => operation({
+      editor: current, before: { revision: 1 }, current: () => true,
+      apply(tr: Editor["state"]["tr"]) {
+        current!.view.dispatch(tr);
+        return current!.state.doc.eq(tr.doc);
+      },
+    }),
+  }),
+}));
 const { LiteratureList } = await import("../../sources-mention/LiteratureList");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -76,7 +90,7 @@ it("keeps a refused batch available for retry without applying its incomplete re
       filterTransaction: (tr) => !tr.docChanged || ++attempts > 1,
     }));
     const before = editor.state.doc;
-    const held = readHeld("");
+    const held = readHeld("d");
     try {
       await click(t.importRun);
       expect(attempts).toBe(1);
@@ -85,7 +99,7 @@ it("keeps a refused batch available for retry without applying its incomplete re
       expect(host.textContent).toContain(t.importRefused);
       expect(host.textContent).not.toContain(t.imported(1, 0));
       expect(host.querySelector("[data-held-records]")).toBeNull();
-      expect(readHeld("")).toEqual(held);
+      expect(readHeld("d")).toEqual(held);
 
       await click(t.importRun);
       expect(attempts).toBe(2);
@@ -95,7 +109,7 @@ it("keeps a refused batch available for retry without applying its incomplete re
       expect(host.textContent).not.toContain(t.importRefused);
       expect(host.querySelector("[data-held-records]")?.textContent).toContain("Bez nakladnika");
     } finally {
-      writeHeld("", held);
+      writeHeld("d", held);
     }
   });
 });
