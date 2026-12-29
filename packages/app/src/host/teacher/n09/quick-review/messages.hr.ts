@@ -1,11 +1,19 @@
 export const quickReviewMessages = {
   title: "Brzi pregled",
-  captions: "Pregled s titlovima (3 min)",
-  captionHint: "Izbor zabilježenih promjena. Kratki radovi završavaju ranije. Stanke i dodatne oznake mogu produljiti pregled.",
+  sample: "Ogledni podaci",
+  captions: "Pregled s titlovima",
+  captionHint: "Pri brzini 1× svaki odabrani trenutak traje četiri sekunde. Stanke produljuju pregled.",
+  estimate: (seconds: number) => {
+    const min = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    const time = [min && `${min} min`, rest && `${rest} s`].filter(Boolean).join(" ");
+    return `Oko ${time} pri 1×, bez stanki.`;
+  },
   citation: "Promjena broja navoda u dijelu rada",
   references: "Promjena popisa izvora",
   structure: "Promjena strukture",
   resolution: "Riješen sukob verzija",
+  beforeFirst: "Zapis smješta komentar prije prve verzije rada na poslužitelju.",
   submitted: "Ova je verzija rada predana.",
   cited: (n: number) => n === 1 ? "U ovoj promjeni dodan je navod." : "U ovoj promjeni dodani su navodi.",
   commented: (comments: readonly { role: "teacher" | "student"; reply?: boolean }[]) => {
