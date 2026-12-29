@@ -32,9 +32,9 @@ describe("narrowing down a change of a paragraph (R-42)", () => {
   it("finds every possible change, never with more questions than it promised", () => {
     for (let states = 1; states <= 70; states++) for (let wanted = 0; wanted < states; wanted++) {
       const answers: boolean[] = [];
-      let now = narrow(states, answers);
+      let now = narrow(-1, states - 1, answers);
       const promised = now.done ? 0 : now.left;
-      while (!now.done) { answers.push(now.ask >= wanted); now = narrow(states, answers); }
+      while (!now.done) { answers.push(now.ask >= wanted); now = narrow(-1, states - 1, answers); }
       expect(now.found).toBe(wanted);
       expect(answers.length).toBeLessThanOrEqual(promised);
     }
@@ -56,6 +56,7 @@ describe("the questions in the window of a paragraph", () => {
   it("leads by answers to the change, says there is a break before it, and opens it", () => {
     const { host, onJump, press } = mount(history);
     press(t.open);
+    press(t.start);
     for (let asked = 0; host.querySelector("[data-state]") !== null; asked++) {
       expect(asked).toBeLessThan(3);
       press(host.querySelector("[data-state]")!.textContent!.includes("treća") ? t.yes : t.no);
@@ -80,6 +81,7 @@ describe("the questions in the window of a paragraph", () => {
 it.each([3, 4])("keeps the recorded change at 4 but qualifies the result after a report before %i", (index) => {
   const { host, press, onJump } = mount(history, vi.fn(), [index]);
   press(t.open);
+  press(t.start);
   press(t.yes);
   press(t.no);
   press(t.no);
@@ -103,6 +105,7 @@ it.each([3, 4])("keeps the recorded change at 4 but qualifies the result after a
 it("distinguishes a browser report from an observed gap at the same boundary", () => {
   const { host, press } = mount(history, vi.fn(), [5]);
   press(t.open);
+  press(t.start);
   press(t.no);
   press(t.yes);
   expect(host.textContent).toContain(t.gap);
@@ -113,6 +116,7 @@ it("distinguishes a browser report from an observed gap at the same boundary", (
 it("includes a report before the very first recorded change", () => {
   const { host, press } = mount(history, vi.fn(), [1]);
   press(t.open);
+  press(t.start);
   press(t.yes);
   press(t.yes);
   expect(host.textContent).toContain("Dio koraka pisanja prije promjene 1 nije zaprimljen.");
@@ -121,6 +125,7 @@ it("includes a report before the very first recorded change", () => {
 it("does not qualify a later result once the report is outside the narrowed interval", () => {
   const { host, press } = mount(history, vi.fn(), [1, 2, 5]);
   press(t.open);
+  press(t.start);
   press(t.yes);
   press(t.no);
   press(t.no);
@@ -157,10 +162,70 @@ it("does not claim the first visible edit introduced text after a missing beginn
     change(1, "A", "AB"), change(2, "AB", "ABC"), change(3, "ABC", "ABCD"), change(4, "ABCD", "ABCDE"),
   ]);
   press(t.open);
+  press(t.start);
   press(t.yes);
   press(t.yes);
   expect(host.textContent).toContain(t.recorded(1));
   expect(host.textContent).not.toContain(t.found(1));
   expect(host.textContent).toContain("Uzrok nepoznat.");
   expect(host.textContent).not.toContain(t.more);
+});
+
+function choose(host: HTMLElement, from: number, to: number) {
+  for (const [i, position] of [from, to].entries()) {
+    const select = host.querySelectorAll("select")[i]!;
+    select.value = String(position);
+    act(() => { select.dispatchEvent(new Event("change", { bubbles: true })); });
+  }
+}
+
+it.each([2, 3, 5])("finds a temporary marker at %i even though the last version lacks it", target => {
+  const versions = Array.from({ length: 9 }, (_, i) => i + 1 === target ? "CILJ" : String(i));
+  const { host, press, onJump } = mount(versions.map((text, i) => change(i + 1, versions[i - 1] ?? null, text)));
+  press(t.open);
+  choose(host, 1, target);
+  expect(host.textContent).toContain("CILJ");
+  press(t.start);
+  for (let i = 0; host.querySelector("[data-state]"); i++) {
+    expect(i).toBeLessThan(3);
+    press(t.no);
+  }
+  expect(host.querySelector('[role="status"]')?.textContent).toContain(t.found(target));
+  expect(document.activeElement?.textContent).toBe(t.open);
+  press(d.sentenceJump(target));
+  expect(onJump).toHaveBeenCalledWith(target);
+  press(t.again);
+  expect(document.activeElement?.textContent).toBe(t.open);
+  press(t.open);
+  expect(host.textContent).toBe(t.open);
+});
+
+it("requires ordered endpoints and loses the choice on another reading", () => {
+  const { host, press, onJump } = mount(history);
+  press(t.open);
+  for (const end of [2, 3]) {
+    choose(host, 3, end);
+    press(t.start);
+    expect(host.textContent).toContain(t.order);
+    expect(host.querySelector("[data-state]")).toBeNull();
+  }
+  choose(host, 3, 4);
+  press(t.start);
+  expect(host.textContent).toContain(t.recorded(5));
+  act(() => root!.render(h(FindMoment, { history, at: 8, onJump })));
+  expect(host.textContent).toBe(t.open);
+});
+
+it("distinguishes a mismatched pair from a recorded gap, even with a report", () => {
+  const { host, press } = mount([change(1, "a", "b"), change(2, "c", "d"), change(3, "d", "e"), change(4, "e", "f")], vi.fn(), [2]);
+  press(t.open);
+  choose(host, 1, 2);
+  press(t.start);
+  expect(host.querySelector('[aria-live="polite"]')?.textContent).toBe(`${t.recorded(2)} ${t.reported(2)} ${t.mismatch}`);
+  expect(host.textContent).not.toContain(t.found(2));
+  press(t.again);
+  choose(host, 2, 3);
+  press(t.start);
+  expect(host.textContent).toContain(t.found(3));
+  expect(host.textContent).not.toContain(t.mismatch);
 });
