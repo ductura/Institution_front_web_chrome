@@ -244,6 +244,12 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       act(() => field.click());
       expect(view.querySelector("[data-hidden-count] li")!.textContent).toBe("Bez sloja „Spremljeno objašnjenje na prvom koraku”: 2");
       expect(view.querySelector('[aria-live="polite"]:not([data-hidden-count])')!.textContent).toContain("promjena 2");
+      const note = view.querySelector("[data-step-explanation]")!;
+      expect(note.textContent).not.toContain("Ogledno objašnjenje");
+      const open = note.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+      expect(open.getAttribute("aria-expanded")).toBe("false");
+      act(() => open.click());
+      expect(open.getAttribute("aria-expanded")).toBe("true");
       expect(view.querySelector("[data-step-explanation]")!.textContent).toContain("Ogledno objašnjenje");
       expect(view.querySelector("fieldset")!.textContent).not.toContain("Ogledno objašnjenje");
       act(() => field.click());
