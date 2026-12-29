@@ -152,8 +152,8 @@ test('Safari resolves a delayed button and a separately exposed text span withou
 test('missing iOS lane uses a real touch relative to Settings only with visible matching geometry', async () => {
   const lane = '[data-rp-window] #rp-lanes button:nth-child(2)';
   const settings = { x: 321, y: 534, width: 44, height: 44 };
-  const boxes = { scale: 1, lane: { x: 9, y: 395, width: 374, height: 44 }, settings };
-  const run = async (positions, width = 44) => {
+  const boxes = { scale: 1, viewport: { x: 0, y: 0, width: 393, height: 740 }, lane: { x: 9, y: 395, width: 374, height: 44 }, settings };
+  const run = async (positions, width = 44, native = null) => {
     const taps = [];
     await replayTap({
       stage() {},
@@ -167,7 +167,7 @@ test('missing iOS lane uses a real touch relative to Settings only with visible 
         named: async () => null,
         rect: async id => {
           assert.equal(id, 'gear');
-          return { ...settings, y: 630, width };
+          return native ?? { ...settings, y: 630, width };
         },
         touch: async point => { taps.push(point); },
       }),
@@ -178,4 +178,11 @@ test('missing iOS lane uses a real touch relative to Settings only with visible 
   assert.deepEqual(await run(boxes, 88), [lane]);
   assert.deepEqual(await run({ ...boxes, lane: null }), [lane]);
   assert.deepEqual(await run({ ...boxes, scale: 1.5 }), [lane]);
+  assert.deepEqual(await run({ ...boxes, scale: 0.99999 }), [{ x: 196, y: 513 }]);
+  const zoom = { ...boxes, scale: 1.5, viewport: { x: 130, y: 240, width: 262, height: 450 } };
+  const native = { x: 286.5, y: 530, width: 66, height: 66 };
+  assert.deepEqual(await run(zoom, 66, native), [{ x: 99, y: 355 }]);
+  assert.deepEqual(await run({ ...zoom, viewport: { ...zoom.viewport, y: 450 } }, 66, native), [lane]);
+  assert.deepEqual(await run({ ...zoom, viewport: null }, 66, native), [lane]);
+  for (const scale of [null, 0, -1, NaN, Infinity]) assert.deepEqual(await run({ ...boxes, scale }), [lane]);
 });

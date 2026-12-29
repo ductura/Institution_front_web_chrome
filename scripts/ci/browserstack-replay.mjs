@@ -77,14 +77,26 @@ export async function loadReplay(execute, stage) {
     window.stylesReady.then(() => { ${js}\n });`);
 }
 
-function lanePoint(lane, settings, native) {
+function lanePoint({ lane, settings, scale, viewport }, native) {
   const valid = box => box && [box.x, box.y, box.width, box.height].every(Number.isFinite) &&
     box.width > 0 && box.height > 0;
-  if (![lane, settings, native].every(valid) ||
-      Math.abs(settings.width - native.width) > 2 || Math.abs(settings.height - native.height) > 2) return null;
-  const x = Math.round(native.x + native.width / 2 + lane.x + lane.width / 2 - settings.x - settings.width / 2);
-  const y = Math.round(native.y + native.height / 2 + lane.y + lane.height / 2 - settings.y - settings.height / 2);
-  return x > 0 && y > 0 ? { x, y } : null;
+  if (![lane, settings, native, viewport].every(valid) || !Number.isFinite(scale) || scale <= 0) return "invalid metrics";
+  if (Math.abs(settings.width * scale - native.width) > 2 ||
+      Math.abs(settings.height * scale - native.height) > 2) return "anchor size";
+  // DOM boxes and visualViewport offsets are in CSS pixels. XCUITest uses
+  // screen points. Anchor both axes at Settings so Safari's toolbar and
+  // viewport offsets cancel; never apply the device pixel ratio a second time.
+  const center = box => ({
+    x: (box.x + box.width / 2 - viewport.x) * scale,
+    y: (box.y + box.height / 2 - viewport.y) * scale,
+  });
+  const a = center(lane), b = center(settings);
+  const inside = point => point.x > 0 && point.x < viewport.width * scale &&
+    point.y > 0 && point.y < viewport.height * scale;
+  if (!inside(a) || !inside(b)) return "outside viewport";
+  const x = Math.round(native.x + native.width / 2 + a.x - b.x);
+  const y = Math.round(native.y + native.height / 2 + a.y - b.y);
+  return x > 0 && y > 0 ? { x, y } : "outside screen";
 }
 
 // SessionRows buttons are named by their visible first span, not aria-label.
@@ -120,7 +132,7 @@ export function replayTap({ execute, nativeControls, tap, stage }) {
     });
     if (target) return console.log('Replay session', number, 'native', target);
     // No named lane in the iOS tree. Safari's toolbar shifts web coordinates.
-    // The Settings button is in both trees; only use it at the same scale.
+    // The Settings button is in both trees; check its scale before a touch.
     const boxes = await execute(`
       const [lane, settings] = Array.from(arguments, s => document.querySelector(s));
       const box = el => {
@@ -129,20 +141,28 @@ export function replayTap({ execute, nativeControls, tap, stage }) {
         if (!el.contains(document.elementFromPoint(x + width / 2, y + height / 2))) return null;
         return { x, y, width, height };
       };
-      return { lane: box(lane), settings: box(settings), scale: visualViewport?.scale };
+      const view = window.visualViewport;
+      const origin = document.documentElement.getBoundingClientRect();
+      return { lane: box(lane), settings: box(settings), scale: view?.scale,
+        viewport: view && { x: origin.left + view.pageLeft, y: origin.top + view.pageTop,
+          offsetLeft: view.offsetLeft, offsetTop: view.offsetTop, width: view.width, height: view.height } };
     `, selector, settings);
-    const calibrated = boxes?.lane && boxes.settings && boxes.scale === 1 &&
+    let reason = "missing geometry", dimensions = null;
+    const calibrated = boxes?.lane && boxes.settings && boxes.viewport &&
       await nativeControls(async ({ visible, rect, touch }) => {
         const id = await visible('type == "XCUIElementTypeButton" AND (label == "Postavke" OR name == "Postavke")');
-        if (!id) return false;
-        const point = lanePoint(boxes.lane, boxes.settings, await rect(id));
-        if (!point) return false;
+        if (!id) { reason = "missing anchor"; return false; }
+        const native = await rect(id);
+        dimensions = [boxes.settings.width, boxes.settings.height, native?.width, native?.height];
+        const point = lanePoint(boxes, native);
+        if (typeof point === "string") { reason = point; return false; }
         stage('native replay touch ' + number);
         await touch(point);
         return true;
       });
     console.log('Replay session', number, calibrated ? 'touch' : 'web',
-      { laneVisible: !!boxes?.lane, settingsVisible: !!boxes?.settings, unscaled: boxes?.scale === 1 });
+      { laneVisible: !!boxes?.lane, settingsVisible: !!boxes?.settings, reason: calibrated ? null : reason, dimensions,
+        scale: boxes?.scale, viewport: boxes?.viewport });
     if (!calibrated) await tap(selector);
   };
 }
