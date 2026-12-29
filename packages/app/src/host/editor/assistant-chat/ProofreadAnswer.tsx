@@ -3,7 +3,7 @@
 // ED-D-PRIHVATI-b (prototype assist2.js 49-52, 115-116): the first proofreading answer as separate changes
 // against the text that was sent. The decisions live only in this view and are not saved; the accepted ones go
 // into the work only through `onInsert`, after the student's click.
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { assistantChatHr } from "./messages.hr";
 import { countOf, decide, decideAll, decidable, proofreadParts, type Decision, type Decisions, type ProofreadEdit, type ProofreadPart } from "./proofread-hunks";
@@ -27,14 +27,16 @@ const describe = (edit: ProofreadEdit) =>
     : edit.remove ? `${t.removal} ${named(edit.remove)}` : `${t.addition} ${named(edit.insert)}`;
 
 function Change({ edit, decision, readOnly, busy, onDecide }: { edit: ProofreadEdit; decision: Decision | undefined; readOnly: boolean; busy: boolean; onDecide: (d: Decision) => void }) {
+  const source = useId();
   return (
     <span className={`${styles.hk} ${stateClass(decision)}`} data-change={edit.id}>
       {edit.remove ? <del><Side text={edit.remove} /></del> : null}
       {edit.insert ? <ins><Side text={edit.insert} /></ins> : null}
+      {" "}<span className={styles.muted} id={source} data-proofread-source>({t.source})</span>{" "}
       {readOnly ? null : (
         <>
-          <button type="button" disabled={busy} aria-pressed={decision === "accepted"} title={t.accept} aria-label={`${t.accept}: ${describe(edit)}`} onClick={() => onDecide("accepted")}>✓</button>
-          <button type="button" disabled={busy} aria-pressed={decision === "rejected"} title={t.reject} aria-label={`${t.reject}: ${describe(edit)}`} onClick={() => onDecide("rejected")}>✕</button>
+          <button type="button" disabled={busy} aria-describedby={source} aria-pressed={decision === "accepted"} title={t.accept} aria-label={`${t.accept}: ${describe(edit)}`} onClick={() => onDecide("accepted")}>✓</button>
+          <button type="button" disabled={busy} aria-describedby={source} aria-pressed={decision === "rejected"} title={t.reject} aria-label={`${t.reject}: ${describe(edit)}`} onClick={() => onDecide("rejected")}>✕</button>
         </>
       )}
     </span>

@@ -81,7 +81,22 @@ describe("proofreading answer", () => {
   it("says when there is nothing to correct", () => {
     const host = mount(SENT, SENT);
     expect(host.querySelector("[data-proofread-none]")?.textContent).toBe(t.none);
+    expect(host.querySelector("[data-proofread-source]")).toBeNull();
     expect(host.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it.each([false, true])("names the source of each proposed edit, including read-only %s", (readOnly) => {
+    const host = mount(SENT, ANSWER, readOnly);
+    const labels = [...host.querySelectorAll<HTMLElement>("[data-change] [data-proofread-source]")];
+    expect(new Set(labels.map((label) => label.id)).size).toBe(2);
+    for (const label of labels) {
+      expect(label.textContent).toContain("Prijedlog AI pomoćnika");
+      expect(label.closest("ins,del")).toBeNull();
+      const buttons = label.closest("[data-change]")!.querySelectorAll("button");
+      expect(buttons).toHaveLength(readOnly ? 0 : 2);
+      for (const button of buttons) expect(button.getAttribute("aria-describedby")).toBe(label.id);
+    }
+    expect(host.querySelectorAll("[data-proofread-source]")).toHaveLength(2);
   });
 
   it("offers no decisions when the work is read only", () => {
@@ -125,6 +140,7 @@ describe("proofreading answer", () => {
       expect(host.querySelectorAll(`[data-change].${styles.hkOk}`)).toHaveLength(2);
       if (outcome === "inserted") {
         expect(host.querySelector("button")).toBeNull();
+        expect(host.querySelectorAll("[data-proofread-source]")).toHaveLength(2);
         expect(host.querySelector("[data-proofread-done]")?.textContent).toBe(t.inserted(2));
       } else {
         expect([...host.querySelectorAll("button")].every((b) => !b.disabled)).toBe(true);
