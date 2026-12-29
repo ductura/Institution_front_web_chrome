@@ -26,7 +26,8 @@ export const receiptText = {
   closeSummary: "Zatvori sažetak procesa",
   summaryTitle: "Sažetak procesa",
   summaryUnavailable: "Sažetak procesa trenutačno nije dostupan.",
-  verifyLead: "Potpis potvrde provjerava se na stranici Provjera potvrde, bez prijave.",
+  verifyLead: "Poslužitelj provjerava potpis potvrde. Provjera kodom ne prikazuje rad, ne uspoređuje Vašu datoteku i ne utvrđuje autorstvo.",
+  verifyScope: "Kod se odnosi samo na jednu predaju. Ako povučete predaju ili nastavnik vrati rad na doradu, javna provjera više ne potvrđuje tu predaju.",
   verifyTitle: "Provjera potvrde",
   verifyOpen: "Otvori provjeru potvrde",
   stamp: "Predano",
@@ -63,6 +64,7 @@ export const receiptText = {
   summaryOpened: "Sažetak procesa je otvoren ispod.",
   // NF-3 PR-12 (E-11a, answer 1): in the pilot the student saves only the PDF with the QR code.
   saveTitle: "Sačuvaj potvrdu",
+  saveCheck: "PDF možete čitati bez mreže. Za provjeru je potrebna mrežna veza. Svatko tko ima QR kod može bez prijave provjeriti potvrdu i pri podudaranju vidjeti vrijeme predaje i potpisa te oznaku ključa.",
   saveLead: "Za Vas, mentora i osobnu pohranu: PDF s QR kodom i otiskom teksta.",
   downloadFailed: "Zapis trenutačno nije moguće preuzeti. Pokušajte ponovno.",
 } as const;
