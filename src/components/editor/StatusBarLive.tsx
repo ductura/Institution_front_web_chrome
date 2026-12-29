@@ -87,10 +87,12 @@ function useLevelAnnouncement(level: SaveLevel | null, writing: boolean, localOn
       setSaid(null);
       return;
     }
-    if (!wasWriting.current && lastRef.current === level) return;
-    const initialSendError = lastRef.current === null && level === "error" && localOnError;
+    // A stopped recorder stays at ERROR while the local write finishes.
+    // LocalEditor displays that confirmation outside its alert.
+    const confirmedSendError = level === "error" && localOnError;
+    if (!wasWriting.current && lastRef.current === level && !confirmedSendError) return;
     const problemAfterWrite = wasWriting.current && (level === "error" || level === "offline" || level === "conflict");
-    const text = initialSendError || problemAfterWrite
+    const text = confirmedSendError || problemAfterWrite
       ? t.workspace.saveLevel[level]
       : levelAnnouncement(lastRef.current, level);
     wasWriting.current = false;

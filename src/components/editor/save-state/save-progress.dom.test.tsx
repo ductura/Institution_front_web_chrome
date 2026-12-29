@@ -111,6 +111,23 @@ it.each([true, false])("announces an initial refused send without repeating the 
   expect(show("ready", "SYNCED")).toBe("Spremljeno na poslužitelju.");
 });
 
+it("announces a late local confirmation even when a stopped recorder stays at ERROR", () => {
+  const show = (phase: string, confirmed: boolean) => {
+    read.phase = phase;
+    read.state = "ERROR";
+    read.localOnError = confirmed;
+    act(() => root.render(<StatusBarLive evidence online />));
+    return host.querySelector('[role="status"]')!;
+  };
+  const region = show("loading", false);
+  expect(show("ready", false).textContent).toBe("");
+  expect(show("ready", true)).toBe(region);
+  expect(region.textContent).toBe("Slanje je zaustavljeno. Tekst je na uređaju.");
+  const confirmation = region.firstChild;
+  expect(show("ready", true).firstChild).toBe(confirmation);
+  expect(show("ready", false).textContent).toBe(t.levels.error.body);
+});
+
 it("preserves the stopped-send announcement when the device copy is confirmed", () => {
   read.state = "SYNCING";
   act(() => root.render(<StatusBarLive evidence online />));
