@@ -40,6 +40,10 @@ export function SearchStrategy({ documentId }: { documentId: string }) {
     if (!insertWorkPartBlocks(closeHistory(tr), pos, [paragraph.create(null, schema.text(text))])) {
       return setMessage(t.failed);
     }
+    // The split maps an endpoint at the last character to the end of the new
+    // paragraph. Both original endpoints still exist, including a backwards range.
+    tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
+    if (editor.state.storedMarks) tr.setStoredMarks(editor.state.storedMarks);
     const before = editor.state.doc;
     editor.view.dispatch(tr);
     if (editor.state.doc === before || editor.state.doc.nodeAt(pos)?.textContent !== text) return setMessage(t.failed);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { webcrypto } from "node:crypto";
 import { Editor } from "@tiptap/core";
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, TextSelection } from "@tiptap/pm/state";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -82,4 +82,19 @@ it.each(["readonly", "filter"])("keeps the draft and the work intact on %s refus
   expect(editor.state.doc.eq(before)).toBe(true);
   expect(fields()[0]?.value).toBe("Hrčak");
   expect(host.textContent).not.toContain(t.done);
+});
+
+it.each(["forward", "backward", "cursor"])("preserves a %s selection at the end of a paragraph", async (direction) => {
+  const { doc, tr } = editor.state;
+  const end = doc.child(0).nodeSize - 1;
+  const anchor = direction === "forward" ? 1 : end;
+  const head = direction === "backward" ? 1 : end;
+  const selection = TextSelection.create(doc, anchor, head);
+  editor.view.dispatch(tr.setSelection(selection));
+  await insert();
+  expect(editor.state.doc.childCount).toBe(3);
+  expect(editor.state.selection.toJSON()).toEqual(selection.toJSON());
+  expect(editor.commands.undo()).toBe(true);
+  expect(editor.state.doc.eq(doc)).toBe(true);
+  expect(editor.state.selection.toJSON()).toEqual(selection.toJSON());
 });
