@@ -725,7 +725,8 @@ export type CanonicalDocumentV4 = {
 };
 
 /** Document v5: the nodes of v4 with the fields marked "v5 only". */
-export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion"> & {
+export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
+  sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
 };
 
