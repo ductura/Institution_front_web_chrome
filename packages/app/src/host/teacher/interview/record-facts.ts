@@ -40,6 +40,7 @@ export async function readConversationReplay(active: () => ReceiptPin | null, ro
     receipt: pin, accept(items) { facts = items; },
   });
   return {
+    boundTo: (view: AbortSignal) => view === signal,
     get replay() { return current() ? replay : { kind: "signedOut" } as const; },
     links: () => replay.kind === "ok" && current() ? factLinks(pin, facts, role, base) : [],
   };

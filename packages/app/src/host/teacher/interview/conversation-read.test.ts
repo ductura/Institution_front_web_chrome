@@ -1,3 +1,4 @@
+import { conversationReview } from "./conversation-review";
 import { receiptFactsFor, receiptLookupFor } from "@/client/replay-record/submitted-replay";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -33,7 +34,7 @@ function response(body: unknown) {
   return reply;
 }
 
-async function fixture() {
+async function fixture(onEvidence?: () => void) {
   const record = await buildRecordV4([
     [insert("zora", "drop"), insert("😀abc"), insert("otok", "editor")],
     [insert("kiša"), insert("dan"), insert("puno veći unos")],
@@ -58,6 +59,7 @@ async function fixture() {
       return state.confirmed ? response({ state: "potvrdeno", receipt: state.confirmed }) : new Response(null, { status: 403 });
     }
     if (path === evidence) {
+      onEvidence?.();
       if (state.close) state.active = null;
       return response({
         replayFormat: REPLAY_PAGE_FORMAT, segmentCount: 2, head: record.head,
@@ -74,7 +76,8 @@ for (const role of ["student", "teacher"] as const) {
 
   it(role + " uses its existing authorised reads once and opens four exact pinned steps", async () => {
     const { state, signed, calls } = await fixture();
-    const result = await readConversationReplay(() => state.active, role, "/aplikacija", new AbortController().signal);
+    const review = conversationReview(3, { version: 3, kind: "approved", card: "Opis", notice: "Obavijest" });
+    const result = await readConversationReplay(() => state.active, role, "/aplikacija", review.signal);
     expect(calls).toEqual([...routes, evidence]);
     if (result?.replay.kind !== "ok") throw new Error(result?.replay.kind);
     expect(receiptFactsFor(result.replay.player, 2)).toBeNull();
@@ -86,7 +89,7 @@ for (const role of ["student", "teacher"] as const) {
       step, characters: step === 5 ? 3 : 4, source: step === 3 ? "editor" : "paste",
       href: `/aplikacija${path}/reprodukcija?iz=${origin}&promjena=${step}&predano=2`,
     })));
-    const render = () => renderToStaticMarkup(h(ConversationLinks, { preview: { kind: "example", read: result } }));
+    const render = () => renderToStaticMarkup(h(ConversationLinks, { preview: { review, read: result } }));
     const html = render();
     expect(html.match(/<a href=/g)).toHaveLength(4);
     expect(html).toContain("Korak 2 u zapisu, lijepljenje teksta");
@@ -104,6 +107,31 @@ for (const role of ["student", "teacher"] as const) {
     expect(render()).toBe("");
     state.active = signed;
     expect(result.links()).toEqual([]);
+    expect(calls).toEqual([...routes, evidence]);
+  });
+
+  it(role + " loses all four facts and the player on the first pause of this version", async () => {
+    const { state, calls } = await fixture();
+    const approved = { version: 3, kind: "approved", card: "Opis", notice: "Obavijest" };
+    const review = conversationReview(3, approved);
+    const result = await readConversationReplay(() => state.active, role, "", review.signal);
+    expect(result?.links()).toHaveLength(4);
+    expect(result?.boundTo(conversationReview(3, approved).signal)).toBe(false);
+    review.update({ version: 3, kind: "paused", notice: "Stanka" });
+    review.update(approved);
+    expect(result?.links()).toEqual([]);
+    expect(result?.replay.kind).toBe("signedOut");
+    expect(calls).toEqual([...routes, evidence]);
+  });
+
+  it(role + " drops an in-flight replay and sends no new request while paused", async () => {
+    const review = conversationReview(3, { version: 3, kind: "approved", card: "Opis", notice: "Obavijest" });
+    const { state, calls } = await fixture(() => review.update({ version: 3, kind: "paused", notice: "Stanka" }));
+    const read = () => readConversationReplay(() => state.active, role, "", review.signal);
+    const result = await read();
+    expect(result?.links()).toEqual([]);
+    expect(result?.replay.kind).toBe("signedOut");
+    expect(await read()).toBeNull();
     expect(calls).toEqual([...routes, evidence]);
   });
 

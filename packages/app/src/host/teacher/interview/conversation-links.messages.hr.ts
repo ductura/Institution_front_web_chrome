@@ -8,5 +8,6 @@ export const conversationLinks = {
   unit: "Znakovi se broje prema kodnim točkama Unicodea. Jedan vidljivi znak može sadržavati više kodnih točaka.",
   editor: "Umetnuti tekst može biti nova misao, dopuna ili preoblikovanje ranijeg teksta.",
   question: "Kako se ovaj dio teksta razvijao?",
+  withdrawn: "Prikaz koraka za razgovor povučen je.",
   paused: "Prikaz koraka za razgovor privremeno je zaustavljen.",
 } as const;
