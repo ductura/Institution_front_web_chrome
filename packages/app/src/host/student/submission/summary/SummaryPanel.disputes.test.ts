@@ -75,6 +75,24 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
     expect([...host.querySelectorAll("button")].filter((b) => b.textContent === "Ospori opis")).toHaveLength(5);
   });
 
+  it.each([
+    [403, "forbidden", false], [404, "not_found", false],
+    [403, "forbidden", true], [404, "not_found", true],
+  ] as const)("keeps events but offers no actions after %i %s (submitted %s)", async (status, code, submitted) => {
+    const { port, fetchImpl } = server(() => json(status, ERROR(code, status)));
+    const host = await mount({ ...base, submitted, disputes: { port, documentId: DOC },
+      confirmedWork: { documentId: DOC, revision: 3 } });
+    expect(gets(fetchImpl)).toHaveLength(1);
+    expect(eventText(host)).toHaveLength(5);
+    expect(host.querySelectorAll("[data-fact]")).toHaveLength(9);
+    expect(host.textContent).not.toContain("Ospori opis");
+    expect(host.textContent).not.toContain("Dopuni opis");
+    expect(host.textContent).not.toContain("Nema dopuna ni osporavanja.");
+    expect(host.textContent?.split("Za ovaj rad nije moguće otvoriti dopune i osporavanja.")).toHaveLength(2);
+    expect(marks(host)).toEqual([]);
+    expect(posts(fetchImpl)).toHaveLength(0);
+  });
+
   it("a failed read is said once, and the events read as they do without marks", async () => {
     const plain = eventText(await mount(base));
     act(() => root?.unmount());

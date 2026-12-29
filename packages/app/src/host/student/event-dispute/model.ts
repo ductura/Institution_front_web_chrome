@@ -44,11 +44,11 @@ export function marksOf(disputes: readonly EventDispute[], eventId: string): Eve
 export type DisputeLoad =
   | { readonly kind: "loading" }
   | { readonly kind: "ready"; readonly disputes: readonly EventDispute[] }
-  | { readonly kind: "error" | "signedOut" };
+  | { readonly kind: "error" | "forbidden" | "signedOut" };
 
 export function loadOf(outcome: DisputeListOutcome): DisputeLoad {
   if (outcome.kind === "ok") return { kind: "ready", disputes: outcome.disputes };
-  return { kind: outcome.kind === "signedOut" ? "signedOut" : "error" };
+  return { kind: outcome.kind === "unavailable" ? "error" : outcome.kind };
 }
 
 /** One send: the port decides; the screen keeps what it returns. The same text repeated after a lost answer keeps its key. */

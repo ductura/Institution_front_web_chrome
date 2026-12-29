@@ -41,6 +41,7 @@ export function EventDisputesProvider({ port, documentId, children }: { port: Ev
   const value = useMemo(() => ({ port, documentId, load, add }), [port, documentId, load, add]);
   return (
     <Disputes.Provider value={value}>
+      {load.kind === "forbidden" ? <p role="status">{text.restricted}</p> : null}
       {load.kind === "error" ? <p role="status">{text.loadError}</p> : null}
       {children}
     </Disputes.Provider>
@@ -56,8 +57,8 @@ export function EventDisputeSlot({ eventId, role }: { eventId: string; role: "st
   if (ctx === null) throw new Error("EventDisputeSlot needs EventDisputesProvider");
   const { port, documentId, load, add } = ctx;
   const marks = load.kind === "ready" ? marksOf(load.disputes, eventId) : [];
-  // Without a read the student can still write: the answer to the send says what happened.
-  const canAct = role === "student" && load.kind !== "loading";
+  // A transient failure still permits an attempt. A refusal (403 or 404) does not.
+  const canAct = role === "student" && (load.kind === "ready" || load.kind === "error");
   return (
     <EventDispute labels={eventDisputeLabels} marks={marks} canAct={canAct} max={DISPUTE_MAX}
       onSubmit={async (kind, body) => {
