@@ -130,7 +130,11 @@ it.each(["student","teacher","admin","operator","network_engineer","app_admin"] 
   const host = document.createElement("main");
   document.body.append(host);
   const role = selected==="student"||selected==="teacher"||selected==="admin" ? selected : null;
-  const value = { role, accounts:role?[]:[selected], base:"/aplikacija", page:{path:"/profil"} } as HostValue;
+  const value: HostValue = {
+    role, institution:null, base:"/aplikacija",
+    accounts:selected==="operator"||selected==="network_engineer"||selected==="app_admin" ? [selected] : [],
+    page:{path:"/profil",label:"Profil",kind:"pending",roles:[]},
+  };
   root = createRoot(host);
   const show = async (section: string | null) => {
     await act(async () => root.render(h(HostContext.Provider,{value},
