@@ -4,6 +4,7 @@ import { Button, Card, DataTable, Dialog, LinkArrow, PageFrame, PageState, TextA
 import { useEffect, useState, type ReactNode } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { interviewCriterion } from "../../shared/interview-criterion.hr";
 import { NotFoundState } from "../../states/States";
 import frameStyles from "../shell/teacher-frame.module.css";
 import stack from "../work/card-stack.module.css";
@@ -12,10 +13,12 @@ import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQu
 import SuggestQuestions from "./SuggestQuestions";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
 
-function questionCell({ questionText, closing }: InterviewQuestion) {
+function questionCell({ questionText, closing, criterion }: InterviewQuestion) {
+  const label = interviewCriterion(criterion);
   return (
     <div className={stack.stack} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
       <div>{questionText}</div>
+      {label && <div>{label}</div>}
       {closing && (
         <>
           <div>
