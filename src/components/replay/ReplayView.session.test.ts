@@ -9,6 +9,7 @@ import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { buildRecord, jcsOf, recordSchema as schema, startNode as start } from "@/client/replay-record/replay-record.fixture";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { printAttempts, SESSION_RETRY } from "@/components/session-retry";
+import ReplayView from "./ReplayView";
 
 /**
  * The real ReplayView when its session ends (QA FAIL c.6796519106 on #1937):
@@ -172,7 +173,6 @@ async function mount(withChannel = false) {
   load.current = null;
   FakeChannel.open = [];
   body = installDom(withChannel);
-  const { default: ReplayView } = await import("./ReplayView");
   root = createRoot(body as never);
   await act(async () => {
     root.render(createElement(ReplayView, { documentId: "doc-test-z1", session: { tag: "sesijaA", at: 1 }, student: true }));
