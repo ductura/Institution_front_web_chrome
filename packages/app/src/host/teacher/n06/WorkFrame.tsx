@@ -33,9 +33,9 @@ const ALWAYS = (): boolean => true;
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, planRevision, current = ALWAYS, onAccessLost, liveSubmitted = false, liveEnded = false, resumeReturnedWork, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
+export default function WorkFrame({ documentId, planRevision, current = ALWAYS, onAccessLost, liveSubmitted = false, liveEnded = false, resumeReturnedWork, gaps, deadlinePassed: given = null, started = true, text: body, aside: tools, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
   planRevision?: number | null; documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
-  text: ReactNode; aside: ReactNode;
+  text: ReactNode; aside: ReactNode | ((facts: Facts | null) => ReactNode);
   onAccessLost?: (reason: WorkAccessLost) => void;
   liveSubmitted?: boolean; liveEnded?: boolean; resumeReturnedWork?: (round: number) => void;
   /** The long explanatory cards (summary, origin map, record limits, sources): under the text on a wide screen, after the aside on a narrow one. */
@@ -100,6 +100,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   if (denied) return <WorkPage back={backHref} backLabel={text.backToCourses}><p role="alert">{t.liveView.connection[denied]}</p></WorkPage>;
   if (liveEnded) return <WorkPage back={backHref} backLabel={text.backToCourses}>{slots.connection}{body}</WorkPage>;
   if (read === null) return <WorkPage back={backHref} backLabel={text.backToCourses}><Skeleton label={text.loading} /></WorkPage>;
+  const aside = typeof tools === "function" ? tools(read.kind === "ready" && !stale && current() ? read.facts : null) : tools;
   const reader = layout(<>
     <div className={styles.main}>{slots.connection}{sheet}</div>
     <aside className={styles.aside}>{slots.comments}{aside}{slots.changes}</aside>

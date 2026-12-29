@@ -3,6 +3,7 @@ export const criterionPassagesHr = {
   add: "Dodaj odlomke",
   edit: "Uredi odlomke",
   open: (action: string, title: string): string => `${action} uz kriterij ${title}`,
+  newTab: "Nastanak odlomka otvara se u novoj kartici. Rubrika ostaje otvorena ovdje.",
   replay: "Nastanak odlomka",
   replayOf: (n: number | null): string => (n === null ? "Nastanak odlomka koji više nije u radu" : `Nastanak odlomka ${n}`),
   gone: "Odlomak više nije u prikazanom radu.",

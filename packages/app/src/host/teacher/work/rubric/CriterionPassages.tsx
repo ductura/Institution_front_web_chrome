@@ -2,7 +2,7 @@
 
 // OC-50: from a criterion to the paragraphs it is judged by, and from each to how it came about in the replay.
 import { Button, Checkbox, Dialog, TextField } from "@ductura/ui";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { textBlocksOfDocument, type TextBlock } from "../../../shared/provenance/marked-text";
 import { pinReplay, replayLink } from "../../../shared/replay-entry/entry";
@@ -34,23 +34,32 @@ const brief = (text: string, max: number): string => {
   return points.length <= max ? points.join("") : `${points.slice(0, max).join("").replace(/[\s.,;:!?]*\s\S*$/u, "")}…`;
 };
 
-export function CriterionPassages({ passages, criterionId, title, documentId, call, workHref, revision, shown, onSessionEnd }: {
-  passages: Passages; criterionId: string; title: string; documentId: string; call: Call; workHref: string; shown: string | null | undefined;
+export function CriterionPassages({ canReplay, passages, criterionId, title, documentId, call, workHref, revision, shown, onSessionEnd }: {
+  canReplay: boolean; passages: Passages; criterionId: string; title: string; documentId: string; call: Call; workHref: string; shown: string | null | undefined;
   /** The submitted version on screen, so the replay opens the record of that version; null for a text still being written. */ revision: number | null; onSessionEnd?: (() => void) | undefined;
 }) {
   // Capture the submission when the picker opens. A new submission can reuse the very same revision.
   const [bound, setBound] = useState<string | null | undefined>(undefined);
+  const notice = useId();
   const { read, blocks } = passages;
   if (read?.kind !== "ready" || blocks === null) return null;
   const ids = read.links.get(criterionId);
   if (ids === undefined) return <p role="status">{t.otherVersion}</p>;
+  const path = workHref + "/reprodukcija";
+  const linked = linkedOf(blocks, ids).map(p => {
+    const link = replayLink(path, "work", { kind: "paragraph", id: p.id });
+    // replayLink falls back to the whole work if it cannot represent a target.
+    const href = canReplay && link !== path && /^\/(?!\/)[^?#\\]+$/.test(path) ? pinReplay(link, revision ?? undefined) : null;
+    return { ...p, href };
+  });
   const action = ids.length === 0 ? t.add : t.edit;
   return (
     <div className={css.passages} data-criterion-passages={criterionId}>
-      {ids.length > 0 && <ul aria-label={t.label(title)}>{linkedOf(blocks, ids).map((p) => (
+      {linked.some(p => p.href) && <small id={notice}>{t.newTab}</small>}
+      {ids.length > 0 && <ul aria-label={t.label(title)}>{linked.map((p) => (
         <li key={p.id}>
           <span>{p.text === null ? t.gone : brief(p.text, 90)}</span>
-          <a href={pinReplay(replayLink(`${workHref}/reprodukcija`, "work", { kind: "paragraph", id: p.id }), revision ?? undefined)} aria-label={t.replayOf(p.ordinal)}>{t.replay}</a>
+          {p.href && <a href={p.href} target="_blank" rel="noopener noreferrer" aria-describedby={notice} aria-label={t.replayOf(p.ordinal)}>{t.replay}</a>}
         </li>
       ))}</ul>}
       <Button type="button" tone="secondary" aria-label={t.open(action, title)} disabled={shown === undefined} onClick={() => setBound(shown)}>{action}</Button>
