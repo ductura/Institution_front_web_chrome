@@ -65,3 +65,17 @@ it.each(["paste", "import", "assistant"] as const)("leaves the reason open befor
   }
   expect(html).not.toMatch(/<input|<button|<select|vjerojatn|sumnj|prevar|prepisa|kršenj/i);
 });
+
+it.each([
+  ["paste", "zalijepljen"],
+  ["import", "uvezen"],
+  ["assistant", "prenesen iz AI pomoćnika"],
+] as const)("limits the %s label to the insertion before listing possible explanations", (fact, label) => {
+  const html = renderToStaticMarkup(createElement(OpenReading, { fact }));
+  expect(html).toContain("Dodani tekst označen je kao " + label + ".");
+  expect(html).toContain(t.scope);
+  expect(t.scope).toContain("samo ako je sav njegov tekst dodan ovom promjenom");
+  expect(t.scope).toContain("ne vidi kako su uneseni dijelovi dodani prije ili poslije");
+  expect(html.indexOf(label)).toBeLessThan(html.indexOf(t.scope));
+  expect(html.indexOf(t.scope)).toBeLessThan(html.indexOf(t.explanations));
+});
