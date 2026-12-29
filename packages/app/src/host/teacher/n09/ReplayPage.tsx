@@ -72,6 +72,7 @@ import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alig
 import { CAPTION_SECONDS, captionOf, captionReview, sentences } from "./captioned";
 import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
+import { formulaChange } from "./FormulaChange";
 import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
@@ -1040,6 +1041,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
     : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
     : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
+  const formulas = useMemo(() => !change || held || peeking || without !== null ? null : formulaChange(priorNodes, nodes),
+    [change, held, peeking, without, priorNodes, nodes]);
   const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
   const marked = !change || held || peeking || without !== null ? undefined : displayTexts.get(n)?.marked;
   const spoken = change === null ? t.startLive : held ? "" : marked ? (trackFocused ? "" : marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
@@ -1586,7 +1589,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       </div>
       </div>
       <div id="tijek" className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
-        <Panel chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+        <Panel formulas={formulas} chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
