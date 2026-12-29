@@ -19,7 +19,7 @@ vi.mock("../../../../../../../src/client/api", async (actual) => ({
   ...(await actual<object>()),
   createApi: () => async (route: string) => {
     calls.push(route);
-    return route in answers ? { ok: true, status: 200, body: answers[route] } : { ok: false, status: 503, code: "unavailable" };
+    return route in answers ? { ok: true, status: 200, body: await answers[route] } : { ok: false, status: 503, code: "unavailable" };
   },
 }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -76,6 +76,53 @@ describe("the row after the deadline", () => {
     await pass(60_010);
     expect(note()).toBe(SAID);
     expect(calls).toHaveLength(2);
+  });
+
+  it.each([-50, 0, 50])("checks the receipt time for a late exception answered at expiry %d ms", async (offset) => {
+    let finish!: (value: unknown) => void;
+    const pending = new Promise((resolve) => { finish = resolve; });
+    answers = { ...rule(false), "student.late-exceptions.get": pending };
+    const note = await mount(new Date(Date.parse(UNTIL) - 100).toISOString());
+    await pass(100 + offset);
+    await act(async () => { finish({ exceptions: [{ untilAt: UNTIL }] }); });
+    expect(note()).toBe(offset < 0 ? SAID : null);
+    expect(calls).toHaveLength(2);
+    if (offset < 0) {
+      await pass(-offset);
+      expect(note()).toBeNull();
+    }
+  });
+
+  it("drops the previous exception even while a refresh is pending", async () => {
+    answers = rule(false, UNTIL);
+    const note = await mount(AFTER);
+    expect(note()).toBe(SAID);
+    answers = { ...rule(false), "student.late-exceptions.get": new Promise(() => {}) };
+    await pass(Date.parse(UNTIL) - Date.parse(AFTER) + 1);
+    expect(note()).toBeNull();
+    expect(document.querySelector("a")?.getAttribute("aria-label")).not.toContain(SAID);
+  });
+
+  it.each([true, false])("reads the late rule (%s) when deadline history arrives after an extension", async (allowed) => {
+    let finish!: (value: unknown) => void;
+    answers = { ...rule(allowed), "student.deadline-history.get": new Promise((resolve) => { finish = resolve; }) };
+    const note = await mount(AFTER, UNTIL);
+    expect(calls).toEqual(["student.deadline-history.get"]);
+    await pass(Date.parse(UNTIL) - Date.parse(AFTER) + 50);
+    await act(async () => { finish({ extensions: [{ scope: "one", dueAt: UNTIL, createdAt: AFTER }] }); });
+    expect(calls).toEqual(["student.deadline-history.get", "student.assignment-late-submission.get", "student.late-exceptions.get"]);
+    expect(note()).toBe(allowed ? SAID : null);
+  });
+
+  it("does not start late reads for a row removed while history was pending", async () => {
+    let finish!: (value: unknown) => void;
+    answers = { ...rule(true), "student.deadline-history.get": new Promise((resolve) => { finish = resolve; }) };
+    await mount(AFTER, UNTIL);
+    act(() => root?.unmount());
+    root = null;
+    await pass(Date.parse(UNTIL) - Date.parse(AFTER) + 10);
+    await act(async () => { finish({ extensions: [] }); });
+    expect(calls).toEqual(["student.deadline-history.get"]);
   });
 
   it("waits for the student's extended deadline", async () => {
