@@ -19,17 +19,19 @@ const narrowed = (a: View, b: View) => a.scoped !== b.scoped || a.only !== b.onl
   || a.portion?.steps.join() !== b.portion?.steps.join() || [...a.filter].sort().join() !== [...b.filter].sort().join();
 
 /** One step to a neighbouring change moves the current view; a jump or another narrowing leaves the earlier one behind. */
-function left(a: View, b: View, steps: readonly number[]): boolean {
-  if (narrowed(a, b)) return true;
+function jumped(a: View, b: View, steps: readonly number[]): boolean {
   const from = steps.indexOf(a.n), to = steps.indexOf(b.n);
   return from >= 0 && to >= 0 ? Math.abs(to - from) > 1 : Math.abs(b.n - a.n) > 1;
 }
 
 /** `playing` follows the playback without keeping where it passed. */
 export function seeView<T extends ViewTrail>(trail: T, next: View, steps: readonly number[], playing: boolean, now: number): ViewTrail {
-  if (playing || !left(trail.current, next, steps)) return { ...trail, current: next };
-  if (now - trail.leftAt < SETTLE_MS) return { ...trail, current: next, leftAt: now };
-  return { past: [...trail.past, trail.current].slice(-KEPT), current: next, leftAt: now };
+  const changedScope = narrowed(trail.current, next);
+  if (playing || (!changedScope && !jumped(trail.current, next, steps))) return { ...trail, current: next };
+  // Only consecutive position jumps can be part of a drag. A filter
+  // change is its own decision and may itself be where a drag starts.
+  if (!changedScope && now - trail.leftAt < SETTLE_MS) return { ...trail, current: next, leftAt: now };
+  return { past: [...trail.past, trail.current].slice(-KEPT), current: next, leftAt: changedScope ? -Infinity : now };
 }
 
 export function previousView(trail: ViewTrail): { view: View; trail: ViewTrail } | null {
