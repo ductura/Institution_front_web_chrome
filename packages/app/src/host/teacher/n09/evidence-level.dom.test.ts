@@ -56,7 +56,11 @@ it.each(kinds)("a source added to the work: %s", (evidenceKind) => {
   const host = render(h(SourceHistory, { record, events: sourceEvents(record, (step) => step), onOpen: vi.fn() }));
   open(host);
   expect(host.querySelector("li button")!.textContent).toBe(m.sourceAction(1, true, 1));
-  expect(host.querySelector("li small")?.textContent).toBe(evidenceKind && eventMessages.level(evidenceKind));
+  const row = host.querySelector("li")!;
+  expect(row.textContent!.includes("Vrsta dokaza")).toBe(evidenceKind !== undefined);
+  expect([...row.querySelectorAll("small")].map(note => note.textContent)).toEqual(
+    evidenceKind ? [eventMessages.level(evidenceKind), eventMessages.noArrival] : [eventMessages.noArrival],
+  );
 });
 
 it("a step of one sentence takes the level the replay gives for that change", () => {
