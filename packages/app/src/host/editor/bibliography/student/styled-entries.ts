@@ -20,6 +20,8 @@ import {
 import { citationStyleOf, DEFAULT_STYLE_ID, styleNameOf, type StyleId } from "../../citation-styles/catalog";
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import type { InstitutionStyleRead } from "../../citation-styles/use-institution-style";
+import { tiptapToCanonicalV5 } from "../../../../../../editor-core/src/editor/interop-v4";
+import { basicDocumentV5 } from "../../sources-mention/basic-references-v5";
 import { withVia } from "../../sources-mention/citation-text";
 
 type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: readonly Json[] };
@@ -27,6 +29,7 @@ type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: readonl
 export type StyledEntry = { sourceId: string; text: string; number?: number };
 export type StyledCitation = { index: number; sourceId: string; text: string };
 export type StyledLiterature = {
+  basic?: boolean;
   /** Cited sources only, in the order of the style (alphabetical, or by first citation for numeric styles). */
   entries: StyledEntry[];
   /** Every citation of a known source, in text order. */
@@ -174,6 +177,17 @@ export function entryOfSource(doc: Json | null | undefined, style: CitationStyle
   return source ? safely(() => formatBibliographyEntry(source, style)) : null;
 }
 
+export function submittedReferences(doc: Json) {
+  if (!doc.content?.every(node => typeof node.attrs?.nodeId === "string")) return null;
+  try {
+    const candidate = tiptapToCanonicalV5(doc, () => { throw new Error("Missing block id"); });
+    return candidate.ok ? basicDocumentV5(candidate.doc, false) : null;
+  } catch {
+    // An unfinished edit can still be shown by the tolerant list below.
+    return null;
+  }
+}
+
 /** The list and the in-text citations of a document (ProseMirror JSON) in `style`. */
 export function styledLiterature(doc: Json | null | undefined, style: CitationStyle): StyledLiterature {
   const rawSources = Array.isArray(doc?.attrs?.sources) ? (doc.attrs.sources as unknown[]) : [];
@@ -182,6 +196,23 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
     if (typeof item !== "object" || item === null) continue;
     const raw = item as Record<string, unknown>;
     if (typeof raw.id === "string" && !byId.has(raw.id)) byId.set(raw.id, raw);
+  }
+  // The legacy formatter can only print one source per atom. Use the same
+  // fallback as the submitted work for a validated V5 source or grouped atom.
+  if (doc && rawSources.length > 0) {
+    const basic = submittedReferences(doc);
+    if (basic) {
+      const entries = [...basic.numbers].map(([sourceId, number]) => ({ sourceId, number, text: basic.literature[number - 1]! }));
+      const unformatted = entries.filter(entry => !toSource(byId.get(entry.sourceId)!)).map(entry => entry.sourceId);
+      const orphanCitations = basic.body.reduce((count, node) =>
+        count + [node, ...(node.also ?? [])].filter(part => !byId.has(part.sourceId)).length, 0);
+      // The editor assigns positions only to citation atoms in the body.
+      // Footnote citations participate in the literature but never advance this index.
+      const citations = basic.body.map((node, index) => ({
+        sourceId: node.sourceId, index, text: basic.citations.get(node)!,
+      }));
+      return { entries, citations, unformatted, orphanCitations, basic: true };
+    }
   }
   const cites = citationsOf(doc);
   let orphanCitations = 0;
@@ -239,7 +270,7 @@ export type SheetEntry = StyledEntry & { uncited?: true };
  * only: every export keeps reading `entries`. They have no number and no year letter, and never change those of the
  * cited ones; a numeric style has no place for them before the first citation, so they follow the numbered list.
  */
-export function sheetEntries(doc: Json | null | undefined, style: CitationStyle, { entries, unformatted }: StyledLiterature): SheetEntry[] {
+export function sheetEntries(doc: Json | null | undefined, style: CitationStyle, { entries, unformatted, basic }: StyledLiterature): SheetEntry[] {
   const raws = Array.isArray(doc?.attrs?.sources) ? (doc.attrs.sources as unknown[]) : [];
   const cited = new Set([...entries.map((entry) => entry.sourceId), ...unformatted]);
   const all = new Map<string, Source>();
@@ -254,7 +285,7 @@ export function sheetEntries(doc: Json | null | undefined, style: CitationStyle,
     if (line !== null) waiting.set(sourceId, { sourceId, text: line, uncited: true });
   }
   if (waiting.size === 0) return entries;
-  if (style.style === "numeric") return [...entries, ...waiting.values()];
+  if (basic || style.style === "numeric") return [...entries, ...waiting.values()];
   const listed = entries[Symbol.iterator]();
   const known = new Set(entries.map((entry) => entry.sourceId));
   // The cited lines keep the order the list gives them; a source not cited yet goes between them by the same order.

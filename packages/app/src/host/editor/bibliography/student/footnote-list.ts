@@ -5,6 +5,7 @@
  */
 import { deriveFootnoteNotes, type FootnoteNote } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type { CitationStyle } from "../../../../../../editor-core/src/document/citation/index.ts";
+import { basicDocumentV5 } from "../../sources-mention/basic-references-v5";
 import { tiptapToCanonicalV3 } from "../../../../../../editor-core/src/editor/interop-v3.ts";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../../editor-core/src/editor/interop-v4.ts";
 
@@ -21,6 +22,10 @@ export function footnoteList(json: unknown, style: CitationStyle): FootnoteList 
     // ED-OGL-POPISI: a v5 work (list levels, strike, align) projects as v5; the notes read the same fields.
     const v4 = ((read) => read.ok ? read : tiptapToCanonicalV5(json))(tiptapToCanonicalV4(json));
     if (!v4.ok) return { kind: "unavailable" };
+    if (v4.doc.schemaVersion === 5) {
+      const basic = basicDocumentV5(v4.doc, true);
+      if (basic) return { kind: "notes", notes: basic.footnotes.map((text, i) => ({ number: i + 1, kind: "plain", text })) };
+    }
     const doc = { ...v4.doc, nodes: v4.doc.nodes.flatMap((node) => node.type === "box" ? node.children : [node]) };
     return { kind: "notes", notes: deriveFootnoteNotes(doc as unknown as Parameters<typeof deriveFootnoteNotes>[0], style) };
   } catch {

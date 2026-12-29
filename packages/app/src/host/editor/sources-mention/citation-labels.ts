@@ -14,7 +14,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { FOOTNOTE_CITED } from "../../../../../editor-core/src/editor/paste-citations.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
-import { styledLiterature } from "../bibliography/student/styled-entries";
+import { styledLiterature, submittedReferences } from "../bibliography/student/styled-entries";
 import { citationStyleOf } from "../citation-styles/catalog";
 import { drawnCitations, joinedCitations, MISSING_SOURCE } from "./citation-text";
 import { citationsInFootnote } from "./footnote-citations";
@@ -63,7 +63,9 @@ export function citationPreview(state: EditorState, range: NonNullable<ReturnTyp
   return { text: start.startsWith("(") && !start.endsWith(")") ? `${start})` : start, styleName: shown.name };
 }
 
-const citeKey = (attrs: { readonly sourceId?: unknown; readonly locator?: unknown; readonly via?: unknown }) => JSON.stringify([attrs.sourceId, attrs.locator ?? null, attrs.via ?? null]);
+type CitedAttrs = Readonly<Partial<Record<"sourceId" | "locator" | "via" | "locatorKind" | "prefix" | "suffix" | "suppressAuthor" | "also", unknown>>>;
+const citeFields = (attrs: CitedAttrs) => [attrs.sourceId, attrs.locator, attrs.via, attrs.locatorKind, attrs.prefix, attrs.suffix, attrs.suppressAuthor];
+const citeKey = (attrs: CitedAttrs) => JSON.stringify([citeFields(attrs), Array.isArray(attrs.also) ? attrs.also.map(citeFields) : []]);
 
 /**
  * The whole text of every citation of `doc` by its attributes, each with its own brackets; a source with no text is left out.
@@ -80,6 +82,12 @@ function citationTexts(doc: PmNode, style: CitationStyle): Map<string, string> {
   });
   const worded: CitationStyle = style.style === "numeric" ? { ...citationStyleOf("apa")!, yearLetters: false } : style;
   const json = doc.toJSON();
+  const basic = submittedReferences(json);
+  if (basic) {
+    const texts = new Map<string, string>();
+    for (const [node, text] of basic.citations) if (node.type === "citation") texts.set(citeKey(node), text);
+    return texts;
+  }
   const texts = new Map(styledLiterature(json, worded).citations.map(({ index, text }) => [keys[index]!, text]));
   if (inNotes.length === 0) return texts;
   const all = { ...json, content: [...json.content, { type: "paragraph", content: inNotes.map((attrs) => ({ type: "citation", attrs })) }] };

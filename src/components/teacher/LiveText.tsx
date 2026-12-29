@@ -25,7 +25,8 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import type { CanonicalDocumentV4Plus, DocumentNode, DocumentSource } from "@/domain/document";
+import type { CanonicalDocumentV4Plus, DocumentNode } from "@/domain/document";
+import { citedSourcesOf, type DocumentSourceV5 } from "../../../packages/editor-core/src/document/document/schema";
 import { footnoteWords } from "../../../packages/editor-core/src/document/citation/footnote-words";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -83,9 +84,10 @@ export function openMarks(placed: readonly PlacedThread[]): TextRange[] {
 }
 
 /** How a source is named in a citation: authors and year, as the version history names it. */
-function sourceName(sources: readonly DocumentSource[], sourceId: string): string {
+function sourceName(sources: readonly DocumentSourceV5[], sourceId: string): string {
   const source = sources.find((s) => s.id === sourceId);
   if (!source) return t.citationUnknown;
+  if (!source.authors?.length || source.year === undefined) return source.title;
   const names = source.authors.map((a) => (a.kind === "person" ? a.family : a.name)).filter(Boolean).join(", ");
   return [names, String(source.year)].filter(Boolean).join(" ");
 }
@@ -93,7 +95,17 @@ function sourceName(sources: readonly DocumentSource[], sourceId: string): strin
 /** The words an atom of a v3 text reads as, in its place (INT-26); the history's own forms. */
 export function atomLabel(atom: LiveAtom, doc: LiveTextDocument): string {
   const sources = doc.schemaVersion === 1 ? [] : doc.sources;
-  const cite = ({ sourceId, locator }: Extract<LiveAtom, { type: "citation" }>) => `[${sourceName(sources, sourceId)}${locator ? `, ${locator}` : ""}]`;
+  const cite = (citation: Extract<LiveAtom, { type: "citation" }>) => {
+    if (doc.schemaVersion !== 5) return `[${sourceName(sources, citation.sourceId)}${citation.locator ? `, ${citation.locator}` : ""}]`;
+    const units = { page: "str.", chapter: "pogl.", article: "čl.", paragraph: "st.", point: "t." };
+    return "[" + citedSourcesOf(citation).map(part => {
+      const shown = part.suppressAuthor ? sources.find(s => s.id === part.sourceId)?.title ?? t.citationUnknown
+        : sourceName(sources, part.sourceId);
+      const label = part.via ? part.via + ", cit. prema " + shown : shown;
+      const at = part.locator && units[part.locatorKind ?? "page"] + " " + part.locator;
+      return [part.prefix, label, at, part.suffix].filter(Boolean).join(" ");
+    }).join("; ") + "]";
+  };
   if (atom.type === "footnote") return ` [${t.footnote}: ${footnoteWords(atom, cite)}]`;
   if (atom.type === "citation") return ` ${cite(atom)}`;
   const target = doc.nodes.find((n) => n.id === atom.targetId);
