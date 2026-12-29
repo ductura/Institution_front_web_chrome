@@ -1,4 +1,3 @@
-
 export type ScientificAreaId="general"|"prirodne"|"tehnicke"|"biomedicina"|"biotehnicke"|"drustvene"|"humanisticke"|"umjetnicko"|"interdisciplinarno";
 export type PilotDisciplineId="economics"|"law"|"psychology"|"mechanical"|"history"|"computing";
 export type MethodologyId="unknown"|"literature_review"|"survey_quantitative"|"qualitative_interview"|"case_study"|"legal_analysis"|"engineering_design"|"software_artifact";
@@ -13,4 +12,4 @@ export interface CopilotRule{id:string;version:string;kind:string;severity:"impo
 export interface Keyword{stem:string;weight:number}
 export interface DisciplinePack{packId:string;version:string;area:ScientificAreaId;discipline?:PilotDisciplineId;extends?:string;keywords?:Keyword[];methodologyKeywords?:Partial<Record<MethodologyId,Keyword[]>>;rules:CopilotRule[]}
 export interface Suggestion{ruleId:string;ruleVersion:string;packId:string;packVersion:string;chapterId:string|null;anchor:{block:string;start:number;end:number}|null;titleHr:string;messageHr:string;whyHr:string;severity:string;action:string;specificity:number}
-export interface CopilotOutput{packVersions:Record<string,string>;rulesetHash:string;activeArea:ScientificAreaId|null;activeDisciplines:PilotDisciplineId[];detectionStatus:"confident"|"interdisciplinary"|"uncertain"|"manual";detectionScores:{id:string;score:number}[];methodology:MethodologyId;phase:WritingPhase;suggestions:Suggestion[];hiddenCount:number;configVersion:string}
+export interface CopilotOutput{packVersions:Record<string,string>;rulesetHash:string;activeArea:ScientificAreaId|null;activeDisciplines:PilotDisciplineId[];detectionStatus:"confident"|"interdisciplinary"|"uncertain"|"manual";detectionScores:{id:string;score:number}[];methodology:MethodologyId;phase:WritingPhase;suggestions:Suggestion[];allSuggestions?:Suggestion[];hiddenCount:number;configVersion:string}

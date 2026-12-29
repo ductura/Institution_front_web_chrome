@@ -236,7 +236,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
       onTodoDone={(id, done) => keepNotes(withTodoDone(workNotes, entry.key, id, done))}
       onTodoRemove={(id) => keepNotes(withTodoRemoved(workNotes, entry.key, id))}
       onMarkDone={() => { setStates({ ...states, [entry.key]: "done" }); setMessage(t.chapter.saved); }}
-      onJump={(id) => { goToHeading(editor, id); }} />
+      onJump={(id) => { goToHeading(editor, id); }}
+      copilot={live ? { workId, title: thread.question || entry.title } : undefined} />
   );
   const inlineMenu = menu && Boolean(menuAnchor.current?.closest("dialog[data-drawer-side]"));
   return (

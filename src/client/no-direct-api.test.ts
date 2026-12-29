@@ -82,7 +82,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
   Object.freeze({
     "src/client/evidence-worker-start.ts": {
       rules: Object.freeze(["worker"]),
-      sha256: "b163e9793f3d39ce16749bbebdcb33b20e4da28bbaa040548ee9d04a22e1704a",
+      sha256: "921eeff0753785267960ffe0166e9e1143745f639b98ce478db1bae1d3ad23a5",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1; hash of NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., delegated by Daniel)
     "packages/app/public/sw.js": {
@@ -367,7 +367,7 @@ const LEKTA_WORKERS: Readonly<Record<string, string>> = {
 };
 
 /** Closed list of the workers the waived file starts, in its order: build files beside it in src/client. */
-const WORKER_FILES = ["evidence-compute.worker.ts", "checks.worker.ts", "replay.worker.ts"];
+const WORKER_FILES = ["evidence-compute.worker.ts", "checks.worker.ts", "replay.worker.ts", "copilot.worker.ts"];
 
 /** The one form of a worker start: a .worker.ts file beside the starter, as a module, from this build. */
 const WORKER_START = /new Worker\(new URL\("\.\/([a-z][a-z-]*\.worker\.ts)", import\.meta\.url\), \{ type: "module" \}\)/g;

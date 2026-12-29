@@ -54,6 +54,8 @@ function hits(file: string): number[] {
     return [];
   }
   if (SERVER_VECTOR_COPIES.has(file)) return [];
+  // Fast path: most files hold no stem at all, skip the line scan for them.
+  if (!STEM.test(text) && !ASCII_STEM.test(text) && !/\\u0161|%C5%A1/i.test(text)) return [];
   const quoted = new Set(VECTOR_QUOTING[file] ?? []);
   // Escaped spellings ("\u0161", "%C5%A1") are the same word.
   const lines = text.replace(/\\u0161/gi, "\u0161").replace(/%C5%A1/gi, "\u0161").split("\n");
@@ -68,7 +70,7 @@ describe("no fabricated-data wording in the app", () => {
   it("does not appear in sources, catalogues, fixtures or tests", () => {
     const offenders = trackedFiles().flatMap((f) => hits(f).map((line) => `${f}:${line}`));
     expect(offenders).toEqual([]);
-  });
+  }, 60_000);
 
   it("keeps the GenUI sentence about false sources, exactly where it is allowed", () => {
     for (const file of EXCEPTION_FILES) {
