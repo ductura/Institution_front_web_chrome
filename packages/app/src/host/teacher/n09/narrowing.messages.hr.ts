@@ -4,7 +4,14 @@ import { pluralHr } from "@/lib/i18n/hr";
 
 export const narrowingMessages = {
   open: "Pronađi trenutak promjene",
-  intro: "Zapamtite što tražite u odlomku. Za svako stanje odgovorite je li to već tu.",
+  intro: "Odaberite dva stanja i provjerite njihove tekstove. Zatim odgovorite gdje se između njih već vidi ono što tražite.",
+  without: "Ranije stanje bez traženog obilježja",
+  having: "Kasnije stanje s traženim obilježjem",
+  before: (n: number) => `Prije promjene ${n}`,
+  after: (n: number) => `Nakon promjene ${n}`,
+  order: "Drugo stanje mora biti kasnije od prvoga.",
+  start: "Suzi izbor",
+  mismatch: "Tekst prije ove promjene razlikuje se od prethodnog stanja. Točan trenutak promjene nije poznat.",
   state: (index: number) => `Odlomak nakon promjene ${index}`,
   none: "Odlomak je tada bio prazan.",
   yes: "Već je tu",
