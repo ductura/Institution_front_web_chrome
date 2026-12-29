@@ -1,3 +1,4 @@
+import { MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
 import { parseDecimalText } from "../../../../../editor-core/src/sheet/formula/number";
 import { tableHr as t } from "./messages.hr";
 import { CHART_COLORS } from "./table-fills.ts";
@@ -7,7 +8,7 @@ export type ChartData = {
   xTitle?: string;
   yTitle?: string;
   labels: string[];
-  series: { name: string; values: number[] }[];
+  series: { name: string; trend: string; values: number[] }[];
 };
 
 function numberOf(cell: string | undefined): number | null {
@@ -31,6 +32,47 @@ function valueTitle(headings: string[]): string | undefined {
   return /^(?:%|‰|€|EUR|°[CF]|[kMGTcmnµμ]?(?:g|m|s|L|l|A|V|W|Hz|Pa|J|N|K|mol|h|min)(?:[²³])?(?:\/(?:s|h|m|kg|L|l)[²³]?)?)$/u.test(unit) ? unit : undefined;
 }
 
+function trend(values: readonly (number | null)[]): string {
+  const labels = t.chartTrends;
+  if (values.includes(null)) return labels.incomplete;
+  if (values.length < 2) return labels.single;
+  let rises = false;
+  let falls = false;
+  for (let index = 1; index < values.length; index++) {
+    if (values[index]! > values[index - 1]!) rises = true;
+    if (values[index]! < values[index - 1]!) falls = true;
+  }
+  if (rises && falls) return labels.changing;
+  return rises ? labels.rising : falls ? labels.falling : labels.steady;
+}
+
+// Only regenerate our complete, unedited template. A person's edits take precedence.
+function generatedDescription(text: string): boolean {
+  const [intro, ...lines] = text.split(". ");
+  if (intro + "." !== t.chartTrendIntro || !lines.length) return false;
+  return lines.every((line, index) => {
+    const sentence = index === lines.length - 1 ? line : line + ".";
+    if (index > 0 && index === lines.length - 1 && sentence === t.chartTrendMore) return true;
+    return Object.values(t.chartTrends).some(label => sentence === trendSentence(index, label));
+  });
+}
+
+function trendSentence(index: number, label: string) {
+  return `${t.chartSeries(index + 1)}: ${label}.`;
+}
+
+export function chartDescription(data: ChartData, previous?: string | null): string {
+  if (previous && !generatedDescription(previous)) return previous;
+  let description = t.chartTrendIntro;
+  for (const [index, series] of data.series.entries()) {
+    const next = description + " " + trendSentence(index, series.trend);
+    const suffix = index < data.series.length - 1 ? " " + t.chartTrendMore : "";
+    if (next.length + suffix.length > MAX_IMAGE_ALT_CODE_POINTS) return description + " " + t.chartTrendMore;
+    description = next;
+  }
+  return description;
+}
+
 export function chartData(rows: readonly (readonly string[])[], header: boolean): ChartData | null {
   const first = rows[0];
   const body = header ? rows.slice(1) : rows;
@@ -43,7 +85,7 @@ export function chartData(rows: readonly (readonly string[])[], header: boolean)
     if (numeric < Math.ceil(body.length / 2)) continue;
     if (header) headings.push((first[column] ?? "").trim());
     const name = header ? first[column] || t.chartSeries(column) : t.chartColumn(column + 1);
-    series.push({ name, values: values.map((value) => value ?? 0) });
+    series.push({ name, trend: trend(values), values: values.map((value) => value ?? 0) });
   }
   if (!series.length) return null;
   const xTitle = header ? first[0]?.trim() : undefined;

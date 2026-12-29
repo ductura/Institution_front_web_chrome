@@ -204,6 +204,20 @@ it("records a validated v5 chart link when inserting a picture", () => withV5(as
   expect(tiptapToCanonicalV5(editor.getJSON()).ok).toBe(true);
 }));
 
+it("keeps the data table and refreshes the automatic description after a change", () => withV5(async (editor, draw) => {
+  const table = editor.state.doc.child(1);
+  await draw("bar", linkedId);
+  expect(editor.state.doc.child(1).eq(table)).toBe(true);
+  const picture = editor.state.doc.child(2);
+  expect(picture.attrs.alt).toContain("samo jedna vrijednost");
+  const rows = [...linkedRows, ["Drugi", "12"]];
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(1, undefined, { ...table.attrs, rows }));
+  await draw("line", linkedId, { node: picture, at: 2 });
+  expect(editor.state.doc.child(1).attrs.rows).toEqual(rows);
+  expect(editor.state.doc.child(2).attrs.alt).toContain("vrijednosti rastu");
+  expect(tiptapToCanonicalV5(editor.getJSON()).ok).toBe(true);
+}));
+
 it("does not render or upload another table when the action still names the old number", () => withV5(async (editor, draw) => {
   const before = editor.state.doc;
   const picture = before.child(2);

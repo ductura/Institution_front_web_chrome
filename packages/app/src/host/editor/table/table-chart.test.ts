@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { chartData } from "./table-chart";
+import { tableHr as t } from "./messages.hr";
+import { chartData, chartDescription } from "./table-chart";
 
 describe("chart data from a table", () => {
   it("uses the first column as categories and interprets Croatian numbers", () => {
@@ -13,16 +14,16 @@ describe("chart data from a table", () => {
       xTitle: "Grad",
       labels: ["Šibenik", "Zadar", "Split"],
       series: [
-        { name: "Rezultat", values: [1240.5, 840, 0] },
-        { name: "Saldo", values: [-1500.3, -20, 42] },
-        { name: "Niz 4", values: [7, 0, 9] },
+        { name: "Rezultat", trend: t.chartTrends.incomplete, values: [1240.5, 840, 0] },
+        { name: "Saldo", trend: t.chartTrends.rising, values: [-1500.3, -20, 42] },
+        { name: "Niz 4", trend: t.chartTrends.incomplete, values: [7, 0, 9] },
       ],
     });
   });
 
   it("includes the first row as data when the table has no header", () => {
     expect(chartData([["A", "1"], ["B", "0"]], false)).toEqual({
-      labels: ["A", "B"], series: [{ name: "Stupac 2", values: [1, 0] }],
+      labels: ["A", "B"], series: [{ name: "Stupac 2", trend: t.chartTrends.falling, values: [1, 0] }],
     });
   });
 
@@ -36,7 +37,7 @@ describe("chart data from a table", () => {
     ], true)).toEqual({
       xTitle: "Oznaka", yTitle: "Izmjereno",
       labels: ["A", "B", "C", "D"],
-      series: [{ name: "Izmjereno", values: [1250.75, 0, 2500.25, 0] }],
+      series: [{ name: "Izmjereno", trend: t.chartTrends.incomplete, values: [1250.75, 0, 2500.25, 0] }],
     });
   });
 
@@ -65,5 +66,31 @@ describe("axis titles from column headers (TEH-43)", () => {
     const empty = chartData([[" ", ""], ["A", "3"]], true);
     expect(empty?.xTitle).toBeUndefined();
     expect(empty?.yTitle).toBeUndefined();
+  });
+});
+
+describe("chart descriptions in table order (TEH-46)", () => {
+  it("distinguishes a reversal from a steady series, missing data and real zeros", () => {
+    const data = chartData([
+      ["Dan", "A", "B", "C", "D", "E"],
+      ["Pon", "0", "-1", "2", "1", "5"],
+      ["Uto", "0", "-2", "2", "4", ""],
+      ["Sri", "1,5", "-3", "2", "2", "7"],
+    ], true)!;
+    expect(chartDescription(data)).toBe([
+      t.chartTrendIntro, "Niz 1: vrijednosti rastu.", "Niz 2: vrijednosti padaju.",
+      "Niz 3: vrijednosti su jednake.", "Niz 4: vrijednosti rastu i padaju.", "Niz 5: podaci su nepotpuni.",
+    ].join(" "));
+  });
+
+  it("bounds the description, replaces only the template and keeps edits", () => {
+    const many = chartData([["A", ...Array<string>(40).fill("2")]], false)!;
+    const short = chartData([["A", "2"], ["B", "1"]], false)!;
+    const description = chartDescription(many);
+    expect(description.length).toBeLessThanOrEqual(500);
+    expect(description.endsWith(t.chartTrendMore)).toBe(true);
+    expect(chartDescription(short, description)).toBe(chartDescription(short));
+    const edited = description + " Uzorak je malen.";
+    expect(chartDescription(short, edited)).toBe(edited);
   });
 });
