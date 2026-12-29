@@ -60,7 +60,7 @@ export function ProfileSettings({ notifications, inline }: { notifications?: Not
         // The name from AAI@EduHr (read only), the picture and the state shown at the avatar of the shell.
         { id: "postavke-ime", label: p.index.person, content: (
           <Pane title={p.index.person}>
-            <ProfileFaceSettings initials={initialsOf(name)}>
+            <ProfileFaceSettings compact={embedded} initials={initialsOf(name)}>
               <strong>{name === undefined ? app.host.loading : name ?? p.name.none}</strong>
               {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile. */}
               <p>{p.name.hint} <a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a>

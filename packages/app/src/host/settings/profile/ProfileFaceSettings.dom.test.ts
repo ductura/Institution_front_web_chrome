@@ -32,11 +32,11 @@ function photoFake(read: PhotoRead, save: PhotoSave = { kind: "saved", photo: PH
   return { port, sent, removed: () => removed };
 }
 
-async function mount(presence: PresencePort, photo: PhotoPort) {
+async function mount(presence: PresencePort, photo: PhotoPort, compact = false) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root!.render(createElement(ProfileFaceSettings, { presence, photo })));
+  act(() => root!.render(createElement(ProfileFaceSettings, { presence, photo, compact, initials:"OP" })));
   await flush();
 }
 const text = () => host?.textContent ?? "";
@@ -214,4 +214,16 @@ describe("Postavke profila: axe", () => {
     await mount(presenceFake({ kind: "unavailable" }).port, photoFake({ kind: "unavailable" }).port);
     expect(await run()).toEqual([]);
   });
+});
+
+it("keeps the compact status selection local until save and falls back to initials", async () => {
+  const presence = presenceFake({kind:"ready",status:null});
+  await mount(presence.port,photoFake({kind:"ready",photo:PHOTO}).port,true);
+  act(()=>{host!.querySelector("img")!.dispatchEvent(new Event("error"));});
+  expect(host!.querySelector("b")?.textContent).toBe("OP");
+  expect(host!.querySelectorAll('input[type="radio"]')).toHaveLength(4);
+  await click(host!.querySelector<HTMLInputElement>('input[value="busy"]')!);
+  expect(presence.saves).toEqual([]);
+  await submit(t.status.save);
+  expect(presence.saves).toEqual(["busy"]);
 });
