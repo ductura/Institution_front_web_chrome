@@ -108,7 +108,7 @@ describe("event facts", () => {
     const first = "Promjena 3, sesija 2.Prvi korak pripada događaju broj 7 u odsječku 1.";
     const both = first + "Zabilježeni kraj odsječka: 12. listopada 2026. u 10:02. Primitak na poslužitelju: 12. listopada 2026. u 16:30.";
     expect(when({ sequence: 7, arrival })).toBe(both);
-    expect(when({ sequence: 7, arrival: { ...arrival, late: true } })).toBe(both + " Odsječak je stigao naknadno.");
+    expect(when({ sequence: 7, arrival: { ...arrival, late: true } })).toBe(both + " Odsječak je stigao naknadno. Razlog naknadnog primitka nije poznat.");
     const autumn = { recorded: "2026-10-25T00:25:00.000Z", received: "2026-10-25T01:25:00.000Z", late: true };
     expect(when({ arrival: autumn })).toContain("02:25 (UTC+2). Primitak na poslužitelju: 25. listopada 2026. u 02:25 (UTC+1).");
     const reverse = when({ arrival: { recorded: autumn.received, received: autumn.recorded, late: false } });
@@ -117,8 +117,8 @@ describe("event facts", () => {
     const spring = { recorded: "2026-03-29T00:50:00.000Z", received: "2026-03-29T01:10:00.000Z", late: true };
     expect(when({ arrival: spring })).toContain("01:50 (UTC+1). Primitak na poslužitelju: 29. ožujka 2026. u 03:10 (UTC+2).");
     expect(when({ arrival: { ...autumn, received: "?" } })).not.toContain("UTC");
-    expect(when({ sequence: 7 })).toBe(first);
-    expect(when({})).toBe("Promjena 3, sesija 2.");
+    expect(when({ sequence: 7 })).toBe(first + "Vrijeme primitka nije dostupno.");
+    expect(when({})).toBe("Promjena 3, sesija 2.Vrijeme primitka nije dostupno.");
     act(() => root.unmount());
     host.remove();
   });
@@ -168,7 +168,7 @@ describe("event facts", () => {
     const facts = Object.fromEntries([...host.querySelectorAll("dl > div")].map((row) => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]));
     expect(Object.keys(facts)).toEqual(["Što", "Kada", "Gdje", "Zašto", "Kako", "Navedeni izvori"]);
     expect(facts["Što"]).toBe("Zalijepljeno. Dodano znakova: 2.");
-    expect(facts["Kada"]).toBe("Promjena 2, sesija 1.");
+    expect(facts["Kada"]).toBe("Promjena 2, sesija 1.Vrijeme primitka nije dostupno.");
     expect(facts["Gdje"]).toBe("Odlomak 5 u posljednjem provjerenom stanju rada, poglavlje „Okvir”.Odlomaka kojih nema u posljednjem provjerenom stanju rada: 1.");
     expect(facts["Zašto"]).toBe("Iz same promjene ne vidi se razlog.");
     // R-61: the kind of evidence stands, beside the way the text was entered.
