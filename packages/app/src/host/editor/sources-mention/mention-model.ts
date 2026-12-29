@@ -1,3 +1,4 @@
+import { extraSourceFields, groupedSource } from "./source-preservation";
 import type { SourceDraft } from "@ductura/ui";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { TextSelection } from "@tiptap/pm/state";
@@ -163,6 +164,7 @@ export function citationCount(doc: EditorState["doc"], sourceId: string): number
 export function removeSourceTransaction(state: EditorState, sourceId: string): Transaction | null {
   const sources: unknown = state.doc.attrs.sources;
   if (!Array.isArray(sources) || !sources.some((s) => (s as { id?: unknown } | null)?.id === sourceId)) return null;
+  if (groupedSource(state.doc, sourceId)) return null;
   const places: number[] = [];
   const tr = state.tr;
   let fits = true;
@@ -190,9 +192,13 @@ export function sourceDraftOf(sources: unknown, sourceId: string): SourceDraft |
 /** Writes the edited source in place of the old one; the id and the citations stay. */
 export function editSourceTransaction(state: EditorState, sourceId: string, draft: SourceDraft): Transaction | null {
   const sources: unknown = state.doc.attrs.sources;
-  if (!Array.isArray(sources) || !sources.some((s) => (s as { id?: unknown } | null)?.id === sourceId)) return null;
-  return state.tr.setDocAttribute("sources", sources.map((s) =>
-    (s as { id?: unknown } | null)?.id === sourceId ? { id: sourceId, ...draft } : s));
+  if (!Array.isArray(sources)) return null;
+  const before = sources.find((s) => s?.id === sourceId) as Record<string, unknown> | undefined;
+  if (!before) return null;
+  const extra = extraSourceFields(before);
+  if (draft.type !== before.type && Object.keys(extra).length > 0) return null;
+  return state.tr.setDocAttribute("sources", sources.map(s =>
+    s === before ? { ...draft, ...extra, id: sourceId } : s));
 }
 
 /**

@@ -1,0 +1,75 @@
+import { footnoteWords } from "../../../../../editor-core/src/document/citation/index.ts";
+import {
+  CITATION_ADDED_FIELDS_V5, citedSourcesOf, type CitationNodeV5, type CitedSourceV5,
+  type DocumentSourceV5, type FootnoteNodeV4, type InlineNodeV4, type SourceAuthor,
+} from "../../../../../editor-core/src/document/document/schema.ts";
+import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
+import { MISSING_SOURCE, withVia } from "./citation-text";
+
+const locator = { page: "str.", chapter: "pogl.", article: "čl.", paragraph: "st.", point: "t." };
+const people = (authors: readonly SourceAuthor[] | undefined) => authors?.map(author =>
+  author.kind === "person" ? author.family + ", " + author.given :
+    author.name + (author.acronym ? " (" + author.acronym + ")" : "")).join(", ");
+const extended = (source: DocumentSourceV5) =>
+  missingSourceFields(source).length > 0 || source.doi || source.isbn || source.edition || source.series || source.translator ||
+  (source.type !== "web" && source.accessed) || (source.type !== "article" && source.type !== "chapter" && source.pages);
+
+function description(s: DocumentSourceV5) {
+  return [s.title, people(s.authors), s.year, s.edition && "Izdanje " + s.edition, s.series,
+    s.bookTitle, s.editors && "Urednici " + people(s.editors), s.translator && "Prijevod " + people(s.translator),
+    s.place, s.publisher, s.journal, s.volume, s.issue, s.pages && "str. " + s.pages, s.url,
+    s.accessed && "Pristupljeno " + s.accessed, s.doi && "DOI " + s.doi, s.isbn && "ISBN " + s.isbn,
+    missingSourceFields(s).length > 0 && "(nepotpun izvor)"].filter(Boolean).join(", ");
+}
+
+// The legacy style engine requires complete V4 sources and one locator.
+// When a cited record exceeds that contract, show the recorded fields in
+// order of first mention, without pretending to apply a publication style.
+export function basicReferencesV5(atoms: readonly InlineNodeV4[], sources: readonly DocumentSourceV5[],
+  chapterNumbers: Map<string, string>, asNotes: boolean) {
+  const cited = atoms.flatMap((atom): CitationNodeV5[] => atom.type === "citation" ? [atom] :
+    atom.type === "footnote" ? (atom.content ?? []).filter(child => child.type === "citation") : []);
+  if (!sources.some(extended) && !cited.some(atom => CITATION_ADDED_FIELDS_V5.some(key => atom[key] !== undefined))) return null;
+
+  const sourcesById = new Map(sources.map(source => [source.id, source]));
+  const numbers = new Map<string, number>();
+  const literature: string[] = [];
+  const citations = new Map<InlineNodeV4, string>();
+  const footnotes: string[] = [];
+  const footnoteNumbers = new Map<InlineNodeV4, number>();
+  const formatted = new Map<number, FootnoteNodeV4>();
+  const show = (part: CitedSourceV5) => {
+    const source = sourcesById.get(part.sourceId);
+    if (source && !numbers.has(source.id)) {
+      numbers.set(source.id, literature.length + 1);
+      literature.push("[" + numbers.get(source.id) + "] " + description(source));
+    }
+    const label = source ? ["[" + numbers.get(source.id) + "]", !part.suppressAuthor && people(source.authors), source.title, source.year]
+      .filter(Boolean).join(" ") : MISSING_SOURCE;
+    const at = part.locator && locator[part.locatorKind ?? "page"] + " " + part.locator;
+    return [part.prefix, withVia(label, part.via), at, part.suffix].filter(Boolean).join(" ");
+  };
+  const words = (atom: CitationNodeV5) => {
+    const text = citedSourcesOf(atom).map(show).join("; ");
+    citations.set(atom, text);
+    return text;
+  };
+  for (const atom of atoms) {
+    if (atom.type === "citation") {
+      const citation = words(atom);
+      if (asNotes) footnoteNumbers.set(atom, footnotes.push(citation));
+    } else if (atom.type === "footnote") {
+      if (atom.content) formatted.set(footnotes.length, atom);
+      footnoteNumbers.set(atom, footnotes.push(footnoteWords(atom, words)));
+    }
+  }
+  const body = atoms.filter((node): node is CitationNodeV5 => node.type === "citation");
+  return { basic: true, numbers, body, citations, footnoteNumbers, chapterNumbers, footnotes, formatted, literature };
+}
+
+export function basicDocumentV5(doc: import("../../../../../editor-core/src/document/document/schema.ts").CanonicalDocumentV5, asNotes: boolean) {
+  const atoms = doc.nodes.flatMap((node): InlineNodeV4[] => node.type === "box"
+    ? node.children.flatMap(p => p.children)
+    : "children" in node ? node.children : []);
+  return basicReferencesV5(atoms, doc.sources, new Map(), asNotes);
+}

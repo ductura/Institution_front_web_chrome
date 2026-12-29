@@ -374,7 +374,7 @@ function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveSt
   const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
   return <Fold icon="FileText" title={t.styledTitle} small={t.styledReadOnly}>
     <div className={styles.content}>
-      {shown.label && <p><strong>{shown.label}</strong></p>}
+      {out.basic ? <p>Osnovni prikaz izvora bez oblikovanja odabranim stilom.</p> : shown.label && <p><strong>{shown.label}</strong></p>}
       {shown.note && <p role="status"><small>{shown.note}</small></p>}
       {out.entries.length === 0 ? <p>{t.styledNone}</p> : <ol className={styles.list}>
         {out.entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
