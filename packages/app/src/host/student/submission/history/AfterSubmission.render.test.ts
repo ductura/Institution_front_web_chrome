@@ -68,11 +68,13 @@ describe("Povlačenje predaje with its reason (PR-13)", () => {
 
   it("after the withdrawal says what comes next and offers the workspace", async () => {
     const server = fakeWithdrawServer();
-    await render({ withdrawCall: () => server.call });
+    const confirmed = vi.fn();
+    await render({ withdrawCall: () => server.call, onConfirmedWithdrawal: confirmed });
     await act(async () => button("Povuci predaju")!.click());
     const confirm = [...document.querySelectorAll("dialog button")].find((b) => b.textContent === "Povuci predaju") as HTMLButtonElement;
     expect(document.querySelector("dialog")?.textContent).toContain("Rok: 20. 12. 2099. u 23:59.");
     await act(async () => confirm.click());
+    expect(confirmed).toHaveBeenCalledWith("00000000-0000-4000-8000-0000000000b1");
     await settle();
     expect(host!.querySelector("h2, h3")?.textContent).toBe("Predaja je povučena");
     expect(text()).toContain("Rad možete ponovno mijenjati do 20. 12. 2099. u 23:59. Zatim ga predajte iznova.");
