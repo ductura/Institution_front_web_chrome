@@ -1,4 +1,4 @@
-import { footnoteWords } from "../../../../../editor-core/src/document/citation/index.ts";
+import { footnoteWords } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import {
   CITATION_ADDED_FIELDS_V5, citedSourcesOf, type CitationNodeV5, type CitedSourceV5,
   type DocumentSourceV5, type FootnoteNodeV4, type InlineNodeV4, type SourceAuthor,
