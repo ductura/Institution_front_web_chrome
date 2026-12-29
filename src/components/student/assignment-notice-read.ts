@@ -41,8 +41,10 @@ export interface NoticeView {
   acknowledgedAt: string | null;
 }
 
+export type LegacyNoticeView = NoticeView & { templateVersion: 2 };
+
 export type NoticeRead =
-  | { kind: "available"; view: NoticeView & { templateVersion: 2 } }
+  | { kind: "available"; view: LegacyNoticeView }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
 interface Row {

@@ -7,7 +7,7 @@ import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { wordRangeHr } from "@/lib/i18n/length-line";
 import { AI_PURPOSES } from "@/components/teacher/assignment-create";
 
-import type { NoticeView } from "./assignment-notice-read";
+import type { LegacyNoticeView, NoticeView } from "./assignment-notice-read";
 import { acknowledgeNotice, initialNotice, noticeStep, type NoticeEvent, type NoticeState } from "./notice-gate";
 import type { NoticeWindow } from "./notice-window";
 import { NOTICE_TEMPLATE_VERSION } from "./obavijest/notice-fingerprint";
@@ -126,7 +126,7 @@ function RecordCard({ extended }: { extended: boolean }) {
 // editor link appears only once the server has recorded the acknowledgment;
 // nothing else here talks to it. The whole notice stays on the page before
 // the confirmation, not behind a dialog as in the prototype.
-export default function AssignmentNotice({ view, timing }: { view: NoticeView & { templateVersion: 2 }; timing: NoticeWindow }) {
+export default function AssignmentNotice({ view, timing }: { view: LegacyNoticeView; timing: NoticeWindow }) {
   const [state, dispatch] = useReducer(reduce, view.acknowledgedAt, initialNotice);
   const sending = useRef(false);
   // Dates are shown in the reader's time zone, so only in the browser: the
