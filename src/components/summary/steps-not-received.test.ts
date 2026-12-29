@@ -11,7 +11,7 @@ import { summaryAgrees, type ProcessSummaryV1 } from "../../client/process-summa
 import { zagrebOffset } from "../../lib/i18n/zagreb";
 import { messagesHr } from "../../lib/i18n/messages.hr";
 import { ProcessSummaryView } from "./ProcessSummaryView";
-import { gapCount, readStepsNotReceived, stepsNotReceivedLine, zagrebPair } from "./steps-not-received";
+import { gapCount, observedGapMeta, readStepsNotReceived, stepsNotReceivedLine, zagrebPair } from "./steps-not-received";
 
 const t = messagesHr.summary;
 
@@ -133,4 +133,21 @@ it("disambiguates the same Zagreb day across UTC dates, keeping other pairs unch
   ]) expect(zagrebPair(pair.from, pair.to, clock)).toEqual(pair);
   expect(stepsNotReceivedLine({ previousEndedAt: "2026-10-24T21:59:00Z", nextStartedAt: to }, clock, zagrebOffset))
     .toContain("2026-10-24T21:59:00Z (UTC+2) i 2026-10-25T01:06:00Z (UTC+1)");
+});
+
+it("leaves the cause unknown for both observed and declared gaps", () => {
+  const summary: ProcessSummaryV1 = {
+    ...SUMMARY,
+    gaps: { evidenceKind: "observed", items: [
+      { previousEndedAt: "2026-10-19T08:30:00.000Z", nextStartedAt: "2026-10-19T08:35:00.000Z" },
+    ] },
+  };
+  const html = renderToStaticMarkup(createElement(ProcessSummaryView, { summary }));
+  const part = html.slice(html.indexOf('data-part="gaps"'));
+  expect(part.match(/Uzrok nepoznat\./g)).toHaveLength(3);
+  for (const mixed of [true, false]) {
+    const meta = observedGapMeta("Razmak u zapisu.", mixed);
+    expect(meta).toContain("Razmak u zapisu. Uzrok nepoznat.");
+    expect(meta.includes(t.evidenceKinds.observed)).toBe(mixed);
+  }
 });

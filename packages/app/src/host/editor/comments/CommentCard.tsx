@@ -14,6 +14,7 @@ import { watchReviewUpdates } from "@/components/review-updates";
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
+import { createSaveMirror } from "@/components/editor/save-state/save-mirror";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { anchorRange, commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 
@@ -71,6 +72,15 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
   );
 }
 
+// Like the save indicator, the current card owns the readout while it is mounted.
+// Only the confirmed count leaves the card, never a thread or a reply draft.
+const openTotals = createSaveMirror<{ editor: ReturnType<typeof useLocalEditor>; documentId: string; count: number | null }>();
+
+export function useOpenCommentTotal(editor: ReturnType<typeof useLocalEditor>, documentId: string) {
+  const total = openTotals.useValue();
+  return editor && total?.editor === editor && total.documentId === documentId ? total.count : null;
+}
+
 /** Mounted beside the marks host, inside the work's editor: highlights and the card. */
 type CardProps = { feed?: StudentFeed; documentId: string; session: SessionMark | null };
 
@@ -83,6 +93,9 @@ function SessionCard({ feed, documentId, session }: CardProps) {
   const editor = useLocalEditor();
   const key = feedKey(documentId, session);
   const [source, setSource] = useState<{ comments: readonly Comment[]; anchorOf: ReturnType<typeof commentsPort>["anchorOf"] } | null>(null);
+  // Match the work summary in CommentsPanel, including general and unplaced threads.
+  const count = useMemo(() => source ? source.comments.filter((c) => !c.resolved).length : null, [source]);
+  openTotals.usePublish(useMemo(() => ({ editor, documentId, count }), [editor, documentId, count]));
   // Once typing pauses: the lit places follow the text by themselves (the plugin maps them), and lighting them again
   // after every letter sent one more transaction per letter (Daniel 7. 12.: letters lagged).
   const doc = useSettledDoc(editor);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
+import { summaryMeasures } from "../../shared/work-review/summary-measures.hr";
 import { n10Messages as m } from "./messages.hr";
 
 describe("N-10 messages", () => {
@@ -23,6 +24,6 @@ describe("N-10 messages", () => {
 
   it("holds no forbidden term (Ductus PRODUCT §5)", () => {
     const filled = Object.values(m).map((v) => (typeof v === "function" ? (v as (a: string, b: string | boolean) => string)("1", true) : v));
-    for (const value of filled) expect(findForbiddenTerms(value, "hr")).toEqual([]);
+    for (const value of [...filled, ...Object.values(summaryMeasures)]) expect(findForbiddenTerms(value, "hr")).toEqual([]);
   });
 });

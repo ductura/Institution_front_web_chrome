@@ -72,7 +72,7 @@ for (const width of [1440, 360]) {
 }
 
 // Both sessions start on 31 December in UTC, but in Zagreb the second starts in the new year.
-const twoDays = async () => {
+const twoDays = async (second = "2026-12-31T23:30:00.000Z") => {
   const block = (n: number, type: "heading" | "paragraph", text: string): V4Edit => (state) =>
     state.tr.insert(state.doc.content.size, v4Schema.nodes[type]!.create({
       nodeId: `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, "0")}`, ...(type === "heading" && { level: 1 }),
@@ -81,7 +81,7 @@ const twoDays = async () => {
   const built = await buildRecordV4([
     [block(1, "heading", "Zaključak"), block(2, "paragraph", "Lišće"), append(" se"), append(" razgradilo.")],
     [block(3, "heading", "Uvod"), block(4, "paragraph", "Vrt"), append(" smo"), append(" pratili.")],
-  ], { writing: [{ at: "2026-12-31T22:30:00.000Z", sessionId: "prva" }, { at: "2026-12-31T23:30:00.000Z", sessionId: "druga" }] });
+  ], { writing: [{ at: "2026-12-31T22:30:00.000Z", sessionId: "prva" }, { at: second, sessionId: "druga" }] });
   return { workId: V4_DOCUMENT_ID, total: 12, record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } };
 };
 
@@ -113,5 +113,27 @@ for (const role of ["student", "teacher"] as const) {
       await page.keyboard.press("Escape");
       await expect(end).toBeFocused();
     }
+  });
+}
+
+for (const role of ["student", "teacher"] as const) {
+  test(`${role} opens the recorded state on a day without changes in Zagreb`, async ({ page }) => {
+    const { path } = await serveReplay(page, role, await twoDays("2027-01-01T23:00:00.000Z"));
+    await page.goto(path);
+    const story = page.locator("details[data-replay-story]");
+    await story.locator("summary").first().press("Enter");
+    const day = story.getByLabel("Odaberi dan po zagrebačkom vremenu");
+    await day.fill("2027-01-01");
+    await expect(story.getByRole("status")).toContainText("Tog dana nema zabilježenih promjena. Posljednja je zabilježena 31. 12. 2026.");
+    const jump = story.getByRole("button", { name: "Otvori rad do kraja odabranog dana u reprodukciji" });
+    await jump.press("Enter");
+    const replay = page.locator("[data-rp-window]");
+    await expect(replay.getByLabel("Položaj u zapisu")).toHaveValue("6");
+    await expect(replay.getByRole("document")).toContainText("Lišće se razgradilo.");
+    await expect(replay.getByRole("document")).not.toContainText("Vrt");
+    await page.keyboard.press("Escape");
+    await expect(jump).toBeFocused();
+    await day.clear();
+    await expect(jump).toHaveCount(0);
   });
 }

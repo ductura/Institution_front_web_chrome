@@ -3,6 +3,7 @@
 import { Button, Card, LinkArrow, Tag } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { summaryMeasures as measure } from "../../../shared/work-review/summary-measures.hr";
 import { readAssistantMatch, type MatchCall } from "../../../shared/provenance/contract";
 import type { MatchRead } from "../../../shared/provenance/match-model";
 import { Kv } from "../../../shared/work-page/WorkPage";
@@ -80,14 +81,19 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
           ? <p className="note">{t.recordEmpty}</p>
           : <>
             <p>{s.recordState === "complete" ? t.recordComplete : t.recordGaps(gapCount(s))} <Tag>{n10.derived}</Tag></p>
+            <p className="meta">{measure.gaps}</p>
             <Kv label={t.sessions}>{sessionsCount(s.sessions.count)}</Kv>
+            <p className="meta">{measure.sessions}</p>
             <p>{t.pastes(s.pastes.listed.length, s.pastes.listedAboveCharacters)}</p>
+            <p className="meta">{measure.pastes}</p>
           </>}
       </PartBlock>
       <PartBlock id="pg-assistant" title={t.assistantHeading} part={details} onRetry={retryDetails}>
         {(d) => <>
           <Kv label={t.assistantTransfers}>{assistantTransfers(d).length}</Kv>
+          <p className="meta">{measure.transfers}</p>
           <Kv label={t.assistantConversations}>{conversations ?? t.notGiven}</Kv>
+          {conversations !== null && <p className="meta">{measure.attached}</p>}
           <p className="meta">{t.assistantNote}</p>
           <p><a href={declarationHref}>{t.assistantDeclaration}<LinkArrow /></a></p>
         </>}

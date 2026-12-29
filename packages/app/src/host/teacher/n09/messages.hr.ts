@@ -311,6 +311,7 @@ export const railMessages = {
 
 // REP-4: the words of the search dialog, the help dialog and the shortcuts, as in the prototype's own dialogs.
 export const searchMessages = {
+  sameTitle: (title: string, order: number, total: number) => `${title} (${order} od ${total})`,
   searchTitle: "Pretraži zapis",
   searchLabel: "Traži riječi u zapisu",
   searchPlaceholder: "Riječ ili dio rečenice",

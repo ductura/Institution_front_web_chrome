@@ -14,23 +14,22 @@ const routes = {
 
 for (const role of ["student", "teacher"] as const) {
   for (const width of [390, 1440]) {
-    test(role + " replay return targets at " + width, async ({ page }) => {
-      const { path } = await serveReplay(page, role, await annotatedReplay());
-      const work = path.replace(/\/reprodukcija$/, "");
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      for (const [origin, suffix] of Object.entries(routes[role])) {
-        await test.step(origin, async () => {
-          await page.goto(path + "?iz=" + origin);
-          await expect(page.locator("[data-session-panel]")).toBeVisible();
-          const back = page.locator('a[href="' + work + suffix + '"]:visible').last();
-          await expect(back).toBeVisible();
-          await expect(back).toHaveAccessibleName(/.+/);
-          const dest = new URL(work + suffix, page.url());
-          await Promise.all([page.waitForURL(dest.href), back.click()]);
-          await expect(page.locator("body")).not.toContainText("This page could not be found");
-        });
-      }
-    });
+    // Each origin is a complete round trip with its own browser context and timeout budget.
+    for (const [origin, suffix] of Object.entries(routes[role])) {
+      test(role + " replay return targets at " + width + " from " + origin, async ({ page }) => {
+        const { path } = await serveReplay(page, role, await annotatedReplay());
+        const work = path.replace(/\/reprodukcija$/, "");
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+        await page.goto(path + "?iz=" + origin);
+        await expect(page.locator("[data-session-panel]")).toBeVisible();
+        const back = page.locator('a[href="' + work + suffix + '"]:visible').last();
+        await expect(back).toBeVisible();
+        await expect(back).toHaveAccessibleName(/.+/);
+        const dest = new URL(work + suffix, page.url());
+        await Promise.all([page.waitForURL(dest.href), back.click()]);
+        await expect(page.locator("body")).not.toContainText("This page could not be found");
+      });
+    }
   }
 }
 

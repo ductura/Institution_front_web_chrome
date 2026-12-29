@@ -70,7 +70,7 @@ import { StepComparison } from "./StepComparison";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
-import { CAPTION_SECONDS, captionOf, captionReview, sentences } from "./captioned";
+import { captionOf, captionReview, sentences } from "./captioned";
 import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
 import { formulaChange } from "./FormulaChange";
@@ -101,7 +101,7 @@ import {
 } from "./model";
 import { Help } from "./Help";
 import { Search } from "./SearchDialog";
-import { buildSearchIndex } from "./search";
+import { buildSearchIndex, searchChapters } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { newParagraphs } from "./new-paragraph";
 import { originsAt, originsBefore } from "./sheet";
@@ -171,7 +171,9 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, practiceCurrent, replayCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, sample = false, practiceCurrent, replayCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+  /** Set only by a host supplying invented data. Never infer it from the title or the work ID. */
+  sample?: boolean;
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
   practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
@@ -784,7 +786,17 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
     if (popOpen) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
   }, [popOpen]);
 
-  const [initialQuery, setInitialQuery] = useState("");
+  const chapterNames = useMemo(() => dialog === "search" ? searchChapters(chapters) : null, [chapters, dialog]);
+  // The chosen query lives only while reading this record in this window.
+  const owner = useMemo(() => ({ record, perspective, submitted, positionKey, positionSession }), [record, perspective, submitted, positionKey, positionSession]);
+  const [lookup, setLookup] = useState<{ owner: typeof owner; query: string } | null>(null);
+  const ownLookup = lookup?.owner === owner;
+  useEffect(() => {
+    if (lookup && !ownLookup) {
+      setLookup(null);
+      setDialog(open => open === "search" ? null : open);
+    }
+  }, [lookup, ownLookup]);
   const searchFrom = useRef<HTMLElement | null>(null);
   const theme = useSheetTheme();
   if (nodes === null) return <p className={replayStyles.state} role="alert">{t.unavailable}</p>;
@@ -869,9 +881,19 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
   // REP-4: the search reads the record up to its last step, the submission cut, and finds what was taken out as well.
   // The control the search was opened from; the window opens from it when a result is chosen (the window's own opener is `fromRef`).
-  const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null, query = "") => { setInitialQuery(query); setPlaying(false); searchFrom.current = from; setDialog("search"); };
+  const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null, query = popOpen && ownLookup ? lookup.query : "") => {
+    setLookup({ owner, query });
+    setPlaying(false);
+    searchFrom.current = from;
+    setDialog("search");
+  };
   const openHelp = () => { setPlaying(false); setDialog("help"); };
-  const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
+  const jumpFromSearch = (to: number, query: string) => {
+    setLookup({ owner, query });
+    setScoped(null);
+    showPop(searchFrom.current);
+    seek(to);
+  };
   const seek = (to: number | null) => {
     clock.current = null;
     headingAt.current = null;
@@ -1124,6 +1146,7 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
     playRef.current?.focus({ preventScroll: true });
   };
   const closePop = () => {
+    setLookup(null);
     if (hunt !== null) { setHunt(null); choose(null); }
     const place = placeBefore.current;
     setQuick(0);
@@ -1385,7 +1408,9 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
         <PracticeDialog key={n} step={n} text={practiceText(nodes, replaySources(currentDocument))} moments={examples}
           readStep={readPractice} onClose={closeDialog} />
       )}
-      {dialog === "search" && <Search initialQuery={initialQuery} index={searchIndex} kinds={kinds} placeOf={placeOf} onJump={jumpFromSearch} onClose={closeDialog} />}
+      {dialog === "search" && ownLookup && <Search initialQuery={lookup.query} index={searchIndex} kinds={kinds}
+        placeOf={id => pm.place(chapterNames?.get(id) ?? chapterOf?.(id) ?? null, ordinalIn(finalNodes, id))}
+        onJump={jumpFromSearch} onClose={() => { setLookup(null); closeDialog(); }} />}
       {dialog === "help" && <Help onClose={closeDialog} />}
       {dialog === "legend" && <Legend onClose={closeDialog} />}
       {dialog === "scope" && <ScopeDialog value={scopeValue} choices={scopeChoices} onPick={pickScope} onClose={closeDialog} />}
@@ -1415,6 +1440,8 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
             sources: replaySources(peeking ? priorDocument : currentDocument),
             revision: player.end === "complete" && gaps.length === 0
               ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
+          moments={!compare && !peeking && !without && hunt === null && player.end === "complete" && paragraphNode?.type === "paragraph"
+            ? { player, id: paragraphId, text: nodeText(paragraphNode), at: n } : undefined}
           trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "", levelOf }}
           without={lineage !== null && nodes !== null && !compare && !peeking && !gaps.length && player.end === "complete" && <WithoutChoice reports={reports} nodes={nodes} lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setHunt(null); setPlaying(false); setWithout({ change: index, at: n }); }} />}
           huntTotal={player.total} onHunt={() => { setPlaying(false); setCompare(false); setHunt(paragraphId); choose(paragraphId); closeDialog(); }}
@@ -1526,7 +1553,7 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
           else if (textOnly) setTextOnly(false);
           else closePop();
         }}>
-        <TopBar work={work} review={review && <ReviewStatus caption={caption} seconds={typeof quick === "number" ? quick : CAPTION_SECONDS} count={review.length} total={player.total}
+        <TopBar work={work} review={review && <ReviewStatus caption={caption} seconds={typeof quick === "number" ? quick : null} count={review.length} total={player.total}
           onFull={() => {
             setQuick(0);
             setStoppedAt(null);
@@ -1544,7 +1571,7 @@ export function N09Player({ player: record, practiceCurrent, replayCurrent, curr
           }
           setPeekAt(null);
           setPlaying(false);
-        }} note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
+        }} note={[sample && quickReviewMessages.sample, target?.kind === "place" && start?.index === n && m.sessionApproximation].filter(Boolean).join(" ")}
           closeRef={closeRef} onClose={closePop} {...(leave === undefined ? {} : { exit: leave })} textOnly={textOnly} onTextOnly={toggleTextOnly}
           onPrevious={canReturn && !compare && !preview ? returnToPrevious : undefined}
           onSearch={() => openSearch()}

@@ -1,3 +1,4 @@
+import { indicatorNotes } from "../../shared/work-review/indicator-notes.hr";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 // N-10 "Sažetak procesa" (WEB-2157, PARITET N-10 br. 17): interface text as in the prototype
 // (Ductura_nastavnik.html, screen "sazetak", function summary) and INVENTAR-nastavnik 3.9.
@@ -36,7 +37,7 @@ export const n10Messages = {
   replayLabel: (line: string) => `Reprodukcija, ${line}`,
   sessionsList: "Popis sesija",
   activeTitle: "Aktivno vrijeme uređivanja",
-  activeNote: "Vrijeme uređivanja nije mjera truda ni vremena razmišljanja.",
+  activeNote: indicatorNotes.time,
   versionsTitle: "Verzije",
   versionsEmpty: "Još ništa nije poslano na pregled ni predano.",
   versionSent: "poslano na pregled",

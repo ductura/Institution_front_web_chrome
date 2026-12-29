@@ -2,6 +2,7 @@ import { replayRichBlock } from "@/components/replay/replay-view";
 import type { ChapterDifference } from "./chapter-differences";
 import styles from "./CompareControls.module.css";
 import { compareMessages as m } from "./compare.messages.hr";
+import { n09Messages } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
 
 /** What "Usporedi verzije" compares: the ends of two sessions, and one chapter of them at a time. */
@@ -39,6 +40,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
     reported && m.reported,
     (gap || reported) && m.derived,
     gap && m.unknown,
+    gap && !reported && n09Messages.gapCause,
   ].filter(Boolean).join(" ");
   const session = (label: string, value: number | null, other: string, choose: (span: SessionSpan) => void) => (
     <label><span>{label}</span>

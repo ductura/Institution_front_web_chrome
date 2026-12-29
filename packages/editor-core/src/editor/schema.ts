@@ -1,3 +1,4 @@
+import { CITATION_ADDED_FIELDS_V5 } from "../document/document/schema";
 /**
  * Tiptap schema for F1 (step F1-2b).
  *
@@ -430,6 +431,17 @@ export function createEditorExtensionsV4(placeholder: string = DEFAULT_PLACEHOLD
   ];
 }
 
+// V5 keeps the complete citation in the document. Do not copy structured
+// attributes from arbitrary pasted HTML into a verified citation.
+const CitationV5 = CitationV3.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      ...Object.fromEntries(CITATION_ADDED_FIELDS_V5.map(key => [key, { default: null, rendered: false, parseHTML: () => null }])),
+    };
+  },
+});
+
 /** Every extension name registered by `createEditorExtensionsV5`. */
 export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "schemaV5"] as const;
 
@@ -441,6 +453,7 @@ export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "schemaV5"] 
  */
 export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLDER): Extensions {
   const swap = new Map<unknown, Extensions>([
+    [CitationV3, [CitationV5]],
     [ParagraphV4, [ParagraphV5]],
     [BulletItem, [BulletItemV5]],
     [OrderedItem, [OrderedItemV5]],

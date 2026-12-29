@@ -4,6 +4,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { WordRange } from "../../../../../src/client/submission.ts";
 import { claimDevice } from "../../../../../src/client/device-forget.ts";
 import { notePagePerson } from "../../../../../src/client/page-person.ts";
 import { observeSession } from "../../../../../src/client/session-marks.ts";
@@ -37,10 +38,11 @@ vi.mock("../../../../../src/client/api.ts", async (original) => ({
 vi.mock("../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts", () => ({
   readSubmittedWork: async () => ({ kind: "session-expired" }),
 }));
-vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
+const readRange = vi.fn(async (): Promise<WordRange> => null);
+vi.mock("./work/requirements", () => ({ readWordRange: () => readRange() }));
 vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({
-  default: ({ noticeAcknowledged }: { noticeAcknowledged: boolean }) =>
-    createElement("div", { "data-draft": String(noticeAcknowledged) }),
+  default: ({ noticeAcknowledged, length }: { noticeAcknowledged: boolean; length: { range: WordRange } }) =>
+    createElement("div", { "data-draft": String(noticeAcknowledged), "data-range": JSON.stringify(length.range) }),
 }));
 
 let Page: typeof import("./WorkEditorPage.tsx").WorkEditorPage;
@@ -64,6 +66,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   answers.clear();
+  readRange.mockReset();
   replace.mockClear();
   signIn.mockClear();
   notePagePerson(null);
@@ -75,6 +78,49 @@ async function open() {
   await act(async () => root.render(createElement(Page, { assignmentId: id })));
   return host.querySelector("[data-draft]")?.getAttribute("data-draft") ?? null;
 }
+
+function delayedRange() {
+  let resolve!: (range: WordRange) => void;
+  let reject!: (error: Error) => void;
+  const pending = new Promise<WordRange>((accept, refuse) => { resolve = accept; reject = refuse; });
+  readRange.mockReturnValueOnce(pending);
+  return { resolve, reject };
+}
+
+it("opens a confirmed text draft before its word range and updates the same editor", async () => {
+  const range = delayedRange();
+  answers.set("student.assignments.get", ok(assignments(false)));
+  answers.set("student.mentored-assignments.get", ok({ assignments: [] }));
+  answers.set("student.assignment-work.get", ok(work("in_progress")));
+  expect(await open()).toBe("true");
+  const draft = host.querySelector("[data-draft]");
+  expect(draft?.getAttribute("data-range")).toBe("null");
+  const limits = { min: 100, max: 200 };
+  await act(async () => range.resolve(limits));
+  expect(host.querySelector("[data-draft]")).toBe(draft);
+  expect(draft?.getAttribute("data-range")).toBe(JSON.stringify(limits));
+  expect(readRange).toHaveBeenCalledOnce();
+});
+
+it("keeps the offline draft without publishing if the word range fails", async () => {
+  const range = delayedRange();
+  expect(await open()).toBe("false");
+  const draft = host.querySelector("[data-draft]");
+  await act(async () => range.reject(new Error("offline")));
+  expect(host.querySelector("[data-draft]")).toBe(draft);
+  expect(draft?.getAttribute("data-range")).toBe("null");
+  expect(draft?.getAttribute("data-draft")).toBe("false");
+});
+
+it("redirects an expired session immediately and never opens a draft on a late range", async () => {
+  const range = delayedRange();
+  answers.set("student.assignment-work.get", { ok: false, status: 401, code: "session_expired" });
+  expect(await open()).toBeNull();
+  expect(signIn).toHaveBeenCalledOnce();
+  expect(localStorage.getItem(FRAME_KEY_PREFIX + id)).toBeNull();
+  await act(async () => range.resolve({ min: 100, max: 200 }));
+  expect(host.querySelector("[data-draft]")).toBeNull();
+});
 
 it("keeps a fully offline draft available without allowing live publication", async () => {
   expect(await open()).toBe("false");

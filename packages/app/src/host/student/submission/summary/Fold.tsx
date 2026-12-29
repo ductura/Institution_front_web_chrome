@@ -7,6 +7,7 @@ export type FoldProps = {
   /** The short state on the right of the line ("Potvrđena", "Nema lijepljenja iznad praga."). */
   readonly state?: ReactNode;
   readonly stateId?: string;
+  readonly explanation?: string;
   /** An extra class for the state, e.g. the error colour of what could not be read. */
   readonly stateClass?: string;
   readonly tag?: ReactNode;
@@ -23,7 +24,7 @@ export type FoldProps = {
  * still read the same text (PRODUCT §5 rule 5). Native details and summary: Enter and Space open it.
  * Without details the line stands alone and opens nothing.
  */
-export default function Fold({ title, state, stateId, stateClass, tag, heading = false, open = false, children }: FoldProps) {
+export default function Fold({ title, state, stateId, explanation, stateClass, tag, heading = false, open = false, children }: FoldProps) {
   const head = (
     <>
       {heading ? <h3 className={styles.title}>{title}</h3> : <span className={styles.title}>{title}</span>}
@@ -40,6 +41,7 @@ export default function Fold({ title, state, stateId, stateClass, tag, heading =
         <summary className={styles.line}>{head}</summary>
         <div className={styles.body}>{children}</div>
       </details>
+      {explanation && <p className="meta">{explanation}</p>}
     </section>
   );
 }

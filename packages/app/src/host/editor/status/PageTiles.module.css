@@ -20,6 +20,8 @@
   cursor: pointer;
 }
 .paper {
+  box-sizing: border-box;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -33,6 +35,15 @@
   color: var(--ink-3);
   font: 5px / 1.35 var(--ff-manuscript);
 }
+.paper > canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  color: var(--ink);
+  pointer-events: none;
+}
+.paper > canvas[data-drawn] ~ span { display: none; }
 .paper > span { flex: none; overflow-wrap: anywhere; }
 .paper > span[data-heading] { color: var(--ink); font-weight: 600; font-size: 6px; }
 .tile:hover .paper { border-color: var(--ink-3); }

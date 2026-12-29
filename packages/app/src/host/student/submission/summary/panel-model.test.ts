@@ -93,7 +93,7 @@ describe("SummaryPanel", () => {
       t.gaps.title, t.declaration.title, t.notes.title, t.record.title, t.provenance.title]) expect(html).toContain(title);
     expect(html).toContain(t.observed);
     expect(html).toContain(t.pastes.origin);
-    expect(html).toContain(t.gaps.why);
+    expect(html).toContain(`${t.gaps.why} Uzrok nepoznat.`);
     expect(html).toContain(`href="/aplikacija/student/radni-prostor/a-1"`);
     expect(html).toContain(t.provenance.link);
     expect(html).toContain(t.versions.unavailable);

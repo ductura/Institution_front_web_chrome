@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import { workFrameMessages as text } from "../n06/messages.hr";
 import { totals } from "../n06/timeline-model";
 import { noSessionsText, useTimeline } from "../n06/useTimeline";
@@ -106,6 +107,11 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
           </PeriodWindow>
         )}
         {!brief && <WorkShare documentId={documentId} folded />}
+        <p className={styles.quiet}>
+          {meaning.days}{sum.words !== null && ` ${meaning.additions}`}
+          {` ${meaning.timeline}`}
+          {bursts !== null && sum.perMinute !== null && ` ${meaning.rate}`}
+        </p>
         <p className={styles.quiet}>{m.derived(bursts !== null && sum.perMinute !== null)} {text.timelineNote}{bursts !== null && sum.perMinute !== null && ` ${rows.some((r) => r.perMinute === null) ? `${text.speedBasis} ` : ""}${text.inputBasis} ${text.speedNote}`}</p>
       </>}
     </section>

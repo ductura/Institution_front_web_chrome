@@ -77,7 +77,13 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
         "PomoćnikTekst iz AI pomoćnikaPotraži sesiju →",
         "LijepljenjeZalijepljeno 900 znakovaPotraži sesiju →",
         /U uvodu su bilješke s predavanja\.”$/]);
-      await expect(page.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([/^2\.030riječi, traži se 1\.500 do 2\.500$/, /^12 h 45 minpisanja, 11 sesija$/, /^12 od 14/, /oblik rada, Lekta$/, /^Cjelovit/]);
+      await expect(page.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([
+        "2.030riječi, traži se 1.500 do 2.500Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
+        "12 h 45 minpisanja, 11 sesijaZbraja se trajanje sesija izvan zabilježenih praznina. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
+        "12 od 14izvora s popisa navedenoBroje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
+        "Bez odstupanjaoblik rada, LektaBroje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
+        "Cjelovitzapis pisanjaPraznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",
+      ]);
       await page.getByText("Svi podaci", { exact: true }).click();
       await page.getByText("Udio rada", { exact: true }).first().click();
       await expect(page.getByText("Umetnuto iz pomoćnika, 20", { exact: false })).toBeVisible();

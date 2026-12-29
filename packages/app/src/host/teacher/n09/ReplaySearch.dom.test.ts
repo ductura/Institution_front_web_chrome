@@ -4,6 +4,8 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { replayStepsFor } from "@/client/replay";
+import { buildRecordV4, type V4Edit, v4Schema, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
 import { buildRecordV3, citeAndFootnote, typeAt, V3_START_JCS } from "@/client/replay-record/replay-record-v3.fixture";
@@ -141,4 +143,59 @@ describe("N09Player search and help", () => {
     expect(onBookmark).toHaveBeenCalledTimes(1);
     expect(bubbled.defaultPrevented).toBe(false);
   });
+});
+
+it.each(["student", "teacher"] as const)("distinguishes matching titles and resumes a successful search only inside the same %s replay", async perspective => {
+  const block = (n: number, tag: "paragraph" | "heading", text: string): V4Edit => state =>
+    state.tr.insert(state.doc.content.size, v4Schema.nodes[tag]!.create({
+      nodeId: `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, "0")}`, ...(tag === "heading" && { level: 1 }),
+    }, v4Schema.text(text)));
+  const built = await buildRecordV4([[
+    block(1, "heading", "Bilješke"), block(2, "paragraph", "Ista riječ."),
+    block(3, "heading", "Bilješke"), block(4, "paragraph", "Ista riječ."),
+  ]]);
+  const record = { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} };
+  const player = await buildReplayPlayer(record, replayStepsFor(record)!);
+  if (!player.ok) throw new Error(player.reason);
+  const host = await mount({ player, perspective });
+  const input = () => document.querySelector<HTMLInputElement>("dialog input[type=search]")!;
+  const hits = () => [...document.querySelectorAll("dialog [role=option] small")].map(el => el.textContent!);
+  press(host.querySelector("[role=group]")!, "/");
+  type(input(), "Ista riječ");
+  const places = hits();
+  expect(places).toHaveLength(2);
+  expect.soft(places[0]).toContain("Bilješke (1 od 2), odlomak 1");
+  expect.soft(places[1]).toContain("Bilješke (2 od 2), odlomak 1");
+  press(input(), "ArrowDown");
+  press(input(), "ArrowDown");
+  press(input(), "Enter");
+  const window = host.querySelector("[data-rp-window]")!;
+  const slider = window.querySelector<HTMLInputElement>('input[type="range"]')!;
+  expect(slider.value).toBe(/promjena (\d+)/.exec(places[1]!)![1]);
+  press(window, "/");
+  expect(input().value).toBe("Ista riječ");
+  expect(hits()).toEqual(places);
+  press(input(), "Escape");
+  press(window, "Escape");
+  press(host.querySelector("[role=group]")!, "/");
+  expect(input().value).toBe("");
+});
+
+it("discards the open query and the last result on a change of reader or submission", async () => {
+  const r = await buildRecordV3([[citeAndFootnote, typeAt(3, " Sintetična rečenica.")]]);
+  const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
+  if (!player.ok) throw new Error(player.reason);
+  const host = await mount({ player, perspective: "teacher" });
+  const input = () => document.querySelector<HTMLInputElement>("dialog input[type=search]");
+  press(host.querySelector("[role=group]")!, "/");
+  for (const props of [{ perspective: "student" }, { perspective: "student", submitted: 1 }] as const) {
+    type(input()!, "rečenica");
+    press(input()!, "Enter");
+    press(host.querySelector("[data-rp-window]")!, "/");
+    expect(input()?.value).toBe("rečenica");
+    act(() => root!.render(h(N09Player, { player, ...props })));
+    expect(input()).toBeNull();
+    press(host.querySelector("[data-rp-window]")!, "/");
+    expect(input()?.value).toBe("");
+  }
 });

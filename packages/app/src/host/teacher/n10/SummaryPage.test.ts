@@ -3,6 +3,7 @@ import { act, createElement as h, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { summaryMeasures as measure } from "../../shared/work-review/summary-measures.hr";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
 import { FAKE_COMPLETE, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
@@ -36,6 +37,11 @@ describe("N-10 SummaryPage", () => {
       const title = row.querySelector("h2");
       return title && title.nextElementSibling ? [[title.textContent, title.nextElementSibling.textContent]] : [];
     }));
+    for (const note of [measure.period, measure.sessions, measure.gaps, measure.pastes]) {
+      expect(host.textContent).toContain(note);
+    }
+    expect(host.textContent).not.toContain(measure.requests);
+    expect(host.textContent).toContain("izvan zabilježenih praznina");
     expect(basis).toMatchObject({ Sesije: "opaženo", "Aktivno vrijeme uređivanja": "izvedeno" });
   });
 
@@ -49,6 +55,7 @@ describe("N-10 SummaryPage", () => {
       const title = [...host.querySelectorAll("h2")].find((h) => h.textContent === "Napomene studenta")!;
       expect(title.nextElementSibling?.textContent).toBe("izjavljeno");
     }
+    expect(rows[2]!.parentElement?.textContent?.includes(measure.notes)).toBe(count !== undefined);
     expect(rows[0]!.textContent).toBe("bez praznina izvedeno");
     expect(rows[1]!.textContent).toMatch(/ opaženo$/);
   });
@@ -112,6 +119,9 @@ describe("N-10 SummaryPage", () => {
     expect(host.textContent).toContain("Nedovoljno zapisa za sažetak procesa.");
     expect(host.textContent).toContain("To ne govori ništa o radu ni o studentu.");
     expect(host.textContent).not.toContain("Razdoblje rada");
+    for (const note of [measure.period, measure.sessions, measure.gaps, measure.pastes]) {
+      expect(host.textContent).not.toContain(note);
+    }
   });
 
   it("draws every section of the prototype, in order", async () => {
@@ -133,6 +143,8 @@ describe("N-10 SummaryPage", () => {
     expect(text).toContain("2 h 55 min");
     expect(text).toContain("28. 10. 2026. u 10:50, poslano na pregled");
     expect(text).toContain("5. 11. 2026. u 21:14, predano");
+    expect(text).toContain(measure.submissions);
+    expect(text).not.toContain(measure.versions);
     expect(text).toContain("20. 10. 2026., odsječak oko 18:35, 640 znakova");
     expect(text).toContain("Izvor nije opažen.");
     expect(text).toContain("28. 10. 2026., odsječak oko 10:05");
@@ -149,6 +161,10 @@ describe("N-10 SummaryPage", () => {
     expect(host.textContent).toContain("Zapis je cjelovit.");
     expect(host.querySelector("[data-record-state]")?.textContent).toContain("izvedeno");
     expect(host.textContent).not.toContain("Raspon praznine nije uračunat.");
+    expect(host.textContent).not.toContain("izvan zabilježenih praznina");
+    expect(host.textContent).not.toContain(measure.versions);
+    expect(host.textContent).not.toContain(measure.submissions);
+    expect(host.textContent).not.toContain(measure.transfers);
   });
 
   it("puts the process strip across the page and the record's limits under the map (Daniel 9. 12.)", async () => {

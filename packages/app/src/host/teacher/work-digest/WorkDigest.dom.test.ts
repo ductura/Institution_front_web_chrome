@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import type { LiveTextDocument } from "../../../../../../src/components/teacher/comment-place";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import type { ContextRead, DocumentRead, WorkDigestPort } from "./port";
@@ -101,17 +102,21 @@ describe("WorkDigest (NTE-RS-1)", () => {
     const figure = (id: string) => host.querySelector(`[data-figure="${id}"]`)!;
     await show(port(Promise.resolve({ kind: "ready", document: DOC })));
     expect(host.querySelectorAll("[data-figure]")).toHaveLength(5);
-    expect(figure("words").textContent).toBe("4riječi, traži se 2 do 10");
+    expect(figure("words").textContent).toBe("4riječi, traži se 2 do 10" + meaning.words);
+    for (const id of ["words", "time", "sources", "lekta", "record"] as const) {
+      expect(figure(id).querySelector("[data-meaning]")?.textContent).toBe(meaning[id]);
+      expect(figure(id).closest("details")).toBeNull();
+    }
     expect(figure("words").querySelector('[data-part="wanted"]')!.getAttribute("x")).toBe("16");
     expect(figure("words").querySelector('[data-part="mark"]')!.getAttribute("x")).toBe("32");
     expect(figure("time").querySelectorAll("[data-long]")).toHaveLength(1);
-    expect(figure("record").textContent).toBe("Cjelovitzapis pisanja");
+    expect(figure("record").textContent).toBe("Cjelovitzapis pisanja" + meaning.record);
     act(() => root.unmount());
     root = createRoot(host);
     await show(port(Promise.resolve({ kind: "unavailable" })));
     for (const id of ["words", "sources", "lekta"]) {
       expect(figure(id).textContent).toContain(t.glance.missing);
-      expect(figure(id).querySelector("svg, i")).toBeNull();
+      expect(figure(id).querySelector("svg, i, [data-meaning]")).toBeNull();
     }
   });
 });
@@ -129,4 +134,20 @@ it("R-27: says the writing time is derived only when a time is shown", async () 
   await act(async () => { root.render(h(WorkDigest, { port: port(Promise.resolve({ kind: "ready", document: DOC })), documentId: "rad-ogledni-a",
     summary: SUMMARY, details: null })); });
   expect(host.textContent).not.toContain(t.derived);
+});
+
+it("EF-187/188: the student's plain view and teacher's card pair the same limits with each value", async () => {
+  const source = port(Promise.resolve({ kind: "ready", document: DOC }));
+  const read = () => [...host.querySelectorAll("[data-figure]")].map((li) => [
+    li.getAttribute("data-figure"), li.querySelector("b")?.textContent, li.querySelector("[data-meaning]")?.textContent,
+  ]);
+  await show(source);
+  const teacher = read();
+  expect(teacher).toHaveLength(5);
+  await act(async () => root.render(h(WorkDigest, {
+    port: source, documentId: "rad-ogledni-a", summary: SUMMARY, details: { activeEditingMinutes: 45, keyEvents: [] },
+    plain: true, links: { words: "#kako-je-nastao", time: "#kako-je-nastao" },
+  })));
+  expect(read()).toEqual(teacher);
+  expect(host.querySelectorAll("[data-meaning]")).toHaveLength(5);
 });

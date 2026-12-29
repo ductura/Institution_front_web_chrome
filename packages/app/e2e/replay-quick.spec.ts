@@ -100,7 +100,7 @@ for (const role of ["student", "teacher"] as const) {
     const details = page.locator("#rp-details > details");
     await details.locator(":scope > summary").click();
     await details.locator("summary").filter({ hasText: "Kontrole i napomene" }).click();
-    await details.getByRole("button", { name: "Pregled s titlovima (3 min)", exact: true }).click();
+    await details.getByRole("button", { name: "Pregled s titlovima", exact: true }).click();
 
     const player = page.locator("[data-rp-window]");
     const play = player.locator("[data-play]");
@@ -108,6 +108,8 @@ for (const role of ["student", "teacher"] as const) {
     const caption = player.locator("[data-review-caption]");
     const status = player.getByRole("status").filter({ hasText: /Promjena \d+ od 3/ });
     await expect(caption).toHaveAttribute("aria-hidden", "true");
+    const estimate = player.getByText("Oko 12 s pri 1×, bez stanki.", { exact: true });
+    await expect(estimate).toBeVisible();
     await expect(status).toHaveAttribute("aria-live", "polite");
     const expectFrame = async (step: number, words: string | RegExp) => {
       await expect(slider).toHaveValue(String(step));
@@ -209,7 +211,7 @@ for (const served of [true, false]) {
     const details = page.locator("#rp-details > details");
     await details.locator(":scope > summary").click();
     await details.locator("summary").filter({ hasText: "Kontrole i napomene" }).click();
-    await details.getByRole("button", { name: "Pregled s titlovima (3 min)", exact: true }).click();
+    await details.getByRole("button", { name: "Pregled s titlovima", exact: true }).click();
     const player = page.locator("[data-rp-window]");
     const caption = player.locator("[data-review-caption]");
     const slider = player.getByLabel("Položaj u zapisu");
