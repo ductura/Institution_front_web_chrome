@@ -184,8 +184,15 @@ describe("Crteži card", () => {
 
   it("saves the original of a version", async () => {
     const saved: string[] = [];
-    const host = await mount(fakePort([ready(drawing())]).port, false, () => {}, (_b, name) => saved.push(name));
+    // Reading the bytes and checking the digest can outlast the click helper's render turns.
+    let finish!: () => void;
+    const written = new Promise<void>(resolve => { finish = resolve; });
+    const host = await mount(fakePort([ready(drawing())]).port, false, () => {}, (_b, name) => {
+      saved.push(name);
+      finish();
+    });
     await click(button(host, t.download));
+    await act(async () => { await written; });
     expect(saved).toEqual(["izmisljeni-tlocrt.dwg"]);
   });
 
