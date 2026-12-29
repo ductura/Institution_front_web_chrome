@@ -17,6 +17,8 @@ import { eventMessages } from "./event.messages.hr";
 import { Arrival, EventFacts } from "./EventFacts";
 import { StepExplanation } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
+import { LayerFilter, layerLabel } from "./LayerFilter";
+import { hasLayer, type Layer } from "./replay-layers";
 import css from "./Explore.module.css";
 
 type Props = {
@@ -29,6 +31,7 @@ type Props = {
   initial: number;
   searchIndex: SearchIndex;
   work: FinishedWork;
+  layerIndex?: Uint8Array | undefined;
   cursor: { index: number } | null;
   onSelection: (step: number) => void;
   onClose: () => void;
@@ -83,11 +86,12 @@ type View = {
   session: string;
   kind: string;
   marked: boolean;
+  selected: readonly Layer[];
   chosen: number;
   external: number | null;
 };
 type Edit = "typing" | "sliding";
-const filtersOff = { query: "", session: "", kind: "", marked: false, external: null };
+const filtersOff = { selected: [] as Layer[], query: "", session: "", kind: "", marked: false, external: null };
 
 // R-185. ReplayPage keys the player by document and scope. Closing Explore or
 // switching work discards this history, including any text entered in search.
@@ -101,7 +105,7 @@ function useViewHistory(initial: number) {
       const current = previous.views[previous.at]!;
       const next = { ...current, ...patch };
       if (current.query === next.query && current.kind === next.kind && current.session === next.session &&
-          current.marked === next.marked && current.chosen === next.chosen && current.external === next.external) return previous;
+          current.selected === next.selected && current.marked === next.marked && current.chosen === next.chosen && current.external === next.external) return previous;
       // The player can move on its own. Follow it without adding entries or losing the way forward.
       if (mode === "follow") return { views: previous.views.map((v, i) => i === previous.at ? next : v), at: previous.at };
       const merge = mode !== undefined && mode === previous.edit;
@@ -114,12 +118,12 @@ function useViewHistory(initial: number) {
   return { view: views[at]!, visit, endEdit, move, back: at > 0, forward: at < views.length - 1 };
 }
 
-export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen, layerIndex }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const receipts = useMemo(() => lateSegments(changes), [changes]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
   const { view, visit, endEdit, move, back, forward } = useViewHistory(initial);
-  const { query, session, kind, marked, chosen, external } = view;
+  const { query, session, kind, marked, chosen, external, selected } = view;
   const needle = normalizeQuery(query);
   const matches = useMemo(() => {
     const byStep = new Map<number, SearchHit>();
@@ -149,20 +153,27 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
       active.push({ reason: hm.query, keeps: g => named.has(groupTitle(g)) });
     }
     if (marked) active.push({ reason: hm.marked, keeps: (_, index) => bookmarks.items.includes(index) });
+    for (const layer of selected) active.push({
+      reason: `Bez sloja „${layerLabel[layer]}”`,
+      keeps: (_, index) => hasLayer(layerIndex?.[index] ?? 0, layer),
+    });
     return active;
-  }, [groups, session, kind, needle, matches, marked, bookmarks.items]);
+  }, [groups, session, kind, needle, matches, marked, bookmarks.items, selected, layerIndex]);
   const hidden = useMemo(() => hiddenChanges(groups, conditions), [groups, conditions]);
   const filtered = useMemo(() => {
     const exact = (index: number) => {
       const group = groups[groupIndexAt(groups, index)];
-      return group ? [{ ...group, ...texts.get(index), first: index, last: index }] : [];
+      return group ? [{ ...group, inserted: "", removed: "", ...texts.get(index), first: index, last: index }] : [];
     };
     // A word can span several keystrokes. The shared index knows the exact
     // change that completed it or removed it, even within a long typing group.
+    // A group can include both matching and non-matching changes. Do not
+    // show its neighbours or carry their text into an individual search hit.
     const source = marked ? bookmarks.items.flatMap(exact)
-      : needle && matches.size ? Array.from(matches.keys()).flatMap(exact) : groups;
+      : needle && matches.size ? Array.from(matches.keys()).flatMap(exact)
+      : selected.length ? changes.flatMap(change => exact(change.index)) : groups;
     return source.filter(g => conditions.every(c => c.keeps(g, g.first)));
-  }, [groups, conditions, needle, marked, bookmarks.items, texts, matches]);
+  }, [groups, conditions, needle, marked, bookmarks.items, texts, matches, selected, changes]);
   const seen = useRef(cursor);
   const viewAtChange = (index: number) => groupIndexAt(filtered, index) < 0
     ? { external: index } : { chosen: index, external: null };
@@ -227,6 +238,7 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
         {kinds.map(k => <option value={k} key={k}>{k === "type" ? pm.kindAdded : groupTitle({ kind: k })}</option>)}
       </select>
     </div>
+    {layerIndex && <LayerFilter selected={selected} onChange={next => filter({ selected: next })} />}
     <HiddenCount result={hidden} />
     {anchors && <ReviewAnchors view={anchors} onPick={go} />}
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}

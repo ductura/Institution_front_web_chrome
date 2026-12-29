@@ -220,6 +220,42 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     }
   });
 
+  it.each(["teacher", "student"] as const)("%s: filters individual changes by overlapping layers and restores the previous view", async role => {
+    const record = await buildRecordV4([
+      [state => state.tr.setDocAttribute("sources", [V3_SOURCE])],
+      [typeAtV4(1, "A"), state => state.tr.insert(2, state.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" })), typeAtV4(3, "B")],
+    ]);
+    serveV4(SESSIONS, record);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    const count = view.querySelector("[data-hidden-count]")!;
+    const reasons = () => [...count.querySelectorAll("li")].map(li => li.textContent);
+    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent === name)!.click());
+    const button = (name: string) => [...view.querySelectorAll("button")].find(item => item.textContent === name)!;
+    act(() => view.querySelector("summary")!.click());
+    const requests = vi.mocked(fetch).mock.calls.length;
+    expect(count.textContent).toBe("");
+    toggle("Promjene broja navoda");
+    expect(reasons()).toEqual(["Bez sloja „Promjene broja navoda”: 3"]);
+    expect(view.querySelectorAll('[aria-label="Rezultati pretrage"] button')).toHaveLength(1);
+    expect(view.querySelector('[aria-live="polite"]:not([data-hidden-count])')!.textContent).toContain("promjena 3");
+    toggle("Dodavanje, brisanje ili zamjena sadržaja");
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 1 od 4, nije prikazano 3.");
+    expect(reasons()).toHaveLength(2);
+    toggle("Dodavanje, uklanjanje ili poredak izvora");
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 0 od 4, nije prikazano 4.");
+    expect(button("Prikaži sve promjene")).toBeDefined();
+    act(() => button("Prethodni pogled").click());
+    expect(reasons()).toHaveLength(2);
+    act(() => button("Sljedeći pogled").click());
+    expect(reasons()).toHaveLength(3);
+    act(() => button("Prikaži sve promjene").click());
+    expect(count.textContent).toBe("");
+    expect(view.querySelectorAll("input:checked")).toHaveLength(0);
+    expect(fetch).toHaveBeenCalledTimes(requests);
+  });
+
   it.each(["teacher", "student"] as const)("%s: keeps overlapping restore, suggestion and resolution explanations through the real reader", async (role) => {
     const record = await buildRecordV4([
       [typeAtV4(1, "Prva rečenica.")],
