@@ -461,6 +461,16 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
               aria-invalid={fieldError || undefined} aria-describedby={fieldError ? errorId : undefined}
               onChange={(e) => { setDraft(e.target.value); setFieldError(false); setPendingKey(null); setPii(null); }} />
             {fieldError ? <p id={errorId} className={styles.error}>{summaryOnly ? t.summaryTooShort(SUMMARY_MIN_WORDS) : t.empty}</p> : null}
+            {/* The unnamed field lives only in this form, outside the held draft and the request. */}
+            {purpose === PROOFREADING_PURPOSE && !busy ? (
+              <details key={JSON.stringify([scope, assignmentId, current, round])} className={styles.rpd} data-self-review>
+                <summary>{t.selfReview.title}</summary>
+                <label className={styles.f} htmlFor={`${ids}-review`}>{t.selfReview.question}</label>
+                <textarea className={styles.ta} id={`${ids}-review`} rows={2} autoComplete="off" spellCheck={false}
+                  aria-describedby={`${ids}-review-note`} />
+                <p className={styles.muted} id={`${ids}-review-note`}>{t.selfReview.note}</p>
+              </details>
+            ) : null}
             <div className={`${styles.row} ${styles.asl}`}>
               <button type="submit" disabled={waitingForCount} className={`${styles.btn} ${styles.pri}`}>{summaryOnly ? t.summarySend : t.send}</button>
               <button type="button" className={styles.btn} disabled={current === null} onClick={fresh}>{t.newConversation}</button>
