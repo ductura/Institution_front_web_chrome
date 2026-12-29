@@ -96,7 +96,7 @@ it("leaves all nine implicit bullet levels to CSS alongside explicit styles", ()
   const explicit = source.nodes.filter(node => node.type === "bulletItem");
   const implicit = Array.from({ length: 9 }, (_, level) => ({
     type: "bulletItem", id: "22222222-2222-4222-8222-00000000000" + level,
-    ...(level ? { level } : {}), children: explicit[0]!.children,
+    ...(level ? { level } : {}), children: [{ type: "text", text: "Stavka", marks: [] }],
   }));
   const parsed = validateDocumentV5({ ...source, nodes: [...implicit, ...explicit.map(node => ({ ...node, level: 8 }))] });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
