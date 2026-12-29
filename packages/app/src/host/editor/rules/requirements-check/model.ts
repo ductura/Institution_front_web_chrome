@@ -54,8 +54,16 @@ export function deviationSnapshot(doc: Node, report: CoreReport): Snapshot {
     if (f.status !== "deviation") continue;
     const key = JSON.stringify([f.area, f.id]);
     const places = result.get(key) ?? [];
+    // Lekta reports all missing sections as a single line. A single name comes
+    // from the rules. Multiple names cannot be safely separated by commas.
+    if (f.id === "sections-missing") {
+      const { n, names } = f.values;
+      places.push(n === 1 && typeof names === "string" && names ? names : null);
+      result.set(key, places);
+      continue;
+    }
     // These are single document-wide checks even if the report points to an example.
-    const global = f.area === "scope" || f.area === "sections" || f.area === "contents"
+    const global = f.area === "scope" || f.area === "contents"
       || f.id === "mixed-numbering" || f.id === "heading-language";
     // The report has no stable citation, footnote or variant identifier.
     const local = f.area === "headings" || f.area === "elements";
