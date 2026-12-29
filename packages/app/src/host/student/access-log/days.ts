@@ -73,7 +73,7 @@ export function openingClocks(at: number) {
   if (shift === HOUR_MS) return { start: "winter", end: "summer" } as const;
   if (shift === -HOUR_MS) return { start: "summer", end: "winter" } as const;
   const season = repeatedHour(at) ?? repeatedHour(end);
-  return { start: season, end: season };
+  return { start: season, end: season } as const;
 }
 
 /** The entries as Zagreb days, newest day and row first; a repeated id is shown once. */
