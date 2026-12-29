@@ -39,19 +39,30 @@ export function tileLines(doc: DocumentNode, breaks: readonly { readonly pos: nu
   });
 }
 
-/** Find the first character on the next visual line, including in justified paragraphs. */
-function lineEnd(range: Range, text: Text, from: number, bottom: number) {
-  let left = from + 1;
-  let right = text.length;
-  while (left < right) {
-    const mid = Math.floor((left + right) / 2);
-    range.setStart(text, mid);
-    range.setEnd(text, mid + 1);
-    const box = range.getBoundingClientRect();
-    if (box.top + box.height / 2 < bottom) left = mid + 1;
-    else right = mid;
+/** Coalesce late image decoding, edits and replacement of page cuts while the dialog is open. */
+export function watchSheets(article: HTMLElement, refresh: () => void) {
+  let frame: number | undefined;
+  function schedule() {
+    if (frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      refresh();
+    });
   }
-  return left;
+  const changes = new MutationObserver(schedule);
+  changes.observe(article, {
+    subtree: true, childList: true, characterData: true,
+    attributeFilter: ["hidden", "width", "height", "style", "class", "data-pages", "data-end"],
+  });
+  const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(schedule);
+  resize?.observe(article);
+  article.addEventListener("load", schedule, true);
+  return () => {
+    changes.disconnect();
+    resize?.disconnect();
+    article.removeEventListener("load", schedule, true);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  };
 }
 
 /** Use the editor's measured A4 layout, including the cover, contents, inline
@@ -78,8 +89,18 @@ export function drawTile(canvas: HTMLCanvasElement, start: Element): boolean {
   }
   if (!footer) return false;
   const { left, width } = article.getBoundingClientRect();
-  const top = start.getBoundingClientRect().top;
-  const height = footer.getBoundingClientRect().bottom - top;
+  const head = start.getBoundingClientRect();
+  const foot = footer.getBoundingClientRect();
+  const style = getComputedStyle(article);
+  const zoom = width / (parseFloat(style.getPropertyValue("--pg-w")) || width);
+  const margin = (name: string) => (parseFloat(style.getPropertyValue(name)) || 0) * zoom;
+  // Compact view collapses the head and hides the foot. Reconstruct their
+  // margins around the text area, excluding the inter-page band.
+  const top = head.top - (start !== article && !head.height ? margin("--pg-mt") : 0);
+  const bottom = foot.height ? foot.bottom
+    : (footer.parentElement?.querySelector(".ductura-page-gap__g") ?? footer.parentElement!)
+      .getBoundingClientRect().top + margin("--pg-mb");
+  const height = bottom - top;
   if (width <= 0 || height <= 0) return false;
   if (footer.firstElementChild?.firstChild instanceof Text) items.push(footer.firstElementChild.firstChild);
   const ctx = canvas.getContext("2d");
@@ -114,11 +135,16 @@ export function drawTile(canvas: HTMLCanvasElement, start: Element): boolean {
     const boxes = Array.from(range.getClientRects()).filter((box) => box.width && box.height);
     if (!boxes.length || !item.parentElement) continue;
     const style = getComputedStyle(item.parentElement);
+    // One layout read per text run. At thumbnail scale approximate where
+    // words wrap by the measured widths, keeping every line in its real box.
+    const chars = Array.from(item.data);
+    let remaining = boxes.reduce((sum, box) => sum + box.width, 0);
     let from = 0;
     for (const [i, box] of boxes.entries()) {
-      if (from >= item.length) break;
-      const to = i === boxes.length - 1 ? item.length : lineEnd(range, item, from, box.bottom);
-      const words = item.data.slice(from, to).trim();
+      const count = Math.round((chars.length - from) * box.width / remaining);
+      const to = i === boxes.length - 1 ? chars.length : from + count;
+      remaining -= box.width;
+      const words = chars.slice(from, to).join("").trim();
       from = to;
       if (!words) continue;
       ctx.font = `${style.fontStyle} ${style.fontWeight} ${box.height}px ${style.fontFamily}`;

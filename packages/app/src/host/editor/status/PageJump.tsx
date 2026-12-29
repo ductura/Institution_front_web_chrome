@@ -11,7 +11,7 @@ import { PageTiles, type Tile } from "./PageTiles";
 import { WorkMap } from "./WorkMap";
 import { workMap, type WorkMapSnapshot } from "./work-map";
 import { workMapHr } from "./work-map.hr";
-import { tileLines } from "./page-tiles";
+import { tileLines, watchSheets } from "./page-tiles";
 import { currentSheet, rememberPlace, returnOffset, sheetOffset, sheetStops, readingAreas, workParts, type Part, type ReadingPlace, type Sheet } from "./page-jump";
 
 const t = statusHostHr.pageJump;
@@ -56,6 +56,23 @@ export function PageJump({ editor, bare = false }: { editor: Editor; bare?: bool
     return () => root.removeEventListener(jumpEvent, show);
   }, [editor, previous]);
   const map = dialog?.map;
+  const showingPages = !!dialog && !map;
+  useEffect(() => {
+    if (!showingPages || editor.isDestroyed) return;
+    const article = editor.view.dom.closest("article");
+    if (!article) return;
+    return watchSheets(article, () => {
+      const view = read(editor);
+      if (!view) return;
+      const tiles = tilesOf(editor, view.pages);
+      const options = view.pages.map(optionOf);
+      setDialog((current) => {
+        if (!current || current.map) return current;
+        const key = options.some((option) => option.value === current.key) ? current.key : view.current?.key ?? "";
+        return { ...current, tiles, options, key, changed: current.changed || key !== current.key };
+      });
+    });
+  }, [editor, showingPages]);
   useEffect(() => {
     if (!map || editor.isDestroyed) return;
     const invalidate = () => {
