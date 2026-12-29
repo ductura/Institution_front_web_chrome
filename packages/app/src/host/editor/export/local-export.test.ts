@@ -613,3 +613,13 @@ it("keeps long v5 markers inside the printed area at list boundaries", async () 
   expect(print.html).toContain("list-style-type:'A. '");
   expect(print.html).toContain('<li value="1">stavka 5');
 });
+
+it("prints only real item markers when a v5 list jumps a level", async () => {
+  const print = await exportLocalPrint(await requestOf([
+    item(1, "orderedItem"), item(2, "orderedItem", 2),
+    item(3, "bulletItem"), item(4, "bulletItem", 2),
+  ]));
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain('<ol><li style="list-style-type:none"><ol><li value="1">stavka 2');
+  expect(print.html).toContain('<ul><li style="list-style-type:none"><ul><li>stavka 4');
+});

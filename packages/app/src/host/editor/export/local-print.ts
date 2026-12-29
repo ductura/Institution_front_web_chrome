@@ -172,7 +172,12 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       close(place.level + 1);
       if (open.length === place.level + 1 && open[place.level] !== tag) close(place.level);
       if (open.length === place.level + 1) body += "</li>";
-      while (open.length <= place.level) { open.push(tag); body += `<${tag}>`; if (open.length <= place.level) body += "<li>"; }
+      while (open.length <= place.level) {
+        open.push(tag);
+        body += `<${tag}>`;
+        // A missing level only wraps the sublist. It must not print a number or a bullet.
+        if (open.length <= place.level) body += '<li style="list-style-type:none">';
+      }
       // Chromium clips wider markers at the page margin, even three uppercase letters plus punctuation.
       // Let them wrap in the item, including Roman levels outside the range of CSS counters.
       const marker = place.marker ?? (doc.schemaVersion === 5 && place.ordered ? label(place.number, place.level) : "");
