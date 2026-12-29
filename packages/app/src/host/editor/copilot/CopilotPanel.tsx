@@ -9,7 +9,7 @@ import { loadCopilotState, resetCopilotState, saveCopilotState, EMPTY_COPILOT_ST
 import { useCopilot } from "./use-copilot";
 import { copilotHr as t } from "./messages.hr";
 import { copyTextOf, jumpTarget, verifySourceUrl } from "./actions";
-import type { MethodologyId, PilotDisciplineId, ScientificAreaId, Suggestion } from "./types";
+import type { MethodologyId, PilotDisciplineId, ScientificAreaId } from "./types";
 import styles from "./Copilot.module.css";
 
 const AREAS: ScientificAreaId[] = ["prirodne", "tehnicke", "biomedicina", "biotehnicke", "drustvene", "humanisticke", "umjetnicko", "interdisciplinarno"];
