@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // F4-PM2-R15: the Draft panel reads and saves its plan over work.plan.get/put. Invented data only.
+import { Editor } from "@tiptap/core";
+import { createEditorExtensionsV3 } from "@/editor/schema";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -365,4 +367,25 @@ describe("DraftPanelHost over the server plan", () => {
     expect(plans.read).not.toHaveBeenCalled();
     expect(el.textContent).toContain("nije dostupan dok rad nije otvoren");
   });
+});
+
+it("moves labelled excerpts with their chapters without writing to the plan", async () => {
+  const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+  const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(),
+    content: "<h1>Uvod</h1><p>Prva misao. Druga misao.</p><h1>Kraj</h1><p>Završna misao.</p>" });
+  host = document.createElement("div");
+  root = createRoot(host);
+  try {
+    await act(async () => { root!.render(createElement(DraftPanelHost, { editor, documentId: "doc-1", storage: null, plans: versionedTestApi(plans) })); });
+    const lines = () => [...host!.querySelectorAll("[data-chapter-excerpt]")].map(el => el.textContent);
+    expect(lines()).toEqual(["Izvadak iz prve rečenice Prva misao.", "Izvadak iz prve rečenice Završna misao."]);
+    await click(byText(host, "Premjesti poglavlje dolje"));
+    expect(lines()).toEqual(["Izvadak iz prve rečenice Završna misao.", "Izvadak iz prve rečenice Prva misao."]);
+    expect(host.querySelector("[data-chapter] button")?.textContent).toContain("Kraj");
+    expect(writes).toEqual([]);
+  } finally {
+    act(() => root!.unmount());
+    root = null;
+    editor.destroy();
+  }
 });
