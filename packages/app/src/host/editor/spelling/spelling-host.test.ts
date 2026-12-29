@@ -13,7 +13,7 @@ import { hitsOf, spellingKey } from "@/components/editor/spelling/plugin";
 let current: Editor | null = null;
 let loader: () => Promise<{ correct(w: string): boolean; suggest(w: string): string[] }> =
   async () => ({ correct: (w) => w !== "pogrijeska", suggest: () => ["pogreška"] });
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalIsolatedEditIfAny: () => null }));
 vi.mock("@/components/editor/spelling/engine", async (importActual) => ({ ...(await importActual<object>()), loadHrSpeller: () => loader() }));
 const toasts: string[] = [];
 vi.mock("../../student/toast/StudentToasts", () => ({ useStudentToast: () => (text: string) => { toasts.push(text); } }));
@@ -44,7 +44,7 @@ async function render() {
   mount = document.createElement("div");
   document.body.append(mount);
   root = createRoot(mount);
-  await act(async () => { root!.render(createElement(SpellingHost, { workId: "w-1" })); });
+  await act(async () => { root!.render(createElement(SpellingHost, { workId: "w-1", documentId: "d-1" })); });
   await settle();
 }
 
@@ -54,6 +54,17 @@ describe("SpellingHost", () => {
     expect(spellingKey.getState(current!.state)).toBeDefined();
     expect(hitsOf(current!.state).map((h) => h.word)).toEqual(["pogrijeska"]);
     expect(current!.view.dom.querySelector("[data-spell]")?.textContent).toBe("pogrijeska");
+  });
+
+  it("never dispatches the replacement directly when the isolated writer is unavailable", async () => {
+    await render();
+    const before = current!.state.doc;
+    act(() => current!.view.dom.querySelector<HTMLElement>("[data-spell]")!.click());
+    const suggestion = [...document.querySelectorAll("button")].find(button => button.textContent === "pogreška");
+    expect(suggestion).toBeDefined();
+    await act(async () => suggestion!.click());
+    expect(current!.state.doc).toBe(before);
+    expect(toasts).toEqual([expect.stringContaining("Ispravak nije primijenjen")]);
   });
 
   it("removes the plugin when the host goes away", async () => {
