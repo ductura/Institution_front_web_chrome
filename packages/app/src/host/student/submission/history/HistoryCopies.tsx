@@ -14,7 +14,7 @@ type Selection = { attempt: number; history: StudentHistory; copies: readonly Co
 export default function HistoryCopies({ assignmentId, history, historyCall }: Props) {
   const [selected, setSelected] = useState<Selection | null>(null);
   const marker = useRef<symbol | null>(null);
-  const allowed = useRef(() => false);
+  const allowed = useRef<() => boolean>(() => false);
   const panel = useId();
   function close() {
     marker.current = null;
