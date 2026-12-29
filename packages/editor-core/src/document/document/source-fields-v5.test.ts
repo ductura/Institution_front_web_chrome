@@ -1,4 +1,6 @@
 // Source fields from the SRV 1f88be3f synthetic V5 vectors, before document acceptance.
+// Only the four sample titles and one organization name use local wording.
+// The two affected canonical SHA-256 expectations reflect exactly those labels.
 import { expect, it } from "vitest";
 import examples from "./sources-v5.vectors.json" with { type: "json" };
 import type { ValidationError } from "./validate";

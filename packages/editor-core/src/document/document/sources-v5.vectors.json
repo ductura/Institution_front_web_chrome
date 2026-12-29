@@ -8,22 +8,22 @@
           {
             "id": "22222222-2222-4222-8222-000000000001",
             "type": "book",
-            "title": "Izmišljeni naslov"
+            "title": "Ogledni naslov"
           },
           {
             "id": "22222222-2222-4222-8222-000000000002",
             "type": "article",
-            "title": "Izmišljeni naslov"
+            "title": "Ogledni naslov"
           },
           {
             "id": "22222222-2222-4222-8222-000000000003",
             "type": "chapter",
-            "title": "Izmišljeni naslov"
+            "title": "Ogledni naslov"
           },
           {
             "id": "22222222-2222-4222-8222-000000000004",
             "type": "web",
-            "title": "Izmišljeni naslov"
+            "title": "Ogledni naslov"
           }
         ],
         "nodes": [
@@ -33,7 +33,7 @@
           }
         ]
       },
-      "sha256": "2c338022badfaee0a47d1cdee53a8eb21b8fb4ab13422c8ddc94542a41c02da9"
+      "sha256": "db3eca0945e28ba9fc90c1b1a0ed1f0f93e9cbeb7f36a7d91ab4433a70e425f7"
     },
     {
       "name": "v5-source-every-field",
@@ -51,7 +51,7 @@
               },
               {
                 "kind": "organization",
-                "name": "Izmišljeni zavod"
+                "name": "Ogledni zavod"
               }
             ],
             "year": 2020,
@@ -95,7 +95,7 @@
           }
         ]
       },
-      "sha256": "62675685c5bf473236074c8936f44afe056cc88d0d39082cca852aff2c5690b5"
+      "sha256": "deada870fe2781b6b40e4ac04e1060562fb66346ae1dc174420e6914e23baf5c"
     },
     {
       "name": "v5-citation-several-sources",
