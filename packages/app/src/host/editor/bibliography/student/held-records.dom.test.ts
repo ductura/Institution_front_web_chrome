@@ -4,7 +4,8 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createEditorExtensionsV2 } from "@/editor";
+import { revisionZeroDocumentV4 } from "@/domain/document/revision-zero";
+import { canonicalToTiptapV4, createEditorExtensionsV4, createEditorExtensionsV2 } from "@/editor";
 import type { IsolatedEditContext } from "@/components/editor/isolated-edit";
 import { bibSources } from "./bibliography-model";
 import { MergeDouble } from "./MergeDouble";
@@ -31,15 +32,18 @@ let dispose = () => {};
 beforeEach(() => { localStorage.clear(); api.proofs.mockResolvedValue({ kind: "ok", proofs: [] }); api.notes.mockResolvedValue({ kind: "ready", notes: [] }); });
 afterEach(() => dispose());
 
-async function mount(sources: object[], part: (editor: Editor) => ReactElement) {
-  const editor = new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources },
+async function mount(sources: object[], part: (editor: Editor) => ReactElement, zero?: "blank" | "changed") {
+  const blank = revisionZeroDocumentV4();
+  const editor = zero === "blank"
+    ? new Editor({ extensions: createEditorExtensionsV4(""), content: canonicalToTiptapV4(blank) })
+    : new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources },
     content: [{ type: "paragraph", attrs: { nodeId: P }, content: [{ type: "text", text: "Tekst " }, { type: "citation", attrs: { sourceId: B, locator: "7" } }] }] } });
   api.point.mockReset().mockResolvedValue({ kind: "saved", revision: 8 });
   api.isolated.mockReturnValue({
-    async run(operation: (context: Pick<IsolatedEditContext, "editor" | "apply" | "current"> & { before: { revision: number } }) => Promise<boolean>) {
+    async run(operation: (context: Pick<IsolatedEditContext, "editor" | "apply" | "current"> & { before: { revision: number; document?: object; segmentHash?: string | null } }) => Promise<boolean>) {
       editor.setEditable(false, false);
       try {
-        const value = await operation({ editor, before: { revision: 8 }, current: () => true,
+        const value = await operation({ editor, before: zero ? { revision: 0, segmentHash: null, document: zero === "blank" ? blank : { ...blank, sources } } : { revision: 8 }, current: () => true,
           apply(transaction) { editor.view.dispatch(transaction); return editor.state.doc.eq(transaction.doc); } });
         return { kind: value ? "confirmed" : "unchanged", value };
       } finally { editor.setEditable(true, false); }
@@ -378,6 +382,34 @@ it("keeps a second tab's waiting source when a later import leaves the old list 
   expect(readHeld("d")).toHaveLength(2);
   await view.click(mergeLabel);
   expect(readHeld("d")).toContainEqual(other);
+  expect(api.point).toHaveBeenCalledExactlyOnceWith("d", "Prije uvoza", undefined, 8);
+});
+
+const freshSource = incoming.replace("Ogledni članak", "Zasebna knjiga").replace("10.5555/a", "10.5555/b");
+
+it("requires a point on the matching revision before adding a source from a file", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(freshSource);
+  api.point.mockResolvedValueOnce({ kind: "saved", revision: 9 });
+  await view.click(t.importRun);
+  expect(view.list()).toEqual([source(B)]);
+  expect(api.point).toHaveBeenCalledExactlyOnceWith("d", "Prije uvoza", undefined, 8);
+  expect((view.host.querySelector("textarea") as HTMLTextAreaElement).value).toBe(freshSource);
+  await view.click(t.importRun);
+  expect(view.list()).toHaveLength(2);
+});
+
+it("does not overwrite pending rows from a second tab when an import adds another duplicate", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  const previous = readHeld("d");
+  const first = previous[0]!;
+  const other = { ...first, n: 11, record: { ...first.record, title: "Iz druge kartice" } };
+  writeHeld("d", [...previous, other]);
+  await view.type(incoming.replace("volume={4}", "volume={7}"));
+  await view.click(t.importRun);
+  expect(readHeld("d")).toContainEqual(other);
   expect(api.point).not.toHaveBeenCalled();
 });
 
@@ -397,4 +429,47 @@ it("reports a refused checkpoint after the editor's temporary lock is released",
   expect(view.host.textContent).toContain(t.heldFailed);
   expect(view.list()).toEqual([source(B)]);
   expect(readHeld("d")).toHaveLength(1);
+});
+
+it("preserves newer input while waiting for an import point", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(freshSource);
+  let finish!: () => void;
+  api.point.mockReturnValueOnce(new Promise(resolve => {
+    finish = () => resolve({ kind: "saved", revision: 8 });
+  }));
+  await view.click(t.importRun);
+  await view.type(incoming);
+  await act(async () => finish());
+  expect(view.list()).toEqual([source(B)]);
+  expect(view.host.querySelector("textarea")!.value).toBe(incoming);
+});
+
+
+it.each(["blank", "changed"] as const)("checks the contents of revision zero before import (%s)", async mode => {
+  const view = await mount(mode === "blank" ? [] : [source(B)], importer, mode);
+  await view.type(freshSource);
+  await view.click(t.importRun);
+  expect(api.point).not.toHaveBeenCalled();
+  if (mode === "blank") expect(view.list()).toMatchObject([{ title: "Zasebna knjiga" }]);
+  else expect(view.list()).toEqual([source(B)]);
+});
+
+it("leaves a mixed import intact if a second tab changes pending rows while the checkpoint is in flight", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  const updated = [{ ...readHeld("d")[0]!, n: 9 }];
+  api.point.mockImplementationOnce(async () => {
+    writeHeld("d", updated);
+    return { kind: "saved", revision: 8 };
+  });
+  const batch = [freshSource, incoming.replace("volume={4}", "volume={7}")].join("\n");
+  await view.type(batch);
+  await view.click(t.importRun);
+  expect(api.point).toHaveBeenCalledExactlyOnceWith("d", "Prije uvoza", undefined, 8);
+  expect(readHeld("d")).toEqual(updated);
+  expect(view.list()).toEqual([source(B)]);
+  expect(view.host.querySelector("textarea")!.value).toBe(batch);
+  expect(view.host.textContent).toContain(t.importRefused);
 });

@@ -3,9 +3,9 @@ import {SourceRecords} from "../SourceRecords";
 
 import { Button, Dialog, FileInput, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
-import { useEffect, useId, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useLayoutEffect, useEffect, useId, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import type { OglGlyph } from "@/components/editor/ogl-dialog/glyphs";
-import { useLocalDocumentId, type useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalIsolatedEditIfAny, useLocalDocumentId, type useLocalEditor } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { OglEmpty, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { openSourceEdit, requestNewSource } from "../../sources-mention/new-source-request";
@@ -31,6 +31,7 @@ import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
 import { HeldRecords } from "./HeldRecords";
 import { MergeDouble } from "./MergeDouble";
+import { mergeAtPoint } from "./merge-point";
 import { addHeld, readHeld, writeHeld, type HeldRecord } from "./source-held";
 import { consulted, readKeep, toggleKeep, writeKeep, type SourceKeep } from "./source-keep";
 import { planChapters, planGaps, plannedChapters, readPlan, togglePlan, writePlan, type PlanChapter, type SourcePlan } from "./source-plan";
@@ -457,24 +458,42 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   const documentId = useLocalDocumentId();
   const [held, setHeld] = useState<readonly HeldRecord[]>(() => readHeld(documentId));
 
-  const run = () => {
-    if (editor.isDestroyed || !editor.isEditable || !supported) return;
+  const isolated = useLocalIsolatedEditIfAny();
+  const pending = useRef<symbol | null>(null);
+  useLayoutEffect(() => () => { pending.current = null; }, [editor, documentId, held]);
+
+  const run = async () => {
+    if (pending.current || editor.isDestroyed || !editor.isEditable || !supported) return;
     const plan = planImport(text, editor.state.doc.attrs.sources as Record<string, unknown>[], () => crypto.randomUUID(), new Date().toISOString().slice(0, 10));
     if (plan.kind === "none") return setResult(t.importNone);
-    if (plan.added.length > 0) {
-      const all = [...(editor.state.doc.attrs.sources as unknown[]), ...plan.added];
-      editor.view.dispatch(editor.state.tr.setDocAttribute("sources", all));
-      // A filter can refuse the entire transaction. Keep the input and any pending rows together for retry.
-      const saved = editor.state.doc.attrs.sources;
-      const savedIds = new Set(Array.isArray(saved) ? saved.map((source) => source.id) : []);
-      if (plan.added.some((source) => !savedIds.has(source.id))) return setResult(t.importRefused);
+    const sameRecords = () => !plan.held.length || JSON.stringify(held) === JSON.stringify(readHeld(documentId));
+    if (!sameRecords()) return setResult(t.importRefused);
+    const finish = () => {
+      const waiting = addHeld(held, plan.held);
+      const stored = plan.held.length === 0 || writeHeld(documentId, waiting);
+      setHeld(waiting);
+      if (plan.added.length > 0) clearFile();
+      setResult(t.imported(plan.added.length, plan.skippedDuplicates - plan.held.filter((h) => h.of).length)
+        + (plan.held.length ? t.importedIncomplete(plan.held.length) : "") + (stored ? "" : t.heldNotStored));
+      return true;
+    };
+    if (!plan.added.length) { finish(); return; }
+    const all = [...(editor.state.doc.attrs.sources as unknown[]), ...plan.added];
+    const tr = editor.state.tr.setDocAttribute("sources", all);
+    const request = Symbol();
+    pending.current = request;
+    const generation = reading.current;
+    const current = () => pending.current === request && reading.current === generation;
+    try {
+      const applied = await mergeAtPoint(editor, documentId, isolated, tr, current, () => {
+        const saved = editor.state.doc.attrs.sources;
+        const savedIds = new Set(Array.isArray(saved) ? saved.map((source) => source.id) : []);
+        return plan.added.every(source => savedIds.has(source.id)) && finish();
+      }, sameRecords, "import");
+      if (!applied && current()) setResult(t.importRefused);
+    } finally {
+      if (pending.current === request) pending.current = null;
     }
-    const waiting = addHeld(held, plan.held);
-    const stored = plan.held.length === 0 || writeHeld(documentId, waiting);
-    setHeld(waiting);
-    if (plan.added.length > 0) clearFile();
-    setResult(t.imported(plan.added.length, plan.skippedDuplicates - plan.held.filter((h) => h.of).length)
-      + (plan.held.length ? t.importedIncomplete(plan.held.length) : "") + (stored ? "" : t.heldNotStored));
   };
   const readFile = async (file: File | undefined) => {
     if (!file) return clearFile();
@@ -537,7 +556,7 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
         {fileRows.length > 5 && <small>{t.importMore(fileRows.length - 5)}</small>}
         <Button tone="ghost" onClick={clearFile}>{t.importClear}</Button>
       </div>}
-      <Button disabled={text.trim() === ""} onClick={run}>{t.importRun}</Button>
+      <Button disabled={text.trim() === ""} onClick={() => void run()}>{t.importRun}</Button>
       </>}
       <p role="status">{result}</p>
       <HeldRecords documentId={documentId} editor={editor} sources={sources} editable={editable} held={held} onChange={setHeld} />
