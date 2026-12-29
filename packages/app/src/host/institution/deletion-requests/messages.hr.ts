@@ -16,10 +16,10 @@ export const deletionRequestsMessages = {
   reject: "Odbij",
   cancel: "Odustani",
   dialog: {
-    approve: { title: "Odobriti brisanje rada?", body: "Student vidi odobrenje. Odluka se ne može promijeniti.", confirm: "Odobri zahtjev" },
+    approve: { title: "Odobriti brisanje rada?", body: "Student vidi odobrenje. Odluka se ne može promijeniti. Samo odobrenje ne briše rad.", confirm: "Odobri zahtjev" },
     reject: { title: "Odbiti zahtjev?", body: "Rad ostaje, a student vidi odluku. Odluka se ne može promijeniti.", confirm: "Odbij zahtjev" },
   },
-  done: { approve: "Zahtjev je odobren.", reject: "Zahtjev je odbijen." },
+  done: { approve: "Zahtjev je odobren. Odluka je zabilježena. Samo odobrenje ne briše rad.", reject: "Zahtjev je odbijen." },
   /** What stands between the administrator and the list itself. */
   listStepUp: {
     stepUpCancelled: "Popis nije učitan jer dodatna potvrda nije dovršena.",
