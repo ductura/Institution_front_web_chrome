@@ -1,5 +1,7 @@
 // OC-50: the passages of a work the teacher linked to a criterion. They are the teacher's own, private like the marks, and they
 // say where to look: no number, order or level comes from them.
+import type { Facts } from "../../n06/model";
+import type { ShownSubmission } from "../shown-submission";
 import type { TextBlock } from "../../../shared/provenance/marked-text";
 import { settleWrite } from "../../../shared/actions/write-outcome";
 import type { Call } from "./port";
@@ -49,4 +51,17 @@ export function linkedOf(blocks: readonly TextBlock[], ids: readonly string[]): 
     const i = at.get(id);
     return i === undefined ? { id, text: null, ordinal: null } : { id, text: blocks[i]!.text, ordinal: i + 1 };
   }).sort((a, b) => (a.ordinal ?? Infinity) - (b.ordinal ?? Infinity));
+}
+
+// Reuse the header's verified receipt. Withheld records, stale headers and an uncertain
+// submission must never turn a paragraph link into a link to the live record.
+export function canReplayPassage(
+  facts: Pick<Facts, "state" | "receipt" | "withheld"> | null | undefined,
+  { target, revision }: Pick<ShownSubmission, "target" | "revision">,
+): boolean {
+  if (!facts || facts.withheld) return false;
+  if (target.kind === "none") return facts.state === "nije_predano" && facts.receipt === null && revision === null;
+  return target.kind === "ready" && (facts.state === "predano" || facts.state === "nakon_roka")
+    && facts.receipt !== null && !!target.id && facts.receipt.submissionId === target.id && facts.receipt.version === revision
+    && Number.isSafeInteger(revision) && revision > 0 && revision < 1e15;
 }
