@@ -3,12 +3,14 @@
 // ED-CIJELI D38 (prototype right.js vContext "Za pogledati u tekstu"): up to four notes of the chapter under the
 // cursor, each a jump to its place, and "Sve napomene (N)" which opens the Pregled group.
 import { Button } from "@ductura/ui";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useSyncExternalStore } from "react";
+import type { Transaction } from "@tiptap/pm/state";
 
-import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import type { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { HELP_CHANGED, readHelp, settingsKey } from "../../../../../../src/components/editor/help/preferences.ts";
-import { useChapterScope } from "../comments/chapter-scope";
+import { afterTyping } from "../../../../../../src/components/editor/use-editor-read.ts";
+import { chapterAt } from "../comments/chapter-scope";
 import { findHints } from "../hints/hints-model";
 import { enabledHints, readTransOk, transOkKey } from "../hints/hints-store";
 import { CHAPTER_HINT_ROWS, chapterHints, chapterHintsHr as t } from "./chapter-hints-model";
@@ -20,32 +22,84 @@ type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 
 const storage = (): Storage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
-export function ChapterHints({ editor, scope, workId }: { editor: Editor | null; scope: string; workId: string }) {
-  const chapter = useChapterScope(editor);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!editor || editor.isDestroyed || typeof editor.on !== "function") return;
-    const bump = () => setTick((n) => n + 1);
-    editor.on("update", bump);
-    window.addEventListener(HELP_CHANGED, bump);
-    return () => { editor.off("update", bump); window.removeEventListener(HELP_CHANGED, bump); };
-  }, [editor]);
-  const rows = useMemo(() => {
-    if (!editor || editor.isDestroyed) return [];
-    const help = readHelp(() => storage()?.getItem(settingsKey) ?? null);
-    const found = findHints(editor.state.doc, { enabled: enabledHints(help), glossary: loadTerms(storage(), workId), transOk: readTransOk(storage(), transOkKey(scope, workId)) });
-    return chapterHints(found, chapter);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, chapter, tick, scope, workId]);
+// Keep positions current independently of the four labels and total that React draws.
+function chapterCard(editor: Editor | null, scope: string, workId: string) {
+  let doc: Editor["state"]["doc"] | undefined;
+  let chapterStart: number | undefined;
+  let found: ReturnType<typeof findHints> = [];
+  let targets: (number | null)[] = [];
+  let view = { labels: [] as string[], count: 0 };
+  let notify = () => {};
 
-  if (rows.length === 0) return <p className="rail-empty">{t.none}</p>;
+  function read(force = false) {
+    if (!editor || editor.isDestroyed) return;
+    const state = editor.state;
+    const chapter = chapterAt(state.doc, state.selection.from);
+    if (force || doc !== state.doc) {
+      const help = readHelp(() => storage()?.getItem(settingsKey) ?? null);
+      found = findHints(state.doc, {
+        enabled: enabledHints(help), glossary: loadTerms(storage(), workId),
+        transOk: readTransOk(storage(), transOkKey(scope, workId)),
+      });
+      doc = state.doc;
+    } else if (chapterStart === chapter?.from) return;
+    chapterStart = chapter?.from;
+    const rows = chapterHints(found, chapter);
+    const visible = rows.slice(0, CHAPTER_HINT_ROWS);
+    targets = visible.map(row => row.hint.from);
+    if (rows.length === view.count && visible.every((row, i) => row.label === view.labels[i])) return;
+    view = { labels: visible.map(row => row.label), count: rows.length };
+    notify();
+  }
+
+  read();
+  const reads = afterTyping(read);
+  const changed = ({ transaction }: { transaction: Transaction }) => {
+    if (!transaction.docChanged) return reads.otherChanged();
+    // A click can precede the deferred scan. Track at most four starts, dropping deleted ones.
+    targets = targets.map(pos => {
+      if (pos === null) return null;
+      const result = transaction.mapping.mapResult(pos, 1);
+      return result.deleted ? null : result.pos;
+    });
+    reads.textChanged();
+  };
+  const settingsChanged = () => read(true);
+  return {
+    snapshot: () => view,
+    subscribe(update: () => void) {
+      if (!editor || editor.isDestroyed || typeof editor.on !== "function") return () => {};
+      notify = update;
+      editor.on("transaction", changed);
+      window.addEventListener(HELP_CHANGED, settingsChanged);
+      read();
+      return () => {
+        editor.off("transaction", changed);
+        window.removeEventListener(HELP_CHANGED, settingsChanged);
+        reads.cancel();
+        notify = () => {};
+      };
+    },
+    jump(index: number, label: string) {
+      if (!editor || editor.isDestroyed) return;
+      const pos = targets[index];
+      reads.now();
+      if (pos != null && pos === targets[index] && label === view.labels[index]) jumpToBlock(editor, pos);
+    },
+  };
+}
+
+export const ChapterHints = memo(function ChapterHints({ editor, scope, workId }: { editor: Editor | null; scope: string; workId: string }) {
+  const card = useMemo(() => chapterCard(editor, scope, workId), [editor, scope, workId]);
+  const { labels, count } = useSyncExternalStore(card.subscribe, card.snapshot, card.snapshot);
+  if (count === 0) return <p className="rail-empty">{t.none}</p>;
   return <div>
     <ul className="rail-list">
-      {rows.slice(0, CHAPTER_HINT_ROWS).map(({ hint, label }) => <li key={`${hint.kind}-${hint.from}`}>
-        <Button tone="quiet" title={t.jump} onClick={() => { if (editor) jumpToBlock(editor, hint.from); }}>{label}</Button>
+      {labels.map((label, i) => <li key={`${i}-${label}`}>
+        <Button tone="quiet" title={t.jump} onClick={() => card.jump(i, label)}>{label}</Button>
       </li>)}
     </ul>
-    <Button tone="quiet" onClick={() => requestPanel("review")}>{t.all(rows.length)}</Button>
+    <Button tone="quiet" onClick={() => requestPanel("review")}>{t.all(count)}</Button>
     <Button tone="quiet" data-whole-work-link="" onClick={() => { requestPregledWholeWork(); requestPanel("review"); }}>{t.wholeWork}</Button>
   </div>;
-}
+});
