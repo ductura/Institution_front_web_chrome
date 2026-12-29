@@ -74,6 +74,7 @@ export default function EvidenceExport({ documentId, here, transport = browserTr
     <div data-evidence-export>
       <StepSection id="evidence-export" label={t.title} heading>
         <p className="note">{t.lead}</p>
+        <p className="note">{t.eventNotes}</p>
         <p className="note">{t.notSubmission}</p>
         <p className="note">{t.notProof}</p>
         <StepActions>
