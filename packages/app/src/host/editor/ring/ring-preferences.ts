@@ -7,7 +7,7 @@ export const MAX_FAVOURITES = 5;
 const KNOWN: Record<RingContext, readonly string[]> = {
   text: ["bold", "italic", "underline", "mark", "list", "heading"],
   line: ["heading", "table", "image", "formula", "list", "table-grid"],
-  cell: ["row-add", "column-add", "remove", "table-remove", "row-remove", "column-remove"],
+  cell: ["row-add", "column-add", "column-align", "remove", "table-remove", "row-remove", "column-remove"],
 };
 type RingContext = "text" | "line" | "cell";
 export type RingPreferences = Partial<Record<RingContext, string[]>>;
