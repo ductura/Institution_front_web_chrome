@@ -91,8 +91,12 @@ group("bytes", () => {
   });
   it("sizes and totals", () => {
     expect(sizeHr(512)).toBe("512 B");
-    expect(sizeHr(1536)).toBe("1,5 kB");
-    expect(sizeHr(LIMITS.bytes)).toBe("10,0 MB");
+    expect(sizeHr(1024)).toBe("1,0 KiB");
+    expect(sizeHr(1536)).toBe("1,5 KiB");
+    expect(sizeHr(1024 ** 2)).toBe("1,0 MiB");
+    expect(sizeHr(LIMITS.bytes)).toBe("10,0 MiB");
+    expect(sizeHr(LIMITS.totalBytes)).toBe("200,0 MiB");
+    expect(sizeHr(1024 ** 3)).toBe("1,0 GiB");
     expect(totalBytes([attachment({ byteSize: 5 }), attachment({ byteSize: 7 })])).toBe(12);
   });
 });

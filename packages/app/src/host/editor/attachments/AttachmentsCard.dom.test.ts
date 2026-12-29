@@ -256,6 +256,19 @@ describe("attachment size limits", () => {
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
   }
 
+  it("uses the same units in the list, details and file input description", async () => {
+    const { port } = fakePort([ready(listing({}, [attachment({ byteSize: maxFile })]))]);
+    const host = await mount(port);
+    const item = host.querySelector("[data-research-attachment]")!;
+    expect(item.querySelector("p.meta")?.textContent).toContain("10,0 MiB");
+    expect(item.querySelector("details")?.textContent).toContain("10,0 MiB");
+    await click(button(host, t.add));
+    const hintIds = host.querySelector("input[type=file]")!.getAttribute("aria-describedby")!;
+    const hint = hintIds.split(" ").map(id => document.getElementById(id)?.textContent).join(" ");
+    expect(hint).toContain("najviše 10 MiB po datoteci");
+    expect(hint).toContain("preostalo 190 MiB od ukupno 200 MiB");
+  });
+
   it("rejects one byte over 10 MiB before reading or sending", async () => {
     const { port, calls } = fakePort([ready(listing({}, []))]);
     const host = await mount(port);
