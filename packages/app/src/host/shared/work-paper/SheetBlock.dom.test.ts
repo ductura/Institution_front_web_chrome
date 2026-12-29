@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { replayBlockWith } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
 
 import { drawnText, type KnownLines, measureBlocks } from "./pages";
@@ -22,6 +23,24 @@ function mount(props: Partial<Parameters<typeof SheetBlock>[0]>): HTMLElement {
   act(() => root!.render(h(SheetBlock, { node: paragraph(""), focus: "on", edit: null, origins: null, pasteNow: false, sources: [], look: { caret: "caret", pasted: "pasted" }, ...props })));
   return host.querySelector<HTMLElement>('[data-node-id="a"]')!;
 }
+
+describe("bullet levels on the replay sheet", () => {
+  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8] as const)("leaves the default marker at level %i to the sheet", level => {
+    const item = { type: "bulletItem" as const, id: paragraph("").id, children: [] };
+    const li = mount({ node: replayBlockWith(item, [], { ...item, level }) });
+    expect(li.dataset.level).toBe(level ? String(level) : undefined);
+    expect(li.style.listStyleType).toBe("");
+  });
+
+  it.each([["disc", "•"], ["circle", "◦"], ["square", "▪"], ["dash", "–"]] as const)(
+    "retains an explicit %s marker regardless of level", (listStyle, marker) => {
+      const item = { type: "bulletItem" as const, id: paragraph("").id, children: [] };
+      const li = mount({ node: replayBlockWith(item, [], { ...item, level: 1, listStyle }) });
+      expect(li.dataset.level).toBe("1");
+      expect(li.style.listStyleType).toBe(`"${marker} "`);
+    },
+  );
+});
 
 describe("a paragraph of the replay's sheet", () => {
   it("shows the text a change removed when nothing is left in the paragraph, with the caret after it", () => {
