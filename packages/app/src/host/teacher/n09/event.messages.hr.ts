@@ -13,6 +13,7 @@ export const eventMessages = {
   where: "Gdje",
   why: "Zašto",
   how: "Kako",
+  editor: "U uređivaču",
   cited: "Navedeni izvori",
   citedNote: "Izvori koje ti odlomci navode u posljednjem provjerenom stanju rada.",
   characters: (added: number, removed: number) =>
