@@ -127,6 +127,43 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(viewButton(host, view === "teacher" ? "student" : "teacher").getAttribute("aria-pressed")).toBe("false");
   }
 
+  it.each(["teacher", "student"] as const)("%s: compares the changed parts of notes and cells alongside their counts", async role => {
+    const data = await buildRecordV4([[
+      typeAtV4(1, "A"),
+      s => s.tr.insert(2, s.schema.nodes.footnote!.create({ text: "More" })),
+      s => s.tr.delete(2, 3),
+      s => s.tr.insert(s.doc.content.size, s.schema.nodes.table!.create({
+        nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", rows: [["A", "B"], ["23", "Riba"]],
+        header: true, stripes: false, landscape: false,
+      })),
+      s => s.tr.replaceWith(s.doc.content.size - 1, s.doc.content.size, s.schema.nodes.table!.create({
+        ...s.doc.lastChild!.attrs, rows: [["A", "B"], ["24", "Rib😀"]],
+      })),
+    ]]);
+    serveV4(SESSIONS.slice(0, 1), data);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    const buttons = view.querySelectorAll<HTMLButtonElement>('[aria-label="Rezultati pretrage"] button');
+    const check = (position: number, removed: string[], inserted: string[]) => {
+      act(() => buttons[position - 1]!.click());
+      const facts = [...view.querySelectorAll("details")].find(d => d.querySelector("summary")?.textContent === em.title)!;
+      act(() => { facts.open = true; facts.dispatchEvent(new Event("toggle")); });
+      const text = view.querySelector('[aria-label="Usporedba teksta"]')!;
+      const content = (tag: string) => [...text.querySelectorAll(tag)].map(node => node.textContent);
+      expect(facts.querySelector("dd")?.textContent).toContain(em.characters([...inserted.join("")].length, [...removed.join("")].length));
+      expect.soft(content("ins")).toEqual(inserted);
+      expect.soft(content("del")).toEqual(removed);
+      expect.soft(text.textContent).not.toContain("nema tekstualne razlike");
+      return text.textContent!;
+    };
+    expect.soft(check(2, [], ["More"])).toContain("fusnot");
+    expect.soft(check(3, ["More"], [])).toContain("fusnot");
+    const cells = check(5, ["3", "a"], ["4", "😀"]);
+    expect.soft(cells).toContain("Redak 2, stupac 1");
+    expect.soft(cells).toContain("Redak 2, stupac 2");
+  });
+
   it.each(["teacher", "student"] as const)("%s: lists every active filter including zero and counts changes once", async role => {
     serveV4(SESSIONS);
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { difference } from "@/client/replay-record/text-difference";
 import type { Bookmarks } from "./bookmarks";
 import { changeTexts, excerpt, groupChanges, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
 import { groupTitle } from "./PanelChanges";
@@ -67,7 +68,21 @@ function LateReceipts({ items, onPick }: { items: ReturnType<typeof lateSegments
   </details>;
 }
 
-function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, after: boolean) {
+type TextEdit = Extract<ParagraphHistoryEntry, { entry: "change" }>;
+
+// Notes may be aggregated and merged cells may contain only the changed spaces.
+// Present the same deltas as EventFacts, without inferring an atom's full text.
+function changedParts(edit: TextEdit) {
+  const parts = edit.footnotes ? [{ label: eventMessages.notes, ...edit.footnotes }] : [];
+  for (const { place, before, after } of edit.cells ?? []) {
+    const coordinates = /^(\d+):(\d+)$/u.exec(place);
+    const label = coordinates ? eventMessages.cell(Number(coordinates[1]) + 1, Number(coordinates[2]) + 1) : eventMessages.table;
+    parts.push({ label, ...difference(before, after) });
+  }
+  return parts.filter(part => part.removed || part.inserted);
+}
+
+function passage(edit: TextEdit, after: boolean) {
   const before = edit.before ?? "", next = edit.after ?? "";
   const text = after ? next : before;
   const delta = after ? edit.inserted : edit.removed;
@@ -210,6 +225,8 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
     const e = histories.get(id)?.find(entry => entry.entry === "change" && entry.index === step);
     return e?.entry === "change" ? [e] : [];
   }), [change, histories, step]);
+  const parts = useMemo(() => edits.flatMap(changedParts), [edits]);
+  const plain = edits.some(e => e.before !== e.after);
   const diff = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = diff.current;
@@ -280,12 +297,18 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
         </div>
         <h3>{groupTitle(current)}</h3>
         <div ref={diff} className={css.diff} tabIndex={0} role="region" aria-label="Usporedba teksta">
-          {edits.some(e => e.before !== e.after) ? <>
+          {plain && <>
             <b>{pm.before}</b>
             {edits.map((e, i) => <p key={i}>{passage(e, false)}</p>)}
             <b>{pm.after}</b>
             {edits.map((e, i) => <p key={i}>{passage(e, true)}</p>)}
-          </> : <p>Za ovu promjenu nema tekstualne razlike. Pogledajte je u radu.</p>}
+          </>}
+          {parts.map(({ label, removed, inserted }, i) => <div key={i}>
+            <b>{label}</b>
+            {removed && <p>{eventMessages.removed} <del>{removed}</del></p>}
+            {inserted && <p>{eventMessages.added} <ins>{inserted}</ins></p>}
+          </div>)}
+          {!plain && !parts.length && <p>Za ovu promjenu nema tekstualne razlike. Pogledajte je u radu.</p>}
         </div>
         {range && range.last > range.first && <div className={css.range}>
           <span>{range.first}</span>
