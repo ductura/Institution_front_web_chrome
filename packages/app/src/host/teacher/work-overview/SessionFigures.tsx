@@ -3,6 +3,7 @@
 // The figures of one session, the same below the chart and in the window of a period.
 import type { RefObject } from "react";
 
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { workFrameMessages as text } from "../n06/messages.hr";
 import { pauseText, rhythmOf, sessionShare, type SessionRow } from "../n06/timeline-model";
@@ -42,6 +43,7 @@ export default function SessionFigures({ rows, open, first, bursts, replayHref, 
           {open.pastes.map((p, i) => <li key={i}>{m.events.paste}: {at(p.at.from)}, {characters(p.characters)}</li>)}
           {open.restored && <li>{bursts === null || open.inserted ? text.sRestored : text.sRestoredSpeed}</li>}
         </ul>
+        {part !== null && <p className={styles.quiet}>{meaning.share}</p>}
         {bursts !== null && <p className={styles.quiet}>{speed !== null && !open.inserted && `${text.speedSessionBasis} `}{open.pauseBefore !== null && `${text.pauseBasis} `}{rhythm !== null && rhythm.bursts > 0 && `${text.rhythmBasis} `}{rhythmText.usual}</p>}
       </details>
     </div>

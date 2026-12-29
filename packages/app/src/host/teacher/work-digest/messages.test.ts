@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
+import { indicatorNotes } from "../../shared/work-review/indicator-notes.hr";
 import { workDigestMessages as m } from "./messages.hr";
 
 /** Every string of the catalogue, functions filled with sample values, nested groups included. */
@@ -18,6 +19,10 @@ describe("NTE-RS-1 messages", () => {
   it("every indicator says it is not a grade, a block or a claim about the person where it could be read so", () => {
     expect(m.intro).toContain("Nijedan nije ocjena i nijedan ne blokira predaju.");
     expect(m.record.explain).toContain("ništa ne tvrdi o osobi koja ga je pisala");
+    expect(m.time.explain).toContain("izvan zabilježenih praznina");
+    expect(indicatorNotes.time).toContain("izvan zabilježenih praznina");
+    expect(indicatorNotes.timeline).not.toContain("izvan zabilježenih praznina");
+    expect(indicatorNotes.timeline).toContain("najmanje jednu po sesiji");
     expect(m.time.explain).toContain("Nije mjera truda ni vremena razmišljanja");
     expect(m.lekta.explain).toContain("ne blokira predaju");
   });
@@ -29,7 +34,7 @@ describe("NTE-RS-1 messages", () => {
   });
 
   it("holds no forbidden term (Ductus PRODUCT §5)", () => {
-    const all = strings(m);
+    const all = strings([m, indicatorNotes]);
     expect(all.length).toBeGreaterThan(30);
     for (const value of all) expect({ value, hits: findForbiddenTerms(value, "hr") }).toEqual({ value, hits: [] });
   });

@@ -3,6 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { summaryMeasures as measure } from "../../../shared/work-review/summary-measures.hr";
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
 import SummaryPanel, { type SummaryPanelProps } from "./SummaryPanel";
 
@@ -69,6 +70,14 @@ describe("process summary extras in the panel (F4-PRE-R04)", () => {
     await act(async () => root?.render(h(SummaryPanel, { ...base, assignmentId: undefined, disputes: undefined, summary: { kind: "ready", summary } })));
     const kinds = [...host.querySelectorAll("figure span[data-kind]")].map((mark) => mark.getAttribute("data-kind"));
     expect(kinds).toEqual(["gap", "declared"]);
+    expect(host.textContent).toContain("izvan zabilježenih praznina");
+    for (const note of [measure.period, measure.sessions, measure.gaps, measure.pastes]) {
+      const shown = [...host.querySelectorAll("p, dd")].find((item) => item.textContent === note);
+      expect(shown).toBeDefined();
+      expect(shown!.closest("details")).toBeNull();
+    }
+    expect(host.textContent).not.toContain(measure.versions);
+    expect(host.textContent).not.toContain(measure.requests);
     expect(stateTag(host)).toBe("izvedeno");
     expect(host.textContent).toContain("Vrsta dokaza: opaženo.");
     expect(host.textContent).toContain("Vrsta dokaza: izjavljeno.");
@@ -88,6 +97,22 @@ describe("process summary extras in the panel (F4-PRE-R04)", () => {
     await act(async () => root?.render(h(SummaryPanel, { ...base, confirmedWork })));
     expect(host.querySelectorAll('[data-fact$="/marks"],[data-fact$="/shares"]')).toHaveLength(revision === 2 ? 2 : 0);
     expect(host.querySelectorAll('[data-fact$="/assistant"],[data-fact$="/declaration"],[data-fact$="/versions"]')).toHaveLength(0);
+  });
+
+  it("explains a partial list of version records without claiming it counts only submissions", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => String(url).endsWith("/versions")
+      ? json({ versions: [
+        { kind: "submission", revision: 3, savedMinute: minute, afterDeadline: false },
+        { kind: "checkpoint", revision: 3, savedMinute: minute },
+      ], nextBeforeRevision: 3 }) : json({})));
+    const host = document.createElement("div");
+    root = createRoot(host);
+    await act(async () => root?.render(h(SummaryPanel, base)));
+    const row = [...host.querySelectorAll("dt")].find((item) => item.textContent === "Verzije")!.parentElement!;
+    expect(row.querySelector("dd")?.textContent).toBe("2+");
+    expect(row.textContent).toContain(measure.versions);
+    expect(row.textContent).toContain(measure.partial);
+    expect(host.textContent).not.toContain(measure.submissions);
   });
 
   it("explains why the share and the number of marked ranges measure different things", async () => {
@@ -129,7 +154,9 @@ describe("process summary extras in the panel (F4-PRE-R04)", () => {
       await render(base.summary);
       const first = fetch.mock.calls.length;
       expect(first).toBeGreaterThan(0);
+      expect(host.textContent).toContain(measure.sessions);
       await render({ kind: "error" });
+      expect(host.textContent).not.toContain(measure.sessions);
       await render({ kind: "loading" });
       expect(fetch).toHaveBeenCalledTimes(first);
       await render(base.summary);

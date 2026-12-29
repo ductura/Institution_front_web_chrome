@@ -53,7 +53,7 @@ describe("work digest model (NTE-RS-1)", () => {
     for (const r of rows) expect(r.explain.length).toBeGreaterThan(40);
   });
 
-  it("counts the body words as Lekta does: the list of sources and what follows it are not counted", () => {
+  it("counts the body words as Lekta does, excluding the bibliography section", () => {
     const rows = digestOf(input());
     expect(row(rows, "words").value).toBe("6 riječi");
     expect(row(rows, "words").detail).toBe("Zadatak traži 1.000 do 1.500 riječi.");
@@ -132,4 +132,14 @@ describe("work digest model (NTE-RS-1)", () => {
       expect(copied).toContain(r.explain);
     }
   });
+});
+
+it("EF-187: resumes counting after the bibliography when another heading starts a section", () => {
+  const document = { schemaVersion: 3, sources: [], nodes: [
+    heading("Uvod"), para(text("Jedna riječ.")), heading("Literatura"), para(text("Ogledni izvor.")),
+    heading("Prilog"), para(text("Dodatak.")),
+  ] } as unknown as LiveTextDocument;
+  const words = row(digestOf(input({ document })), "words");
+  expect(words.value).toBe("3 riječi");
+  expect(words.explain).toContain("do sljedećeg naslova");
 });

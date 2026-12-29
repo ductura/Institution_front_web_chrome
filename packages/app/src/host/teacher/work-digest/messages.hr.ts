@@ -39,11 +39,11 @@ export const workDigestMessages = {
       min !== null && max !== null ? `Zadatak traži ${min} do ${max} riječi.` : min !== null ? `Zadatak traži najmanje ${min} riječi.` : `Zadatak traži najviše ${max ?? ""} riječi.`,
     rangeNone: "Zadatak ne traži opseg.",
     rangeUnknown: "Opseg koji zadatak traži trenutačno nije dostupan.",
-    explain: "Broje se riječi teksta rada bez popisa literature i onoga što slijedi iza njega, kao u Lekti. Broj ne govori ništa o kvaliteti teksta.",
+    explain: "Lekta preskače naslove. Kad prepozna naslov popisa literature, preskače i tekst do sljedećeg naslova. Broj ne govori ništa o kvaliteti teksta.",
   },
   time: {
     detail: (sessions: string, from: string, to: string): string => `${sessions}, od ${from} do ${to}.`,
-    explain: "Aktivno vrijeme uređivanja je zbroj trajanja sesija iz zabilježenih odsječaka. Nije mjera truda ni vremena razmišljanja: čitanje i pisanje izvan editora ovdje se ne vide.",
+    explain: "Aktivno vrijeme uređivanja je zbroj trajanja sesija izvan zabilježenih praznina. Nije mjera truda ni vremena razmišljanja: čitanje i pisanje izvan editora ovdje se ne vide.",
   },
   sources: {
     value: (n: number): string => countHr(n, "citiran izvor", "citirana izvora", "citiranih izvora"),

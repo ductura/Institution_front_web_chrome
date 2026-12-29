@@ -5,6 +5,7 @@
 import { StepDetails, StepKv, StepLoading, StepSection, LinkArrow, ToastRegion, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { summaryMeasures as measure } from "../../../shared/work-review/summary-measures.hr";
 import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
 import { observedGapMeta, stepsNotReceivedMeta, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received.ts";
 import { LoadAlert } from "../../../states/States";
@@ -127,8 +128,8 @@ function Event({ section, index, marked, title, meta, action }: EventProps) {
 }
 
 /** WEB-PREDAJA-SAZETO: a section as one line with its state; the details are folded under it. */
-function Part({ title, tag, state, open, children }: { title: string; tag?: ReactNode; state?: ReactNode; open?: boolean; children: ReactNode }) {
-  return <Fold title={title} heading tag={tag} state={state} open={open}>{children}</Fold>;
+function Part({ title, tag, state, open, explanation, children }: { title: string; explanation?: string; tag?: ReactNode; state?: ReactNode; open?: boolean; children: ReactNode }) {
+  return <Fold title={title} explanation={explanation} heading tag={tag} state={state} open={open}>{children}</Fold>;
 }
 
 /** The state of an extra read on the folded line: said only once it is read. */
@@ -209,15 +210,16 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <div className={styles.made}>
       <Figures note={t.editing.note} items={[
         { label: t.editing.title, value: s.editing.value, meta: s.editing.label },
-        { label: t.sessions.title, value: s.sessions.value },
-        { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–" },
+        { label: t.sessions.title, value: s.sessions.value, meta: measure.sessions },
+        { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–",
+          meta: extraState(extras?.versions, (v) => v.more ? measure.versions + " " + measure.partial : measure.versions) },
       ]} />
       {fact("editing")}
       <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: trackGaps }}
         replayHref={props.replayHref} />
       </div>
       <div className={styles.parts}>
-      <Part title={t.period.title} tag={observed}
+      <Part title={t.period.title} explanation={s.period.kind === "rows" ? measure.period : undefined} tag={observed}
         state={s.period.kind === "none" ? s.period.text : s.period.rows.length === 1 ? s.period.rows[0]?.value
           : t.period.range.replace("{from}", s.period.rows[0]?.value ?? "").replace("{to}", s.period.rows[1]?.value ?? "")}>
         {s.period.kind === "none" ? <p>{s.period.text}</p> : s.period.rows.map((row) => <StepKv key={row.label} label={row.label}>{row.value}</StepKv>)}
@@ -242,6 +244,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           <>
             <p>{a.enabled ? t.assistant.enabled : t.assistant.disabled}</p>
             {fact("assistant")}
+            {a.enabled && a.lines.length > 0 && <p className="meta">{measure.requests}</p>}
             {a.enabled && (a.lines.length === 0 ? <p>{t.assistant.none}</p> : <ul className="facts">{a.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>)}
           </>
         )}</Extra>
@@ -281,7 +284,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       </div>
       </div>
       <div className={styles.aside}>
-      <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}
+      <Part title={t.pastes.title} explanation={measure.pastes} tag={s.pastes.items.length > 0 ? observed : undefined}
         state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
         {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
           <ul className={styles.events} role="list" aria-label={t.pastes.title}>{s.pastes.items.map((line, i) => (
@@ -292,7 +295,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         <p className="meta">{s.pastes.meta}</p>
         {fact("threshold")}
       </Part>
-      <Part title={t.gaps.title} tag={s.gaps.declared.length === 0 ? observed : s.gaps.items.length === 0 ? declared : undefined} open={gapRows > 0}
+      <Part title={t.gaps.title} explanation={measure.gaps} tag={s.gaps.declared.length === 0 ? observed : s.gaps.items.length === 0 ? declared : undefined} open={gapRows > 0}
         state={gapRows === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(gapRows))}>
         {gapRows === 0 ? <p>{t.gaps.none}</p> : <ul className={styles.events} role="list" aria-label={t.gaps.title}>{s.gaps.items.map((line, i) => (
           <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={observedGapMeta(t.gaps.why, s.gaps.declared.length > 0)} />

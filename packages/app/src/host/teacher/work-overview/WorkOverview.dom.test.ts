@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { SummaryOutcome } from "@/client/process-summary";
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import { FAKE_SUMMARY } from "../n10/fake-port";
 import WorkOverview from "./WorkOverview";
 import { overviewMessages as m } from "./messages.hr";
@@ -61,6 +62,7 @@ it("says nothing of restores when there were none, and shows the speed", async (
   const shown = await draw({ sessionRestores: restores(false) });
   expect(shown).toMatch(/\d+ riječi\/min/);
   expect(shown).toContain(text.speedNote);
+  for (const line of [meaning.days, meaning.additions, meaning.rate, meaning.share, meaning.timeline]) expect(shown).toContain(line);
   expect(shown).toContain(text.speedSessionBasis);
   expect(shown).toContain(text.inputBasis);
   expect(host.querySelector("details:has(summary)")?.textContent).toContain(rhythm.usual);
@@ -72,6 +74,7 @@ it("shows no speed when the restores could not be read, and does not claim one",
   const shown = await draw({ sessionRestores: null });
   expect(shown).toContain(m.words(900));
   expect(shown).not.toContain(text.statSpeed);
+  expect(shown).not.toContain(meaning.rate);
   expect(shown).not.toMatch(/vraćen/i);
 });
 
