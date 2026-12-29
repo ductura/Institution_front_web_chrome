@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 
-import { COLUMN_WIDTH_UNIT } from "../../../../../editor-core/src/document/document/schema.ts";
+import { COLUMN_ALIGNS, COLUMN_WIDTH_UNIT } from "../../../../../editor-core/src/document/document/schema.ts";
 import { areColumnWidths } from "../../../../../editor-core/src/document/document/validate-table-v4.ts";
 import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import type { TableMoveDetail } from "../../../../../editor-core/src/editor/table-edges.ts";
@@ -126,6 +126,7 @@ export function selectedTableState(editor: Editor | null, target: TableTarget | 
     ...(typeof fields.headerFill === "string" ? { headerFill: fields.headerFill } : {}),
     ...(Array.isArray(fields.cellFills) ? { cellFills: fields.cellFills as never } : {}),
     ...(Array.isArray(fields.merges) ? { merges: fields.merges as never } : {}),
+    ...(Array.isArray(target.attrs.columnAligns) ? { columnAligns: target.attrs.columnAligns as TableState["columnAligns"] } : {}),
     ...(Array.isArray(target.attrs.columnWidths) ? { columnWidths: target.attrs.columnWidths as number[] } : {}),
   };
 }
@@ -168,12 +169,14 @@ function deleteLines(table: TableState, first: number, count: number, total: num
   return next;
 }
 
-/** The widths of the columns once `order` stands (null: a new column, as wide as the average); a table without its own widths gets none. */
-function widthsIn(table: TableState, order: readonly (number | null)[]): Pick<TableState, "columnWidths"> {
-  const old = table.columnWidths;
-  if (!old) return {};
-  const widths = order.map((n) => (n === null ? COLUMN_WIDTH_UNIT : old[n]!));
-  return { columnWidths: columnShares(widths) };
+/** The widths and alignments once `order` stands (null: a new column, as wide as the average); a table without its own widths gets none. */
+function columnsIn(table: TableState, order: readonly (number | null)[]): Pick<TableState, "columnWidths" | "columnAligns"> {
+  const { columnWidths, columnAligns } = table;
+  const aligns = columnAligns && order.map(n => n === null ? "left" : columnAligns[n]!);
+  return {
+    ...(columnWidths && { columnWidths: columnShares(order.map(n => n === null ? COLUMN_WIDTH_UNIT : columnWidths[n]!)) }),
+    ...(aligns && { columnAligns: aligns.some(a => a !== "left") ? aligns : undefined }),
+  };
 }
 
 /** The table after a bar action; the caret cell and the selected rectangle are the caller's. */
@@ -184,7 +187,7 @@ export function tableAfter(table: TableState, action: TableAction, cell: Cell, r
   if (more === 0) return next;
   if (more > 0) lines.splice(action === "columnBefore" ? cell.column : cell.column + 1, 0, null);
   else lines.splice(rect.columnSpan < 2 ? cell.column : rect.column, -more);
-  return { ...next, ...widthsIn(table, lines) };
+  return { ...next, ...columnsIn(table, lines) };
 }
 
 function changedBy(table: TableState, action: TableAction, cell: Cell, rect: Rect): TableState {
@@ -229,17 +232,22 @@ export function rectFill(table: TableState, rect: Rect): string | null {
 /** Writes the edited table into the table block in use; false when the document refuses it (nothing changes). */
 export function writeTable(editor: Editor | null, table: TableState, target: TableTarget | null = tableTarget(editor)): boolean {
   if (!editor || !target) return false;
+  const aligns = table.columnAligns ?? null;
+  if (aligns && (!("columnAligns" in target.attrs) || aligns.length !== table.rows[0]!.length ||
+      !aligns.every(a => COLUMN_ALIGNS.includes(a)) || aligns.every(a => a === "left"))) return false;
   // `null` clears an optional field: the command drops empty values before the validator sees them.
   // Each action is its own step back, however fast one follows the other.
   return editor.chain().command(({ tr }) => { closeHistory(tr); return true; }).updateBlockAtomAt(target.pos, {
     rows: table.rows, header: table.header, stripes: table.stripes, landscape: table.landscape,
     headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
   }).command(({ tr }) => {
-    // Widths are the v5 table's own: the shared command knows the v4 fields only.
+    // Column settings are the v5 table's own: the shared command knows the v4 fields only.
     const node = tr.doc.nodeAt(target.pos), widths = table.columnWidths ?? null;
-    if (!node || !("columnWidths" in node.attrs) || JSON.stringify(node.attrs.columnWidths) === JSON.stringify(widths)) return true;
+    if (!node || !("columnWidths" in node.attrs)) return true;
+    if (JSON.stringify(node.attrs.columnWidths) === JSON.stringify(widths) &&
+        JSON.stringify(node.attrs.columnAligns) === JSON.stringify(aligns)) return true;
     if (widths && !areColumnWidths(widths, table.rows[0]!.length)) return false;
-    tr.setNodeMarkup(target.pos, undefined, { ...node.attrs, columnWidths: widths });
+    tr.setNodeMarkup(target.pos, undefined, { ...node.attrs, columnWidths: widths, columnAligns: aligns });
     return true;
   }).run();
 }
@@ -249,7 +257,7 @@ const countOf = (table: TableState, axis: "row" | "column") => axis === "row" ? 
 /** ED-POB-87: the table with a row or column in another place; null when it may not go there. */
 export function moveLines(table: TableState, { axis, at, border }: TableMoveDetail): TableState | null {
   const order = movedOrder(table.merges ?? [], axis, countOf(table, axis), table.header, at, border);
-  return order && { ...reorderLines(table, axis, order), ...(axis === "column" ? widthsIn(table, order) : {}) };
+  return order && { ...reorderLines(table, axis, order), ...(axis === "column" ? columnsIn(table, order) : {}) };
 }
 
 /** ED-POB-87: a wider or narrower column, for the menus; its neighbour gives or takes. The same table at the limit. */
